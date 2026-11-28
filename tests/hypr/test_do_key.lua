@@ -61,7 +61,7 @@ end
 
 local press, rel = find('F10', false), find('F10', true)
 assert(#press == 1 and #rel == 1, 'F10 is one hold bind: a press and a release')
-assert(press[1].opts.description == '[Dictation] Send what you dictated (tap)', 'F10 is the Do key, listed with dictation')
+assert(press[1].opts.description == '[Dictation] Tap to send · hold to say a command', 'F10 is the Do key, listed with dictation')
 assert(#find('XF86AudioMute', false) == 1, 'the hardware mute key still mutes')
 local e = K.palette_index[K.bind_id('F10')]
 assert(e and e.group == 'Dictation', 'Settings and the sheet list the Do key under Dictation')
@@ -81,7 +81,7 @@ local f = assert(io.open(K.counts_path))
 local text = f:read('*a')
 f:close()
 local today = os.date('%Y-%m-%d')
-assert(text:find(today .. '\tF10\t2\tDictation\tSend what you dictated (tap)\n', 1, true), 'two presses of F10 counted: ' .. text)
+assert(text:find(today .. '\tF10\t2\tDictation\tTap to send · hold to say a command\n', 1, true), 'two presses of F10 counted: ' .. text)
 assert(text:find(today .. '\tSUPER+F\t1\tWindows\tFullscreen', 1, true), 'one press of Fullscreen counted')
 assert(not text:find('release'), 'releases are not counted')
 

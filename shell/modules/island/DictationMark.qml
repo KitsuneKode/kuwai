@@ -14,6 +14,8 @@ Item {
     readonly property string phase: DictationLive.phase
     readonly property bool live: DictationLive.live
     readonly property bool writing: DictationLive.writing
+    readonly property bool working: DictationLive.working
+    readonly property bool hearing: phase === "do-listening"
     readonly property bool still: Theme.reduceMotion || !moving
     readonly property bool hasGlyph: DictationLive.glyph !== ""
     readonly property color liveTone: phase === "listening" ? Theme.textPrimary : Theme.dictation.warn
@@ -85,6 +87,15 @@ Item {
             visible: mark.hasGlyph || a.k > 0.01 || b.k > 0.01
             width: mark.markH; height: mark.markH
             anchors.verticalCenter: parent.verticalCenter
+            property real breath: 1
+            opacity: listen.running ? breath : 1
+            SequentialAnimation on breath {
+                id: listen
+                running: mark.visible && mark.lead && mark.hearing && !mark.still
+                loops: Animation.Infinite
+                NumberAnimation { to: 0.45; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
+                NumberAnimation { to: 1; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
+            }
             readonly property string want: DictationLive.glyph
             property bool flip: false
             onWantChanged: swap()
@@ -101,7 +112,7 @@ Item {
             GlyphSlot { id: b; size: mark.markH; on: glyphs.flip && !gone && name !== "" }
         }
     }
-    readonly property bool boldGlyph: !live
+    readonly property bool boldGlyph: !live && !DictationLive.commanding
 
     Row {
         id: trail
@@ -125,24 +136,25 @@ Item {
             color: Theme.textSecondary
         }
         Shimmer {
-            visible: mark.writing
+            visible: mark.working
             anchors.verticalCenter: parent.verticalCenter
-            text: DictationLive.app ? "Writing into " + DictationLive.app : "Writing it out"
+            text: !mark.writing ? DictationLive.said : DictationLive.app ? "Writing into " + DictationLive.app : "Writing it out"
             size: Theme.tBody; weight: Theme.wMedium
             color: Theme.textSecondary
             active: mark.visible && !mark.lead && !Theme.reduceMotion
         }
         Label {
             readonly property string words: DictationLive.privateTake && mark.live && mark.phase === "listening" ? DictationLive.saidPrivate : DictationLive.said
-            visible: !mark.writing && words !== ""
+            visible: !mark.working && words !== ""
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, mark.room)
             elide: Text.ElideRight
             text: words
-            size: mark.live ? Theme.tSub : Theme.tBody
-            weight: mark.live ? Theme.wMedium : Theme.wSemibold
+            size: mark.live || mark.hearing ? Theme.tSub : Theme.tBody
+            weight: mark.live || mark.hearing ? Theme.wMedium : Theme.wSemibold
             color: mark.live ? (mark.phase === "listening" ? Theme.textSecondary : Theme.dictation.warn)
-                 : mark.phase === "delivered" ? Theme.textPrimary
+                 : mark.hearing ? Theme.textSecondary
+                 : mark.phase === "delivered" || mark.phase === "did" ? Theme.textPrimary
                  : mark.phase === "cancelled" || mark.phase === "nothing" || mark.phase === "private" ? Theme.textSecondary
                  : DictationLive.tone
         }

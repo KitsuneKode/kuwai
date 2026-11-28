@@ -25,6 +25,8 @@ Singleton {
     property bool wordsOpen: false
     property string final: ""
     property var ending: null
+    property var doing: null
+    property string doTake: ""
     property var pending: []
     property real now: Date.now()
     property real lastSpeech: 0
@@ -43,21 +45,24 @@ Singleton {
     Binding on quiet { when: !root.staged; value: root.listening && D.tooQuiet({ elapsed: root.elapsed, text: Activities.voxText, lastSpeech: root.lastSpeech, now: root.now }) }
     property bool silent: false
     Binding on silent { when: !root.staged; value: root.listening && D.micSilent({ feeding: voice.enabled && !!root.heard, elapsed: root.elapsed, lastSignal: root.lastSignal }) }
-    readonly property string phase: D.phase({ state: state, muted: muted, silent: silent, quiet: quiet, ending: ending })
+    readonly property string phase: D.phase({ state: state, muted: muted, silent: silent, quiet: quiet, ending: ending, command: doing ? doing.state : "" })
     readonly property bool onStage: phase !== ""
     readonly property bool live: D.LIVE.indexOf(phase) >= 0
     readonly property bool writing: phase === "writing"
+    readonly property bool commanding: D.COMMAND_LIVE.indexOf(phase) >= 0
+    readonly property bool working: writing || phase === "do-working"
+    readonly property var told: commanding ? ({ heard: hidden ? "" : Activities.voxText }) : ending && hidden ? Object.assign({}, ending, { heard: "" }) : ending
     property bool warm: false
     Binding on warm { when: !root.staged; value: !Activities.voxActive && Activities.voxStreams.length > 0 }
     readonly property int queued: D.waiting(pending, state, takeId)
-    readonly property var shown: hosts ? D.words({ phase: phase, hidden: hidden, inField: fieldTake || Activities.voxInField, open: wordsOpen, text: Activities.voxText, final: final })
+    readonly property var shown: hosts ? D.words({ phase: phase, hidden: hidden, inField: fieldTake || Activities.voxInField, open: wordsOpen, text: Activities.voxText, final: final, hint: ending ? ending.hint : [], options: ending ? ending.options : [], heard: ending ? ending.heard : "" })
                                        : ({ mode: phase === "recovered" ? "note" : "", text: phase === "recovered" ? "Click to bring it back" : "" })
-    readonly property string said: bringFailed && phase === "recovered" ? "Nothing to bring back" : D.said(phase, app, ending && ending.limit ? "limit" : "")
+    readonly property string said: bringFailed && phase === "recovered" ? "Nothing to bring back" : D.said(phase, app, ending && ending.limit ? "limit" : "", told)
     readonly property string saidPrivate: D.said("private-listening", app, "")
     readonly property string clock: D.clock(elapsed)
-    readonly property string glyph: D.glyph(phase)
+    readonly property string glyph: D.glyph(phase, ending ? ending.verb : "")
     readonly property color tone: D.tone(phase) === "quiet" ? Theme.textSecondary : Theme.dictation[D.tone(phase)]
-    readonly property string fullText: hidden || fieldTake || Activities.voxInField ? "" : (live || writing ? Activities.voxText : phase === "delivered" || phase === "clipboard" ? final : "")
+    readonly property string fullText: hidden || ((fieldTake || Activities.voxInField) && !commanding) ? "" : (live || working || commanding ? Activities.voxText : phase === "delivered" || phase === "clipboard" ? final : "")
 
     function wordsHere(screenName) {
         return shown.mode !== "" && (screen === "" || screen === screenName);
@@ -124,6 +129,7 @@ Singleton {
         let rec = null;
         try { rec = JSON.parse(raw || "null"); } catch (e) { rec = null; }
         if (rec && rec.take_id) pending = D.finished(pending, rec.take_id);
+        if (doing || (rec && rec.take_id && String(rec.take_id) === doTake)) return;
         if (Activities.voxActive || since <= 0) return;
         const e = D.ending(rec, { id: takeId, since: since });
         if (!e || (ending && ending.at === e.at)) return;
@@ -133,22 +139,44 @@ Singleton {
         endHold.restart();
     }
     function settleDo(raw) {
-        if (staged || Activities.voxActive) return;
+        if (staged) return;
         let rec = null;
         try { rec = JSON.parse(raw || "null"); } catch (e) { rec = null; }
-        const e = D.doEnding(rec, Date.now());
+        const now = Date.now();
+        const l = D.doLive(rec, now);
+        if (l) {
+            if (doing && doing.at === l.at) return;
+            doing = l;
+            doTake = l.take;
+            if (l.cls) app = appFor(l.cls);
+            ending = null;
+            endHold.stop();
+            doLiveEnd.interval = D.DO_LIVE_MS[l.state];
+            doLiveEnd.restart();
+            return;
+        }
+        const e = D.doEnding(rec, now);
         if (!e || (ending && ending.at === e.at)) return;
+        if (Activities.voxActive && !doing) return;
+        doing = null;
+        doLiveEnd.stop();
         if (e.cls) app = appFor(e.cls);
         ending = e;
-        endHold.interval = D.holdFor(e.kind);
+        endHold.interval = D.holdFor(e.kind, e);
         endHold.restart();
     }
+    function doCall(args) {
+        Quickshell.execDetached(["sh", "-c", 'command -v shuush >/dev/null 2>&1 && exec shuush do "$@"', "sh"].concat(args));
+    }
+    function confirm(n) { doCall(n > 1 ? ["confirm", String(n)] : ["confirm"]); }
+    function dismiss() { doCall(["dismiss"]); }
     function appFor(cls) {
         let entry = null;
         try { entry = cls ? DesktopEntries.heuristicLookup(cls) : null; } catch (e) { entry = null; }
         return D.appName(cls, entry && entry.name ? entry.name : "");
     }
     Timer { id: endHold; onTriggered: { root.ending = null; root.bringFailed = false; } }
+    Timer { id: doLiveEnd; onTriggered: root.doing = null }
     onPhaseChanged: if (phase === "" && Island.panel === "dictation") Island.close()
 
     Timer {

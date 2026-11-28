@@ -12799,7 +12799,7 @@
        "id": "b901",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -13254,7 +13254,7 @@
        "id": "b901",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -13707,7 +13707,7 @@
        "id": "b901",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -16070,7 +16070,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -16275,7 +16275,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -16470,7 +16470,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -16696,7 +16696,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -16922,7 +16922,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -17134,7 +17134,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -17300,7 +17300,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -17528,7 +17528,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -17754,7 +17754,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -17980,7 +17980,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -18206,7 +18206,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -18402,7 +18402,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -18615,7 +18615,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -18844,7 +18844,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -19073,7 +19073,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Send what you dictated (tap)",
+       "text": "Tap to send · hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -23974,6 +23974,1992 @@
      "DictationLive",
      "wordsOpen",
      false
+    ]
+   ]
+  },
+  {
+   "id": "dictation/do-listening",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "recording"
+    ],
+    [
+     "Activities",
+     "voxText",
+     "go to t three"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-1500ms"
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening",
+      "at": "@now-1200ms",
+      "take": "",
+      "cls": ""
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-listening-first",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "recording"
+    ],
+    [
+     "Activities",
+     "voxText",
+     ""
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-1500ms"
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening",
+      "at": "@now-1200ms",
+      "take": "",
+      "cls": ""
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-listening-long",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "worst",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "recording"
+    ],
+    [
+     "Activities",
+     "voxText",
+     "press control shift tab three times and then go to the window with the release notes"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-1500ms"
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening",
+      "at": "@now-1200ms",
+      "take": "",
+      "cls": ""
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-private",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "recording"
+    ],
+    [
+     "Activities",
+     "voxText",
+     "my new password is correct horse battery staple"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-1500ms"
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening",
+      "at": "@now-1200ms",
+      "take": "",
+      "cls": ""
+     }
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     true
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-working",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxText",
+     "go to T3 Code"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-1500ms"
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "hearing",
+      "at": "@now-1200ms",
+      "take": "",
+      "cls": ""
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-did",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "did",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "focus",
+      "say": "Go to T3 Code",
+      "heard": "",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-pressed",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "did",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "keys",
+      "say": "Pressed Ctrl+Shift+Tab ×3",
+      "heard": "",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-sent",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "did",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "send",
+      "say": "Sent · T3 Code",
+      "heard": "",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-ask",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Zen"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-ask",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "close",
+      "say": "Close Zen?",
+      "heard": "close window",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 6000
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-ask-options",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-ask",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "focus",
+      "say": "Which one?",
+      "heard": "go to the browser",
+      "near": "",
+      "hint": [],
+      "options": [
+       {
+        "n": 1,
+        "say": "Zen · GitHub"
+       },
+       {
+        "n": 2,
+        "say": "Firefox · Docs"
+       }
+      ],
+      "hold": 6000
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-miss",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-miss",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "miss",
+      "say": "",
+      "heard": "send this to the team tomorrow",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-miss-long",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "worst",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-miss",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "miss",
+      "say": "",
+      "heard": "right so what I want to say in this reply is that the migration went fine on staging and the only thing that broke was the nightly export",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-nothing",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-nothing",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "listen",
+      "say": "Say a command",
+      "heard": "",
+      "near": "",
+      "hint": [
+       "send",
+       "new line",
+       "scratch that",
+       "press escape",
+       "go to T3 Code",
+       "workspace 3",
+       "next window",
+       "scroll down"
+      ],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-help",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-help",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "help",
+      "say": "You can say",
+      "heard": "",
+      "near": "",
+      "hint": [
+       "send",
+       "new line",
+       "scratch that",
+       "press escape",
+       "go to T3 Code",
+       "workspace 3",
+       "next window",
+       "scroll down"
+      ],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-not",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-not",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "select_all",
+      "say": "Not in a terminal",
+      "heard": "",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-gone",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Zen"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-not",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "keys",
+      "say": "Not done · window closed",
+      "heard": "",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-failed",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-failed",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "keys",
+      "say": "Couldn’t press that",
+      "heard": "",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-cancelled",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-cancelled",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "cancel",
+      "say": "Cancelled",
+      "heard": "",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/panel-do-listening",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "recording"
+    ],
+    [
+     "Activities",
+     "voxText",
+     "go to t three"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-1500ms"
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening",
+      "at": "@now-1200ms",
+      "take": "",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-do-ask",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Zen"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-ask",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "close",
+      "say": "Close Zen?",
+      "heard": "close window",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 6000
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-do-ask-options",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-ask",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "focus",
+      "say": "Which one?",
+      "heard": "go to the browser",
+      "near": "",
+      "hint": [],
+      "options": [
+       {
+        "n": 1,
+        "say": "Zen · GitHub"
+       },
+       {
+        "n": 2,
+        "say": "Firefox · Docs"
+       },
+       {
+        "n": 3,
+        "say": "Chromium · a page with a very long title that goes on"
+       }
+      ],
+      "hold": 6000
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-do-miss",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-miss",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "miss",
+      "say": "",
+      "heard": "send this to the team tomorrow",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-do-help",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-help",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "help",
+      "say": "You can say",
+      "heard": "",
+      "near": "",
+      "hint": [
+       "send",
+       "new line",
+       "scratch that",
+       "undo",
+       "press escape",
+       "press shift tab",
+       "go to T3 Code",
+       "workspace 3",
+       "next window",
+       "scroll down",
+       "copy that",
+       "paste"
+      ],
+      "options": [],
+      "hold": 0
+     }
     ]
    ]
   },

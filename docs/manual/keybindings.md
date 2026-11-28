@@ -145,7 +145,8 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 | Keys | Action |
 | --- | --- |
 | `F9` (hold) | Push-to-talk dictation (tap for hands-free) |
-| `F10` (tap) | Do: send what you dictated (Enter in the window the last take went into, only while it still has focus; in a hands-free take, finish it and send once it is typed). Holding it is for spoken commands, which come next |
+| `F10` (tap) | Do: send what you dictated (Enter in the window the last take went into, only while it still has focus; in a hands-free take, finish it and send once it is typed). A tap while the island asks confirms |
+| `F10` (hold) | Do: say a command, let go to do it, in the window that had focus when you pressed: send, new line, scratch that, undo, press *key* ("press escape", "press shift tab", "press control c", "press up three times"), go to *app or window*, workspace *n*, next / previous window, scroll up / down, copy that, paste, delete last word / sentence, select all, close window, next agent, what can I say. Nothing said is ever typed; a phrase that isn't a command does nothing and the island says what it heard. Closing a window, and Ctrl+C or Ctrl+D into a terminal that may run an agent, ask first: tap Do or say confirm; Esc leaves it |
 | `Super+Ctrl+D` / `Super+Shift+F23` | Start / stop dictation |
 | `Super+Shift+D` / `Esc` | Cancel active dictation |
 | `Super+Ctrl+Alt+D` | Recover the last cancelled dictation (kept 10 min in RAM) |

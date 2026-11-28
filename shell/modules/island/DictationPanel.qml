@@ -19,6 +19,10 @@ Item {
         case "muted": return "The mic is muted";
         case "silent-mic": return "No sound from the mic";
         case "writing": return "Writing it out";
+        case "do-listening": return "Listening for a command";
+        case "do-working": return "One moment";
+        case "do-ask": return DictationLive.ending && DictationLive.ending.say ? DictationLive.ending.say : "Sure?";
+        case "do-help": case "do-nothing": return "You can say";
         case "": return "Dictation";
         }
         return DictationLive.said;
@@ -38,9 +42,22 @@ Item {
         if (phase === "send-unsent") return "The take wasn’t typed, so there was nothing to send.";
         if (phase === "send-none") return "Dictate first, then tap to send it.";
         if (phase === "send-failed") return "The key couldn’t reach the window. Press Enter there.";
-        if (phase === "commands") return "A tap sends. Holding it to speak a command comes next.";
+        if (phase === "commands") return "A tap sends. Spoken commands are turned off.";
+        if (commanding) return app ? "For " + app : "";
+        if (phase === "do-ask") return panel.options.length ? "Say the number, or choose it here." : "Tap Do or say confirm. Esc or no leaves it.";
+        if (phase === "do-miss") return (DictationLive.ending && DictationLive.ending.heard && !DictationLive.hidden ? "Heard “" + DictationLive.ending.heard + "”. " : "") + "Nothing was done. A command is a whole phrase, like these:";
+        if (phase === "do-nothing") return "Nothing was heard. Hold Do and say one of these.";
+        if (phase === "do-help") return "Hold Do and say one of these.";
+        if (phase === "do-failed") return "Nothing was done. Try again in a moment.";
+        if (phase === "do-not" || phase === "do-cancelled") return "Nothing was done.";
         return "";
     }
+    readonly property bool commanding: DictationLive.commanding
+    readonly property var options: phase === "do-ask" && DictationLive.ending ? DictationLive.ending.options : []
+    readonly property var hint: DictationLive.ending && (phase === "do-help" || phase === "do-nothing" || phase === "do-miss") ? DictationLive.ending.hint : []
+    readonly property string listed: options.length ? options.map(o => o.n + "  " + o.say).join("\n")
+        : hint.length ? hint.join("\n")
+        : phase === "do-miss" ? "send · scratch that · new line · press escape · go to T3 Code · workspace 3 · scroll down · copy that · paste" : ""
     readonly property string emptyText: DictationLive.hidden ? (DictationLive.privateTake ? "A private field: its words never show here." : "Words are hidden while your screen is shared.")
         : inField ? "The words show in " + (app || "the field") + " as you speak."
         : live ? "Listening for your first words…"
@@ -90,7 +107,7 @@ Item {
         }
 
         Rectangle {
-            visible: panel.full !== "" || panel.emptyText !== ""
+            visible: panel.full !== "" || panel.listed !== "" || panel.emptyText !== ""
             width: parent.width
             height: Math.min(Theme.sp(180), body.implicitHeight + Theme.s3 * 2)
             radius: Theme.r2
@@ -115,9 +132,9 @@ Item {
                     id: body
                     width: words.width
                     wrapMode: Text.Wrap
-                    text: panel.full !== "" ? panel.full : panel.emptyText
-                    size: panel.full !== "" ? Theme.tCallout : Theme.tSub
-                    color: panel.full !== "" ? Theme.textPrimary : Theme.textSecondary
+                    text: panel.full !== "" ? panel.full : panel.listed !== "" ? panel.listed : panel.emptyText
+                    size: panel.full !== "" || panel.listed !== "" ? Theme.tCallout : Theme.tSub
+                    color: panel.full !== "" || panel.listed !== "" ? Theme.textPrimary : Theme.textSecondary
                 }
             }
         }
@@ -132,12 +149,12 @@ Item {
         }
 
         Row {
-            visible: cancel.visible || finish.visible || bring.visible
+            visible: cancel.visible || finish.visible || bring.visible || leave.visible
             anchors.right: parent.right
             spacing: Theme.s2
             Ui.Button {
                 id: cancel
-                visible: panel.live || panel.phase === "writing"
+                visible: panel.live || panel.phase === "writing" || panel.commanding
                 text: "Cancel"
                 kind: "secondary"
                 height: Math.max(implicitHeight, Theme.s5 + Theme.s4)
@@ -150,6 +167,24 @@ Item {
                 kind: "primary"
                 height: Math.max(implicitHeight, Theme.s5 + Theme.s4)
                 onClicked: DictationLive.finish()
+            }
+            Ui.Button {
+                id: leave
+                visible: panel.phase === "do-ask"
+                text: "Leave it"
+                kind: "secondary"
+                height: Math.max(implicitHeight, Theme.s5 + Theme.s4)
+                onClicked: DictationLive.dismiss()
+            }
+            Repeater {
+                model: panel.phase === "do-ask" ? Math.max(1, panel.options.length) : 0
+                Ui.Button {
+                    required property int index
+                    text: panel.options.length ? String(index + 1) : "Confirm"
+                    kind: panel.options.length ? "secondary" : "primary"
+                    height: Math.max(implicitHeight, Theme.s5 + Theme.s4)
+                    onClicked: DictationLive.confirm(index + 1)
+                }
             }
             Ui.Button {
                 id: bring

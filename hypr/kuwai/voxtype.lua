@@ -14,11 +14,17 @@ if not K.exists(TOGGLE) then
 	return
 end
 local STATE = K.runtime .. "/voxtype/state"
+local ASK = K.runtime .. "/voxtype/do_ask.json"
 local KEYS = K.runtime .. "/kuwai/keys"
 
 local function dictating()
 	local s = K.read_line(STATE)
 	return s == "recording" or s == "streaming" or s == "transcribing"
+end
+
+local function asking()
+	local due = tonumber(string.match(K.read_line(ASK) or "", '"until_ms":%s*(%d+)'))
+	return due ~= nil and due / 1000 > os.time()
 end
 
 group("Dictation")
@@ -35,7 +41,7 @@ end
 K.bind_hold("F9", "Dictate while held (tap: hands-free)", TOGGLE .. " hold", TOGGLE .. " release")
 local DO = SCRIPTS .. "shuush_do.py"
 if K.exists(DO) then
-	K.bind_hold("F10", "Send what you dictated (tap)", "python3 -I " .. K.q(DO) .. " press", "python3 -I " .. K.q(DO) .. " release")
+	K.bind_hold("F10", "Tap to send · hold to say a command", "python3 -I " .. K.q(DO) .. " press", "python3 -I " .. K.q(DO) .. " release")
 end
 bind("SUPER + CTRL + E", "Edit the selection by voice", TOGGLE .. " command")
 
@@ -45,6 +51,10 @@ bind("Escape", "", function()
 	end
 	if dictating() then
 		hl.exec_cmd(CANCEL)
+		return
+	end
+	if K.exists(DO) and asking() then
+		hl.exec_cmd("python3 -I " .. K.q(DO) .. " dismiss")
 		return
 	end
 	return { ok = false }

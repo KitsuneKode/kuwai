@@ -191,7 +191,7 @@ describe('the Do key, in the same slot as a take', () => {
     expect(D.said('sent', '')).toBe('Sent');
     expect(D.said('send-gone', 'Kitty')).toBe('Not sent · window closed');
     expect(D.said('send-moved', 'Kitty')).toBe('Not sent · focus moved');
-    expect(D.said('commands', '')).toBe('Commands come next');
+    expect(D.said('commands', '')).toBe('Commands are off');
     expect(D.tone('sent')).toBe('done');
     expect(D.tone('send-gone')).toBe('warn');
     expect(D.phase({ state: 'idle', ending: { kind: 'sent' } })).toBe('sent');
@@ -199,5 +199,84 @@ describe('the Do key, in the same slot as a take', () => {
   });
   test('its words never show the take', () => {
     expect(D.words({ phase: 'sent', final: 'secret words' })).toEqual({ mode: '', text: '' });
+  });
+});
+
+describe('a command take (the Do key held)', () => {
+  const now = 1_800_000_000_000;
+  const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
+  test('listening and hearing are live, for as long as a take can be; then they are not', () => {
+    expect(D.doLive({ result: 'listening', at_ms: now - 5000, take_id: '7', class: 'kitty' }, now))
+      .toEqual({ state: 'listening', at: now - 5000, take: '7', cls: 'kitty' });
+    expect(D.doLive({ result: 'hearing', at_ms: now - 100 }, now).state).toBe('hearing');
+    expect(D.doLive({ result: 'hearing', at_ms: now - D.DO_LIVE_MS.hearing - 1 }, now)).toBeNull();
+    expect(D.doLive({ result: 'did', at_ms: now }, now)).toBeNull();
+    expect(D.doLive(null, now)).toBeNull();
+  });
+  test('its own phases: never the dictation pink, never mistaken for a take', () => {
+    expect(D.phase({ state: 'recording', command: 'listening' })).toBe('do-listening');
+    expect(D.phase({ state: 'recording', command: 'listening', quiet: true })).toBe('do-listening');
+    expect(D.phase({ state: 'recording', command: 'listening', muted: true })).toBe('muted');
+    expect(D.phase({ state: 'transcribing', command: 'listening' })).toBe('do-working');
+    expect(D.phase({ state: 'idle', command: 'hearing' })).toBe('do-working');
+    expect(D.phase({ state: 'idle', command: '', ending: { kind: 'did' } })).toBe('did');
+    for (const p of ['do-listening', 'do-working']) expect(D.tone(p)).toBe('writing');
+    expect(D.LIVE).not.toContain('do-listening');
+  });
+  test('every ending: what it says, its colour, its mark', () => {
+    const cases = [
+      [{ result: 'did', verb: 'focus', say: 'Go to T3 Code' }, 'did', 'Go to T3 Code', 'done', 'check'],
+      [{ result: 'did', verb: 'send', say: 'Sent · T3 Code' }, 'did', 'Sent · T3 Code', 'done', 'paper-plane-right'],
+      [{ result: 'did', verb: 'keys', say: 'Pressed Enter' }, 'did', 'Pressed Enter', 'done', 'check'],
+      [{ result: 'ask', verb: 'close', say: 'Close Zen?', until_ms: now + 6000 }, 'do-ask', 'Close Zen? · tap Do', 'warn', 'hand'],
+      [{ result: 'ask', verb: 'focus', say: 'Which one?', options: [{ n: 1, say: 'Zen' }, { n: 2, say: 'Firefox' }] }, 'do-ask', 'Which one? · say a number', 'warn', 'hand'],
+      [{ result: 'miss', verb: 'miss', heard: 'send this to the team' }, 'do-miss', 'Didn’t catch that', 'quiet', 'question'],
+      [{ result: 'miss', verb: 'miss' }, 'do-miss', 'Didn’t catch that', 'quiet', 'question'],
+      [{ result: 'nothing', verb: 'listen', hint: ['send', 'scratch that'] }, 'do-nothing', 'Say a command', 'quiet', 'question'],
+      [{ result: 'help', verb: 'help', hint: ['send'] }, 'do-help', 'You can say', 'writing', 'command'],
+      [{ result: 'not', verb: 'select_all', say: 'Not in a terminal' }, 'do-not', 'Not in a terminal', 'warn', 'prohibit'],
+      [{ result: 'failed', verb: 'keys', say: 'Couldn’t press that' }, 'do-failed', 'Couldn’t press that', 'bad', 'warning-circle'],
+      [{ result: 'cancelled', verb: 'cancel', say: 'Cancelled' }, 'do-cancelled', 'Cancelled · nothing done', 'quiet', 'x'],
+    ];
+    for (const [rec, kind, words, tone, glyph] of cases) {
+      const e = D.doEnding({ at_ms: now, ...rec }, now);
+      expect(e.kind).toBe(kind);
+      expect(D.said(kind, 'Kitty', '', e)).toBe(words);
+      expect(D.tone(kind)).toBe(tone);
+      expect(D.glyph(kind, e.verb)).toBe(glyph);
+      expect(D.holdFor(kind, e)).toBeGreaterThan(1000);
+    }
+  });
+  test('a failed tap is still the send’s ending; a failed command is the command’s', () => {
+    expect(D.doEnding({ result: 'failed', at_ms: now }, now).kind).toBe('send-failed');
+    expect(D.doEnding({ result: 'failed', verb: 'keys', at_ms: now }, now).kind).toBe('do-failed');
+  });
+  test('a card holds until shuush lets it go, never longer than twice its time', () => {
+    const e = D.doEnding({ result: 'ask', at_ms: now, until_ms: now + 6000, say: 'Close Zen?' }, now);
+    expect(D.holdFor('do-ask', e)).toBe(6000);
+    const long = D.doEnding({ result: 'ask', at_ms: now, until_ms: now + 600000 }, now);
+    expect(D.holdFor('do-ask', long)).toBe(2 * D.HOLD_MS['do-ask']);
+  });
+  test('the words heard: live at the side, the end of them; long ones are cut', () => {
+    expect(D.said('do-listening', 'Kitty', '', { heard: '' })).toBe('Say a command');
+    expect(D.said('do-listening', 'Kitty', '', { heard: 'go to' })).toBe('go to');
+    expect(D.said('do-listening', '', '', { heard: 'press control shift t and then something long enough' }).startsWith('…')).toBe(true);
+    const e = D.doEnding({ result: 'miss', at_ms: now, heard: 'x'.repeat(300) }, now);
+    expect(D.words({ phase: 'do-miss', heard: e.heard }).text.length).toBeLessThan(125);
+  });
+  test('what can be said, and which one, under the island; nothing else of a command', () => {
+    expect(D.words({ phase: 'do-help', hint: ['send', 'new line'] })).toEqual({ mode: 'final', text: 'send · new line' });
+    expect(D.words({ phase: 'do-help', hint: ['send', 'new line', 'scratch that', 'undo'] }).text).toBe('send · new line · scratch that');
+    expect(D.words({ phase: 'do-miss', heard: 'send it now' })).toEqual({ mode: 'final', text: '“send it now”' });
+    expect(D.words({ phase: 'do-miss', heard: 'send it now', hidden: true })).toEqual({ mode: '', text: '' });
+    expect(D.words({ phase: 'do-ask', options: [{ n: 1, say: 'Zen' }, { n: 2, say: 'Firefox' }] })).toEqual({ mode: 'final', text: '1 Zen · 2 Firefox' });
+    expect(D.words({ phase: 'do-ask', options: [] })).toEqual({ mode: '', text: '' });
+    expect(D.words({ phase: 'did', final: 'a take' })).toEqual({ mode: '', text: '' });
+    expect(D.words({ phase: 'do-listening', open: true, text: 'go to' })).toEqual({ mode: '', text: '' });
+  });
+  test('the island answers the card through shuush, values as arguments', () => {
+    const src = read('services/DictationLive.qml');
+    expect(src).toMatch(/exec shuush do "\$@"', "sh"\]\.concat\(args\)/);
+    expect(src).toMatch(/if \(doing \|\| \(rec && rec\.take_id && String\(rec\.take_id\) === doTake\)\) return;/);
   });
 });

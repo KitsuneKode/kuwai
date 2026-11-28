@@ -262,8 +262,22 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
   `do` router decides; the island reads its one-slot `do.json`). In a take it
   finishes the take and sends once the take is typed. Its endings share the
   take's slot and hold: Sent · T3 Code ✓ (done colour, a paper plane), Not sent ·
-  window closed, Not sent · focus moved, Not sent · nothing typed (warn colour), Nothing to send yet, and Commands come next for a hold
-  (writing colour), until spoken commands exist.
+  window closed, Not sent · focus moved, Not sent · nothing typed (warn colour), Nothing to send yet.
+- **A command (F10 held):** shuush's command take; the island shows it in the
+  writing colour, never the listening pink, with no bars: the command glyph
+  breathing and the words heard so far beside it in secondary text (they show
+  nowhere else: a command take never types and has no preedit). On release the
+  glyph runs a light through the words while it is matched, then one ending,
+  in shuush's terse words: Go to T3 Code ✓, Pressed Enter ✓, Sent · T3 Code
+  (the plane), Didn’t catch that with the words heard under it (secondary, a
+  question mark: nothing was done), Say a command and three of what can be
+  said (nothing heard), Cancelled · nothing done, Not in a terminal or Not
+  done · window closed (warn, a no sign). What can't be taken back asks first
+  in the warn colour with a raised hand: Close Zen? · tap Do (six seconds;
+  tap Do or say confirm, Esc or no leaves it; Which one? · say a number lists
+  the windows a name fits). Click for the expanded view: the words, the list
+  of what can be said, and the answers as buttons. A private field or a shared
+  screen: the action, never the words.
 
 ## Meetings (voxtype's meeting mode)
 

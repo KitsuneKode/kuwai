@@ -12,10 +12,14 @@ export const HOLD_MS = {
     delivered: 1800, clipboard: 5000, recovered: 12000, private: 2600,
     cancelled: 1400, nothing: 2200, silent: 4500, failed: 4500, untyped: 5000,
     sent: 1400, 'send-gone': 2600, 'send-moved': 2600, 'send-unsent': 2600, 'send-none': 2200,
-    'send-failed': 3000, commands: 1800
+    'send-failed': 3000, commands: 1800,
+    did: 1400, 'do-ask': 6000, 'do-miss': 3200, 'do-nothing': 4500, 'do-help': 6000, 'do-not': 2600,
+    'do-failed': 3000, 'do-cancelled': 1400
 };
 
 export const DO_FRESH_MS = 4000;
+export const DO_LIVE_MS = { listening: 120000, hearing: 25000 };
+export const HEARD_CHARS = 60;
 
 const DO_KINDS = {
     sent: 'sent', gone: 'send-gone', moved: 'send-moved', unsent: 'send-unsent', none: 'send-none',
@@ -44,24 +48,63 @@ export function ending(record, take) {
     return { kind, at, take: String(record.take_id || ''), chars: Number(record.chars) || 0, limit: record.limit_reached === true };
 }
 
+const COMMAND_KINDS = {
+    did: 'did', ask: 'do-ask', miss: 'do-miss', nothing: 'do-nothing', help: 'do-help', not: 'do-not',
+    cancelled: 'do-cancelled'
+};
+
+function strings(list, n) {
+    return (Array.isArray(list) ? list : []).slice(0, n).map(x => String(x || '')).filter(x => x);
+}
+
 export function doEnding(record, now) {
     if (!record || typeof record !== 'object') return null;
-    const kind = DO_KINDS[String(record.result || '')];
+    const result = String(record.result || '');
+    const command = COMMAND_KINDS[result] || (result === 'failed' && record.verb ? 'do-failed' : '');
+    const kind = command || DO_KINDS[result];
     if (!kind) return null;
     const at = Number(record.at_ms) || 0;
     if (!(at > 0) || Math.abs((Number(now) || 0) - at) > DO_FRESH_MS) return null;
-    return { kind, at, take: String(record.take_id || ''), cls: String(record.class || ''), chars: 0, limit: false };
+    const e = { kind, at, take: String(record.take_id || ''), cls: String(record.class || ''), chars: 0, limit: false };
+    if (!command) return e;
+    const until = Number(record.until_ms) || 0;
+    return Object.assign(e, {
+        verb: String(record.verb || ''), say: String(record.say || ''), heard: String(record.heard || ''),
+        near: String(record.near || ''), hint: strings(record.hint, 12),
+        options: (Array.isArray(record.options) ? record.options : []).slice(0, 5)
+            .map((o, i) => ({ n: Number(o && o.n) || i + 1, say: String((o && o.say) || '') })),
+        hold: kind === 'do-ask' && until > at ? Math.min(HOLD_MS['do-ask'] * 2, until - at) : 0
+    });
 }
 
-export function holdFor(kind) {
-    return HOLD_MS[kind] || 0;
+export function doLive(record, now) {
+    if (!record || typeof record !== 'object') return null;
+    const state = String(record.result || '');
+    const ttl = DO_LIVE_MS[state];
+    const at = Number(record.at_ms) || 0;
+    if (!ttl || !(at > 0) || (Number(now) || 0) - at > ttl) return null;
+    return { state, at, take: String(record.take_id || ''), cls: String(record.class || '') };
+}
+
+export function heard(text, n) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    const max = n || HEARD_CHARS;
+    return t.length > max ? t.slice(0, max - 1) + '…' : t;
+}
+
+export function holdFor(kind, e) {
+    return (e && e.hold) || HOLD_MS[kind] || 0;
 }
 
 export function listening(state) {
     return state === 'recording' || state === 'streaming';
 }
 
+export const COMMAND_LIVE = ['do-listening', 'do-working'];
+
 export function phase(s) {
+    if (s.command === 'listening' && listening(s.state)) return s.muted ? 'muted' : s.silent ? 'silent-mic' : 'do-listening';
+    if (s.command === 'hearing' || (s.command === 'listening' && s.state === 'transcribing')) return 'do-working';
     if (listening(s.state)) return s.muted ? 'muted' : s.silent ? 'silent-mic' : s.quiet ? 'quiet' : 'listening';
     if (s.state === 'transcribing') return 'writing';
     if (s.ending && HOLD_MS[s.ending.kind]) return s.ending.kind;
@@ -111,6 +154,14 @@ export function finalText(raw, since) {
 
 export function words(s) {
     if (s.phase === 'recovered') return { mode: 'note', text: 'Click to bring it back' };
+    if (s.phase === 'do-nothing' || s.phase === 'do-help') {
+        const h = strings(s.hint, 3);
+        return h.length ? { mode: 'final', text: h.join(' · ') } : { mode: '', text: '' };
+    }
+    if (s.phase === 'do-miss')
+        return !s.hidden && s.heard ? { mode: 'final', text: '“' + heard(s.heard, 120) + '”' } : { mode: '', text: '' };
+    if (s.phase === 'do-ask' && s.options && s.options.length)
+        return { mode: 'final', text: s.options.map(o => o.n + ' ' + o.say).join(' · ') };
     if (s.hidden || s.inField) return { mode: '', text: '' };
     if (s.phase === 'delivered' || s.phase === 'clipboard') {
         const line = firstLine(s.final);
@@ -121,9 +172,20 @@ export function words(s) {
     return { mode: '', text: '' };
 }
 
-export function said(phase, app, why) {
+export function said(phase, app, why, e) {
     const to = app ? ' into ' + app : '';
+    const d = e || {};
     switch (phase) {
+    case 'do-listening': return d.heard ? tail(d.heard, 40) : 'Say a command';
+    case 'do-working': return d.heard ? tail(d.heard, 40) : 'One moment';
+    case 'did': return d.say || 'Done';
+    case 'do-ask': return d.options && d.options.length ? (d.say || 'Which one?') + ' · say a number' : (d.say || 'Sure?') + ' · tap Do';
+    case 'do-miss': return 'Didn’t catch that';
+    case 'do-nothing': return 'Say a command';
+    case 'do-help': return 'You can say';
+    case 'do-not': return d.say || 'Not done';
+    case 'do-failed': return d.say || 'Couldn’t do that';
+    case 'do-cancelled': return 'Cancelled · nothing done';
     case 'listening': return app;
     case 'private-listening': return app ? 'Private · ' + app : 'Private take';
     case 'quiet': return 'Too quiet';
@@ -145,7 +207,7 @@ export function said(phase, app, why) {
     case 'send-unsent': return 'Not sent · nothing typed';
     case 'send-none': return 'Nothing to send yet';
     case 'send-failed': return 'Couldn’t send it';
-    case 'commands': return 'Commands come next';
+    case 'commands': return 'Commands are off';
     }
     return '';
 }
@@ -154,6 +216,11 @@ export const TONES = ['listening', 'writing', 'done', 'warn', 'bad'];
 
 export function tone(phase) {
     if (phase === 'listening') return 'listening';
+    if (phase === 'did') return 'done';
+    if (phase === 'do-ask' || phase === 'do-not') return 'warn';
+    if (phase === 'do-failed') return 'bad';
+    if (phase === 'do-listening' || phase === 'do-working' || phase === 'do-help') return 'writing';
+    if (phase === 'do-miss' || phase === 'do-nothing' || phase === 'do-cancelled') return 'quiet';
     if (phase === 'quiet' || phase === 'muted' || phase === 'silent-mic' || phase === 'recovered' || phase === 'clipboard') return 'warn';
     if (phase === 'send-gone' || phase === 'send-moved' || phase === 'send-unsent') return 'warn';
     if (phase === 'delivered' || phase === 'sent') return 'done';
@@ -162,8 +229,15 @@ export function tone(phase) {
     return 'quiet';
 }
 
-export function glyph(phase) {
+export function glyph(phase, verb) {
     switch (phase) {
+    case 'do-listening': case 'do-working': case 'do-help': return 'command';
+    case 'did': return verb === 'send' ? 'paper-plane-right' : 'check';
+    case 'do-ask': return 'hand';
+    case 'do-miss': case 'do-nothing': return 'question';
+    case 'do-not': return 'prohibit';
+    case 'do-failed': return 'warning-circle';
+    case 'do-cancelled': return 'x';
     case 'muted': return 'microphone-slash';
     case 'silent-mic': case 'silent': return 'microphone-slash';
     case 'delivered': return 'check';

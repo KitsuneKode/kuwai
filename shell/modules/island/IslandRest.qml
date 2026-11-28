@@ -157,6 +157,8 @@ Item {
         const line = s => { s = String(s || "").trim(); return s.length > 70 ? s.slice(0, 69) + "…" : s; };
         if (activity === "update") return [Updates.phaseLabel || "Updating", line(Updates.currentLine)].filter(x => x).join(" · ") + " · click for details";
         if (activity === "vox") return DictationLive.phase === "recovered" ? "Kept because the window changed · click to bring it back"
+            : DictationLive.commanding ? "A command" + (DictationLive.app ? " for " + DictationLive.app : "") + " · right-click to cancel"
+            : DictationLive.phase === "do-ask" ? DictationLive.said + " · click to answer · right-click to leave it"
             : DictationLive.live || DictationLive.writing ? "Dictating" + (DictationLive.app ? " into " + DictationLive.app : "") + " · click for more · right-click to cancel"
             : DictationLive.said;
         if (activity === "meet") return (Meeting.paused ? "Meeting paused · right-click to resume" : "Recording a meeting · right-click to pause") + " · click for the transcript";
@@ -174,7 +176,7 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: activity === "moment" && Moments.now ? [Moments.now.label, Moments.now.value].filter(x => x).join(", ")
         : activity === "auth" ? "A password is needed"
-        : activity === "vox" ? "Dictation, " + (DictationLive.writing ? "writing" : DictationLive.said || "listening")
+        : activity === "vox" ? (DictationLive.commanding || DictationLive.phase.startsWith("do-") || DictationLive.phase === "did" ? "Command, " : "Dictation, ") + (DictationLive.writing ? "writing" : DictationLive.said || "listening")
         : activity === "meet" ? (Meeting.paused ? "Meeting paused, " : "Recording a meeting, ") + Meeting.clock(rest.meetNow)
         : activity === "rec" ? "Screen recording"
         : activity === "timer" && Timers.next ? Timers.next.label + ", " + timerLeft + " left"
@@ -1007,7 +1009,7 @@ Item {
             if (rest.activity === "timer") { if (button === Qt.RightButton && Timers.next) Timers.cancel(Timers.next.id); return; }
             if (rest.activity === "meet") { if (button === Qt.RightButton) Meeting.togglePause(); else Meeting.openOn(rest.bar.screenName); return; }
             if (rest.activity === "vox") {
-                if (button === Qt.RightButton) { if (Activities.voxActive) DictationLive.cancel(); }
+                if (button === Qt.RightButton) { if (DictationLive.phase === "do-ask") DictationLive.dismiss(); else if (Activities.voxActive) DictationLive.cancel(); }
                 else if (DictationLive.phase === "recovered") DictationLive.bringBack();
                 else DictationLive.open(rest.bar.screenName);
             }
