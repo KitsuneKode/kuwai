@@ -1,6 +1,6 @@
 local K = require("kuwai.core")
 
-local M = { applied = {}, displaced = {}, hidden = {}, overrides = {}, fkeys = { "F7", "F8", "F10" } }
+local M = { applied = {}, displaced = {}, hidden = {}, overrides = {}, fkeys = { "F7", "F8" } }
 
 function M.path()
 	return K.config_home .. "/kuwai/keys.tsv"

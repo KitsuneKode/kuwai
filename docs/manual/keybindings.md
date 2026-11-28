@@ -5,7 +5,7 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 ## Customising shortcuts
 
 - Open **`Settings → Shortcuts`** (`Super+Ctrl+I`) and click any row to record a new chord. Conflicts are flagged before replacing; overrides are stored in `~/.config/kuwai/keys.tsv` and applied live (`kuwai keys`).
-- **Function keys:** `F7`, `F8`, and `F10` control brightness and mute by default. Switch **`Settings → Keyboard → Function keys`** to **Plain** (`kuwai set fKeys plain`) to leave `F7`/`F8`/`F10` to applications.
+- **Function keys:** `F7` and `F8` control brightness by default. Switch **`Settings → Keyboard → Function keys`** to **Plain** (`kuwai set fKeys plain`) to leave `F7`/`F8` to applications. `F9` and `F10` are dictation's: Talk and Do.
 - For custom app bindings, edit `~/.config/kuwai/hypr/user.lua`.
 
 ## Shell and island (`hypr/kuwai/binds.lua`)
@@ -133,7 +133,7 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 | `Super+Shift+P` | Colour picker (`hyprpicker -an`) |
 | `Super+Shift+Alt+R` | Screen recording setup or stop |
 | `Super+Ctrl+Alt+R` | Record region (press again to stop) |
-| `XF86AudioRaiseVolume` / `LowerVolume` / `Mute` (`F10`) | Output volume and mute |
+| `XF86AudioRaiseVolume` / `LowerVolume` / `Mute` | Output volume and mute |
 | `XF86AudioMicMute` / `Ctrl+Alt+M` | Toggle microphone mute |
 | `XF86AudioPlay` / `Prev` / `Next` (`Super+F7` / `F6` / `F8`) | Media play/pause, previous, next |
 | `XF86MonBrightnessUp` / `Down` (`F8` / `F7`) | Brightness (`Super+Alt+F7` toggles focused screen vs all screens) |
@@ -145,6 +145,7 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 | Keys | Action |
 | --- | --- |
 | `F9` (hold) | Push-to-talk dictation (tap for hands-free) |
+| `F10` (tap) | Do: send what you dictated (Enter in the window the last take went into, only while it still has focus; in a hands-free take, finish it and send once it is typed). Holding it is for spoken commands, which come next |
 | `Super+Ctrl+D` / `Super+Shift+F23` | Start / stop dictation |
 | `Super+Shift+D` / `Esc` | Cancel active dictation |
 | `Super+Ctrl+Alt+D` | Recover the last cancelled dictation (kept 10 min in RAM) |

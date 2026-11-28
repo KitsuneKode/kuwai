@@ -246,10 +246,10 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
 - **Reduced motion:** the dot stops breathing, the bars hold a still shape, the
   words don't slide; colour and words still change.
 - **One palette:** `Theme.dictation` is the pill's own colours, named once:
-  listening `#ff7a98` (pink), writing `#f2cc4d`, done `#86e0b4`, warn `#f2cc4d`,
+  listening `#ff7a98` (pink), writing `#a9a4ff` (periwinkle), done `#86e0b4`, warn `#f2cc4d`,
   bad `#f2594d`, and the bars' width and gap. The island's dot, bars, marks and
-  words, the ring around the window (pink while listening, amber while
-  writing) and shuush's pill when it shows (sent in `voxtype-pill.json` as
+  words, the ring around the window (pink while listening, periwinkle
+  while writing) and shuush's pill when it shows (sent in `voxtype-pill.json` as
   `palette`) all take it; each colour reads at 4.5:1 or better on the island.
 - **Marks:** the dot, the bars and the glyphs grow with Text size; a glyph's
   stroke follows its words (bold beside an ending's semibold words, regular
@@ -257,6 +257,13 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
   (opacity, scale 0.25 to 1, a 4 px blur clearing) on the enter and exit
   tokens, from wherever the last one was. The expanded view's headline carries
   the mark on its first line; its buttons are 40 px targets.
+- **The Do key (F10):** a tap sends: Enter into the window the last take went
+  into, only while that window is still there and still has focus (shuush's
+  `do` router decides; the island reads its one-slot `do.json`). In a take it
+  finishes the take and sends once the take is typed. Its endings share the
+  take's slot and hold: Sent · T3 Code ✓ (done colour, a paper plane), Not sent ·
+  window closed, Not sent · focus moved, Not sent · nothing typed (warn colour), Nothing to send yet, and Commands come next for a hold
+  (writing colour), until spoken commands exist.
 
 ## Meetings (voxtype's meeting mode)
 

@@ -33,6 +33,10 @@ if K.exists(SCRIPTS .. "voxtype-studio.py") then
 	bind("SUPER + ALT + D", "Voxtype Studio (history, corrections, vocabulary, snippets)", SCRIPTS .. "voxtype-studio.py")
 end
 K.bind_hold("F9", "Dictate while held (tap: hands-free)", TOGGLE .. " hold", TOGGLE .. " release")
+local DO = SCRIPTS .. "shuush_do.py"
+if K.exists(DO) then
+	K.bind_hold("F10", "Send what you dictated (tap)", "python3 -I " .. K.q(DO) .. " press", "python3 -I " .. K.q(DO) .. " release")
+end
 bind("SUPER + CTRL + E", "Edit the selection by voice", TOGGLE .. " command")
 
 bind("Escape", "", function()

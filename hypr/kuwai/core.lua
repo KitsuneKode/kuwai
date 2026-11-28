@@ -192,6 +192,9 @@ end
 K.shutting_down = false
 hl.on("hyprland.shutdown", function()
 	K.shutting_down = true
+	if K.counts_flush then
+		pcall(K.counts_flush)
+	end
 end)
 hl.on("hyprland.start", run_deferred)
 hl.on("config.reloaded", run_deferred)
@@ -254,6 +257,82 @@ function K.group(name)
 	group = name
 end
 
+K.counts_path = K.state_dir .. "/bind-counts.tsv"
+K.counts_keep_days = 60
+local counts = { pending = {}, armed = false }
+
+local function tsv_field(v)
+	return (tostring(v or ""):gsub("[%c]", " "))
+end
+
+function K.counts_flush()
+	counts.armed = false
+	if next(counts.pending) == nil then
+		return
+	end
+	local merged, order = {}, {}
+	local old = os.date("%Y-%m-%d", os.time() - K.counts_keep_days * 86400)
+	local s = K.read(K.counts_path) or ""
+	for line in s:gmatch("[^\n]+") do
+		local day, aid, n, grp, text = line:match("^([^\t]+)\t([^\t]+)\t(%d+)\t([^\t]*)\t([^\t]*)$")
+		if day and day >= old then
+			local k = day .. "\t" .. aid
+			if not merged[k] then
+				order[#order + 1] = k
+				merged[k] = { n = 0, group = grp, text = text }
+			end
+			merged[k].n = merged[k].n + tonumber(n)
+		end
+	end
+	for k, p in pairs(counts.pending) do
+		if not merged[k] then
+			order[#order + 1] = k
+			merged[k] = { n = 0, group = p.group, text = p.text }
+		end
+		merged[k].n = merged[k].n + p.n
+		merged[k].group, merged[k].text = p.group, p.text
+	end
+	counts.pending = {}
+	table.sort(order)
+	local tmp = K.counts_path .. ".tmp"
+	local f = io.open(tmp, "w")
+	if not f then
+		os.execute("mkdir -p " .. K.q(K.state_dir))
+		f = io.open(tmp, "w")
+		if not f then
+			return
+		end
+	end
+	for _, k in ipairs(order) do
+		local m = merged[k]
+		f:write(k, "\t", m.n, "\t", tsv_field(m.group), "\t", tsv_field(m.text), "\n")
+	end
+	f:close()
+	os.rename(tmp, K.counts_path)
+end
+
+function K.count_bind(id)
+	local e = K.palette_index[id]
+	if not e then
+		return
+	end
+	local k = os.date("%Y-%m-%d") .. "\t" .. tsv_field(e.aid)
+	local p = counts.pending[k]
+	if not p then
+		p = { n = 0 }
+		counts.pending[k] = p
+	end
+	p.n, p.group, p.text = p.n + 1, e.group, e.text
+	if not counts.armed then
+		counts.armed = true
+		pcall(hl.timer, K.counts_flush, { timeout = 60000, type = "oneshot" })
+	end
+end
+
+pcall(hl.on, "config.unload", function()
+	pcall(K.counts_flush)
+end)
+
 function K.bind(keys, desc, action, opts)
 	opts = opts or {}
 	local show = opts.show or keys
@@ -266,6 +345,17 @@ function K.bind(keys, desc, action, opts)
 		d = hl.dsp.exec_cmd(action)
 	end
 	local id = bind_id(keys, opts.release)
+	local counted = desc and desc ~= "" and submap == "" and not opts.mouse and not opts.release and not keys:find("^switch:")
+	local act = d
+	if counted then
+		act = function(...)
+			pcall(K.count_bind, id)
+			if type(d) == "function" then
+				return d(...)
+			end
+			return hl.dispatch(d)
+		end
+	end
 	if K.binds[id] then
 		local src = (debug.getinfo(2, "S") or {}).short_src or ""
 		local was = K.bind_desc[id]
@@ -280,15 +370,15 @@ function K.bind(keys, desc, action, opts)
 	for k, v in pairs(opts) do
 		spec[k] = v
 	end
-	local ok, b = pcall(hl.bind, keys, d, opts)
+	local ok, b = pcall(hl.bind, keys, act, opts)
 	if not ok then
 		K.err("bind '" .. keys .. "': " .. tostring(b))
 		return nil
 	end
 	K.binds[id] = b
 	K.bind_desc[id] = opts.description
-	K.bind_spec[id] = { keys = keys, d = d, opts = spec }
-	if desc and desc ~= "" and submap == "" and not opts.mouse and not opts.release and not keys:find("^switch:") then
+	K.bind_spec[id] = { keys = keys, d = act, opts = spec }
+	if counted then
 		if not K.palette_index[id] then
 			K.palette_order[#K.palette_order + 1] = id
 		end

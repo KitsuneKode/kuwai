@@ -173,3 +173,31 @@ describe('wiring', () => {
       expect(read(f)).not.toMatch(/textFormat:\s*Text\.(RichText|StyledText|MarkdownText)/);
   });
 });
+
+describe('the Do key, in the same slot as a take', () => {
+  const now = 1_800_000_000_000;
+  test('a fresh receipt from the Do key is an ending; a stale or unknown one is not', () => {
+    expect(D.doEnding({ result: 'sent', at_ms: now - 200, take_id: '9', class: 'kitty' }, now))
+      .toEqual({ kind: 'sent', at: now - 200, take: '9', cls: 'kitty', chars: 0, limit: false });
+    expect(D.doEnding({ result: 'gone', at_ms: now - 100 }, now).kind).toBe('send-gone');
+    expect(D.doEnding({ result: 'moved', at_ms: now }, now).kind).toBe('send-moved');
+    expect(D.doEnding({ result: 'commands', at_ms: now }, now).kind).toBe('commands');
+    expect(D.doEnding({ result: 'waiting', at_ms: now }, now)).toBeNull();
+    expect(D.doEnding({ result: 'sent', at_ms: now - D.DO_FRESH_MS - 1 }, now)).toBeNull();
+    expect(D.doEnding(null, now)).toBeNull();
+  });
+  test('it says where it went, or why it went nowhere', () => {
+    expect(D.said('sent', 'T3 Code')).toBe('Sent · T3 Code');
+    expect(D.said('sent', '')).toBe('Sent');
+    expect(D.said('send-gone', 'Kitty')).toBe('Not sent · window closed');
+    expect(D.said('send-moved', 'Kitty')).toBe('Not sent · focus moved');
+    expect(D.said('commands', '')).toBe('Commands come next');
+    expect(D.tone('sent')).toBe('done');
+    expect(D.tone('send-gone')).toBe('warn');
+    expect(D.phase({ state: 'idle', ending: { kind: 'sent' } })).toBe('sent');
+    expect(D.holdFor('sent')).toBe(D.holdFor('cancelled'));
+  });
+  test('its words never show the take', () => {
+    expect(D.words({ phase: 'sent', final: 'secret words' })).toEqual({ mode: '', text: '' });
+  });
+});
