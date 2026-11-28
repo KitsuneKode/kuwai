@@ -121,7 +121,7 @@ describe('one palette for the island, the ring and the pill', () => {
   });
   test('the pill is told the same colours, and only well-formed ones', () => {
     const w = pillWish('ticker', 1, null, 3, null, tokens);
-    expect(w.palette).toEqual({ listening: '#ff7a98', writing: '#f2cc4d', done: '#86e0b4', warn: '#f2cc4d', bad: '#f2594d' });
+    expect(w.palette).toEqual({ listening: '#ff7a98', writing: '#a9a4ff', done: '#86e0b4', warn: '#f2cc4d', bad: '#f2594d' });
     expect(pillWish('ticker', 1, null, 3, null, { ...tokens, bad: 'red' }).palette).toBeUndefined();
     expect(pillWish('ticker', 1, null, 3).palette).toBeUndefined();
   });
