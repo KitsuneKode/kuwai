@@ -125,12 +125,14 @@ export function said(phase, app, why) {
     return '';
 }
 
+export const TONES = ['listening', 'writing', 'done', 'warn', 'bad'];
+
 export function tone(phase) {
-    if (phase === 'listening') return 'red';
-    if (phase === 'quiet' || phase === 'muted' || phase === 'silent-mic' || phase === 'recovered' || phase === 'clipboard') return 'orange';
-    if (phase === 'delivered') return 'green';
-    if (phase === 'failed' || phase === 'untyped' || phase === 'silent') return 'red';
-    if (phase === 'writing') return 'accent';
+    if (phase === 'listening') return 'listening';
+    if (phase === 'quiet' || phase === 'muted' || phase === 'silent-mic' || phase === 'recovered' || phase === 'clipboard') return 'warn';
+    if (phase === 'delivered') return 'done';
+    if (phase === 'failed' || phase === 'untyped' || phase === 'silent') return 'bad';
+    if (phase === 'writing') return 'writing';
     return 'quiet';
 }
 

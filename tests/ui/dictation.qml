@@ -55,6 +55,11 @@ ShellRoot {
             files.running = true;
         }
         property var afterFiles: function() {}
+        FileView { id: outcomeOut; path: "/run/test/voxtype/outcome.json"; printErrors: false }
+        function ended(outcome) {
+            if ("recordingStart" in pill) pill.recordingStart = stage.t0;
+            outcomeOut.setText(JSON.stringify({ outcome: outcome, session_started_at_ms: stage.t0, at_ms: Date.now(), chars: outcome === "ok" ? finalText.length : 0, limit_reached: false }));
+        }
 
         QtObject {
             id: fakeAudio
@@ -289,9 +294,11 @@ ShellRoot {
                 [900, () => { voice = "none"; setVox("transcribing", liveNow); pill.daemonState = "transcribing"; }], finish(1500)]);
             else if (moment === "delivered") play([[300, () => say(words[0])], [700, () => say(words[1])],
                 [900, () => { voice = "none"; setVox("transcribing", liveNow); pill.daemonState = "transcribing"; }],
-                [1200, () => { pill.outputDoneAt = Date.now(); setVox("idle", ""); fieldPreedit = false; fieldText = finalText; pill.daemonState = "idle"; }], finish(1660)]);
+                [1150, () => stage.ended("ok")],
+                [1200, () => { if ("outputDoneAt" in pill) pill.outputDoneAt = Date.now(); setVox("idle", ""); fieldPreedit = false; fieldText = finalText; pill.daemonState = "idle"; }], finish(1660)]);
             else if (moment === "cancelled") play([[300, () => say(words[0])], [700, () => say(words[1])],
-                [1000, () => { voice = "none"; pill.cancelledAt = Date.now(); setVox("idle", ""); fieldPreedit = false; fieldText = ""; pill.daemonState = "idle"; }], finish(1300)]);
+                [950, () => stage.ended("cancelled")],
+                [1000, () => { voice = "none"; if ("cancelledAt" in pill) pill.cancelledAt = Date.now(); setVox("idle", ""); fieldPreedit = false; fieldText = ""; pill.daemonState = "idle"; }], finish(1300)]);
         }
         Timer { id: adoptLater; interval: 120; onTriggered: stage.adoptRing() }
         function rect(item) { if (!item) return null; const r = item.mapToItem(stage.contentItem, 0, 0, item.width, item.height); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }

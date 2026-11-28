@@ -26,7 +26,7 @@ Item {
     readonly property string detail: {
         if (live) return (app ? "Into " + app + " · " : "") + DictationLive.clock;
         if (phase === "writing") return app ? "Into " + app : "";
-        if (phase === "recovered") return (app ? "It was going into " + app + ". " : "") + "Bring it back to paste it where you are now.";
+        if (phase === "recovered") return (app ? "It was going into " + app + ".\n" : "") + "Bring it back to paste it where you are now.";
         if (phase === "quiet") return "Speak a little closer to the mic.";
         if (phase === "clipboard") return "The field didn’t take it, so it’s on the clipboard.";
         if (phase === "private") return "The field asked for privacy, so nothing was typed.";
@@ -59,13 +59,13 @@ Item {
             DictationMark {
                 id: lead
                 lead: true
-                anchors.verticalCenter: parent.verticalCenter
+                y: Math.round((title.contentHeight / Math.max(1, title.lineCount) - height) / 2)
             }
             Column {
-                anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - lead.width - parent.spacing
                 spacing: 2
                 Label {
+                    id: title
                     width: parent.width
                     wrapMode: Text.Wrap
                     text: panel.headline
@@ -135,6 +135,7 @@ Item {
                 visible: panel.live || panel.phase === "writing"
                 text: "Cancel"
                 kind: "secondary"
+                height: Math.max(implicitHeight, Theme.s5 + Theme.s4)
                 onClicked: DictationLive.cancel()
             }
             Ui.Button {
@@ -142,6 +143,7 @@ Item {
                 visible: panel.live
                 text: "Finish"
                 kind: "primary"
+                height: Math.max(implicitHeight, Theme.s5 + Theme.s4)
                 onClicked: DictationLive.finish()
             }
             Ui.Button {
@@ -149,6 +151,7 @@ Item {
                 visible: panel.phase === "recovered" && !DictationLive.bringFailed
                 text: "Bring back"
                 kind: "primary"
+                height: Math.max(implicitHeight, Theme.s5 + Theme.s4)
                 onClicked: DictationLive.bringBack()
             }
         }

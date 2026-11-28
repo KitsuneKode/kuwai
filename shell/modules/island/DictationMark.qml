@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import qs.config
 import qs.components
 import qs.services
@@ -15,26 +16,32 @@ Item {
     readonly property bool writing: DictationLive.writing
     readonly property bool still: Theme.reduceMotion || !moving
     readonly property bool hasGlyph: DictationLive.glyph !== ""
-    readonly property color liveTone: phase === "listening" ? Theme.textPrimary : Theme.orange
+    readonly property color liveTone: phase === "listening" ? Theme.textPrimary : Theme.dictation.warn
 
+    readonly property real markH: Theme.sp(Theme.glyphS)
+    readonly property real barTop: Theme.sp(Theme.s3 + 1)
+    readonly property real barLow: Theme.sp(3)
     implicitWidth: lead ? leadRow.implicitWidth : trail.implicitWidth
-    implicitHeight: Math.max(Theme.glyphS, lead ? leadRow.implicitHeight : trail.implicitHeight)
+    implicitHeight: Math.max(markH, lead ? leadRow.implicitHeight : trail.implicitHeight)
 
     Row {
         id: leadRow
         visible: mark.lead
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Theme.s2
+        spacing: Theme.sp(Theme.s2)
 
         Item {
             visible: mark.phase === "listening" || mark.phase === "quiet"
-            width: Theme.s2 + 2; height: Theme.glyphS
+            width: Theme.sp(Theme.s2 + 2); height: mark.markH
             anchors.verticalCenter: parent.verticalCenter
             Rectangle {
                 anchors.centerIn: parent
                 width: parent.width; height: width; radius: width / 2
-                color: Theme.red
-                SequentialAnimation on opacity {
+                color: Theme.dictation.listening
+                property real breath: 1
+                opacity: breathing.running ? breath : 1
+                SequentialAnimation on breath {
+                    id: breathing
                     running: mark.visible && mark.lead && mark.phase === "listening" && !mark.still
                     loops: Animation.Infinite
                     NumberAnimation { to: 0.45; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
@@ -46,7 +53,7 @@ Item {
             id: wave
             visible: mark.phase === "listening" || mark.phase === "quiet" || mark.writing
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
+            spacing: Theme.sp(Theme.dictation.barGap)
             property real sweep: 0
             NumberAnimation on sweep {
                 running: mark.visible && mark.lead && mark.writing && !mark.still
@@ -64,30 +71,60 @@ Item {
                         return 0.3 + 0.7 * Math.max(0, 1 - d * 2.5);
                     }
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 3; radius: 1.5
-                    height: mark.writing ? Math.round(Math.max(4, (Theme.s3 + 1) * shape * 0.7))
-                          : Math.round(Math.max(3, 3 + (Theme.s3 + 1) * (mark.still ? shape * 0.35 : (DictationLive.bars[index] || 0))))
-                    color: mark.writing ? Theme.accent : mark.phase === "quiet" ? Theme.orange : Theme.red
+                    width: Theme.sp(Theme.dictation.bar); radius: width / 2
+                    height: mark.writing ? Math.round(Math.max(mark.barLow + 1, mark.barTop * shape * 0.7))
+                          : Math.round(Math.max(mark.barLow, mark.barLow + mark.barTop * (mark.still ? shape * 0.35 : (DictationLive.bars[index] || 0))))
+                    color: mark.writing ? Theme.dictation.writing : mark.phase === "quiet" ? Theme.dictation.warn : Theme.dictation.listening
                     opacity: lit * (mark.phase === "quiet" ? 0.7 : 0.95)
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                 }
             }
         }
-        Icon {
-            id: icon
-            visible: mark.hasGlyph
+        Item {
+            id: glyphs
+            visible: mark.hasGlyph || a.k > 0.01 || b.k > 0.01
+            width: mark.markH; height: mark.markH
             anchors.verticalCenter: parent.verticalCenter
-            name: DictationLive.glyph
-            size: Theme.glyphS
-            color: DictationLive.tone
-            style: mark.phase === "delivered" || mark.phase === "cancelled" || mark.phase === "nothing" ? "bold" : "duotone"
-            transformOrigin: Item.Center
-            property string was: ""
-            onNameChanged: {
-                if (name !== "" && was !== name && !Theme.reduceMotion) { scale = 0.6; pop.restart(); }
-                was = name;
+            readonly property string want: DictationLive.glyph
+            property bool flip: false
+            onWantChanged: swap()
+            Component.onCompleted: { a.name = want; a.tone = DictationLive.tone; a.bold = mark.boldGlyph; a.settle(); }
+            function swap() {
+                const cur = flip ? b : a, next = flip ? a : b;
+                if (want === "") { cur.gone = true; return; }
+                if (want === cur.name) { cur.tone = DictationLive.tone; cur.bold = mark.boldGlyph; cur.gone = false; return; }
+                next.name = want; next.tone = DictationLive.tone; next.bold = mark.boldGlyph; next.gone = false;
+                cur.gone = true;
+                flip = !flip;
             }
-            NumberAnimation { id: pop; target: icon; property: "scale"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            GlyphSlot { id: a; on: !glyphs.flip && !gone && name !== "" }
+            GlyphSlot { id: b; on: glyphs.flip && !gone && name !== "" }
+        }
+    }
+    readonly property bool boldGlyph: !live
+
+    component GlyphSlot: Item {
+        id: slot
+        property string name: ""
+        property color tone: Theme.textSecondary
+        property bool bold: true
+        property bool gone: false
+        property bool on: false
+        property real k: on ? 1 : 0
+        function settle() { glide.enabled = false; k = Qt.binding(() => slot.on ? 1 : 0); glide.enabled = true; }
+        Behavior on k { id: glide; NumberAnimation { duration: slot.on ? Theme.enterMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        anchors.fill: parent
+        opacity: k
+        visible: k > 0.01
+        scale: Theme.reduceMotion ? 1 : 0.25 + 0.75 * k
+        layer.enabled: !Theme.reduceMotion && k > 0.01 && k < 0.99
+        layer.effect: MultiEffect { blurEnabled: true; blurMax: Theme.s1; blur: 1 - slot.k; autoPaddingEnabled: true }
+        Icon {
+            anchors.centerIn: parent
+            name: slot.name
+            size: mark.markH
+            color: slot.tone
+            style: slot.bold ? "bold" : "regular"
         }
     }
 
@@ -108,7 +145,8 @@ Item {
             visible: DictationLive.privateTake && (mark.live || mark.writing)
             anchors.verticalCenter: parent.verticalCenter
             name: "lock-simple"
-            size: Theme.glyphS
+            size: mark.markH
+            style: "regular"
             color: Theme.textSecondary
         }
         Shimmer {
@@ -128,7 +166,7 @@ Item {
             text: words
             size: mark.live ? Theme.tSub : Theme.tBody
             weight: mark.live ? Theme.wMedium : Theme.wSemibold
-            color: mark.live ? (mark.phase === "listening" ? Theme.textSecondary : Theme.orange)
+            color: mark.live ? (mark.phase === "listening" ? Theme.textSecondary : Theme.dictation.warn)
                  : mark.phase === "delivered" ? Theme.textPrimary
                  : mark.phase === "cancelled" || mark.phase === "nothing" || mark.phase === "private" ? Theme.textSecondary
                  : DictationLive.tone

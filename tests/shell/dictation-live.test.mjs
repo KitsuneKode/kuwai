@@ -107,7 +107,7 @@ describe('what it says', () => {
   test('every phase has words, a tone and (for an ending) a mark', () => {
     for (const p of D.LIVE.concat(['writing'], D.ENDINGS)) {
       expect(D.said(p, 'Kitty') || p === 'listening').toBeTruthy();
-      expect(D.tone(p)).toBeTruthy();
+      expect(D.TONES.concat(['quiet'])).toContain(D.tone(p));
     }
     for (const p of D.ENDINGS) expect(D.glyph(p)).toBeTruthy();
   });

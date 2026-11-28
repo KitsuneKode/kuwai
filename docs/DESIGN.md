@@ -223,7 +223,7 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
   included; a running meeting keeps its small mark (● 12:04) beside it; music
   steps into its capsule. A notification that isn't critical waits until the
   take is written (`Notifs.peekWaits`), then peeks as usual.
-- **States:** listening (a breathing red dot, five bars from the mic, the clock,
+- **States:** listening (a breathing pink dot, five bars from the mic, the clock,
   where it goes: "0:12 T3 Code"); too quiet (orange, three seconds without a
   word); mic muted or sending nothing (a crossed mic); writing (the bars turn
   accent and a light runs through them, "Writing into Kitty"); then the ending,
@@ -245,6 +245,18 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
   cancels as before.
 - **Reduced motion:** the dot stops breathing, the bars hold a still shape, the
   words don't slide; colour and words still change.
+- **One palette:** `Theme.dictation` is the pill's own colours, named once:
+  listening `#ff7a98` (pink), writing `#f2cc4d`, done `#86e0b4`, warn `#f2cc4d`,
+  bad `#f2594d`, and the bars' width and gap. The island's dot, bars, marks and
+  words, the ring around the window (pink while listening, amber while
+  writing) and shuush's pill when it shows (sent in `voxtype-pill.json` as
+  `palette`) all take it; each colour reads at 4.5:1 or better on the island.
+- **Marks:** the dot, the bars and the glyphs grow with Text size; a glyph's
+  stroke follows its words (bold beside an ending's semibold words, regular
+  beside the live ones); one glyph gives way to the next by a cross-fade
+  (opacity, scale 0.25 to 1, a 4 px blur clearing) on the enter and exit
+  tokens, from wherever the last one was. The expanded view's headline carries
+  the mark on its first line; its buttons are 40 px targets.
 
 ## Meetings (voxtype's meeting mode)
 

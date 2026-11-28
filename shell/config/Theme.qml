@@ -187,6 +187,7 @@ Singleton {
     // Red as words (a critical label): Apple's accessible red, lighter than
     // red so it reads as text on glass.
     readonly property color redText: "#ff6961"
+    readonly property var dictation: ({ listening: "#ff7a98", writing: "#f2cc4d", done: "#86e0b4", warn: "#f2cc4d", bad: "#f2594d", bar: 3, barGap: 2 })
     readonly property color inkOnLight: glassBlack   // text and glyphs on a light fill: a selected chip, today, a white badge or button
 
     // The theme's own colour, the way HyDE's colour mode says (Themes panel →

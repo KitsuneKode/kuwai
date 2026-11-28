@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { captionWanted, listen, logical, pillWish, place, quiet } from '../../shell/modules/voxtype/voxRing.mjs';
+import { readFileSync } from 'node:fs';
 
 const look = { border: 2, rounding: 18, gap: 3, stroke: 3 };
 const dp = { id: 0, name: 'DP-3', x: 1920, y: 0, width: 2560, height: 1440, scale: 1, transform: 0, reserved: [0, 36, 0, 0],
@@ -108,5 +109,35 @@ describe('what the pill is told', () => {
     expect(captionWanted('ticker', false)).toBe(false);
     expect(captionWanted('island', false)).toBe(false);
     expect(captionWanted('island', true)).toBe(false);
+  });
+});
+
+describe('one palette for the island, the ring and the pill', () => {
+  const theme = readFileSync(new URL('../../shell/config/Theme.qml', import.meta.url), 'utf8');
+  const tokens = JSON.parse(theme.match(/readonly property var dictation: \((\{.*\})\)/)[1].replace(/(\w+):/g, '"$1":'));
+  test('Theme names the five colours and the bars once', () => {
+    expect(Object.keys(tokens).sort()).toEqual(['bad', 'bar', 'barGap', 'done', 'listening', 'warn', 'writing']);
+    expect(tokens.listening).toBe('#ff7a98');
+  });
+  test('the pill is told the same colours, and only well-formed ones', () => {
+    const w = pillWish('ticker', 1, null, 3, null, tokens);
+    expect(w.palette).toEqual({ listening: '#ff7a98', writing: '#f2cc4d', done: '#86e0b4', warn: '#f2cc4d', bad: '#f2594d' });
+    expect(pillWish('ticker', 1, null, 3, null, { ...tokens, bad: 'red' }).palette).toBeUndefined();
+    expect(pillWish('ticker', 1, null, 3).palette).toBeUndefined();
+  });
+  test('the ring and the island draw from it, not from the system red or the accent', () => {
+    const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
+    const ring = read('modules/voxtype/VoxTarget.qml');
+    expect(ring).toContain('property color listenColor: Theme.dictation.listening');
+    expect(ring).toContain('property color writeColor: Theme.dictation.writing');
+    expect(ring).toContain('Theme.dictation)');
+    const mark = read('modules/island/DictationMark.qml');
+    expect(mark).not.toMatch(/Theme\.(red|orange|green|accent)\b/);
+    expect(read('services/DictationLive.qml')).not.toMatch(/Theme\.(red|orange|green|accent)\b/);
+  });
+  test('text in these colours reads at 4.5:1 or more on the island', () => {
+    const lum = hex => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    const ground = lum('#0f0f0f');
+    for (const k of ['listening', 'writing', 'done', 'warn', 'bad']) expect((lum(tokens[k]) + 0.05) / (ground + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
 });

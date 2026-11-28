@@ -56,7 +56,7 @@ Singleton {
     readonly property string saidPrivate: D.said("private-listening", app, "")
     readonly property string clock: D.clock(elapsed)
     readonly property string glyph: D.glyph(phase)
-    readonly property color tone: ({ red: Theme.red, orange: Theme.orange, green: Theme.green, accent: Theme.accent, quiet: Theme.textSecondary })[D.tone(phase)]
+    readonly property color tone: D.tone(phase) === "quiet" ? Theme.textSecondary : Theme.dictation[D.tone(phase)]
     readonly property string fullText: hidden || fieldTake || Activities.voxInField ? "" : (live || writing ? Activities.voxText : phase === "delivered" || phase === "clipboard" ? final : "")
 
     function wordsHere(screenName) {

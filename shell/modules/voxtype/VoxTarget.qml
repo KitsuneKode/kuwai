@@ -49,7 +49,7 @@ Scope {
     }
 
     FileView { id: wishFile; path: root.runtime + "/kuwai/voxtype-pill.json"; printErrors: false }
-    readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }))
+    readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictation))
     onWishChanged: wishFile.setText(wish + "\n")
     Timer { interval: 1500; running: true; onTriggered: wishFile.setText(root.wish + "\n") }
 
@@ -176,10 +176,9 @@ Scope {
                         }
                         property vector4d hist0: root.hist0
                         property vector4d hist1: root.hist1
-                        property color listenColor: Theme.red
-                        property color writeColor: Qt.lighter(Theme.accent, 1.25)
-                        property color writeColor2: Theme.accent.hslHue < 0 ? Theme.purple
-                            : Qt.hsla((Theme.accent.hslHue + 0.14) % 1, Theme.accent.hslSaturation, Math.min(0.72, Theme.accent.hslLightness + 0.08), 1)
+                        property color listenColor: Theme.dictation.listening
+                        property color writeColor: Theme.dictation.writing
+                        property color writeColor2: Qt.lighter(Theme.dictation.writing, 1.15)
                         fragmentShader: Qt.resolvedUrl("../../shaders/voxring.frag.qsb")
                     }
                 }
