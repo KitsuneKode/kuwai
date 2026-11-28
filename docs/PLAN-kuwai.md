@@ -384,7 +384,7 @@ Landed and live (stable d1ff63a, then the row polish): Settings → Shortcuts
 rebinds any kuwai action (a key-free submap so the chord reaches the panel;
 conflicts named, Replace moves a chord off another action; ~/.config/kuwai/keys.tsv,
 `kuwai keys`, hypr/kuwai/keys.lua applies it live after user.lua). Keyboard →
-Function keys: F7/F8/F10 kuwai's (default) or plain (settings fKeys). Agents:
+Function keys: F7/F8 kuwai's (default) or plain (settings fKeys); F10 is the Do key (dictation). Agents:
 one canonical key per session (kitty pane, T3 thread, hook session) in
 agents.mjs `sessions`; every surface reads Agents.sessions / Agents.tally
 (tests/shell/agents-identity.test.mjs). Proven live: a rebind and its reset,

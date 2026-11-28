@@ -11,6 +11,7 @@ local function run(state, keys)
     package.loaded['kuwai.core'] = {
         home = '/fixture', runtime = '/run', voxtype_scripts = '/s/', bin = '/kuwai/bin',
         has = function() return true end,
+        q = function(s) return "'" .. s .. "'" end,
         exists = function() return true end,
         read_line = function(path) return files[path] end,
         bind = function(keys_, _, fn) if keys_ == 'Escape' then esc = fn end end,

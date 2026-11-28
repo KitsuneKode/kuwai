@@ -116,19 +116,20 @@ write({})
 M.plain_fkeys = nil
 assert(not M.plain(), 'F-keys act as kuwai actions by default')
 M.apply()
-assert(bound('F7') == 1 and bound('F8') == 1 and bound('F10') == 1, 'F7, F8 and F10 are bound by default')
+assert(bound('F7') == 1 and bound('F8') == 1, 'F7 and F8 are bound by default')
+assert(bound('F10') == 0, 'F10 is no second Mute: it is the Do key, bound with dictation')
 local f = assert(io.open(dir .. '/kuwai/settings.json', 'w'))
 f:write('{\n  "clock24": true,\n  "fKeys": "plain"\n}\n')
 f:close()
 M.plain_fkeys = nil
 assert(M.plain(), 'the setting is read from the shell settings')
 M.apply()
-assert(bound('F7') == 0 and bound('F8') == 0 and bound('F10') == 0, 'plain F-keys leave F7, F8 and F10 to the apps')
+assert(bound('F7') == 0 and bound('F8') == 0, 'plain F-keys leave F7 and F8 to the apps')
 assert(M.hidden[K.bind_id('F7')], 'and the palette leaves them out')
 assert(bound('XF86MonBrightnessDown') == 1 and bound('SUPER + F7') == 1, 'the media keys and Super+F7 stay')
 M.plain_fkeys = false
 M.apply()
-assert(bound('F7') == 1 and bound('F10') == 1 and not M.hidden[K.bind_id('F7')], 'switching back binds them again')
+assert(bound('F7') == 1 and bound('F8') == 1 and not M.hidden[K.bind_id('F7')], 'switching back binds them again')
 
 os.execute('rm -rf ' .. dir)
 print('keys fixtures pass')

@@ -12794,6 +12794,17 @@
        "def": "F9",
        "custom": false,
        "fixed": true
+      },
+      {
+       "id": "b901",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
       }
      ]
     ],
@@ -13238,6 +13249,17 @@
        "def": "F9",
        "custom": false,
        "fixed": true
+      },
+      {
+       "id": "b901",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
       }
      ]
     ],
@@ -13678,6 +13700,17 @@
        "keys": "F9",
        "aid": "F9",
        "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b901",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
        "custom": false,
        "fixed": true
       }
@@ -16034,6 +16067,17 @@
        "fixed": true
       },
       {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
        "id": "b205",
        "kind": "bind",
        "group": "Dictation",
@@ -16228,6 +16272,17 @@
        "fixed": true
       },
       {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
        "id": "b205",
        "kind": "bind",
        "group": "Dictation",
@@ -16408,6 +16463,17 @@
        "keys": "F9",
        "aid": "F9",
        "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
        "custom": false,
        "fixed": true
       },
@@ -16627,6 +16693,17 @@
        "fixed": true
       },
       {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
        "id": "b205",
        "kind": "bind",
        "group": "Dictation",
@@ -16842,6 +16919,17 @@
        "fixed": true
       },
       {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
        "id": "b205",
        "kind": "bind",
        "group": "Dictation",
@@ -17043,6 +17131,17 @@
        "fixed": true
       },
       {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
        "id": "b205",
        "kind": "bind",
        "group": "Dictation",
@@ -17194,6 +17293,17 @@
        "keys": "F9",
        "aid": "F9",
        "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
        "custom": false,
        "fixed": true
       },
@@ -17415,6 +17525,17 @@
        "fixed": true
       },
       {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
        "id": "b205",
        "kind": "bind",
        "group": "Dictation",
@@ -17626,6 +17747,17 @@
        "keys": "F9",
        "aid": "F9",
        "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
        "custom": false,
        "fixed": true
       },
@@ -17845,6 +17977,17 @@
        "fixed": true
       },
       {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
        "id": "b205",
        "kind": "bind",
        "group": "Dictation",
@@ -18060,6 +18203,17 @@
        "fixed": true
       },
       {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
        "id": "b205",
        "kind": "bind",
        "group": "Dictation",
@@ -18241,6 +18395,17 @@
        "keys": "F9",
        "aid": "F9",
        "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
        "custom": false,
        "fixed": true
       },
@@ -18443,6 +18608,17 @@
        "keys": "F9",
        "aid": "F9",
        "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
        "custom": false,
        "fixed": true
       },
@@ -18665,6 +18841,17 @@
        "fixed": true
       },
       {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
        "id": "b205",
        "kind": "bind",
        "group": "Dictation",
@@ -18879,6 +19066,17 @@
        "keys": "F9",
        "aid": "F9",
        "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Send what you dictated (tap)",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
        "custom": false,
        "fixed": true
       },
@@ -23488,6 +23686,294 @@
      "DictationLive",
      "final",
      ""
+    ]
+   ]
+  },
+  {
+   "id": "dictation/sent",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "sent",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false
+     }
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ]
+   ]
+  },
+  {
+   "id": "dictation/send-gone",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "send-gone",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false
+     }
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ]
+   ]
+  },
+  {
+   "id": "dictation/send-moved",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "send-moved",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false
+     }
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ]
+   ]
+  },
+  {
+   "id": "dictation/commands",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "commands",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false
+     }
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
     ]
    ]
   },

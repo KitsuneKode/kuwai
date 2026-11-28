@@ -132,6 +132,22 @@ Singleton {
         endHold.interval = D.holdFor(e.kind);
         endHold.restart();
     }
+    function settleDo(raw) {
+        if (staged || Activities.voxActive) return;
+        let rec = null;
+        try { rec = JSON.parse(raw || "null"); } catch (e) { rec = null; }
+        const e = D.doEnding(rec, Date.now());
+        if (!e || (ending && ending.at === e.at)) return;
+        if (e.cls) app = appFor(e.cls);
+        ending = e;
+        endHold.interval = D.holdFor(e.kind);
+        endHold.restart();
+    }
+    function appFor(cls) {
+        let entry = null;
+        try { entry = cls ? DesktopEntries.heuristicLookup(cls) : null; } catch (e) { entry = null; }
+        return D.appName(cls, entry && entry.name ? entry.name : "");
+    }
     Timer { id: endHold; onTriggered: { root.ending = null; root.bringFailed = false; } }
     onPhaseChanged: if (phase === "" && Island.panel === "dictation") Island.close()
 
@@ -150,6 +166,13 @@ Singleton {
         printErrors: false
         onFileChanged: reload()
         onLoaded: root.settle(text())
+    }
+    FileView {
+        path: root.dir + "/do.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.settleDo(text())
     }
     FileView {
         id: finalFile
@@ -190,10 +213,7 @@ Singleton {
         onLoaded: {
             let w = {};
             try { w = JSON.parse(text() || "{}") || {}; } catch (e) { w = {}; }
-            const cls = String(w.class || "");
-            let entry = null;
-            try { entry = cls ? DesktopEntries.heuristicLookup(cls) : null; } catch (e) { entry = null; }
-            root.app = D.appName(cls, entry && entry.name ? entry.name : "");
+            root.app = root.appFor(String(w.class || ""));
         }
         onLoadFailed: root.app = ""
     }

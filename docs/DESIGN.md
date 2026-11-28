@@ -245,6 +245,13 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
   cancels as before.
 - **Reduced motion:** the dot stops breathing, the bars hold a still shape, the
   words don't slide; colour and words still change.
+- **The Do key (F10):** a tap sends: Enter into the window the last take went
+  into, only while that window is still there and still has focus (shuush's
+  `do` router decides; the island reads its one-slot `do.json`). In a take it
+  finishes the take and sends once the take is typed. Its endings share the
+  take's slot and hold: Sent · T3 Code ✓ (green, a paper plane), Not sent ·
+  window closed, Not sent · focus moved, Not sent · nothing typed (orange), Nothing to send yet, and Commands come next for a hold
+  (accent), until spoken commands exist.
 
 ## Meetings (voxtype's meeting mode)
 

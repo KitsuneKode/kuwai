@@ -34,6 +34,11 @@ Item {
         if (phase === "silent" || phase === "silent-mic" || phase === "muted") return "Check the microphone in Sound.";
         if (phase === "failed") return "Nothing was typed. Try again in a moment.";
         if (phase === "untyped") return "The window didn’t take the text.";
+        if (phase === "send-gone" || phase === "send-moved") return "Enter goes only to the window you dictated into, while it has focus.";
+        if (phase === "send-unsent") return "The take wasn’t typed, so there was nothing to send.";
+        if (phase === "send-none") return "Dictate first, then tap to send it.";
+        if (phase === "send-failed") return "The key couldn’t reach the window. Press Enter there.";
+        if (phase === "commands") return "A tap sends. Holding it to speak a command comes next.";
         return "";
     }
     readonly property string emptyText: DictationLive.hidden ? (DictationLive.privateTake ? "A private field: its words never show here." : "Words are hidden while your screen is shared.")

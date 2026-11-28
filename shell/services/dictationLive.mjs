@@ -10,7 +10,16 @@ export const BARS = 5;
 
 export const HOLD_MS = {
     delivered: 1800, clipboard: 5000, recovered: 12000, private: 2600,
-    cancelled: 1400, nothing: 2200, silent: 4500, failed: 4500, untyped: 5000
+    cancelled: 1400, nothing: 2200, silent: 4500, failed: 4500, untyped: 5000,
+    sent: 1400, 'send-gone': 2600, 'send-moved': 2600, 'send-unsent': 2600, 'send-none': 2200,
+    'send-failed': 3000, commands: 1800
+};
+
+export const DO_FRESH_MS = 4000;
+
+const DO_KINDS = {
+    sent: 'sent', gone: 'send-gone', moved: 'send-moved', unsent: 'send-unsent', none: 'send-none',
+    failed: 'send-failed', commands: 'commands'
 };
 
 const KINDS = {
@@ -33,6 +42,15 @@ export function ending(record, take) {
     const id = String((take && take.id) || '');
     if (record.take_id && id && String(record.take_id) !== id) return null;
     return { kind, at, take: String(record.take_id || ''), chars: Number(record.chars) || 0, limit: record.limit_reached === true };
+}
+
+export function doEnding(record, now) {
+    if (!record || typeof record !== 'object') return null;
+    const kind = DO_KINDS[String(record.result || '')];
+    if (!kind) return null;
+    const at = Number(record.at_ms) || 0;
+    if (!(at > 0) || Math.abs((Number(now) || 0) - at) > DO_FRESH_MS) return null;
+    return { kind, at, take: String(record.take_id || ''), cls: String(record.class || ''), chars: 0, limit: false };
 }
 
 export function holdFor(kind) {
@@ -121,6 +139,13 @@ export function said(phase, app, why) {
     case 'silent': return 'The mic sent no sound';
     case 'failed': return why === 'limit' ? 'Too long to write out' : 'Couldn’t write that out';
     case 'untyped': return 'Couldn’t type it' + to;
+    case 'sent': return app ? 'Sent · ' + app : 'Sent';
+    case 'send-gone': return 'Not sent · window closed';
+    case 'send-moved': return 'Not sent · focus moved';
+    case 'send-unsent': return 'Not sent · nothing typed';
+    case 'send-none': return 'Nothing to send yet';
+    case 'send-failed': return 'Couldn’t send it';
+    case 'commands': return 'Commands come next';
     }
     return '';
 }
@@ -128,9 +153,10 @@ export function said(phase, app, why) {
 export function tone(phase) {
     if (phase === 'listening') return 'red';
     if (phase === 'quiet' || phase === 'muted' || phase === 'silent-mic' || phase === 'recovered' || phase === 'clipboard') return 'orange';
-    if (phase === 'delivered') return 'green';
-    if (phase === 'failed' || phase === 'untyped' || phase === 'silent') return 'red';
-    if (phase === 'writing') return 'accent';
+    if (phase === 'send-gone' || phase === 'send-moved' || phase === 'send-unsent') return 'orange';
+    if (phase === 'delivered' || phase === 'sent') return 'green';
+    if (phase === 'failed' || phase === 'untyped' || phase === 'silent' || phase === 'send-failed') return 'red';
+    if (phase === 'writing' || phase === 'commands') return 'accent';
     return 'quiet';
 }
 
@@ -143,7 +169,10 @@ export function glyph(phase) {
     case 'recovered': return 'arrow-u-up-left';
     case 'private': return 'lock-simple';
     case 'cancelled': case 'nothing': return 'x';
-    case 'failed': case 'untyped': return 'warning-circle';
+    case 'failed': case 'untyped': case 'send-failed': return 'warning-circle';
+    case 'sent': return 'paper-plane-right';
+    case 'send-gone': case 'send-moved': case 'send-unsent': case 'send-none': return 'prohibit';
+    case 'commands': return 'command';
     }
     return '';
 }

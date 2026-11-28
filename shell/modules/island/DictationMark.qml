@@ -80,7 +80,7 @@ Item {
             name: DictationLive.glyph
             size: Theme.glyphS
             color: DictationLive.tone
-            style: mark.phase === "delivered" || mark.phase === "cancelled" || mark.phase === "nothing" ? "bold" : "duotone"
+            style: mark.phase === "delivered" || mark.phase === "sent" || mark.phase === "cancelled" || mark.phase === "nothing" ? "bold" : "duotone"
             transformOrigin: Item.Center
             property string was: ""
             onNameChanged: {
