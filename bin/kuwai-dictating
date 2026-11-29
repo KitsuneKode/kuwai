@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -u
+dir=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/voxtype
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/voxtype/config.toml
+case $(head -c 32 "$dir/state" 2>/dev/null) in recording*|streaming*|transcribing*) ;; *) exit 1 ;; esac
+max=$(sed -n 's/^[[:space:]]*max_duration_secs[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$conf" 2>/dev/null | head -1)
+longest=$(( ${max:-900} + 60 ))
+[ -n "$(find "$dir/state" -newermt "@$(( $(date +%s) - longest ))" 2>/dev/null)" ] || exit 1
+pid=$(cat "$dir/pid" 2>/dev/null)
+case $pid in ''|*[!0-9]*) pid=0 ;; esac
+[ "$(cat "/proc/$pid/comm" 2>/dev/null)" = voxtype ] && exit 0
+systemctl --user -q is-active voxtype.service 2>/dev/null || exit 1

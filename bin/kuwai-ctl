@@ -520,15 +520,16 @@ case ${1:-} in
     bar)           shift; bar "$@" ;;
     lock)
         if ! ipc lock lock 2>/dev/null; then
-            command -v hyprlock >/dev/null || { echo "kuwai: the shell isn't answering and hyprlock isn't installed: not locked" >&2; exit 1; }
-            pidof hyprlock >/dev/null || setsid -f hyprlock >/dev/null 2>&1 </dev/null
+            # shellcheck source=lib/fallback-lock.sh
+            . "$KUWAI/lib/fallback-lock.sh"
+            fallback_lock_confirmed && exit 0
+            fallback_lock_start || { echo "kuwai: the shell isn't answering and hyprlock isn't installed: not locked" >&2; exit 1; }
             for _ in $(seq 20); do pidof hyprlock >/dev/null && break; sleep 0.05; done
             pidof hyprlock >/dev/null || { echo "kuwai: hyprlock didn't start: not locked" >&2; exit 1; }
-            if [ "${2:-}" = --wait ]; then
-                echo "kuwai: fallback lock requested, but lock readiness cannot be confirmed; refusing success" >&2
-                exit 1
-            fi
-            exit 0
+            [ "${2:-}" = --wait ] || exit 0
+            for _ in $(seq 60); do fallback_lock_confirmed && exit 0; sleep 0.05; done
+            echo "kuwai: hyprlock is running, but its lock readiness isn't confirmed: not locked" >&2
+            exit 1
         fi
         if [ "${2:-}" = --wait ]; then
             for _ in $(seq 60); do [ "$(ipc lock state)" = locked ] && exit 0; sleep 0.05; done

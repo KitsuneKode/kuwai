@@ -5,7 +5,7 @@
   "kuwai-activity"
  ],
  "seed": {
-  ".local/state/kuwai/notifications.json": {
+  "state/kuwai/notifications.json": {
    "dnd": false,
    "lastSeen": "@now-3000000ms",
    "history": [
@@ -20235,7 +20235,14 @@
      }
     },
     "bar": {}
-   }
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ]
+   ]
   },
   {
    "id": "meeting/offer-worst",
@@ -20259,7 +20266,14 @@
      }
     },
     "bar": {}
-   }
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ]
+   ]
   },
   {
    "id": "meeting/new-machine",
@@ -20275,6 +20289,11 @@
      "Meeting",
      "enabledState",
      "off"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -20296,6 +20315,11 @@
      "Meeting",
      "enabledState",
      "missing"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -20317,6 +20341,11 @@
      "Meeting",
      "enabledState",
      "restart"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -20338,6 +20367,11 @@
      "Meeting",
      "enabledState",
      "on"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -20461,6 +20495,11 @@
      "Meeting",
      "noticeText",
      "Laws on recording and transcribing conversations differ by place, and some require everyone on the call to agree. Voxtype doesn't tell the other people for you, so let them know you're using a meeting assistant."
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -20509,6 +20548,11 @@
       "lastStartedAt": 0,
       "endedAt": 0
      }
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -20617,6 +20661,11 @@
       "lastStartedAt": 0,
       "endedAt": 0
      }
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -20740,6 +20789,11 @@
      "Activities",
      "voxState",
      "recording"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -20821,6 +20875,11 @@
       "lastStartedAt": 0,
       "endedAt": 0
      }
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -21089,6 +21148,11 @@
       "lastStartedAt": 0,
       "endedAt": 0
      }
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -21216,6 +21280,11 @@
       "lastStartedAt": 0,
       "endedAt": 0
      }
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -21324,6 +21393,11 @@
       "lastStartedAt": 0,
       "endedAt": 0
      }
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -21355,6 +21429,11 @@
      "Meeting",
      "meetings",
      []
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -21386,6 +21465,11 @@
      "Meeting",
      "listBusy",
      true
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -21416,6 +21500,11 @@
     [
      "Meeting",
      "listFailed",
+     true
+    ],
+    [
+     "Notifs",
+     "shareKnown",
      true
     ]
    ],
@@ -21537,6 +21626,11 @@
        "url": ""
       }
      ]
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -21602,6 +21696,11 @@
        "url": ""
       }
      ]
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -21820,6 +21919,239 @@
        }
       ]
      }
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ]
+   ],
+   "props": {
+    "view": "past"
+   }
+  },
+  {
+   "id": "meeting/detail-sharing",
+   "name": "meeting",
+   "panel": "MeetingPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Meeting",
+     "staged",
+     true
+    ],
+    [
+     "Meeting",
+     "enabledState",
+     "on"
+    ],
+    [
+     "Meeting",
+     "listLoaded",
+     true
+    ],
+    [
+     "Meeting",
+     "meetings",
+     [
+      {
+       "id": "00000001-0000-4000-8000-000000000001",
+       "title": "Release sync",
+       "startedAt": "@now-3600000ms",
+       "endedAt": 0,
+       "secs": 1868,
+       "status": "completed",
+       "speakers": 3,
+       "hasSummary": true,
+       "url": ""
+      },
+      {
+       "id": "00000002-0000-4000-8000-000000000002",
+       "title": "Design review: the island's panels",
+       "startedAt": "@now-90000000ms",
+       "endedAt": 0,
+       "secs": 2700,
+       "status": "completed",
+       "speakers": 4,
+       "hasSummary": true,
+       "url": ""
+      },
+      {
+       "id": "00000003-0000-4000-8000-000000000003",
+       "title": "1:1 with Dana",
+       "startedAt": "@now-176400000ms",
+       "endedAt": 0,
+       "secs": 1500,
+       "status": "completed",
+       "speakers": 2,
+       "hasSummary": false,
+       "url": ""
+      },
+      {
+       "id": "00000004-0000-4000-8000-000000000004",
+       "title": "Standup",
+       "startedAt": "@now-262800000ms",
+       "endedAt": 0,
+       "secs": 540,
+       "status": "completed",
+       "speakers": 5,
+       "hasSummary": true,
+       "url": ""
+      },
+      {
+       "id": "00000005-0000-4000-8000-000000000005",
+       "title": "",
+       "startedAt": "@now-349200000ms",
+       "endedAt": 0,
+       "secs": 40,
+       "status": "interrupted",
+       "speakers": 1,
+       "hasSummary": false,
+       "url": ""
+      },
+      {
+       "id": "00000006-0000-4000-8000-000000000006",
+       "title": "Customer call: Acme onboarding",
+       "startedAt": "@now-522000000ms",
+       "endedAt": 0,
+       "secs": 3300,
+       "status": "completed",
+       "speakers": 3,
+       "hasSummary": true,
+       "url": ""
+      },
+      {
+       "id": "00000007-0000-4000-8000-000000000007",
+       "title": "Retro",
+       "startedAt": "@now-694800000ms",
+       "endedAt": 0,
+       "secs": 2400,
+       "status": "completed",
+       "speakers": 6,
+       "hasSummary": false,
+       "url": ""
+      },
+      {
+       "id": "00000008-0000-4000-8000-000000000008",
+       "title": "Planning",
+       "startedAt": "@now-781200000ms",
+       "endedAt": 0,
+       "secs": 4000,
+       "status": "completed",
+       "speakers": 5,
+       "hasSummary": true,
+       "url": ""
+      }
+     ]
+    ],
+    [
+     "Meeting",
+     "detailId",
+     "00000001-0000-4000-8000-000000000001"
+    ],
+    [
+     "Meeting",
+     "detail",
+     {
+      "id": "00000001-0000-4000-8000-000000000001",
+      "title": "Release sync",
+      "startedAt": "@now-3600000ms",
+      "secs": 1868,
+      "status": "completed",
+      "summary": {
+       "text": "Release sync for 1.2.1. The build passed on every variant; one known issue goes in the release notes.",
+       "points": [],
+       "decisions": [
+        "Ship with the restart banner as a known issue"
+       ],
+       "actions": [
+        {
+         "text": "Draft the release notes",
+         "who": "Dana",
+         "done": false
+        },
+        {
+         "text": "Tag the release",
+         "who": "You",
+         "done": false
+        }
+       ],
+       "model": "claude"
+      },
+      "notes": "Tag at 10 tomorrow.",
+      "segments": [
+       {
+        "id": 0,
+        "start": 1410,
+        "end": 4410,
+        "text": "Okay, let's start the release sync.",
+        "source": "microphone",
+        "speakerId": "You",
+        "label": "",
+        "who": "You",
+        "you": true
+       },
+       {
+        "id": 1,
+        "start": 10320,
+        "end": 13320,
+        "text": "Great! I tested the Omarchy package this morning.",
+        "source": "loopback",
+        "speakerId": "Remote 1",
+        "label": "Dana",
+        "who": "Dana",
+        "you": false
+       },
+       {
+        "id": 2,
+        "start": 18150,
+        "end": 21150,
+        "text": "Good. Are there any blockers left before we tag it?",
+        "source": "microphone",
+        "speakerId": "You",
+        "label": "",
+        "who": "You",
+        "you": true
+       },
+       {
+        "id": 3,
+        "start": 23040,
+        "end": 26040,
+        "text": "Only one. The restart banner stays visible after the daemon restarts.",
+        "source": "loopback",
+        "speakerId": "Remote 1",
+        "label": "Dana",
+        "who": "Dana",
+        "you": false,
+        "note": {
+         "text": "",
+         "highlight": true
+        }
+       },
+       {
+        "id": 4,
+        "start": 31000,
+        "end": 34000,
+        "text": "I can write that up for the notes.",
+        "source": "loopback",
+        "speakerId": "Remote 2",
+        "label": "Priya",
+        "who": "Priya",
+        "you": false
+       }
+      ]
+     }
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "dndMute",
+     true
     ]
    ],
    "props": {
@@ -21890,6 +22222,11 @@
       "lastStartedAt": 0,
       "endedAt": 0
      }
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -21952,6 +22289,11 @@
       "lastStartedAt": 0,
       "endedAt": 0
      }
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {
@@ -22093,6 +22435,11 @@
       "lastStartedAt": 0,
       "endedAt": 0
      }
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
     ]
    ],
    "props": {

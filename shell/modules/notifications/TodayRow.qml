@@ -2,6 +2,7 @@ import QtQuick
 import qs.config
 import qs.components
 import qs.services
+import "../../services/notifPrivacy.mjs" as Privacy
 
 Rectangle {
     id: today
@@ -12,6 +13,7 @@ Rectangle {
         const later = end.getTime() + 86400000;
         return (Calendar.events || []).find(e => !e.allDay && e.end > now && e.start < later) || null;
     }
+    readonly property string named: next ? (Privacy.eventTitle(next, Notifs.privacyFor("desktop")) || "Busy") : ""
     function open() { Notifs.setCenter(false, "key"); Island.open("calendar", Notifs.centerScreen, "key"); }
     activeFocusOnTab: true
     Keys.onReturnPressed: open()
@@ -41,7 +43,7 @@ Rectangle {
             spacing: 2
             Label {
                 width: parent.width
-                text: today.next ? today.next.title : "Nothing else today"
+                text: today.next ? today.named : "Nothing else today"
                 size: Theme.tBody; weight: Theme.wMedium
                 color: today.next ? Theme.textPrimary : Theme.textSecondary
                 wrapMode: Text.Wrap; maximumLineCount: 2
@@ -79,5 +81,5 @@ Rectangle {
         onClicked: { Notifs.setCenter(false, "pointer"); Island.open("calendar", Notifs.centerScreen, "pointer"); }
     }
     Accessible.role: Accessible.Button
-    Accessible.name: "Today, " + Dates.longDate(today.now) + (today.next ? ". Next: " + today.next.title : "") + (Weather.ok ? ". " + Weather.temp + " degrees" : "") + ". Open the calendar"
+    Accessible.name: "Today, " + Dates.longDate(today.now) + (today.next ? ". Next: " + today.named : "") + (Weather.ok ? ". " + Weather.temp + " degrees" : "") + ". Open the calendar"
 }

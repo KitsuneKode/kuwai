@@ -46,7 +46,7 @@ Singleton {
     property int shareSyncTries: 0
     readonly property bool muted: root.dnd || root.dndMute
     FileView {
-        path: Quickshell.env("HOME") + "/.local/state/kuwai/state"
+        path: Paths.stateHome + "/kuwai/state"
         watchChanges: true; printErrors: false
         onFileChanged: reload()
         onLoaded: {
@@ -118,7 +118,7 @@ Singleton {
         : inbox === 0 ? "Notifications"
         : (inbox > 9 ? "9+ in centre" : inbox === 1 ? "1 in centre" : inbox + " in centre")
 
-    readonly property string stateDir: Quickshell.env("HOME") + "/.local/state/kuwai"
+    readonly property string stateDir: Paths.stateHome + "/kuwai"
     property bool loaded: false
     property var carried: []            // reload-carried notifications waiting for the history
     onLoadedChanged: if (loaded && carried.length) {

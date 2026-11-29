@@ -28,14 +28,14 @@ Item {
         return DictationLive.said;
     }
     readonly property string detail: {
+        if (phase === "quiet") return "Speak a little closer to the mic.";
+        if (phase === "silent" || phase === "silent-mic" || phase === "muted") return "Check the microphone in Sound.";
         if (live) return (app ? "Into " + app + " · " : "") + DictationLive.clock;
         if (phase === "writing") return app ? "Into " + app : "";
         if (phase === "recovered") return (app ? "It was going into " + app + ".\n" : "") + "Bring it back to paste it where you are now.";
-        if (phase === "quiet") return "Speak a little closer to the mic.";
         if (phase === "clipboard") return "The field didn’t take it, so it’s on the clipboard.";
         if (phase === "private") return "The field asked for privacy, so nothing was typed.";
         if (phase === "cancelled" || phase === "nothing") return "Nothing was typed.";
-        if (phase === "silent" || phase === "silent-mic" || phase === "muted") return "Check the microphone in Sound.";
         if (phase === "failed") return "Nothing was typed. Try again in a moment.";
         if (phase === "untyped") return "The window didn’t take the text.";
         if (phase === "send-gone" || phase === "send-moved") return "Enter goes only to the window you dictated into, while it has focus.";

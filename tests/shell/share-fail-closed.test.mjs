@@ -1,0 +1,72 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import * as Privacy from "../../shell/services/notifPrivacy.mjs";
+
+const root = new URL("../../shell/", import.meta.url);
+const src = (p) => readFileSync(new URL(p, root), "utf8");
+const prop = (s, name) => {
+  const m = s.match(new RegExp("readonly property bool " + name + ": (.*)"));
+  if (!m) throw new Error("no property " + name);
+  return m[1].trim();
+};
+const judge = (expr, Notifs) => new Function("Notifs", "return " + expr)(Notifs);
+
+describe("screen sharing hides meetings the way it hides notifications", () => {
+  const notifs = prop(src("services/Notifs.qml"), "sharing");
+  const meeting = prop(src("services/Meeting.qml"), "sharing");
+  const states = [
+    { shareKnown: false, dndMute: false },
+    { shareKnown: false, dndMute: true },
+    { shareKnown: true, dndMute: true },
+    { shareKnown: true, dndMute: false },
+  ];
+  for (const s of states)
+    test(JSON.stringify(s), () => {
+      const n = judge(notifs.replace(/\b(shareKnown|dndMute)\b/g, "Notifs.$1"), s);
+      expect(judge(meeting, s)).toBe(n);
+    });
+  test("an unconfirmed share state hides them", () => {
+    expect(judge(meeting, { shareKnown: false, dndMute: false })).toBe(true);
+  });
+});
+
+describe("a saved meeting's words stay off a shared screen", () => {
+  const panel = src("modules/island/MeetingPanel.qml");
+  test("notes", () => {
+    expect(panel).toMatch(/text: Meeting\.sharing \? "Your notes are hidden while you share your screen\." : dv\.m \? dv\.m\.notes/);
+  });
+  test("summary text", () => {
+    expect(panel).toMatch(/visible: !Meeting\.sharing && !!sc\.summary && sc\.summary\.text !== ""/);
+    expect(panel).toContain("The summary is hidden while you share your screen.");
+  });
+  test("action items", () => {
+    expect(panel).toMatch(/visible: !Meeting\.sharing && !!sc\.summary && sc\.summary\.actions\.length > 0/);
+    expect(panel).toContain("model: sc.summary && !Meeting.sharing ? sc.summary.actions : []");
+  });
+});
+
+describe("the share state is read where kuwai writes it", () => {
+  for (const f of ["services/Notifs.qml", "services/Island.qml"])
+    test(f, () => {
+      expect(src(f)).not.toContain('"/.local/state');
+      expect(src(f)).toContain('Paths.stateHome + "/kuwai/state"');
+    });
+});
+
+describe("the Today row names an event only as the privacy rules allow", () => {
+  const row = src("modules/notifications/TodayRow.qml");
+  const expr = row.match(/readonly property string named: (.*)/)[1];
+  const named = (next, ctx) => new Function("next", "Privacy", "Notifs", "return " + expr)(next, Privacy, { privacyFor: () => ctx });
+  const ctx = { sharing: false, place: "desktop", mode: "unlocked", privateSenders: "" };
+  test("never reads the raw title", () => {
+    expect(row).not.toMatch(/next\.title/);
+  });
+  test("an ordinary event is named", () => {
+    expect(named({ title: "Standup" }, ctx)).toBe("Standup");
+  });
+  test("a private event, a share, or a sensitive title reads Busy", () => {
+    expect(named({ title: "Doctor", private: true }, ctx)).toBe("Busy");
+    expect(named({ title: "Standup" }, { ...ctx, sharing: true })).toBe("Busy");
+    expect(named({ title: "Reset bank password" }, ctx)).toBe("Busy");
+  });
+});

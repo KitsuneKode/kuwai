@@ -51,7 +51,7 @@ DATA=${XDG_DATA_HOME:-$HOME/.local/share}
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/kuwai
 STABLE=$DATA/kuwai
 LIB=${KUWAI_SYSROOT:-}/usr/local/lib/kuwai
-UNITS=(kuwai-auth.service kuwai-shell.service kuwai-shell-broken.service kuwai-wallpaper.service kuwai-clipboard.service kuwai-feeds.service kuwai-backup.service kuwai-backup.timer kuwai-hotwatch.service kuwai-hotwatch.timer)
+UNITS=(kuwai-auth.service kuwai-shell.service kuwai-shell-broken.service kuwai-sleepguard.service kuwai-wallpaper.service kuwai-clipboard.service kuwai-feeds.service kuwai-backup.service kuwai-backup.timer kuwai-hotwatch.service kuwai-hotwatch.timer)
 
 FROM_RELEASE=0; DRY=0; DEPS=0; YES=0; PRINT_MISSING=0; NO_SERVICES=0; MODE=install; SEPARATE=0; WANT_CLIP=""; WANT_FEEDS=""
 for a in "$@"; do
@@ -109,7 +109,8 @@ read_pkg_file() {
 NEED_LIST=$(read_pkg_file "$REPO/packages/core.txt" || printf '%s\n' \
     Hyprland:hyprland qs:quickshell cliphist:cliphist wl-copy:wl-clipboard jq:jq grim:grim slurp:slurp \
     brightnessctl:brightnessctl pw-play:pipewire-audio wpctl:wireplumber notify-send:libnotify curl:curl \
-    setpriv:util-linux gdbus:glib2 python3:python luac:lua playerctl:playerctl git:git file:file node:nodejs :qt6-multimedia)
+    setpriv:util-linux gdbus:glib2 python3:python luac:lua playerctl:playerctl git:git file:file node:nodejs :qt6-multimedia \
+    hyprlock:hyprlock hypridle:hypridle)
 OPTIONAL_LIST=$(read_pkg_file "$REPO/packages/optional.txt" || printf '%s\n' \
     'satty:satty(screenshot-editing)' 'tesseract:tesseract(copy-text-from-images)' 'mpv:mpv(live-wallpapers)' \
     'mpvpaper:mpvpaper(live-wallpapers-outside-the-shell)' 'socat:socat(live-wallpapers-outside-the-shell)' \
