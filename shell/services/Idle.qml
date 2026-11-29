@@ -190,19 +190,24 @@ Singleton {
     }
     Connections { target: Media; function onPlayingChanged() { if (Media.playing) afterMusic.stop(); else afterMusic.restart(); } }
     Timer { id: afterMusic; interval: 10000; onTriggered: root.sleepIfIdle() }
-    onEnabledChanged: { sleepGuard.running = enabled; lockSignal.running = enabled; }
+    onEnabledChanged: { sleepGuard.running = enabled && !guardUnit; lockSignal.running = enabled; }
 
     // ── Lock before every sleep, and on `loginctl lock-session` ─────────
-    // kuwai-sleepguard holds a logind "delay" inhibitor for the whole session:
-    // on PrepareForSleep it locks, letting go only once the lock is confirmed
-    // (or logind's own deadline is near), and takes it again on waking.
+    // kuwai-sleepguard.service holds sleep until a lock is confirmed, outside
+    // the shell; the shell runs the guard itself only where that unit can't start.
+    property bool guardUnit: false
+    Process {
+        id: guardStart
+        Component.onCompleted: running = true
+        command: ["systemctl", "--user", "start", "kuwai-sleepguard.service"]
+        onExited: (code, status) => { root.guardUnit = code === 0; sleepGuard.running = root.enabled && !root.guardUnit; }
+    }
     Process {
         id: sleepGuard
-        Component.onCompleted: running = root.enabled
         command: ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-sleepguard", root.kuwai]
-        onExited: if (root.enabled) rearm.restart()
+        onExited: if (root.enabled && !root.guardUnit) rearm.restart()
     }
-    Timer { id: rearm; interval: 500; onTriggered: if (root.enabled) sleepGuard.running = true }
+    Timer { id: rearm; interval: 500; onTriggered: if (root.enabled && !root.guardUnit) sleepGuard.running = true }
     Process {
         id: lockSignal
         Component.onCompleted: running = root.enabled
