@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { headline, headlineOf, sessions, withResets, limitedItems, target, merge, until, t3Agent, stateGlyph, stackMarks, providerId, warm, backAt, doneSince } from "../../shell/services/agents.mjs";
+import { headline, headlineOf, sessions, withResets, limitedItems, failedOf, stackList, target, merge, until, t3Agent, stateGlyph, stackMarks, providerId, warm, backAt, doneSince } from "../../shell/services/agents.mjs";
 
 const now = Date.parse("2026-11-22T12:00:00Z");
 const pane = (o) => Object.assign({ key: "p", agent: "claude", state: "working", working: true, since: 0 }, o);
@@ -152,6 +152,26 @@ describe("the capsule's marks", () => {
     expect(r.marks.map(m => m.agent)).toEqual(["a", "b", "c"]);
     expect(r.more).toBe(2);
     expect(stackMarks([], 3)).toEqual({ marks: [], more: 0 });
+  });
+
+  test("failed agents stay with their own provider and T3 badge, never mixed with working ones", () => {
+    const list = sessions(
+      [pane({ key: "w1.1", agent: "kiro", title: "Build UI", state: "working", working: true })],
+      [thread({ thread: "th-ag", provider: "provider-instance:antigravity_2", title: "Design pass", status: "failed" })],
+      []
+    );
+    const work = stackList(list, "work");
+    const err = stackList(list, "error");
+    expect(work.map(x => [x.agent, x.src])).toEqual([["kiro", "kitty"]]);
+    expect(err.map(x => [x.agent, x.src, x.failed, x.where])).toEqual([["antigravity", "t3", true, "T3"]]);
+    expect(failedOf(list).map(x => [x.agent, x.src])).toEqual([["antigravity", "t3"]]);
+    expect(stackMarks(err, 3).marks).toEqual([
+      { agent: "antigravity", count: 1, needs: false, t3: true, failed: true }
+    ]);
+    expect(stackMarks([{ agent: "antigravity", src: "kitty" }, { agent: "antigravity", src: "t3" }], 3).marks).toEqual([
+      { agent: "antigravity", count: 1, needs: false },
+      { agent: "antigravity", count: 1, needs: false, t3: true }
+    ]);
   });
 });
 

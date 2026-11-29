@@ -253,7 +253,7 @@ FocusScope {
                     title: "No calendars yet"
                     body: "Add one: paste an iCal link or the path of an .ics file, one per line."
                     actionLabel: "Add a calendar"
-                    onActionTriggered: { Apps.run(["sh", "-c", 'mkdir -p "$(dirname "$1")" && touch "$1" && xdg-open "$1"', "sh", Calendar.listPath]); Island.close(); }
+                    onActionTriggered: { Apps.openText(Calendar.listPath, "Calendars"); Island.close(); }
                 }
                 // As many as the island has room for: five, fewer as the text grows;
                 // the rest as "+N more".

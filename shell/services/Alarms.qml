@@ -124,11 +124,23 @@ Singleton {
     // until then the installed rice-wake (same helper, its old name).
     readonly property var wakeFiles: ["/var/lib/kuwai-wake/at", "/var/lib/rice-wake/at"]
     property bool loaded: false
+    Process { id: backupBad; command: ["cp", "-f", root.file, root.file + ".bad"] }
     FileView {
         id: store
         path: root.file
         printErrors: false
-        onLoaded: { try { root.items = (JSON.parse(text()) || []).sort((a, b) => a.at - b.at); } catch (e) {} root.loaded = true; root.armWake(); }
+        onLoaded: {
+            const raw = text().trim();
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) root.items = parsed.sort((a, b) => a.at - b.at);
+                    else backupBad.running = true;
+                } catch (e) { backupBad.running = true; }
+            }
+            root.loaded = true;
+            root.armWake();
+        }
         onLoadFailed: { root.loaded = true; root.armWake(); }
     }
     function save() {
@@ -138,13 +150,16 @@ Singleton {
     }
     Process { id: mk; command: ["mkdir", "-p", root.file.replace(/\/[^/]*$/, "")]; onExited: store.setText(JSON.stringify(root.items)) }
     // One number: the next alarm a minute early (time to resume), or 0.
+    property bool wakePending: false
     function armWake() {
+        if (wake.running) { wakePending = true; return; }
+        wakePending = false;
         const t = next ? Math.floor(next.at / 1000) - 60 : 0;
         wake.command = ["sh", "-c", 'for f in "$2" "$3"; do [ -w "$f" ] && { printf %s "$1" > "$f"; exit 0; }; done; exit 3', "sh",
                         String(t > Date.now() / 1000 + 30 ? t : 0), wakeFiles[0], wakeFiles[1]];
         wake.running = true;
     }
-    Process { id: wake; onExited: code => root.canWake = code === 0 }
+    Process { id: wake; onExited: code => { root.canWake = code === 0; if (root.wakePending) root.armWake(); } }
 
     IpcHandler {
         target: "alarm"

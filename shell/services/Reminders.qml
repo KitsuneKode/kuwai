@@ -49,7 +49,8 @@ Singleton {
                 d.setHours(h, min);
                 // "at 5" with no am/pm: the next 5 o'clock that's ahead.
                 if (!ap && !tomorrow && h < 12 && d <= now) { d.setHours(h + 12); }
-                if (!tomorrow && d <= now) d.setDate(d.getDate() + 1);
+                if (!ap && !tomorrow && h < 12 && d <= now) { d.setDate(d.getDate() + 1); d.setHours(h, min); }
+                else if (!tomorrow && d <= now) d.setDate(d.getDate() + 1);
                 at = d; rest = m[5];
             }
         }
@@ -72,8 +73,18 @@ Singleton {
         return r;
     }
     function cancel(id) { items = items.filter(i => i.id !== id); save(); }
+    function settle(id) {
+        const nextFired = Object.assign({}, firedIds);
+        delete nextFired[id];
+        firedIds = nextFired;
+        items = items.filter(i => i.id !== id);
+        save();
+    }
     function snooze(r, mins) {
-        items = [...items, { id: Date.now() * 100 + items.length % 100, text: r.text, at: Date.now() + mins * 60000 }].sort((a, b) => a.at - b.at);
+        const nextFired = Object.assign({}, firedIds);
+        delete nextFired[r.id];
+        firedIds = nextFired;
+        items = [...items.filter(i => i.id !== r.id), { id: Date.now() * 100 + items.length % 100, text: r.text, at: Date.now() + mins * 60000 }].sort((a, b) => a.at - b.at);
         save();
     }
 
@@ -87,7 +98,12 @@ Singleton {
             command: [Paths.bin + "/kuwai-notify", "-w", "-a", "Reminders", "-i", "appointment-soon",
                       "-A", "snooze=Snooze 10 min", "-A", "done=Done", "Reminder", reminder.text]
             stdout: StdioCollector { id: said }
-            onExited: { if (said.text.trim() === "snooze") root.snooze(reminder, 10); destroy(); }
+            onExited: code => {
+                const ans = said.text.trim();
+                if (ans === "snooze") root.snooze(reminder, 10);
+                else if (ans === "done" || code === 0) root.settle(reminder.id);
+                destroy();
+            }
         }
     }
 
@@ -96,14 +112,19 @@ Singleton {
     // 30 s (held while the pointer is on it). Unanswered, it goes to the
     // notification center, still with Snooze and Done: one place at a time.
     property var asking: null
+    property var firedIds: ({})
     function present(r) {
         if (asking) asker.createObject(root, { reminder: asking });   // two at once: the first goes to the center
         asking = r;
         const late = Date.now() - r.at > 120000;
-        Moments.showCard({ key: "reminder", kind: "reminder", sticky: true, id: r.id, title: r.text,
+        const shown = Moments.showCard({ key: "reminder", kind: "reminder", sticky: true, id: r.id, title: r.text,
                            sub: late ? "Reminder · due " + Dates.time(r.at) : "Reminder · now",
                            act: { secondary: ["Later", () => { root.asking = null; root.snooze(r, 10); }],
-                                  primary: ["Done", () => { root.asking = null; }] } }, 30000);
+                                  primary: ["Done", () => { root.asking = null; root.settle(r.id); }] } }, 30000);
+        if (!shown) {
+            asking = null;
+            asker.createObject(root, { reminder: r });
+        }
         chime.running = true;
     }
     Connections {
@@ -124,10 +145,11 @@ Singleton {
         running: root.items.length > 0
         onTriggered: {
             const now = Date.now();
-            const done = root.items.filter(i => i.at <= now);
+            const done = root.items.filter(i => i.at <= now && !root.firedIds[i.id]);
             if (!done.length) return;
-            root.items = root.items.filter(i => i.at > now);
-            root.save();
+            const nextFired = Object.assign({}, root.firedIds);
+            for (const r of done) nextFired[r.id] = true;
+            root.firedIds = nextFired;
             for (const r of done) { root.due(r); root.present(r); }
         }
     }
@@ -135,11 +157,22 @@ Singleton {
     // ── Kept ─────────────────────────────────────────────────────────────
     readonly property string file: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/kuwai-data/reminders.json"
     property bool loaded: false
+    Process { id: backupBad; command: ["cp", "-f", root.file, root.file + ".bad"] }
     FileView {
         id: store
         path: root.file
         printErrors: false
-        onLoaded: { try { root.items = (JSON.parse(text()) || []).sort((a, b) => a.at - b.at); } catch (e) {} root.loaded = true; }
+        onLoaded: {
+            const raw = text().trim();
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) root.items = parsed.sort((a, b) => a.at - b.at);
+                    else backupBad.running = true;
+                } catch (e) { backupBad.running = true; }
+            }
+            root.loaded = true;
+        }
         onLoadFailed: root.loaded = true
     }
     function save() {

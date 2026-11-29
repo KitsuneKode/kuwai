@@ -96,9 +96,10 @@ Singleton {
             root.lookedOn = Island.panel;
         }
     }
-    readonly property var t3DoneTimes: T3Code.alive ? T3Code.items.filter(i => i.status === "completed" || i.status === "failed").map(i => Date.parse(i.at) || 0) : []
+    readonly property var t3DoneTimes: T3Code.alive ? T3Code.items.filter(i => i.status === "completed").map(i => Date.parse(i.at) || 0) : []
+    readonly property int t3FailedCount: T3Code.alive ? T3Code.items.filter(i => i.status === "failed").length : 0
     readonly property int doneT3: {
-        const extra = Math.max(0, T3Code.liveFinished - t3DoneTimes.length);
+        const extra = Math.max(0, T3Code.liveFinished - t3FailedCount - t3DoneTimes.length);
         const oldest = Math.min(...t3DoneTimes.filter(t => t > 0), Infinity);
         return A.doneSince(t3DoneTimes, lookedAt) + (lookedAt < oldest ? extra : 0);
     }
@@ -106,6 +107,8 @@ Singleton {
     readonly property int doneDesktop: A.doneSince(sessions.filter(s => s.src === "desktop" && s.state === "done").map(s => s.t || 0), lookedAt)
     readonly property var head: A.headlineOf(sessions, doneKitty, doneT3, doneDesktop)
     readonly property var next: A.targetOf(sessions)
+    readonly property var failedList: A.failedOf(sessions)
+    readonly property var nextError: failedList.length ? failedList[0] : null
     readonly property var items: A.ranked(sessions)
     readonly property int needN: tally.needs
     readonly property int workN: tally.working
@@ -162,6 +165,11 @@ Singleton {
     function goNeeds() {
         if (Island.panel !== "") Island.close();
         if (!go(next)) Island.open("agents", "", "key");
+    }
+
+    function goError() {
+        if (Island.panel !== "") Island.close();
+        if (!go(nextError)) Island.open("agents", "", "key");
     }
 
     IpcHandler {

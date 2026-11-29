@@ -18,7 +18,7 @@ Item {
     property bool withT3: false
     property bool withDesktop: true
     property string only: ""
-    readonly property var all: Agents.stack("").filter(a => (withT3 || a.src !== "t3") && (withDesktop || a.src !== "desktop"))
+    readonly property var all: (only === "error" ? Agents.stack("error") : Agents.stack("")).filter(a => (withT3 || a.src !== "t3") && (withDesktop || a.src !== "desktop"))
         .map(a => Object.assign({}, a, { title: a.title || (a.src === "t3" ? "T3 thread" : Kittymux.agentLabel(a.agent)), desktop: a.hook }))
     readonly property var list: only === "needs" ? all.filter(a => a.needs) : only === "work" ? all.filter(a => !a.needs) : all
     readonly property var t3Rows: all.filter(a => a.src === "t3")
@@ -26,7 +26,8 @@ Item {
     readonly property var desktopRows: all.filter(a => a.src === "desktop")
     readonly property var marks: Agents.stackMarks(list, 3)
     readonly property int needN: list.filter(a => a.needs).length
-    readonly property int workN: list.length - needN
+    readonly property int failN: list.filter(a => !!a.failed).length
+    readonly property int workN: list.length - needN - failN
     readonly property int shown: Math.min(3, list.length)
     readonly property bool many: list.length > 1
     readonly property bool hovered: hover.hovered
@@ -54,10 +55,10 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: stack.markSize + 4; height: width
                     Rectangle {
-                        visible: m.modelData.needs
+                        visible: m.modelData.needs || !!m.modelData.failed
                         anchors.fill: parent; radius: width / 2
                         color: "transparent"
-                        border.width: 1.5; border.color: Theme.orange
+                        border.width: 1.5; border.color: m.modelData.failed ? Theme.red : Theme.orange
                     }
                     Image {
                         id: markImg
@@ -76,6 +77,20 @@ Item {
                         text: "\u{f06a9}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.tBody
                         color: Theme.textSecondary
                     }
+                    Rectangle {
+                        visible: !!m.modelData.t3 && t3BadgeImg.status === Image.Ready
+                        anchors { right: parent.right; bottom: parent.bottom; rightMargin: -3; bottomMargin: -3 }
+                        width: Math.round(parent.width * 0.65); height: width; radius: Math.round(width / 3)
+                        color: Theme.cutout
+                        Image {
+                            id: t3BadgeImg
+                            anchors.centerIn: parent
+                            width: parent.width - 2; height: width
+                            sourceSize: Qt.size(20, 20)
+                            source: m.modelData.t3 ? (NotifAdapters.entryIcon("t3code") || NotifAdapters.entryIcon("com.t3tools.T3Code") || (Kittymux.brandDir + "/t3.svg")) : ""
+                            smooth: true; mipmap: true
+                        }
+                    }
                 }
                 Label {
                     visible: m.modelData.count > 1
@@ -83,7 +98,7 @@ Item {
                     anchors.verticalCenterOffset: 1
                     text: String(m.modelData.count)
                     size: Theme.tCaption; weight: Theme.wBold; rounded: true
-                    color: m.modelData.needs ? Theme.orange : Theme.textSecondary
+                    color: m.modelData.failed ? Theme.red : m.modelData.needs ? Theme.orange : Theme.textSecondary
                     tabular: true
                 }
             }
@@ -99,8 +114,8 @@ Item {
 
     HoverHandler { id: hover; enabled: stack.enabled; margin: 6; cursorShape: Qt.PointingHandCursor }
     Accessible.role: Accessible.Button
-    Accessible.name: !stack.list.length ? "" : stack.many ? "Agents: " + (stack.needN ? stack.needN + " need you, " : "") + stack.workN + " working"
-        : stack.list[0].agent + ", " + stack.list[0].title + ", " + stack.list[0].status
+    Accessible.name: !stack.list.length ? "" : stack.many ? "Agents: " + [stack.needN ? stack.needN + " need you" : "", stack.failN ? stack.failN + " failed" : "", stack.workN ? stack.workN + " working" : ""].filter(x => x).join(", ")
+        : (stack.list[0].where ? stack.list[0].where + " " : "") + Kittymux.agentLabel(stack.list[0].agent) + ", " + stack.list[0].title + ", " + stack.list[0].status
     Accessible.description: "Opens every agent"
     Accessible.onPressAction: if (stack.list.length) Island.open("agents", stack.bar.screenName, "pointer")
     TapHandler {
@@ -118,7 +133,7 @@ Item {
             : (stack.many ? [stack.t3Rows.length ? "T3 " + stack.t3Rows.length : "",
                              stack.tuiRows.length ? "TUI " + stack.tuiRows.length : "",
                              stack.desktopRows.length ? "Desktop " + stack.desktopRows.length : ""].filter(x => x).join(" · ")
-                             + " (" + (stack.needN ? stack.needN + " need you · " : "") + stack.workN + " working)"
+                             + " (" + [stack.needN ? stack.needN + " need you" : "", stack.failN ? stack.failN + " failed" : "", stack.workN ? stack.workN + " working" : ""].filter(x => x).join(" · ") + ")"
                           : (stack.list[0].where ? stack.list[0].where + " · " : "") + Kittymux.agentLabel(stack.list[0].agent) + " · " + stack.list[0].title + " · " + stack.list[0].status)
               + "\nClick: every agent · right-click: go to " + (stack.many ? "the first" : "it")
     }

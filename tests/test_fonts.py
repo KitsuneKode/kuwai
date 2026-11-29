@@ -1,7 +1,6 @@
 import json
+import struct
 from pathlib import Path
-
-from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPECTED = {
@@ -15,14 +14,33 @@ EXPECTED = {
 
 
 def family(path):
-    font = TTFont(path)
-    for record in font["name"].names:
-        if record.nameID == 16:
-            return record.toUnicode()
-    for record in font["name"].names:
-        if record.nameID == 1:
-            return record.toUnicode()
-    return ""
+    data = Path(path).read_bytes()
+    _, num_tables = struct.unpack_from(">IH", data, 0)
+    name_offset = None
+    for idx in range(num_tables):
+        tag, _, offset, _ = struct.unpack_from(">4sIII", data, 12 + idx * 16)
+        if tag == b"name":
+            name_offset = offset
+            break
+    if name_offset is None:
+        return ""
+    _, count, string_offset = struct.unpack_from(">HHH", data, name_offset)
+    strings_base = name_offset + string_offset
+    fallback = ""
+    for idx in range(count):
+        platform_id, _, _, name_id, length, rec_offset = struct.unpack_from(
+            ">HHHHHH", data, name_offset + 6 + idx * 12
+        )
+        if name_id not in (1, 16):
+            continue
+        raw = data[strings_base + rec_offset : strings_base + rec_offset + length]
+        encoding = "utf-16-be" if platform_id in (0, 3) else "latin-1"
+        value = raw.decode(encoding, errors="replace")
+        if name_id == 16 and value:
+            return value
+        if name_id == 1 and not fallback and value:
+            fallback = value
+    return fallback
 
 
 def test_bundled_geist_weights_are_family_separated():

@@ -292,6 +292,20 @@ Item {
                 visible: momentPic.status === Image.Ready
                 Image { id: momentPic; anchors.fill: parent; source: momentLead.m.image || ""; sourceSize: Qt.size(44, 44); fillMode: momentLead.m.round ? Image.PreserveAspectCrop : Image.PreserveAspectFit; asynchronous: true; mipmap: true }
             }
+            Rectangle {
+                visible: !!momentLead.m.t3Badge && momentPic.status === Image.Ready && momentT3Badge.status === Image.Ready
+                anchors { right: parent.right; bottom: parent.bottom; rightMargin: -2; bottomMargin: -2 }
+                width: Math.round(parent.width * 0.5); height: width; radius: Math.round(width / 3)
+                color: Theme.cutout
+                Image {
+                    id: momentT3Badge
+                    anchors.centerIn: parent
+                    width: parent.width - 2; height: width
+                    sourceSize: Qt.size(20, 20)
+                    source: momentLead.m.t3Badge || ""
+                    smooth: true; mipmap: true
+                }
+            }
             Text { textFormat: Text.PlainText; visible: !momentPic.visible; anchors.centerIn: parent; text: parent.parent.m.glyph || ""; font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphM; color: parent.parent.m.kind !== "device" && parent.parent.m.tone ? parent.parent.m.tone : Theme.textPrimary }
         }
         Label {

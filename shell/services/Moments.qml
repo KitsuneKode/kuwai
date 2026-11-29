@@ -150,13 +150,15 @@ Singleton {
         console.info("[moments] card", c.key, c.state, c.detail || "");
         // Something asking for an answer (an alarm ringing, a reminder) isn't
         // pushed aside by a device coming and going.
-        if (card && card.sticky && !c.sticky && cardFor.running) return;
+        if (card && card.key === "alarm" && c.key !== "alarm" && cardFor.running) return false;
+        if (card && card.sticky && !c.sticky && cardFor.running) return false;
         // The same device again (its link, then its sound): fill in, don't replay.
         if (card && card.key === c.key && cardFor.running)
             card = Object.assign({}, card, c, { battery: c.battery >= 0 ? c.battery : card.battery, detail: c.detail || card.detail });
         else card = c;
         cardFor.interval = ms || 4000;
         cardFor.restart();
+        return true;
     }
     function dropCard() { cardFor.stop(); cardHeld = false; card = null; }
     Timer { id: cardFor; onTriggered: if (root.cardHeld) restart(); else root.card = null }
@@ -725,8 +727,12 @@ Singleton {
         const value = tone === "critical" ? "Failed" : /limit/.test(s) ? "Hit a limit"
                     : tone === "caution" ? "Needs you" : "Done";
         const t = String(item.title || item.app);
+        const match = (T3Code.items || []).find(i => i.title === t) || null;
+        const ag = match && match.provider ? Agents.t3Agent(match.provider) : "";
+        const brand = ag ? Kittymux.brand(ag) : "";
+        const t3Icon = item.icon || NotifAdapters.entryIcon("t3code") || (Kittymux.brandDir + "/t3.svg");
         show({
-            kind: "agent", image: item.icon, glyph: "\u{f06a9}",
+            kind: "agent", image: brand || t3Icon, t3Badge: brand ? t3Icon : "", glyph: "\u{f06a9}",
             label: t.length > 28 ? t.slice(0, 27).trim() + "…" : t,
             value: value, ring: -1,
             tone: tone === "critical" ? Theme.red : tone === "caution" ? Theme.orange : Theme.green,

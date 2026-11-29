@@ -223,7 +223,7 @@ def open_url(url):
         log("open: refused a non-web link")
         return
     subprocess.Popen(["systemd-run", "--user", "--collect", "--quiet", "--slice=app.slice",
-                      "--", "xdg-open", url],
+                      "--property=ExitType=cgroup", "--", "xdg-open", url],
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

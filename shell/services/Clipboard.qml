@@ -571,7 +571,7 @@ Singleton {
         Process {
             onExited: code => {
                 if (code === 3 && command[1] && command[1].startsWith("paste"))
-                    Moments.show({ kind: "copied", glyph: "\u{f018f}", label: "Copied", value: "Its window has gone: paste it where you like", ring: -1, tone: Theme.textPrimary }, 2600);
+                    Moments.show({ kind: "copied", glyph: "\u{f018f}", label: "Copied", value: "Its window isn't in front: paste it where you like", ring: -1, tone: Theme.textPrimary }, 2600);
                 destroy();
                 root.refresh();
             }

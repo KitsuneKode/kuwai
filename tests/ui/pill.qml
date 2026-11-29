@@ -42,6 +42,7 @@ ShellRoot {
             { id: "limits-soon", running: 0, waiting: 0, items: [], pill: "limits", want: "15m", quota: [["antigravity", "Antigravity", ["Antigravity", 15], ["Antigravity-2", 25]]] },
             { id: "limits-later", running: 0, waiting: 0, items: [], pill: "limits", want: "1h", quota: [["claude", "Claude", ["Work", 90]], ["codex", "Codex", ["Personal", 200]]] },
             { id: "limits-swipe", running: 0, waiting: 0, items: [], pill: "limits", want: "1h", swipe: true, quota: [["claude", "Claude", ["Work", 90]], ["codex", "Codex", ["Personal", 200]]] },
+            { id: "failed-vs-working", running: 0, waiting: 0, kitty: [{ key: "w1.1", agent: "kiro", title: "build", state: "working", kitty_pid: 1, window_id: 1 }], items: [{ thread: "f", status: "failed", provider: "antigravity_2", title: "failed turn" }], pill: "fail", want: "Failed" },
             { id: "working", running: 2, waiting: 0, items: [{ thread: "a", status: "running", title: "w" }, { thread: "b", status: "running", title: "w2" }, { thread: "c", status: "completed", title: "d" }], pill: "agents", want: "" }
         ]
         property int at: 0
@@ -54,6 +55,8 @@ ShellRoot {
             T3Code.alive = true;
             T3Code.running = s.running; T3Code.waiting = s.waiting;
             T3Code.rawItems = s.items; T3Code.rawFinished = s.items.filter(i => i.status === "completed").length;
+            Kittymux.feedPinned = true;
+            Kittymux.feed = { version: 1, agents: s.kitty || [] };
             const t0 = Limits.now;
             Limits.providers = (s.quota || []).map(([driver, label, ...accounts]) => ({ driver: driver, label: label,
                 accounts: accounts.map(([name, mins]) => ({ key: driver + ":" + name, driver: driver, name: name,
