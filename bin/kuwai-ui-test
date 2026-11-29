@@ -22,7 +22,7 @@ def has_runtime_failure(log):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--case', choices=['primitives', 'settings-store', 'island', 'rehearse', 'gestures', 'clock-ground', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'notch-center', 'saver', 'meeting', 'dictation', 'voxhost'], default='primitives')
+    parser.add_argument('--case', choices=['primitives', 'settings-store', 'island', 'rehearse', 'gestures', 'clock-ground', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'notch-center', 'saver', 'meeting', 'dictation', 'voxhost', 'voxpress'], default='primitives')
     parser.add_argument('--compile-components', action='store_true', help='requires a real PanelWindow backend; otherwise UNQUALIFIED')
     parser.add_argument('--self-test-isolation', action='store_true')
     parser.add_argument('--text-scale', type=float, choices=[1, 1.2, 2], default=1)
@@ -60,7 +60,7 @@ def main():
             (home/'data/applications/t3code.desktop').write_text('[Desktop Entry]\nType=Application\nName=T3 Code\nExec=t3code\nStartupWMClass=com.t3tools.T3Code\n')
         if args.case == 'voxhost':
             shutil.copytree(root/'tests/ui/fixtures/voxhost/quickshell', home/'data/voxtype/quickshell')
-        if args.case in ('rehearse', 'dictation'):
+        if args.case in ('rehearse', 'dictation', 'voxpress'):
             for q in (app/'shell').rglob('*.qml'):
                 text = q.read_text()
                 plain = re.sub(r'^[ \t]*WlrLayershell\.\w+:.*\n(?:[ \t]*[?:].*\n)*', '', text, flags=re.M)
@@ -138,7 +138,7 @@ def main():
             probe="import os,json; ok=not os.path.exists('/run/dbus/system_bus_socket') and not os.path.exists('/run/user') and not os.path.exists('/home/kitsunekode') and os.stat('/proc/self/ns/net').st_ino != "+str(net)+"; print(json.dumps({'isolated':ok})); raise SystemExit(0 if ok else 1)"
             command += ['/usr/bin/python','-c',probe]
         else:
-            launch = 'mkdir -p /run/test; chmod 700 /run/test; '
+            launch = 'mkdir -p /run/test; chmod 700 /run/test; ' + ('mkdir -p /run/test/kuwai /run/test/voxtype; printf idle > /run/test/voxtype/state; ' if args.case == 'voxpress' else '')
             if args.backend == 'x11':
                 launch += ('mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix; '
                            'Xvfb :99 -screen 0 ' + ('2400x1400x24' if args.case == 'rehearse' else '1600x1000x24' if args.case == 'dictation' else '1280x720x24') + ' -nolisten tcp >/out/xvfb.log 2>&1 & server=$!; '
@@ -147,7 +147,7 @@ def main():
                            '[ -S /tmp/.X11-unix/X99 ] || exit 2; ')
             command += ['/usr/bin/sh','-c',launch + 'exec dbus-run-session -- qs -p /app/shell/ui-smoke.qml']
         try:
-            result=subprocess.run(command,env={'PATH':'/usr/bin:/bin'},capture_output=True,text=True,timeout=(90 if args.case == 'saver' else 150 if args.case == 'dictation' else 60 if args.case == 'voxhost' else 20) + 2 * len(scenes))
+            result=subprocess.run(command,env={'PATH':'/usr/bin:/bin'},capture_output=True,text=True,timeout=(90 if args.case == 'saver' else 150 if args.case == 'dictation' else 60 if args.case in ('voxhost', 'voxpress') else 20) + 2 * len(scenes))
         except subprocess.TimeoutExpired as e:
             (output/'runtime.log').write_text(b'\n'.join(x if isinstance(x, bytes) else str(x or '').encode() for x in (e.stdout, e.stderr)).decode(errors='replace'))
             print(json.dumps({'status':'UNQUALIFIED','reason':'isolated runtime timed out','log':str(output/'runtime.log')}))
@@ -167,7 +167,7 @@ def main():
             print(json.dumps({'status':'FAIL','reason':'native fixture assertion failed','log':str(output/'runtime.log')}))
             return 1
         image = {'island': 'island.png', 'gestures': 'gestures.png', 'clock-ground': 'lock-sky.png', 'saver': 'flow-0.png'}.get(args.case, 'primitives.png')
-        ok='UI_SMOKE_CAPTURED' in result.stdout+result.stderr and (args.case in ('rehearse', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'notch-center', 'meeting', 'dictation', 'voxhost') or (output/image).is_file())
+        ok='UI_SMOKE_CAPTURED' in result.stdout+result.stderr and (args.case in ('rehearse', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'notch-center', 'meeting', 'dictation', 'voxhost', 'voxpress') or (output/image).is_file())
         print(json.dumps({'status':'PASS' if ok else 'UNQUALIFIED','scope':args.backend + (' island layout/input' if args.case == 'island' else ' ' + args.case),
                           'compiledComponents':len(json.loads(env['KUWAI_UI_COMPILE'])), 'output':str(output)}))
         return 0 if ok else 2

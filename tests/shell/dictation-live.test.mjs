@@ -303,6 +303,7 @@ describe('a command take (the Do key held)', () => {
   test('the island answers the card through shuush, values as arguments', () => {
     const src = read('services/DictationLive.qml');
     expect(src).toMatch(/exec shuush do "\$@"', "sh"\]\.concat\(args\)/);
-    expect(src).toMatch(/if \(doing \|\| \(rec && rec\.take_id && String\(rec\.take_id\) === doTake\)\) return;/);
+    expect(src).toMatch(/if \(rec && rec\.take_id && String\(rec\.take_id\) === doTake\) return;/);
+    expect(src).toMatch(/if \(doing \|\| Activities\.voxActive \|\| !cur\) \{ const q = D\.later\(e, false\); if \(q\) queuedEnding = q; return; \}/);
   });
 });

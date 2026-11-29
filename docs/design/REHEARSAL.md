@@ -180,7 +180,14 @@ does not fit the screen.
 By default the island hosts dictation and the pill stays hidden
 (`dictationPill`: `island`); the scenes `dictation/*` stage the real island
 (`IslandBar` as a window) in every state of a take, beside music, a meeting
-and a waiting notification, and the expanded view (`DictationPanel`).
+and a waiting notification, and the expanded view (`DictationPanel`). The scenes `dictation/split-*` stage a take
+beside a busy island: a panel (Agents, Usage, the launcher), a peek kept from
+before the take, a critical one, a warning, an alarm, the hello, a password
+prompt, a command, a card asking, private, shared screen and the floating
+island. `bin/kuwai-ui-test --case voxpress --backend x11 --motion full` writes
+the key's press marker and the daemon's state file from another process and
+times the first frame that shows the take, then the frames of the split and
+the merge (`VOXPRESS` in its log).
 `bin/kuwai-ui-test --case voxhost` stages
 `VoxtypeHost` over a fake voxtype UI and proves a changed pill file is drawn
 after the take and never during it.
