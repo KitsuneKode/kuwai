@@ -25,3 +25,13 @@ def test_other_brightness_watchers_are_still_strays():
     assert not matches("/usr/bin/python3 /home/u/.local/share/kuwai/lib/brightness/brightness-client.py watch --part osd2 ")
     assert not matches("/usr/bin/python3 /home/u/.local/share/kuwai/lib/brightness/brightness-client.py watch --part osd extra ")
     assert not matches("/usr/bin/python3 /home/u/.local/share/kuwai/lib/brightness/brightness-client.py watch ")
+
+
+def test_a_young_one_shot_brightness_call_is_not_a_stray_but_a_young_watcher_is():
+    import re
+    src = (Path(__file__).resolve().parents[2] / "bin/kuwai-check").read_text()
+    line = next(l for l in src.splitlines() if '"$up" -lt 30' in l)
+    pattern = re.search(r"grep -qE '([^']+)'", line).group(1)
+    assert not re.search(pattern, "/usr/bin/python3 /x/lib/brightness/brightness-client.py status")
+    assert re.search(pattern, "/usr/bin/python3 /x/lib/brightness/brightness-client.py watch --part waybar")
+    assert re.search(pattern, "/x/bin/kuwai-render --open")

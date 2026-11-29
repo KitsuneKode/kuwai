@@ -54,7 +54,7 @@ for c in $(pgrep -P "$pid"); do
     printf '%s' "$cmd" | grep -qE "$expected" && continue
     if printf '%s' "$cmd" | grep -q 'kuwai-render'; then [ "${open_ui:-0}" -gt 0 ] && continue; fi
     up=$(ps -o etimes= -p "$c" 2>/dev/null | tr -d ' ')
-    [ -n "$up" ] && [ "$up" -lt 30 ] && ! printf '%s' "$cmd" | grep -qE 'brightness-client|kuwai-render' && continue
+    [ -n "$up" ] && [ "$up" -lt 30 ] && ! printf '%s' "$cmd" | grep -qE 'brightness-client\.py (watch|--serve)|kuwai-render' && continue
     stray="$stray
       $c (${up:-?} s): $(printf '%s' "$cmd" | cut -c1-110)"
 done
