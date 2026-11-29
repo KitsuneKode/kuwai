@@ -716,6 +716,18 @@
       "restartScope": "live"
     },
     {
+      "key": "appsUseKuwaiFonts",
+      "type": "boolean",
+      "default": false,
+      "section": "appearance",
+      "label": "Apps use kuwai’s fonts",
+      "detail": "Match desktop apps and browsers to your font choices",
+      "group": "Typography",
+      "searchTerms": "apps use kuwai fonts match desktop apps browsers typography",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "notifSurface",
       "type": "string",
       "default": "one",

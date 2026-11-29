@@ -79,6 +79,7 @@ Singleton {
     readonly property string fontProfile: value("fontProfile")
     readonly property string clockFont: value("clockFont")
     readonly property string monoFont: value("monoFont")
+    readonly property bool appsUseKuwaiFonts: value("appsUseKuwaiFonts")
     readonly property string notifSurface: value("notifSurface")
     readonly property string notifFullscreen: value("notifFullscreen")
     readonly property bool notifToastInstantOpen: value("notifToastInstantOpen")

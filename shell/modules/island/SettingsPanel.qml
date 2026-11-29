@@ -646,18 +646,6 @@ FocusScope {
         Column {
             id: appCol
             spacing: 18
-            property bool synced: false
-            Process {
-                id: syncFontsProc
-                command: [Paths.bin + "/kuwai-look", "sync-fonts"]
-                onExited: code => {
-                    if (code === 0) {
-                        appCol.synced = true;
-                        syncedFor.restart();
-                    }
-                }
-            }
-            Timer { id: syncedFor; interval: 2500; onTriggered: appCol.synced = false }
             SettingsGroup {
                 title: "Typography"
                 SettingsRow {
@@ -709,13 +697,12 @@ FocusScope {
                     }
                 }
                 SettingsRow {
-                    label: "Desktop apps"
-                    detail: "Apply your font choices to GTK, Electron and Kitty"
-                    Button {
-                        height: Theme.sp(30); size: Theme.tSub
-                        text: syncFontsProc.running ? "Syncing…" : appCol.synced ? "Synced ✓" : "Sync fonts"
-                        enabled: !syncFontsProc.running
-                        onClicked: { appCol.synced = false; syncFontsProc.running = true; }
+                    key: "appsUseKuwaiFonts"
+                    label: "Apps use kuwai’s fonts"
+                    detail: "Match desktop apps and browsers to your font choices"
+                    Toggle {
+                        on: Settings.appsUseKuwaiFonts
+                        onToggled: Settings.set("appsUseKuwaiFonts", !on)
                     }
                 }
             }

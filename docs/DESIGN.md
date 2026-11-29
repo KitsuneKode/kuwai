@@ -22,10 +22,10 @@ Hyprland does the blur, the surface draws the material (`components/GlassCard.qm
 
 One face, resolved live by `shell/config/Fonts.qml` (`Settings → Appearance` or `KUWAI_FONT`), always through `components/Label.qml`:
 
-- **Geist** (bundled static 400/500/600/700 + **Geist Mono** 400/500, SIL OFL) is the universal shippable default, with each weight separated into its own family (`Kuwai Geist 400–700`) so Qt never maps a variable font per weight × size. Its tracking curve is defined in `Fonts.qml`.
-- **SF Pro** (`SF Pro Text`, `SF Pro Display`, `SF Pro Rounded`, `SF Compact Text/Rounded`, `SF Mono`), when already installed, is preferred automatically under `fontProfile: auto` (strictly opportunistic, never shipped: Apple's licence limits it to Apple platforms). Uses Apple's `trak` tables (`Theme.tracking(px, rounded, compact)`) and weights `400 / 510 / 590 / 700`.
-- **Inter** (OFL, static or variable `opsz` 14–32 with open digits `ss01`) and **System** remain explicit live profiles.
-- **Monospace**: `auto`, `SF Mono`, `Geist Mono`, `MonoLisa`, `Dank Mono`, `JetBrains Mono`, `Maple Mono`, `Iosevka`. Desktop apps (GTK 3/4, Electron, Kitty) sync via `kuwai-look sync-fonts`.
+- **Font profiles (`auto`, `sf-rounded`, `sf`, `geist`, `inter`, `system`)**: Under `fontProfile: auto`, the shell prefers installed **SF Pro** (`SF Pro Text`, `SF Pro Display`, `SF Pro Rounded`, `SF Compact Text/Rounded`, `SF Mono` — strictly opportunistic, never shipped: Apple's licence limits it to Apple platforms; uses Apple's `trak` tables and weights `400 / 510 / 590 / 700`), then installed **Inter** (OFL, static or variable `opsz` 14–32 with open digits `ss01`), falling back to bundled static **Geist** when neither is installed.
+- **Geist** (bundled static 400/500/600/700 + **Geist Mono** 400/500, SIL OFL) is the typeface for the kuwai website and an optional shell profile (`fontProfile: geist`) with each weight separated into its own family (`Kuwai Geist 400–700`) so Qt never maps a variable font per weight × size. Its tracking curve is defined in `Fonts.qml`.
+- **Monospace**: `auto`, `SF Mono`, `Geist Mono`, `MonoLisa`, `Dank Mono`, `JetBrains Mono`, `Maple Mono`, `Iosevka`.
+- **Apps use kuwai’s fonts**: When enabled in Settings → Appearance, `bin/kuwai-fonts` applies your font profile consistently across fontconfig (`50-kuwai-fonts.conf`), GTK 3/4 (`gsettings` and `settings.ini`), Qt 5/6 (`qt5ct`/`qt6ct`), and Kitty, backing up originals to a receipt so turning it off restores them cleanly. Skipped when HyDE manages GTK.
 - **Icons**: 4-weight **Phosphor** (`Regular`, `Bold`, `Fill`, `Duotone`, MIT, resolved synchronously via `shell/config/icons.mjs`), with automatic Nerd Font fallback for terminal/picker glyphs.
 - Changing numbers use tabular figures (`Theme.numeralFeatures(rounded, true)`) and fixed width.
 - Sizes are decimal (1 kB = 1000 B, 1 GB = 1000 MB) from `shell/services/sizes.mjs`.

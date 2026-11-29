@@ -59,9 +59,10 @@ Singleton {
     }
     function resolveProfile(want) {
         if (want === "system") return "system";
+        if (want === "geist") return geistReady ? "geist" : (interFamily ? "inter" : "system");
         if ((want === "sf-rounded" || want === "auto") && hasSfRoundedProfile) return "sf-rounded";
         if ((want === "sf-rounded" || want === "sf" || want === "auto") && hasSf) return "sf";
-        if (want === "inter" && interFamily) return "inter";
+        if ((want === "inter" || want === "auto") && interFamily) return "inter";
         return geistReady ? "geist" : "system";
     }
     readonly property string profile: resolveProfile(requestedProfile)
