@@ -19,7 +19,10 @@ local KEYS = K.runtime .. "/kuwai/keys"
 
 local function dictating()
 	local s = K.read_line(STATE)
-	return s == "recording" or s == "streaming" or s == "transcribing"
+	if s ~= "recording" and s ~= "streaming" and s ~= "transcribing" then
+		return false
+	end
+	return os.execute(K.q(K.bin .. "/kuwai-dictating")) == true
 end
 
 local function asking()

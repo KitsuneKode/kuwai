@@ -84,7 +84,19 @@ Singleton {
     // Caffeine, or you're dictating: talking to voxtype is no key or pointer
     // input, and the screen dimmed and locked mid-sentence. (voxtype's own
     // systemd-inhibit only spoke to hypridle; these monitors don't read it.)
-    readonly property bool held: Caffeine.on || Activities.voxBusy || appHeld
+    readonly property bool held: Caffeine.on || (Activities.voxBusy && dictationLive) || appHeld
+    property bool dictationLive: true
+    Process {
+        id: dictationCheck
+        command: [Paths.bin + "/kuwai-dictating"]
+        onExited: (code, status) => root.dictationLive = code === 0
+    }
+    Timer {
+        interval: 30000; repeat: true; triggeredOnStart: true
+        running: Activities.voxBusy
+        onRunningChanged: if (running) root.dictationLive = true
+        onTriggered: dictationCheck.running = true
+    }
     property var appHolds: []
     readonly property bool appHeld: appHolds.length > 0
     Process {
