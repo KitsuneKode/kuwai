@@ -51,12 +51,13 @@ Column {
             const h = Settings.clock24 ? at.getHours() : (at.getHours() + 11) % 12 + 1;
             return { hour: Settings.clock24 && h < 10 ? "0" + h : String(h), minute: (at.getMinutes() < 10 ? "0" : "") + at.getMinutes() };
         }
-        readonly property real digitCapH: zero.tightBoundingRect.height || clockMetrics.ascent
-        readonly property real lift: -Math.round(clockMetrics.ascent - digitCapH)
+        readonly property real digitCapH: (zero.tightBoundingRect.height || clockMetrics.ascent) + 2
+        readonly property real lift: -Math.round(clockMetrics.ascent - digitCapH) + 1
         readonly property real pairW: Math.ceil(zero.advanceWidth * 2)
+        readonly property real hourW: clockRow.timeParts.hour.length === 1 ? Math.ceil(zero.advanceWidth) : pairW
         width: implicitWidth
         height: implicitHeight
-        implicitWidth: pairW + colon.implicitWidth + pairW
+        implicitWidth: hourW + colon.implicitWidth + pairW
         implicitHeight: Math.ceil(digitCapH)
 
         TextMetrics {
@@ -80,7 +81,7 @@ Column {
             id: hourCell
             readonly property real capH: clockRow.digitCapH
             x: 0
-            width: clockRow.pairW
+            width: clockRow.hourW
             height: clockRow.digitCapH
             clip: true
             Label {

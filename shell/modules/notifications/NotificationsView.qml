@@ -261,16 +261,6 @@ Item {
         tabular: true
     }
 
-    Label {
-        id: c1Hint
-        visible: !Settings.seenNotifC1Hint && !view.narrowed && view.groups.length > 0
-        anchors { left: parent.left; right: parent.right; top: filterBar.bottom; topMargin: Theme.s2 }
-        wrapMode: Text.WordWrap
-        text: "Click a notification to open it; right-click for more."
-        size: Theme.tFootnote
-        color: Theme.textTertiary
-    }
-
     // Clear all: the list falls away, then empties.
     SequentialAnimation {
         id: clearOut
@@ -284,7 +274,7 @@ Item {
     // ── List ─────────────────────────────────────────────────────────────
     ListView {
         id: list
-        anchors { left: parent.left; right: parent.right; top: c1Hint.visible ? c1Hint.bottom : filterBar.bottom; bottom: parent.bottom; topMargin: c1Hint.visible ? Theme.s2 : Theme.s3 }
+        anchors { left: parent.left; right: parent.right; top: filterBar.bottom; bottom: parent.bottom; topMargin: Theme.s3 }
         clip: true
         spacing: 18
         boundsBehavior: Flickable.DragAndOvershootBounds

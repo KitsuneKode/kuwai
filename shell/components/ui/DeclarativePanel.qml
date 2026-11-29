@@ -62,13 +62,7 @@ FocusScope {
     function showSel() {
         const it = sel >= 0 ? rowsRep.itemAt(sel) : null;
         if (!it) return;
-        reveal(listFlick, it.y, it.height);
         reveal(flick, it.mapToItem(col, 0, 0).y + pad, it.height);
-    }
-    readonly property real listMax: {
-        let h = 0, k = 0;
-        for (const c of col.children) if (c.visible) { k++; if (c !== listBox) h += c.height; }
-        return Math.max(Theme.sp(34) * 2, maxHeight - pad * 2 - h - Math.max(0, k - 1) * col.spacing);
     }
     onSelChanged: Qt.callLater(showSel)
     Keys.onPressed: e => {
@@ -188,6 +182,7 @@ FocusScope {
                 title: dp.p.empty ? dp.p.empty.title : ""
                 body: dp.p.empty ? dp.p.empty.detail : ""
                 actionLabel: dp.p.empty ? dp.p.empty.actionLabel : ""
+                actionKind: dp.p.state === "not_installed" ? "primary" : "secondary"
                 onActionTriggered: dp.fire(dp.p.empty.actionId, "", dp.p.empty.url)
             }
 
@@ -229,7 +224,7 @@ FocusScope {
                     width: parent.width
                     wrapMode: Text.Wrap
                     readonly property var b: dp.vis && dp.focused >= 0 ? dp.vis.buckets[dp.focused] : null
-                    text: b ? b.label + (b.detail ? " · " + b.detail : "") : dp.vis ? dp.vis.label + (dp.vis.type === "dotBar" && dp.vis.buckets.length > 1 ? " · rest on a part" : "") : ""
+                    text: b ? b.label + (b.detail ? " · " + b.detail : "") : dp.vis ? dp.vis.label : ""
                     size: Theme.tSub; weight: Theme.wMedium
                     color: b ? Theme.textPrimary : Theme.textSecondary
                     tabular: true
@@ -242,87 +237,73 @@ FocusScope {
                 size: Theme.tCaption; weight: Theme.wSemibold
                 color: Theme.textTertiary
             }
-            Item {
-                id: listBox
+            Column {
+                id: list
                 visible: dp.rows.length > 0 && !dp.loading
                 width: parent.width
-                height: Math.min(list.implicitHeight, dp.listMax)
-                Flickable {
-                    id: listFlick
-                    anchors.fill: parent
-                    contentHeight: list.implicitHeight
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    interactive: contentHeight > height + 1
-                    Column {
-                        id: list
-                        width: listFlick.width
-                        FluidHighlight {
-                            radius: Theme.r2
-                            target: dp.keyboard ? (dp.sel >= 0 ? rowsRep.itemAt(dp.sel) : null) : dp.hoverRow
-                            ring: dp.keyboard
+                FluidHighlight {
+                    radius: Theme.r2
+                    inset: -Theme.s1
+                    target: dp.keyboard ? (dp.sel >= 0 ? rowsRep.itemAt(dp.sel) : null) : dp.hoverRow
+                    ring: dp.keyboard
+                }
+                Repeater {
+                    id: rowsRep
+                    model: dp.rows
+                    Item {
+                        id: row
+                        required property var modelData
+                        required property int index
+                        width: list.width
+                        readonly property bool acts: modelData.actionId !== ""
+                        readonly property string side: [modelData.badge, modelData.meta].filter(x => x).join(" · ")
+                        readonly property bool stack: rowTitle.implicitWidth + rowMeta.implicitWidth + Theme.s4 > width
+                        height: Math.max(Theme.sp(34), (stack ? rowTitle.implicitHeight + rowMeta.implicitHeight + 2 : Math.max(rowTitle.implicitHeight, rowMeta.implicitHeight))
+                            + (rowDetail.visible ? rowDetail.implicitHeight + 2 : 0) + Theme.s2 + (stack ? Theme.s1 : 0))
+                        Accessible.role: acts ? Accessible.Button : Accessible.StaticText
+                        Accessible.name: [modelData.title, modelData.detail, side].filter(x => x).join(", ")
+                        Accessible.onPressAction: if (row.acts) dp.fire(row.modelData.actionId, row.modelData.id, "")
+                        Label {
+                            id: rowTitle
+                            x: 0
+                            y: Theme.s1 + (row.stack ? 0 : Math.max(0, (rowMeta.implicitHeight - implicitHeight) / 2))
+                            width: row.stack ? row.width : row.width - Theme.s3 - rowMeta.implicitWidth
+                            elide: Text.ElideMiddle
+                            text: row.modelData.title
+                            size: Theme.tBody; weight: Theme.wMedium
                         }
-                        Repeater {
-                            id: rowsRep
-                            model: dp.rows
-                            Item {
-                                id: row
-                                required property var modelData
-                                required property int index
-                                width: list.width
-                                readonly property bool acts: modelData.actionId !== ""
-                                readonly property string side: [modelData.badge, modelData.meta].filter(x => x).join(" · ")
-                                readonly property bool stack: rowTitle.implicitWidth + rowMeta.implicitWidth + Theme.s5 + Theme.s2 > width
-                                height: Math.max(Theme.sp(34), (stack ? rowTitle.implicitHeight + rowMeta.implicitHeight + 2 : Math.max(rowTitle.implicitHeight, rowMeta.implicitHeight))
-                                    + (rowDetail.visible ? rowDetail.implicitHeight + 2 : 0) + Theme.s2 + (stack ? Theme.s1 : 0))
-                                Accessible.role: acts ? Accessible.Button : Accessible.StaticText
-                                Accessible.name: [modelData.title, modelData.detail, side].filter(x => x).join(", ")
-                                Accessible.onPressAction: if (row.acts) dp.fire(row.modelData.actionId, row.modelData.id, "")
-                                Label {
-                                    id: rowTitle
-                                    x: Theme.s2 + 2
-                                    y: Theme.s1 + (row.stack ? 0 : Math.max(0, (rowMeta.implicitHeight - implicitHeight) / 2))
-                                    width: row.stack ? row.width - Theme.s4 - Theme.s1 : row.width - Theme.s5 - Theme.s2 - rowMeta.implicitWidth
-                                    elide: Text.ElideMiddle
-                                    text: row.modelData.title
-                                    size: Theme.tBody; weight: Theme.wMedium
-                                }
-                                Label {
-                                    id: rowDetail
-                                    visible: text !== ""
-                                    x: rowTitle.x
-                                    y: rowTitle.y + rowTitle.implicitHeight + 2
-                                    width: rowTitle.width
-                                    elide: Text.ElideRight
-                                    text: row.modelData.detail
-                                    size: Theme.tFootnote
-                                    color: Theme.textTertiary
-                                }
-                                Label {
-                                    id: rowMeta
-                                    x: row.stack ? rowTitle.x : row.width - Theme.s2 - 2 - implicitWidth
-                                    y: row.stack ? (rowDetail.visible ? rowDetail.y + rowDetail.implicitHeight : rowTitle.y + rowTitle.implicitHeight) + 2 : rowTitle.y
-                                    text: row.side
-                                    size: Theme.tSub
-                                    color: Theme.textTertiary
-                                    tabular: true
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: row.acts ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    onContainsMouseChanged: {
-                                        if (containsMouse) { dp.keyboard = false; dp.sel = row.index; dp.hoverRow = row; }
-                                        else if (dp.hoverRow === row) dp.hoverRow = null;
-                                    }
-                                    onClicked: if (row.acts) dp.fire(row.modelData.actionId, row.modelData.id, "")
-                                }
+                        Label {
+                            id: rowDetail
+                            visible: text !== ""
+                            x: rowTitle.x
+                            y: rowTitle.y + rowTitle.implicitHeight + 2
+                            width: rowTitle.width
+                            elide: Text.ElideRight
+                            text: row.modelData.detail
+                            size: Theme.tFootnote
+                            color: Theme.textTertiary
+                        }
+                        Label {
+                            id: rowMeta
+                            x: row.stack ? rowTitle.x : row.width - implicitWidth
+                            y: row.stack ? (rowDetail.visible ? rowDetail.y + rowDetail.implicitHeight : rowTitle.y + rowTitle.implicitHeight) + 2 : rowTitle.y
+                            text: row.side
+                            size: Theme.tSub
+                            color: Theme.textTertiary
+                            tabular: true
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: row.acts ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onContainsMouseChanged: {
+                                if (containsMouse) { dp.keyboard = false; dp.sel = row.index; dp.hoverRow = row; }
+                                else if (dp.hoverRow === row) dp.hoverRow = null;
                             }
+                            onClicked: if (row.acts) dp.fire(row.modelData.actionId, row.modelData.id, "")
                         }
                     }
                 }
-                ScrollFade { flickable: listFlick }
-                ScrollHint { flickable: listFlick; inside: true }
             }
 
             KeyHints {
@@ -333,7 +314,7 @@ FocusScope {
             Button {
                 visible: !!dp.p.primaryAction && !dp.loading
                 height: Theme.sp(30); size: Theme.tSub
-                kind: "primary"
+                kind: dp.p.state === "not_installed" ? "quiet" : "primary"
                 text: dp.p.primaryAction ? dp.p.primaryAction.label : ""
                 onClicked: dp.fire(dp.p.primaryAction.id, "", dp.p.primaryAction.url)
             }

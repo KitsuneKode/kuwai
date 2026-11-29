@@ -45,7 +45,10 @@ Rectangle {
         currentIndex: seg.options.findIndex(o => o.id === seg.current)
         font.pixelSize: Math.round(Theme.tBody * Theme.textScale)
         Accessible.name: "Choose section"
-        onActivated: seg.picked(currentValue)
+        onActivated: {
+            const opt = seg.options[currentIndex];
+            if (opt && !opt.disabled) seg.picked(currentValue);
+        }
         background: Item {}
         contentItem: Label {
             leftPadding: 12; rightPadding: 28
@@ -54,12 +57,11 @@ Rectangle {
             text: drop.displayText
             size: Theme.tBody; weight: Theme.wSemibold
         }
-        indicator: Text {
-            textFormat: Text.PlainText
+        indicator: Icon {
             x: drop.width - width - 10
             anchors.verticalCenter: parent.verticalCenter
-            text: "\u{f0140}"                       // chevron down
-            font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphS
+            name: "caret-down"
+            size: Theme.glyphS
             color: Theme.textSecondary
         }
         delegate: Controls.ItemDelegate {
@@ -68,14 +70,16 @@ Rectangle {
             required property int index
             width: drop.width
             height: Theme.sp(32)
+            enabled: !choice.modelData.disabled
             highlighted: drop.highlightedIndex === index
             background: Rectangle { radius: Theme.r1; color: choice.highlighted ? Theme.rowHover : "transparent" }
             contentItem: Label {
                 leftPadding: 8
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
-                text: choice.modelData.label
+                text: choice.modelData.disabled ? choice.modelData.label + " (Not installed)" : choice.modelData.label
                 size: Theme.tBody; weight: choice.index === drop.currentIndex ? Theme.wSemibold : Theme.wRegular
+                color: choice.modelData.disabled ? Theme.textTertiary : Theme.textPrimary
             }
         }
         popup: Controls.Popup {
@@ -158,11 +162,12 @@ Rectangle {
                 required property var modelData
                 readonly property string optionId: modelData.id
                 readonly property bool on: seg.current === modelData.id
+                readonly property bool off: !!modelData.disabled
                 readonly property real natural: inner.implicitWidth + 20
                 onNaturalChanged: seg.measureLater()
                 width: natural + seg.extra
                 height: seg.height - seg.pad * 2
-                scale: optArea.pressed && !Theme.reduceMotion ? 0.97 : 1
+                scale: !off && optArea.pressed && !Theme.reduceMotion ? 0.97 : 1
                 Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
                 Row {
@@ -183,10 +188,11 @@ Rectangle {
                         Label {
                             id: tabLabel
                             anchors.centerIn: parent
+                            enabled: !opt.off
                             text: opt.modelData.label
                             size: Theme.tBody
                             weight: opt.on ? Theme.wSemibold : Theme.wRegular
-                            color: opt.on ? Theme.textPrimary : Theme.textSecondary
+                            color: opt.off ? Theme.textTertiary : opt.on ? Theme.textPrimary : Theme.textSecondary
                         }
                     }
                     Rectangle {
@@ -210,14 +216,16 @@ Rectangle {
                 MouseArea {
                     id: optArea
                     anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: seg.picked(opt.modelData.id)
+                    hoverEnabled: true
+                    cursorShape: opt.off ? Qt.ArrowCursor : Qt.PointingHandCursor
+                    onClicked: if (!opt.off) seg.picked(opt.modelData.id)
                 }
+                Tip { text: opt.modelData.disabledReason || "Not installed"; shown: opt.off && optArea.containsMouse }
                 Accessible.role: Accessible.PageTab
                 Accessible.name: opt.modelData.label
-                Accessible.description: (opt.modelData.badge || 0) > 0 ? String(opt.modelData.badge) : ""
+                Accessible.description: opt.off ? (opt.modelData.disabledReason || "Not installed") : (opt.modelData.badge || 0) > 0 ? String(opt.modelData.badge) : ""
                 Accessible.selected: opt.on
-                Accessible.onPressAction: seg.picked(opt.modelData.id)
+                Accessible.onPressAction: if (!opt.off) seg.picked(opt.modelData.id)
             }
         }
     }
@@ -227,9 +235,10 @@ Rectangle {
     Accessible.role: Accessible.PageTabList
     Accessible.name: (seg.options.find(o => o.id === seg.current) || {}).label || ""
     Keys.onPressed: e => {
-        const ids = seg.options.map(o => o.id), i = ids.indexOf(seg.current);
-        if (e.key === Qt.Key_Right && i < ids.length - 1) seg.picked(ids[i + 1]);
-        else if (e.key === Qt.Key_Left && i > 0) seg.picked(ids[i - 1]);
+        const enabled = seg.options.filter(o => !o.disabled).map(o => o.id);
+        const i = enabled.indexOf(seg.current);
+        if (e.key === Qt.Key_Right && i >= 0 && i < enabled.length - 1) seg.picked(enabled[i + 1]);
+        else if (e.key === Qt.Key_Left && i > 0) seg.picked(enabled[i - 1]);
         else return;
         e.accepted = true;
     }

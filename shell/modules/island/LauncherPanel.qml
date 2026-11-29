@@ -371,7 +371,7 @@ FocusScope {
     }
     // A file's other two answers (⌃↵, ⌥↵; and its row's menu).
     // What ↵ does to a result, as its row and its menu say it.
-    readonly property var verbs: ({ app: "Open", window: "Focus", action: "Run", calc: "Copy", mode: "Review", emoji: "Type", glyph: "Type", file: "Open", web: "Search", timer: "Start", pkg: "Review", proc: "Arm stop", port: "Arm stop" })
+    readonly property var verbs: ({ app: "Open", window: "Focus", action: "Run", calc: "Copy", mode: "Use", emoji: "Type", glyph: "Type", file: "Open", web: "Search", timer: "Start", pkg: "Install", proc: "Stop", port: "Stop" })
     function enterVerb(r) { return r ? verbs[r.kind] || "Open" : "Open"; }
     property int menuAt: -1                       // a row whose menu is open (the rehearsal stages it)
     function fileFolder(r) { Apps.open(r.dir ? r.path : r.path.slice(0, r.path.lastIndexOf("/"))); Island.close(); }
@@ -398,9 +398,10 @@ FocusScope {
     function portRows() {
         return portsList().filter(r => portMatch(r, procNeedle)).map(r => ({
             kind: "port", port: r, proc: { pid: r.pid, start: r.start, mine: true, name: r.proc, app: r.parentApp || r.proc },
-            name: ":" + r.port + "  " + r.title,
-            sub: (Ports.armedKey === r.key ? (Ports.armedAction === "force" ? "Shift+↵ again to force stop" : "↵ again to stop · Shift+↵ to force") + " · " : "")
-                 + (r.scope === "lan" ? "LAN" : "local") + " · " + r.memText + (r.agent ? " · " + r.agent : "") + (r.parentApp ? " · inside " + r.parentApp : "") + " · " + r.what,
+            name: ":" + r.port + " · " + r.title,
+            sub: Ports.armedKey === r.key
+                ? (Ports.armedAction === "force" ? "Shift+↵ again to force stop" : "↵ again to stop · Shift+↵ to force")
+                : [r.scope === "lan" ? "LAN" : "", r.what && r.what !== r.title ? r.what : "", r.agent, r.memText].filter(Boolean).join(" · "),
             glyph: r.monogram,
             armed: Ports.armedKey === r.key
         }));
@@ -617,7 +618,7 @@ FocusScope {
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow) section("Web", [{ kind: "web", name: "Search the web for “" + query.trim() + "”", sub: "DuckDuckGo", glyph: "\u{f059f}" }]);
         return out;
     }
-    function isRow(r) { return !!r && r.kind !== "header" && r.kind !== "tips"; }
+    function isRow(r) { return !!r && r.kind !== "header" && r.kind !== "tips" && r.kind !== "loading" && r.kind !== "notice"; }
     // The dock row's chosen tile (←/→ while the dock row is selected).
     property int dockSel: 0
     readonly property var dockRow: results.find(r => r.kind === "dock") || null
@@ -647,7 +648,7 @@ FocusScope {
     }
 
     function run(r) {
-        if (!r) return;
+        if (!r || !isRow(r)) return;
         if (r.kind === "ext") {
             if (r.ext.url) { if (Links.safeLink(r.ext.url)) Apps.open(r.ext.url); }
             else if (r.ext.run) Apps.run(r.ext.run);
@@ -725,12 +726,11 @@ FocusScope {
         x: 20; y: 12                    // the panel's one gutter (its footer's)
         width: parent.width - 40
         height: 40
-        Text {
+        Icon {
             id: lens
             anchors.verticalCenter: parent.verticalCenter
-            text: "\u{f0349}"
-            font.family: Theme.fontGlyph
-            font.pixelSize: 18
+            name: "magnifying-glass"
+            size: Theme.glyphM
             color: Theme.textTertiary
         }
         TextInput {
@@ -792,7 +792,7 @@ FocusScope {
                 }
                 else if (k === Qt.Key_O && ctrl && launcher.results[launcher.current] && launcher.results[launcher.current].kind === "port") {
                     const r = launcher.results[launcher.current];
-                    if (r.port.openable) Ports.openUrl(r.port.port);
+                    if (r.port.openable) Ports.openUrl(r.port.port, r.port.host);
                     event.accepted = true;
                 }
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && launcher.results[launcher.current] && launcher.results[launcher.current].kind === "file" && (ctrl || (event.modifiers & Qt.AltModifier))) {
@@ -855,7 +855,7 @@ FocusScope {
             // No cascade: the launcher opens many times a day and the island's
             // grow already carries it in (one entrance per container).
 
-            readonly property bool lit: on && !header && !dock
+            readonly property bool lit: on && !header && !dock && !notice && !loading
             onLitChanged: if (lit) list.selRow = row
             Component.onCompleted: if (lit) list.selRow = row
 
@@ -991,7 +991,7 @@ FocusScope {
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         text: row.modelData.kind === "proc" ? (row.modelData.armed ? (launcher.armedForce ? "Force quit" : "End") : row.modelData.proc.mine ? "End…" : "")
-                            : row.modelData.kind === "port" ? (row.modelData.armed ? "Confirm" : "Arm stop")
+                            : row.modelData.kind === "port" ? (row.modelData.armed ? "Stop :" + row.modelData.port.port : "Stop")
                             : row.modelData.kind === "pkg" ? (row.modelData.pkg.installed ? "Remove" : "Install") : launcher.verbs[row.modelData.kind] || ""
                         size: Theme.tSub
                         color: Theme.textSecondary
@@ -1062,7 +1062,7 @@ FocusScope {
             }
             MouseArea {
                 anchors.fill: parent
-                enabled: !row.header && !row.dock
+                enabled: !row.header && !row.dock && !row.notice && !row.loading
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 // Only a pointer that moves picks: one resting where the list
@@ -1089,7 +1089,7 @@ FocusScope {
                 id: rowMenu
                 target: row
                 bounds: launcher
-                enabled: !row.header && !row.dock && !row.tips
+                enabled: !row.header && !row.dock && !row.tips && !row.notice && !row.loading
                 title: row.modelData.name || ""
                 readonly property bool proc: row.modelData.kind === "proc"
                 readonly property bool file: row.modelData.kind === "file"
@@ -1128,7 +1128,7 @@ FocusScope {
         Label {
             visible: launcher.selectable === 0 && launcher.query.trim() !== "" && !launcher.calcMode
             anchors.centerIn: parent
-            text: "No results for “" + launcher.query.trim() + "”"
+            text: "No match for “" + launcher.query.trim() + "”"
             size: Theme.tBody
             color: Theme.textTertiary
         }
@@ -1160,7 +1160,7 @@ FocusScope {
         anchors { right: parent.right; rightMargin: Theme.s4; bottom: parent.bottom; bottomMargin: Theme.s3 }
         spacing: Theme.s2
         Repeater {
-            model: launcher.modePills
+            model: launcher.query === "" ? launcher.modePills : []
             Rectangle {
                 required property var modelData
                 required property int index

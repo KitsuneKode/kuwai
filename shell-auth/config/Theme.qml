@@ -17,6 +17,8 @@ Singleton {
     readonly property color orange: "#ff9f0a"
     readonly property color green: "#30d158"
     readonly property color blue: "#0a84ff"
+    readonly property color blueFill: "#0071e3"
+    readonly property color redFill: "#d72621"
 
     property color accent: blue
     Behavior on accent { ColorAnimation { duration: 400; easing.type: Easing.OutCubic } }
@@ -119,6 +121,11 @@ Singleton {
         onLoaded: { ok = true; root.recolor(); }
     }
 
+    FontLoader { id: geist400; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-Regular.ttf") }
+    FontLoader { id: geist500; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-Medium.ttf") }
+    FontLoader { id: geist600; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-SemiBold.ttf") }
+    FontLoader { id: geist700; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-Bold.ttf") }
+    readonly property bool geistReady: geist400.status === FontLoader.Ready
     readonly property var installedFonts: Qt.fontFamilies()
     function hasFont(name) { return installedFonts.indexOf(name) >= 0; }
     readonly property bool hasSf: hasFont("SF Pro Text") && hasFont("SF Pro Display")
@@ -129,13 +136,15 @@ Singleton {
     readonly property string fontKind: {
         const want = (Quickshell.env("KUWAI_FONT") || "").toLowerCase();
         if (want === "system") return "system";
+        if (want === "geist" && geistReady) return "geist";
         if (want === "inter" && interFamily) return "inter";
         if (want === "sf" && hasSf) return "sf";
-        return hasSf ? "sf" : interFamily ? "inter" : "system";
+        return hasSf ? "sf" : geistReady ? "geist" : interFamily ? "inter" : "system";
     }
     readonly property string systemFamily: Qt.application.font.family || "sans-serif"
-    readonly property string fontText: fontKind === "sf" ? "SF Pro Text" : fontKind === "inter" ? interFamily : systemFamily
+    readonly property string fontText: fontKind === "sf" ? "SF Pro Text" : fontKind === "geist" ? "Kuwai Geist 400" : fontKind === "inter" ? interFamily : systemFamily
     readonly property string fontDisplay: fontKind === "sf" ? "SF Pro Display"
+                                        : fontKind === "geist" ? "Kuwai Geist 600"
                                         : fontKind === "inter" && interFamily === "Inter" && hasFont("Inter Display") ? "Inter Display"
                                         : fontKind === "inter" && interFamily === "Inter" && hasFont("Inter 28pt") ? "Inter 28pt"
                                         : fontText

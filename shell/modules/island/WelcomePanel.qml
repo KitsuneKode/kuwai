@@ -23,9 +23,9 @@ Item {
 
     Flickable {
         id: flick
-        x: 20; y: 20
+        x: 20; y: 16
         width: parent.width - 40
-        height: parent.height - 40 - buttons.height - Theme.s4
+        height: parent.height - 32 - buttons.height - Theme.s3
         contentHeight: col.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -34,35 +34,24 @@ Item {
         Column {
             id: col
             width: flick.width
-            spacing: Theme.s4
+            spacing: Theme.s2 + 2
 
-            Column {
+            Label {
                 width: parent.width
-                spacing: 4
-                Label {
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                    text: wp.first ? "Welcome to kuwai" : "What's new in kuwai " + Welcome.version
-                    size: Theme.tTitle2; weight: Theme.wSemibold
-                }
-                Label {
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                    text: wp.first ? "Three quick steps, then explore at your own pace."
-                                   : "kuwai has updated. Here is what changed; the changelog has the rest."
-                    size: Theme.tSub; color: Theme.textSecondary
-                }
+                wrapMode: Text.Wrap
+                text: wp.first ? "Welcome to kuwai" : "What's new in kuwai " + Welcome.version
+                size: Theme.tTitle2; weight: Theme.wSemibold
             }
 
             Ui.Card {
                 visible: wp.first
-                spacing: Theme.s2
+                spacing: Theme.s1
                 Repeater {
                     model: wp.chords
                     Item {
                         required property var modelData
                         width: parent.width
-                        height: Math.max(Theme.sp(28), what.implicitHeight)
+                        height: Math.max(Theme.sp(24), what.implicitHeight)
                         Row {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 3
@@ -77,12 +66,6 @@ Item {
                         }
                     }
                 }
-                Label {
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                    text: "Super is the key with the Windows logo."
-                    size: Theme.tFootnote; color: Theme.textTertiary
-                }
             }
 
             SettingsGroup {
@@ -90,27 +73,30 @@ Item {
                 title: "First steps"
                 SettingsRow {
                     label: "Open the launcher"
-                    detail: "Search apps, files, settings, and modes (= : ; ! + >)"
+                    detail: "Apps, files, settings and more"
                     Ui.Button {
-                        kind: "quiet"
+                        kind: "secondary"
+                        height: Theme.sp(28); size: Theme.tFootnote
                         text: "Launcher"
                         onClicked: Island.open("launcher", Island.screen, "pointer")
                     }
                 }
                 SettingsRow {
                     label: "Switch theme"
-                    detail: "Pick a palette or wallpaper that suits your desk"
+                    detail: "Colours and wallpaper"
                     Ui.Button {
-                        kind: "quiet"
+                        kind: "secondary"
+                        height: Theme.sp(28); size: Theme.tFootnote
                         text: "Themes"
                         onClicked: Island.open("theme", Island.screen, "pointer", "island")
                     }
                 }
                 SettingsRow {
-                    label: "Check display and power"
-                    detail: "Set scale, refresh, and when the screen dims or sleeps"
+                    label: "Displays"
+                    detail: "Scale, refresh rate, sleep"
                     Ui.Button {
-                        kind: "quiet"
+                        kind: "secondary"
+                        height: Theme.sp(28); size: Theme.tFootnote
                         text: "Displays"
                         onClicked: Island.openSettings("displays")
                     }
@@ -119,15 +105,15 @@ Item {
 
             SettingsGroup {
                 visible: wp.first
-                title: "Running in the background, if you want them"
+                title: "Optional"
                 SettingsRow {
                     label: "Clipboard history"
-                    detail: "Text and images you copy, kept until you clear them"
+                    detail: "Text and images you copy, until you clear them"
                     Toggle { on: Welcome.collecting("clipboard"); onToggled: Welcome.setCollecting("clipboard", !on) }
                 }
                 SettingsRow {
                     label: "GitHub and Gmail"
-                    detail: "GitHub through your gh sign-in; Gmail once you give it an app password (the README says how)"
+                    detail: "Uses your gh sign-in. Gmail needs an app password."
                     Toggle { on: Welcome.collecting("feeds"); onToggled: Welcome.setCollecting("feeds", !on) }
                 }
             }

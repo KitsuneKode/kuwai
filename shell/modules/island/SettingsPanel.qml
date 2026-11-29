@@ -29,6 +29,7 @@ FocusScope {
     readonly property string kuwai: Paths.bin + "/kuwai"
     readonly property var sections: SettingsIndex.sections   // services/SettingsIndex (the launcher searches it too)
     property int current: 0
+    property string initialPage: ""
     property alias searchText: search.text       // for the screenshot preview (TestHook)
 
     // ── Search ── every row of every page (SettingsIndex.find): the sidebar
@@ -89,7 +90,8 @@ FocusScope {
         if (i >= 0) current = i;
         if (page) Island.settingsPage = "";
     }
-    Component.onCompleted: goTo(Island.settingsPage)
+    onInitialPageChanged: if (initialPage) { goTo(initialPage); Qt.callLater(() => sideFlick.reveal(current)); }
+    Component.onCompleted: { goTo(initialPage || Island.settingsPage); Qt.callLater(() => sideFlick.reveal(current)); }
     Connections { target: Island; function onSettingsPageChanged() { settings.goTo(Island.settingsPage); } }
 
     // ↑ ↓ sections · Tab / ⇧Tab the page's controls (Tab used to switch
@@ -145,12 +147,11 @@ FocusScope {
             border.color: search.activeFocus ? Theme.edge(3) : Theme.edge(0)
             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
             Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 id: searchGlyph
                 anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
-                text: "\u{f0349}"                                   // magnify
-                font.family: Theme.fontGlyph; font.pixelSize: 14
+                name: "magnifying-glass"
+                size: Theme.glyphS
                 color: Theme.textTertiary
             }
             TextInput {
@@ -193,13 +194,12 @@ FocusScope {
                 Accessible.description: !settings.query ? "Type to find any setting"
                     : settings.results.length === 1 ? "1 result" : settings.results.length + " results"
             }
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 id: clearSearch
                 visible: search.text !== ""
                 anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
-                text: "\u{f0159}"                                   // close-circle
-                font.family: Theme.fontGlyph; font.pixelSize: 14
+                name: "x-circle"
+                size: Theme.glyphS
                 color: clearArea.containsMouse ? Theme.textSecondary : Theme.textTertiary
                 Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                 MouseArea {
@@ -644,44 +644,79 @@ FocusScope {
     Component {
         id: appearancePage
         Column {
+            id: appCol
             spacing: 18
+            property bool synced: false
+            Process {
+                id: syncFontsProc
+                command: [Paths.bin + "/kuwai-look", "sync-fonts"]
+                onExited: code => {
+                    if (code === 0) {
+                        appCol.synced = true;
+                        syncedFor.restart();
+                    }
+                }
+            }
+            Timer { id: syncedFor; interval: 2500; onTriggered: appCol.synced = false }
             SettingsGroup {
                 title: "Typography"
                 SettingsRow {
                     key: "fontProfile"
-                    label: "UI Font"; detail: "Interface typeface; automatic uses installed Apple fonts or the bundled Geist"
+                    label: "Font"
+                    detail: Settings.fontProfile === "auto" ? "Auto · using " + Fonts.profileLabel : "Interface typeface"
                     Segmented {
                         options: [
-                            { id: "auto", label: "Auto" }, { id: "sf-rounded", label: "SF Rounded" }, { id: "sf", label: "SF" },
-                            { id: "geist", label: "Geist" }, { id: "inter", label: "Inter" }, { id: "system", label: "System" }]
+                            { id: "auto", label: "Auto" },
+                            { id: "sf-rounded", label: "SF Rounded", disabled: !Fonts.hasSfRoundedProfile },
+                            { id: "sf", label: "SF", disabled: !Fonts.hasSf },
+                            { id: "geist", label: "Geist" },
+                            { id: "inter", label: "Inter", disabled: Fonts.interFamily === "" },
+                            { id: "system", label: "System" }]
                         current: Settings.fontProfile
                         onPicked: id => Settings.set("fontProfile", id)
                     }
                 }
                 SettingsRow {
                     key: "clockFont"
-                    label: "Clock Face"; detail: "The numerals in the island clock"
+                    label: "Clock"
+                    detail: Settings.clockFont === "auto" ? "Auto · using " + Fonts.clockLabel : "Island and lock screen numerals"
                     Segmented {
-                        options: [{ id: "auto", label: "Auto" }, { id: "sf-rounded", label: "Rounded" }, { id: "geist", label: "Geist" }, { id: "sf-display", label: "Display" }]
+                        options: [
+                            { id: "auto", label: "Auto" },
+                            { id: "sf-rounded", label: "Rounded", disabled: !Fonts.hasSfRounded },
+                            { id: "geist", label: "Geist" },
+                            { id: "sf-display", label: "Display", disabled: !Fonts.hasSfDisplay }]
                         current: Settings.clockFont
                         onPicked: id => Settings.set("clockFont", id)
                     }
                 }
                 SettingsRow {
                     key: "monoFont"
-                    label: "Mono Font"; detail: "Fixed-width text in code, paths, terminals and logs"
+                    label: "Monospace"
+                    detail: Settings.monoFont === "auto" ? "Auto · using " + Fonts.monoLabel : "Code, paths and terminals"
                     Segmented {
                         options: [
-                            { id: "auto", label: "Auto" }, { id: "sf-mono", label: "SF Mono" }, { id: "geist-mono", label: "Geist" },
-                            { id: "monolisa", label: "MonoLisa" }, { id: "dank-mono", label: "Dank Mono" },
-                            { id: "jetbrains", label: "JetBrains" }, { id: "maple", label: "Maple" }, { id: "iosevka", label: "Iosevka" }]
+                            { id: "auto", label: "Auto" },
+                            { id: "sf-mono", label: "SF Mono", disabled: !Fonts.hasMono("sf-mono") },
+                            { id: "geist-mono", label: "Geist" },
+                            { id: "monolisa", label: "MonoLisa", disabled: !Fonts.hasMono("monolisa") },
+                            { id: "dank-mono", label: "Dank Mono", disabled: !Fonts.hasMono("dank-mono") },
+                            { id: "jetbrains", label: "JetBrains", disabled: !Fonts.hasMono("jetbrains") },
+                            { id: "maple", label: "Maple", disabled: !Fonts.hasMono("maple") },
+                            { id: "iosevka", label: "Iosevka", disabled: !Fonts.hasMono("iosevka") }]
                         current: Settings.monoFont
                         onPicked: id => Settings.set("monoFont", id)
                     }
                 }
                 SettingsRow {
-                    label: "Desktop apps"; detail: "Apply your UI and mono fonts to GTK, Electron (system-ui) and Kitty"
-                    Button { height: Theme.sp(30); size: Theme.tSub; text: "Sync fonts"; onClicked: Apps.run([Paths.bin + "/kuwai-look", "sync-fonts"]) }
+                    label: "Desktop apps"
+                    detail: "Apply your font choices to GTK, Electron and Kitty"
+                    Button {
+                        height: Theme.sp(30); size: Theme.tSub
+                        text: syncFontsProc.running ? "Syncing…" : appCol.synced ? "Synced ✓" : "Sync fonts"
+                        enabled: !syncFontsProc.running
+                        onClicked: { appCol.synced = false; syncFontsProc.running = true; }
+                    }
                 }
             }
         }

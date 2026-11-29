@@ -52,15 +52,7 @@ Rectangle {
     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
     Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
-    Rectangle {
-        z: -1
-        x: 0
-        y: 1
-        width: tile.width
-        height: tile.height
-        radius: tile.radius
-        color: Theme.cardDrop
-    }
+    readonly property string resolvedIcon: icon !== "" ? icon : (glyph !== "" ? Icons.phosphorForNerd(glyph.codePointAt(0)) : "")
 
     Rectangle {
         id: disc
@@ -70,16 +62,16 @@ Rectangle {
         color: tile.on ? tile.tone : Theme.wash(2)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         Icon {
-            visible: tile.icon !== ""
+            visible: tile.resolvedIcon !== ""
             anchors.centerIn: parent
-            name: tile.icon
+            name: tile.resolvedIcon
             style: tile.iconStyle
             size: Theme.glyphS
             active: tile.on
             color: tile.on ? Theme.inkOnFill(tile.tone) : Theme.textPrimary
         }
         Text {
-            visible: tile.icon === ""
+            visible: tile.resolvedIcon === ""
             textFormat: Text.PlainText
             anchors.centerIn: parent
             text: tile.glyph
@@ -94,15 +86,13 @@ Rectangle {
         Label { width: parent.width; elide: Text.ElideRight; text: tile.title; size: Theme.tBody; weight: Theme.wSemibold }
         Label { width: parent.width; elide: Text.ElideRight; text: tile.subtitle; size: Theme.tFootnote; color: Theme.textTertiary }
     }
-    Text {
-        textFormat: Text.PlainText
+    Icon {
         id: chevron
         anchors { right: parent.right; rightMargin: tile.expandable ? 10 : 0; verticalCenter: parent.verticalCenter }
-        width: tile.expandable ? implicitWidth : 0
+        width: tile.expandable ? Theme.glyphS : 0
         visible: tile.expandable
-        text: "\u{f0142}"                                     // chevron-right
-        font.family: Theme.fontGlyph
-        font.pixelSize: Theme.glyphS
+        name: "caret-right"
+        size: Theme.glyphS
         color: Theme.textTertiary
         rotation: tile.expanded ? 90 : 0
         Behavior on rotation { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }

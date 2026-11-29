@@ -1,10 +1,3 @@
-// Design tokens for every surface in kuwai. The look is the glass HUD's:
-// Hyprland blurs what is behind a layer, a dark translucent tint sits on top,
-// text is SF Pro where installed (Text for UI, Display for large sizes,
-// Rounded for numerals), else Inter, kuwai's shippable default (see Type
-// below for how it is chosen). Glyphs come from Symbols
-// Nerd Font. Motion is critically damped (no bounce): surfaces arrive fast
-// and settle, and leave the way they came, a little quicker. See docs/DESIGN.md.
 pragma Singleton
 
 import QtQuick
@@ -14,26 +7,12 @@ import Quickshell.Hyprland
 
 Singleton {
     id: root
-    // Accessibility (Settings → Accessibility): more contrast, less glass.
     readonly property bool contrast: Settings.highContrast
     readonly property real textScale: Math.max(1, Math.min(2, Settings.textScale || 1))
-    // A length that holds text (a row's height, a column of figures, a day's
-    // cell): it grows with Text size, as the text in it does. A fixed one cuts
-    // or overlaps its text at 120 % (bin/kuwai-rehearse finds those).
     function sp(n) { return Math.round(n * textScale); }
-    // ── Material ─────────────────────────────────────────────────────────
-    // One glass, the voxtype HUD's: near-black #111114 over the compositor's
-    // blur (components/GlassCard draws the ring, sheen and hairline).
     readonly property color glassTint: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.94 : 0.74)
-    // Text-heavy cards (toasts) sit over anything: a little denser, so body
-    // copy stays readable over busy windows.
     readonly property color glassTintThick: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.96 : 0.78)
-    // Floating menus (the center, the island): the same glass, denser still,
-    // with a deep shadow under it; it reads as raised, not as a lighter grey.
     readonly property color glassTintElevated: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.97 : 0.82)
-    // The island's material, for the surfaces that belong with it (the
-    // notification center, toasts): near-black, a little see-through so the
-    // blur behind still reads on a large surface. One object, one material.
     readonly property color glassIsland: Qt.rgba(0.02, 0.02, 0.027, contrast ? 0.98 : 0.86)
     readonly property color notchGlassMid: Qt.rgba(0.024, 0.024, 0.031, contrast ? 0.97 : 0.86)
     readonly property color notchGlassBottom: Qt.rgba(0.035, 0.035, 0.045, contrast ? 0.96 : 0.78)
@@ -44,77 +23,48 @@ Singleton {
     readonly property color fillDim: Qt.rgba(1, 1, 1, 0.32)
     readonly property color pill: Qt.rgba(1, 1, 1, 0.12)
     readonly property color pillHover: Qt.rgba(1, 1, 1, 0.22)
-    // Hover on what has no surface until the pointer arrives: a list or menu
-    // row, and a glyph button on the glass. One step each, shell-wide.
     readonly property color rowHover: Qt.rgba(1, 1, 1, 0.06)
     readonly property color ghostHover: Qt.rgba(1, 1, 1, 0.1)
-    // A tile that always shows its surface (a suggestion, a control, a
-    // device, a command), at rest and under the pointer.
     readonly property color tileRest: Qt.rgba(1, 1, 1, 0.065)
     readonly property color tileHover: Qt.rgba(1, 1, 1, 0.1)
-    // Grouped content inside a panel (components/ui/Card): a whisper of a
-    // surface and a hairline, so cards separate without boxes everywhere.
     readonly property color card: Qt.rgba(1, 1, 1, 0.05)
     readonly property color cardEdge: Qt.rgba(1, 1, 1, contrast ? 0.22 : 0.05)
-    readonly property color cardDrop: Qt.rgba(0, 0, 0, 0.5)    // the 1 px drop under a Card: it reads as sitting on the panel
-    // The glass's own near-black (glassTint's colour, opaque): dark ink on a
-    // light fill, and the base an opaque tag mixes its tone into.
+    readonly property color cardDrop: Qt.rgba(0, 0, 0, 0.5)
     readonly property color glassBlack: "#111114"
-    // The glass made opaque, where nothing is behind to blur (the gallery,
-    // a settings preview rendered as a picture).
     readonly property color glassSolid: "#1c1c1f"
-    // A menu drawn over a panel (components/ui/ContextMenu): opaque, since the
-    // rows under it would read through glass, and one step lighter than the
-    // panel so it stands on it; its edge is a structure line you can see.
     readonly property color menuSurface: glassSolid
     readonly property color menuEdge: Qt.rgba(1, 1, 1, contrast ? 0.3 : 0.12)
-    // The island's black, for the ring that cuts a badge out of what it
-    // overlaps (a status dot on an app icon).
     readonly property color cutout: "#000000"
-    // The desktop's own ground where there is no wallpaper: Hyprland's
-    // background (hypr/kuwai/look.lua background_color). What stands in for a
-    // missing wallpaper (the lock, the login opening into the desktop, a
-    // wallpaper changing) is this, not pure black.
     readonly property color desktop: "#0b0b0f"
-    // A round grey button on black (iOS's stop ✕): rest and hover.
     readonly property color knob: "#3a3a3c"
     readonly property color knobHover: "#4a4a4e"
-    readonly property color chip: Qt.rgba(0.11, 0.11, 0.12, 1)   // an opaque disc on black (stacked logos)
-    readonly property int statRingSize: 40   // the hover view's rings (machine and agents)
-    readonly property int cardRingSize: 44   // a ring with its number in a card (a device's battery); StatRing's default
-    // Agents' own colours (T3 Code's usage palette), for their bars and discs.
+    readonly property color chip: Qt.rgba(0.11, 0.11, 0.12, 1)
+    readonly property int statRingSize: 40
+    readonly property int cardRingSize: 44
     readonly property var brandTint: ({ claude: "#d97757", antigravity: "#8c7bd1", opencode: "#5b9bbd",
                                         cursor: "#8b8b8b", openai: "#e8e8ea", grok: "#b8b8bc", googlegemini: "#7aa2f7",
                                         kimi: "#6d8cff", qwen: "#7f6cf0", devin: "#38bdf8", kiro: "#9046ff" })
-    // The login screen's accent when the greeter is given none
-    // (KUWAI_GREETER_ACCENT): kuwai's pink.
     readonly property color loginAccent: "#fc2e64"
-    // Tinted surfaces (Chip, Notice): the tone at these strengths.
     readonly property real tintChip: 0.16
     readonly property real tintNotice: 0.12
 
-    // ── Shape and space (docs/ROADMAP.md, Phase 2) ───────────────────────
-    // Type scale (px). Nine steps; anything else is a bug. Weight and colour
-    // carry hierarchy before size does: Primary/Secondary/Tertiary text first.
-    readonly property int tCaption: 11     // badges, chip counts (no text is set below 11 px)
-    readonly property int tFootnote: 12    // secondary lines, timestamps, hints
-    readonly property int tSub: 13         // list detail, buttons, tips
-    readonly property int tBody: 14        // rows, notification bodies (default)
-    readonly property int tCallout: 15     // row titles, panel section labels
-    readonly property int tHeadline: 16    // the island's clock, card titles
-    readonly property int tTitle3: 19      // panel titles
-    readonly property int tTitle2: 22      // big values (volume %, battery)
-    readonly property int tTitle1: 26      // hero numbers; displays scale from screen size
-    readonly property int tClock: 26       // the island's big clock: the hover view, the calendar, the clock in flight
-    // Full-screen moments (lock, login, farewell) are read from across the
-    // desk, off the panel scale on purpose.
-    readonly property int tLockClock: 150      // the lock and login screens' clock
-    readonly property int tLockDate: 26        // the date above it
-    readonly property int tLockHeadline: 34    // the login's "Welcome back"
-    readonly property int tFarewellTitle: tLockHeadline   // the farewell's title ("Shutting Down", "Sleeping"): the same size as the login's (it was 30 beside 34)
-    readonly property int tLockInitial: 36     // the initial that stands in for a missing picture (login)
-    readonly property int tLockName: 21        // your name under your picture (login)
-    readonly property int tLockBody: 17        // a line on these screens: the unlock hint, the track playing, the farewell's line
+    readonly property int tCaption: 11
+    readonly property int tFootnote: 12
+    readonly property int tSub: 13
+    readonly property int tBody: 14
+    readonly property int tCallout: 15
+    readonly property int tHeadline: 16
+    readonly property int tTitle3: 19
+    readonly property int tTitle2: 22
+    readonly property int tTitle1: 26
+    readonly property int tClock: 26
+    readonly property int tLockClock: 150
+    readonly property int tLockDate: 26
+    readonly property int tLockHeadline: 34
+    readonly property int tFarewellTitle: tLockHeadline
+    readonly property int tLockInitial: 36
+    readonly property int tLockName: 21
+    readonly property int tLockBody: 17
     readonly property int tLockLine: tTitle3
     readonly property real lockClockTop: 0.11
     readonly property int lockClockGap: s1
@@ -127,83 +77,63 @@ Singleton {
     readonly property int lockPillW: 320
     function lockTint(accent) { return Qt.tint(Qt.rgba(1, 1, 1, 0.9), Qt.alpha(accent, 0.35)); }
     function lockClockSize(screenH) { return Math.min(tLockClock, Math.floor(screenH * 0.2 / textScale)); }
-    // Glyph sizes (Symbols Nerd Font, Icon): a glyph is sized by its place.
-    readonly property int glyphS: 16       // on a control or inline with a line: buttons, chevrons, nav arrows, a status mark (Icon's default)
-    readonly property int glyphM: 18       // the mark that leads a row, a notice or a card, or sits in a status disc
-    readonly property int glyphL: 22       // standing in for a picture: a cover with no art, a theme with no preview, a tile's "+", an empty list's mark
-    readonly property int glyphXL: 28      // the mark of a large tile, an empty panel or a device card (in place of its photo)
-    readonly property int glyphPlay: 32       // play/pause between the skip buttons (Now Playing; the skips take tTitle1)
-    // A list row (components/ListRow): every list's rows line up on these.
-    readonly property int rowInset: 10   // the row's edge to its mark, and its right edge to its state
-    readonly property int rowMark: 30    // the leading mark's box (a 14 px dot sits centred in it)
-    readonly property int rowGap: 12     // the mark to the text
-    readonly property int rowMin: 46     // the least height of a row (Theme.sp'd: it grows with Text size)
-    readonly property int r1: 8          // small controls, thumbnails
-    readonly property int r2: 12         // tiles, switches
-    readonly property int r3: 16         // cards, notices
-    readonly property int r4: 22         // panels
-    // Island panels come in four widths, not one per panel (there were
-    // eleven: 400, 420, 440, 560, 620, 640, 720, 760, 762, 780, 980). A panel
-    // you switch to at the same size doesn't re-morph the island sideways.
-    readonly property int panelS: 460    // a list or a card: Agents, Usage, T3, Notifications, Bluetooth, Now Playing
-    readonly property int panelM: 640    // a list with detail: Launcher, System, Power, Cleanup
-    readonly property int panelL: 800    // two columns: Settings, Updates, Shortcuts
+    readonly property int glyphS: 16
+    readonly property int glyphM: 18
+    readonly property int glyphL: 22
+    readonly property int glyphXL: 28
+    readonly property int glyphPlay: 32
+    readonly property int rowInset: 10
+    readonly property int rowMark: 30
+    readonly property int rowGap: 12
+    readonly property int rowMin: 46
+    readonly property int r1: 8
+    readonly property int r2: 12
+    readonly property int r3: 16
+    readonly property int r4: 22
+    readonly property int panelS: 460
+    readonly property int panelM: 640
+    readonly property int panelL: 800
     readonly property int cardW: panelS
     readonly property int cardWNarrow: panelS - 40
-    readonly property int panelXL: 980   // a gallery: Themes
-    readonly property int panelMaxH: 600 // the most height the island gives a panel (its window is 640; bin/kuwai-rehearse's ISLAND)
+    readonly property int panelXL: 980
+    readonly property int panelMaxH: 600
     readonly property int s1: 4
     readonly property int s2: 8
     readonly property int s3: 12
     readonly property int s4: 16
     readonly property int s5: 24
 
-    // ── Text ─────────────────────────────────────────────────────────────
-    // Over blur, flat grey washes out: keep secondary/tertiary brighter than
-    // on a solid surface (vibrancy), and lean on weight for hierarchy.
     readonly property color textPrimary: Qt.rgba(1, 1, 1, 0.96)
     readonly property color textSecondary: Qt.rgba(1, 1, 1, contrast ? 0.88 : 0.72)
     readonly property color textTertiary: Qt.rgba(1, 1, 1, contrast ? 0.74 : 0.56)
     readonly property color textDim: Qt.rgba(1, 1, 1, contrast ? 0.76 : 0.55)
 
-    // Apple's dark-mode system colours: tuned to read on dark material.
     readonly property color red: "#ff453a"
     readonly property color orange: "#ff9f0a"
     readonly property color yellow: "#ffd60a"
     readonly property color green: "#30d158"
     readonly property color blue: "#0a84ff"
+    readonly property color blueFill: "#0071e3"
+    readonly property color redFill: "#d72621"
     readonly property color positive: green
     readonly property color caution: orange
     readonly property color critical: red
-    // Fixed state colours (Apple's dark palette), named once so no file types the hex.
-    readonly property color focus: "#bf5af2"     // Focus / Do Not Disturb (purple)
-    readonly property color purple: focus       // Apple's purple: the screen-shared/recorded dot
-    readonly property color indigo: "#5e5ce6"    // secondary actions, sliders
-    readonly property color gray: "#8e8e93"      // Apple's system grey: neutral tiles (Settings → Keyboard)
-    readonly property color cyan: "#64d2ff"      // info, links on dark
-    readonly property color pink: "#ff375f"      // Apple's pink: music (a player's sound source)
-    readonly property color brown: "#ac8e68"     // Apple's brown: one more categorical hue
-    readonly property color mint: "#66d4cf"      // Apple's mint: one more categorical hue
-    // Red as words (a critical label): Apple's accessible red, lighter than
-    // red so it reads as text on glass.
+    readonly property color focus: "#bf5af2"
+    readonly property color purple: focus
+    readonly property color indigo: "#5e5ce6"
+    readonly property color gray: "#8e8e93"
+    readonly property color cyan: "#64d2ff"
+    readonly property color pink: "#ff375f"
+    readonly property color brown: "#ac8e68"
+    readonly property color mint: "#66d4cf"
     readonly property color redText: "#ff6961"
     readonly property var dictation: ({ listening: "#ff7a98", writing: "#a9a4ff", done: "#86e0b4", warn: "#f2cc4d", bad: "#f2594d", bar: 3, barGap: 2 })
-    readonly property color inkOnLight: glassBlack   // text and glyphs on a light fill: a selected chip, today, a white badge or button
+    readonly property color inkOnLight: glassBlack
 
-    // The theme's own colour, the way HyDE's colour mode says (Themes panel →
-    // Colours, or HyDE's wallbash toggle; enableWallDcol in its staterc):
-    //   theme  the theme's palette: its theme.dcol when it ships one, else its
-    //          kitty.theme (blue slot = accent)
-    //   auto · dark · light   the wallpaper's wallbash palette (wall.dcol)
-    // The island's accent, glows, pills and status icons follow it live. The
-    // island body itself stays near-black in every mode, like the hardware
-    // island it's modelled on; light themes tint it, never whiten it.
     property color accent: blue
-    // One commit per recolour; only the always-visible fills blend (accentLive).
     property color accentLive: accent
     Behavior on accentLive { ColorAnimation { duration: root.artMs; easing.type: Easing.OutCubic } }
     property color accentSoft: Qt.rgba(0.04, 0.52, 1, 0.5)
-    // Text and glyphs that sit *on* the accent: dark on light accents, white on dark.
     function luminance(c) {
         function linear(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
         return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
@@ -249,20 +179,16 @@ Singleton {
     }
     readonly property color onAccent: contrastInk(accent)
     readonly property color onDanger: contrastInk(red)
-    property color themeBg: "#16161d"         // the palette's own background
+    property color themeBg: "#16161d"
     property color themeFg: "#ffffff"
-    property var palette: []                   // a few swatches, for pickers
-    property int colorMode: 0                  // 0 theme · 1 auto · 2 dark · 3 light
+    property var palette: []
+    property int colorMode: 0
     property string themeName: ""
     readonly property string hydeThemes: Quickshell.env("HOME") + "/.config/hyde/themes/"
     readonly property string kuwaiLookPath: Paths.stateHome + "/kuwai/look/current/palette.json"
     property real wallTopLuma: 0.1
     property color wallInk: "#ffffff"
 
-    // The theme's colour, made vivid enough to read as an accent: its hue is
-    // kept, saturation and lightness pulled into the band of the voxtype HUD's
-    // colours (#66C7FF, #86E0B4, #FF7A98: S ≥ 0.6, L 0.62–0.74). A washed-out
-    // wallpaper pink becomes a clear pink; near-grey themes (1-Bit) stay grey.
     function vivid(c) {
         c = Qt.color(c);
         const h = c.hslHue, s = c.hslSaturation, l = c.hslLightness;
@@ -423,25 +349,7 @@ Singleton {
         onLoaded: { loaded = true; root.recolor(); }
     }
 
-    // ── Type ─────────────────────────────────────────────────────────────
-    // The UI face comes from Fonts.qml and the live Typography settings:
-    //   sf-rounded / sf   Apple's SF Pro when already installed (never
-    //           bundled: Apple's licence limits it to Apple platforms), with
-    //           Text below 20 px, Display from 20, Compact on tight badges
-    //           and keycaps, and Apple's own tracking.
-    //   geist   the bundled OFL default, static weight-separated families so
-    //           Qt never maps one variable font per weight × size (~300 MB).
-    //   inter   Inter (OFL), static optical sizes or the variable opsz axis;
-    //           its spacing is built in and numerals can use open digits.
-    //   system  whatever fontconfig calls sans-serif: no tracking, no features.
-    // `auto` prefers SF Rounded, then SF, then Geist. KUWAI_FONT overrides it.
-    //   fontGlyph    Symbols Nerd Font, never mixed into text runs
     readonly property var installedFonts: Fonts.installedFonts
-    // An output can report 0 (or nothing) for its size for a moment while it
-    // is added, moved or rescaled. Windows size from this, never straight
-    // from screen.width/height: a reading under minScreen isn't trusted and
-    // `fallback` stands in, so nothing computes a zero or negative size (the
-    // tooltip that collapsed into a one-letter column).
     readonly property int minScreen: 320
     function screenSize(screen, axis, fallback) {
         const v = screen ? screen[axis] : NaN;
@@ -452,7 +360,6 @@ Singleton {
     readonly property string interFamily: Fonts.interFamily
     readonly property string fontKind: Fonts.profile
     readonly property string systemFamily: Fonts.systemFamily
-    // Apple's SF weights (Inter's nearest instances are 400/500/600/700)
     readonly property int wRegular: 400
     readonly property int wMedium: 510
     readonly property int wSemibold: 590
@@ -466,40 +373,24 @@ Singleton {
     function roundedFamily(weight) { return Fonts.roundedFamily(weight); }
     function compactFamily(weight) { return Fonts.compactFamily(weight); }
     function compactRoundedFamily(weight) { return Fonts.compactRoundedFamily(weight); }
-    // SF Pro Rounded only beside SF Pro; elsewhere numerals are the text face.
     readonly property bool roundedFace: fontKind === "sf-rounded" && Fonts.hasSfRounded
     readonly property string fontRounded: Fonts.roundedFamily(wSemibold)
-    readonly property string fontUi: fontText          // older name, same face
+    readonly property string fontUi: fontText
     readonly property string fontGlyph: "Symbols Nerd Font"
-    readonly property string fontMono: Fonts.mono   // code and raw text
-    // A variable Inter without its static Display cut: optical size goes
-    // through the opsz axis (Label sets it).
+    readonly property string fontMono: Fonts.mono
     readonly property bool fontOpszAxis: fontKind === "inter" && fontDisplay === fontText
 
-    // Tracking (px) by size, from SF Pro's own `trak` tables (track 0,
-    // 1/2048 em per point size), which macOS applies and Qt doesn't. Geist's
-    // curve is in Fonts.qml.
     readonly property var trakSizes: Fonts.sfTrackSizes
     readonly property var trakPro: Fonts.sfTrackPro
     readonly property var trakRounded: Fonts.sfTrackRounded
     function tracking(px, rounded, compact) { return Fonts.tracking(px, rounded, compact); }
-    // Three optical sizes, not one per pixel size: every distinct value is its
-    // own font face with its own glyph cache (and its own mapping of the
-    // variable font). SF Pro: Text 17 up to 19 px, a middle cut, Display from
-    // 25 px. Inter (opsz 14–32): text 14, the same middle, display 32.
     function opszFor(px) {
         if (fontKind === "inter") return px < 20 ? 14 : px < 25 ? 22 : 32;
         return px < 20 ? 17 : px < 25 ? 22 : 28;
     }
     readonly property var noAxes: ({})
-    // What Label sets on font.variableAxes: the optical size where only the
-    // axis can give it (a variable Inter), nothing otherwise.
     function axesFor(px) { return fontOpszAxis ? { "opsz": opszFor(px) } : noAxes; }
-    // The same with a weight, for text that sets its own (TextMorph, RollingNumber).
     function axesWeight(px, w) { return fontOpszAxis ? { "opsz": opszFor(px), "wght": w } : noAxes; }
-    // Numerals' OpenType features. Rounded: SF Pro Rounded is its own face;
-    // Inter's nearest is its open digits (ss01: 6, 9, 4 open). Tabular for
-    // anything that changes in place (clocks, levels, counts).
     readonly property var featTabular: ({ "tnum": 1 })
     readonly property var featOpen: ({ "ss01": 1 })
     readonly property var featOpenTabular: ({ "ss01": 1, "tnum": 1 })
@@ -509,13 +400,6 @@ Singleton {
         return tabular ? featTabular : noFeatures;
     }
 
-    // ── Motion ───────────────────────────────────────────────────────────
-    // Curves (Emil Kowalski's strong curves; Qt's built-ins are too weak):
-    //   easeOut     entering, exiting, anything the user is waiting on
-    //   easeInOut   something moving or morphing on screen
-    //   easeDrawer  iOS sheet curve, for panels arriving from an edge
-    // Never ease-in on UI: it delays the moment the user is watching.
-    // UI stays under 300ms; feedback for keypresses (the HUD) near 150.
     readonly property var easeOut: [0.23, 1, 0.32, 1, 1, 1]
     readonly property var easeInOut: [0.77, 0, 0.175, 1, 1, 1]
     readonly property var easeDrawer: [0.32, 0.72, 0, 1, 1, 1]
@@ -533,140 +417,115 @@ Singleton {
     readonly property real pressScale: 0.97
     readonly property real pressScaleRow: 0.985
     readonly property real pressScaleSmall: 0.96
-    readonly property int pressMs: durFast          // press feedback (scale 0.97)
-    readonly property int enterMs: durBase          // small surfaces arriving, rows growing
-    readonly property int exitMs: durFast           // leaving: quicker than arriving
-    readonly property int glideMs: durFast          // values chasing a target (level fill, meters)
-    readonly property int reflowMs: durBase         // neighbours closing a gap
+    readonly property int pressMs: durFast
+    readonly property int enterMs: durBase
+    readonly property int exitMs: durFast
+    readonly property int glideMs: durFast
+    readonly property int reflowMs: durBase
     readonly property int colorMs: durFast
-    readonly property int hoverMs: durInstant           // hover tints: answer the pointer at once
+    readonly property int hoverMs: durInstant
     readonly property int recolorMs: durSettle
-    readonly property int artMs: durSlow            // a colour following its new source: album art after a new track, the accent after a theme change
-    readonly property int spinMs: 750           // one turn of a spinner: brisk (a faster turn reads as faster work; every spinner uses it)
-    readonly property int stepMs: 600           // one step of a working ring (glides, then rests ~2.4 s)
-    // The one beat every working ring on the notch steps to: T3's and an
-    // update's moved on their own timers, so two rings side by side ticked
-    // out of phase (a queue, not one rhythm). One wake every 3 s, only while a ring shows.
+    readonly property int artMs: durSlow
+    readonly property int spinMs: 750
+    readonly property int stepMs: 600
     readonly property int stepEvery: 3000
     property int step: 0
     property int stepUsers: 0
     property Timer stepClock: Timer { interval: root.stepEvery; repeat: true; running: root.stepUsers > 0 && !root.reduceMotion; onTriggered: root.step++ }
-    readonly property int quickMs: durFast          // a quick fade in place: tooltips, hints, a caret
-    readonly property int microMs: durFast          // a small state change in place: an icon's fill, a fade, a press
-    readonly property int pulseMs: 520          // half a quick pulse (InOutSine there and back)
-    readonly property int breatheMs: durGentle        // half a slow breath (a live mic, a waiting dot)
-    // Hover timing, one set for the whole shell: things open after
-    // Settings.hoverDelay (your setting), stay hoverLeaveMs after the pointer
-    // leaves (crossing a gap doesn't close them), and tooltips wait tipMs
-    // (slower than panels on purpose: no flashing as you cross the island).
+    readonly property int quickMs: durFast
+    readonly property int microMs: durFast
+    readonly property int pulseMs: 520
+    readonly property int breatheMs: durGentle
     readonly property int hoverLeaveMs: 300
     readonly property int tipMs: 450
-    // One loading sweep everywhere (Shimmer, the reasoning label, the notch's edge light): brisk, not drifting.
     readonly property int shimmerMs: 1300
-    readonly property int hudInMs: durBase          // the HUD answers a keypress: fast, 6px, no scale bounce
+    readonly property int hudInMs: durBase
     readonly property int hudOutMs: durFast
-    // Cards that grow out of the island (DeviceCard, AlarmCard).
-    readonly property int cardInMs: 300         // the mark coming up
-    readonly property int cardRiseMs: 260       // each line rising 4 px into place
-    readonly property int ringDrawMs: 480       // a ring drawing itself closed
-    readonly property int swingMs: durGentle          // a bell's damped swing, all of it
+    readonly property int cardInMs: 300
+    readonly property int cardRiseMs: 260
+    readonly property int ringDrawMs: 480
+    readonly property int swingMs: durGentle
     readonly property int breathOutMs: 1100
     readonly property int wallRevealMs: 1100
     readonly property int wallCutMs: 1400
     readonly property int wallFadeMs: 120
-    readonly property int handoffMs: 30          // one swap's new content waits this long for the old to start leaving
-    readonly property int settleMs: durSettle          // settling into a new place or size, not arriving: a surface resizing to fit, a pulled one let go, a farewell undone
-    readonly property int kickMs: durInstant             // the quick first half of a there-and-back: a rubber band's stretch, a typed dot's pop, a bump, a miss
-    readonly property int bumpBackMs: 300        // an update in place settling back from its 1.02 bump (NotifCard)
-    readonly property int flashFadeMs: 900       // a one-time flash fading out: a critical toast's arrival ring, a wrong password's red ring
-    readonly property int morphMs: 560           // one character morphing (TextMorph's default)
-    readonly property int morphSmallMs: 320      // a number morphing inside a small ring (StatRing)
-    readonly property int holdMs: 800            // a deliberate hold (the login's power buttons): slow, you're deciding
-    readonly property int holdShortMs: 350       // a status icon's press-and-hold (QuickIcon)
-    readonly property int caretBlinkMs: 530      // a resting caret's blink, the platform rate
-    readonly property int peakFollowMs: 60       // a live level following its peaks: just enough to smooth the steps
-    readonly property int peakFallMs: 1600       // a meter's peak-hold line falling back
-    readonly property int waveSettleMs: 380      // the now-playing bars settling to their pause shape
+    readonly property int handoffMs: 30
+    readonly property int settleMs: durSettle
+    readonly property int kickMs: durInstant
+    readonly property int bumpBackMs: 300
+    readonly property int flashFadeMs: 900
+    readonly property int morphMs: 560
+    readonly property int morphSmallMs: 320
+    readonly property int holdMs: 800
+    readonly property int holdShortMs: 350
+    readonly property int caretBlinkMs: 530
+    readonly property int peakFollowMs: 60
+    readonly property int peakFallMs: 1600
+    readonly property int waveSettleMs: 380
     readonly property int menuInMs: durFast
     readonly property int menuOutMs: durExit
-    readonly property int ambientFadeMs: 600     // something behind everything fading by itself (a live wallpaper's video)
-    // A device card's own beats (DeviceCard; it enters like AlarmCard).
-    readonly property int cardPingMs: 450        // the link closing sends one ping out
-    readonly property int cardSettleMs: 320      // what lands as the link closes (the badge, the battery) settling in
-    readonly property int cardLevelMs: 600       // a sound device's level filling in once it's connected
-    readonly property int cardGoWaitMs: 260      // a device leaving: the ring waits this long…
-    readonly property int cardUnlinkMs: 420      // …then undoes itself
-    // Lock, login and farewell (full-screen moments: slower, they are rare).
+    readonly property int ambientFadeMs: 600
+    readonly property int cardPingMs: 450
+    readonly property int cardSettleMs: 320
+    readonly property int cardLevelMs: 600
+    readonly property int cardGoWaitMs: 260
+    readonly property int cardUnlinkMs: 420
     readonly property int unlockLeadMs: 60
-    readonly property int unlockMs: 320          // the lock lifting away
+    readonly property int unlockMs: 320
     readonly property int unlockReleaseMs: (reduceMotion ? 0 : unlockLeadMs) + unlockMs + 20
-    readonly property int shackleWaitMs: 380     // the padlock waits for the island to land before it clicks shut
-    readonly property int shackleShutMs: 260     // the shackle clicking shut
-    readonly property int shackleOpenWaitMs: 0   // the shackle opens with the unlock, not before it
-    readonly property int shackleOpenMs: 220     // the shackle springing open
-    readonly property int idleDimMs: 14000       // the screen dimming before it sleeps (any movement lifts it)
-    readonly property int greetStepMs: 420       // one part of the login's intro rising in
-    readonly property int greetWallMs: 1400      // the login's wallpaper coming up out of black
-    readonly property int greetClockMs: 560      // the login's clock arriving
-    readonly property int greetOutMs: 380        // the login stepping aside as you log in
-    readonly property int loginRevealMs: 720     // your picture opening into your desktop
-    readonly property int farewellMarkMs: 900    // the farewell's mark doing its one motion
-    readonly property int farewellHoldMs: 250    // a beat on the finished mark before black
-    readonly property int farewellOutMs: 420     // into black
-    readonly property int chargeFillMs: 900      // plugged in on the lock screen: the battery fills from empty to its level…
-    readonly property int chargeHoldMs: 500      // …holds there, then shows the live value
-    readonly property int chargeRingDelayMs: 120 // its two rings ping out this long after the fill starts…
-    readonly property int chargeRingGapMs: 220   // …this far apart
-    // Screensaver: ambient, minutes not milliseconds.
-    readonly property int saverZoomMs: 40000     // the still's slow zoom, each way
-    readonly property int saverMoveMs: 6000      // the clock gliding to its new place each minute
+    readonly property int shackleWaitMs: 380
+    readonly property int shackleShutMs: 260
+    readonly property int shackleOpenWaitMs: 0
+    readonly property int shackleOpenMs: 220
+    readonly property int idleDimMs: 14000
+    readonly property int greetStepMs: 420
+    readonly property int greetWallMs: 1400
+    readonly property int greetClockMs: 560
+    readonly property int greetOutMs: 380
+    readonly property int loginRevealMs: 720
+    readonly property int farewellMarkMs: 900
+    readonly property int farewellHoldMs: 250
+    readonly property int farewellOutMs: 420
+    readonly property int chargeFillMs: 900
+    readonly property int chargeHoldMs: 500
+    readonly property int chargeRingDelayMs: 120
+    readonly property int chargeRingGapMs: 220
+    readonly property int saverZoomMs: 40000
+    readonly property int saverMoveMs: 6000
     readonly property int saverFrameMs: 66
     readonly property int saverLongFadeMs: 5000
     readonly property int saverPhotoFadeMs: 4000
     readonly property int saverPulseMs: 3200
     readonly property real saverLongDim: 0.4
-    readonly property int duskMeteorWaitMs: 14000  // Dusk: quiet sky before a shooting star…
-    readonly property int duskMeteorInMs: 180      // …it flashes on…
-    readonly property int duskMeteorMs: 900        // …crosses (fading over the second half)…
-    readonly property int duskMeteorRestMs: 9000   // …and the sky rests again
-    readonly property int duskLightWaitMs: 2000    // Dusk: the first town window lights after this (the rest follow)
-    readonly property int duskLightOnMs: 600       // a window lighting up
-    readonly property int duskLightStayMs: 12000   // the least a window stays lit
-    readonly property int duskLightOffMs: 900      // a window going dark
-    readonly property int duskStarSize: 5          // Dusk: a star's size (px; ±4)
-    // Dusk's palette (an original evening): the sky top to horizon, then the
-    // scene from far to near.
+    readonly property int duskMeteorWaitMs: 14000
+    readonly property int duskMeteorInMs: 180
+    readonly property int duskMeteorMs: 900
+    readonly property int duskMeteorRestMs: 9000
+    readonly property int duskLightWaitMs: 2000
+    readonly property int duskLightOnMs: 600
+    readonly property int duskLightStayMs: 12000
+    readonly property int duskLightOffMs: 900
+    readonly property int duskStarSize: 5
     readonly property var duskPalette: ({
         sky: ["#0b1030", "#202862", "#4a3a7a", "#a35a82", "#f0937a", "#ffc98c"],
         star: "#fff6e8", halo: "#fff0d8", moonTop: "#fffaf0", moonBottom: "#f6dcc0",
         clouds: ["#e9b8c8", "#d9a0b8", "#c8b8e8"], meteor: "#fffbe8",
         farHills: "#6a4a7e", midHills: "#3d2c5a", town: "#2a1f42", ground: "#160f26", window: "#ffd38a"
     })
-    // Borealis (the second drawn screensaver, modules/screensaver/BorealisScene): curtains of
-    // light in the theme's own accent over a near-black sky and a ridge. The sky and ridge are
-    // fixed; the curtains take Theme.accent and a hue either side of it.
-    readonly property int borealisSwayMs: 26000    // a curtain drifting one way (it eases back the same time)
-    readonly property int borealisPulseMs: 15000   // a curtain's brightness breathing, each way
-    readonly property int borealisRays: 110        // rays per curtain (a curtain is drawn once, then only moved)
-    readonly property int borealisStarSize: 4      // a star's size (px; ±3)
-    readonly property real borealisFallbackHue: 0.45   // a grey accent has no hue: a green-teal one
-    readonly property real borealisMinSat: 0.62    // …and a pale accent is made vivid enough to read as light
+    readonly property int borealisSwayMs: 26000
+    readonly property int borealisPulseMs: 15000
+    readonly property int borealisRays: 110
+    readonly property int borealisStarSize: 4
+    readonly property real borealisFallbackHue: 0.45
+    readonly property real borealisMinSat: 0.62
     readonly property var borealisPalette: ({
         sky: ["#02050a", "#05101a", "#0a1f2a"], star: "#e8f4ff",
         farRidge: "#07141c", ridge: "#030a0f", rim: "#10303c"
     })
-    // One undo window for everything that can be taken back: "Cleared N ·
-    // Undo" after clearing notifications, "Deleted · ⌃Z to undo" after
-    // deleting a copy. Long enough to notice and reach (Material's snackbar:
-    // 4–10 s), short enough that it is soon final.
     readonly property int undoMs: 6000
     readonly property int copiedMs: 1600
-    readonly property int panelPollMs: 5000     // live numbers that need a process, only while their panel is open
+    readonly property int panelPollMs: 5000
 
-    // Reduced motion: fewer and gentler: fades and colour stay, travel,
-    // scale and stagger go. On when you switch it on (Controls → Reduce
-    // Motion, remembered in ~/.local/state/kuwai/prefs.json), when
-    // KUWAI_REDUCE_MOTION=1, or when Hyprland's own animations are off.
     readonly property bool inGreeter: (Quickshell.env("KUWAI_GREETER_USER") || "") !== ""
     readonly property bool reduceMotion: prefs.reduceMotion || envReduce || (hyprStill && !inGreeter)
     readonly property bool userReduce: prefs.reduceMotion
@@ -700,51 +559,31 @@ Singleton {
         }
     }
 
-    // ── Springs: Fluid Functionalism's three tiers (refs/mickadesign_…) ──
-    // The bigger the thing that moves, the slower the tier; never hand-write
-    // a duration. Motion's `duration` means "settled to 0.1%", so these are
-    // solved for that: ω from ζ·ω·d ≈ 6.9, k = ω², c = 2ζω (mass 1).
-    //   fast      0.08s, no bounce: hover highlights, fades, focus rings
-    //   moderate  0.16s, critically damped: tabs, dropdowns, panels that must land exactly
-    //   slow      0.24s, bounce 0.12: dialogs, drawers, large surfaces, morphs
-    // Exits are plain tweens one tier quicker, never the enter spring reversed.
     readonly property var springFast: ({ stiffness: 13300, damping: 231, exitMs: 60 })
     readonly property var springModerate: ({ stiffness: 3329, damping: 115, exitMs: 120 })
     readonly property var springSlow: ({ stiffness: 1069, damping: 57.5, exitMs: 160 })
-    // Surfaces that grow out of the island (panels, the clipboard shelf,
-    // Quick Look, Mission Control): one motion everywhere, critically damped
-    // (no wobble), ~0.33 s to grow, a touch firmer to fold back. From the
-    // keyboard the same curve, a little quicker (~0.24 s), never a snap.
-    // 2026-11-17: growing has a touch of give (ζ 0.8, ~1.5 % past the target,
-    // then settles), the way the Dynamic Island lands (Apple; Clove: response
-    // 0.42 / damping 0.78 to grow, critically damped to shrink; Emil: springs
-    // for "alive" elements, bounce ≤ 0.3). Folding back, and anything the
-    // keyboard opened, stays critically damped: it's getting out of the way.
     readonly property var surfaceIn: ({ stiffness: 300, damping: 27.7 })
     readonly property var surfaceOut: ({ stiffness: 560, damping: 47.3 })
     readonly property var surfaceKeyIn: ({ stiffness: 560, damping: 47.3 })
     readonly property var surfaceKeyOut: ({ stiffness: 900, damping: 60 })
 
-    // ── Toast stack: Sonner's numbers (emilkowalski/sonner, refs/) ───────
-    readonly property int toastWidth: 368        // Sonner 356; ours carries an icon
-    readonly property int stackGap: 14           // GAP
-    readonly property int stackVisible: 3        // VISIBLE_TOASTS_AMOUNT
-    readonly property real stackScaleStep: 0.05  // each toast behind is 5% smaller
+    readonly property int toastWidth: 368
+    readonly property int stackGap: 14
+    readonly property int stackVisible: 3
+    readonly property real stackScaleStep: 0.05
     readonly property int sinkMs: 500
-    readonly property int stackMs: durSlow           // transform/opacity/height transition
-    readonly property var easeCss: [0.25, 0.1, 0.25, 1, 1, 1]     // CSS `ease`
-    readonly property var easeOutCss: [0, 0, 0.58, 1, 1, 1]       // CSS `ease-out`
-    readonly property int swipeThreshold: 45     // px, or…
-    readonly property real swipeVelocity: 0.11   // px/ms averaged over the gesture (Sonner's; the lock screen's own check)
-    readonly property real swipeFlick: 0.5       // px/ms at release (components/Fling): a flick dismisses on its own
+    readonly property int stackMs: durSlow
+    readonly property var easeCss: [0.25, 0.1, 0.25, 1, 1, 1]
+    readonly property var easeOutCss: [0, 0, 0.58, 1, 1, 1]
+    readonly property int swipeThreshold: 45
+    readonly property real swipeVelocity: 0.11
+    readonly property real swipeFlick: 0.5
     readonly property int swipeOutMs: durBase
-    readonly property int unmountMs: durBase         // TIME_BEFORE_UNMOUNT
-    // Movement the wrong way is damped, not blocked, so it feels elastic.
+    readonly property int unmountMs: durBase
     function swipeDamp(d) {
         const damped = d / (1.5 + Math.abs(d) / 20);
         return Math.abs(damped) < Math.abs(d) ? damped : d;
     }
 
-    // ── Layout ───────────────────────────────────────────────────────────
-    readonly property int barGap: 6             // distance below Waybar's exclusive zone
+    readonly property int barGap: 6
 }

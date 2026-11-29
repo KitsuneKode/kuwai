@@ -10,22 +10,24 @@ Column {
     property string title: ""
     property string body: ""
     property string actionLabel: ""
+    property string actionKind: "secondary"
+    readonly property string resolvedIcon: icon !== "" ? icon : (glyph !== "" ? Icons.phosphorForNerd(glyph.codePointAt(0)) : "")
     signal actionTriggered()
 
     spacing: Theme.s2
     width: parent ? parent.width : Theme.sp(260)
 
     Icon {
-        visible: empty.icon !== ""
+        visible: empty.resolvedIcon !== ""
         anchors.horizontalCenter: parent.horizontalCenter
-        name: empty.icon
+        name: empty.resolvedIcon
         style: empty.iconStyle
         size: Theme.sp(Theme.glyphXL)
         color: Theme.textTertiary
     }
 
     Text {
-        visible: empty.icon === "" && empty.glyph !== ""
+        visible: empty.resolvedIcon === "" && empty.glyph !== ""
         anchors.horizontalCenter: parent.horizontalCenter
         textFormat: Text.PlainText
         text: empty.glyph
@@ -58,6 +60,7 @@ Column {
     Button {
         visible: empty.actionLabel !== ""
         anchors.horizontalCenter: parent.horizontalCenter
+        kind: empty.actionKind
         text: empty.actionLabel
         onClicked: empty.actionTriggered()
     }

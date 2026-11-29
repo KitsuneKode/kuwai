@@ -27,15 +27,15 @@ Item {
 
     readonly property bool pressed: area.pressed && enabled
     readonly property bool lit: area.containsMouse && enabled
+    readonly property string resolvedIcon: b.icon !== "" ? b.icon : (b.glyph !== "" ? Icons.phosphorForNerd(b.glyph.codePointAt(0)) : "")
     readonly property color fill: !enabled ? Theme.wash(2)
-        : kind === "danger" ? Theme.red
+        : kind === "danger" ? Theme.redFill
         : kind === "secondary" ? Theme.wash(2)
-        : Theme.accent
+        : Qt.colorEqual(Theme.accent, Theme.blue) ? Theme.blueFill : Theme.accent
     readonly property bool solid: enabled && kind !== "secondary"
     readonly property color ink: !enabled ? Theme.textTertiary
         : kind === "secondary" ? Theme.textPrimary
-        : kind === "danger" ? Theme.onDanger
-        : Theme.onAccent
+        : Theme.contrastInk(fill)
 
     // The plate (everything that moves on press).
     Item {
@@ -73,17 +73,17 @@ Item {
         spacing: 6
         Icon {
             id: phicon
-            visible: b.icon !== ""
+            visible: b.resolvedIcon !== ""
             anchors.verticalCenter: parent.verticalCenter
-            name: b.icon
+            name: b.resolvedIcon
             style: b.iconStyle
             size: b.size
             color: b.ink
         }
         Text {
-            id: icon
+            id: glyphText
             textFormat: Text.PlainText
-            visible: b.icon === "" && b.glyph !== ""
+            visible: b.resolvedIcon === "" && b.glyph !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: b.glyph
             font.family: Theme.fontGlyph; font.pixelSize: b.size
@@ -92,7 +92,7 @@ Item {
         Label {
             anchors.verticalCenter: parent.verticalCenter
             text: b.text
-            width: b.elideText ? Math.min(implicitWidth, Math.max(0, b.width - 2 * Theme.s3 - (phicon.visible || icon.visible ? (phicon.visible ? phicon.width : icon.width) + row.spacing : 0))) : implicitWidth
+            width: b.elideText ? Math.min(implicitWidth, Math.max(0, b.width - 2 * Theme.s3 - (phicon.visible || glyphText.visible ? (phicon.visible ? phicon.width : glyphText.width) + row.spacing : 0))) : implicitWidth
             elide: b.elideText ? Text.ElideRight : Text.ElideNone
             size: b.size
             weight: b.kind === "secondary" ? Theme.wMedium : Theme.wSemibold

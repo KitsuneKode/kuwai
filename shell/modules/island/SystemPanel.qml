@@ -58,7 +58,7 @@ FocusScope {
     property var memApps: []
     property bool memReady: false
     property bool memFailed: false
-    readonly property string memHint: Theme.textScale >= 1.5 ? "" : memFailed ? " · app memory unavailable" : !memReady ? " · reading apps" : memApps.length ? " · point at the dots" : ""
+    readonly property string memHint: Theme.textScale >= 1.5 ? "" : memFailed ? " · app memory unavailable" : !memReady ? " · reading apps" : ""
     Process {
         id: memProbe
         command: [Paths.bin + "/kuwai-procs", "--by-app"]

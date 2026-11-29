@@ -672,14 +672,18 @@ FocusScope {
                     delegate: Item {
                         id: serverRow
                         required property int index
+                        required property string key
                         required property int port
+                        required property string host
                         required property string proc
                         required property string what
                         required property string project
+                        required property string title
                         required property string agent
                         required property real age
                         required property bool local
                         required property bool openable
+                        readonly property bool armed: Ports.armedKey === key
                         width: portsCol.width
                         height: portsCol.rowH
                         Item {
@@ -695,12 +699,12 @@ FocusScope {
                             Rectangle { visible: serverRow.agent === ""; anchors.centerIn: parent; width: Theme.s2; height: width; radius: width / 2; color: Theme.green }
                         }
                         Column {
-                            anchors { left: portLead.right; leftMargin: Theme.s2; right: portOpen.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                            anchors { left: portLead.right; leftMargin: Theme.s2; right: serverActs.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                             spacing: 1
                             Label {
                                 width: parent.width
                                 elide: Text.ElideRight
-                                text: ":" + serverRow.port + "  " + (serverRow.what || serverRow.proc)
+                                text: ":" + serverRow.port + " · " + (serverRow.what || serverRow.proc)
                                 size: Theme.tSub; weight: Theme.wSemibold
                                 tabular: true
                             }
@@ -711,14 +715,25 @@ FocusScope {
                                 size: Theme.tFootnote; color: Theme.textTertiary
                             }
                         }
-                        Button {
-                            id: portOpen
+                        Row {
+                            id: serverActs
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                            height: Theme.sp(28); size: Theme.tFootnote
-                            text: "Open"
-                            visible: serverRow.openable
-                            onClicked: { Ports.openUrl(serverRow.port); Island.close(); }
-                            Accessible.name: "Open localhost port " + serverRow.port + ", " + serverRow.proc + " in " + serverRow.project
+                            spacing: Theme.s1
+                            Button {
+                                height: Theme.sp(28); size: Theme.tFootnote
+                                kind: "quiet"
+                                text: "Open"
+                                visible: serverRow.openable
+                                onClicked: { Ports.openUrl(serverRow.port, serverRow.host); Island.close(); }
+                                Accessible.name: "Open localhost port " + serverRow.port + ", " + serverRow.proc + " in " + serverRow.project
+                            }
+                            Button {
+                                height: Theme.sp(28); size: Theme.tFootnote
+                                kind: serverRow.armed ? "danger" : "secondary"
+                                text: serverRow.armed ? "Stop :" + serverRow.port : "Stop"
+                                onClicked: Ports.press(serverRow.key, "stop", serverRow.title)
+                                Accessible.name: (serverRow.armed ? "Confirm stop " : "Stop ") + serverRow.proc + " on port " + serverRow.port
+                            }
                         }
                     }
                 }
@@ -731,7 +746,7 @@ FocusScope {
         KeyHints {
             id: keyHints
             visible: Island.via === "key"
-            hints: [["↑↓", "Choose"], ["↵", "Go"], ["⌫", "Mark read / forget"], ["A", "All read"], ["U", "Usage"], ["Esc", "Back"]]
+            hints: [["↑↓", "Choose"], ["↵", "Go"], ["⌫", "Mark read / forget"], ["A", "All read"], ["U", "Usage"], ["esc", "Back"]]
         }
         // The way on: how much they've got left, or the full list with recent ones to resume.
         Label {

@@ -66,6 +66,7 @@ Singleton {
     }
     readonly property string profile: resolveProfile(requestedProfile)
     readonly property var record: profiles[profile] || profiles.system
+    readonly property string profileLabel: ({ "sf-rounded": "SF Rounded", "sf": "SF Pro", "geist": "Geist", "inter": "Inter", "system": systemFamily })[profile] || systemFamily
 
     function textFamily(weight) { return profile === "geist" ? geistFamily(weight) : record.text }
     function displayFamily(weight) { return profile === "geist" ? geistFamily(weight) : record.display }
@@ -78,8 +79,8 @@ Singleton {
     readonly property var sfTrackRounded: [174, 130, 116, 104, 92, 80, 70, 60, 52, 45, 37, 32, 29, 26, 24, 22, 14, 6, 0]
     readonly property var sfTrackCompactSizes: [6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25, 36.5, 44, 77]
     readonly property var sfTrackCompact: [100, 60, 60, 48, 40, 32, 28, 8, 0, -8, -16, -24, 0, -20, -40, -40, -50]
-    readonly property var geistTrackSizes: [16, 32, 48, 96]
-    readonly property var geistTrackEm: [0, -0.01, -0.02, -0.035]
+    readonly property var geistTrackSizes: [11, 13, 16, 32, 48, 96]
+    readonly property var geistTrackEm: [0.015, 0.005, 0, -0.01, -0.02, -0.035]
     function interpolate(xs, ys, px) {
         if (px <= xs[0]) return ys[0];
         for (let k = 1; k < xs.length; k++) {
@@ -115,7 +116,18 @@ Singleton {
         if (want === "iosevka") return firstFont(["Iosevka", "Iosevka Nerd Font", "IosevkaTerm Nerd Font"]) || geist;
         return (profile === "sf" || profile === "sf-rounded") && hasSfMono ? "SF Mono" : geist;
     }
+    function hasMono(want) {
+        if (want === "auto" || want === "geist-mono") return geistMonoReady;
+        if (want === "sf-mono") return hasSfMono;
+        if (want === "monolisa") return firstFont(["MonoLisa", "MonoLisa Nerd Font"]) !== "";
+        if (want === "dank-mono") return firstFont(["Dank Mono", "DankMono Nerd Font", "DankMono Nerd Font Mono"]) !== "";
+        if (want === "jetbrains") return firstFont(["JetBrains Mono", "JetBrainsMono Nerd Font", "JetBrainsMono NF"]) !== "";
+        if (want === "maple") return firstFont(["Maple Mono", "Maple Mono NF", "Maple Mono Nerd Font"]) !== "";
+        if (want === "iosevka") return firstFont(["Iosevka", "Iosevka Nerd Font", "IosevkaTerm Nerd Font"]) !== "";
+        return false;
+    }
     readonly property string mono: monoFor(400)
+    readonly property string monoLabel: mono.indexOf("Kuwai Geist Mono") === 0 ? "Geist Mono" : mono
 
     readonly property string clockFace: {
         const want = Settings.clockFont;
@@ -125,6 +137,7 @@ Singleton {
         return hasSfRounded ? "SF Pro Rounded" : geistReady ? geistFamily(600) : systemFamily;
     }
     readonly property bool clockIsGeist: clockFace === geistFamily(600)
+    readonly property string clockLabel: clockIsGeist ? "Geist" : clockFace
     function clockTracking(px) {
         if (clockIsGeist) return -0.045 * px;
         if (clockFace === "SF Pro Rounded") return sfTracking(px, true);

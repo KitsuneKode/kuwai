@@ -30,6 +30,7 @@ FocusScope {
     property color tone: Theme.textSecondary // quiet: the glyph's colour (a state's tone)
     property bool busy: false                // quiet: the glyph turns (a check running)
     readonly property bool iconOnly: text === "" && (glyph !== "" || icon !== "")
+    readonly property string resolvedIcon: icon !== "" ? icon : (glyph !== "" ? Icons.phosphorForNerd(glyph.codePointAt(0)) : "")
     readonly property bool hovered: kind === "quiet" ? qArea.containsMouse : raised.lit
     signal clicked()
     onBusyChanged: if (!busy) { qglyph.rotation = 0; qphicon.rotation = 0; }
@@ -62,9 +63,9 @@ FocusScope {
             spacing: 6
             Icon {
                 id: qphicon
-                visible: b.icon !== ""
+                visible: b.resolvedIcon !== ""
                 anchors.verticalCenter: parent.verticalCenter
-                name: b.icon
+                name: b.resolvedIcon
                 style: b.iconStyle
                 size: Theme.sp(b.iconOnly ? Math.max(b.size, Theme.glyphS) : b.size)
                 color: b.enabled ? b.tone : Theme.textTertiary
@@ -72,7 +73,7 @@ FocusScope {
             }
             Text {
                 id: qglyph
-                textFormat: Text.PlainText; visible: b.icon === "" && b.glyph !== ""; anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText; visible: b.resolvedIcon === "" && b.glyph !== ""; anchors.verticalCenter: parent.verticalCenter
                 text: b.glyph; font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(b.iconOnly ? Math.max(b.size, Theme.glyphS) : b.size)
                 color: b.enabled ? b.tone : Theme.textTertiary
                 RotationAnimation on rotation { running: b.busy && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }

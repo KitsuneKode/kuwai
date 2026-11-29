@@ -63,7 +63,7 @@ FocusScope {
 
     function openSel() {
         const item = list.itemAtIndex(selIndex);
-        if (item && item.openable) Ports.openUrl(item.port);
+        if (item && item.openable) Ports.openUrl(item.port, item.host);
     }
 
     Keys.onPressed: e => {
@@ -300,15 +300,16 @@ FocusScope {
                         Item {
                             width: pv.scopeW; height: Theme.sp(22)
                             Rectangle {
+                                visible: row.scope === "lan"
                                 anchors.centerIn: parent
                                 width: lanText.implicitWidth + Theme.s3; height: Theme.sp(20)
                                 radius: Theme.r1
-                                color: row.scope === "lan" ? Qt.alpha(Theme.orange, Theme.tintNotice) : "transparent"
+                                color: Qt.alpha(Theme.orange, Theme.tintNotice)
                                 Label {
                                     id: lanText
                                     anchors.centerIn: parent
-                                    text: row.scope === "lan" ? "LAN" : "local"
-                                    size: Theme.tFootnote; weight: Theme.wMedium; color: row.scope === "lan" ? Theme.orange : Theme.textTertiary
+                                    text: "LAN"
+                                    size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.orange
                                 }
                             }
                         }
@@ -338,15 +339,16 @@ FocusScope {
                         Item {
                             width: pv.scopeW; height: Theme.sp(28)
                             Rectangle {
+                                visible: row.scope === "lan"
                                 anchors.centerIn: parent
                                 width: actLanText.implicitWidth + Theme.s3; height: Theme.sp(20)
                                 radius: Theme.r1
-                                color: row.scope === "lan" ? Qt.alpha(Theme.orange, Theme.tintNotice) : "transparent"
+                                color: Qt.alpha(Theme.orange, Theme.tintNotice)
                                 Label {
                                     id: actLanText
                                     anchors.centerIn: parent
-                                    text: row.scope === "lan" ? "LAN" : "local"
-                                    size: Theme.tFootnote; weight: Theme.wMedium; color: row.scope === "lan" ? Theme.orange : Theme.textTertiary
+                                    text: "LAN"
+                                    size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.orange
                                 }
                             }
                         }
@@ -358,18 +360,17 @@ FocusScope {
                                 size: Theme.tFootnote
                                 kind: "quiet"
                                 text: "Open"
-                                onClicked: Ports.openUrl(row.port)
+                                onClicked: Ports.openUrl(row.port, row.host)
                             }
                         }
-                        Item {
-                            width: pv.stopW; height: Theme.sp(28)
-                            Ui.Button {
-                                anchors.fill: parent
-                                size: Theme.tFootnote
-                                kind: row.armed ? "danger" : "secondary"
-                                text: row.armed ? "Confirm" : "Stop"
-                                onClicked: Ports.press(row.key, "stop", row.title)
-                            }
+                        Ui.Button {
+                            id: stopBtn
+                            width: Math.max(pv.stopW, implicitWidth)
+                            height: Theme.sp(28)
+                            size: Theme.tFootnote
+                            kind: row.armed ? "danger" : "secondary"
+                            text: row.armed ? "Stop :" + row.port : "Stop"
+                            onClicked: Ports.press(row.key, "stop", row.title)
                         }
                     }
                 }

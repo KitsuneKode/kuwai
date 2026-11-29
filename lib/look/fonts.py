@@ -91,6 +91,8 @@ def resolve_desktop_fonts(settings, installed):
 
 def upsert_gtk_ini(path, font_spec):
     target = Path(path)
+    if target.is_symlink():
+        target = target.resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     text = target.read_text(encoding="utf-8") if target.is_file() else ""
     lines = text.splitlines()
@@ -101,7 +103,7 @@ def upsert_gtk_ini(path, font_spec):
     for line in lines:
         stripped = line.strip()
         if stripped.startswith("[") and stripped.endswith("]"):
-            if in_settings and not written:
+            if in_settings and not written and font_spec:
                 out.append(f"gtk-font-name={font_spec}")
                 written = True
             in_settings = stripped == "[Settings]"
@@ -110,18 +112,19 @@ def upsert_gtk_ini(path, font_spec):
             out.append(line)
             continue
         if in_settings and re.match(r"^\s*gtk-font-name\s*=", line):
-            if not written:
+            if not written and font_spec:
                 out.append(f"gtk-font-name={font_spec}")
                 written = True
             continue
         out.append(line)
-    if not found_section:
-        if out and out[-1] != "":
-            out.append("")
-        out.append("[Settings]")
-        out.append(f"gtk-font-name={font_spec}")
-    elif in_settings and not written:
-        out.append(f"gtk-font-name={font_spec}")
+    if font_spec:
+        if not found_section:
+            if out and out[-1] != "":
+                out.append("")
+            out.append("[Settings]")
+            out.append(f"gtk-font-name={font_spec}")
+        elif in_settings and not written:
+            out.append(f"gtk-font-name={font_spec}")
     tmp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
     tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
     os.replace(tmp, target)
@@ -155,9 +158,9 @@ def sync_desktop_fonts(config_home, state_home, apply_live=True, dry_run=False, 
     plan = resolve_desktop_fonts(settings, families)
     written = []
     if not dry_run:
-        if plan["uiSpec"]:
-            for ver in ("gtk-3.0", "gtk-4.0"):
-                ini = Path(config_home) / ver / "settings.ini"
+        for ver in ("gtk-3.0", "gtk-4.0"):
+            ini = Path(config_home) / ver / "settings.ini"
+            if plan["uiSpec"] or ini.exists():
                 upsert_gtk_ini(ini, plan["uiSpec"])
                 written.append(str(ini))
         look_dir = Path(state_home) / "kuwai" / "look"
@@ -172,6 +175,11 @@ def sync_desktop_fonts(config_home, state_home, apply_live=True, dry_run=False, 
                 if plan["uiSpec"]:
                     subprocess.run(
                         ["gsettings", "set", "org.gnome.desktop.interface", "font-name", plan["uiSpec"]],
+                        stdin=subprocess.DEVNULL, capture_output=True, timeout=5,
+                    )
+                else:
+                    subprocess.run(
+                        ["gsettings", "reset", "org.gnome.desktop.interface", "font-name"],
                         stdin=subprocess.DEVNULL, capture_output=True, timeout=5,
                     )
                 if plan["monoSpec"]:

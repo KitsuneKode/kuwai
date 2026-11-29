@@ -19,14 +19,16 @@ Rectangle {
     signal acted()
     readonly property bool stacked: act.visible && n.width - Theme.sp(42) - act.implicitWidth - 24 < Theme.sp(180)
 
+    readonly property string resolvedIcon: icon !== "" ? icon : (glyph !== "" ? Icons.phosphorForNerd(glyph.codePointAt(0)) : "")
+
     width: parent ? parent.width : 0
     implicitHeight: stacked ? col.implicitHeight + act.height + 30 : Math.max(Theme.sp(48), col.implicitHeight + 20, act.visible ? act.height + 16 : 0)
     height: implicitHeight
     radius: Theme.r3 - 2
     color: Qt.alpha(tone, Theme.tintNotice)
 
-    Text { visible: n.icon === ""; textFormat: Text.PlainText; x: 14; y: n.stacked ? 10 : (n.height - height) / 2; text: n.glyph; font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphM); color: n.tone }
-    Icon { visible: n.icon !== ""; x: 14; y: n.stacked ? 10 : (n.height - height) / 2; name: n.icon; style: n.iconStyle; size: Theme.sp(Theme.glyphM); color: n.tone }
+    Text { visible: n.resolvedIcon === ""; textFormat: Text.PlainText; x: 14; y: n.stacked ? 10 : (n.height - height) / 2; text: n.glyph; font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphM); color: n.tone }
+    Icon { visible: n.resolvedIcon !== ""; x: 14; y: n.stacked ? 10 : (n.height - height) / 2; name: n.resolvedIcon; style: n.iconStyle; size: Theme.sp(Theme.glyphM); color: n.tone }
     Column {
         id: col
         x: Theme.sp(42); y: n.stacked ? 10 : (n.height - implicitHeight) / 2
