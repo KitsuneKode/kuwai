@@ -205,10 +205,13 @@ Item {
                 size: Theme.tSub; color: Theme.textTertiary
             }
             Label {
+                id: hint
+                readonly property string full: peek.hiddenOpen ? "Swipe up to put it away" : "Pull down to read · push up to dismiss"
                 visible: !peek.expanded && !!peek.item
                 width: parent.width
                 elide: Text.ElideRight
-                text: peek.hiddenOpen ? "Swipe up to put it away" : "Pull down or tap to read · swipe up to put it away"
+                text: hintFit.advanceWidth <= width ? full : peek.hiddenOpen ? "Push up to dismiss" : "Pull down to read"
+                TextMetrics { id: hintFit; font: hint.font; text: hint.full }
                 size: Theme.tFootnote
                 weight: Theme.wMedium
                 color: Theme.textTertiary
@@ -225,7 +228,8 @@ Item {
         Text { anchors.centerIn: parent; text: "\u{f0056}"; font.family: Theme.fontGlyph; font.pixelSize: 12; color: Theme.textSecondary }
         MouseArea {
             id: dismissArea
-            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+            anchors { fill: parent; margins: -Theme.s1 }
+            hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             onClicked: Notifs.dismissPeekItem(peek.item)
         }
         activeFocusOnTab: visible && Island.cardKeys

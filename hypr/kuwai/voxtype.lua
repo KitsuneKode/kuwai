@@ -16,6 +16,20 @@ end
 local STATE = K.runtime .. "/voxtype/state"
 local ASK = K.runtime .. "/voxtype/do_ask.json"
 local KEYS = K.runtime .. "/kuwai/keys"
+local PRESS = K.runtime .. "/kuwai/vox-press"
+local presses = 0
+
+local function pressed(kind, cmd)
+	return function()
+		presses = presses + 1
+		local f = io.open(PRESS, "w")
+		if f then
+			f:write(kind, " ", presses, "\n")
+			f:close()
+		end
+		hl.exec_cmd(cmd)
+	end
+end
 
 local function dictating()
 	local s = K.read_line(STATE)
@@ -28,9 +42,9 @@ local function asking()
 end
 
 group("Dictation")
-bind("SUPER + CTRL + D", "Dictate (again to stop)", TOGGLE)
-bind("SUPER + SHIFT + F23", "Dictate (again to stop)", TOGGLE)
-bind("SUPER + SHIFT + D", "Cancel dictation", CANCEL .. " now")
+bind("SUPER + CTRL + D", "Dictate (again to stop)", pressed("toggle", TOGGLE))
+bind("SUPER + SHIFT + F23", "Dictate (again to stop)", pressed("toggle", TOGGLE))
+bind("SUPER + SHIFT + D", "Cancel dictation", pressed("cancel", CANCEL .. " now"))
 bind("SUPER + CTRL + ALT + D", "Bring back the cancelled dictation",
 	"sh -c '{ if command -v shuush >/dev/null; then shuush recover; else voxtype record recover; fi; } 2>/dev/null || \"$1\" -a Dictation \"Nothing to bring back\" \"A cancelled take is kept for 10 minutes when it held 2 seconds of speech\"' sh "
 		.. K.bin .. "/kuwai-notify")
@@ -38,12 +52,12 @@ bind("SUPER + CTRL + SHIFT + D", "Teach a dictation fix", SCRIPTS .. "voxtype_le
 if K.exists(SCRIPTS .. "voxtype-studio.py") then
 	bind("SUPER + ALT + D", "Voxtype Studio (history, corrections, vocabulary, snippets)", SCRIPTS .. "voxtype-studio.py")
 end
-K.bind_hold("F9", "Dictate while held (tap: hands-free)", TOGGLE .. " hold", TOGGLE .. " release")
+K.bind_hold("F9", "Dictate while held (tap: hands-free)", pressed("hold", TOGGLE .. " hold"), pressed("release", TOGGLE .. " release"))
 local DO = SCRIPTS .. "shuush_do.py"
 if K.exists(DO) then
 	K.bind_hold("F10", "Tap to send · hold to say a command", "python3 -I " .. K.q(DO) .. " press", "python3 -I " .. K.q(DO) .. " release")
 end
-bind("SUPER + CTRL + E", "Edit the selection by voice", TOGGLE .. " command")
+bind("SUPER + CTRL + E", "Edit the selection by voice", pressed("command", TOGGLE .. " command"))
 
 bind("Escape", "", function()
 	if K.read_line(KEYS) == "panel" then
@@ -64,11 +78,12 @@ K.submap("voxtype_suppress", function()
 	for _, key in ipairs({ "Super_L", "Super_R", "Control_L", "Control_R", "Alt_L", "Alt_R", "Shift_L", "Shift_R" }) do
 		bind(key, "", hl.dsp.no_op())
 	end
-	bind("SUPER + CTRL + D", "", TOGGLE)
-	bind("SUPER + SHIFT + F23", "", TOGGLE)
-	bind("SUPER + CTRL + E", "", TOGGLE .. " command")
+	bind("SUPER + CTRL + D", "", pressed("toggle", TOGGLE))
+	bind("SUPER + SHIFT + F23", "", pressed("toggle", TOGGLE))
+	bind("SUPER + CTRL + E", "", pressed("command", TOGGLE .. " command"))
+	local cancel = pressed("cancel", CANCEL .. " now")
 	bind("SUPER + SHIFT + D", "", function()
-		hl.exec_cmd(CANCEL .. " now")
+		cancel()
 		hl.dispatch(hl.dsp.submap("reset"))
 	end)
 	bind("F12", "", function()

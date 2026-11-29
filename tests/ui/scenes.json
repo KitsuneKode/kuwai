@@ -28368,6 +28368,1761 @@
      ""
     ]
    ]
+  },
+  {
+   "id": "dictation/split-panel",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the idea is that we cache the tokens once, and every later take reads them from the cache instead of asking again"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     true
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     "agents"
+    ],
+    [
+     "Island",
+     "screen",
+     "@screen"
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-launcher",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the idea is that we cache the tokens once, and every later take reads them from the cache instead of asking again"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     true
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     "launcher"
+    ],
+    [
+     "Island",
+     "screen",
+     "@screen"
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-writing",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "transcribing"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the idea is that we cache the tokens once, and every later take reads them from the cache instead of asking again"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     true
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     "agents"
+    ],
+    [
+     "Island",
+     "screen",
+     "@screen"
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-delivered",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "at": "@now-300ms",
+      "take": "",
+      "chars": 52,
+      "limit": false
+     }
+    ],
+    [
+     "DictationLive",
+     "final",
+     "So the idea is that we cache the tokens once.\nEvery later take reads them from the cache."
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     "usage"
+    ],
+    [
+     "Island",
+     "screen",
+     "@screen"
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-queued",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the idea is that we cache the tokens once, and every later take reads them from the cache instead of asking again"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-3000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     true
+    ],
+    [
+     "DictationLive",
+     "takeId",
+     "2"
+    ],
+    [
+     "DictationLive",
+     "pending",
+     [
+      {
+       "id": "1",
+       "at": "@now-9000ms"
+      },
+      {
+       "id": "2",
+       "at": "@now-3000ms"
+      }
+     ]
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     "agents"
+    ],
+    [
+     "Island",
+     "screen",
+     "@screen"
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-command",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "recording"
+    ],
+    [
+     "Activities",
+     "voxText",
+     "go to t three"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-1500ms"
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening",
+      "at": "@now-1200ms",
+      "take": "",
+      "cls": ""
+     }
+    ],
+    [
+     "Island",
+     "panel",
+     "agents"
+    ],
+    [
+     "Island",
+     "screen",
+     "@screen"
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-do-ask",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Zen"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-ask",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "close",
+      "say": "Close Zen?",
+      "heard": "close window",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 6000
+     }
+    ],
+    [
+     "Island",
+     "panel",
+     "agents"
+    ],
+    [
+     "Island",
+     "screen",
+     "@screen"
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-private",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the idea is that we cache the tokens once, and every later take reads them from the cache instead of asking again"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     true
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     true
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     "agents"
+    ],
+    [
+     "Island",
+     "screen",
+     "@screen"
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-sharing",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     false
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the idea is that we cache the tokens once, and every later take reads them from the cache instead of asking again"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     true
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     "agents"
+    ],
+    [
+     "Island",
+     "screen",
+     "@screen"
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-floating",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "@setting",
+     "islandStyle",
+     "floating"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the idea is that we cache the tokens once, and every later take reads them from the cache instead of asking again"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     true
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     "agents"
+    ],
+    [
+     "Island",
+     "screen",
+     "@screen"
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-peek",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "peek",
+     {
+      "nid": 93,
+      "time": "@now-1000ms",
+      "app": "Mail",
+      "title": "Ada Lovelace",
+      "body": "Lunch on Thursday?",
+      "status": "",
+      "statusGlyph": "",
+      "statusTone": "",
+      "icon": "",
+      "groupKey": "Mail",
+      "focusClass": "",
+      "jump": "",
+      "event": "",
+      "agentState": "",
+      "url": "",
+      "full": "",
+      "thread": "",
+      "quiet": false,
+      "urgency": 1,
+      "severity": "",
+      "count": 1,
+      "snoozedUntil": 0,
+      "replyable": false,
+      "actions": [],
+      "discard": false,
+      "leaving": false,
+      "popup": false,
+      "hovered": false
+     }
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the idea is that we cache the tokens once, and every later take reads them from the cache instead of asking again"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     true
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "DictationLive",
+     "call",
+     "keep",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-critical",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the idea is that we cache the tokens once, and every later take reads them from the cache instead of asking again"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     true
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "Notifs",
+     "peek",
+     {
+      "nid": 93,
+      "time": "@now-1000ms",
+      "app": "Battery",
+      "title": "Battery at 4 %",
+      "body": "Plug in now.",
+      "status": "",
+      "statusGlyph": "",
+      "statusTone": "",
+      "icon": "",
+      "groupKey": "Mail",
+      "focusClass": "",
+      "jump": "",
+      "event": "",
+      "agentState": "",
+      "url": "",
+      "full": "",
+      "thread": "",
+      "quiet": false,
+      "urgency": 2,
+      "severity": "critical",
+      "count": 1,
+      "snoozedUntil": 0,
+      "replyable": false,
+      "actions": [],
+      "discard": false,
+      "leaving": false,
+      "popup": false,
+      "hovered": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-banner",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the idea is that we cache the tokens once, and every later take reads them from the cache instead of asking again"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     true
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "Alerts",
+     "banner",
+     {
+      "id": "mem",
+      "level": "warn",
+      "glyph": "󰍛",
+      "title": "Memory at 88%",
+      "detail": "Firefox holds 6.1 GB",
+      "panel": "system"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-alarm",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the idea is that we cache the tokens once, and every later take reads them from the cache instead of asking again"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     true
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     {
+      "id": "a1",
+      "key": "alarm:7",
+      "kind": "alarm",
+      "title": "Stand-up",
+      "sub": "10:30",
+      "act": ""
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-hello",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Moments",
+     "now",
+     {
+      "kind": "hello",
+      "image": "",
+      "round": true,
+      "label": "Good evening",
+      "value": "Ada",
+      "ring": -1,
+      "tone": "white"
+     }
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the idea is that we cache the tokens once, and every later take reads them from the cache instead of asking again"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     true
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "DictationLive",
+     "call",
+     "keep",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "dictation/split-auth",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the idea is that we cache the tokens once, and every later take reads them from the cache instead of asking again"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     true
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "Island",
+     "authWant",
+     "Install updates"
+    ],
+    [
+     "Island",
+     "authCmd",
+     "/usr/bin/qs\u0000-p\u0000/usr/local/share/kuwai/shell-auth"
+    ],
+    [
+     "Island",
+     "authCgroup",
+     "0::/user.slice/user-1000.slice/user@1000.service/app.slice/kuwai-auth.service"
+    ],
+    [
+     "Island",
+     "authAlive",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "dictation/stopped",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "stopped",
+      "at": "@now-300ms",
+      "take": "",
+      "chars": 0,
+      "limit": false
+     }
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ]
+   ]
   }
  ]
 }

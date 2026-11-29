@@ -12,7 +12,7 @@ export const HOLD_MS = {
     delivered: 1800, clipboard: 5000, recovered: 12000, private: 2600,
     cancelled: 1400, nothing: 2200, silent: 4500, failed: 4500, untyped: 5000,
     sent: 1400, 'send-gone': 2600, 'send-moved': 2600, 'send-unsent': 2600, 'send-none': 2200,
-    'send-failed': 3000, commands: 1800,
+    'send-failed': 3000, commands: 1800, stopped: 4500,
     did: 1400, 'do-ask': 6000, 'do-miss': 3200, 'do-nothing': 4500, 'do-help': 6000, 'do-not': 2600,
     'do-failed': 3000, 'do-cancelled': 1400, 'do-status': 6000
 };
@@ -237,6 +237,7 @@ export function said(phase, app, why, e) {
     case 'send-none': return 'Nothing to send yet';
     case 'send-failed': return 'Couldn’t send it';
     case 'commands': return 'Commands are off';
+    case 'stopped': return 'Stopped · nothing typed';
     }
     return '';
 }
@@ -253,7 +254,7 @@ export function tone(phase) {
     if (phase === 'quiet' || phase === 'muted' || phase === 'silent-mic' || phase === 'recovered' || phase === 'clipboard') return 'warn';
     if (phase === 'send-gone' || phase === 'send-moved' || phase === 'send-unsent') return 'warn';
     if (phase === 'delivered' || phase === 'sent') return 'done';
-    if (phase === 'failed' || phase === 'untyped' || phase === 'silent' || phase === 'send-failed') return 'bad';
+    if (phase === 'failed' || phase === 'untyped' || phase === 'silent' || phase === 'send-failed' || phase === 'stopped') return 'bad';
     if (phase === 'writing' || phase === 'commands') return 'writing';
     return 'quiet';
 }
@@ -275,7 +276,7 @@ export function glyph(phase, verb) {
     case 'recovered': return 'arrow-u-up-left';
     case 'private': return 'lock-simple';
     case 'cancelled': case 'nothing': return 'x';
-    case 'failed': case 'untyped': case 'send-failed': return 'warning-circle';
+    case 'failed': case 'untyped': case 'send-failed': case 'stopped': return 'warning-circle';
     case 'sent': return 'paper-plane-right';
     case 'send-gone': case 'send-moved': case 'send-unsent': case 'send-none': return 'prohibit';
     case 'commands': return 'command';
@@ -318,4 +319,46 @@ export function bars(history) {
 export function clock(ms) {
     const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+export const PRESS_MS = 1500;
+export const TAP_MS = 300;
+export const PRESSES = ['hold', 'release', 'toggle', 'command', 'cancel'];
+
+export function press(raw) {
+    const word = String(raw || '').trim().split(/\s+/)[0];
+    return PRESSES.indexOf(word) >= 0 ? word : '';
+}
+
+export function guess(kind, real, shown, heldMs) {
+    const idle = !real || real === 'idle';
+    switch (kind) {
+    case 'hold': case 'toggle': return idle ? 'recording' : listening(real) ? 'transcribing' : '';
+    case 'command': return idle ? 'recording' : '';
+    case 'release': return listening(shown) && heldMs >= TAP_MS ? 'transcribing' : '';
+    case 'cancel': return listening(real) || real === 'transcribing' ? 'idle' : '';
+    }
+    return '';
+}
+
+export function stage(s) {
+    if (!s.phase || !s.here || s.away) return { mode: '', warn: false };
+    const busy = !!(s.bare || (s.panel && s.panel !== 'dictation') || s.grown || s.banner || s.peek || s.device || (s.activity && s.activity !== 'vox'));
+    return { mode: busy ? 'split' : 'island', warn: busy && !!(s.auth || s.critical) };
+}
+
+export const MUST_SEE = ['clipboard', 'recovered', 'failed', 'untyped', 'silent', 'stopped'];
+
+export function later(next, asking) {
+    if (!next) return null;
+    return asking || MUST_SEE.indexOf(next.kind) >= 0 ? next : null;
+}
+
+export function stopped(at) {
+    return { kind: 'stopped', at: Number(at) || 0, take: '', chars: 0, limit: false };
+}
+
+export function sameWindow(a, b) {
+    const norm = x => String(x || '').toLowerCase().replace(/^0x/, '');
+    return norm(a) !== '' && norm(a) === norm(b);
 }

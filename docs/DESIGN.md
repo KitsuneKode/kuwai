@@ -219,10 +219,36 @@ expanded view. Settings → Dictation words: `island` (the default) hides
 shuush's pill at the bottom of the screen (VoxtypeHost suppresses its surface;
 KitsuneHud's own `island` style stays hidden while this shell is alive).
 
-- **Stage:** dictation outranks everything but a password prompt, a moment
-  included; a running meeting keeps its small mark (● 12:04) beside it; music
-  steps into its capsule. A notification that isn't critical waits until the
-  take is written (`Notifs.peekWaits`), then peeks as usual.
+- **Stage:** a free island holds the take; a running meeting keeps its small
+  mark (● 12:04) beside it; music steps into its capsule. A notification that
+  isn't critical and arrives during the take waits until it is written
+  (`Notifs.peekWaits`), then peeks as usual.
+- **Split (the island is busy):** whatever the island already shows stays
+  where it is: an open panel (never closed for a take, the launcher keeps the
+  keyboard), a notification already peeking, a warning, a card, the hello or
+  another moment already on stage, a password prompt, the hover view. The take
+  buds out of the island's left edge as a capsule of its own
+  (`island/DictationSatellite`): the island's black, a hairline edge, the
+  capsules' height and radius, the same dot, bars, glyphs and words as in the
+  island, the +1. It slides out from under the edge on its own spring while
+  the island grows, and back under it as the island frees up, the take
+  returning inside; reduced motion fades it. Too little room beside a wide
+  panel: it hangs under the island instead. A password prompt or a critical
+  message beside it: its edge and halo turn the warn colour. Click opens the
+  expanded view (Back returns to the panel you had); right-click cancels.
+  The split capsules (IslandSplit) step outward to make room. `stage()` in
+  `services/dictationLive.mjs` decides.
+- **The first frame:** the dictation keys (F9 down and up, Super+Ctrl+D, Super+
+  Ctrl+E, Super+Shift+D) write `$XDG_RUNTIME_DIR/kuwai/vox-press` from
+  Hyprland's own Lua before the helper starts; the island shows listening,
+  writing or Cancelled from it at once (`guess()`), the take's window and
+  screen from Hyprland, and takes the take's id when the daemon answers. A
+  guess the daemon doesn't confirm in 1.5 s is dropped. In the sandbox a
+  press reaches the screen in 7 to 9 ms (`bin/kuwai-ui-test --case voxpress`).
+- **Where:** the screen of the take's window (`target_window`), not the one
+  the pointer is on. Locked: a take in flight is cancelled (kept to bring
+  back), so its words never reach the lock's field; nothing of it shows. The
+  engine stopping mid-take ends it with "Stopped · nothing typed".
 - **States:** listening (a breathing pink dot, five bars from the mic, the clock,
   where it goes: "0:12 T3 Code"); too quiet (orange, three seconds without a
   word); mic muted or sending nothing (a crossed mic); writing (the bars turn

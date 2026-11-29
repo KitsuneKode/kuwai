@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import qs.config
 import "dictationLive.mjs" as D
@@ -12,7 +13,10 @@ Singleton {
     id: root
 
     readonly property string dir: Paths.runtime + "/voxtype"
-    readonly property string state: Activities.voxState
+    property string pressGuess: ""
+    property real pressAt: 0
+    property bool dead: false
+    readonly property string state: dead ? "idle" : pressGuess !== "" ? pressGuess : Activities.voxState
     readonly property bool listening: D.listening(state)
     readonly property bool hosts: Settings.dictationPill === "island"
 
@@ -25,6 +29,12 @@ Singleton {
     property bool wordsOpen: false
     property string final: ""
     property var ending: null
+    property var queuedEnding: null
+    property var prevTake: null
+    property var keptPeek: null
+    property var keptMoment: null
+    property bool armed: false
+    property real lastAt: 0
     property var doing: null
     property string doTake: ""
     property var pending: []
@@ -51,6 +61,7 @@ Singleton {
     readonly property bool writing: phase === "writing"
     readonly property bool commanding: D.COMMAND_LIVE.indexOf(phase) >= 0
     readonly property bool working: writing || phase === "do-working"
+    readonly property bool asking: phase === "do-ask"
     readonly property var told: commanding ? ({ heard: hidden ? "" : Activities.voxText }) : ending && hidden ? Object.assign({}, ending, { heard: "" }) : ending
     property bool warm: false
     Binding on warm { when: !root.staged; value: !Activities.voxActive && Activities.voxStreams.length > 0 }
@@ -69,26 +80,50 @@ Singleton {
     }
 
     property string lastState: "idle"
+    onStateChanged: {
+        const s = state, was = lastState;
+        lastState = s;
+        if (D.listening(s) && !D.listening(was)) begin(was);
+        if (s === "idle" || s === "") { pending = []; if (was !== "idle" && was !== "") endGrace.restart(); }
+    }
     Connections {
         target: Activities
         function onVoxStateChanged() {
-            const s = Activities.voxState, was = root.lastState;
-            root.lastState = s;
-            if (D.listening(s) && !D.listening(was)) root.begin();
-            if (s === "idle" || s === "") { root.pending = []; if (was !== "idle" && was !== "") endGrace.restart(); }
+            if (root.pressGuess !== "") { root.pressGuess = ""; pressEnd.stop(); }
+            root.dead = false;
+            if (D.listening(Activities.voxState) && root.armed) root.adopt();
         }
         function onVoxInFieldChanged() { if (Activities.voxInField && Activities.voxActive) root.fieldTake = true; }
         function onVoxTextChanged() { root.gateWords(); }
+        function onVoxStreamsChanged() { if (root.listening && !root.staged && Activities.voxActive && Activities.voxStreams.length === 0) root.checkAlive(); }
     }
-    Component.onCompleted: { lastState = Activities.voxState; if (listening) begin(); }
+    Connections {
+        target: Notifs
+        function onPeekChanged() { if (Notifs.peek !== root.keptPeek) root.keptPeek = null; }
+    }
+    Connections {
+        target: Moments
+        function onNowChanged() { if (Moments.now !== root.keptMoment) root.keptMoment = null; }
+    }
+    Connections {
+        target: Saver
+        function onLockedChanged() {
+            if (!Saver.locked || root.staged) return;
+            root.pressGuess = "";
+            if (Activities.voxActive) root.cancel();
+        }
+    }
+    Component.onCompleted: { lastState = state; if (listening) begin("idle"); }
 
-    function begin() {
-        takeFile.reload();
-        const id = takeFile.text().trim();
-        takeId = /^[0-9]+$/.test(id) ? id : "";
-        since = Activities.voxSince > 0 ? Activities.voxSince : Date.now();
+    function begin(was) {
+        if (!D.listening(was) && was !== "transcribing") keep();
+        else { keptPeek = null; keptMoment = null; }
+        if (takeId && since > 0) prevTake = { id: takeId, since: since };
+        armed = pressGuess !== "";
+        since = armed ? pressAt : Activities.voxSince > 0 ? Activities.voxSince : Date.now();
         now = Date.now();
         ending = null;
+        queuedEnding = null;
         endHold.stop();
         endGrace.stop();
         final = "";
@@ -101,11 +136,82 @@ Singleton {
         level = VoxRing.quiet();
         hist = [];
         bars = D.bars([]);
-        screen = Screens.focusedName || "";
+        const m = Hyprland.focusedMonitor;
+        screen = m && m.name ? m.name : Screens.focusedName || "";
         privateTake = sensitiveFile.present();
+        if (armed) {
+            const t = Hyprland.activeToplevel;
+            app = t ? appFor(String((t.lastIpcObject && t.lastIpcObject.class) || (t.wayland && t.wayland.appId) || "")) : "";
+        } else adopt();
+    }
+    function keep() {
+        keptPeek = Notifs.peek && !Notifs.peek.discard ? Notifs.peek : null;
+        keptMoment = Moments.now || null;
+    }
+    function adopt() {
+        armed = false;
+        takeFile.reload();
+        const id = takeFile.text().trim();
+        takeId = /^[0-9]+$/.test(id) ? id : "";
+        privateTake = privateTake || sensitiveFile.present();
         targetFile.reload();
         targetFile.text();
         pending = D.started(pending, takeId, Date.now());
+    }
+    function pressed(kind) {
+        if (staged || !kind) return;
+        const g = D.guess(kind, Activities.voxState, state, Date.now() - pressAt);
+        if (kind === "hold" || kind === "toggle" || kind === "command") {
+            if (g === "recording") pressAt = Date.now();
+        }
+        if (g === "") return;
+        if (g === "idle") {
+            if (doing) return;
+            const e = { kind: "cancelled", at: Date.now(), take: takeId, chars: 0, limit: false, guess: true };
+            pressGuess = g;
+            ending = e;
+            endHold.interval = D.holdFor(e.kind);
+            endHold.restart();
+        } else pressGuess = g;
+        pressEnd.restart();
+    }
+    Timer { id: pressEnd; interval: D.PRESS_MS; onTriggered: root.pressGuess = "" }
+    FileView {
+        path: Paths.runtime + "/kuwai/vox-press"
+        watchChanges: true
+        blockLoading: true
+        printErrors: false
+        onFileChanged: { reload(); root.pressed(D.press(text())); }
+        onLoadFailed: setText("")
+    }
+    function checkAlive() { if (!alive.running) alive.running = true; }
+    Process {
+        id: alive
+        command: ["sh", "-c", 'p=$(cat "$1/pid" 2>/dev/null) && [ -n "$p" ] && kill -0 "$p" 2>/dev/null', "sh", root.dir]
+        onExited: code => {
+            if (code === 0 || !Activities.voxActive || root.staged) return;
+            root.dead = true;
+            root.died();
+        }
+    }
+    Timer {
+        interval: 10000; repeat: true
+        running: Activities.voxActive && !root.staged && !root.dead
+        onTriggered: root.checkAlive()
+    }
+    function died() {
+        if (doing) { doing = null; doLiveEnd.stop(); }
+        ending = D.stopped(Date.now());
+        endHold.interval = D.holdFor(ending.kind);
+        endHold.restart();
+    }
+    function show(e) {
+        if (!e) return;
+        lastAt = Math.max(lastAt, e.at);
+        if (e.kind === "delivered" || e.kind === "clipboard") finalFile.reload();
+        ending = e;
+        endHold.interval = D.holdFor(e.kind, e);
+        endHold.restart();
     }
     function gateWords() {
         if (wordsOpen || fieldTake || !Activities.voxText || !Activities.voxActive) return;
@@ -123,20 +229,25 @@ Singleton {
     Timer {
         id: endGrace
         interval: Theme.handoffMs * 3
-        onTriggered: { outcomeFile.reload(); root.settle(outcomeFile.text()); }
+        onTriggered: {
+            outcomeFile.reload();
+            root.settle(outcomeFile.text());
+            if (!root.ending && !root.doing && root.since > 0 && Activities.voxGoneAt >= root.since) root.died();
+        }
     }
     function settle(raw) {
         let rec = null;
         try { rec = JSON.parse(raw || "null"); } catch (e) { rec = null; }
         if (rec && rec.take_id) pending = D.finished(pending, rec.take_id);
-        if (doing || (rec && rec.take_id && String(rec.take_id) === doTake)) return;
-        if (Activities.voxActive || since <= 0) return;
-        const e = D.ending(rec, { id: takeId, since: since });
-        if (!e || (ending && ending.at === e.at)) return;
-        if (e.kind === "delivered" || e.kind === "clipboard") finalFile.reload();
-        ending = e;
-        endHold.interval = D.holdFor(e.kind);
-        endHold.restart();
+        if (rec && rec.take_id && String(rec.take_id) === doTake) return;
+        if (since <= 0) return;
+        const cur = D.ending(rec, { id: takeId, since: since });
+        const e = cur || (prevTake ? D.ending(rec, prevTake) : null);
+        if (!e || e.at <= lastAt || (ending && (ending.at === e.at || (ending.guess && ending.kind === e.kind)))) return;
+        if (queuedEnding && queuedEnding.at === e.at) return;
+        if (doing || Activities.voxActive || !cur) { const q = D.later(e, false); if (q) queuedEnding = q; return; }
+        if (asking && endHold.running) { queuedEnding = e; return; }
+        show(e);
     }
     function settleDo(raw) {
         if (staged) return;
@@ -175,9 +286,18 @@ Singleton {
         try { entry = cls ? DesktopEntries.heuristicLookup(cls) : null; } catch (e) { entry = null; }
         return D.appName(cls, entry && entry.name ? entry.name : "");
     }
-    Timer { id: endHold; onTriggered: { root.ending = null; root.bringFailed = false; } }
+    Timer {
+        id: endHold
+        onTriggered: {
+            root.ending = null;
+            root.bringFailed = false;
+            const q = root.queuedEnding;
+            root.queuedEnding = null;
+            if (q && !root.doing && !Activities.voxActive && Date.now() - q.at < D.PENDING_MS) root.show(q);
+        }
+    }
     Timer { id: doLiveEnd; onTriggered: root.doing = null }
-    onPhaseChanged: if (phase === "" && Island.panel === "dictation") Island.close()
+    onPhaseChanged: if (phase === "" && Island.panel === "dictation") { if (Island.history.length) Island.back(); else Island.close(); }
 
     Timer {
         interval: 250; repeat: true; triggeredOnStart: true
@@ -242,6 +362,8 @@ Singleton {
             let w = {};
             try { w = JSON.parse(text() || "{}") || {}; } catch (e) { w = {}; }
             root.app = root.appFor(String(w.class || ""));
+            const t = w.address ? Hyprland.toplevels.values.find(x => D.sameWindow(x.address, w.address)) : null;
+            if (t && t.monitor && t.monitor.name) root.screen = t.monitor.name;
         }
         onLoadFailed: root.app = ""
     }
@@ -282,8 +404,11 @@ Singleton {
         id: recover
         command: ["sh", "-c", "if command -v shuush >/dev/null 2>&1; then exec shuush recover; fi; exec voxtype record recover"]
         onExited: code => {
-            if (code === 0) { root.ending = null; endHold.stop(); if (Island.panel === "dictation") Island.close(); }
-            else root.bringFailed = true;
+            if (code !== 0) { root.bringFailed = true; return; }
+            if (root.phase !== "recovered") return;
+            root.ending = null;
+            endHold.stop();
+            if (Island.panel === "dictation") { if (Island.history.length) Island.back(); else Island.close(); }
         }
     }
 }

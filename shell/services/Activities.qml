@@ -26,6 +26,7 @@ Singleton {
     property string voxState: "idle"
     property string voxText: ""
     property real voxSince: 0
+    property real voxGoneAt: 0
     readonly property bool voxActive: voxState !== "idle" && voxState !== ""
     readonly property bool voxListening: voxState === "recording" || voxState === "streaming"
     // Taking or writing out a dictation: what holds the idle dim, lock and
@@ -40,6 +41,10 @@ Singleton {
             const s = text().trim();
             if (s !== root.voxState && (s === "recording" || s === "streaming")) root.voxSince = Date.now();
             root.voxState = s || "idle";
+        }
+        onLoadFailed: {
+            if (root.voxActive) root.voxGoneAt = Date.now();
+            root.voxState = "idle";
         }
     }
     property bool voxInField: false
