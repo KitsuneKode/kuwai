@@ -24148,6 +24148,178 @@
    "settle": 1600
   },
   {
+   "id": "dictation/do-listening-agent-ask",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "recording"
+    ],
+    [
+     "Activities",
+     "voxText",
+     ""
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-1500ms"
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening",
+      "at": "@now-1200ms",
+      "take": "",
+      "cls": "",
+      "ask": "Claude · kuwai · Run: npm test -- --watch=false"
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-listening-agent-ask-long",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "worst",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "recording"
+    ],
+    [
+     "Activities",
+     "voxText",
+     ""
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-1500ms"
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening",
+      "at": "@now-1200ms",
+      "take": "",
+      "cls": "",
+      "ask": "Claude · kittymux-production-hotfix · Run: pnpm --filter @scope/really-long-package run test:integrati…"
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
    "id": "dictation/do-listening-long",
    "name": "dictation",
    "panel": "IslandBar",
@@ -24492,6 +24664,90 @@
    "settle": 1600
   },
   {
+   "id": "dictation/do-did-agent-told",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "did",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "tell",
+      "say": "Told Codex · shuush",
+      "heard": "",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
    "id": "dictation/do-pressed",
    "name": "dictation",
    "panel": "IslandBar",
@@ -24744,6 +25000,92 @@
    "settle": 1600
   },
   {
+   "id": "dictation/do-ask-agent-voice",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Zen"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-ask",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "allow_always",
+      "say": "Allow always?",
+      "heard": "allow always",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 6000,
+      "voice": true,
+      "what": "Claude · kittymux · Run: pnpm test"
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
    "id": "dictation/do-ask-options",
    "name": "dictation",
    "panel": "IslandBar",
@@ -24830,6 +25172,100 @@
        }
       ],
       "hold": 6000
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-ask-agent-which",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-ask",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "allow",
+      "say": "Allow which?",
+      "heard": "allow",
+      "near": "",
+      "hint": [],
+      "options": [
+       {
+        "n": 1,
+        "say": "Claude · kuwai · Run: npm test"
+       },
+       {
+        "n": 2,
+        "say": "Codex · shuush · Edit: island.qml"
+       }
+      ],
+      "hold": 6000,
+      "voice": true
      }
     ]
    ],
@@ -25191,6 +25627,184 @@
    "settle": 1600
   },
   {
+   "id": "dictation/do-status",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-status",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "status",
+      "say": "1 needs you · 2 working",
+      "heard": "",
+      "near": "",
+      "hint": [
+       "1 Claude · kuwai · Approval",
+       "2 Codex · shuush · working",
+       "3 Claude · kittymux · working"
+      ],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-status-long",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "worst",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-status",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "status",
+      "say": "3 need you · 4 working · 1 stopped",
+      "heard": "",
+      "near": "",
+      "hint": [
+       "1 Claude · kittymux-production-hotfix · Approval",
+       "2 Codex · shuush · Question",
+       "3 Antigravity · a very long thread title th… · Needs you",
+       "4 Claude · kuwai · working",
+       "5 OpenCode · rice · working"
+      ],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
    "id": "dictation/do-not",
    "name": "dictation",
    "panel": "IslandBar",
@@ -25263,6 +25877,90 @@
       "limit": false,
       "verb": "select_all",
       "say": "Not in a terminal",
+      "heard": "",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/do-not-agent-changed",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-not",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "allow",
+      "say": "Not done · it changed",
       "heard": "",
       "near": "",
       "hint": [],
@@ -25610,6 +26308,90 @@
    ]
   },
   {
+   "id": "dictation/panel-do-listening-agent-ask",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "recording"
+    ],
+    [
+     "Activities",
+     "voxText",
+     "go to t three"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-1500ms"
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening",
+      "at": "@now-1200ms",
+      "take": "",
+      "cls": "",
+      "ask": "Claude · kuwai · Run: npm test -- --watch=false"
+     }
+    ]
+   ]
+  },
+  {
    "id": "dictation/panel-do-ask",
    "name": "dictation",
    "panel": "DictationPanel",
@@ -25687,6 +26469,90 @@
       "hint": [],
       "options": [],
       "hold": 6000
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-do-ask-agent-voice",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Zen"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-ask",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "allow_always",
+      "say": "Allow always?",
+      "heard": "allow always",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 6000,
+      "voice": true,
+      "what": "Claude · kittymux · Run: pnpm test"
      }
     ]
    ]
@@ -25782,6 +26648,98 @@
        }
       ],
       "hold": 6000
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-do-ask-agent-which",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-ask",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "allow",
+      "say": "Allow which?",
+      "heard": "allow",
+      "near": "",
+      "hint": [],
+      "options": [
+       {
+        "n": 1,
+        "say": "Claude · kuwai · Run: npm test"
+       },
+       {
+        "n": 2,
+        "say": "Codex · shuush · Edit: island.qml"
+       }
+      ],
+      "hold": 6000,
+      "voice": true
      }
     ]
    ]
@@ -25956,6 +26914,180 @@
        "scroll down",
        "copy that",
        "paste"
+      ],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-do-status",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-status",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "status",
+      "say": "1 needs you · 2 working",
+      "heard": "",
+      "near": "",
+      "hint": [
+       "1 Claude · kuwai · Approval",
+       "2 Codex · shuush · working",
+       "3 Claude · kittymux · working"
+      ],
+      "options": [],
+      "hold": 0
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-do-status-long",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-status",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "status",
+      "say": "3 need you · 4 working · 1 stopped",
+      "heard": "",
+      "near": "",
+      "hint": [
+       "1 Claude · kittymux-production-hotfix · Approval",
+       "2 Codex · shuush · Question",
+       "3 Antigravity · a very long thread title th… · Needs you",
+       "4 Claude · kuwai · working",
+       "5 OpenCode · rice · working"
       ],
       "options": [],
       "hold": 0

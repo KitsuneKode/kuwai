@@ -43,8 +43,9 @@ Item {
         if (phase === "send-none") return "Dictate first, then tap to send it.";
         if (phase === "send-failed") return "The key couldn’t reach the window. Press Enter there.";
         if (phase === "commands") return "A tap sends. Spoken commands are turned off.";
-        if (commanding) return app ? "For " + app : "";
-        if (phase === "do-ask") return panel.options.length ? "Say the number, or choose it here." : "Tap Do or say confirm. Esc or no leaves it.";
+        if (commanding) return (app ? "For " + app : "") + (panel.asking ? (app ? "\n" : "") + "Waiting: " + panel.asking : "");
+        if (phase === "do-ask") return panel.options.length ? "Say the number, or choose it here." : DictationLive.ending && DictationLive.ending.voice ? "Say yes or confirm. No or Esc leaves it." : "Tap Do or say confirm. Esc or no leaves it.";
+        if (phase === "do-status") return "Hold Do and say agent and a number to go there.";
         if (phase === "do-miss") return (DictationLive.ending && DictationLive.ending.heard && !DictationLive.hidden ? "Heard “" + DictationLive.ending.heard + "”. " : "") + "Nothing was done. A command is a whole phrase, like these:";
         if (phase === "do-nothing") return "Nothing was heard. Hold Do and say one of these.";
         if (phase === "do-help") return "Hold Do and say one of these.";
@@ -53,10 +54,12 @@ Item {
         return "";
     }
     readonly property bool commanding: DictationLive.commanding
+    readonly property string asking: commanding && DictationLive.doing && DictationLive.doing.ask && !DictationLive.hidden ? DictationLive.doing.ask : ""
     readonly property var options: phase === "do-ask" && DictationLive.ending ? DictationLive.ending.options : []
-    readonly property var hint: DictationLive.ending && (phase === "do-help" || phase === "do-nothing" || phase === "do-miss") ? DictationLive.ending.hint : []
+    readonly property var hint: DictationLive.ending && (phase === "do-help" || phase === "do-nothing" || phase === "do-miss" || phase === "do-status") ? DictationLive.ending.hint : []
     readonly property string listed: options.length ? options.map(o => o.n + "  " + o.say).join("\n")
         : hint.length ? hint.join("\n")
+        : phase === "do-ask" && DictationLive.ending && DictationLive.ending.what && !DictationLive.hidden ? DictationLive.ending.what
         : phase === "do-miss" ? "send · scratch that · new line · press escape · go to T3 Code · workspace 3 · scroll down · copy that · paste" : ""
     readonly property string emptyText: DictationLive.hidden ? (DictationLive.privateTake ? "A private field: its words never show here." : "Words are hidden while your screen is shared.")
         : inField ? "The words show in " + (app || "the field") + " as you speak."

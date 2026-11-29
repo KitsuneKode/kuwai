@@ -1,0 +1,229 @@
+#!/usr/bin/env node
+import { readFileSync, readdirSync, writeFileSync, renameSync, realpathSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = dirname(realpathSync(fileURLToPath(import.meta.url)));
+const ROOT = dirname(HERE);
+const A = await import(join(ROOT, "shell/services/agents.mjs"));
+
+const HOME = process.env.HOME || "";
+const STATE = process.env.XDG_STATE_HOME || join(HOME, ".local/state");
+const RUN = process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid()}`;
+const MUX = process.env.KITTYMUX_STATE || join(STATE, "kittymux");
+const ASKS = join(MUX, "asks");
+const T3_BIN = process.env.KUWAI_T3_BIN || join(HERE, "kuwai-t3");
+const T3_ANSWER = process.env.KUWAI_T3_ANSWER_BIN || join(HERE, "kuwai-t3-answer");
+const HOOK_BIN = process.env.KUWAI_AGENT_HOOK_BIN || join(HERE, "kuwai-agent-hook");
+const MUX_BIN = process.env.KITTYMUX_BIN || "kittymux";
+const STALE_S = 30;
+const WHAT_MAX = 240;
+const TELL_MAX = 2000;
+const PANE = /^w\d{1,10}\.\d{1,10}$/;
+const THREAD = /^[A-Za-z0-9:%._-]{1,400}$/;
+const ASK_ID = /^[0-9a-f]{8,64}$/;
+const LABELS = { claude: "Claude", codex: "Codex", cursor: "Cursor", agy: "Antigravity", antigravity: "Antigravity", gemini: "Gemini",
+  opencode: "OpenCode", devin: "Devin", grok: "Grok", kiro: "Kiro", amp: "Amp", goose: "Goose", qwen: "Qwen", aider: "Aider" };
+const TOOLS = { command: "Run", "file-change": "Edit", "file-read": "Read" };
+const DECIDE = { allow: "accept", always: "acceptForSession", deny: "decline" };
+
+const say = (o) => { process.stdout.write(JSON.stringify(o) + "\n"); process.exit(o.ok ? 0 : o.why === "failed" || o.why === "offline" ? 1 : o.why === "usage" ? 2 : 3); };
+const readJson = (p) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; } };
+const run = (cmd, args, opts = {}) => {
+  const r = spawnSync(cmd, args, { encoding: "utf8", timeout: opts.timeout || 4000, input: opts.input, stdio: [opts.input == null ? "ignore" : "pipe", "pipe", "pipe"], env: process.env });
+  return { code: r.error ? 127 : r.status == null ? 124 : r.status, out: String(r.stdout || ""), err: String(r.stderr || "") };
+};
+const label = (a) => { const n = String(a || "").toLowerCase().replace(/-agent$/, ""); return LABELS[n] || (n ? n[0].toUpperCase() + n.slice(1) : "Agent"); };
+const readable = (s) => { const t = String(s || "").trim(); return t !== "" && t.length <= WHAT_MAX && !/[\u0000-\u001f\u007f]/.test(t); };
+const short = (s, n) => { const t = String(s || "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+
+function kittyRows(now) {
+  const doc = readJson(join(MUX, "agents.json"));
+  if (!doc || doc.version !== 1 || !Array.isArray(doc.agents)) return [];
+  return doc.agents.filter(a => a && PANE.test(String(a.key || "")) && (!a.published_at || now / 1000 - a.published_at <= STALE_S));
+}
+
+function hookAsks(now) {
+  const m = {};
+  let names = [];
+  try { names = readdirSync(ASKS).filter(n => n.endsWith(".json")); } catch { return m; }
+  for (const n of names) {
+    const a = readJson(join(ASKS, n));
+    if (!a || !PANE.test(String(a.key || "")) || n !== a.key + ".json" || !ASK_ID.test(String(a.id || ""))) continue;
+    if (a.until && a.until * 1000 <= now) continue;
+    m[a.key] = a;
+  }
+  return m;
+}
+
+function t3Items() {
+  const r = run(T3_BIN, [], { timeout: 5000 });
+  const doc = (() => { try { return JSON.parse(r.out); } catch { return null; } })();
+  return doc && doc.alive && Array.isArray(doc.items) ? doc.items.filter(i => i && THREAD.test(String(i.thread || ""))) : [];
+}
+
+function hooks(now) {
+  const r = run(HOOK_BIN, ["list"], { timeout: 3000 });
+  let d = [];
+  try { d = JSON.parse(r.out); } catch { d = []; }
+  return (Array.isArray(d) ? d : []).filter(x => x && x.id && x.state && x.state !== "ready" && x.updated_at > 0
+    && now / 1000 - x.updated_at <= Math.min(Number(x.ttl) || 1800, 1800));
+}
+
+function paneAsk(row, hook) {
+  if (hook) {
+    const what = String(hook.what || "");
+    return { id: String(hook.id), via: "hook", kind: "approval", tool: String(hook.tool || ""), what: short(what, WHAT_MAX),
+      readable: readable(what), can: readable(what) ? ["allow", "deny"] : [] };
+  }
+  const q = String(row.question || "");
+  if (row.state !== "waiting" || !q.trim()) return null;
+  const known = /^(claude|codex)$/.test(String(row.agent || "").toLowerCase());
+  const id = createHash("sha256").update("screen\0" + row.key + "\0" + q).digest("hex").slice(0, 16);
+  return { id, via: "screen", kind: "approval", tool: "", what: short(q, WHAT_MAX), readable: known && readable(q),
+    can: known && readable(q) ? ["allow", "deny"] : [] };
+}
+
+function threadAsk(item) {
+  const r = item.request;
+  if (item.status !== "waiting" || !r || typeof r !== "object" || !THREAD.test(String(r.id || ""))) return null;
+  const kind = String(r.kind || "");
+  if (kind === "user_input") return null;
+  const what = String(r.prompt || "");
+  const ok = item.ask === "approval" && readable(what);
+  return { id: String(r.id), via: "t3", kind: "approval", tool: TOOLS[kind] || kind, what: short(what, WHAT_MAX), readable: ok,
+    can: ok ? ["allow", "deny", "always"] : [] };
+}
+
+function collect() {
+  const now = Date.now();
+  const rows = kittyRows(now);
+  const asks = hookAsks(now);
+  const items = t3Items();
+  const desk = hooks(now);
+  const panes = rows.map(a => ({
+    key: a.key, agent: a.agent, title: a.title || a.tab_title || a.agent, state: a.state || "", needs: a.state === "waiting",
+    working: a.state === "working", ask: !!asks[a.key], since: a.since || 0, limitReset: a.limit_reset || 0, account: a.account || "",
+    event: "", action: a.action, pid: a.kitty_pid, w: String(a.window_id || ""), where: a.cwd || "", question: a.question || "", project: a.project || ""
+  }));
+  const list = A.sessions(panes, items, desk, { home: HOME });
+  const ranked = A.ranked(list);
+  const agents = list.map(s => {
+    const src = s.pane ? "kitty" : s.t3 ? "t3" : "desktop";
+    const row = s.pane ? rows.find(r => r.key === s.pane.key) : null;
+    const ask = row ? paneAsk(row, asks[row.key]) : s.t3 ? threadAsk(s.t3) : null;
+    const key = src === "kitty" ? String(s.pane.key) : src === "t3" ? String(s.t3.thread) : String(s.desktopId || "");
+    const n = ranked.indexOf(s) + 1;
+    return {
+      n, src, key, agent: String(s.agent || ""), name: label(s.agent),
+      project: String((row && row.project) || (s.t3 && s.t3.project) || (s.hook && s.hook.project) || ""),
+      title: short(s.title, 80), state: s.state, word: s.word || "", since: s.t || 0,
+      pid: row ? Number(row.kitty_pid) || 0 : 0, w: row ? String(row.window_id || "") : "",
+      windowClass: String(s.windowClass || ""), ask
+    };
+  });
+  agents.sort((a, b) => (a.n || 1e9) - (b.n || 1e9));
+  return { rows, asks, items, agents };
+}
+
+function find(src, key) {
+  const c = collect();
+  return { c, it: c.agents.find(a => a.src === src && a.key === key) || null };
+}
+
+function writeAnswer(key, reply) {
+  const p = join(ASKS, key + ".answer");
+  const tmp = p + ".tmp";
+  writeFileSync(tmp, reply, { mode: 0o600 });
+  renameSync(tmp, p);
+}
+
+function kitty(it, args, input) {
+  if (!(it.pid > 0) || !/^\d{1,10}$/.test(it.w)) return { code: 1 };
+  return run("kitten", ["@", "--to", `unix:${join(RUN, `mykitty-${it.pid}`)}`, ...args, "--match", `id:${it.w}`], { input, timeout: 4000 });
+}
+
+function answer(src, key, id, decision) {
+  if (!DECIDE[decision] || !(ASK_ID.test(id) || THREAD.test(id))) say({ ok: false, why: "usage" });
+  const { c, it } = find(src, key);
+  if (!it) say({ ok: false, why: "gone" });
+  const ask = it.ask;
+  if (!ask) say({ ok: false, why: "gone" });
+  if (ask.id !== id) say({ ok: false, why: "changed" });
+  if (!ask.readable) say({ ok: false, why: "unreadable" });
+  if (!ask.can.includes(decision)) say({ ok: false, why: "unsupported" });
+  if (ask.via === "hook") {
+    try { writeAnswer(key, decision + " " + id); } catch { say({ ok: false, why: "failed" }); }
+    say({ ok: true, via: "hook" });
+  }
+  if (ask.via === "screen") {
+    const row = c.rows.find(r => r.key === key);
+    const args = ["answer", key, decision, "--expect", String(row.question || "")];
+    if (process.env.KUWAI_ANSWER_DRYRUN === "1") args.push("--dry-run");
+    const r = run(MUX_BIN, args, { timeout: 6000 });
+    say(r.code === 0 ? { ok: true, via: "screen" } : { ok: false, why: r.code === 3 ? "changed" : r.code === 1 ? "gone" : "failed" });
+  }
+  const r = run(T3_ANSWER, [key, id, DECIDE[decision]], { timeout: 10000 });
+  let o = {};
+  try { o = JSON.parse(r.out); } catch { o = {}; }
+  say(o.ok ? { ok: true, via: "t3" } : { ok: false, why: o.why === "gone" ? "gone" : o.why === "offline" ? "offline" : "failed" });
+}
+
+function go(src, key) {
+  const { it } = find(src, key);
+  if (!it) say({ ok: false, why: "gone" });
+  if (src === "kitty") {
+    const r = run(MUX_BIN, ["act", JSON.stringify({ op: "jump", pid: it.pid, w: it.w })], { timeout: 4000 });
+    say(r.code === 0 ? { ok: true } : { ok: false, why: "failed" });
+  }
+  if (src === "t3") {
+    const r = run("qs", ["ipc", "-p", join(ROOT, "shell"), "call", "t3", "open", key], { timeout: 4000 });
+    say(r.code === 0 ? { ok: true } : { ok: false, why: "failed" });
+  }
+  const names = String(it.windowClass || "").replace(/^\^\(?/, "").replace(/\)?\$$/, "").replace(/\\/g, "").split("|").filter(n => n);
+  if (!names.length || !names.every(n => /^[A-Za-z0-9._:@+-]+$/.test(n))) say({ ok: false, why: "unsupported" });
+  const r = run("hyprctl", ["dispatch", "hl.dsp.focus({window = [[class:^(" + names.map(n => n.replace(/\./g, "\\.")).join("|") + ")$]]})"]);
+  say(r.code === 0 ? { ok: true } : { ok: false, why: "failed" });
+}
+
+function tell(src, key, text) {
+  const words = String(text || "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!words || words.length > TELL_MAX) say({ ok: false, why: "usage" });
+  const { it } = find(src, key);
+  if (!it) say({ ok: false, why: "gone" });
+  if (src !== "kitty") say({ ok: false, why: "unsupported" });
+  if (it.ask) say({ ok: false, why: "asking" });
+  const typed = kitty(it, ["send-text", "--stdin", "--bracketed-paste=enable"], words);
+  if (typed.code !== 0) say({ ok: false, why: "failed" });
+  spawnSync("sleep", ["0.15"]);
+  const sent = kitty(it, ["send-key", "enter"]);
+  say(sent.code === 0 ? { ok: true, via: "kitty" } : { ok: false, why: "failed" });
+}
+
+function stop(src, key) {
+  const { it } = find(src, key);
+  if (!it) say({ ok: false, why: "gone" });
+  if (src !== "kitty") say({ ok: false, why: "unsupported" });
+  const r = kitty(it, ["send-key", "escape"]);
+  say(r.code === 0 ? { ok: true, via: "kitty" } : { ok: false, why: "failed" });
+}
+
+const [verb, src, key, ...rest] = process.argv.slice(2);
+const srcOk = src === "kitty" ? PANE.test(key || "") : src === "t3" ? THREAD.test(key || "") : src === "desktop" ? /^[A-Za-z0-9._:-]{1,200}$/.test(key || "") : false;
+if (verb === "list") {
+  const { agents } = collect();
+  process.stdout.write(JSON.stringify({ v: 1, at: Date.now(), agents }) + "\n");
+  process.exit(0);
+}
+if (!srcOk) say({ ok: false, why: "usage" });
+if (verb === "answer") answer(src, key, String(rest[0] || ""), String(rest[1] || ""));
+if (verb === "go") go(src, key);
+if (verb === "stop") stop(src, key);
+if (verb === "tell") {
+  let text = "";
+  try { text = readFileSync(0, "utf8").slice(0, TELL_MAX * 2); } catch { text = ""; }
+  tell(src, key, text);
+}
+say({ ok: false, why: "usage" });

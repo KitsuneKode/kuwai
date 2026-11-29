@@ -278,6 +278,17 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
   the windows a name fits). Click for the expanded view: the words, the list
   of what can be said, and the answers as buttons. A private field or a shared
   screen: the action, never the words.
+- **Agents by voice (F10 held):** shuush's agent commands, through
+  `bin/kuwai-agents` (the Agents panel's own sources and answer paths: the
+  kittymux hook file or `kittymux answer`, `kuwai-t3-answer`). While Do is
+  held the island's words line names the approval "allow" would answer
+  (Claude · kuwai · Run: npm test), or how many wait. Allowed · Run: npm test,
+  Told Codex · shuush, Go to Claude · kuwai end like any command; Not done ·
+  the request changed (warn) when the ask moved on while you spoke. Allow
+  always, and a command that can destroy something, ask in the warn colour
+  with the hand and · say yes: a tap on Do never answers an agent. Status:
+  "2 need you · 1 working" in the writing colour with a robot, three agents
+  under it, the expanded view lists five by the number "agent 3" means.
 
 ## Meetings (voxtype's meeting mode)
 

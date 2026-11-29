@@ -274,6 +274,32 @@ describe('a command take (the Do key held)', () => {
     expect(D.words({ phase: 'did', final: 'a take' })).toEqual({ mode: '', text: '' });
     expect(D.words({ phase: 'do-listening', open: true, text: 'go to' })).toEqual({ mode: '', text: '' });
   });
+  test('agents: the approval allow would answer shows while Do is held, never on a shared screen', () => {
+    const l = D.doLive({ result: 'listening', at_ms: now, take_id: '7', class: 'kitty', ask: 'Claude · kuwai · Run: npm test', asks: 1 }, now);
+    expect(l.ask).toBe('Claude · kuwai · Run: npm test');
+    expect(D.words({ phase: 'do-listening', ask: l.ask })).toEqual({ mode: 'final', text: 'Claude · kuwai · Run: npm test' });
+    expect(D.words({ phase: 'do-working', ask: l.ask })).toEqual({ mode: 'final', text: 'Claude · kuwai · Run: npm test' });
+    expect(D.words({ phase: 'do-listening', ask: l.ask, hidden: true })).toEqual({ mode: '', text: '' });
+    expect(D.doLive({ result: 'listening', at_ms: now, ask: 'x'.repeat(300) }, now).ask.length).toBeLessThanOrEqual(D.ASK_CHARS);
+  });
+  test('agents: a card only a voice answers says so; status is a short summary with the agents under it', () => {
+    const v = D.doEnding({ result: 'ask', at_ms: now, until_ms: now + 6000, verb: 'allow_always', say: 'Allow always?', voice: true, what: 'Claude · kuwai · Run: pnpm test' }, now);
+    expect(v.voice).toBe(true);
+    expect(D.said('do-ask', 'Kitty', '', v)).toBe('Allow always? · say yes');
+    expect(D.words({ phase: 'do-ask', what: v.what })).toEqual({ mode: 'final', text: 'Claude · kuwai · Run: pnpm test' });
+    expect(D.words({ phase: 'do-ask', what: v.what, hidden: true })).toEqual({ mode: '', text: '' });
+    expect(D.words({ phase: 'do-ask', options: [{ n: 1, say: 'Claude · kuwai · Run: npm test' }, { n: 2, say: 'Codex · shuush · Edit: a.qml' }] }).text)
+      .toBe('1 Claude · kuwai · 2 Codex · shuush');
+    const s = D.doEnding({ result: 'status', at_ms: now, verb: 'status', say: '1 needs you · 2 working', hint: ['1 Claude · kuwai · Approval', '2 Codex · shuush · working', '3 Kiro · working', '4 more'] }, now);
+    expect(s.kind).toBe('do-status');
+    expect(D.said('do-status', '', '', s)).toBe('1 needs you · 2 working');
+    expect(D.said('do-status', '', '', {})).toBe('No agent is working');
+    expect(D.words({ phase: 'do-status', hint: s.hint }).text).toBe('1 Claude · kuwai · Approval');
+    expect(D.words({ phase: 'do-status', hint: ['1 Claude · Approval', '2 Kiro · working', '3 Codex · working'] }).text).toBe('1 Claude · Approval · 2 Kiro · working');
+    expect(D.words({ phase: 'do-status', hint: ['1 Claude · kittymux-production-hotfix · Approval', '2 Codex'] }).text).toBe('1 Claude · kittymux-production-hotfix · Approval');
+    expect([D.tone('do-status'), D.glyph('do-status')]).toEqual(['writing', 'robot']);
+    expect(D.holdFor('do-status', s)).toBe(6000);
+  });
   test('the island answers the card through shuush, values as arguments', () => {
     const src = read('services/DictationLive.qml');
     expect(src).toMatch(/exec shuush do "\$@"', "sh"\]\.concat\(args\)/);

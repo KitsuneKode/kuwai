@@ -55,7 +55,7 @@ Singleton {
     property bool warm: false
     Binding on warm { when: !root.staged; value: !Activities.voxActive && Activities.voxStreams.length > 0 }
     readonly property int queued: D.waiting(pending, state, takeId)
-    readonly property var shown: hosts ? D.words({ phase: phase, hidden: hidden, inField: fieldTake || Activities.voxInField, open: wordsOpen, text: Activities.voxText, final: final, hint: ending ? ending.hint : [], options: ending ? ending.options : [], heard: ending ? ending.heard : "" })
+    readonly property var shown: hosts ? D.words({ phase: phase, hidden: hidden, inField: fieldTake || Activities.voxInField, open: wordsOpen, text: Activities.voxText, final: final, hint: ending ? ending.hint : [], options: ending ? ending.options : [], heard: ending ? ending.heard : "", ask: doing && doing.ask ? doing.ask : "", what: ending && ending.what ? ending.what : "" })
                                        : ({ mode: phase === "recovered" ? "note" : "", text: phase === "recovered" ? "Click to bring it back" : "" })
     readonly property string said: bringFailed && phase === "recovered" ? "Nothing to bring back" : D.said(phase, app, ending && ending.limit ? "limit" : "", told)
     readonly property string saidPrivate: D.said("private-listening", app, "")
@@ -168,7 +168,7 @@ Singleton {
     function doCall(args) {
         Quickshell.execDetached(["sh", "-c", 'command -v shuush >/dev/null 2>&1 && exec shuush do "$@"', "sh"].concat(args));
     }
-    function confirm(n) { doCall(n > 1 ? ["confirm", String(n)] : ["confirm"]); }
+    function confirm(n) { doCall(n >= 1 ? ["confirm", String(n)] : ["confirm"]); }
     function dismiss() { doCall(["dismiss"]); }
     function appFor(cls) {
         let entry = null;
