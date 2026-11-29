@@ -173,6 +173,19 @@ describe("the capsule's marks", () => {
       { agent: "antigravity", count: 1, needs: false, t3: true }
     ]);
   });
+
+  test("failed hook sharing a working kitty pane keeps the failing agent identity", () => {
+    const list = sessions(
+      [pane({ key: "w100.7", agent: "kiro", title: "shell", state: "working", working: true })],
+      [],
+      [{ id: "h1", agent: "codex", state: "failed", title: "Build failed", pane: "w100.7", since: 50 }]
+    );
+    const err = stackList(list, "error");
+    expect(err.length).toBe(1);
+    expect(err[0].agent).toBe("codex");
+    expect(err[0].title).toBe("Build failed");
+    expect(failedOf(list).map(x => x.key)).toEqual(err.map(x => x.key));
+  });
 });
 
 test("T3's provider instances read as their agent", () => {

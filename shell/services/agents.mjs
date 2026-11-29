@@ -170,10 +170,13 @@ export function sessions(panes, threads, desktop, opts) {
         const pane = of("kitty"), t3 = of("t3"), hook = of("desktop");
         const kitty = group.find(x => x.it.src === "kitty");
         const desk = group.find(x => x.it.src === "desktop");
+        const hotIsErr = stateOfItem(hot.it) === "error";
         return Object.assign({}, lead.it, {
-            key: id, stateKey: hot.it.stateKey, glyph: hot.it.glyph, word: hot.it.word, rank: hot.it.rank, t: hot.it.t || lead.it.t,
+            key: id,
+            agent: hotIsErr && hot.it.agent ? hot.it.agent : lead.it.agent,
+            stateKey: hot.it.stateKey, glyph: hot.it.glyph, word: hot.it.word, rank: hot.it.rank, t: hot.it.t || lead.it.t,
             reset: Math.max(...group.map(x => x.it.reset || 0)),
-            title: lead.it.title || hot.it.title,
+            title: hotIsErr && hot.it.title ? hot.it.title : (lead.it.title || hot.it.title),
             event: kitty ? kitty.it.event : "", action: kitty ? kitty.it.action : lead.it.action,
             thread: t3 ? String(t3.thread || "") : lead.it.thread,
             windowClass: desk ? desk.it.windowClass : "", desktopId: desk ? desk.it.desktopId : "",
@@ -213,12 +216,10 @@ export function counts(list) {
  */
 export function stackList(list, only) {
     if (only === "error") {
-        return list.filter(x => x.state === "error")
-            .sort((a, b) => ((a.t || Infinity) - (b.t || Infinity)) || LEAD[a.src] - LEAD[b.src])
-            .map(x => Object.assign({}, x, {
-                needs: false, failed: true, status: "failed",
-                where: x.src === "t3" ? "T3" : x.src === "desktop" ? "Desktop" : "TUI"
-            }));
+        return failedOf(list).map(x => Object.assign({}, x, {
+            needs: false, failed: true, status: "failed",
+            where: x.src === "t3" ? "T3" : x.src === "desktop" ? "Desktop" : "TUI"
+        }));
     }
     const live = list.filter(x => x.state === "needs" || x.state === "working")
         .sort((a, b) => Number(b.state === "needs") - Number(a.state === "needs") || LEAD[a.src] - LEAD[b.src]);

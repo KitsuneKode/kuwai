@@ -675,14 +675,14 @@ Item {
         // Rest on it: the T3 panel (threads, who's waiting). Click: T3 Code.
         RestMark {
             id: t3mark
-            visible: T3Code.total > 0 && !rest.stageTaken && !Settings.islandSplit
+            visible: (T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !Settings.islandSplit
             anchors.verticalCenter: parent.verticalCenter
             wordmark: rest.mini && !rest.musicSides ? "" : "T3"
             // T3 ③: the count in a ring that turns while threads work, solid
             // orange (with how many) when one needs you. Hover says which.
-            value: T3Code.waiting > 0 ? String(T3Code.waiting) : String(T3Code.running)
-            ring: T3Code.waiting > 0 ? "solid" : "spin"
-            tone: T3Code.waiting > 0 ? Theme.orange : Theme.cyan
+            value: T3Code.waiting > 0 ? String(T3Code.waiting) : Agents.t3FailedCount > 0 && T3Code.running === 0 ? String(Agents.t3FailedCount) : String(T3Code.running)
+            ring: T3Code.waiting > 0 || (Agents.t3FailedCount > 0 && T3Code.running === 0) ? "solid" : "spin"
+            tone: T3Code.waiting > 0 ? Theme.orange : Agents.t3FailedCount > 0 && T3Code.running === 0 ? Theme.red : Theme.cyan
             previews: true
             onPreviewRequested: if (Island.panel === "") Island.preview("t3", rest.bar.screenName)
             onClicked: T3Code.openBest()

@@ -101,7 +101,10 @@ Item {
     readonly property var agentsHead: Agents.head
     readonly property var failList: Agents.failedList
     readonly property bool failing: failList.length > 0
-    readonly property var failHead: failList.length ? failList[0] : null
+    property var lastFailList: []
+    onFailListChanged: if (failList.length) lastFailList = failList
+    readonly property var shownFailList: failing ? failList : lastFailList
+    readonly property var failHead: shownFailList.length ? shownFailList[0] : null
     readonly property bool asking: agentsHead.tone === "attention"
     readonly property bool agentsWord: agentsHead.tone === "limited"
     readonly property bool agentsLive: agentStack.list.length > 0 || agentsWord || agentsHead.done > 0
@@ -584,7 +587,7 @@ Item {
         attention: true
         Row {
             spacing: 6
-            AgentStack { id: askStack; bar: split.bar; withT3: true; withDesktop: true; only: "needs"; visible: list.length > 0; anchors.verticalCenter: parent.verticalCenter }
+            AgentStack { id: askStack; bar: split.bar; withT3: true; withDesktop: true; only: "needs"; jumpOnClick: true; visible: list.length > 0; anchors.verticalCenter: parent.verticalCenter }
             Badge {
                 glyph: split.agentsHead.glyph || "\u{f0026}"
                 text: split.asking ? split.agentsHead.word : ""
@@ -601,18 +604,18 @@ Item {
         name: "fail"
         panel: "agents"
         needs: false
-        stateKey: "fail:" + split.failList.map(x => x.key).join()
+        stateKey: "fail:" + split.shownFailList.map(x => x.key).join()
         tone: Theme.red
         attention: true
         Row {
             spacing: 6
-            AgentStack { id: failStack; bar: split.bar; withT3: true; withDesktop: true; only: "error"; visible: list.length > 0; anchors.verticalCenter: parent.verticalCenter }
+            AgentStack { id: failStack; bar: split.bar; withT3: true; withDesktop: true; only: "error"; jumpOnClick: true; stagedList: split.failing ? null : split.lastFailList.map(x => Object.assign({}, x, { needs: false, failed: true, status: "failed", where: x.src === "t3" ? "T3" : x.src === "desktop" ? "Desktop" : "TUI" })); visible: list.length > 0; anchors.verticalCenter: parent.verticalCenter }
             Badge {
                 glyph: Agents.stateGlyph("failed")
-                text: split.failList.length > 1 ? "Failed " + split.failList.length : "Failed"
+                text: split.shownFailList.length > 1 ? split.shownFailList.length + " failed" : "Failed"
                 tint: Theme.red
                 tip: (split.failHead ? (split.failHead.src === "t3" ? "T3 · " : split.failHead.src === "desktop" ? "Desktop · " : "") + Kittymux.agentLabel(split.failHead.agent) + " · " + (split.failHead.title || "Failed") : "Failed")
-                    + (split.failList.length > 1 ? " (+" + (split.failList.length - 1) + " more)" : "")
+                    + (split.shownFailList.length > 1 ? " (+" + (split.shownFailList.length - 1) + " more)" : "")
                     + "\nClick: go there · right-click: every agent"
                 onClicked: Agents.goError()
                 onAltClicked: failPill.openPanel()

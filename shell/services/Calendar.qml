@@ -133,14 +133,15 @@ Singleton {
             const days = r.BYDAY ? r.BYDAY.split(",").map(d => ["SU", "MO", "TU", "WE", "TH", "FR", "SA"].indexOf(d.slice(-2))) : null;
             const base = new Date(e.start.ms);
             let kStart = 0;
-            if (e.start.ms < lo) {
-                const loDate = new Date(lo);
+            const floor = lo - dur;
+            if (e.start.ms < floor) {
+                const loDate = new Date(floor);
                 if (freq === "DAILY") {
-                    const skip = Math.max(0, Math.floor((lo - e.start.ms) / (86400000 * step)) - 1);
+                    const skip = Math.max(0, Math.floor((floor - e.start.ms) / (86400000 * step)) - 1);
                     if (count === Infinity) kStart = skip;
                     else if (skip > 0) { if (skip >= count) return; count -= skip; kStart = skip; }
                 } else if (freq === "WEEKLY" && count === Infinity) {
-                    kStart = Math.max(0, Math.floor((lo - e.start.ms) / (7 * 86400000 * step)) - 1);
+                    kStart = Math.max(0, Math.floor((floor - e.start.ms) / (7 * 86400000 * step)) - 1);
                 } else if (freq === "MONTHLY" && count === Infinity) {
                     kStart = Math.max(0, Math.floor(((loDate.getFullYear() - base.getFullYear()) * 12 + (loDate.getMonth() - base.getMonth())) / step) - 2);
                 } else if (freq === "YEARLY" && count === Infinity) {

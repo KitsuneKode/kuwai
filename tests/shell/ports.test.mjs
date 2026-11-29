@@ -9,15 +9,19 @@ function raw(extra = {}) {
   }, extra);
 }
 
-test("rows keep a stable pid and start identity and expose host-derived scope", () => {
-  const rows = parseRows(JSON.stringify([raw()]));
+test("rows keep a stable pid, start and port identity and expose host-derived scope", () => {
+  const rows = parseRows(JSON.stringify([raw(), raw({ port: 3001 })]));
   expect(rows).not.toBeNull();
-  expect(rows[0].key).toBe("42:99");
+  expect(rows.length).toBe(2);
+  expect(rows[0].key).toBe("42:99:3000");
+  expect(rows[1].key).toBe("42:99:3001");
   expect(rows[0].scope).toBe("local");
   expect(rows[0].memText).toBe("2 MB");
-  expect(rows[0].sub).toBe("next dev · Codex · inside Kitty · 2m");
+  expect(rows[0].sub).toBe("next dev · Codex · Kitty · 2m");
   expect(scopeOf("192.168.1.20")).toBe("lan");
   expect(scopeOf("::1")).toBe("local");
+  const snap = step(empty(), rows, { sortKey: "port", sortDir: 1 });
+  expect(snap.keys).toEqual(["42:99:3000", "42:99:3001"]);
 });
 
 test("malformed helper output is an error, never an empty list", () => {
@@ -48,12 +52,12 @@ test("wildcard and loopback listeners may open localhost, LAN-only ones may not"
 test("a hovered or armed row freezes the sorted order until the hold ends", () => {
   const a = parseRows(JSON.stringify([raw(), raw({ port: 3001, pid: 43, start: 100 })]));
   let snap = step(empty(), a, { sortKey: "port", sortDir: 1 });
-  expect(snap.keys).toEqual(["42:99", "43:100"]);
+  expect(snap.keys).toEqual(["42:99:3000", "43:100:3001"]);
   const busy = parseRows(JSON.stringify([raw({ port: 3001, pid: 43, start: 100 }), raw()]));
   snap = step(snap, busy, { sortKey: "memory", sortDir: -1, freeze: true });
-  expect(snap.keys).toEqual(["42:99", "43:100"]);
+  expect(snap.keys).toEqual(["42:99:3000", "43:100:3001"]);
   snap = step(snap, busy, { sortKey: "memory", sortDir: -1, freeze: false });
-  expect(snap.keys).toEqual(["42:99", "43:100"]);
+  expect(snap.keys).toEqual(["42:99:3000", "43:100:3001"]);
 });
 
 test("sort order changes only on the slow beat unless the list is fresh", () => {
@@ -63,7 +67,7 @@ test("sort order changes only on the slow beat unless the list is fresh", () => 
     raw({ port: 3001, pid: 43, start: 100, cpu: 10 })
   ]));
   let snap = step(empty(), rows, { sortKey: "cpu", sortDir: -1 });
-  expect(snap.keys).toEqual(["42:99", "43:100", "44:101"]);
+  expect(snap.keys).toEqual(["42:99:3000", "43:100:3001", "44:101:3002"]);
   expect(compare(rows[1], rows[0], "port", 1)).toBeLessThan(0);
 });
 

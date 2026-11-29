@@ -23,8 +23,8 @@ function num(v) {
     return Number.isFinite(n) ? n : 0;
 }
 
-/** @param {{pid: number, start: number}} r */
-export function keyOf(r) { return r.pid + ":" + r.start; }
+/** @param {{pid: number, start: number, port?: number}} r */
+export function keyOf(r) { return r.pid + ":" + r.start + (r.port ? ":" + r.port : ""); }
 
 /** @param {string} host */
 export function scopeOf(host) {
@@ -72,7 +72,7 @@ export function subline(r) {
     const parts = [];
     if (r.what && r.what !== r.title) parts.push(r.what);
     if (r.agent) parts.push(r.agent);
-    if (r.parentApp) parts.push("inside " + r.parentApp);
+    if (r.parentApp) parts.push(r.parentApp);
     parts.push(ageText(r.age));
     return parts.join(" · ");
 }
@@ -93,7 +93,7 @@ function row(raw) {
         port, host, proc, what, project, pid, start,
         age: Math.max(0, num(raw.age)), agent: text(raw.agent), parentApp: text(raw.parentApp),
         memBytes: Math.max(0, num(raw.memBytes)), cpu: Math.max(0, num(raw.cpu)), local: !!raw.local,
-        key: keyOf({ pid, start }), title: project || what || proc,
+        key: keyOf({ pid, start, port }), title: project || what || proc,
         monogram: monogram(what, proc), scope: scopeOf(host), memText: sizeText(num(raw.memBytes)),
         sub: "", openable: openable(host)
     };

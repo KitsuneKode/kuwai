@@ -195,7 +195,7 @@ export function snapshotOf(d, root) {
     if (isObj(d.entries)) {
         if (d.cacheVersion !== 1) return { widgetSchemaVersion: -1 };
         const keys = Object.keys(d.entries);
-        const key = root && d.entries[root] ? root : keys.length === 1 ? keys[0] : "";
+        const key = root ? (Object.prototype.hasOwnProperty.call(d.entries, root) ? root : "") : (keys.length === 1 ? keys[0] : "");
         return key && isObj(d.entries[key]) ? d.entries[key] : null;
     }
     if (d.type === "widget_snapshot" && isObj(d.snapshot)) return d.snapshot;
@@ -422,11 +422,14 @@ export function toPanel(s, c) {
         p.hero = { value: bytes(s.reclaimable), label: "across all projects", detail: "None has been idle " + s.idleDays + "+ days", tone: "neutral" };
     }
     const parts = buckets(s.parts);
-    if (parts.length) p.visualization = { type: "dotBar", label: s.idleBytes > 0 && s.source === "legacy" ? "What the idle projects hold" : "What it's made of", buckets: parts,
+    if (parts.length) p.visualization = { type: "dotBar", label: "By type", buckets: parts,
         total: parts.reduce((t, b) => t + b.value, 0) };
-    p.rows = s.projects.slice(0, MAX_ROWS).map((pr, i) => ({ id: "p" + i, title: (pr.repo ? pr.repo + " › " : "") + pr.name,
-        meta: idleText(pr.idleDays) + " · " + bytes(pr.bytes), actionId: "reviewProject" }));
-    if (p.rows.length) p.rowsLabel = "Holding the most";
+    p.rows = s.projects.slice(0, MAX_ROWS).map((pr, i) => {
+        const rawTitle = (pr.repo ? pr.repo + " › " : "") + pr.name;
+        const title = rawTitle.length > 120 ? rawTitle.slice(0, 119).trim() + "…" : rawTitle;
+        return { id: "p" + i, title, meta: idleText(pr.idleDays) + " · " + bytes(pr.bytes), actionId: "reviewProject" };
+    });
+    if (p.rows.length) p.rowsLabel = "Largest";
     if (!p.hero && !p.rows.length) {
         p.state = "empty";
         p.empty = { icon: "check-circle", title: "Nothing to clear", detail: "Your projects aren't holding build folders or caches worth clearing." };
@@ -445,7 +448,7 @@ export function toPanel(s, c) {
     if (p.state !== "empty") p.primaryAction = { id: "reviewProject", label: c.reviewing ? "Review open in Sweep" : "Review in Sweep" };
     const foot = [scanning ? "counting again…" : "counted " + agoText(s.checkedAt, c.nowMs), s.protectedCount > 0 ? s.protectedCount + " protected" : ""]
         .filter(x => x).join(" · ");
-    p.footnote = SAFETY + (foot ? " " + foot.charAt(0).toUpperCase() + foot.slice(1) + "." : "") + (c.markOff ? " The idle projects mark is off in Settings → Island." : "");
+    p.footnote = (foot ? foot.charAt(0).toUpperCase() + foot.slice(1) + "." : "") + (c.markOff ? " Idle projects mark is off in Settings → Island." : "");
     return p;
 }
 

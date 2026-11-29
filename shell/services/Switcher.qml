@@ -85,9 +85,18 @@ Singleton {
 
     property string pinnedAddr: ""
     onListChanged: {
-        if (!active || !pinnedAddr) return;
-        const i = list.findIndex(t => t.address === pinnedAddr);
-        if (i >= 0) index = i;
+        if (!active) return;
+        if (pinnedAddr) {
+            const i = list.findIndex(t => t.address === pinnedAddr);
+            if (i >= 0) { index = i; return; }
+        }
+        if (list.length) {
+            index = Math.max(0, Math.min(index, list.length - 1));
+            pinnedAddr = list[index].address;
+        } else {
+            index = 0;
+            pinnedAddr = "";
+        }
     }
     onIndexChanged: if (active && selected) pinnedAddr = selected.address
 

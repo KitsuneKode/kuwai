@@ -208,3 +208,29 @@ def test_a_real_server_names_itself_and_the_agent_that_started_it(tmp_path):
     finally:
         p.terminate()
         subprocess.run(["pkill", "-f", "http.server " + str(port)])
+
+
+def test_two_pids_same_port_different_hosts_stay_distinct(tmp_path, monkeypatch):
+    m = module()
+    monkeypatch.setattr(m, "HOME", str(tmp_path))
+    proj_a = tmp_path / "app-a"
+    proj_b = tmp_path / "app-b"
+    (proj_a / ".git").mkdir(parents=True)
+    (proj_b / ".git").mkdir(parents=True)
+    proc = tmp_path / "proc"
+    proc.mkdir()
+    (proc / "uptime").write_text("100 0\n")
+    process(proc, 101, "node", 1, 1000, ["node", "a.js"], proj_a)
+    process(proc, 102, "node", 1, 1000, ["node", "b.js"], proj_b)
+    sock(proc, 101, 3, 111)
+    sock(proc, 102, 3, 222)
+    net(proc, "tcp", [
+        tcp_line("0100007F", 3000, 111),
+        tcp_line("0200007F", 3000, 222),
+    ])
+    net(proc, "tcp6", [])
+    rows = m.scan(str(proc))
+    assert [(r["pid"], r["port"], r["host"], r["local"]) for r in rows] == [
+        (101, 3000, "127.0.0.1", True),
+        (102, 3000, "127.0.0.2", True),
+    ]

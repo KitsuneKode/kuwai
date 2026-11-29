@@ -142,7 +142,7 @@ FocusScope {
             e.accepted = true;
             return;
         }
-        if (view !== "skills") return;
+        if (view !== "skills" || !rows.length || !!error) return;
         if (e.key === Qt.Key_A && (e.modifiers & Qt.ControlModifier)) { markAll(); e.accepted = true; return; }
         if ([Qt.Key_Down, Qt.Key_Up, Qt.Key_Space, Qt.Key_Delete, Qt.Key_Backspace].indexOf(e.key) >= 0) keyboard = true;
         if (e.key === Qt.Key_Down) sel = Math.min(rows.length - 1, sel + 1);

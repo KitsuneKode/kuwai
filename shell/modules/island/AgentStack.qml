@@ -18,7 +18,9 @@ Item {
     property bool withT3: false
     property bool withDesktop: true
     property string only: ""
-    readonly property var all: (only === "error" ? Agents.stack("error") : Agents.stack("")).filter(a => (withT3 || a.src !== "t3") && (withDesktop || a.src !== "desktop"))
+    property bool jumpOnClick: false
+    property var stagedList: null
+    readonly property var all: (stagedList !== null ? stagedList : (only === "error" ? Agents.stack("error") : Agents.stack(""))).filter(a => (withT3 || a.src !== "t3") && (withDesktop || a.src !== "desktop"))
         .map(a => Object.assign({}, a, { title: a.title || (a.src === "t3" ? "T3 thread" : Kittymux.agentLabel(a.agent)), desktop: a.hook }))
     readonly property var list: only === "needs" ? all.filter(a => a.needs) : only === "work" ? all.filter(a => !a.needs) : all
     readonly property var t3Rows: all.filter(a => a.src === "t3")
@@ -116,13 +118,14 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: !stack.list.length ? "" : stack.many ? "Agents: " + [stack.needN ? stack.needN + " need you" : "", stack.failN ? stack.failN + " failed" : "", stack.workN ? stack.workN + " working" : ""].filter(x => x).join(", ")
         : (stack.list[0].where ? stack.list[0].where + " " : "") + Kittymux.agentLabel(stack.list[0].agent) + ", " + stack.list[0].title + ", " + stack.list[0].status
-    Accessible.description: "Opens every agent"
-    Accessible.onPressAction: if (stack.list.length) Island.open("agents", stack.bar.screenName, "pointer")
+    Accessible.description: stack.jumpOnClick ? "Jumps to the first agent" : "Opens every agent"
+    Accessible.onPressAction: if (stack.list.length) { if (stack.jumpOnClick) stack.go(stack.list[0]); else Island.open("agents", stack.bar.screenName, "pointer"); }
     TapHandler {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onTapped: (point, button) => {
             if (!stack.list.length) return;
-            if (button === Qt.RightButton) stack.go(stack.list[0]);
+            const jump = stack.jumpOnClick ? (button === Qt.LeftButton) : (button === Qt.RightButton);
+            if (jump) stack.go(stack.list[0]);
             else Island.open("agents", stack.bar.screenName, "pointer");
         }
     }
@@ -135,7 +138,8 @@ Item {
                              stack.desktopRows.length ? "Desktop " + stack.desktopRows.length : ""].filter(x => x).join(" · ")
                              + " (" + [stack.needN ? stack.needN + " need you" : "", stack.failN ? stack.failN + " failed" : "", stack.workN ? stack.workN + " working" : ""].filter(x => x).join(" · ") + ")"
                           : (stack.list[0].where ? stack.list[0].where + " · " : "") + Kittymux.agentLabel(stack.list[0].agent) + " · " + stack.list[0].title + " · " + stack.list[0].status)
-              + "\nClick: every agent · right-click: go to " + (stack.many ? "the first" : "it")
+              + (stack.jumpOnClick ? "\nClick: go to " + (stack.many ? "the first" : "it") + " · right-click: every agent"
+                                   : "\nClick: every agent · right-click: go to " + (stack.many ? "the first" : "it"))
     }
     function go(a) {
         if (!a) return;

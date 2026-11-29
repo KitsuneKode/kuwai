@@ -690,6 +690,16 @@ def cmd_import_omarchy(source, slug=None, dry_run=False):
         os.chmod(os.path.join(stage_dir, fn), 0o644)
     old_dir = None
     if os.path.exists(dest_dir):
+        meta_path = os.path.join(dest_dir, ".kuwai-source.json")
+        owned_omarchy = False
+        try:
+            with open(meta_path, encoding="utf-8") as f:
+                owned_omarchy = json.load(f).get("kind") == "omarchy"
+        except (OSError, ValueError, AttributeError):
+            owned_omarchy = False
+        if not owned_omarchy:
+            shutil.rmtree(stage_dir, ignore_errors=True)
+            raise SystemExit(f"kuwai-look: theme '{target_slug}' already exists and is not an Omarchy import; pass --slug to choose another name")
         old_dir = os.path.join(USER_THEMES, f".old-{target_slug}-{os.getpid()}")
         os.replace(dest_dir, old_dir)
     try:

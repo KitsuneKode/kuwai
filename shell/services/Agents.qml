@@ -65,10 +65,11 @@ Singleton {
         const events = Kittymux.attention || [];
         return Kittymux.running.map(r => {
             const ev = events.find(e => e.severity === "needs-you" && String(e.pid) === String(r.pid) && String(e.w) === r.w);
+            const blocked = r.state === "error" || r.state === "limited";
             return {
                 key: r.key, agent: r.agent, title: r.title, account: r.account || "",
-                state: ev && r.state !== "error" && r.state !== "limited" ? "waiting" : r.state || (r.working ? "working" : ""),
-                needs: r.needs || !!ev, working: r.working, ask: !!Kittymux.askFor(r),
+                state: ev && !blocked ? "waiting" : r.state || (r.working ? "working" : ""),
+                needs: !blocked && (r.needs || !!ev), working: r.working, ask: !blocked && !!Kittymux.askFor(r),
                 since: r.since || 0, limitReset: r.limitReset || 0, event: ev ? ev.id : "", action: r.action,
                 pid: r.pid || "", w: r.w || "", where: r.where || "", question: r.question || "", raw: r
             };

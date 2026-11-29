@@ -56,6 +56,27 @@ Singleton {
         nowMs: now, onBattery: onBattery, scanning: scanning, installed: installed, apply: apply,
         receipt: receipt, copied: copied, reviewing: reviewing, markOff: !Settings.sweepMark }))
     readonly property var panel: JSON.parse(panelJson)
+    readonly property var spacePanel: {
+        const free = Updates.data && Updates.data.freeBytes > 0 ? Updates.data.freeBytes : 0;
+        const rows = [];
+        if (counted && summary.reclaimable > 0)
+            rows.push({ id: "reclaim", title: "Project build artefacts", meta: Sizes.bytes(summary.reclaimable), actionId: "reviewProject" });
+        if (counted && summary.idleBytes > 0)
+            rows.push({ id: "idle", title: "Idle projects (" + summary.idleDays + "+ days)", meta: Sizes.bytes(summary.idleBytes), actionId: "reviewProject" });
+        const hasInfo = free > 0 || rows.length > 0;
+        return {
+            kuwaiPanelSchema: Contract.SCHEMA,
+            id: "sweep-space",
+            title: "Disk space",
+            state: !alive ? "not_installed" : hasInfo ? "ready" : "empty",
+            hero: free > 0 ? { value: Sizes.bytes(free), label: "free on disk", detail: counted && summary.reclaimable > 0 ? Sizes.bytes(summary.reclaimable) + " reclaimable in projects" : "", tone: free < 15 * Sizes.GB ? "warn" : "neutral" } : null,
+            rows: rows,
+            rowsLabel: rows.length ? "Reclaimable" : "",
+            empty: !alive ? panel.empty : !hasInfo ? { icon: "hard-drive", title: "Disk space ready", detail: "Open Sweep to inspect folders and reclaimable caches across your drive." } : null,
+            primaryAction: alive ? { id: "reviewProject", label: reviewing ? "Review open in Sweep" : "Review in Sweep" } : panel.primaryAction,
+            footnote: ""
+        };
+    }
 
     readonly property real minBytes: Settings.sweepMinGB * Sizes.GB
     readonly property bool worth: enabled && counted && Model.worthMark(idleBytes, minBytes)
@@ -230,6 +251,7 @@ Singleton {
     Process {
         id: widget
         property bool cacheOnly: true
+        property bool gotSnap: false
         stdout: StdioCollector {
             onStreamFinished: {
                 const o = root.json(text);
@@ -239,12 +261,21 @@ Singleton {
                     if (snap && snap.projectsSummary) root.data = snap;
                     root.afterProbe();
                 } else {
+                    widget.gotSnap = !!snap;
                     if (snap) root.data = snap;
                     root.scanning = false;
                 }
             }
         }
-        onExited: if (!cacheOnly) root.scanning = false
+        onExited: code => {
+            if (!cacheOnly) {
+                root.scanning = false;
+                if ((code !== 0 || !gotSnap) && !Contract.counted(root.summary)) {
+                    root.data = { widgetSchemaVersion: 1, targetDir: root.configuredRoot, error: { code: "scan_failed" } };
+                }
+                gotSnap = false;
+            }
+        }
     }
     Process {
         id: legacy

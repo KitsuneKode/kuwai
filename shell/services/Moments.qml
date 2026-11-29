@@ -727,8 +727,9 @@ Singleton {
         const value = tone === "critical" ? "Failed" : /limit/.test(s) ? "Hit a limit"
                     : tone === "caution" ? "Needs you" : "Done";
         const t = String(item.title || item.app);
-        const match = (T3Code.items || []).find(i => i.title === t) || null;
-        const ag = match && match.provider ? Agents.t3Agent(match.provider) : "";
+        const hits = (T3Code.items || []).filter(i => i.title === t && i.provider);
+        const provs = [...new Set(hits.map(i => Agents.t3Agent(i.provider)).filter(Boolean))];
+        const ag = provs.length === 1 ? provs[0] : "";
         const brand = ag ? Kittymux.brand(ag) : "";
         const t3Icon = item.icon || NotifAdapters.entryIcon("t3code") || (Kittymux.brandDir + "/t3.svg");
         show({

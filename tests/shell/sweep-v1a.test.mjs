@@ -104,7 +104,7 @@ describe("sizes are decimal, through Sizes.bytes", () => {
         expect(p.hero?.value).toBe("32 GB");
         expect(p.rows.map(r => r.title)).toEqual(["old-shop", "kuwai › sweep-ui"]);
         expect(p.rows[0].meta).toBe("7 months · 9.4 GB");
-        expect(p.visualization?.label).toBe("What the idle projects hold");
+        expect(p.visualization?.label).toBe("By type");
     });
     test("buckets past eight fold into Everything else", () => {
         const byCost = Array.from({ length: 10 }, (_, i) => ({ cost: "custom", bytes: (10 - i) * GB }));
@@ -314,4 +314,21 @@ describe("the rehearsal scenes still stage", () => {
             expect(words(p)).not.toMatch(INSIDES);
         });
     }
+});
+
+describe("root mismatch and long composed row titles stay valid", () => {
+    test("snapshotOf requires exact root match when a root is specified", () => {
+        const cache = { cacheVersion: 1, entries: { "/a": { widgetSchemaVersion: 1, targetDir: "/a" } } };
+        expect(C.snapshotOf(cache, "/a")).not.toBeNull();
+        expect(C.snapshotOf(cache, "/b")).toBeNull();
+        expect(C.snapshotOf(cache, "")).not.toBeNull();
+    });
+    test("long repo + name titles truncate within the panel schema limit", () => {
+        const longRepo = "a".repeat(80);
+        const longName = "b".repeat(80);
+        const w = widget({ projectsSummary: { ...widget().projectsSummary, topProjects: [{ repo: longRepo, name: longName, path: HOME + "/Projects/x", bytes: 1e9, idleDays: 40 }] } });
+        const p = panelOf(w);
+        expect(p.rows[0].title.length).toBeLessThanOrEqual(120);
+        expect(p.rows[0].title.endsWith("…")).toBe(true);
+    });
 });

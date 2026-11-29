@@ -99,6 +99,7 @@ Singleton {
                       "-A", "snooze=Snooze 10 min", "-A", "done=Done", "Reminder", reminder.text]
             stdout: StdioCollector { id: said }
             onExited: code => {
+                if (!root.items.some(i => i.id === reminder.id)) { destroy(); return; }
                 const ans = said.text.trim();
                 if (ans === "snooze") root.snooze(reminder, 10);
                 else if (ans === "done" || code === 0) root.settle(reminder.id);

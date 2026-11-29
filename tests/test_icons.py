@@ -114,7 +114,7 @@ def test_generated_icons_module_is_current():
 
 def test_generated_module_loads_synchronously_and_maps_nerd_chrome():
     script = "import('./shell/config/icons.mjs').then(m=>{if(Object.keys(m.entries).length!==1530)throw Error('entries');if(m.phosphorForNerd(0xf0140)!=='caret-down')throw Error('nerd');if(!m.nerdGlyph(0xf0140))throw Error('glyph');if(m.glyph('missing','r')!=='')throw Error('fallback')})"
-    r = subprocess.run(["bun", "-e", script], cwd=REPO, capture_output=True, text=True)
+    r = subprocess.run(["node", "--input-type=module", "-e", script], cwd=REPO, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
 
 

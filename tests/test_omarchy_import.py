@@ -111,3 +111,17 @@ def test_supports_omarchy_v2_color0_15_and_metadata(tmp_path):
     assert loaded["raw"]["ansi"][0] == "#45475a"
     assert loaded["raw"]["ansi"][1] == "#f38ba8"
     assert "[ansi]" in loaded["paletteToml"]
+
+
+def test_import_omarchy_refuses_to_overwrite_unmanaged_theme(tmp_path):
+    env = look_env(tmp_path)
+    theme = tmp_path / "home" / "omarchy-theme"
+    theme.mkdir(parents=True)
+    (theme / "colors.toml").write_text(GOOD)
+    existing = tmp_path / "data" / "kuwai-data" / "themes" / "tokyo"
+    existing.mkdir(parents=True)
+    (existing / "palette.toml").write_text("[colors]\nbg = '#000000'\n")
+    res = run_look(env, "import-omarchy", str(theme), "tokyo")
+    assert res.returncode != 0
+    assert "not an Omarchy import" in res.stderr
+    assert "#000000" in (existing / "palette.toml").read_text()

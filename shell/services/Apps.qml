@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import qs.config
 
 Singleton {
     id: root
@@ -9,6 +10,7 @@ Singleton {
     readonly property bool unit: Quickshell.env("KUWAI_SHELL_UNIT") === "1"
     readonly property string home: Quickshell.env("HOME") || "/"
     property real lastLaunchAt: 0
+    property real lastUserLaunchAt: 0
 
     function safeDir(dir) {
         let d = String(dir || "").trim();
@@ -35,13 +37,16 @@ Singleton {
     }
 
     function open(target) {
-        if (target) run(["xdg-open", String(target)]);
+        if (!target) return;
+        lastUserLaunchAt = Date.now();
+        run(["xdg-open", String(target)]);
     }
 
     function openText(path, title) {
         if (!path) return;
+        lastUserLaunchAt = Date.now();
         run([Paths.bin + "/kuwai-term", "--title", String(title || "Notes"), "--",
-             "sh", "-c", 'mkdir -p "$(dirname "$1")" && [ -e "$1" ] || : > "$1"; exec "${VISUAL:-${EDITOR:-nvim}}" "$1"', "sh", String(path)]);
+             "sh", "-c", 'f="$1"; mkdir -p "$(dirname "$f")" && [ -e "$f" ] || : > "$f"; set -- ${VISUAL:-${EDITOR:-nvim}}; exec "$@" "$f"', "sh", String(path)]);
     }
 
     function stripFieldCodes(args) {
@@ -61,6 +66,7 @@ Singleton {
         const cmd = entry.runInTerminal
             ? [Paths.bin + "/kuwai-term", "--title", String(entry.name || "Terminal"), "--"].concat(cleaned)
             : cleaned;
+        lastUserLaunchAt = Date.now();
         run(cmd, entry.workingDirectory || "");
     }
 }

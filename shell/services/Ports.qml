@@ -127,15 +127,15 @@ Singleton {
         if (armedKey !== "") disarm.restart(); else disarm.stop();
         if (r.fire) {
             const row = snap.rows[key];
-            if (row) stop(row.pid, row.start, action === "force", name);
+            if (row) stop(row.pid, row.start, action === "force", name, key);
         }
     }
 
-    function stop(pid, start, force, name) {
+    function stop(pid, start, force, name, rowKey) {
         pid = Math.trunc(Number(pid));
         start = Math.trunc(Number(start));
         if (!(pid > 0) || !(start >= 0) || ender.running) return;
-        const key = pid + ":" + start;
+        const key = rowKey || (pid + ":" + start);
         const row = snap.rows[key];
         const next = Object.assign({}, notes);
         next[key] = force ? "Quitting…" : "Stopping…";
@@ -151,14 +151,15 @@ Singleton {
         const text = P.outcome(result, name);
         const next = Object.assign({}, notes);
         if (text) next[key] = text;
-        else if (!snap.rows[key]) delete next[key];
         else delete next[key];
         notes = next;
         render();
     }
 
-    function openUrl(port) {
-        const url = "http://localhost:" + Math.trunc(Number(port));
+    function openUrl(port, host) {
+        const h = String(host || "").trim().toLowerCase();
+        const target = /^127\.(?!0\.0\.1$)\d+\.\d+\.\d+$/.test(h) ? h : "localhost";
+        const url = "http://" + target + ":" + Math.trunc(Number(port));
         if (Links.safeLink(url)) Apps.open(url);
     }
 
