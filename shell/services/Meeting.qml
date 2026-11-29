@@ -32,7 +32,7 @@ Singleton {
     readonly property var segments: feed.segments
     readonly property var latest: Logic.latest(segments)
     readonly property var speakers: Logic.speakers(segments)
-    readonly property bool sharing: Notifs.shareKnown && Notifs.dndMute
+    readonly property bool sharing: !Notifs.shareKnown || Notifs.dndMute
     readonly property bool notice: feed.notice && active
     readonly property string trouble: Logic.trackWords(feed.problemCode, feed.problem)
     readonly property bool summarizing: feed.summarizing !== ""

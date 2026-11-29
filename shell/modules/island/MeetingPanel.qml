@@ -454,7 +454,13 @@ FocusScope {
             Ui.Card {
                 visible: !!dv.m && dv.m.notes !== ""
                 Label { width: parent.width; text: "Notes"; size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textSecondary }
-                Label { width: parent.width; wrapMode: Text.Wrap; text: dv.m ? dv.m.notes : ""; size: Theme.tSub }
+                Label {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: Meeting.sharing ? "Your notes are hidden while you share your screen." : dv.m ? dv.m.notes : ""
+                    size: Meeting.sharing ? Theme.tFootnote : Theme.tSub
+                    color: Meeting.sharing ? Theme.textTertiary : Theme.textPrimary
+                }
             }
             Transcript {
                 width: parent.width
@@ -475,21 +481,27 @@ FocusScope {
             Label { width: parent.width; text: "Summary"; size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textSecondary }
             Skeleton { visible: sc.waiting; width: parent.width; height: Theme.sp(40); radius: Theme.r1 }
             Label {
-                visible: !!sc.summary && sc.summary.text !== ""
+                visible: Meeting.sharing && !!sc.summary
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: "The summary is hidden while you share your screen."
+                size: Theme.tFootnote; color: Theme.textTertiary
+            }
+            Label {
+                visible: !Meeting.sharing && !!sc.summary && sc.summary.text !== ""
                 width: parent.width
                 wrapMode: Text.Wrap
                 text: sc.summary ? sc.summary.text : ""
                 size: Theme.tSub
-                color: Meeting.sharing ? Theme.textTertiary : Theme.textPrimary
             }
             Label {
-                visible: !!sc.summary && sc.summary.actions.length > 0
+                visible: !Meeting.sharing && !!sc.summary && sc.summary.actions.length > 0
                 width: parent.width
                 text: "Action items"
                 size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textSecondary
             }
             Repeater {
-                model: sc.summary ? sc.summary.actions : []
+                model: sc.summary && !Meeting.sharing ? sc.summary.actions : []
                 Row {
                     required property var modelData
                     width: parent.width
