@@ -340,8 +340,19 @@ function K.count_bind(id)
 	end
 end
 
+K.holding = {}
+
+function K.release_held()
+	local held = K.holding
+	K.holding = {}
+	for _, release in pairs(held) do
+		pcall(K.run, release)
+	end
+end
+
 pcall(hl.on, "config.unload", function()
 	pcall(K.counts_flush)
+	pcall(K.release_held)
 end)
 
 function K.bind(keys, desc, action, opts)
@@ -453,18 +464,17 @@ function K.submap(name, fn)
 end
 
 function K.bind_hold(keys, desc, press, release, opts)
-	local held = false
 	local p = {}
 	for k, v in pairs(opts or {}) do
 		p[k] = v
 	end
 	K.bind(keys, desc, function()
-		held = true
+		K.holding[keys] = release
 		K.run(press)
 	end, p)
 	K.bind(keys, nil, function()
-		if held then
-			held = false
+		if K.holding[keys] then
+			K.holding[keys] = nil
 			K.run(release)
 		end
 	end, { release = true, transparent = true, ignore_mods = true, non_consuming = true })

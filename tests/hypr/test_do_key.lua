@@ -25,7 +25,8 @@ rawset(hl, 'bind', function(keys, d, opts)
 end)
 rawset(hl, 'get_config', function() return nil end)
 rawset(hl, 'get_monitors', function() return {} end)
-rawset(hl, 'on', function() end)
+local handlers = {}
+rawset(hl, 'on', function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handlers[ev], fn) end)
 rawset(hl, 'timer', function() end)
 rawset(hl, 'exec_cmd', function(cmd) execs[#execs + 1] = cmd end)
 rawset(hl, 'dispatch', function(d) dispatched[#dispatched + 1] = d end)
@@ -101,6 +102,16 @@ for _ in text:gmatch('[^\n]+') do
 	n = n + 1
 end
 assert(n == 2, 'one line per bind per day, nothing else: ' .. text)
+
+local before = #execs
+for _, fn in ipairs(handlers['config.unload'] or {}) do fn() end
+assert(#execs == before + 1 and execs[#execs]:find("shuush_do.py' release", 1, true), 'a reload with F10 held lets go of it')
+for _, fn in ipairs(handlers['config.unload'] or {}) do fn() end
+rel[1].d()
+assert(#execs == before + 1, 'and only once: no second release, the late key-up does nothing')
+press[1].d()
+rel[1].d()
+assert(#execs == before + 3, 'the next hold is its own again')
 
 os.execute('rm -rf ' .. dir)
 print('test_do_key: ok')
