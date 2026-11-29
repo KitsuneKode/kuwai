@@ -27630,6 +27630,66 @@
         "memBytes": 92600000,
         "cpu": 0.4,
         "local": false
+       },
+       {
+        "port": 4321,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "astro dev",
+        "project": "kuwai-site",
+        "pid": 4304,
+        "start": 1004,
+        "age": 1440,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 164000000,
+        "cpu": 1.6,
+        "local": true
+       },
+       {
+        "port": 6379,
+        "host": "127.0.0.1",
+        "proc": "redis-server",
+        "what": "redis-server",
+        "project": "cache",
+        "pid": 4305,
+        "start": 1005,
+        "age": 43200,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 28400000,
+        "cpu": 0.2,
+        "local": true
+       },
+       {
+        "port": 8080,
+        "host": "127.0.0.1",
+        "proc": "python",
+        "what": "uvicorn app:app",
+        "project": "api",
+        "pid": 4306,
+        "start": 1006,
+        "age": 3600,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 118000000,
+        "cpu": 3.2,
+        "local": true
+       },
+       {
+        "port": 11434,
+        "host": "127.0.0.1",
+        "proc": "ollama",
+        "what": "ollama serve",
+        "project": "local-ai",
+        "pid": 4307,
+        "start": 1007,
+        "age": 86400,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 620000000,
+        "cpu": 0.8,
+        "local": true
        }
       ]
      ]

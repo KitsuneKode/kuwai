@@ -250,3 +250,28 @@ def test_install_shows_its_plan_and_copies_only_committed_code():
     assert "git -C \"$KUWAI\" archive HEAD shell greeter" in text
     assert "--no-links" in text and "rsync -a" not in text
     assert "uncommitted changes" in text
+
+
+def test_sync_copies_font_profiles_and_strips_private_settings(tmp_path):
+    home = tmp_path / "home"
+    (home / ".config/kuwai").mkdir(parents=True)
+    (home / ".config/kuwai/settings.json").write_text(json.dumps({
+        "clock24": True,
+        "fontProfile": "geist",
+        "clockFont": "sf-rounded",
+        "monoFont": "monolisa",
+        "weatherLocation": "Secret",
+    }))
+    dest = locked(tmp_path)
+    try:
+        r = run(dest, home)
+        assert r.returncode == 0, r.stderr
+        got = json.loads((dest / "home/.config/kuwai/settings.json").read_text())
+        assert got == {
+            "clock24": True,
+            "fontProfile": "geist",
+            "clockFont": "sf-rounded",
+            "monoFont": "monolisa",
+        }
+    finally:
+        os.chmod(dest, 0o755)

@@ -3,16 +3,70 @@ import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
+import "../../services/welcomeNotes.mjs" as W
 
-Item {
+FocusScope {
     id: wp
     implicitWidth: Theme.panelS
-    implicitHeight: Math.min(Theme.panelMaxH, col.implicitHeight + buttons.height + Theme.s4 + 40)
+    implicitHeight: Math.min(Theme.panelMaxH, col.implicitHeight + buttons.height + Theme.s5 + Theme.s5 + Theme.s3)
+    focus: true
 
     property string shownMode: ""
+    property string activeGroup: ""
+    property bool entered: Theme.reduceMotion
+    property real swapOpacity: 1
+    property real swapOffset: 0
     readonly property bool first: shownMode === "first"
-    Component.onCompleted: shownMode = Welcome.mode || "new"
+    readonly property var grouped: W.groupNotes(Welcome.notes)
+    readonly property var visibleGroups: activeGroup === "" ? grouped : grouped.filter(g => g.group === activeGroup)
+    readonly property int totalNotes: Welcome.notes ? Welcome.notes.length : 0
+
+    function groupColor(tone) {
+        if (tone === "green") return Theme.green;
+        if (tone === "blue") return Theme.blue;
+        if (tone === "purple") return Theme.purple;
+        if (tone === "accent") return Theme.accent;
+        return Theme.textSecondary;
+    }
+
+    function pickGroup(name) {
+        if (activeGroup === name) return;
+        activeGroup = name;
+        flick.contentY = 0;
+        if (Theme.reduceMotion) {
+            swapOpacity = 1;
+            swapOffset = 0;
+            return;
+        }
+        swapAnim.stop();
+        swapOpacity = 0;
+        swapOffset = Theme.s2;
+        swapAnim.start();
+    }
+
+    Component.onCompleted: {
+        shownMode = Welcome.mode || "new";
+        if (!Theme.reduceMotion) {
+            entered = false;
+            enterAnim.start();
+        }
+    }
     Component.onDestruction: Welcome.markSeen()
+    Keys.onEscapePressed: Island.close()
+
+    ParallelAnimation {
+        id: enterAnim
+        onStarted: wp.entered = true
+        NumberAnimation { target: heroWrap; property: "opacity"; from: 0; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        NumberAnimation { target: heroShift; property: "y"; from: Theme.s2; to: 0; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        NumberAnimation { target: markBadge; property: "scale"; from: 0.9; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    }
+
+    ParallelAnimation {
+        id: swapAnim
+        NumberAnimation { target: wp; property: "swapOpacity"; from: 0; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        NumberAnimation { target: wp; property: "swapOffset"; from: Theme.s2; to: 0; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    }
 
     readonly property var chords: [
         { keys: ["Super", "A"], what: "Search: apps, files, settings, actions" },
@@ -23,9 +77,9 @@ Item {
 
     Flickable {
         id: flick
-        x: 20; y: 16
-        width: parent.width - 40
-        height: parent.height - 32 - buttons.height - Theme.s3
+        x: Theme.s4 + Theme.s1; y: Theme.s4
+        width: parent.width - (Theme.s4 + Theme.s1) * 2
+        height: parent.height - Theme.s5 - buttons.height - Theme.s4
         contentHeight: col.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -34,13 +88,71 @@ Item {
         Column {
             id: col
             width: flick.width
-            spacing: Theme.s2 + 2
+            spacing: Theme.s3
 
-            Label {
+            Item {
+                id: heroWrap
                 width: parent.width
-                wrapMode: Text.Wrap
-                text: wp.first ? "Welcome to kuwai" : "What's new in kuwai " + Welcome.version
-                size: Theme.tTitle2; weight: Theme.wSemibold
+                height: Math.max(markBadge.height, heroText.implicitHeight)
+                transform: Translate { id: heroShift; y: 0 }
+
+                Rectangle {
+                    id: markBadge
+                    width: Theme.sp(38); height: width
+                    radius: Theme.r2
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Theme.wash(2)
+                    border.width: 1
+                    border.color: Theme.edge(2)
+
+                    Image {
+                        anchors.centerIn: parent
+                        width: Theme.sp(26); height: width
+                        source: "file://" + Paths.root + "/docs/brandkit/kuwai-mark-on-dark.svg"
+                        sourceSize: Qt.size(Theme.sp(52), Theme.sp(52))
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true; mipmap: true
+                    }
+                }
+
+                Column {
+                    id: heroText
+                    anchors {
+                        left: markBadge.right; leftMargin: Theme.s3
+                        right: versionChip.visible ? versionChip.left : parent.right
+                        rightMargin: versionChip.visible ? Theme.s2 : 0
+                        verticalCenter: parent.verticalCenter
+                    }
+                    spacing: Theme.s1 / 2
+
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: wp.first ? "Welcome to kuwai" : "What’s new"
+                        size: Theme.tTitle2; weight: Theme.wSemibold
+                    }
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: wp.first
+                            ? "Four keys reach nearly everything"
+                            : wp.totalNotes > 0
+                                ? wp.totalNotes + (wp.totalNotes === 1 ? " highlight" : " highlights")
+                                  + (wp.grouped.length > 1 ? " · " + wp.grouped.length + " areas" : "")
+                                : "Release notes for kuwai " + Welcome.version
+                        size: Theme.tFootnote
+                        color: Theme.textSecondary
+                        tabular: true
+                    }
+                }
+
+                Ui.Chip {
+                    id: versionChip
+                    visible: !wp.first && Welcome.version !== ""
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    text: "v" + Welcome.version
+                    tone: Theme.accent
+                }
             }
 
             Ui.Card {
@@ -54,7 +166,7 @@ Item {
                         height: Math.max(Theme.sp(24), what.implicitHeight)
                         Row {
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: 3
+                            spacing: Theme.s1
                             Repeater { model: modelData.keys; KeyCap { required property string modelData; text: modelData; size: Theme.tFootnote } }
                         }
                         Label {
@@ -118,41 +230,221 @@ Item {
                 }
             }
 
+            Flow {
+                visible: !wp.first && wp.grouped.length > 1
+                width: parent.width
+                spacing: Theme.s1 + 2
+
+                Repeater {
+                    model: [{ group: "", label: "All", icon: "sparkle" }].concat(wp.grouped.map(g => ({ group: g.group, label: g.group, icon: g.icon })))
+                    Rectangle {
+                        id: pill
+                        required property var modelData
+                        readonly property bool selected: wp.activeGroup === modelData.group
+                        width: pillRow.implicitWidth + Theme.s3 + Theme.s2
+                        height: Theme.sp(26)
+                        radius: height / 2
+                        color: selected ? Qt.alpha(Theme.accent, Theme.tintChip) : pillArea.containsMouse ? Theme.wash(2) : Theme.wash(1)
+                        border.width: 1
+                        border.color: selected ? Qt.alpha(Theme.accent, 0.36) : Theme.edge(1)
+                        scale: pillArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
+                        Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                        Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
+                        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+
+                        Row {
+                            id: pillRow
+                            anchors.centerIn: parent
+                            spacing: Theme.s1
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: pill.modelData.icon
+                                style: pill.selected ? "fill" : "regular"
+                                size: Theme.tFootnote
+                                color: pill.selected ? Theme.accent : Theme.textTertiary
+                            }
+                            Label {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: pill.modelData.label
+                                size: Theme.tFootnote
+                                weight: pill.selected ? Theme.wSemibold : Theme.wMedium
+                                color: pill.selected ? Theme.textPrimary : Theme.textSecondary
+                            }
+                        }
+                        MouseArea {
+                            id: pillArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: wp.pickGroup(pill.modelData.group)
+                        }
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.PageTab
+                        Accessible.name: pill.modelData.label
+                        Accessible.selected: pill.selected
+                        Accessible.onPressAction: wp.pickGroup(pill.modelData.group)
+                        Keys.onReturnPressed: wp.pickGroup(pill.modelData.group)
+                        Keys.onSpacePressed: wp.pickGroup(pill.modelData.group)
+                        FocusRing { cornerRadius: pill.radius }
+                    }
+                }
+            }
+
             Column {
                 visible: !wp.first
                 width: parent.width
-                spacing: Theme.s2
+                spacing: Theme.s2 + 2
+                opacity: wp.swapOpacity
+                transform: Translate { y: wp.swapOffset }
+
                 Repeater {
-                    model: Welcome.notes
+                    model: wp.visibleGroups
                     Item {
+                        id: cardSlot
                         required property var modelData
+                        required property int index
+                        readonly property color accentTone: wp.groupColor(modelData.tone)
                         width: parent.width
-                        height: note.implicitHeight
-                        Label { text: "•"; size: Theme.tBody; color: Theme.textTertiary }
-                        Label {
-                            id: note
-                            anchors { left: parent.left; leftMargin: Theme.s4; right: parent.right }
-                            wrapMode: Text.Wrap
-                            text: modelData.text
-                            size: Theme.tBody
+                        implicitHeight: groupCard.implicitHeight
+                        height: implicitHeight
+                        opacity: Theme.reduceMotion || wp.activeGroup !== "" ? 1 : 0
+                        transform: Translate { id: cardShift; y: Theme.reduceMotion || wp.activeGroup !== "" ? 0 : Theme.s2 }
+
+                        Component.onCompleted: {
+                            if (!Theme.reduceMotion && wp.activeGroup === "") cardIn.start();
+                        }
+                        SequentialAnimation {
+                            id: cardIn
+                            PauseAnimation { duration: Math.min(cardSlot.index, 4) * Theme.handoffMs }
+                            ParallelAnimation {
+                                NumberAnimation { target: cardSlot; property: "opacity"; from: 0; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                                NumberAnimation { target: cardShift; property: "y"; from: Theme.s2; to: 0; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                            }
+                        }
+
+                        Ui.Card {
+                            id: groupCard
+                            padding: Theme.s3
+                            spacing: Theme.s2
+
+                            Item {
+                                width: parent.width
+                                height: Theme.sp(26)
+
+                                Rectangle {
+                                    id: iconWell
+                                    width: Theme.sp(24); height: width
+                                    radius: Theme.r1
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: Qt.alpha(cardSlot.accentTone, Theme.tintChip)
+                                    Icon {
+                                        anchors.centerIn: parent
+                                        name: cardSlot.modelData.icon
+                                        style: "duotone"
+                                        size: Theme.tBody
+                                        color: cardSlot.accentTone
+                                    }
+                                }
+                                Label {
+                                    anchors {
+                                        left: iconWell.right; leftMargin: Theme.s2
+                                        right: countTag.left; rightMargin: Theme.s2
+                                        verticalCenter: parent.verticalCenter
+                                    }
+                                    elide: Text.ElideRight
+                                    text: cardSlot.modelData.group
+                                    size: Theme.tSub; weight: Theme.wSemibold
+                                    color: Theme.textPrimary
+                                }
+                                Label {
+                                    id: countTag
+                                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                    text: cardSlot.modelData.items.length
+                                    size: Theme.tCaption; weight: Theme.wMedium
+                                    color: Theme.textTertiary
+                                    tabular: true
+                                }
+                            }
+
+                            Repeater {
+                                model: cardSlot.modelData.items
+                                Column {
+                                    id: noteWrap
+                                    required property var modelData
+                                    required property int index
+                                    width: parent.width
+                                    spacing: Theme.s2
+
+                                    Rectangle {
+                                        visible: noteWrap.index > 0
+                                        width: parent.width
+                                        height: 1
+                                        color: Theme.cardEdge
+                                    }
+
+                                    Item {
+                                        width: parent.width
+                                        height: noteTextCol.implicitHeight
+
+                                        Rectangle {
+                                            width: Theme.s1 + 1; height: width
+                                            radius: width / 2
+                                            x: Theme.s1 / 2
+                                            y: Math.round(Theme.sp(Theme.tBody) * 0.45)
+                                            color: Qt.alpha(cardSlot.accentTone, 0.85)
+                                        }
+
+                                        Column {
+                                            id: noteTextCol
+                                            anchors { left: parent.left; leftMargin: Theme.s4; right: parent.right }
+                                            spacing: Theme.s1 / 2
+
+                                            Label {
+                                                width: parent.width
+                                                wrapMode: Text.Wrap
+                                                text: noteWrap.modelData.lead
+                                                size: Theme.tSub
+                                                weight: noteWrap.modelData.detail !== "" ? Theme.wMedium : Theme.wRegular
+                                                color: Theme.textPrimary
+                                                lineHeight: 1.32
+                                            }
+                                            Label {
+                                                visible: noteWrap.modelData.detail !== ""
+                                                width: parent.width
+                                                wrapMode: Text.Wrap
+                                                text: noteWrap.modelData.detail
+                                                size: Theme.tFootnote
+                                                color: Theme.textSecondary
+                                                lineHeight: 1.35
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                Label {
-                    visible: Welcome.notes.length === 0
-                    text: "No notes for this version."
-                    size: Theme.tSub; color: Theme.textTertiary
+
+                Ui.EmptyState {
+                    visible: wp.totalNotes === 0
+                    width: parent.width
+                    icon: "list-bullets"
+                    title: "No notes for this version"
+                    detail: "Open the full changelog to read every release."
                 }
             }
         }
     }
     ScrollFade { flickable: flick }
+    ScrollHint { flickable: flick; inside: true }
 
     Row {
         id: buttons
-        anchors { right: parent.right; rightMargin: 20; bottom: parent.bottom; bottomMargin: 20 }
+        anchors { right: parent.right; rightMargin: Theme.s4 + Theme.s1; bottom: parent.bottom; bottomMargin: Theme.s4 }
         spacing: Theme.s2
         Ui.Button {
+            kind: "secondary"
+            icon: wp.first ? "keyboard" : "arrow-up-right"
             text: wp.first ? "All shortcuts" : "Full changelog"
             onClicked: wp.first ? Island.open("keys", Island.screen, "pointer")
                                 : Apps.open("https://github.com/KitsuneKode/kuwai/blob/main/CHANGELOG.md")

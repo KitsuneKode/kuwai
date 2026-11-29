@@ -913,14 +913,14 @@ FocusScope {
                 radius: Theme.r2
                 color: cmdArea.containsMouse ? Theme.tileHover : Theme.tileRest
                 Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                Text {
-                    textFormat: Text.PlainText
+                Label {
                     id: cmdText
-                    x: 12; y: 10
-                    width: parent.width - 24
+                    x: Theme.s3; y: Theme.rowInset
+                    width: parent.width - Theme.s5
                     wrapMode: Text.WrapAnywhere
                     text: picker.guideNow.cmd
-                    font.family: "monospace"; font.pixelSize: Theme.tSub
+                    font.family: Theme.fontMono
+                    size: Theme.tSub
                     color: Theme.textPrimary
                 }
                 MouseArea { id: cmdArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: picker.copyCmd(picker.guideNow.cmd) }

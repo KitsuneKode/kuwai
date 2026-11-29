@@ -238,7 +238,7 @@ def test_fonts_inter_is_the_face_and_needs_no_aur(install_env):
     out = _fonts(install_env, ['Inter', 'Inter Display', 'Symbols Nerd Font Mono,Symbols Nerd Font'])
     assert '✓ font: Inter' in out and '✓ font: Symbols Nerd Font' in out
     assert 'AUR' not in out and 'apple-fonts' not in out
-    assert 'used instead of Inter if you install it yourself' in out
+    assert 'bundled Geist is the default; SF Pro is used automatically if you install it yourself' in out
 
 
 def test_fonts_missing_inter_is_offered_from_the_repos_without_stopping(install_env):
@@ -250,7 +250,7 @@ def test_fonts_missing_inter_is_offered_from_the_repos_without_stopping(install_
 def test_fonts_sf_pro_stands_in_for_inter_when_installed(install_env):
     out = _fonts(install_env, ['SF Pro Text', 'SF Pro Display', 'SF Pro Rounded', 'Symbols Nerd Font'])
     assert 'missing font: Inter' not in out
-    assert 'SF Pro (found: the shell uses it instead of Inter)' in out
+    assert 'SF Pro (found: the shell uses it ahead of bundled Geist)' in out
 
 
 def _without_python(install_env):

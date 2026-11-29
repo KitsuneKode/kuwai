@@ -98,11 +98,25 @@ def status(kind: str, now: float | None = None) -> dict:
     s = read_state(kind)
     if s is None:
         return {"state": "none", "kind": kind}
-    if s["state"] in ("queued", "running") and not held(kind):
-        young = s["state"] == "queued" and now - float(s.get("started") or 0) < QUEUE_GRACE_S
-        if not young:
-            s = {**s, "state": "lost", "finished": int(now), "seen": False}
-            write_state(kind, s)
+    if s["state"] in ("queued", "running"):
+        jobs_dir().mkdir(parents=True, exist_ok=True, mode=0o700)
+        with open(lock_path(kind), "a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return s
+            try:
+                latest = read_state(kind)
+                if latest is None:
+                    return {"state": "none", "kind": kind}
+                s = latest
+                if s["state"] in ("queued", "running"):
+                    young = s["state"] == "queued" and now - float(s.get("started") or 0) < QUEUE_GRACE_S
+                    if not young:
+                        s = {**s, "state": "lost", "finished": int(now), "seen": False}
+                        write_state(kind, s)
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
     return s
 
 
