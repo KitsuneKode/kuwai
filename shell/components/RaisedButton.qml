@@ -41,7 +41,7 @@ Item {
     Item {
         id: plate
         anchors.fill: parent
-        scale: b.pressed && !Theme.reduceMotion ? 0.97 : 1
+        scale: b.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
         Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
         // One tight drop under the plate. It thins while the plate is pressed.

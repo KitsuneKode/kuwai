@@ -2322,9 +2322,7 @@
    "id": "settings/new-machine",
    "name": "settings",
    "panel": "SettingsPanel",
-   "props": {
-    "initialPage": "appearance"
-   }
+   "props": null
   },
   {
    "id": "theme/new-machine",
@@ -8248,6 +8246,45 @@
      "Limits",
      "fails",
      0
+    ],
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       }
+      ]
+     ]
     ]
    ],
    "kind": "worst",
@@ -8266,23 +8303,7 @@
       "context": 350000,
       "window": 475000
      }
-    },
-    "ports": [
-     {
-      "port": 3000,
-      "proc": "node",
-      "project": "marketplace",
-      "pid": 1,
-      "local": true
-     },
-     {
-      "port": 5173,
-      "proc": "bun",
-      "project": "portfolio",
-      "pid": 2,
-      "local": true
-     }
-    ]
+    }
    }
   },
   {
@@ -11056,18 +11077,19 @@
    ]
   },
   {
-   "id": "system/ports-error",
+   "id": "system/activity-error",
    "name": "system",
    "panel": "SystemPanel",
    "kind": "typical",
    "props": {
-    "tab": "ports"
+    "tab": "activity"
    },
    "set": [
     [
-     "Ports",
-     "failed",
-     true
+     "Activity",
+     "call",
+     "fail",
+     []
     ]
    ]
   },
@@ -11319,30 +11341,114 @@
    ]
   },
   {
-   "id": "sweep/empty",
+   "id": "sweep/worst",
    "name": "sweep",
    "panel": "SweepPanel",
-   "kind": "typical",
+   "kind": "worst",
    "set": [
     [
      "Sweep",
      "data",
      {
       "alive": true,
-      "checkedAt": "@now-600s",
+      "checkedAt": "@now-2700s",
+      "stale": false,
       "root": "/home/ada/Projects",
-      "reclaimable": 0,
-      "safe": 0,
-      "caution": 0,
-      "protected": 0,
+      "reclaimable": 36000000000.0,
+      "safe": 29000000000.0,
+      "caution": 7000000000.0,
+      "protected": 12,
       "idle": {
        "days": 30,
-       "projects": 0,
-       "bytes": 0,
-       "kinds": []
+       "projects": 38,
+       "bytes": 1200000000000.0,
+       "kinds": [
+        {
+         "kind": "node_modules",
+         "bytes": 22000000000.0,
+         "count": 19
+        },
+        {
+         "kind": "target",
+         "bytes": 6100000000.0,
+         "count": 4
+        },
+        {
+         "kind": ".next",
+         "bytes": 2400000000.0,
+         "count": 6
+        },
+        {
+         "kind": "dist",
+         "bytes": 900000000.0,
+         "count": 11
+        },
+        {
+         "kind": ".venv",
+         "bytes": 400000000.0,
+         "count": 2
+        }
+       ]
       },
-      "kinds": [],
-      "projects": []
+      "kinds": [
+       {
+        "kind": "node_modules",
+        "bytes": 22000000000.0,
+        "count": 19
+       },
+       {
+        "kind": "target",
+        "bytes": 6100000000.0,
+        "count": 4
+       },
+       {
+        "kind": ".next",
+        "bytes": 2400000000.0,
+        "count": 6
+       },
+       {
+        "kind": "dist",
+        "bytes": 900000000.0,
+        "count": 11
+       },
+       {
+        "kind": ".venv",
+        "bytes": 400000000.0,
+        "count": 2
+       }
+      ],
+      "projects": [
+       {
+        "name": "old-shop-with-a-much-longer-folder-name-than-usual",
+        "path": "/home/ada/Projects/old-shop-with-a-much-longer-folder-name-than-usual",
+        "bytes": 9400000000.0,
+        "idleDays": 212
+       },
+       {
+        "name": "sweep-ui-with-a-much-longer-folder-name-than-usual",
+        "path": "/home/ada/Projects/kuwai/.worktrees/sweep-ui-with-a-much-longer-folder-name-than-usual",
+        "bytes": 6300000000.0,
+        "idleDays": 44
+       },
+       {
+        "name": "rust-raytracer-with-a-much-longer-folder-name-than-usual",
+        "path": "/home/ada/Projects/rust-raytracer-with-a-much-longer-folder-name-than-usual",
+        "bytes": 6100000000.0,
+        "idleDays": 130
+       },
+       {
+        "name": "hackathon-2025-with-a-much-longer-folder-name-than-usual",
+        "path": "/home/ada/Projects/hackathon-2025-with-a-much-longer-folder-name-than-usual",
+        "bytes": 3800000000.0,
+        "idleDays": 340
+       },
+       {
+        "name": "blog-with-a-much-longer-folder-name-than-usual",
+        "path": "/home/ada/Projects/blog-with-a-much-longer-folder-name-than-usual",
+        "bytes": 1200000000.0,
+        "idleDays": 61
+       }
+      ]
      }
     ]
    ]
@@ -12253,7 +12359,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "pointer"
    }
   },
   {
@@ -12262,7 +12368,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "displays"
    }
   },
   {
@@ -12271,7 +12377,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "keyboard"
    }
   },
   {
@@ -12280,8 +12386,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "searchText": "f10",
-    "initialPage": "appearance"
+    "searchText": "f10"
    }
   },
   {
@@ -12290,7 +12395,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "shortcuts"
    },
    "set": [
     [
@@ -12745,7 +12850,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "shortcuts"
    },
    "set": [
     [
@@ -13209,7 +13314,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "shortcuts"
    },
    "set": [
     [
@@ -13850,129 +13955,42 @@
    ]
   },
   {
-   "id": "launcher/kill-port",
+   "id": "launcher/provider",
    "name": "launcher",
    "panel": "LauncherPanel",
    "kind": "typical",
    "props": {
-    "query": "! :"
-   },
-   "set": [
-    [
-     "Ports",
-     "call",
-     "show",
-     [
-      [
-       {
-        "port": 3000,
-        "host": "127.0.0.1",
-        "proc": "node",
-        "what": "next dev",
-        "project": "marketplace",
-        "pid": 4301,
-        "start": 1001,
-        "age": 7380,
-        "agent": "claude",
-        "parentApp": "Kitty",
-        "memBytes": 412000000,
-        "cpu": 8.4,
-        "local": true
-       },
-       {
-        "port": 5173,
-        "host": "127.0.0.1",
-        "proc": "bun",
-        "what": "vite dev",
-        "project": "portfolio",
-        "pid": 4302,
-        "start": 1002,
-        "age": 2460,
-        "agent": "codex",
-        "parentApp": "Kitty",
-        "memBytes": 188000000,
-        "cpu": 2.1,
-        "local": true
-       },
-       {
-        "port": 5432,
-        "host": "192.168.1.20",
-        "proc": "postgres",
-        "what": "postgres",
-        "project": "household",
-        "pid": 4303,
-        "start": 1003,
-        "age": 172800,
-        "agent": "",
-        "parentApp": "",
-        "memBytes": 92600000,
-        "cpu": 0.4,
-        "local": false
-       },
-       {
-        "port": 4321,
-        "host": "127.0.0.1",
-        "proc": "bun",
-        "what": "astro dev",
-        "project": "kuwai-site",
-        "pid": 4304,
-        "start": 1004,
-        "age": 1440,
-        "agent": "claude",
-        "parentApp": "Kitty",
-        "memBytes": 164000000,
-        "cpu": 1.6,
-        "local": true
-       },
-       {
-        "port": 6379,
-        "host": "127.0.0.1",
-        "proc": "redis-server",
-        "what": "redis-server",
-        "project": "cache",
-        "pid": 4305,
-        "start": 1005,
-        "age": 43200,
-        "agent": "",
-        "parentApp": "",
-        "memBytes": 28400000,
-        "cpu": 0.2,
-        "local": true
-       },
-       {
-        "port": 8080,
-        "host": "127.0.0.1",
-        "proc": "python",
-        "what": "uvicorn app:app",
-        "project": "api",
-        "pid": 4306,
-        "start": 1006,
-        "age": 3600,
-        "agent": "codex",
-        "parentApp": "Kitty",
-        "memBytes": 118000000,
-        "cpu": 3.2,
-        "local": true
-       },
-       {
-        "port": 11434,
-        "host": "127.0.0.1",
-        "proc": "ollama",
-        "what": "ollama serve",
-        "project": "local-ai",
-        "pid": 4307,
-        "start": 1007,
-        "age": 86400,
-        "agent": "",
-        "parentApp": "",
-        "memBytes": 620000000,
-        "cpu": 0.8,
-        "local": true
-       }
+    "extPinned": true,
+    "providers": [
+     {
+      "name": "gh",
+      "prefix": "gh",
+      "title": "GitHub",
+      "glyph": ""
+     }
+    ],
+    "query": "gh island",
+    "extLoaded": true,
+    "extHits": [
+     {
+      "title": "KitsuneKode/kuwai · Notch surface",
+      "sub": "Pull request #41 · merged",
+      "url": "https://github.com/KitsuneKode/kuwai/pull/41"
+     },
+     {
+      "title": "Island morph between panels",
+      "sub": "Issue #38 · open",
+      "url": "https://github.com/KitsuneKode/kuwai/issues/38"
+     },
+     {
+      "title": "Run the island rehearsal",
+      "sub": "Checks every panel at every text size",
+      "run": [
+       "true"
       ]
-     ]
+     }
     ]
-   ]
+   }
   },
   {
    "id": "cleanup/caches",
@@ -14688,38 +14706,47 @@
        "limited": true
       }
      ]
+    ],
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "proc": "node",
+        "what": "next dev",
+        "project": "my-site",
+        "pid": 4242,
+        "start": 123,
+        "age": 86400,
+        "agent": "Codex",
+        "local": true,
+        "host": "127.0.0.1",
+        "memBytes": 180000000,
+        "cpu": 1.5
+       },
+       {
+        "port": 5173,
+        "proc": "node",
+        "what": "vite",
+        "project": "a-much-longer-project-name-for-the-dashboard",
+        "pid": 4343,
+        "start": 124,
+        "age": 1800,
+        "agent": "Claude",
+        "local": false,
+        "host": "192.168.1.20",
+        "memBytes": 180000000,
+        "cpu": 1.5
+       }
+      ]
+     ]
     ]
    ],
    "kind": "worst",
-   "props": {
-    "ports": [
-     {
-      "port": 3000,
-      "proc": "node",
-      "what": "next dev",
-      "project": "my-site",
-      "pid": 4242,
-      "start": 123,
-      "age": 86400,
-      "agent": "Codex",
-      "local": true
-     },
-     {
-      "port": 5173,
-      "proc": "node",
-      "what": "vite",
-      "project": "a-much-longer-project-name-for-the-dashboard",
-      "pid": 4343,
-      "start": 124,
-      "age": 1800,
-      "agent": "Claude",
-      "local": false
-     }
-    ],
-    "forcePid": 4242,
-    "forceStart": "123",
-    "stopNote": ":3000 didn't stop · Force stop ends it"
-   }
+   "props": {}
   },
   {
    "id": "lock/rest",
@@ -15409,25 +15436,20 @@
    "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet"
   },
   {
-   "id": "clipboard/failed",
+   "id": "clipboard/empty",
    "name": "clipboard",
    "panel": "../clipboard/ClipboardPanel",
    "window": true,
    "kind": "typical",
-   "scales": [
-    1,
-    1.2
-   ],
-   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet",
    "set": [
     [
-     "Clipboard",
-     "loaded",
-     true
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
     ],
     [
      "Clipboard",
-     "loadFailed",
+     "loaded",
      true
     ],
     [
@@ -15443,7 +15465,12 @@
      "open",
      true
     ]
-   ]
+   ],
+   "scales": [
+    1,
+    1.2
+   ],
+   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet"
   },
   {
    "id": "assistant/opt-in",
@@ -15697,13 +15724,80 @@
    ]
   },
   {
-   "id": "updates/packages-error",
+   "id": "updates/check-failed-stale",
    "name": "updates",
-   "panel": "PackagesView",
-   "kind": "typical",
-   "props": {
-    "failed": true
-   }
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": true,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     "Couldn't reach the package mirrors"
+    ]
+   ],
+   "kind": "typical"
   },
   {
    "id": "agents/loading",
@@ -15734,7 +15828,7 @@
    "panel": "SettingsPanel",
    "props": {
     "searchText": "sunrise",
-    "initialPage": "appearance"
+    "initialPage": "saver"
    },
    "set": [
     [
@@ -15754,7 +15848,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "saver"
    }
   },
   {
@@ -15763,7 +15857,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "saver"
    },
    "set": [
     [
@@ -15792,7 +15886,7 @@
    "panel": "SettingsPanel",
    "kind": "worst",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "saver"
    },
    "set": [
     [
@@ -15812,7 +15906,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -16037,7 +16131,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -16242,7 +16336,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -16438,7 +16532,7 @@
    "kind": "typical",
    "props": {
     "searchText": "restart dictation",
-    "initialPage": "appearance"
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -16664,7 +16758,7 @@
    "kind": "typical",
    "props": {
     "searchText": "restart dictation",
-    "initialPage": "appearance"
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -16889,7 +16983,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17101,7 +17195,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17267,7 +17361,7 @@
    "panel": "SettingsPanel",
    "kind": "worst",
    "props": {
-    "initialPage": "appearance"
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17496,7 +17590,7 @@
    "kind": "typical",
    "props": {
     "searchText": "tidied by",
-    "initialPage": "appearance"
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17722,7 +17816,7 @@
    "kind": "typical",
    "props": {
     "searchText": "key up to text",
-    "initialPage": "appearance"
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17948,7 +18042,7 @@
    "kind": "typical",
    "props": {
     "searchText": "change them",
-    "initialPage": "appearance"
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -18174,7 +18268,7 @@
    "kind": "typical",
    "props": {
     "searchText": "tidied by",
-    "initialPage": "appearance"
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -18370,7 +18464,7 @@
    "kind": "typical",
    "props": {
     "searchText": "key up to text",
-    "initialPage": "appearance"
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -18583,7 +18677,7 @@
    "kind": "worst",
    "props": {
     "searchText": "tidied by",
-    "initialPage": "appearance"
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -18806,13 +18900,233 @@
    ]
   },
   {
-   "id": "settings/appearance",
+   "id": "settings/dictation-worst-speed",
    "name": "settings",
    "panel": "SettingsPanel",
-   "kind": "typical",
+   "kind": "worst",
    "props": {
-    "initialPage": "appearance"
-   }
+    "searchText": "key up to text",
+    "initialPage": "dictation"
+   },
+   "set": [
+    [
+     "Dictation",
+     "pinned",
+     true
+    ],
+    [
+     "Dictation",
+     "loaded",
+     true
+    ],
+    [
+     "Dictation",
+     "failed",
+     false
+    ],
+    [
+     "Dictation",
+     "report",
+     {
+      "at": "@now-0ms",
+      "voxtype": {
+       "installed": true,
+       "answered": true,
+       "running": true,
+       "state": "idle",
+       "engine": "parakeet",
+       "model": "parakeet-tdt-0.6b-v3-multilingual-int8-onnx-community-quantised-build",
+       "backend": "GPU (Vulkan)",
+       "gpu": true,
+       "model_state": "unloaded",
+       "unload_after": 120,
+       "config": {
+        "warm": 10,
+        "tail": 250,
+        "queue": false,
+        "preedit": false
+       }
+      },
+      "last": {
+       "outcome": "recovered",
+       "at": "@now-172800000ms",
+       "chars": 4200,
+       "limit": true
+      },
+      "shuush": {
+       "installed": true,
+       "answered": true,
+       "order": [
+        "local",
+        "groq",
+        "groq2",
+        "openrouter",
+        "opencode",
+        "cerebras"
+       ],
+       "offline": false,
+       "cleanup_ready": false,
+       "learn": {
+        "rules": 1284,
+        "by_source": {
+         "seed": 32,
+         "auto": 906,
+         "user fix": 311,
+         "accepted hint": 29,
+         "edit-watch": 6
+        },
+        "pending_fixes": 118,
+        "pending_vocab": 12,
+        "vocab": 128
+       },
+       "speed": {
+        "n": 2400,
+        "p50": 1840,
+        "p90": 12400
+       },
+       "delivered": {
+        "n": 2400,
+        "rate": 0.912
+       }
+      }
+     }
+    ],
+    [
+     "Dictation",
+     "restartNeeded",
+     false
+    ],
+    [
+     "Dictation",
+     "restartWaiting",
+     false
+    ],
+    [
+     "Dictation",
+     "note",
+     ""
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "KeyBinds",
+     "pinned",
+     true
+    ],
+    [
+     "KeyBinds",
+     "loaded",
+     true
+    ],
+    [
+     "KeyBinds",
+     "entries",
+     [
+      {
+       "id": "b198",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + CTRL + D",
+       "aid": "SUPER+CTRL+D",
+       "def": "SUPER + CTRL + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b199",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + SHIFT + F23",
+       "aid": "SUPER+SHIFT+F23",
+       "def": "SUPER + SHIFT + F23",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b200",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Cancel dictation",
+       "keys": "SUPER + SHIFT + D",
+       "aid": "SUPER+SHIFT+D",
+       "def": "SUPER + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b201",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Bring back the cancelled dictation",
+       "keys": "SUPER + CTRL + ALT + D",
+       "aid": "SUPER+CTRL+ALT+D",
+       "def": "SUPER + CTRL + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b202",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Teach a dictation fix",
+       "keys": "SUPER + CTRL + SHIFT + D",
+       "aid": "SUPER+CTRL+SHIFT+D",
+       "def": "SUPER + CTRL + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b203",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Voxtype Studio (history, corrections, vocabulary, snippets)",
+       "keys": "SUPER + ALT + D",
+       "aid": "SUPER+ALT+D",
+       "def": "SUPER + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b204",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate while held (tap: hands-free)",
+       "keys": "F9",
+       "aid": "F9",
+       "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Tap to send · hold to say a command",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b205",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Edit the selection by voice",
+       "keys": "SUPER + CTRL + E",
+       "aid": "SUPER+CTRL+E",
+       "def": "SUPER + CTRL + E",
+       "custom": false,
+       "fixed": false
+      }
+     ]
+    ]
+   ]
   },
   {
    "id": "lock/media-bright",
@@ -30187,6 +30501,748 @@
      "DictationLive",
      "wordsOpen",
      false
+    ]
+   ]
+  },
+  {
+   "id": "sweep/not-installed",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "sweep/stale-battery",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "onBattery",
+     true
+    ],
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-10800s",
+      "stale": false,
+      "root": "/home/ada/Projects",
+      "reclaimable": 36000000000.0,
+      "safe": 29000000000.0,
+      "caution": 7000000000.0,
+      "protected": 12,
+      "idle": {
+       "days": 30,
+       "projects": 5,
+       "bytes": 31800000000.0,
+       "kinds": [
+        {
+         "kind": "node_modules",
+         "bytes": 22000000000.0,
+         "count": 19
+        },
+        {
+         "kind": "target",
+         "bytes": 6100000000.0,
+         "count": 4
+        },
+        {
+         "kind": ".next",
+         "bytes": 2400000000.0,
+         "count": 6
+        },
+        {
+         "kind": "dist",
+         "bytes": 900000000.0,
+         "count": 11
+        },
+        {
+         "kind": ".venv",
+         "bytes": 400000000.0,
+         "count": 2
+        }
+       ]
+      },
+      "kinds": [
+       {
+        "kind": "node_modules",
+        "bytes": 22000000000.0,
+        "count": 19
+       },
+       {
+        "kind": "target",
+        "bytes": 6100000000.0,
+        "count": 4
+       },
+       {
+        "kind": ".next",
+        "bytes": 2400000000.0,
+        "count": 6
+       },
+       {
+        "kind": "dist",
+        "bytes": 900000000.0,
+        "count": 11
+       },
+       {
+        "kind": ".venv",
+        "bytes": 400000000.0,
+        "count": 2
+       }
+      ],
+      "projects": [
+       {
+        "name": "old-shop",
+        "path": "/home/ada/Projects/old-shop",
+        "bytes": 9400000000.0,
+        "idleDays": 212
+       },
+       {
+        "name": "sweep-ui",
+        "path": "/home/ada/Projects/kuwai/.worktrees/sweep-ui",
+        "bytes": 6300000000.0,
+        "idleDays": 44
+       },
+       {
+        "name": "rust-raytracer",
+        "path": "/home/ada/Projects/rust-raytracer",
+        "bytes": 6100000000.0,
+        "idleDays": 130
+       },
+       {
+        "name": "hackathon-2025",
+        "path": "/home/ada/Projects/hackathon-2025",
+        "bytes": 3800000000.0,
+        "idleDays": 340
+       },
+       {
+        "name": "blog",
+        "path": "/home/ada/Projects/blog",
+        "bytes": 1200000000.0,
+        "idleDays": 61
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "sweep/receipt-trash",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-2700s",
+      "stale": false,
+      "root": "/home/ada/Projects",
+      "reclaimable": 36000000000.0,
+      "safe": 29000000000.0,
+      "caution": 7000000000.0,
+      "protected": 12,
+      "idle": {
+       "days": 30,
+       "projects": 5,
+       "bytes": 31800000000.0,
+       "kinds": [
+        {
+         "kind": "node_modules",
+         "bytes": 22000000000.0,
+         "count": 19
+        },
+        {
+         "kind": "target",
+         "bytes": 6100000000.0,
+         "count": 4
+        },
+        {
+         "kind": ".next",
+         "bytes": 2400000000.0,
+         "count": 6
+        },
+        {
+         "kind": "dist",
+         "bytes": 900000000.0,
+         "count": 11
+        },
+        {
+         "kind": ".venv",
+         "bytes": 400000000.0,
+         "count": 2
+        }
+       ]
+      },
+      "kinds": [
+       {
+        "kind": "node_modules",
+        "bytes": 22000000000.0,
+        "count": 19
+       },
+       {
+        "kind": "target",
+        "bytes": 6100000000.0,
+        "count": 4
+       },
+       {
+        "kind": ".next",
+        "bytes": 2400000000.0,
+        "count": 6
+       },
+       {
+        "kind": "dist",
+        "bytes": 900000000.0,
+        "count": 11
+       },
+       {
+        "kind": ".venv",
+        "bytes": 400000000.0,
+        "count": 2
+       }
+      ],
+      "projects": [
+       {
+        "name": "old-shop",
+        "path": "/home/ada/Projects/old-shop",
+        "bytes": 9400000000.0,
+        "idleDays": 212
+       },
+       {
+        "name": "sweep-ui",
+        "path": "/home/ada/Projects/kuwai/.worktrees/sweep-ui",
+        "bytes": 6300000000.0,
+        "idleDays": 44
+       },
+       {
+        "name": "rust-raytracer",
+        "path": "/home/ada/Projects/rust-raytracer",
+        "bytes": 6100000000.0,
+        "idleDays": 130
+       },
+       {
+        "name": "hackathon-2025",
+        "path": "/home/ada/Projects/hackathon-2025",
+        "bytes": 3800000000.0,
+        "idleDays": 340
+       },
+       {
+        "name": "blog",
+        "path": "/home/ada/Projects/blog",
+        "bytes": 1200000000.0,
+        "idleDays": 61
+       }
+      ]
+     }
+    ],
+    [
+     "Sweep",
+     "receiptRaw",
+     {
+      "receiptVersion": 1,
+      "id": "rehearsal-trash",
+      "completedAt": "@now-120iso",
+      "targetDir": "/home/ada/Projects",
+      "mode": "trash",
+      "deletedCount": 5,
+      "failedCount": 0,
+      "unattemptedCount": 0,
+      "stopped": false,
+      "totalBytesFreed": 0,
+      "totalBytesMoved": 3758096384
+     }
+    ]
+   ]
+  },
+  {
+   "id": "sweep/empty",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-600s",
+      "root": "/home/ada/Projects",
+      "reclaimable": 0,
+      "safe": 0,
+      "caution": 0,
+      "protected": 0,
+      "idle": {
+       "days": 30,
+       "projects": 0,
+       "bytes": 0,
+       "kinds": []
+      },
+      "kinds": [],
+      "projects": []
+     }
+    ]
+   ]
+  },
+  {
+   "id": "settings/appearance",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "appearance"
+   }
+  },
+  {
+   "id": "launcher/kill-port",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "! :"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       },
+       {
+        "port": 5432,
+        "host": "192.168.1.20",
+        "proc": "postgres",
+        "what": "postgres",
+        "project": "household",
+        "pid": 4303,
+        "start": 1003,
+        "age": 172800,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 92600000,
+        "cpu": 0.4,
+        "local": false
+       },
+       {
+        "port": 4321,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "astro dev",
+        "project": "docs-site",
+        "pid": 4304,
+        "start": 1004,
+        "age": 1440,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 164000000,
+        "cpu": 1.6,
+        "local": true
+       },
+       {
+        "port": 6379,
+        "host": "127.0.0.1",
+        "proc": "redis-server",
+        "what": "redis-server",
+        "project": "cache",
+        "pid": 4305,
+        "start": 1005,
+        "age": 43200,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 28400000,
+        "cpu": 0.2,
+        "local": true
+       },
+       {
+        "port": 8080,
+        "host": "127.0.0.1",
+        "proc": "python",
+        "what": "uvicorn app:app",
+        "project": "api",
+        "pid": 4306,
+        "start": 1006,
+        "age": 3600,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 118000000,
+        "cpu": 3.2,
+        "local": true
+       },
+       {
+        "port": 11434,
+        "host": "127.0.0.1",
+        "proc": "ollama",
+        "what": "ollama serve",
+        "project": "local-ai",
+        "pid": 4307,
+        "start": 1007,
+        "age": 86400,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 620000000,
+        "cpu": 0.8,
+        "local": true
+       }
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "updates/packages-loading",
+   "name": "updates",
+   "panel": "PackagesView",
+   "kind": "typical"
+  },
+  {
+   "id": "updates/packages-empty",
+   "name": "updates",
+   "panel": "PackagesView",
+   "kind": "typical",
+   "props": {
+    "list": []
+   }
+  },
+  {
+   "id": "updates/packages-error",
+   "name": "updates",
+   "panel": "PackagesView",
+   "kind": "typical",
+   "props": {
+    "failed": true
+   }
+  },
+  {
+   "id": "system/ports",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       },
+       {
+        "port": 5432,
+        "host": "192.168.1.20",
+        "proc": "postgres",
+        "what": "postgres",
+        "project": "household",
+        "pid": 4303,
+        "start": 1003,
+        "age": 172800,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 92600000,
+        "cpu": 0.4,
+        "local": false
+       },
+       {
+        "port": 8080,
+        "host": "0.0.0.0",
+        "proc": "python",
+        "what": "uvicorn api",
+        "project": "shopfront",
+        "pid": 4304,
+        "start": 1004,
+        "age": 540,
+        "agent": "agy",
+        "parentApp": "Kitty",
+        "memBytes": 145000000,
+        "cpu": 5.7,
+        "local": false
+       }
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-armed",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       },
+       {
+        "port": 5432,
+        "host": "192.168.1.20",
+        "proc": "postgres",
+        "what": "postgres",
+        "project": "household",
+        "pid": 4303,
+        "start": 1003,
+        "age": 172800,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 92600000,
+        "cpu": 0.4,
+        "local": false
+       },
+       {
+        "port": 8080,
+        "host": "0.0.0.0",
+        "proc": "python",
+        "what": "uvicorn api",
+        "project": "shopfront",
+        "pid": 4304,
+        "start": 1004,
+        "age": 540,
+        "agent": "agy",
+        "parentApp": "Kitty",
+        "memBytes": 145000000,
+        "cpu": 5.7,
+        "local": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Ports",
+     "call",
+     "press",
+     [
+      "4301:1001",
+      "stop",
+      "marketplace"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-worst",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "worst",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev --turbo --experimental-https",
+        "project": "marketplace-with-an-extraordinarily-long-project-name",
+        "pid": 4301,
+        "start": 1001,
+        "age": 604800,
+        "agent": "claude-opus",
+        "parentApp": "Kitty",
+        "memBytes": 2412000000,
+        "cpu": 98.4,
+        "local": true
+       },
+       {
+        "port": 65535,
+        "host": "192.168.1.20",
+        "proc": "postgres",
+        "what": "postgres",
+        "project": "household",
+        "pid": 4303,
+        "start": 1003,
+        "age": 172800,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 92600000,
+        "cpu": 0.4,
+        "local": false
+       }
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-empty",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-error",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "failed",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "clipboard/failed",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "scales": [
+    1,
+    1.2
+   ],
+   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet",
+   "set": [
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "loadFailed",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      []
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
     ]
    ]
   }

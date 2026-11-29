@@ -20,7 +20,7 @@ export function notesFor(text, version, max = 8) {
 
 export function iconForGroup(group) {
   const g = String(group || "").toLowerCase();
-  if (/notch|island/.test(g)) return "notches";
+  if (/notch|island/.test(g)) return "app-window";
   if (/motion|animat/.test(g)) return "sparkle";
   if (/secur|privac|auth/.test(g)) return "shield-check";
   if (/install|update|software|package/.test(g)) return "package";

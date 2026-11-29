@@ -62,7 +62,7 @@ bounce 0.12 (large surfaces, morphs). Exits are tweens one tier quicker.
 
 **Curves** (`Theme.easeOut` 0.23,1,0.32,1 · `easeInOut` 0.77,0,0.175,1 ·
 `easeDrawer` 0.32,0.72,0,1). Never ease-in on UI. UI stays under 300ms:
-press 140, enter 200, exit 150, glide 150, reflow 200, HUD 180/150.
+press 140, enter 200, exit 140, glide 150, reflow 200, HUD 180/150.
 
 **The centre is an island panel** (the phone's model): Notifications is
 pulled down from the island, Controls and Sound from its right side. With the
@@ -90,9 +90,9 @@ as the keyboard ring.
 animations are off. Fades and colour stay; travel, scale, glides and the
 morph go.
 
-**Performance**: transform/opacity where possible; the glass rim (a CPU
-Canvas) shows a plain edge while its size is moving and repaints once at
-rest; surfaces exist only while visible (nothing invisible sits over the screen).
+**Performance**: transform/opacity where possible; `GlassCard` draws the tint, sheen,
+and specular rim in one GPU SDF `ShaderEffect` pass (`shaders/glasscard.frag`) with no
+CPU canvas repaints; surfaces exist only while visible (nothing invisible sits over the screen).
 
 Rules kept from before:
 - Animate from the current value, so a retrigger mid-exit turns around instead of restarting.

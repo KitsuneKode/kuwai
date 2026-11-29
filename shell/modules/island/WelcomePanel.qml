@@ -13,9 +13,9 @@ FocusScope {
 
     property string shownMode: ""
     property string activeGroup: ""
-    property bool entered: Theme.reduceMotion
-    property real swapOpacity: 1
-    property real swapOffset: 0
+    property bool firstEntryDone: Theme.reduceMotion
+    readonly property real swapOpacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, swapSpring.value))
+    readonly property real swapOffset: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, swapSpring.value))) * Theme.s2
     readonly property bool first: shownMode === "first"
     readonly property var grouped: W.groupNotes(Welcome.notes)
     readonly property var visibleGroups: activeGroup === "" ? grouped : grouped.filter(g => g.group === activeGroup)
@@ -31,41 +31,43 @@ FocusScope {
 
     function pickGroup(name) {
         if (activeGroup === name) return;
+        firstEntryDone = true;
         activeGroup = name;
         flick.contentY = 0;
-        if (Theme.reduceMotion) {
-            swapOpacity = 1;
-            swapOffset = 0;
-            return;
-        }
-        swapAnim.stop();
-        swapOpacity = 0;
-        swapOffset = Theme.s2;
-        swapAnim.start();
+        if (Theme.reduceMotion) return;
+        swapSpring.snap(0.18);
+        swapSpring.target = 1;
     }
 
     Component.onCompleted: {
         shownMode = Welcome.mode || "new";
+        swapSpring.settle();
         if (!Theme.reduceMotion) {
-            entered = false;
             enterAnim.start();
+            entryDoneTimer.start();
         }
     }
     Component.onDestruction: Welcome.markSeen()
     Keys.onEscapePressed: Island.close()
 
-    ParallelAnimation {
-        id: enterAnim
-        onStarted: wp.entered = true
-        NumberAnimation { target: heroWrap; property: "opacity"; from: 0; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-        NumberAnimation { target: heroShift; property: "y"; from: Theme.s2; to: 0; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-        NumberAnimation { target: markBadge; property: "scale"; from: 0.9; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    Spring {
+        id: swapSpring
+        tier: Theme.springModerate
+        target: 1
+        epsilon: 0.005
+    }
+
+    Timer {
+        id: entryDoneTimer
+        interval: Theme.enterMs + Theme.handoffMs * 4
+        onTriggered: wp.firstEntryDone = true
     }
 
     ParallelAnimation {
-        id: swapAnim
-        NumberAnimation { target: wp; property: "swapOpacity"; from: 0; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-        NumberAnimation { target: wp; property: "swapOffset"; from: Theme.s2; to: 0; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        id: enterAnim
+        NumberAnimation { target: heroWrap; property: "opacity"; from: 0; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        NumberAnimation { target: heroShift; property: "y"; from: Theme.s2; to: 0; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        NumberAnimation { target: markBadge; property: "scale"; from: 0.95; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     }
 
     readonly property var chords: [
@@ -108,7 +110,7 @@ FocusScope {
                     Image {
                         anchors.centerIn: parent
                         width: Theme.sp(26); height: width
-                        source: "file://" + Paths.root + "/docs/brandkit/kuwai-mark-on-dark.svg"
+                        source: Qt.resolvedUrl("../../assets/brands/kuwai-mark-on-dark.svg")
                         sourceSize: Qt.size(Theme.sp(52), Theme.sp(52))
                         fillMode: Image.PreserveAspectFit
                         smooth: true; mipmap: true
@@ -233,7 +235,7 @@ FocusScope {
             Flow {
                 visible: !wp.first && wp.grouped.length > 1
                 width: parent.width
-                spacing: Theme.s1 + 2
+                spacing: Theme.s2
 
                 Repeater {
                     model: [{ group: "", label: "All", icon: "sparkle" }].concat(wp.grouped.map(g => ({ group: g.group, label: g.group, icon: g.icon })))
@@ -293,7 +295,7 @@ FocusScope {
             Column {
                 visible: !wp.first
                 width: parent.width
-                spacing: Theme.s2 + 2
+                spacing: Theme.s3
                 opacity: wp.swapOpacity
                 transform: Translate { y: wp.swapOffset }
 
@@ -307,11 +309,11 @@ FocusScope {
                         width: parent.width
                         implicitHeight: groupCard.implicitHeight
                         height: implicitHeight
-                        opacity: Theme.reduceMotion || wp.activeGroup !== "" ? 1 : 0
-                        transform: Translate { id: cardShift; y: Theme.reduceMotion || wp.activeGroup !== "" ? 0 : Theme.s2 }
+                        opacity: Theme.reduceMotion || wp.firstEntryDone ? 1 : 0
+                        transform: Translate { id: cardShift; y: Theme.reduceMotion || wp.firstEntryDone ? 0 : Theme.s2 }
 
                         Component.onCompleted: {
-                            if (!Theme.reduceMotion && wp.activeGroup === "") cardIn.start();
+                            if (!Theme.reduceMotion && !wp.firstEntryDone) cardIn.start();
                         }
                         SequentialAnimation {
                             id: cardIn
@@ -430,7 +432,7 @@ FocusScope {
                     width: parent.width
                     icon: "list-bullets"
                     title: "No notes for this version"
-                    detail: "Open the full changelog to read every release."
+                    body: "Open the full changelog to read every release."
                 }
             }
         }

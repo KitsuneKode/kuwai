@@ -25,18 +25,10 @@ Item {
     property real k: active ? 1 : 0
     Behavior on k { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
-    component Glyph: Text {
-        textFormat: Text.PlainText
-        renderType: Text.NativeRendering
-        anchors.centerIn: parent
-        font.hintingPreference: Font.PreferNoHinting
-        Accessible.ignored: true
-    }
-
     Loader {
         active: icon.duo
         anchors.fill: parent
-        sourceComponent: Glyph {
+        sourceComponent: IconGlyph {
             text: Icons.glyph(icon.name, "db")
             font.family: "Phosphor-Duotone"; font.pixelSize: icon.size
             color: icon.color
@@ -46,7 +38,7 @@ Item {
     Loader {
         active: icon.duo
         anchors.fill: parent
-        sourceComponent: Glyph {
+        sourceComponent: IconGlyph {
             text: Icons.glyph(icon.name, "df")
             font.family: "Phosphor-Duotone"; font.pixelSize: icon.size
             color: icon.color
@@ -56,7 +48,7 @@ Item {
     Loader {
         active: !icon.duo
         anchors.fill: parent
-        sourceComponent: Glyph {
+        sourceComponent: IconGlyph {
             text: Icons.glyph(icon.name, "r")
             font.family: icon.family; font.pixelSize: icon.size
             color: icon.color
@@ -66,7 +58,7 @@ Item {
     Loader {
         active: !icon.duo && icon.effectiveStyle !== "fill" && (icon.active || icon.k > 0.001)
         anchors.fill: parent
-        sourceComponent: Glyph {
+        sourceComponent: IconGlyph {
             text: Icons.glyph(icon.name, "r")
             font.family: "Phosphor-Fill"; font.pixelSize: icon.size
             color: icon.color

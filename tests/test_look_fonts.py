@@ -348,3 +348,114 @@ def test_sync_desktop_fonts_backwards_compat_and_kuwai_look_cli(tmp_path):
     )
     assert cli.returncode == 0, cli.stderr
     assert json.loads(cli.stdout)["ok"] is True
+
+
+def test_restore_keeps_receipt_when_no_apply_or_gsettings_fails(tmp_path):
+    fake_bin = tmp_path / "fakebin"
+    fake_bin.mkdir()
+    store = tmp_path / "gsettings.json"
+    log = tmp_path / "gsettings.log"
+    store.write_text(json.dumps({
+        "font-name": "Cantarell 11",
+        "document-font-name": "Cantarell 10",
+        "monospace-font-name": "Monospace 10",
+    }))
+    _make_fake_gsettings(fake_bin, store, log)
+    env = _base_env(tmp_path, fake_bin=fake_bin)
+    env["KUWAI_FAKE_GSETTINGS"] = "1"
+    cfg = Path(env["XDG_CONFIG_HOME"])
+    state = Path(env["XDG_STATE_HOME"])
+    (cfg / "kuwai").mkdir(parents=True)
+    (cfg / "kuwai" / "settings.json").write_text(json.dumps({"fontProfile": "inter", "appsUseKuwaiFonts": True}))
+
+    applied = apply_app_fonts(cfg, state, apply_live=True, installed={"Inter", "JetBrains Mono"}, env=env)
+    assert applied["ok"] is True
+    assert applied["liveComplete"] is True
+
+    no_live = restore_app_fonts(cfg, state, apply_live=False, env=env)
+    assert no_live["receiptKept"] is True
+    assert (state / "kuwai" / "look" / "fonts-receipt.json").is_file()
+
+    env_no_bus = dict(env)
+    env_no_bus.pop("KUWAI_FAKE_GSETTINGS", None)
+    failed = restore_app_fonts(cfg, state, apply_live=True, env=env_no_bus)
+    assert failed["receiptKept"] is True
+    assert failed["ok"] is False
+    assert (state / "kuwai" / "look" / "fonts-receipt.json").is_file()
+
+    done = restore_app_fonts(cfg, state, apply_live=True, env=env)
+    assert done["ok"] is True
+    assert done["receiptKept"] is False
+    assert not (state / "kuwai" / "look" / "fonts-receipt.json").exists()
+
+
+def test_failed_live_apply_does_not_mark_unchanged_and_hyde_restores_existing(tmp_path):
+    fake_bin = tmp_path / "fakebin"
+    fake_bin.mkdir()
+    store = tmp_path / "gsettings.json"
+    log = tmp_path / "gsettings.log"
+    store.write_text(json.dumps({"font-name": "Cantarell 11"}))
+    _make_fake_gsettings(fake_bin, store, log)
+
+    env_no_bus = _base_env(tmp_path, fake_bin=fake_bin)
+    cfg = Path(env_no_bus["XDG_CONFIG_HOME"])
+    state = Path(env_no_bus["XDG_STATE_HOME"])
+    home = Path(env_no_bus["HOME"])
+    (cfg / "kuwai").mkdir(parents=True)
+    (cfg / "kuwai" / "settings.json").write_text(json.dumps({"fontProfile": "inter", "appsUseKuwaiFonts": True}))
+
+    first = apply_app_fonts(cfg, state, home=home, apply_live=True, installed={"Inter", "JetBrains Mono"}, env=env_no_bus)
+    assert first["liveComplete"] is False
+
+    env_with_bus = dict(env_no_bus)
+    env_with_bus["KUWAI_FAKE_GSETTINGS"] = "1"
+    retry = apply_app_fonts(
+        cfg, state, home=home, apply_live=True, if_changed=True, installed={"Inter", "JetBrains Mono"}, env=env_with_bus
+    )
+    assert retry.get("skipped") != "unchanged"
+    assert retry["liveComplete"] is True
+    assert json.loads(store.read_text())["font-name"] == "Inter 12"
+
+    env_hyde = dict(env_with_bus)
+    env_hyde["KUWAI_HYDE"] = "1"
+    hyde_res = apply_app_fonts(cfg, state, home=home, apply_live=True, installed={"Inter", "JetBrains Mono"}, env=env_hyde)
+    assert hyde_res["skipped"] == "hyde"
+    assert hyde_res["restored"] is True
+    assert not (cfg / "fontconfig" / "conf.d" / FONTCONFIG_FILENAME).exists()
+    assert json.loads(store.read_text())["font-name"] == "Cantarell 11"
+
+
+def test_malformed_ini_path_escape_sanitization_and_system_clears_qt(tmp_path):
+    cfg = tmp_path / "config"
+    state = tmp_path / "state"
+    (cfg / "gtk-3.0").mkdir(parents=True)
+    bad_ini = cfg / "gtk-3.0" / "settings.ini"
+    bad_ini.write_text("not-a-section-key=1\n", encoding="utf-8")
+    assert upsert_gtk_ini(bad_ini, "Inter 12") is False
+    assert bad_ini.read_text(encoding="utf-8") == "not-a-section-key=1\n"
+
+    bad_rec_dir = state / "kuwai" / "look"
+    bad_rec_dir.mkdir(parents=True)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("keep")
+    (bad_rec_dir / "fonts-receipt.json").write_text(json.dumps({
+        "version": 1,
+        "files": {"escape": {"path": str(outside), "exists": True, "content": "pwned"}},
+        "gsettings": {},
+    }))
+    res = restore_app_fonts(cfg, state, apply_live=False)
+    assert res["ok"] is False
+    assert outside.read_text() == "keep"
+
+    assert qt_font_string("Bad,Font\r\n", 12) == ""
+    assert resolve_desktop_fonts({"fontProfile": "auto", "textScale": "not-a-number", "appsScaleFonts": True}, {"Inter"})["pt"] == 12
+
+    qt6 = cfg / "qt6ct" / "qt6ct.conf"
+    qt6.parent.mkdir(parents=True)
+    qt6.write_text('[Fonts]\ngeneral="Inter,12,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"\nfixed="JetBrains Mono,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"\n')
+    (cfg / "kuwai").mkdir(parents=True)
+    (cfg / "kuwai" / "settings.json").write_text(json.dumps({"fontProfile": "system", "monoFont": "jetbrains", "appsUseKuwaiFonts": True}))
+    (bad_rec_dir / "fonts-receipt.json").unlink(missing_ok=True)
+    apply_app_fonts(cfg, state, apply_live=False, installed={"Inter", "JetBrains Mono"}, env={"KUWAI_HYDE": "0", "QT_QPA_PLATFORMTHEME": "qt6ct"})
+    assert "general=" not in qt6.read_text()
+    assert "JetBrains Mono" in qt6.read_text()

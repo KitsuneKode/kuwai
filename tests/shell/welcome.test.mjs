@@ -51,7 +51,7 @@ test('groupNotes groups items in order with contextual icons and tones', () => {
     { group: '', text: 'Ungrouped item.' },
   ]);
   expect(grouped.map(g => [g.group, g.icon, g.tone, g.items.length])).toEqual([
-    ['The notch', 'notches', 'accent', 2],
+    ['The notch', 'app-window', 'accent', 2],
     ['Security', 'shield-check', 'green', 1],
     ['Highlights', 'list-bullets', 'muted', 1],
   ]);

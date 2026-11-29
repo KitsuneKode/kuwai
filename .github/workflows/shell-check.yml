@@ -20,7 +20,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed python diffutils ripgrep lua qt6-declarative bash git
+        run: pacman -Syu --noconfirm --needed python python-fonttools diffutils ripgrep lua qt6-declarative bash git
       - uses: actions/checkout@v4
       - name: QML syntax (every file)
         run: |

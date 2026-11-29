@@ -2,6 +2,7 @@ import configparser
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -38,6 +39,29 @@ GSETTINGS_KEYS = ("font-name", "document-font-name", "monospace-font-name")
 SANS_FALLBACKS = ("Noto Sans", "Noto Sans CJK SC", "Noto Color Emoji")
 MONO_FALLBACKS = ("Noto Sans Mono", "Noto Sans Mono CJK SC", "Noto Color Emoji")
 
+_UNSAFE_FAMILY_RE = re.compile(r"[\x00-\x1f\x7f,]")
+
+
+def _clean_family(name):
+    text = str(name or "").strip()
+    if not text or _UNSAFE_FAMILY_RE.search(text):
+        return ""
+    return text
+
+
+def _safe_run(cmd, timeout=10, env=None):
+    try:
+        return subprocess.run(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=env,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+
 
 def is_hyde_managed(home=None, env=None):
     env_map = os.environ if env is None else env
@@ -49,22 +73,16 @@ def is_hyde_managed(home=None, env=None):
 
 
 def installed_font_families(env=None):
-    if not shutil.which("fc-list"):
+    env_map = os.environ if env is None else env
+    if not shutil.which("fc-list", path=env_map.get("PATH")):
         return set()
-    res = subprocess.run(
-        ["fc-list", ":", "family"],
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        timeout=10,
-        env=env,
-    )
-    if res.returncode != 0:
+    res = _safe_run(["fc-list", ":", "family"], timeout=10, env=env_map)
+    if res is None or res.returncode != 0:
         return set()
     out = set()
     for line in res.stdout.splitlines():
         for part in line.split(","):
-            name = part.strip()
+            name = _clean_family(part)
             if name:
                 out.add(name)
     return out
@@ -72,33 +90,36 @@ def installed_font_families(env=None):
 
 def first_installed(names, installed):
     for name in names:
-        if name in installed:
-            return name
+        clean = _clean_family(name)
+        if clean and clean in installed:
+            return clean
     return ""
 
 
 def ensure_geist_user_fonts(data_home, bundled_dir=None, run_fc_cache=True, env=None):
+    env_map = os.environ if env is None else env
     src_dir = Path(bundled_dir) if bundled_dir is not None else BUNDLED_FONTS_DIR
     if not src_dir.is_dir():
         return []
     dst_dir = Path(data_home) / "fonts" / "kuwai"
-    dst_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        dst_dir.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return []
     copied = []
     for ttf in sorted(src_dir.glob("*.ttf")):
         dst = dst_dir / ttf.name
-        if not dst.is_file() or dst.read_bytes() != ttf.read_bytes():
-            tmp = dst.with_name(f".{dst.name}.{os.getpid()}.tmp")
-            tmp.write_bytes(ttf.read_bytes())
-            os.replace(tmp, dst)
-            copied.append(str(dst))
-    if copied and run_fc_cache and shutil.which("fc-cache"):
-        subprocess.run(
-            ["fc-cache", "-f", str(dst_dir)],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            timeout=20,
-            env=env,
-        )
+        try:
+            raw = ttf.read_bytes()
+            if not dst.is_file() or dst.read_bytes() != raw:
+                tmp = dst.with_name(f".{dst.name}.{os.getpid()}.tmp")
+                tmp.write_bytes(raw)
+                os.replace(tmp, dst)
+                copied.append(str(dst))
+        except OSError:
+            return copied
+    if copied and run_fc_cache and shutil.which("fc-cache", path=env_map.get("PATH")):
+        _safe_run(["fc-cache", "-f", str(dst_dir)], timeout=20, env=env_map)
     return copied
 
 
@@ -107,21 +128,27 @@ def resolve_desktop_fonts(settings, installed):
     profile = str(cfg.get("fontProfile") or "auto").lower()
     mono_pref = str(cfg.get("monoFont") or "auto").lower()
     scale_apps = bool(cfg.get("appsScaleFonts", False))
-    scale = float(cfg.get("textScale") or 1.0) if scale_apps else 1.0
+    try:
+        scale = float(cfg.get("textScale") or 1.0) if scale_apps else 1.0
+    except (ValueError, TypeError):
+        scale = 1.0
+    if not (scale == scale):
+        scale = 1.0
     scale = max(1.0, min(2.0, scale))
 
+    clean_installed = {n for n in (_clean_family(f) for f in (installed or ())) if n}
     if profile == "system":
         ui = ""
     else:
-        ui = first_installed(UI_CANDIDATES.get(profile, UI_CANDIDATES["auto"]), installed)
+        ui = first_installed(UI_CANDIDATES.get(profile, UI_CANDIDATES["auto"]), clean_installed)
 
-    sf_profile = profile in ("auto", "sf", "sf-rounded") and "SF Pro Text" in installed
+    sf_profile = profile in ("auto", "sf", "sf-rounded") and "SF Pro Text" in clean_installed
     if mono_pref in MONO_CANDIDATES:
-        mono = first_installed(MONO_CANDIDATES[mono_pref], installed)
+        mono = first_installed(MONO_CANDIDATES[mono_pref], clean_installed)
         if not mono:
-            mono = first_installed(AUTO_MONO_SF if sf_profile else AUTO_MONO_DEFAULT, installed)
+            mono = first_installed(AUTO_MONO_SF if sf_profile else AUTO_MONO_DEFAULT, clean_installed)
     else:
-        mono = first_installed(AUTO_MONO_SF if sf_profile else AUTO_MONO_DEFAULT, installed)
+        mono = first_installed(AUTO_MONO_SF if sf_profile else AUTO_MONO_DEFAULT, clean_installed)
 
     pt = max(10, min(22, int(round(12 * scale))))
     mono_pt = max(9, min(20, int(round(11 * scale))))
@@ -138,15 +165,33 @@ def resolve_desktop_fonts(settings, installed):
     }
 
 
-def _atomic_write_if_changed(path, content):
+def _within_roots(path, roots):
+    try:
+        resolved = Path(path).resolve(strict=False)
+    except OSError:
+        return False
+    for root in roots:
+        try:
+            resolved.relative_to(Path(root).resolve(strict=False))
+            return True
+        except ValueError:
+            continue
+    return False
+
+
+def _atomic_write_if_changed(path, content, follow_symlinks=True, allowed_roots=None):
     target = Path(path)
-    if target.is_symlink():
-        target = target.resolve()
-    if target.is_file():
+    if follow_symlinks and target.is_symlink():
+        resolved = target.resolve(strict=False)
+        if allowed_roots is None or _within_roots(resolved, allowed_roots):
+            target = resolved
+    if allowed_roots is not None and not _within_roots(target, allowed_roots):
+        return False
+    if target.is_file() and not target.is_symlink():
         try:
             if target.read_text(encoding="utf-8") == content:
                 return False
-        except OSError:
+        except (OSError, UnicodeDecodeError):
             pass
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
@@ -169,12 +214,26 @@ def _dump_ini(parser):
     return buf.getvalue().rstrip("\n") + "\n"
 
 
+def _read_text_safe(path):
+    try:
+        return Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 def upsert_gtk_ini(path, font_spec):
     target = Path(path)
     if target.is_symlink():
         target = target.resolve()
-    orig = target.read_text(encoding="utf-8") if target.is_file() else ""
-    parser = _parse_ini(orig)
+    orig = ""
+    if target.is_file():
+        orig = _read_text_safe(target)
+        if orig is None:
+            return False
+    try:
+        parser = _parse_ini(orig)
+    except configparser.Error:
+        return False
     if font_spec:
         if not parser.has_section("Settings"):
             parser.add_section("Settings")
@@ -189,29 +248,46 @@ def upsert_gtk_ini(path, font_spec):
 
 
 def qt_font_string(family, pt):
-    return f"{family},{pt},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+    clean = _clean_family(family)
+    if not clean:
+        return ""
+    return f"{clean},{pt},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
 
 
-def upsert_qtct_conf(path, ui_family, ui_pt, mono_family, mono_pt):
+def upsert_qtct_conf(path, ui_family, ui_pt, mono_family, mono_pt, clear_general=False):
     target = Path(path)
     if target.is_symlink():
         target = target.resolve()
-    orig = target.read_text(encoding="utf-8") if target.is_file() else ""
-    parser = _parse_ini(orig)
+    orig = ""
+    if target.is_file():
+        orig = _read_text_safe(target)
+        if orig is None:
+            return False
+    try:
+        parser = _parse_ini(orig)
+    except configparser.Error:
+        return False
     changed = False
+    if clear_general and parser.has_section("Fonts") and parser.has_option("Fonts", "general"):
+        parser.remove_option("Fonts", "general")
+        changed = True
     if ui_family or mono_family:
         if not parser.has_section("Fonts"):
             parser.add_section("Fonts")
         if ui_family:
-            want_general = f'"{qt_font_string(ui_family, ui_pt)}"'
-            if parser.get("Fonts", "general", fallback=None) != want_general:
-                parser.set("Fonts", "general", want_general)
-                changed = True
+            qstr = qt_font_string(ui_family, ui_pt)
+            if qstr:
+                want_general = f'"{qstr}"'
+                if parser.get("Fonts", "general", fallback=None) != want_general:
+                    parser.set("Fonts", "general", want_general)
+                    changed = True
         if mono_family:
-            want_fixed = f'"{qt_font_string(mono_family, mono_pt)}"'
-            if parser.get("Fonts", "fixed", fallback=None) != want_fixed:
-                parser.set("Fonts", "fixed", want_fixed)
-                changed = True
+            qstr = qt_font_string(mono_family, mono_pt)
+            if qstr:
+                want_fixed = f'"{qstr}"'
+                if parser.get("Fonts", "fixed", fallback=None) != want_fixed:
+                    parser.set("Fonts", "fixed", want_fixed)
+                    changed = True
     if not changed:
         return False
     return _atomic_write_if_changed(target, _dump_ini(parser))
@@ -223,8 +299,13 @@ def upsert_kdeglobals(path, ui_family, ui_pt, mono_family, mono_pt):
         target = target.resolve()
     if not target.is_file():
         return False
-    orig = target.read_text(encoding="utf-8")
-    parser = _parse_ini(orig)
+    orig = _read_text_safe(target)
+    if orig is None:
+        return False
+    try:
+        parser = _parse_ini(orig)
+    except configparser.Error:
+        return False
     if not parser.has_section("General"):
         return False
     if not (parser.has_option("General", "font") or parser.has_option("General", "fixed")):
@@ -232,12 +313,12 @@ def upsert_kdeglobals(path, ui_family, ui_pt, mono_family, mono_pt):
     changed = False
     if ui_family and parser.has_option("General", "font"):
         want = qt_font_string(ui_family, ui_pt)
-        if parser.get("General", "font", fallback=None) != want:
+        if want and parser.get("General", "font", fallback=None) != want:
             parser.set("General", "font", want)
             changed = True
     if mono_family and parser.has_option("General", "fixed"):
         want = qt_font_string(mono_family, mono_pt)
-        if parser.get("General", "fixed", fallback=None) != want:
+        if want and parser.get("General", "fixed", fallback=None) != want:
             parser.set("General", "fixed", want)
             changed = True
     if not changed:
@@ -246,13 +327,15 @@ def upsert_kdeglobals(path, ui_family, ui_pt, mono_family, mono_pt):
 
 
 def render_fontconfig_xml(ui_family, mono_family):
+    ui = _clean_family(ui_family)
+    mono = _clean_family(mono_family)
     lines = [
         '<?xml version="1.0"?>',
         '<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">',
         "<fontconfig>",
     ]
-    if ui_family:
-        sans_list = [ui_family] + [f for f in SANS_FALLBACKS if f != ui_family]
+    if ui:
+        sans_list = [ui] + [f for f in SANS_FALLBACKS if f != ui]
         for alias in ("sans-serif", "system-ui"):
             lines.append("  <alias>")
             lines.append(f"    <family>{escape(alias)}</family>")
@@ -261,8 +344,8 @@ def render_fontconfig_xml(ui_family, mono_family):
                 lines.append(f"      <family>{escape(fam)}</family>")
             lines.append("    </prefer>")
             lines.append("  </alias>")
-    if mono_family:
-        mono_list = [mono_family] + [f for f in MONO_FALLBACKS if f != mono_family]
+    if mono:
+        mono_list = [mono] + [f for f in MONO_FALLBACKS if f != mono]
         lines.append("  <alias>")
         lines.append("    <family>monospace</family>")
         lines.append("    <prefer>")
@@ -275,7 +358,7 @@ def render_fontconfig_xml(ui_family, mono_family):
 
 
 def render_kitty_fonts(mono_family):
-    safe = str(mono_family).replace("\n", " ").strip()
+    safe = _clean_family(mono_family) or "monospace"
     return "\n".join([
         f"font_family {safe}",
         "bold_font auto",
@@ -292,7 +375,7 @@ def read_kuwai_settings(config_home):
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
+    except (OSError, UnicodeDecodeError, ValueError):
         return {}
 
 
@@ -307,7 +390,7 @@ def _read_receipt(state_home):
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else None
-    except (OSError, ValueError):
+    except (OSError, UnicodeDecodeError, ValueError):
         return None
 
 
@@ -316,10 +399,14 @@ def _write_receipt(state_home, receipt):
     return _atomic_write_if_changed(path, json.dumps(receipt, indent=2, sort_keys=True) + "\n")
 
 
+def _has_gsettings_binary(env):
+    env_map = os.environ if env is None else env
+    return bool(shutil.which("gsettings", path=env_map.get("PATH")))
+
+
 def _can_gsettings(env):
     env_map = os.environ if env is None else env
-    path_val = env_map.get("PATH")
-    if not shutil.which("gsettings", path=path_val):
+    if not _has_gsettings_binary(env_map):
         return False
     return bool(env_map.get("DBUS_SESSION_BUS_ADDRESS") or env_map.get("KUWAI_FAKE_GSETTINGS"))
 
@@ -327,15 +414,8 @@ def _can_gsettings(env):
 def _gsettings_get(key, env=None):
     if not _can_gsettings(env):
         return None
-    res = subprocess.run(
-        ["gsettings", "get", GSETTINGS_SCHEMA, key],
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        timeout=5,
-        env=env,
-    )
-    if res.returncode != 0:
+    res = _safe_run(["gsettings", "get", GSETTINGS_SCHEMA, key], timeout=5, env=env)
+    if res is None or res.returncode != 0:
         return None
     val = res.stdout.strip()
     if len(val) >= 2 and val[0] == "'" and val[-1] == "'":
@@ -345,16 +425,19 @@ def _gsettings_get(key, env=None):
 
 def _gsettings_set(key, value, env=None):
     if not _can_gsettings(env):
-        return False
+        return (False, False)
     current = _gsettings_get(key, env=env)
     if current == value:
-        return False
-    if value:
-        cmd = ["gsettings", "set", GSETTINGS_SCHEMA, key, value]
-    else:
-        cmd = ["gsettings", "reset", GSETTINGS_SCHEMA, key]
-    res = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5, env=env)
-    return res.returncode == 0
+        return (True, False)
+    cmd = (
+        ["gsettings", "set", GSETTINGS_SCHEMA, key, value]
+        if value
+        else ["gsettings", "reset", GSETTINGS_SCHEMA, key]
+    )
+    res = _safe_run(cmd, timeout=5, env=env)
+    if res is None or res.returncode != 0:
+        return (False, False)
+    return (True, True)
 
 
 def _managed_paths(config_home, state_home):
@@ -385,9 +468,10 @@ def _capture_originals(paths, env=None):
     for name, path in paths.items():
         target = path.resolve() if path.is_symlink() else path
         if target.is_file():
-            try:
-                files[name] = {"path": str(path), "exists": True, "content": target.read_text(encoding="utf-8")}
-            except OSError:
+            content = _read_text_safe(target)
+            if content is not None:
+                files[name] = {"path": str(path), "exists": True, "content": content}
+            else:
                 files[name] = {"path": str(path), "exists": False, "content": None}
         else:
             files[name] = {"path": str(path), "exists": False, "content": None}
@@ -419,9 +503,8 @@ def inspect_fontconfig_notes(config_home):
     for entry in sorted(conf_dir.iterdir()):
         if entry.name == FONTCONFIG_FILENAME or not entry.is_file():
             continue
-        try:
-            text = entry.read_text(encoding="utf-8", errors="replace")
-        except OSError:
+        text = _read_text_safe(entry)
+        if text is None:
             continue
         if 'name="rgba"' in text or 'name="hinting"' in text or 'name="hintstyle"' in text:
             notes.append(f"{entry.name}: sets rendering options (preserved)")
@@ -429,61 +512,113 @@ def inspect_fontconfig_notes(config_home):
 
 
 def fc_match_family(alias, env=None):
-    if not shutil.which("fc-match"):
+    env_map = os.environ if env is None else env
+    if not shutil.which("fc-match", path=env_map.get("PATH")):
         return ""
-    res = subprocess.run(
-        ["fc-match", "-f", "%{family}", alias],
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        timeout=5,
-        env=env,
-    )
-    if res.returncode != 0:
+    res = _safe_run(["fc-match", "-f", "%{family}", alias], timeout=5, env=env_map)
+    if res is None or res.returncode != 0:
         return ""
     return res.stdout.strip().split(",")[0].strip()
 
 
 def restore_app_fonts(config_home, state_home, apply_live=True, dry_run=False, env=None):
+    env_map = os.environ if env is None else env
     receipt = _read_receipt(state_home)
     if not receipt:
         return {"ok": True, "restored": False, "written": [], "gsettings": []}
+    allowed_roots = (Path(config_home), Path(state_home))
     restored_files = []
     restored_gsettings = []
-    files = receipt.get("files") or {}
-    for name, meta in files.items():
-        path = Path(meta["path"])
-        target = path.resolve() if path.is_symlink() else path
-        if meta.get("exists"):
-            want = meta.get("content") or ""
-            if not dry_run:
-                if _atomic_write_if_changed(target, want):
+    errors = []
+
+    files = receipt.get("files")
+    if isinstance(files, dict):
+        for _, meta in files.items():
+            if not isinstance(meta, dict):
+                continue
+            raw_path = meta.get("path")
+            if not isinstance(raw_path, str) or not raw_path:
+                continue
+            path = Path(raw_path)
+            if not _within_roots(path, allowed_roots):
+                errors.append(f"refused path outside XDG roots: {raw_path}")
+                continue
+            if meta.get("exists"):
+                want = meta.get("content")
+                if not isinstance(want, str):
+                    want = ""
+                if not dry_run:
+                    try:
+                        if path.is_symlink():
+                            path.unlink()
+                        if _atomic_write_if_changed(path, want, follow_symlinks=False, allowed_roots=allowed_roots):
+                            restored_files.append(str(path))
+                    except OSError as exc:
+                        errors.append(f"restore failed for {raw_path}: {exc}")
+                else:
                     restored_files.append(str(path))
             else:
-                restored_files.append(str(path))
+                if path.exists() or path.is_symlink():
+                    if not dry_run:
+                        try:
+                            path.unlink(missing_ok=True)
+                            restored_files.append(str(path))
+                        except OSError as exc:
+                            errors.append(f"remove failed for {raw_path}: {exc}")
+                    else:
+                        restored_files.append(str(path))
+
+    saved_gs = receipt.get("gsettings")
+    gs_items = list(saved_gs.items()) if isinstance(saved_gs, dict) else []
+    gs_complete = True
+    if gs_items:
+        if not apply_live:
+            gs_complete = False
         else:
-            if path.exists() or path.is_symlink():
+            for key, val in gs_items:
+                if key not in GSETTINGS_KEYS:
+                    continue
                 if not dry_run:
-                    path.unlink(missing_ok=True)
-                restored_files.append(str(path))
-    if apply_live:
-        for key, val in (receipt.get("gsettings") or {}).items():
-            if not dry_run:
-                if _gsettings_set(key, val, env=env):
+                    ok, changed = _gsettings_set(key, val, env=env_map)
+                    if not ok:
+                        gs_complete = False
+                        errors.append(f"gsettings restore failed for {key}")
+                    elif changed:
+                        restored_gsettings.append(key)
+                else:
                     restored_gsettings.append(key)
-            else:
-                restored_gsettings.append(key)
+
+    receipt_kept = not gs_complete or bool(errors)
     if not dry_run:
-        receipt_path(state_home).unlink(missing_ok=True)
-        if apply_live and shutil.which("pkill") and any("fonts-kitty.conf" in p for p in restored_files):
-            subprocess.run(["pkill", "-USR1", "-x", "kitty"], stdin=subprocess.DEVNULL, capture_output=True, env=env)
+        if not receipt_kept:
+            receipt_path(state_home).unlink(missing_ok=True)
+        if apply_live and shutil.which("pkill", path=env_map.get("PATH")) and any("fonts-kitty.conf" in p for p in restored_files):
+            _safe_run(["pkill", "-USR1", "-x", "kitty"], timeout=5, env=env_map)
+
     return {
-        "ok": True,
+        "ok": not errors,
         "restored": True,
         "dryRun": bool(dry_run),
+        "receiptKept": receipt_kept,
         "written": restored_files,
         "gsettings": restored_gsettings,
+        "errors": errors,
     }
+
+
+def _needs_bundled_geist(profile, mono_pref, families):
+    geist_ui_present = bool({"Geist", "Kuwai Geist 400"} & families)
+    geist_mono_present = bool({"Geist Mono", "Kuwai Geist Mono 400", "GeistMono Nerd Font"} & families)
+    if profile == "geist" and not geist_ui_present:
+        return True
+    if mono_pref == "geist-mono" and not geist_mono_present:
+        return True
+    if profile != "system" and not geist_ui_present:
+        chain = UI_CANDIDATES.get(profile, UI_CANDIDATES["auto"])
+        non_geist = [f for f in chain if "Geist" not in f]
+        if not first_installed(non_geist, families):
+            return True
+    return False
 
 
 def apply_app_fonts(
@@ -500,6 +635,11 @@ def apply_app_fonts(
 ):
     env_map = os.environ if env is None else env
     if is_hyde_managed(home=home, env=env_map):
+        if _read_receipt(state_home) is not None:
+            res = restore_app_fonts(config_home, state_home, apply_live=apply_live, dry_run=dry_run, env=env_map)
+            res["skipped"] = "hyde"
+            res["changed"] = bool(res.get("written") or res.get("gsettings"))
+            return res
         return {"ok": True, "skipped": "hyde", "changed": False, "written": [], "gsettings": []}
 
     settings = read_kuwai_settings(config_home)
@@ -519,9 +659,7 @@ def apply_app_fonts(
     families = set(installed) if installed is not None else installed_font_families(env=env_map)
     profile = str(settings.get("fontProfile") or "auto").lower()
     mono_pref = str(settings.get("monoFont") or "auto").lower()
-    needs_geist_ui = profile == "geist" and not ({"Geist", "Kuwai Geist 400"} & families)
-    needs_geist_mono = mono_pref == "geist-mono" and not ({"Geist Mono", "Kuwai Geist Mono 400", "GeistMono Nerd Font"} & families)
-    if (needs_geist_ui or needs_geist_mono) and not dry_run and installed is None:
+    if _needs_bundled_geist(profile, mono_pref, families) and not dry_run and installed is None:
         copied = ensure_geist_user_fonts(data_home, run_fc_cache=apply_live, env=env_map)
         if copied:
             families = installed_font_families(env=env_map)
@@ -535,6 +673,8 @@ def apply_app_fonts(
     paths = _managed_paths(config_home, state_home)
     written = []
     gsettings_changed = []
+    errors = []
+    live_complete = True
 
     if not dry_run:
         if receipt is None:
@@ -556,7 +696,14 @@ def apply_app_fonts(
             for key in ("qt5ct", "qt6ct"):
                 conf = paths[key]
                 if conf.exists() or str(env_map.get("QT_QPA_PLATFORMTHEME") or "").lower() == key:
-                    if upsert_qtct_conf(conf, plan["uiFamily"], plan["pt"], plan["monoFamily"], plan["monoPt"]):
+                    if upsert_qtct_conf(
+                        conf,
+                        plan["uiFamily"],
+                        plan["pt"],
+                        plan["monoFamily"],
+                        plan["monoPt"],
+                        clear_general=(profile == "system"),
+                    ):
                         written.append(str(conf))
 
         if upsert_kdeglobals(paths["kdeglobals"], plan["uiFamily"], plan["pt"], plan["monoFamily"], plan["monoPt"]):
@@ -567,32 +714,54 @@ def apply_app_fonts(
                 written.append(str(paths["kitty"]))
 
         if apply_live:
+            want_gs = []
             if plan["uiSpec"]:
-                if _gsettings_set("font-name", plan["uiSpec"], env=env_map):
-                    gsettings_changed.append("font-name")
-                if _gsettings_set("document-font-name", plan["docSpec"], env=env_map):
-                    gsettings_changed.append("document-font-name")
+                want_gs.append(("font-name", plan["uiSpec"]))
+                want_gs.append(("document-font-name", plan["docSpec"]))
             elif profile == "system":
-                if _gsettings_set("font-name", "", env=env_map):
-                    gsettings_changed.append("font-name")
-                if _gsettings_set("document-font-name", "", env=env_map):
-                    gsettings_changed.append("document-font-name")
+                want_gs.append(("font-name", ""))
+                want_gs.append(("document-font-name", ""))
             if plan["monoSpec"]:
-                if _gsettings_set("monospace-font-name", plan["monoSpec"], env=env_map):
-                    gsettings_changed.append("monospace-font-name")
-            if shutil.which("pkill") and any("fonts-kitty.conf" in p for p in written):
-                subprocess.run(["pkill", "-USR1", "-x", "kitty"], stdin=subprocess.DEVNULL, capture_output=True, env=env_map)
+                want_gs.append(("monospace-font-name", plan["monoSpec"]))
+            if want_gs and _has_gsettings_binary(env_map):
+                if not _can_gsettings(env_map):
+                    live_complete = False
+                else:
+                    saved_gs = receipt.setdefault("gsettings", {})
+                    captured_new = False
+                    for key, _ in want_gs:
+                        if key not in saved_gs:
+                            orig_val = _gsettings_get(key, env=env_map)
+                            if orig_val is not None:
+                                saved_gs[key] = orig_val
+                                captured_new = True
+                    if captured_new:
+                        _write_receipt(state_home, receipt)
+                    for key, val in want_gs:
+                        ok, changed = _gsettings_set(key, val, env=env_map)
+                        if not ok:
+                            live_complete = False
+                            errors.append(f"gsettings set failed for {key}")
+                        elif changed:
+                            gsettings_changed.append(key)
+            if shutil.which("pkill", path=env_map.get("PATH")) and any("fonts-kitty.conf" in p for p in written):
+                _safe_run(["pkill", "-USR1", "-x", "kitty"], timeout=5, env=env_map)
+        else:
+            live_complete = False
 
-        receipt["appliedSignature"] = sig
-        _write_receipt(state_home, receipt)
+        if live_complete and not errors:
+            receipt["appliedSignature"] = sig
+            _write_receipt(state_home, receipt)
 
     return {
-        "ok": True,
+        "ok": not errors,
         "dryRun": bool(dry_run),
         "changed": bool(written or gsettings_changed),
+        "liveComplete": live_complete,
         "plan": plan,
         "written": written,
         "gsettings": gsettings_changed,
+        "errors": errors,
     }
 
 
