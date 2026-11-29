@@ -1,0 +1,23 @@
+name: Bug report
+description: Report a broken behaviour, crash, or visual regression in kuwai
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Describe what you saw and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Press ...
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Output of `kuwai version` and `hyprctl version | head -n 2`

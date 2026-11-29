@@ -39,10 +39,11 @@ because there was no single deterministic source.
      `inter` and `system` profiles remain live settings.
    - Keep SF Pro unbundled and uninstalled by kuwai. Its use is still strictly
      opportunistic, as ADR-009 required.
-   - Use Geist's own four-point tracking curve, Apple's SF tracking tables on
-     SF profiles, `Font.PreferVerticalHinting` for proportional labels, and a
-     mono binding tied to the selected profile with SF Mono, Geist Mono,
-     JetBrains Mono, Maple Mono and Iosevka choices.
+   - Use Geist's six-point tracking curve (11–96 px), Apple's SF tracking
+     tables on SF profiles (including SF Compact), `Font.PreferVerticalHinting`
+     for proportional labels, and a mono binding tied to the selected profile
+     with SF Mono, Geist Mono, MonoLisa, Dank Mono, JetBrains Mono, Maple Mono
+     and Iosevka choices.
 
 3. **An anchored clock (`shell/components/ClockFace.qml`)**:
    - Set hours and minutes as separate anchored labels around a fixed colon
@@ -64,10 +65,10 @@ because there was no single deterministic source.
    - Ship a verified `nerdToPhosphor` compatibility table for common shell
      chrome glyphs and the `;` picker/custom capsule migration path.
 
-5. **A legible glass floor (`shell/config/Theme.qml`)**:
-   - Raise the base glass tint from 58% to 74% so toasts, OSD and notification
-     cards remain legible over white windows. Elevated glass remains 74% and
-     island glass remains 84%.
+5. **A legible 4-step ascending glass ladder (`shell/config/Theme.qml`)**:
+   - Raise the glass ladder to `glassTint` 74%, `glassTintThick` 78%,
+     `glassTintElevated` 82%, and `glassIsland` 86% so toasts, OSD, menus, and
+     island surfaces stay crisp and clearly stepped over bright windows.
 
 ## Supersedes
 This decision supersedes ADR-009's font-default and icon-loading choices:

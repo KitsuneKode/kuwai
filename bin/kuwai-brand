@@ -74,17 +74,12 @@ def squircle_path(x, y, width, height, power=5.0, samples=64):
 
 
 def notch_path(closed=True):
-    cx, cy, rx, ry, power = 24, 22.8, 11.8, 12.6, 4.0
-    steps = 16
-    points = [
-        superellipse_point(cx, cy, rx, ry, power, math.pi - math.pi * i / steps)
-        for i in range(steps + 1)
-    ]
     return (
         "M2.5 10H7.2"
         "C10.4 10 12.2 12 12.2 15.2"
-        "V" + fmt(cy) +
-        catmull_segments(points) +
+        "V22.8"
+        "C12.2 31.8 15.8 35.4 24 35.4"
+        "C32.2 35.4 35.8 31.8 35.8 22.8"
         "V15.2"
         "C35.8 12 37.6 10 40.8 10"
         "H45.5" + ("Z" if closed else "")

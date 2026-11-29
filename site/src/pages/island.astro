@@ -23,9 +23,11 @@ const schema = {
 ---
 <BaseLayout
   title="Island and capsules: kuwai"
-  description="Rest, hover, live activity, and capsule states on kuwai's top-edge island."
+  description="Rest, hover, live activity, split agent and failure capsules, and idle project scans on kuwai's top-edge island."
   canonicalPath="/island/"
   ogImage="/media/island/capsule-states.png"
+  ogImageWidth={1460}
+  ogImageHeight={584}
   ogAlt="kuwai island capsule states"
   solidHeader={true}
   schemaJson={schema}
@@ -48,7 +50,7 @@ const schema = {
         <div class="req-grid">
           <div class="info-card">
             <h3>Rest</h3>
-            <p class="card-p">Workspaces, clock, signal, battery, and any live item (timer, recording, dictation, or music) share one compact row.</p>
+            <p class="card-p">Workspaces, clock, signal, battery, privacy dots, and any live activity (timer, recording, dictation, meeting, or music) share one compact row.</p>
           </div>
           <div class="info-card">
             <h3>Hover</h3>
@@ -56,23 +58,23 @@ const schema = {
           </div>
           <div class="info-card">
             <h3>Live activity</h3>
-            <p class="card-p">Timers, recordings, dictation, playback, and agent approvals take priority. A second bubble can queue behind the current activity.</p>
+            <p class="card-p">Timers, recordings, dictation, playback, and agent approvals take priority. A second bubble queues cleanly behind the current activity.</p>
           </div>
           <div class="info-card">
             <h3>Expanded</h3>
-            <p class="card-p">Launcher, settings, calendar, controls, and the Agents strip grow from the same material with matched motion and corners.</p>
+            <p class="card-p">Launcher, settings, calendar, controls, and the Agents/Usage/System/Cleanup strip grow from the same material with matched springs and corners.</p>
           </div>
         </div>
 
         <figure class="media-frame">
           <img
-            src="/media/clips/island-hover.webp"
+            src="/media/clips/island-hover-still.webp"
             alt="Island glance row with workspaces, clock, and status"
             width="960"
             height="252"
             loading="lazy"
           >
-          <figcaption>Hovering the island (recorded at 60 fps from a live session).</figcaption>
+          <figcaption>Glance row opened from the top-edge island.</figcaption>
         </figure>
       </div>
     </section>
@@ -81,7 +83,7 @@ const schema = {
       <div class="container">
         <div class="section-head">
           <h2>Capsule states</h2>
-          <p class="section-intro">Background work floats beside the notch in separate pills. Each state uses colour, copy, and motion so you can read it at a glance.</p>
+          <p class="section-intro">Background work floats beside the notch in separate pills. Active work, waiting approvals, rate limits, and failed sessions each have their own lane and colour so nothing gets buried.</p>
         </div>
 
         <figure class="media-frame">
@@ -95,11 +97,22 @@ const schema = {
           <figcaption>Working, needs you, hit a limit, and error capsules beside the notch.</figcaption>
         </figure>
 
+        <figure class="media-frame pill-strip">
+          <img
+            src="/media/island/pill-failed-vs-working.png"
+            alt="Working Kiro capsule beside a separate red Failed T3 capsule"
+            width="900"
+            height="70"
+            loading="lazy"
+          >
+          <figcaption>Failed sessions stay separate from working agents, with a T3 corner badge when hosted in T3 Code.</figcaption>
+        </figure>
+
         <ul class="plain-list">
-          <li><strong>Agents:</strong> kitty panes, T3 threads, and desktop agents; orange when approval is waiting (<code>Super+Ctrl+A</code> jumps to it).</li>
-          <li><strong>Usage:</strong> limit bars and reset times when an account hits a cap.</li>
-          <li><strong>System news:</strong> updates available, thermal or CPU warnings, or idle projects when <code>sweep</code> is installed.</li>
-          <li><strong>Minimised windows:</strong> <code>Super+O</code> recalls windows you tucked away.</li>
+          <li><strong>Agents:</strong> kitty panes, T3 Code threads, and desktop agents; orange when approval is waiting (<code>Super+Ctrl+A</code> jumps directly to it), red in its own capsule when a session fails.</li>
+          <li><strong>Usage:</strong> limit bars and reset countdowns when an account approaches or hits a cap.</li>
+          <li><strong>System news:</strong> updates available, thermal or CPU warnings, or idle project reclaimable disk when <code>sweep</code> is installed.</li>
+          <li><strong>Minimised windows:</strong> <code>Super+O</code> tucks windows into a recall capsule beside the notch.</li>
         </ul>
       </div>
     </section>
@@ -107,19 +120,19 @@ const schema = {
     <section class="section">
       <div class="container">
         <div class="section-head">
-          <h2>Idle projects (Sweep v1a)</h2>
-          <p class="section-intro">When <a href="https://github.com/KitsuneKode/sweep" class="inline-link" target="_blank" rel="noopener noreferrer">sweep</a> is installed, the Cleanup tab and system capsule can show disk held by idle project trees (<code>node_modules</code>, <code>target</code>, <code>.next</code>, and similar). Nothing is deleted from the island: it opens sweep's own review in your terminal.</p>
+          <h2>Idle projects with Sweep</h2>
+          <p class="section-intro">When <a href="https://github.com/KitsuneKode/sweep" class="inline-link" target="_blank" rel="noopener noreferrer">Sweep</a> is installed, Cleanup shows reclaimable build folders (<code>node_modules</code>, <code>target</code>, <code>.next</code>, caches) across idle projects alongside disk space. Nothing is deleted from the island: clicking opens Sweep's own interactive review in a terminal.</p>
         </div>
 
-        <figure class="media-frame">
+        <figure class="media-frame narrow-frame">
           <img
-            src="/media/tour/usage-typical.png"
-            alt="Usage panel with account limit bars"
+            src="/media/tour/sweep-typical.png"
+            alt="Sweep Idle projects panel showing Projects and Space tabs, dot bar breakdown by type, and largest idle projects"
             width="460"
-            height="425"
+            height="526"
             loading="lazy"
           >
-          <figcaption>Agents, Usage, System, and Cleanup share one strip inside the island (<code>Alt+1</code> through <code>Alt+4</code>).</figcaption>
+          <figcaption>Cleanup → Idle projects: proportional dot bar breakdown by rebuild cost and largest idle repositories.</figcaption>
         </figure>
 
         <p class="section-footnote">
