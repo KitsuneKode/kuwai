@@ -5,7 +5,7 @@
   "kuwai-activity"
  ],
  "seed": {
-  ".local/state/kuwai/notifications.json": {
+  "state/kuwai/notifications.json": {
    "dnd": false,
    "lastSeen": "@now-3000000ms",
    "history": [
