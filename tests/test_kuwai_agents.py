@@ -19,7 +19,15 @@ BIN = ROOT / "bin" / "kuwai-agents"
 
 RECORD = """#!/bin/sh
 printf '%s\\n' "$(basename "$0") $*" >> "$FAKE_LOG"
-if [ "$(basename "$0")" = kitten ]; then cat > "$FAKE_LOG.stdin.$$"; fi
+if [ "$(basename "$0")" = kitten ]; then
+  cat > "$FAKE_LOG.stdin.$$"
+  case "$4" in
+    ls) cat "$FAKE_KITTY_LS" ;;
+    get-text) n=$(cat "$FAKE_LOG.reads" 2>/dev/null || echo 0); echo $((n + 1)) > "$FAKE_LOG.reads"
+      if [ "$n" -ge 1 ] && [ -n "${FAKE_KITTY_TEXT_LATER:-}" ]; then cat "$FAKE_KITTY_TEXT_LATER"; else cat "$FAKE_KITTY_TEXT"; fi
+      exit "${FAKE_KITTY_TEXT_CODE:-0}" ;;
+  esac
+fi
 case "$(basename "$0") $1" in
   "kuwai-t3 "*) cat "$FAKE_T3" ;;
   "kuwai-t3-answer "*) cat "$FAKE_T3_ANSWER" ;;
@@ -27,6 +35,14 @@ case "$(basename "$0") $1" in
 esac
 exit 0
 """
+
+
+SCREEN = "● Bash(cargo test --all)\n  cargo test --all\n\nAllow running cargo test?\n"
+BODY = "● Bash(cargo test --all)\ncargo test --all\nAllow running cargo test?"
+
+
+def screen_id(key, q, body):
+    return hashlib.sha256(f"screen\0{key}\0{q}\0{body}".encode()).hexdigest()[:16]
 
 
 def tool(d, name):
@@ -69,13 +85,21 @@ def world(tmp_path):
          "provider": "claudeAgent", "title": "Hooks review", "thread": "thr-1", "at": "2099-01-01T00:00:00Z", "project": "kittymux"},
         {"status": "running", "provider": "codex", "title": "Port it", "thread": "thr-2", "at": "2099-01-01T00:00:00Z", "project": "rice"},
     ]}))
+    ls = tmp_path / "kitty-ls.json"
+    ls.write_text(json.dumps([{"id": 1, "tabs": [{"windows": [
+        {"id": 1, "foreground_processes": [{"cmdline": ["/usr/bin/node", "/opt/claude/bin/claude"]}]},
+        {"id": 2, "foreground_processes": [{"cmdline": ["codex"]}]},
+        {"id": 3, "foreground_processes": [{"cmdline": ["kiro-cli", "chat"]}]}]}]}]))
+    text = tmp_path / "kitty-text.txt"
+    text.write_text(SCREEN)
     answer = tmp_path / "t3-answer.json"
     answer.write_text(json.dumps({"ok": True}))
     log = tmp_path / "calls.log"
     env = {"PATH": f"{bins}:/usr/bin:/bin", "HOME": str(tmp_path), "XDG_STATE_HOME": str(state),
            "XDG_RUNTIME_DIR": str(tmp_path / "run"), "KUWAI_T3_BIN": str(bins / "kuwai-t3"),
            "KUWAI_T3_ANSWER_BIN": str(bins / "kuwai-t3-answer"), "KUWAI_AGENT_HOOK_BIN": str(bins / "kuwai-agent-hook"),
-           "FAKE_LOG": str(log), "FAKE_T3": str(t3), "FAKE_T3_ANSWER": str(answer)}
+           "FAKE_LOG": str(log), "FAKE_T3": str(t3), "FAKE_T3_ANSWER": str(answer), "FAKE_KITTY_LS": str(ls),
+           "FAKE_KITTY_TEXT": str(text)}
 
     class W:
         asks = mux / "asks"
@@ -85,9 +109,15 @@ def world(tmp_path):
                                env={**env, **extra})
             return p.returncode, json.loads(p.stdout.strip().splitlines()[-1])
 
+        tmp = tmp_path
+        screen, kitty_ls = text, ls
+
+        def raw(self):
+            return log.read_text().splitlines() if log.exists() else []
+
         def calls(self):
-            return [l for l in log.read_text().splitlines() if not l.startswith(("kuwai-t3 ", "kuwai-agent-hook "))] \
-                if log.exists() else []
+            return [l for l in self.raw() if not l.startswith(("kuwai-t3 ", "kuwai-agent-hook "))
+                    and " ls --match " not in l and " get-text " not in l]
 
         def stdin(self):
             return [p.read_text() for p in sorted(tmp_path.glob("calls.log.stdin.*"))]
@@ -108,7 +138,7 @@ def test_the_list_numbers_agents_as_the_panel_does_with_each_ask(world):
     assert hook == {"id": "0123456789abcdef", "via": "hook", "kind": "approval", "tool": "Bash", "what": "Run: npm test",
                     "readable": True, "can": ["allow", "deny"]}
     assert screen["via"] == "screen" and screen["what"] == "Allow running cargo test?" and screen["can"] == ["allow", "deny"]
-    assert screen["id"] == hashlib.sha256(b"screen\0w100.2\0Allow running cargo test?").hexdigest()[:16]
+    assert screen["id"] == screen_id("w100.2", "Allow running cargo test?", BODY)
     assert t3 == {"id": "req-1", "via": "t3", "kind": "approval", "tool": "Run", "what": "pnpm build", "readable": True,
                   "can": ["allow", "deny", "always"]}
     assert (agents[0]["name"], agents[0]["project"], agents[0]["pid"], agents[0]["w"]) == ("Claude", "kuwai", 100, "1")
@@ -127,7 +157,7 @@ def test_a_hook_ask_is_answered_by_its_own_id_and_only_that(world):
 
 
 def test_a_screen_prompt_is_answered_only_while_that_prompt_is_on_screen(world):
-    sid = hashlib.sha256(b"screen\0w100.2\0Allow running cargo test?").hexdigest()[:16]
+    sid = screen_id("w100.2", "Allow running cargo test?", BODY)
     code, doc = world.run("answer", "kitty", "w100.2", sid, "deny")
     assert code == 0 and world.calls() == ["kittymux answer w100.2 deny --expect Allow running cargo test?"]
     code, doc = world.run("answer", "kitty", "w100.2", "0" * 16, "allow")
@@ -177,3 +207,59 @@ def test_stop_and_go(world):
     assert world.run("go", "kitty", "w100.2")[0] == 0
     assert world.calls()[-1] == 'kittymux act {"op":"jump","pid":100,"w":"2"}'
     assert world.run("stop", "t3", "thr-2")[1]["why"] == "unsupported"
+
+
+def test_two_identical_prompts_differ_by_what_they_ask_to_run(world):
+    _, doc = world.run("list")
+    first = next(a for a in doc["agents"] if a["key"] == "w100.2")["ask"]["id"]
+    world.screen.write_text(SCREEN.replace("cargo test --all", "rm -rf target"))
+    _, doc = world.run("list")
+    second = next(a for a in doc["agents"] if a["key"] == "w100.2")["ask"]["id"]
+    assert first != second
+    code, doc = world.run("answer", "kitty", "w100.2", first, "allow")
+    assert (code, doc["why"]) == (3, "changed") and world.calls() == []
+
+
+def test_a_screen_prompt_that_cannot_be_read_is_not_answerable(world):
+    _, doc = world.run("list", FAKE_KITTY_TEXT_CODE="1")
+    ask = next(a for a in doc["agents"] if a["key"] == "w100.2")["ask"]
+    assert ask["readable"] is False and ask["can"] == []
+
+
+def test_kitty_verbs_never_wait_for_t3_or_the_desktop_hooks(world):
+    world.run("tell", "kitty", "w100.3", stdin="go on")
+    world.run("stop", "kitty", "w100.3")
+    world.run("answer", "kitty", "w100.1", "0123456789abcdef", "allow")
+    assert not [l for l in world.raw() if l.startswith(("kuwai-t3 ", "kuwai-agent-hook "))]
+
+
+def test_tell_reads_the_pane_again_before_enter(world):
+    later = world.tmp / "later.txt"
+    later.write_text("Do you want to proceed?\n❯ 1. Yes\n  2. No\n")
+    code, doc = world.run("tell", "kitty", "w100.3", stdin="run the tests", FAKE_KITTY_TEXT_LATER=str(later))
+    assert (code, doc["why"]) == (3, "asking")
+    assert [c.split(" --stdin")[0].split(" ")[-1] for c in world.calls()] == ["send-text"]
+    assert not any("send-key enter" in c for c in world.calls())
+
+
+def test_tell_refuses_a_pane_where_the_agent_is_not_in_front(world):
+    world.kitty_ls.write_text(world.kitty_ls.read_text().replace('["kiro-cli", "chat"]', '["-zsh"]'))
+    code, doc = world.run("tell", "kitty", "w100.3", stdin="run the tests")
+    assert (code, doc["why"]) == (3, "away") and world.calls() == []
+
+
+def test_tell_refuses_a_pane_showing_a_permission_menu(world):
+    world.screen.write_text("Do you want to proceed?\n❯ 1. Yes\n")
+    code, doc = world.run("tell", "kitty", "w100.3", stdin="yes")
+    assert (code, doc["why"]) == (3, "asking") and world.calls() == []
+
+
+def test_a_pane_kitty_cannot_show_takes_no_keys_but_its_hook_still_answers_by_id(world):
+    world.kitty_ls.write_text("[]")
+    assert world.run("tell", "kitty", "w100.3", stdin="go")[1]["why"] == "gone"
+    assert world.run("stop", "kitty", "w100.3")[1]["why"] == "gone"
+    sid = screen_id("w100.2", "Allow running cargo test?", BODY)
+    assert world.run("answer", "kitty", "w100.2", sid, "allow")[1]["why"] == "gone"
+    assert world.calls() == []
+    assert world.run("answer", "kitty", "w100.1", "0123456789abcdef", "allow") == (0, {"ok": True, "via": "hook"})
+    assert world.run("answer", "kitty", "w100.1", "fedcba9876543210", "allow")[1]["why"] == "changed"

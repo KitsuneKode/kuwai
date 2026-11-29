@@ -19,6 +19,10 @@ const T3_ANSWER = process.env.KUWAI_T3_ANSWER_BIN || join(HERE, "kuwai-t3-answer
 const HOOK_BIN = process.env.KUWAI_AGENT_HOOK_BIN || join(HERE, "kuwai-agent-hook");
 const MUX_BIN = process.env.KITTYMUX_BIN || "kittymux";
 const STALE_S = 30;
+const FRESH_S = 3;
+const BODY_LINES = 12;
+const AGENT_RE = /\b(claude|codex|kiro|kiro-cli|opencode|gemini|aider|amp|cursor-agent|goose|crush|qwen|devin|grok|agy)\b/;
+const MENU_RE = /❯\s*1\.\s*Yes|Do you want to (?:proceed|make this edit|create|allow)|Press enter to confirm or esc to cancel/;
 const WHAT_MAX = 240;
 const TELL_MAX = 2000;
 const PANE = /^w\d{1,10}\.\d{1,10}$/;
@@ -72,7 +76,38 @@ function hooks(now) {
     && now / 1000 - x.updated_at <= Math.min(Number(x.ttl) || 1800, 1800));
 }
 
-function paneAsk(row, hook) {
+function kittyAt(pid, w, args, input) {
+  if (!(pid > 0) || !/^\d{1,10}$/.test(String(w))) return { code: 1, out: "" };
+  return run("kitten", ["@", "--to", `unix:${join(RUN, `mykitty-${pid}`)}`, ...args, "--match", `id:${w}`], { input, timeout: 4000 });
+}
+
+function screenOf(pid, w) {
+  const r = kittyAt(pid, w, ["get-text", "--extent", "screen"]);
+  return r.code === 0 ? r.out : null;
+}
+
+function promptBody(screen, q) {
+  if (screen == null) return null;
+  const lines = String(screen).split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(l => l);
+  const key = String(q || "").replace(/\s+/g, " ").trim().slice(0, 24);
+  let at = -1;
+  for (let i = lines.length - 1; i >= 0 && key; i--) if (lines[i].includes(key)) { at = i; break; }
+  if (at < 0) at = lines.findLastIndex(l => MENU_RE.test(l));
+  return at < 0 ? null : lines.slice(Math.max(0, at - BODY_LINES + 1), at + 1).join("\n");
+}
+
+function front(pid, w) {
+  const r = kittyAt(pid, w, ["ls"]);
+  let doc = null;
+  try { doc = JSON.parse(r.out); } catch { doc = null; }
+  if (r.code !== 0 || !Array.isArray(doc)) return null;
+  const win = doc.flatMap(o => (o.tabs || []).flatMap(t => t.windows || [])).find(x => String(x.id) === String(w));
+  if (!win) return null;
+  const fg = (win.foreground_processes || []).map(p => (p.cmdline || []).map(x => String(x).split("/").pop()).join(" ")).join(" ").toLowerCase();
+  return { agent: AGENT_RE.test(fg) };
+}
+
+function paneAsk(row, hook, body) {
   if (hook) {
     const what = String(hook.what || "");
     return { id: String(hook.id), via: "hook", kind: "approval", tool: String(hook.tool || ""), what: short(what, WHAT_MAX),
@@ -81,9 +116,10 @@ function paneAsk(row, hook) {
   const q = String(row.question || "");
   if (row.state !== "waiting" || !q.trim()) return null;
   const known = /^(claude|codex)$/.test(String(row.agent || "").toLowerCase());
-  const id = createHash("sha256").update("screen\0" + row.key + "\0" + q).digest("hex").slice(0, 16);
-  return { id, via: "screen", kind: "approval", tool: "", what: short(q, WHAT_MAX), readable: known && readable(q),
-    can: known && readable(q) ? ["allow", "deny"] : [] };
+  const seen = body === undefined ? promptBody(screenOf(Number(row.kitty_pid) || 0, row.window_id), q) : body;
+  const id = createHash("sha256").update("screen\0" + row.key + "\0" + q + "\0" + (seen || "")).digest("hex").slice(0, 16);
+  const ok = known && readable(q) && seen != null;
+  return { id, via: "screen", kind: "approval", tool: "", what: short(q, WHAT_MAX), readable: ok, can: ok ? ["allow", "deny"] : [] };
 }
 
 function threadAsk(item) {
@@ -129,8 +165,25 @@ function collect() {
 }
 
 function find(src, key) {
+  if (src === "kitty") return pane(key);
   const c = collect();
   return { c, it: c.agents.find(a => a.src === src && a.key === key) || null };
+}
+
+function pane(key) {
+  const now = Date.now();
+  const rows = kittyRows(now);
+  const row = rows.find(r => r.key === key);
+  if (!row) return { c: { rows }, it: null };
+  const pid = Number(row.kitty_pid) || 0, w = String(row.window_id || "");
+  const live = front(pid, w);
+  const hook = hookAsks(now)[key];
+  if (!live && !hook) return { c: { rows }, it: null };
+  const fresh = row.published_at && now / 1000 - row.published_at <= FRESH_S;
+  const screen = hook ? null : screenOf(pid, w);
+  const waiting = !!hook || (fresh && row.state === "waiting") || (screen != null && MENU_RE.test(screen));
+  const ask = paneAsk(row, hook, hook ? null : promptBody(screen, row.question));
+  return { c: { rows }, it: { src: "kitty", key, agent: String(row.agent || ""), pid, w, ask, live, waiting } };
 }
 
 function writeAnswer(key, reply) {
@@ -141,8 +194,7 @@ function writeAnswer(key, reply) {
 }
 
 function kitty(it, args, input) {
-  if (!(it.pid > 0) || !/^\d{1,10}$/.test(it.w)) return { code: 1 };
-  return run("kitten", ["@", "--to", `unix:${join(RUN, `mykitty-${it.pid}`)}`, ...args, "--match", `id:${it.w}`], { input, timeout: 4000 });
+  return kittyAt(it.pid, it.w, args, input);
 }
 
 function answer(src, key, id, decision) {
@@ -191,20 +243,25 @@ function go(src, key) {
 function tell(src, key, text) {
   const words = String(text || "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
   if (!words || words.length > TELL_MAX) say({ ok: false, why: "usage" });
-  const { it } = find(src, key);
-  if (!it) say({ ok: false, why: "gone" });
   if (src !== "kitty") say({ ok: false, why: "unsupported" });
-  if (it.ask) say({ ok: false, why: "asking" });
+  const ready = (p) => {
+    if (!p || !p.live) say({ ok: false, why: "gone" });
+    if (p.ask || p.waiting) say({ ok: false, why: "asking" });
+    if (!p.live.agent) say({ ok: false, why: "away" });
+  };
+  const { it } = pane(key);
+  ready(it);
   const typed = kitty(it, ["send-text", "--stdin", "--bracketed-paste=enable"], words);
   if (typed.code !== 0) say({ ok: false, why: "failed" });
   spawnSync("sleep", ["0.15"]);
+  ready(pane(key).it);
   const sent = kitty(it, ["send-key", "enter"]);
   say(sent.code === 0 ? { ok: true, via: "kitty" } : { ok: false, why: "failed" });
 }
 
 function stop(src, key) {
   const { it } = find(src, key);
-  if (!it) say({ ok: false, why: "gone" });
+  if (!it || (src === "kitty" && !it.live)) say({ ok: false, why: "gone" });
   if (src !== "kitty") say({ ok: false, why: "unsupported" });
   const r = kitty(it, ["send-key", "escape"]);
   say(r.code === 0 ? { ok: true, via: "kitty" } : { ok: false, why: "failed" });
