@@ -13,9 +13,8 @@ class FakeOllama:
     def __init__(self, script, caps=None, pages=None):
         self.script = list(script)
         self.caps = caps or {}
-        # Other paths served as-is (search results, web pages): {path: (content_type, body)}.
         self.pages = pages or {}
-        self.loaded = []          # what /api/ps reports as in memory
+        self.loaded = []
         self.requests = []
         fake = self
 
@@ -85,7 +84,7 @@ class FakeOllama:
                     self.send_header("Content-Type", "application/x-ndjson")
                     self.end_headers()
                     for c in chunks:
-                        if "_sleep" in c:                # scripts can pause between chunks
+                        if "_sleep" in c:
                             import time
                             time.sleep(c["_sleep"])
                             continue
@@ -94,12 +93,12 @@ class FakeOllama:
                         c.setdefault("done", False)
                         if "message" in c:
                             c["message"] = {"role": "assistant", "content": "", **c["message"]}
-                        line = json.dumps(c).replace("__FAKE__", fake.url)   # scripts can point at this server
+                        line = json.dumps(c).replace("__FAKE__", fake.url)
                         try:
                             self.wfile.write((line + "\n").encode())
                             self.wfile.flush()
                         except (BrokenPipeError, ConnectionResetError):
-                            return                       # the agent hung up (a steer cut the round)
+                            return
                     return
                 self.send_response(404)
                 self.end_headers()

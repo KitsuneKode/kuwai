@@ -63,7 +63,7 @@ def test_each_rule_catches_its_fault_and_passes_its_fix(rule, bad, good):
 def test_a_command_shown_as_code_is_content_not_insides():
     command = text("kuwai-theme install --all --live", (20, 80, 240, 16), family="SF Mono", drawn="SF Mono")
     assert "insides" not in rules(frame([command]))
-    assert "insides" in rules(frame([dict(command, family="SF Pro Text", drawn="SF Pro Text")]))   # the same words as a message
+    assert "insides" in rules(frame([dict(command, family="SF Pro Text", drawn="SF Pro Text")]))
 
 
 def test_worst_case_data_may_be_shortened_but_not_cut():
@@ -95,23 +95,21 @@ def test_a_panel_must_say_something_and_stop_waiting_when_it_failed():
     waiting = frame([text("The check didn't finish", (20, 80, 160, 16))], waiting=3)
     assert "waits-forever" in rules(waiting)
     assert "waits-forever" not in rules(dict(waiting, waiting=0))
-    assert "waits-forever" not in rules(frame(waiting=3))            # still loading, nothing failed: fine
+    assert "waits-forever" not in rules(frame(waiting=3))
 
 
 def test_contrast_is_measured_against_the_picture():
     PIL = pytest.importorskip("PIL.Image")
     img = PIL.new("RGB", (440, 300), (15, 15, 15))
-    faint = text("26", (40, 120, 16, 16), color="#40ffffff")          # white at 25 %
+    faint = text("26", (40, 120, 16, 16), color="#40ffffff")
     found = {x.rule: x for x in gate.judge(frame([faint]), img)}
     assert "unreadable" in found and "2." in found["unreadable"].what
-    dim = text("26", (40, 120, 16, 16), color="#61ffffff")            # white at 38 %: dim, readable
+    dim = text("26", (40, 120, 16, 16), color="#61ffffff")
     kinds = {x.rule: x.level for x in gate.judge(frame([dim]), img)}
     assert "unreadable" not in kinds and kinds.get("faint") == "look"
-    green = PIL.new("RGB", (440, 300), (41, 178, 75))                 # white on the solid green Allow button
+    green = PIL.new("RGB", (440, 300), (41, 178, 75))
     assert "unreadable" in {x.rule for x in gate.judge(frame([text("Allow", (40, 120, 40, 16))]), green)}
     assert gate.contrast((1, 1, 1), (0, 0, 0)) == pytest.approx(21)
-    # In a scrolling list's fading edge (ScrollFade thins it on purpose) contrast isn't judged;
-    # the same text in the middle of the list is.
     at_foot = text("Allow", (40, 280, 40, 16), scroll=True, clip=[0, 60, 440, 240])
     mid = text("Allow", (40, 160, 40, 16), scroll=True, clip=[0, 60, 440, 240])
     allow = lambda t: {x.rule for x in gate.judge(frame([t]), green) if '"Allow"' in x.what}
@@ -157,7 +155,6 @@ def test_the_known_list_is_only_debt_at_twice_the_text():
     """At 100 % and 120 % nothing is excused. What is listed is the 200 % debt."""
     known = [l for l in (ROOT / "tests/ui/rehearsal-known.txt").read_text().splitlines() if l and not l.startswith("#")]
     assert [l for l in known if not re.search(r" @x2 \| ", l)] == []
-    # Empty since 2026-11-21 (it was 31 on Nov 18): a new fault is fixed, not listed.
     assert len(known) == 0, "the known list is empty: fix the fault instead of listing it"
 
 
@@ -175,22 +172,20 @@ def test_the_lock_clock_is_measured_against_the_wallpaper(tmp_path):
     def paint(name, colour, band=None):
         img = PIL.new("RGB", (1920, 1080), colour)
         if band:
-            img.paste(band, (0, 100, 1920, 340))        # a band right behind the date and clock
+            img.paste(band, (0, 100, 1920, 340))
         path = tmp_path / name
         img.save(path)
         return path
     night = wall.lock_clock(paint("night.png", (12, 16, 30)))
-    assert night["ok"] and night["shade"] == 0 and night["calm"]            # a dark picture is left alone
+    assert night["ok"] and night["shade"] == 0 and night["calm"]
     snow = wall.lock_clock(paint("snow.png", (245, 245, 245)))
-    assert snow["bare"] < 2                                                   # what the lock gave: white on white
+    assert snow["bare"] < 2
     assert snow["ok"] and snow["clock"] >= 3 and snow["shade"] > 0.35 and not snow["calm"]
-    # A dark picture with a bright sky behind the clock needs the shade; the same sky at the foot does not.
     assert wall.lock_clock(paint("sky.png", (20, 20, 24), band=(235, 235, 240)))["shade"] > 0.3
     foot = PIL.new("RGB", (1920, 1080), (20, 20, 24)); foot.paste((235, 235, 240), (0, 760, 1920, 1080))
     foot.save(tmp_path / "foot.png")
     assert wall.lock_clock(tmp_path / "foot.png")["shade"] == 0
     assert wall.shade_for(1.0, (1, 1, 1)) <= wall.MOST and wall.shade_for(0.1, (1, 1, 1)) == wall.SCRIM
-    # A portrait picture is cover-cropped like the screen does it, not squeezed.
     tall = PIL.new("RGB", (1080, 2400), (20, 20, 24)); tall.save(tmp_path / "tall.png")
     assert wall.lock_layer(tmp_path / "tall.png").size == wall.SIZE
 
@@ -206,45 +201,43 @@ def test_text_with_something_drawn_over_it_is_hidden():
     covered = PIL.new("RGB", (440, 300), (0, 0, 0))
     assert hidden(words, covered)
     shown = PIL.new("RGB", (440, 300), (0, 0, 0))
-    ImageDraw.Draw(shown).rectangle([50, 124, 60, 130], fill=(240, 240, 240))       # a stroke of it
+    ImageDraw.Draw(shown).rectangle([50, 124, 60, 130], fill=(240, 240, 240))
     assert not hidden(words, shown)
-    faint = text("26", (40, 120, 16, 16), color="#40ffffff")                         # unreadable says so instead
+    faint = text("26", (40, 120, 16, 16), color="#40ffffff")
     assert not hidden(faint, covered)
     near_edge = text("Battery at 15 %", (40, 145, 120, 14), clip=[20, 60, 400, 100], scroll=True)
-    assert not hidden(near_edge, covered)                                            # ScrollFade's to judge
+    assert not hidden(near_edge, covered)
 
 
 def test_what_a_floating_menu_covers_is_not_judged_but_the_menu_is():
     under = text("linux-zen", (300, 100, 70, 16))
     item = text("Copy name", (290, 96, 120, 16), layer=1)
     menu = dict(box=[280, 80, 200, 120], layer=1)
-    assert "on-top" in rules(frame([under, item]))                                   # nothing says the menu floats
+    assert "on-top" in rules(frame([under, item]))
     assert "on-top" not in rules(frame([under, item], covers=[menu]))
-    tiny = text("x", (20, 250, 30, 9), size=8, layer=1)                               # the menu's own text is still judged
+    tiny = text("x", (20, 250, 30, 9), size=8, layer=1)
     assert "small-type" in rules(frame([tiny], covers=[dict(box=[10, 240, 60, 30], layer=1)]))
 
 
 def test_a_list_must_not_end_on_a_row_cut_at_full_strength():
     PIL = pytest.importorskip("PIL.Image")
     from PIL import ImageDraw
-    clip = [20, 60, 400, 100]                                   # the list shows y 60–160
-    row = text("Battery at 15 %", (40, 152, 120, 16), clip=clip, scroll=True)   # half of it is below the edge
+    clip = [20, 60, 400, 100]
+    row = text("Battery at 15 %", (40, 152, 120, 16), clip=clip, scroll=True)
     def picture(strength):
         img = PIL.new("RGB", (440, 300), (15, 15, 15))
         ImageDraw.Draw(img).rectangle([40, 152, 160, 159], fill=(strength, strength, strength))
         return img
-    assert "cut-row" in rules(frame([row]), picture(245))       # drawn at full strength up to the edge
-    assert "cut-row" not in rules(frame([row]), picture(40))    # faded out where it meets the edge
+    assert "cut-row" in rules(frame([row]), picture(245))
+    assert "cut-row" not in rules(frame([row]), picture(40))
     whole = text("Stand-up in 10 minutes", (40, 100, 150, 16), clip=clip, scroll=True)
     assert "cut-row" not in rules(frame([whole]), picture(245))
-    # A wrapped text: only the line that crosses the edge is judged. Three lines from
-    # y 112: the first two are whole and bright, the third crosses at 160 and is faded.
     para = text("Allow Bash: bun test tests/shell in ~/Projects/rice?", (40, 112, 300, 54), clip=clip, scroll=True, lines=3, wraps=True)
     def para_picture(last):
         img = PIL.new("RGB", (440, 300), (15, 15, 15))
         d = ImageDraw.Draw(img)
-        d.rectangle([40, 114, 300, 145], fill=(245, 245, 245))      # lines 1–2, whole
-        d.rectangle([40, 150, 300, 159], fill=(last, last, last))   # line 3, up to the edge
+        d.rectangle([40, 114, 300, 145], fill=(245, 245, 245))
+        d.rectangle([40, 150, 300, 159], fill=(last, last, last))
         return img
     assert "cut-row" not in rules(frame([para]), para_picture(40))
     assert "cut-row" in rules(frame([para]), para_picture(245))

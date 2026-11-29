@@ -1,21 +1,3 @@
-// The shell's words in the user's language: the pure half of Tr.qml.
-//
-// Quickshell 0.3.2 never installs a QTranslator (it builds a plain
-// QQmlEngine), so qsTr() always returns its English source; and Qt's JS
-// engine has no Intl, so no Intl.PluralRules either (docs/design/TRANSLATION.md).
-// Instead: one JSON catalogue per language under shell/i18n/, keyed by the
-// English text, which is also the fallback for any key a catalogue lacks.
-//
-//   { "Shut Down": "Ausschalten",
-//     "{n} update": { "one": "{n} Aktualisierung", "other": "{n} Aktualisierungen" } }
-//
-// Placeholders are {name}; a value is inserted as plain text and never looked
-// up itself (a window title or a notification's text is the sender's, not
-// ours). Plural categories are CLDR's (zero one two few many other), chosen
-// for integers by the language's rule below.
-//
-// Plain ES for Qt's engine: no lookbehind, no spread, no named groups.
-// Typed with JSDoc and checked by tsc (tsconfig.check.json); nothing compiled.
 // @ts-check
 
 /** A catalogue entry: a translation, or one per plural category.
@@ -43,7 +25,6 @@ function family(lang) {
     if (["pl"].indexOf(l) >= 0) return "polish";
     if (["cs", "sk"].indexOf(l) >= 0) return "czech";
     if (["ar"].indexOf(l) >= 0) return "arabic";
-    // French and Brazilian Portuguese count 0 as singular.
     if (l === "fr" || String(lang).replace("-", "_") === "pt_BR") return "zero-one";
     return "one";
 }
@@ -160,7 +141,6 @@ export function n(cat, lang, count, one, other, args) {
     const a = { n: count };
     if (args) for (const k in args) a[k] = args[k];
     const v = cat && Object.prototype.hasOwnProperty.call(cat, one) ? cat[one] : null;
-    // A language with one form (Japanese) may give a plain string.
     if (lang && typeof v === "string" && v) return fill(v, a);
     if (lang && v && typeof v === "object") {
         const form = v[plural(lang, count)] || v.other;

@@ -32,9 +32,9 @@ def test_link_swapped_in_after_the_decision_doesnt_write_to_the_host(agent):
     host = tmp / "home" / "victim"
     host.mkdir()
     args = {"path": "d/file.txt", "content": "pwned"}
-    assert a._write_request(args) is None          # decided: sandbox, no approval
+    assert a._write_request(args) is None
     (ws / "d").rmdir()
-    os.symlink(host, ws / "d")                     # the container swaps the folder for a link
+    os.symlink(host, ws / "d")
     with pytest.raises(a.ToolError):
         a.tool_write(args)
     assert not (host / "file.txt").exists()
@@ -51,7 +51,7 @@ def test_work_prefix_maps_into_this_chat_only(agent):
     full, inside, parts = a._classify({"path": "/work/c1/src/main.py"})
     assert inside and parts == ["src", "main.py"]
     full, inside, parts = a._classify({"path": "/work/other/x"})
-    assert inside and parts == ["other", "x"]          # still inside this chat's folder, never another's
+    assert inside and parts == ["other", "x"]
 
 
 def test_home_path_is_a_host_write_that_needs_approval(agent):

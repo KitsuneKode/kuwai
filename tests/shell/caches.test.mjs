@@ -1,6 +1,3 @@
-// The shell's caches that grow with use stay bounded (shell/services/caches.mjs):
-// the clipboard's per-entry renders, and the assistant's rendered blocks.
-// `bun test tests/shell/caches.test.mjs`
 import { describe, expect, test } from "bun:test";
 import * as Caches from "../../shell/services/caches.mjs";
 import * as ClipState from "../../shell/services/clipstate.mjs";
@@ -21,14 +18,9 @@ describe("pruneKeyed", () => {
   });
 });
 
-// Clipboard.qml's own functions (setRaw, render, liveRefs, pruneCaches), driven
-// like cliphist would: copies arrive on top, the 750-entry cap pushes the
-// oldest out, secrets expire, and the preview renders whatever is selected.
 function clipboard() {
   const s = functions("shell/services/Clipboard.qml", ["setRaw", "render", "liveRefs", "pruneCaches", "ref"], {
     ClipState, Caches, raw: [], items: [], holds: ClipState.empty(), pins: [], renders: {}, thumbs: {}, pending: {}, fileInfo: {},
-    // render() asks who owns an entry's preview (so a render that comes back
-    // for an entry that has gone is dropped): here every entry has an owner.
     previewOwners: new Proxy({}, { get: (t, k) => (k in t ? t[k] : (t[k] = {})) }),
     renderCap: 100,
     capture(args, cb) { cb(JSON.stringify({ kind: "md", html: "<p>" + args[1] + "</p>".repeat(20) })); },
@@ -43,7 +35,7 @@ describe("Clipboard renders", () => {
     s.setRaw([e(3), e(2), e(1)]);
     for (const x of s.raw) s.render(x, () => {});
     expect(Object.keys(s.renders).sort()).toEqual(["1", "2", "3"]);
-    s.setRaw([e(3), e(1)]);                     // 2 deleted (or expired: both go through setRaw)
+    s.setRaw([e(3), e(1)]);
     expect(Object.keys(s.renders).sort()).toEqual(["1", "3"]);
   });
   test("pins keep their render; an unpinned one loses it", () => {
@@ -63,15 +55,15 @@ describe("Clipboard renders", () => {
     let worst = 0;
     for (let i = 0; i < 3000; i++) {
       hist = [{ id: String(next++), pin: "", preview: "copy " + i, kind: "text" }].concat(hist).slice(0, 750);
-      if (i % 7 === 0) hist = hist.filter((_, j) => j !== 3);      // a delete / an expired secret
+      if (i % 7 === 0) hist = hist.filter((_, j) => j !== 3);
       s.setRaw(hist);
       s.render(hist[0], () => {});
-      if (i % 3 === 0 && hist[10]) s.render(hist[10], () => {});   // scrolling back
+      if (i % 3 === 0 && hist[10]) s.render(hist[10], () => {});
       s.thumbs[hist[0].id] = "file:///x"; s.pending[hist[0].id] = true;
       worst = Math.max(worst, Object.keys(s.renders).length);
     }
     const live = new Set(hist.map(e => e.id));
-    expect(worst).toBeLessThanOrEqual(101);                          // the cap, plus the one just added before its prune
+    expect(worst).toBeLessThanOrEqual(101);
     expect(Object.keys(s.renders).every(k => live.has(k))).toBe(true);
     expect(Object.keys(s.thumbs).length).toBeLessThanOrEqual(750);
     expect(Object.keys(s.pending).length).toBeLessThanOrEqual(750);
@@ -112,7 +104,7 @@ describe("the assistant's block HTML", () => {
       const blocks = 3 + (a % 6);
       for (let b = 0; b < blocks; b++) {
         const full = ("Answer " + a + " block " + b + ": ").concat("lorem ipsum dolor sit amet ".repeat(4 + (a * 7 + b) % 30));
-        for (let n = 8; n < full.length; n += 23) {               // the tail growing, 50 ms apart
+        for (let n = 8; n < full.length; n += 23) {
           now += 50;
           Caches.htmlPut(c, md(full.slice(0, n), true), "<p>" + full.slice(0, n) + "</p>", now, { maxChars });
           rendered++;
@@ -123,8 +115,7 @@ describe("the assistant's block HTML", () => {
       }
     }
     expect(rendered).toBeGreaterThan(50000);
-    expect(c.live.size).toBe(0);                                  // every partial superseded
-    // Over the cap only by what the last few seconds rendered (never evicted while young).
+    expect(c.live.size).toBe(0);
     expect(worst).toBeLessThanOrEqual(maxChars + 60000);
     expect(c.map.size).toBeLessThanOrEqual(Caches.HTML_MAX_ENTRIES);
   });
@@ -140,7 +131,7 @@ describe("the assistant's block HTML", () => {
     Caches.htmlPut(c, md("huge"), "z".repeat(5000), 0, { maxChars: 1000 });
     expect(Caches.htmlGet(c, md("huge"))).toBe("z".repeat(5000));
     Caches.htmlPut(c, md("next"), "q", 1000, { maxChars: 1000 });
-    expect(Caches.htmlGet(c, md("huge"))).toBeDefined();          // younger than minAgeMs
+    expect(Caches.htmlGet(c, md("huge"))).toBeDefined();
     Caches.htmlPut(c, md("later"), "r", 10000, { maxChars: 1000 });
     expect(Caches.htmlGet(c, md("huge"))).toBeUndefined();
   });

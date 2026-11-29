@@ -1,4 +1,3 @@
--- No compositor: the actual automation module emits only collected commands.
 package.path = 'hypr/?.lua;hypr/?/init.lua;' .. package.path
 local commands, timers, handlers, state
 local rules_on

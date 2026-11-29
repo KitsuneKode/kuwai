@@ -25,17 +25,17 @@ def ur():
 
 
 @pytest.mark.parametrize("item", [
-    {"path": "/etc/pacman.conf", "action": "delete"},          # unknown action
+    {"path": "/etc/pacman.conf", "action": "delete"},
     {"path": "/etc/pacman.conf", "action": None},
-    {"path": "etc/pacman.conf", "action": "keep"},             # relative
-    {"path": "/home/x/.bashrc", "action": "take"},             # outside /etc
+    {"path": "etc/pacman.conf", "action": "keep"},
+    {"path": "/home/x/.bashrc", "action": "take"},
     {"path": "/etc/../root/.ssh/authorized_keys", "action": "take"},
     {"path": "/etc/./pacman.conf", "action": "take"},
     {"path": "/etc//pacman.conf", "action": "take"},
     {"path": "/etc/pacman.conf\0x", "action": "take"},
-    {"path": ["/etc/pacman.conf"], "action": "take"},          # not a string
+    {"path": ["/etc/pacman.conf"], "action": "take"},
     {"path": 42, "action": "keep"},
-    {"path": "/etc/kuwai-no-such-file-for-tests", "action": "keep"},   # no .pacnew
+    {"path": "/etc/kuwai-no-such-file-for-tests", "action": "keep"},
 ])
 def test_pacnew_refuses(ur, item):
     with pytest.raises((ValueError, FileNotFoundError)):
@@ -64,11 +64,11 @@ def etc(ur, tmp_path, monkeypatch):
 @pytest.mark.parametrize("plant", ["pacnew", "parent"])
 def test_pacnew_refuses_a_symlink_in_the_way(ur, etc, plant):
     d, elsewhere = etc
-    if plant == "pacnew":                                     # X.pacnew is a link to another file
+    if plant == "pacnew":
         (d / "app.conf").write_text("yours")
         (d / "app.conf.pacnew").symlink_to(elsewhere / "shadow.pacnew")
         path = d / "app.conf"
-    else:                                                     # a folder on the way is a link
+    else:
         (d / "linked").symlink_to(elsewhere, target_is_directory=True)
         path = d / "linked" / "shadow"
     with pytest.raises(ValueError, match="symlink in the way"):

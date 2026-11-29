@@ -43,9 +43,9 @@ describe('context menu', () => {
 
   test('the card opens at the point and flips where it would run out', () => {
     expect(place(100, 50, 200, 150, 780, 560, 8)).toEqual({ x: 100, y: 50, ox: 0, oy: 0 });
-    expect(place(700, 50, 200, 150, 780, 560, 8)).toEqual({ x: 500, y: 50, ox: 1, oy: 0 });     // flips left
-    expect(place(100, 500, 200, 150, 780, 560, 8)).toEqual({ x: 100, y: 350, ox: 0, oy: 1 });   // flips up
-    expect(place(100, 60, 200, 150, 780, 170, 8)).toEqual({ x: 100, y: 12, ox: 0, oy: 0 });     // no room either way: kept inside
+    expect(place(700, 50, 200, 150, 780, 560, 8)).toEqual({ x: 500, y: 50, ox: 1, oy: 0 });
+    expect(place(100, 500, 200, 150, 780, 560, 8)).toEqual({ x: 100, y: 350, ox: 0, oy: 1 });
+    expect(place(100, 60, 200, 150, 780, 170, 8)).toEqual({ x: 100, y: 12, ox: 0, oy: 0 });
     expect(place(5, 2, 200, 100, 780, 560, 8)).toEqual({ x: 8, y: 8, ox: 0, oy: 0 });
   });
 });

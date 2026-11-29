@@ -41,7 +41,7 @@ def run_agent(tmp_path):
                 "KUWAI_TEST_TMP": str(tmp_path),
                 "KUWAI_SANDBOX": "off",
                 "KUWAI_AGENT_TOOLS": "all",
-                "KUWAI_FETCH_ALLOW_LOCAL": "1",      # the fake web lives on 127.0.0.1
+                "KUWAI_FETCH_ALLOW_LOCAL": "1",
                 "XDG_CONFIG_HOME": str(tmp_path / "config"),
                 "XDG_CACHE_HOME": str(tmp_path / "cache"),
                 "KUWAI_SANDBOX_DIR": str(tmp_path / "sandbox"),

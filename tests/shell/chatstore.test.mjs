@@ -1,9 +1,3 @@
-// The assistant keeps one chat's messages in memory, not all of them, and
-// nothing is lost on the way: the old one-file store splits into chat files,
-// every chat round-trips through its file, a failed write keeps the chat in
-// memory, and chat files the list lost come back. ChatStore's rules, then
-// OllamaService.qml's own functions over a fake disk.
-// `bun test tests/shell/chatstore.test.mjs`
 import { describe, expect, test } from "bun:test";
 import * as ChatStore from "../../shell/services/ai/chatstore.mjs";
 import * as Turn from "../../shell/services/ai/turn.mjs";
@@ -66,7 +60,6 @@ describe("ChatStore", () => {
   });
 });
 
-// ── OllamaService.qml's store, over a fake disk ─────────────────────────────
 const NAMES = ["openStore", "splitLegacy", "docsById", "adoptOrphans", "loadChat", "contentOf", "hold", "release", "leave", "markDirty",
   "writeChat", "flush", "ensureInitialSession", "newChat", "forkAt", "switchSession", "renameSession", "deleteSession", "patchSession",
   "syncCurrentSession", "sendIn", "startTurn", "finishTurn", "withParts", "chatInMemory", "chatMatches", "chatSnippet"];
@@ -115,7 +108,7 @@ describe("OllamaService store", () => {
     const s = service(disk);
     s.openStore(disk[INDEX]);
     expect(s.storeLoaded).toBe(true);
-    expect(disk[STATE + "/ai-sessions.legacy.json"]).toBe(JSON.stringify(old, null, 2));   // the original, aside
+    expect(disk[STATE + "/ai-sessions.legacy.json"]).toBe(JSON.stringify(old, null, 2));
     expect(ChatStore.readIndex(disk[INDEX]).kind).toBe("v2");
     expect(inMemory(s)).toEqual([old[0].id]);
     expect(s.sessions.every(c => !("messages" in c))).toBe(true);
@@ -125,9 +118,7 @@ describe("OllamaService store", () => {
       expect(d.summary).toBe(c.summary);
       expect(d.summaryUpTo).toBe(c.summaryUpTo);
     }
-    // The index is written after every chat file.
     expect(s.writes.lastIndexOf(INDEX)).toBeGreaterThan(Math.max(...old.map(c => s.writes.indexOf(ChatStore.chatPath(DIR, c.id)))));
-    // A second start reads the new store: nothing rewritten, same list.
     const again = service(disk);
     again.openStore(disk[INDEX]);
     expect(again.writes).toEqual([]);
@@ -143,7 +134,6 @@ describe("OllamaService store", () => {
     s.openStore(text);
     expect(s.storeLoaded).toBe(false);
     expect(disk[INDEX]).toBe(text);
-    // Chats still open from the old file.
     s.switchSession(old[3].id);
     expect(s.messages.map(m => m.text)).toEqual(old[3].messages.map(m => m.text));
     s.flush();
@@ -154,11 +144,11 @@ describe("OllamaService store", () => {
     const disk = {};
     const s = service(disk);
     s.openStore("");
-    const want = {};                       // id → texts, the truth
+    const want = {};
     let clock = 1;
     for (let i = 0; i < 300; i++) {
       s.newChat();
-      s.activeSessionId = String(1800000000000 + i);   // newChat's Date.now() ids can collide in a fast loop
+      s.activeSessionId = String(1800000000000 + i);
       s.sessions = [Object.assign({}, s.sessions[0], { id: s.activeSessionId })].concat(s.sessions.slice(1));
       s.messages = [user("hello " + i, clock++)];
       s.syncCurrentSession();
@@ -180,7 +170,6 @@ describe("OllamaService store", () => {
     }
     s.flush();
     expect(worst).toBeLessThanOrEqual(1);
-    // Restart from what's on disk: every chat, every message.
     const again = service(disk);
     again.openStore(disk[INDEX]);
     for (const id of Object.keys(want)) {
@@ -246,11 +235,11 @@ describe("OllamaService store", () => {
     const disk = {};
     const s = service(disk);
     s.openStore(JSON.stringify(legacyStore(4, 2)));
-    disk[INDEX] = JSON.stringify([{ id: "1900000000000", title: "New Chat", model: "m", messages: [] }]);   // what an old shell writes
+    disk[INDEX] = JSON.stringify([{ id: "1900000000000", title: "New Chat", model: "m", messages: [] }]);
     const again = service(disk);
     again.openStore(disk[INDEX]);
     expect(again.sessions.map(c => c.id).sort()).toEqual(["1700000000000", "1700000000001", "1700000000002", "1700000000003", "1900000000000"]);
-    expect(chatOnDisk(disk, "1700000000002").messages.length).toBe(2);         // the split didn't shrink it
+    expect(chatOnDisk(disk, "1700000000002").messages.length).toBe(2);
   });
 
   test("delete removes the chat's file; fork writes the new chat", () => {
@@ -276,10 +265,10 @@ describe("OllamaService store", () => {
     s.openStore(JSON.stringify(legacyStore(3, 2)));
     const [a, b] = s.sessions;
     expect(s.chatMatches(a, "question 0.0")).toBe(true);
-    expect(s.chatMatches(b, "question 1.0")).toBe(false);          // not in memory, no hits yet
+    expect(s.chatMatches(b, "question 1.0")).toBe(false);
     s.searchFor = "question 1.0"; s.searchHits = { [b.id]: "question 1.0" };
     expect(s.chatMatches(b, "question 1.0")).toBe(true);
     expect(s.chatSnippet(b, "question 1.0")).toBe("question 1.0");
-    expect(s.chatMatches(b, "chat 1")).toBe(true);                  // the title
+    expect(s.chatMatches(b, "chat 1")).toBe(true);
   });
 });

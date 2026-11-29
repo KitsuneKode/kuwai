@@ -48,7 +48,7 @@ cp "{pics}/$(basename "$url")" "$dest"
     r = subprocess.run(["bash", str(repo / "bin/kuwai-theme"), "install", "demo-night"], env=env, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     dest = home / ".config/hyde/themes/Demo Night"
-    assert (dest / "kitty.theme").read_text() == "# kitty.theme of demo-night\n"     # its own palette, not a borrowed one
+    assert (dest / "kitty.theme").read_text() == "# kitty.theme of demo-night\n"
     assert (dest / "ghostty.theme").exists() and (dest / "hypr.theme").exists()
     wall = dest / "wall.set"
     assert wall.is_symlink() and wall.resolve().parent == (dest / "wallpapers").resolve()
@@ -56,5 +56,4 @@ cp "{pics}/$(basename "$url")" "$dest"
     walls = sorted(p.name for p in (dest / "wallpapers").glob("*.jpg"))
     assert walls == ["01-a.jpg", "02-b.jpg", "04-d.jpg"], "Commons' sha1: pins are checked as sha1; a file that doesn't match is skipped"
     assert "checksum differs" in r.stderr
-    # run again: nothing breaks, nothing is fetched twice
     assert subprocess.run(["bash", str(repo / "bin/kuwai-theme"), "install", "demo-night"], env=env, capture_output=True, text=True, timeout=60).returncode == 0

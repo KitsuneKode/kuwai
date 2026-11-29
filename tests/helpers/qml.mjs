@@ -1,4 +1,3 @@
-// Execute production QML JavaScript functions with explicit synthetic boundary adapters.
 import { readFileSync } from 'node:fs';
 export function functions(path, names, scope) {
   const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');

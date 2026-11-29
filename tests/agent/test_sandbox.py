@@ -24,7 +24,7 @@ def test_write_then_run_in_chat_folder(run_agent, tmp_path):
               answer()]
     events, fake = run_agent(USER, script, caps=CAPS, env=ON)
     assert "sandbox_run" in names(fake.requests[0])
-    assert not of_type(events, "request.opened")            # no approval
+    assert not of_type(events, "request.opened")
     write = started(events, "file_change")[0]
     assert write["title"] == "Writing hello.py"
     assert completion(events, write["id"])["output"] == "Wrote hello.py (1 lines)"

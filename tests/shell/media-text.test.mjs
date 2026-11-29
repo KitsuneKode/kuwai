@@ -1,5 +1,3 @@
-// Track titles and sources for people (shell/services/mediaText.js).
-//   bun test tests/shell/media-text.test.mjs
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 

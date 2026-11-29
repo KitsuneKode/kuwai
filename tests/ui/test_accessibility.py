@@ -86,7 +86,7 @@ def parse(src):
     """A QML file as a tree of objects; each object's own text excludes its children."""
     text = blank(src)
     root = Obj("<file>", 0, None)
-    stack = [root]             # objects and JS blocks (None) in order
+    stack = [root]
     objs = []
     line, seg = 1, 0
     owner = lambda: next(o for o in reversed(stack) if o is not None)
@@ -97,7 +97,6 @@ def parse(src):
             start = max(text.rfind("\n", 0, i), text.rfind(";", 0, i), text.rfind("{", 0, i), text.rfind("}", 0, i))
             head = text[start + 1:i]
             m = OBJECT_HEAD.search(head)
-            # "prop: Type {" is an object; "onX: {" and "=> {" are code.
             if m and not re.search(r"(=>|\)|\bfunction\b[^{]*)\s*$", head):
                 o = Obj(m.group(1).split(".")[-1], line, owner())
                 owner().children.append(o)
@@ -142,8 +141,6 @@ def target(handler):
     return handler
 
 
-# Roles that hold other things: their handler closes or steps back (a scrim, a
-# backdrop), and the way to do that is the named button or key beside it.
 CONTAINERS = ("Pane", "Dialog", "PopupMenu", "Grouping")
 
 
@@ -228,10 +225,8 @@ def test_parser_finds_the_known_patterns():
     assert acts(hs[0]) and acts(hs[1]) and not acts(hs[2]) and not acts(hs[3])
     assert target(hs[1]).type == "Rectangle" and not declared(target(hs[1]))
     assert {o.type for o in objs} >= {"Behavior", "NumberAnimation", "ComboBox"}
-    assert objs[0].text().count("Accessible.name") == 1   # a qualified type is its own object
+    assert objs[0].text().count("Accessible.name") == 1
 
-
-# --- every Accessible.* the shell uses exists in this Qt --------------------
 
 QML = shutil.which("qml6") or next((p for p in ("/usr/lib/qt6/bin/qml",) if os.access(p, os.X_OK)), None)
 USE = re.compile(r"\bAccessible\.([a-zA-Z]\w*)")

@@ -30,7 +30,7 @@ def test_approved_hostname_cannot_rebind_to_private_at_connect(monkeypatch,trans
     agent.check_public('https://fixture.invalid')
     with pytest.raises(agent.BlockedURL):
         agent._PinnedHTTPS('fixture.invalid').connect()
-    assert sockets == []  # Refused before a private socket was even created.
+    assert sockets == []
 
 
 @pytest.mark.parametrize('peer',['127.0.0.1','::1','10.0.0.1','169.254.1.1'])

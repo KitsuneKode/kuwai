@@ -1,4 +1,3 @@
-// Spend from local agent logs (lib/spend.mjs, bin/kuwai-spend).
 import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,7 +34,6 @@ describe('pricing', () => {
     expect(priceOf(prices, 'claude-opus-5-5')).toMatchObject({ in: 4, out: 20, cacheRead: 0.2 });
     expect(priceOf(prices, 'claude-sonnet-5')).toMatchObject({ in: 2 });
     expect(priceOf(prices, 'claude-sonnet-5-5')).toMatchObject({ cacheRead: 0.1 });
-    // 1M in, 1M out, 1M 5-minute writes (1.25×), 1M 1-hour writes (2×), 1M reads.
     const c = costOf(prices, { provider: 'claude', model: 'claude-opus-5-5', in: 1e6, out: 1e6, cacheWrite: 1e6, cacheWrite1h: 1e6, cacheRead: 1e6 });
     expect(c).toBeCloseTo(4 + 20 + 5 + 8 + 0.2, 6);
   });
@@ -50,7 +48,7 @@ describe('pricing', () => {
     const rec = (day, n) => ({ provider: 'claude', model: 'claude-haiku-5-5', day, in: n, out: 0, cacheWrite: 0, cacheWrite1h: 0, cacheRead: 0 });
     add(days, rec('2026-11-20', 1e6), 0.1);
     add(days, rec('2026-11-14', 1e6), 0.1);
-    add(days, rec('2026-11-13', 1e6), 0.1);           // eight days back: not in the week
+    add(days, rec('2026-11-13', 1e6), 0.1);
     const s = summary(days, '2026-11-20');
     expect(s.claude.today.tokens).toBe(1e6);
     expect(s.claude.week).toEqual({ tokens: 2e6, cost: 0.2, priced: true });
@@ -77,12 +75,12 @@ describe('kuwai-spend reads only what is new', () => {
       const r = spawnSync('node', [bin], { env: { HOME: home, XDG_CACHE_HOME: join(home, 'cache'), PATH: process.env.PATH }, encoding: 'utf8' });
       return JSON.parse(r.stdout.trim().split('\n').pop()).providers.claude.today.tokens;
     };
-    writeFileSync(log, line('a', 100) + line('a', 100) + line('b', 10));   // a's second block repeats its usage
+    writeFileSync(log, line('a', 100) + line('a', 100) + line('b', 10));
     expect(run()).toBe(110);
     appendFileSync(log, line('c', 1));
     expect(run()).toBe(111);
-    expect(run()).toBe(111);                                               // nothing new: nothing added
-    appendFileSync(log, '{"type":"assistant","timestamp":"' + now);        // half a line: waits
+    expect(run()).toBe(111);
+    appendFileSync(log, '{"type":"assistant","timestamp":"' + now);
     expect(run()).toBe(111);
   });
 });

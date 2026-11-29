@@ -25,7 +25,7 @@ create table orchestration_v2_projection_turn_items (thread_id text, run_id text
 create table projection_projects (project_id text, title text);
 """
 
-NOW = "2099-01-01T00:00:00.000Z"      # every "recent" time below is in the future: within 3 days of now
+NOW = "2099-01-01T00:00:00.000Z"
 LATER = "2099-01-02T00:00:00.000Z"
 
 
@@ -102,13 +102,12 @@ def test_only_real_work_counts(tmp_path):
     d = read(tmp_path)
     assert d["alive"] is True and d["env"] == "env-1"
     titles = {i["title"]: i for i in d["items"]}
-    # silent, queued, delegated and settled threads are not listed at all
     for hidden in ("Only a silent run", "Only queued", "Delegated child", "Settled", "Done and seen"):
         assert hidden not in titles, hidden
-    assert d["running"] == 1                       # Working; the one waiting on a child is not work
+    assert d["running"] == 1
     assert titles["Waits on a child"]["blocked"] is True
-    assert d["waiting"] == 3 and titles["Needs approval"]["status"] == "waiting"   # an approval, a question, a guest
-    assert d["items"][0]["title"] == "Needs approval"       # attention first
+    assert d["waiting"] == 3 and titles["Needs approval"]["status"] == "waiting"
+    assert d["items"][0]["title"] == "Needs approval"
     assert titles["Done, not seen"]["status"] == "completed"
     assert titles["Hit a limit"]["status"] == "failed" and titles["Hit a limit"]["limited"] is True
     assert titles["Hit a limit"]["resetAt"] == ""
@@ -127,8 +126,8 @@ def test_every_unseen_finished_thread_is_counted(tmp_path):
     db.commit()
     db.close()
     d = read(tmp_path)
-    assert d["finished"] == 33                                  # the three of build() and thirty more
-    assert len([i for i in d["items"] if i["status"] in ("completed", "failed")]) == 24   # the newest, as rows
+    assert d["finished"] == 33
+    assert len([i for i in d["items"] if i["status"] in ("completed", "failed")]) == 24
 
 
 def test_not_running_without_the_server(tmp_path):
@@ -165,10 +164,9 @@ def reply(tmp_path, *args):
 def test_the_last_reply_of_one_thread(tmp_path):
     build(tmp_path)
     got = reply(tmp_path, "t-done")
-    assert got["text"].startswith("The **last** reply.") and got["at"] == LATER      # the newest one that says something, not mine
-    assert reply(tmp_path, "t-work") == {}                                             # a thread with no reply yet
+    assert got["text"].startswith("The **last** reply.") and got["at"] == LATER
+    assert reply(tmp_path, "t-work") == {}
     assert reply(tmp_path, "no-such-thread") == {}
-    # An id is letters, digits and : _ . - ; anything else is refused before the query.
     for bad in ("", "t-done' or '1'='1", "t-done; drop table x", "t done", "$(id)"):
         assert reply(tmp_path, bad) == {}, bad
     assert reply(tmp_path) == {}

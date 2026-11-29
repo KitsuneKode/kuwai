@@ -32,7 +32,7 @@ def test_whitespace_quotes_and_non_ascii_still_match(tmp_path):
 
 def test_ignores_files_that_arent_chats(tmp_path):
     chat(tmp_path, "1", ["needle"])
-    tmp_path.joinpath("2.json").write_text('{"id":"2","messages":[{"text":"needle"')     # cut short
+    tmp_path.joinpath("2.json").write_text('{"id":"2","messages":[{"text":"needle"')
     tmp_path.joinpath("not a chat.json").write_text('{"messages":[{"text":"needle"}]}')
     tmp_path.joinpath("3.txt").write_text("needle")
     assert find(tmp_path, "needle") == {"1": "needle"}

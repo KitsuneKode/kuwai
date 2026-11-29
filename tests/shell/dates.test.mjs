@@ -1,7 +1,3 @@
-// shell/config/dates.mjs: the date and time shapes cut from a locale's own
-// formats. The format strings are Qt 6.12's (Locale.dateFormat(LongFormat),
-// timeFormat(ShortFormat)); tests/shell/test_dates_locale.py runs the same
-// module in Qt's engine under real locales.
 import { expect, test } from 'bun:test';
 import { tokenize, build, without, dateShapes, timeShapes, weekOrder, leadDays, dayOffset, relativeDay, resolve, formatter } from '../../shell/config/dates.mjs';
 
@@ -60,7 +56,7 @@ test('the hour cycle is the setting; the marker and separator are the locale\'s'
   expect(timeShapes(QT.ko_KR[1], false).time).toBe('Ap h:mm');
   expect(timeShapes(QT.ko_KR[1], true).time).toBe('HH:mm');
   expect(timeShapes(QT.de_DE[1], false).time).toBe('h:mm Ap');
-  expect(timeShapes(QT.ja_JP[1], true).time).toBe('H:mm');        // the locale's own 24-hour digits
+  expect(timeShapes(QT.ja_JP[1], true).time).toBe('H:mm');
   expect(timeShapes(QT.fi_FI[1], true)).toEqual({ time: 'H.mm', clock: 'H.mm', clockSeconds: 'H.mm.ss' });
   expect(timeShapes('', true).time).toBe('HH:mm');
 });
@@ -70,7 +66,7 @@ test('a 12-hour clock without its marker writes the hour itself', () => {
   expect(resolve('h:mm', at, false, null)).toBe('9:mm');
   expect(resolve('hh:mm', new Date(2026, 10, 17, 0, 5), false, null)).toBe('12:mm');
   expect(resolve('hh:mm', new Date(2026, 10, 17, 8, 5), false, null)).toBe('08:mm');
-  expect(resolve('h:mm Ap', at, false, null)).toBe('h:mm Ap');     // Qt does it right with a marker
+  expect(resolve('h:mm Ap', at, false, null)).toBe('h:mm Ap');
   expect(resolve('HH:mm', at, true, null)).toBe('HH:mm');
 });
 
@@ -78,7 +74,7 @@ test('a month without a day is named on its own', () => {
   const names = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
   const at = new Date(2026, 10, 17);
   expect(resolve('MMMM yyyy', at, true, m => names[m])).toBe('ноябрь yyyy');
-  expect(resolve('MMMM yyyy', new Date(2026, 4, 1), true, () => 'May')).toBe("'May' yyyy");   // quoted: M, a, y are fields
+  expect(resolve('MMMM yyyy', new Date(2026, 4, 1), true, () => 'May')).toBe("'May' yyyy");
   expect(resolve('d MMMM', at, true, m => names[m])).toBe('d MMMM');
 });
 
@@ -87,7 +83,6 @@ test('the week starts on the locale\'s first day', () => {
   expect(weekOrder(1)).toEqual([1, 2, 3, 4, 5, 6, 0]);
   expect(weekOrder(6)).toEqual([6, 0, 1, 2, 3, 4, 5]);
   expect(weekOrder(8)).toEqual([1, 2, 3, 4, 5, 6, 0]);
-  // November 2026 starts on a Sunday.
   const first = new Date(2026, 10, 1).getDay();
   expect([leadDays(first, 0), leadDays(first, 1), leadDays(first, 6)]).toEqual([0, 6, 1]);
   expect(leadDays(1, 1)).toBe(0);
@@ -96,7 +91,7 @@ test('the week starts on the locale\'s first day', () => {
 test('relative days count local midnights, across daylight saving', () => {
   const old = process.env.TZ; process.env.TZ = 'Europe/Berlin';
   try {
-    const now = new Date(2026, 2, 30, 0, 30);          // the day after the clocks went forward
+    const now = new Date(2026, 2, 30, 0, 30);
     expect(dayOffset(new Date(2026, 2, 29, 23, 59), now)).toBe(-1);
     expect(relativeDay(new Date(2026, 2, 29, 1, 0), now)).toBe('Yesterday');
     expect(relativeDay(new Date(2026, 2, 30, 23, 0), now)).toBe('Today');

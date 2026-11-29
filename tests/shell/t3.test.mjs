@@ -1,4 +1,3 @@
-// What a T3 thread's row says, and the reply preview. `bun test tests/shell/t3.test.mjs`
 import { describe, expect, test } from "bun:test";
 import { stateOf, stateGlyph, spoken, since, excerpt } from "../../shell/services/t3.mjs";
 
@@ -7,7 +6,7 @@ describe("the row names the state", () => {
     expect(stateOf({ status: "waiting", ask: "approval" }).word).toBe("Approval");
     expect(stateOf({ status: "waiting", ask: "question" }).word).toBe("Question");
     expect(stateOf({ status: "waiting", ask: "request" }).word).toBe("Request");
-    expect(stateOf({ status: "waiting" }).word).toBe("Needs you");              // an older helper: still true
+    expect(stateOf({ status: "waiting" }).word).toBe("Needs you");
     for (const ask of ["approval", "question", "request", undefined]) expect(stateOf({ status: "waiting", ask }).tone).toBe("attention");
   });
   test("parked on another thread is not working", () => {

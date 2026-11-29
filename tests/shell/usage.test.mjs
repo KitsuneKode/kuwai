@@ -1,9 +1,7 @@
-// The Usage panel's forecast and freshness. `bun test tests/shell/usage.test.mjs`
 import { describe, expect, test } from "bun:test";
 import { elapsed, runsOut, span, freshness, sourceName } from "../../shell/services/usage.mjs";
 
 const MIN = 60000, H = 60 * MIN, now = 1_800_000_000_000;
-// A window `gone` into its `len`, with `used` % spent.
 const win = (len, gone, used) => ({ used, durationMins: len / MIN, resetsAt: now + (len - gone) });
 
 describe("runsOut: will it be spent before it resets?", () => {
@@ -17,17 +15,16 @@ describe("runsOut: will it be spent before it resets?", () => {
     expect(runsOut(win(5 * H, 4 * H, 30), now)).toBe(null);
   });
   test("a little early is not worth a line (under 5 % of the window)", () => {
-    // 52 % at the half-way mark: out about 12 min before a 5-hour reset.
     expect(runsOut(win(5 * H, 2.5 * H, 52), now)).toBe(null);
   });
   test("too soon to tell: the window just began, or nearly nothing is used", () => {
-    expect(runsOut(win(5 * H, 5 * MIN, 20), now)).toBe(null);          // 5 minutes in
-    expect(runsOut(win(7 * 24 * H, 6 * H, 9), now)).toBe(null);        // 3.6 % of a week
-    expect(runsOut(win(7 * 24 * H, 2 * 24 * H, 4), now)).toBe(null);   // 4 % used
+    expect(runsOut(win(5 * H, 5 * MIN, 20), now)).toBe(null);
+    expect(runsOut(win(7 * 24 * H, 6 * H, 9), now)).toBe(null);
+    expect(runsOut(win(7 * 24 * H, 2 * 24 * H, 4), now)).toBe(null);
   });
   test("a week being spent twice as fast as it lasts", () => {
     const r = runsOut(win(7 * 24 * H, 2 * 24 * H, 60), now);
-    expect(Math.round(r.inMs / H)).toBe(32);                           // 40 % left at 30 %/day
+    expect(Math.round(r.inMs / H)).toBe(32);
     expect(Math.round(r.earlyMs / H)).toBe(88);
   });
   test("spent already, or missing what a forecast needs", () => {

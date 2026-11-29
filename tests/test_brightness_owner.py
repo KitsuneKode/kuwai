@@ -38,24 +38,23 @@ def test_only_the_sessions_copy_may_replace(tmp_path):
         (d / "lib/brightness/brightness.py").write_text("x\n")
     assert bc.session_copy(stable / "lib/brightness/brightness.py", str(stable)) is True
     assert bc.session_copy(dev / "lib/brightness/brightness.py", str(stable)) is False
-    assert bc.session_copy(stable / "lib/brightness/brightness.py", "") is False      # no session root known: never replace
+    assert bc.session_copy(stable / "lib/brightness/brightness.py", "") is False
 
 
 def test_stale_when_another_copy_changed_code_or_no_owner(tmp_path):
     mine = {"path": "/s/brightness.py", "sha": "abc"}
-    assert bc.stale_daemon(tmp_path, mine) is True                                   # a controller from before it said
+    assert bc.stale_daemon(tmp_path, mine) is True
     (tmp_path / "owner").write_text(json.dumps(mine))
     assert bc.stale_daemon(tmp_path, mine) is False
     (tmp_path / "owner").write_text(json.dumps({"path": "/dev/brightness.py", "sha": "abc"}))
-    assert bc.stale_daemon(tmp_path, mine) is True                                   # another checkout
+    assert bc.stale_daemon(tmp_path, mine) is True
     (tmp_path / "owner").write_text(json.dumps({"path": "/s/brightness.py", "sha": "old"}))
-    assert bc.stale_daemon(tmp_path, mine) is True                                   # the same file before a promote
+    assert bc.stale_daemon(tmp_path, mine) is True
     (tmp_path / "owner").write_text("not json")
     assert bc.stale_daemon(tmp_path, mine) is True
 
 
 def test_stop_only_signals_the_controller(tmp_path):
-    # A bystander of yours whose pid ends up in the file is never signalled.
     bystander = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
     try:
         (tmp_path / "pid").write_text(str(bystander.pid))
@@ -64,7 +63,6 @@ def test_stop_only_signals_the_controller(tmp_path):
         assert bystander.poll() is None
     finally:
         bystander.kill()
-    # The controller's own command line is.
     script = tmp_path / "brightness.py"
     script.write_text("import time\ntime.sleep(30)\n")
     daemon = subprocess.Popen([sys.executable, str(script), "--serve"])

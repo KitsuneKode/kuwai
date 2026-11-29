@@ -61,7 +61,7 @@ def test_only_web_and_mail_links_are_clickable():
                   "[e](mailto:a@b.c) [f](HTTPS://ok.example)")
     assert "file:" not in h and "smb:" not in h and "javascript" not in h and "vscode:" not in h
     assert '<a href="mailto:a@b.c">e</a>' in h and '<a href="HTTPS://ok.example">f</a>' in h
-    assert ">a<" not in h and "a " in h      # the label stays as text
+    assert ">a<" not in h and "a " in h
 
 
 def test_images_and_raw_html_never_become_tags():

@@ -55,18 +55,18 @@ def test_a_444_loop_plays_now_and_gets_a_420_copy(tmp_path):
     home = tmp_path / "home"
     (home / ".local/state/live-wallpaper").mkdir(parents=True)
     (home / "run").mkdir()
-    src = tmp_path / "loop 444.mp4"                    # a space in the name: it is an argument, never pasted
+    src = tmp_path / "loop 444.mp4"
     clip(src, "yuv444p")
     last = home / ".local/state/live-wallpaper/last"
     last.write_text(str(src))
     before = last.stat().st_mtime_ns
 
-    assert playable(home, src) == src                  # the original, at once
+    assert playable(home, src) == src
     copy = wait_for_copy(home)
     assert pix_fmt(copy) == "yuv420p"
-    assert last.read_text() == str(src)                # the pick is unchanged…
-    assert last.stat().st_mtime_ns > before            # …and written again, so the shell asks once more
-    assert playable(home, src) == copy                 # from now on, the copy
+    assert last.read_text() == str(src)
+    assert last.stat().st_mtime_ns > before
+    assert playable(home, src) == copy
     assert not list((home / ".cache/kuwai/live").glob("*.part"))
 
 
@@ -90,7 +90,7 @@ def test_a_changed_file_gets_a_new_copy(tmp_path):
     clip(tmp_path / "other.mp4", "yuv444p")
     os.replace(tmp_path / "other.mp4", src)
     os.utime(src, (time.time() + 5, time.time() + 5))
-    assert playable(home, src) == src                  # not the old copy
+    assert playable(home, src) == src
     end = time.time() + 30
     while time.time() < end and len(list((home / ".cache/kuwai/live").glob("*.mp4"))) < 2:
         time.sleep(0.2)
@@ -109,8 +109,6 @@ def test_what_cannot_be_read_is_played_as_it_is(tmp_path):
 
 
 def test_a_gpu_encoder_that_fails_still_gets_a_copy_from_x264(tmp_path):
-    # With the card's memory taken (a dictation model, the shell's players), h264_nvenc is listed
-    # but can't open; the copy was then never made and the loop played on the CPU for good.
     home = tmp_path / "home"
     (home / ".local/state/live-wallpaper").mkdir(parents=True)
     (home / "run").mkdir()

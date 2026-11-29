@@ -1,15 +1,3 @@
-// The swipe, driven by a real pointer in a private window (bin/kuwai-ui-test
-// --case gestures --motion full). What a gesture has to do, each as a check:
-//
-//   while the pointer is down the row IS the pointer (1:1, fade tied to distance)
-//   let go short and slow: it comes home
-//   let go past 40 % of its width: it leaves
-//   a flick leaves from anywhere; a flick back home keeps it
-//   caught on its way home, it stays under the pointer (no jump)
-//   sent away by a button it leaves without a throw
-//
-// and the lock screen's cards are that same swipe (they had their own once).
-// With --motion reduced the same run checks that nothing is left mid-way.
 import QtQuick
 import QtQuick.Window
 import QtTest
@@ -25,7 +13,7 @@ ShellRoot {
         visible: true
         width: 480; height: 460
         color: Theme.glassSolid
-        property int went: 0                  // times the row said it was leaving
+        property int went: 0
 
         Rectangle {
             id: row
@@ -72,7 +60,6 @@ ShellRoot {
             scene.contentItem.grabToImage(result => { result.saveToFile("/out/gestures-failure.png"); Qt.quit(); });
         }
         function near(a, b, tol) { return Math.abs(a - b) <= tol; }
-        // Press on the row and move `to` px sideways in `steps` moves, `ms` apart.
         function pull(to, steps, ms, y) {
             const at = y === undefined ? cy : y;
             driver.mousePress(scene.contentItem, cx, at, Qt.LeftButton);
@@ -86,7 +73,6 @@ ShellRoot {
             onTriggered: {
                 const still = Theme.reduceMotion;
 
-                // 1 · Down: the row is the pointer, and the fade is the distance.
                 scene.pull(80, 8, 20);
                 if (!swipe.active) { scene.fail("a sideways drag did not take the row"); return; }
                 const first = swipe.offset;
@@ -95,14 +81,12 @@ ShellRoot {
                 if (!scene.near(swipe.offset - first, 20, 1)) { scene.fail("20 px of pointer did not move the row 20 px"); return; }
                 if (!scene.near(swipe.fade, 1 - swipe.offset / row.width, 0.01)) { scene.fail("the fade is not the distance travelled"); return; }
 
-                // 2 · Let go short, having stopped: it comes home, and says nothing.
                 driver.wait(180);
                 scene.drop(100);
                 if (swipe.gone || scene.went !== 0) { scene.fail("a short, stopped drag sent the row away"); return; }
                 driver.wait(700);
                 if (!scene.near(swipe.offset, 0, 1)) { scene.fail("the row did not come home"); return; }
 
-                // 3 · Caught on its way home: it stays under the pointer.
                 if (!still) {
                     scene.pull(150, 10, 16);
                     driver.wait(180);
@@ -110,11 +94,9 @@ ShellRoot {
                     driver.wait(50);
                     const flying = swipe.offset;
                     if (flying <= 20 || flying >= 150) { scene.fail("the row was not on its way home 50 ms after release"); return; }
-                    scene.pull(24, 3, 12);                       // press again where the pointer is and nudge it
+                    scene.pull(24, 3, 12);
                     if (!swipe.active) { scene.fail("the row could not be caught mid-flight"); return; }
                     const held = swipe.offset;
-                    // From where it was when the hand took it (it flew on for the few
-                    // milliseconds a drag takes to be recognised), not from home.
                     if (swipe.grab < 5 || swipe.grab > flying + 1) { scene.fail("caught mid-flight, the row was not taken from where it was (was " + Math.round(flying) + ", taken at " + Math.round(swipe.grab) + ")"); return; }
                     if (!scene.near(held, swipe.grab + 24, 1.5)) { scene.fail("caught mid-flight, the row jumped away from the pointer"); return; }
                     driver.wait(200);
@@ -124,7 +106,6 @@ ShellRoot {
                     if (swipe.gone || !scene.near(swipe.offset, 0, 1)) { scene.fail("released after a catch, the row did not come home"); return; }
                 }
 
-                // 4 · A flick leaves from a quarter of the way.
                 scene.pull(100, 4, 8);
                 scene.drop(100);
                 if (!swipe.gone || scene.went !== 1) { scene.fail("a flick outward did not send the row away"); return; }
@@ -132,7 +113,6 @@ ShellRoot {
                 if (!scene.near(Math.abs(swipe.offset), row.width, 2) || swipe.fade > 0.02) { scene.fail("a row that left is not out and faded"); return; }
                 scene.home();
 
-                // 5 · Past 40 % of its width, however slowly.
                 scene.pull(180, 12, 20);
                 driver.wait(180);
                 scene.drop(180);
@@ -140,9 +120,6 @@ ShellRoot {
                 driver.wait(400);
                 scene.home();
 
-                // 6 · Out, then flicked back: it stays, though it is let go past the line.
-                // (A hand's flick: about a tenth of a second. Speed is read over the
-                // last 100 ms of the drag, so a twitch shorter than that is not one.)
                 scene.pull(340, 17, 20);
                 for (let i = 1; i <= 6; i++) driver.mouseMove(scene.contentItem, scene.cx + 340 - 25 * i, scene.cy, 16, Qt.LeftButton);
                 scene.drop(190);
@@ -150,7 +127,6 @@ ShellRoot {
                 driver.wait(700);
                 if (!scene.near(swipe.offset, 0, 1)) { scene.fail("flicked back, the row did not come home"); return; }
 
-                // 7 · Sent away by a button: it leaves, with no throw.
                 swipe.away(-1);
                 if (!swipe.gone || scene.went !== 3 || swipe.sx.velocity !== 0) { scene.fail("away() did not send the row off from rest"); return; }
                 driver.wait(700);
@@ -159,7 +135,6 @@ ShellRoot {
                 driver.wait(1200);
                 if (swipe.gone || !scene.near(swipe.offset, 0, 1) || swipe.fade < 0.99) { scene.fail("a row whose item stayed was left out of sight"); return; }
 
-                // 8 · The lock screen's card is the same swipe: a flick clears its conversation.
                 Notifs.shareKnown = true;
                 const a = note.createObject(scene, { nid: 1, title: "Dentist moved", body: "Friday at 10:30", app: "Calendar", groupKey: "cal-dentist" });
                 const b = note.createObject(scene, { nid: 2, title: "Build failed", body: "2 tests", app: "CI", groupKey: "ci", time: Date.now() - 60000 });

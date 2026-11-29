@@ -1,5 +1,3 @@
-// The clipboard panel's overlay modes and undo for delete.
-// `bun test tests/shell/clipstate.test.mjs`
 import { describe, expect, test } from "bun:test";
 import {
   MODES, OVERLAYS, parentOf, toggle, leave, surfaces, overlayCount, holdsOpen, route, escapeStep,
@@ -21,7 +19,6 @@ describe("modes: one overlay at most", () => {
   test("every overlay has a mode, and only that mode shows it", () => {
     for (const o of OVERLAYS) {
       const showing = MODES.filter((m) => surfaces(m)[o]);
-      // Quick Look shows while browsing it and while editing in it.
       expect(showing.length).toBe(o === "quickLook" ? 2 : 1);
     }
   });
@@ -56,7 +53,6 @@ describe("modes: one overlay at most", () => {
     expect(surfaces("date").actionMenu).toBe(false);
     expect(route("quicklook", "help")).toEqual({ mode: "keys", next: "done" });
     expect(surfaces("keys").quickLook).toBe(false);
-    // Naming owns its keys: F1 there opens nothing.
     expect(route("naming", "help")).toEqual({ next: "ignore" });
     expect(route("edit", "help")).toEqual({ next: "ignore" });
     expect(route("edit", "actions")).toEqual({ next: "ignore" });
@@ -89,7 +85,6 @@ describe("modes: one overlay at most", () => {
     expect(route("confirmWipe", "wipe")).toEqual({ next: "shelf" });
     expect(route("confirmWipe", "other")).toEqual({ mode: "browse", next: "shelf" });
     expect(route("confirmWipe", "escape")).toEqual({ mode: "browse", next: "done" });
-    // Pressing ⌃ and ⇧ on the way to the second ⌫ doesn't call it off.
     expect(route("confirmWipe", "modifier")).toEqual({ next: "ignore" });
   });
 
@@ -157,7 +152,7 @@ describe("undo for delete", () => {
 
   test("a new list from cliphist mid-window still hides it", () => {
     const h = hold(empty(), [history[0]], [], 0, UNDO);
-    const fresh = [item("10"), ...history];          // something new was copied meanwhile
+    const fresh = [item("10"), ...history];
     expect(ids(visible(fresh, h))).toEqual(["10", "8", "7", "6", "5"]);
   });
 
@@ -236,7 +231,6 @@ describe("undo for delete", () => {
     expect(c.pins).toEqual(["x"]);
     expect(c.holds.batches).toEqual([]);
     expect(canUndo(c.holds, 11)).toBe(false);
-    // Hidden until cliphist's list no longer has them, then forgotten.
     expect(ids(visible(list, c.holds))).toEqual(["8", "7", "6", "5"]);
     const after = prune(c.holds, history.slice(1));
     expect(held(after)).toEqual({});
@@ -248,7 +242,6 @@ describe("undo for delete", () => {
     const h = hold(empty(), [secret, pins[0]], pins, 0, UNDO);
     const saved = JSON.parse(JSON.stringify({ held: toState(h) }));
     expect(fromState(saved.held)).toEqual({ ids: ["4"], pins: ["p1"] });
-    // At the next start: hidden from the first list read, then deleted for real.
     const start = markGone(empty(), fromState(saved.held).ids);
     expect(ids(visible([...history, secret], start))).toEqual(ids(history));
     expect(canUndo(start, 0)).toBe(false);

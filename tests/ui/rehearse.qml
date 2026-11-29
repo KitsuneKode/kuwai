@@ -1,12 +1,3 @@
-// The rehearsal stage (docs/design/REHEARSAL.md): every island panel, in each
-// of its states, in a private window, as the island would hold it. For each
-// scene it takes a picture and writes down what is on it (every text with its
-// box, size and colour; every click target; every scrolling area), so
-// bin/kuwai-rehearse can judge the frame by rule and put it on a contact sheet.
-//
-// Run by bin/kuwai-ui-test --case rehearse (never by hand in the session): the
-// helpers are inert there, so a panel with no scene data shows what a new
-// machine shows.
 import QtQuick
 import QtQuick.Window
 import Quickshell
@@ -24,12 +15,8 @@ ShellRoot {
     Window {
         id: stage
         visible: true
-        // The island's window on a 1080p screen (IslandBar: 1120 x 640, and a
-        // panel may take all but 40 of each).
         width: cur && cur.size ? cur.size[0] + 40 : 1120
         height: cur && cur.size ? cur.size[1] + 40 : 640
-        // The brightest thing a wallpaper can put behind the island: the
-        // island's black is 94 % opaque, so this is its lightest ground.
         color: "#ffffff"
 
         readonly property var scenes: /*SCENES*/[]
@@ -84,18 +71,13 @@ ShellRoot {
             const r = item.mapToItem(ref, x, y, w, h);
             return [r1(r.x), r1(r.y), r1(r.width), r1(r.height)];
         }
-        function meet(a, b) {            // two boxes' common part
+        function meet(a, b) {
             if (!a) return b;
             const x = Math.max(a[0], b[0]), y = Math.max(a[1], b[1]);
             return [x, y, Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - x), Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - y)];
         }
         function kind(item) { return String(item).replace(/_QML.*|\(.*/g, "").replace(/^QQuick/, ""); }
 
-        // What is on the frame. `ctx`: the clip in force, the opacity so far,
-        // whether a scrolling area holds this, the path of types to here, and
-        // how many floating surfaces it sits in (`layer`). A surface that floats
-        // over the panel (a menu) says `floats: true`; what it covers is
-        // recorded so the gate doesn't judge what lies beneath it.
         function walk(item, ctx, out) {
             if (!item.visible || item.opacity < 0.02) return;
             const name = kind(item);
@@ -223,8 +205,6 @@ ShellRoot {
             cur = s;
             if (!applySets(s, [["Island", "panel", s.name]].concat(s.set || []))) return;
             for (const k in (s.fake || {})) { undo.push([fakeLock, k, fakeLock[k]]); fakeLock[k] = s.fake[k]; }
-            // A property given as "@date:2026-11-18T10:10:00" is that moment (a
-            // panel that shows today would otherwise differ every day).
             const props = {};
             for (const k in (s.props || {})) {
                 const v = s.props[k];
@@ -285,7 +265,6 @@ ShellRoot {
                               w: grab.width, h: grab.height, wants: stage.screen && !(stage.cur && stage.cur.size) ? [grab.width, grab.height] : [stage.r1(it.implicitWidth), stage.r1(it.implicitHeight)],
                               texts: [], targets: [], scrolls: [], covers: [], waiting: 0 };
                 stage.walk(it, { clip: null, op: 1, scroll: false, path: [], layer: 0 }, out);
-                // In pieces: a log line has a length the logger may cut.
                 const json = JSON.stringify(out);
                 for (let i = 0, n = 0; i < json.length; i += 3000, n++) console.log("REHEARSE_PART", s.id, n, json.slice(i, i + 3000));
                 console.log("REHEARSE_END", s.id);
@@ -297,7 +276,6 @@ ShellRoot {
             }
         }
         Timer {
-            // Settings answers through its helper; the first scene waits for it.
             interval: 900; running: true
             onTriggered: {
                 if (Settings.pending || Settings.error) { stage.fail("settings did not acknowledge"); return; }
@@ -306,10 +284,6 @@ ShellRoot {
         }
         Component.onCompleted: {
             Settings.set("textScale", Number(Quickshell.env("KUWAI_UI_TEXT_SCALE") || 1));
-            // A service starts when it is first named, and reads its files a
-            // moment later: every service a scene sets is woken now, so what a
-            // seed file holds is loaded before the first scene and not into the
-            // middle of one (a scene's "empty" list was filled behind its back).
             for (const s of scenes) for (const one of (s.set || [])) service(one[0]);
         }
     }

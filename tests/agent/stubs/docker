@@ -17,7 +17,7 @@ if a[0] == "exec":
         if a[i] == "-w":
             cwd = a[i + 1].replace("/work", root, 1)
         i += 2
-    cmd = a[i + 1:]          # after the container name
+    cmd = a[i + 1:]
     os.makedirs(cwd, exist_ok=True)
     if detach:
         subprocess.Popen(cmd, cwd=cwd, start_new_session=True)

@@ -1,6 +1,3 @@
-// Finding a setting (shell/services/settingsSearch.js), against the real
-// Explicit schema, independent of source formatting.
-//   bun test tests/shell/settings-search.test.mjs
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
@@ -12,7 +9,6 @@ const { rows: schemaRows } = new Function(contractLib + "\nreturn {rows};")();
 const panel = readFileSync(new URL("../../shell/modules/island/SettingsPanel.qml", import.meta.url), "utf8");
 const indexSrc = readFileSync(new URL("../../shell/services/SettingsIndex.qml", import.meta.url), "utf8");
 
-// The page map and sections, as SettingsIndex declares them.
 const pages = Function("return " + /readonly property var pages:\s*\((\{[^}]*\})\)/.exec(indexSrc)[1])();
 const sections = [...indexSrc.matchAll(/\{ id: "(\w+)", keys: "([^"]*)", label: "([^"]+)"/g)].map(m => ({ id: m[1], keys: m[2], label: m[3] }));
 const rows = schemaRows(schema);

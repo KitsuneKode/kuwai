@@ -1,6 +1,5 @@
 pragma Singleton
 
-// Compatible flat XDG JSON; validated per-key patches share the CLI writer.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -74,7 +73,7 @@ Singleton {
     readonly property int idleSleepBattery: value("idleSleepBattery")
     readonly property bool idleNoSleepWhilePlaying: value("idleNoSleepWhilePlaying")
     readonly property bool idleScreensWhileWork: value("idleScreensWhileWork")
-    readonly property string caffeineMode: value("caffeineMode")   // manual | login | work (services/Caffeine)
+    readonly property string caffeineMode: value("caffeineMode")
     readonly property bool highContrast: value("highContrast")
     readonly property real textScale: value("textScale")
     readonly property string fontProfile: value("fontProfile")
@@ -105,7 +104,7 @@ Singleton {
     readonly property string quickPrimary: value("quickPrimary")
     readonly property bool liveOnBattery: value("liveOnBattery")
     readonly property string fKeys: value("fKeys")
-    readonly property string wallTransition: value("wallTransition")   // auto | shards | glass (services/WallFx)
+    readonly property string wallTransition: value("wallTransition")
     readonly property bool wallDayNight: value("wallDayNight")
 
     function value(key) {

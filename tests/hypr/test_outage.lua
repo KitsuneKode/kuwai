@@ -1,13 +1,7 @@
--- A screen that loses power and comes back (hypr/kuwai/workspaces.lua):
--- its windows fold onto the screen that's left, then go home, and it shows
--- what it showed. Against a small stand-in for Hyprland's Lua API.
---   lua tests/hypr/test_outage.lua      (from the repo root)
-
 package.path = "hypr/?.lua;hypr/?/init.lua;" .. package.path
 
 local world, handlers, timers, state
 
--- Any table path that isn't defined is a no-op function (hl.window_rule, …).
 local function auto(name)
 	return setmetatable({}, {
 		__index = function(t, k)
@@ -37,7 +31,6 @@ local function ws(id)
 			return w
 		end
 	end
-	-- New workspace: the screen its block belongs to (kuwai's rule), else the focused one.
 	local home
 	for _, m in ipairs(world.monitors) do
 		if m.block == block_of(id) then
@@ -169,7 +162,7 @@ local function unplug()
 	return dp
 end
 local function plug(dp)
-	dp.active_workspace = { id = 11 } -- Hyprland's default for it, not what it showed
+	dp.active_workspace = { id = 11 }
 	table.insert(world.monitors, dp)
 	fire("monitor.added", dp)
 end
@@ -191,7 +184,6 @@ local function check(name, got, want)
 	end
 end
 
--- 1. Power out and back, you were on the Acer.
 setup("DP-3")
 local dp = unplug()
 run_timers()
@@ -208,7 +200,6 @@ check("back: the Acer shows 13 again", mon("DP-3").active_workspace.id, 13)
 check("back: you're on the Acer again", world.active, "DP-3")
 check("back: homes cleared", state["wshomes"], nil)
 
--- 2. A flap: back before the fold ran. Nothing moves.
 setup("DP-3")
 dp = unplug()
 plug(dp)
@@ -217,7 +208,6 @@ check("flap: a stays", where("0xa"), 2)
 check("flap: b stays", where("0xb"), 13)
 check("flap: c stays", where("0xc"), 11)
 
--- 3. A config reload while it's dark: homes come from state.
 setup("DP-3")
 dp = unplug()
 run_timers()
@@ -227,7 +217,6 @@ run_timers()
 check("reload: b home", where("0xb"), 13)
 check("reload: c home", where("0xc"), 11)
 
--- 4. You were on the laptop: the Acer shows its 13, focus stays with you.
 setup("eDP-1")
 dp = unplug()
 run_timers()
@@ -236,7 +225,6 @@ run_timers()
 check("laptop focus: Acer shows 13", mon("DP-3").active_workspace.id, 13)
 check("laptop focus: you stay on the laptop", world.active, "eDP-1")
 
--- 5. A window closed while dark is forgotten, not chased.
 setup("DP-3")
 dp = unplug()
 run_timers()

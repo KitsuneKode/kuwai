@@ -1,5 +1,3 @@
-// Reaching for the hidden or minimal island, or passing by (shell/services/proximity.js).
-//   bun test tests/shell/proximity.test.mjs
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
@@ -30,7 +28,6 @@ describe("leaving", () => {
 });
 
 describe("the reach is measured from the island at rest", () => {
-  // A 200 px island on a 1920 px screen, its lower edge at 40: the zone is 156 px either side of the middle, to y 88.
   test("under it and just beside it: in", () => {
     expect(inZone(0, 60, 200, 40, 0)).toBe(true);
     expect(inZone(-150, 80, 200, 40, 0)).toBe(true);
@@ -44,11 +41,9 @@ describe("the reach is measured from the island at rest", () => {
     expect(inZone(180, 60, 200, 40, 20)).toBe(false);
   });
   test("a pointer following a capsule outward leaves the zone: the zone does not follow", () => {
-    // Nearing showed the details and the island grew to 420 px; the capsule beside it moved 110 px out.
-    // The caller keeps passing the resting width (200), so a pointer at the capsule's new place is out.
     const rest = 200, capsuleNow = 420 / 2 + 8 + 30;
     expect(inZone(capsuleNow, 20, rest, 40, 20)).toBe(false);
-    expect(inZone(capsuleNow, 20, 420, 40, 20)).toBe(true);       // what feeding it the grown width did
+    expect(inZone(capsuleNow, 20, 420, 40, 20)).toBe(true);
   });
 });
 

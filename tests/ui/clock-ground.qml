@@ -1,9 +1,3 @@
-// The lock clock's ground, measured on a real picture (bin/kuwai-ui-test
-// --case clock-ground). Three wallpapers painted here (snow, night, a dark
-// picture with a bright sky behind the clock), each shown as the lock shows
-// it (22 % scrim, ClockGround) with the clock's own text on top; one PNG
-// each, and what ClockGround decided. tests/test_rehearse_gate.py reads the
-// pictures and measures the text against them.
 import QtQuick
 import QtQuick.Window
 import Quickshell
@@ -25,14 +19,12 @@ ShellRoot {
         property int at: 0
         property string shown: ""
 
-        // The wallpaper being painted (to a file ClockGround can read as it would a real one).
         Rectangle {
             id: paint
             width: 960; height: 540
             color: scene.walls[scene.at].base
             Rectangle { visible: scene.walls[scene.at].band !== ""; y: 40; width: parent.width; height: 140; color: scene.walls[scene.at].band || "black" }
         }
-        // The lock, as far as the clock's ground goes.
         Item {
             id: lock
             anchors.fill: parent
@@ -60,7 +52,7 @@ ShellRoot {
                     paint.grabToImage(result => {
                         if (!result.saveToFile("/out/wall-" + w.name + ".png")) { scene.fail("could not paint " + w.name); return; }
                         scene.shown = "file:///out/wall-" + w.name + ".png";
-                        step.interval = 600 + 2 * Theme.colorMs; step.restart();   // read, then the shade's own fade
+                        step.interval = 600 + 2 * Theme.colorMs; step.restart();
                     });
                     return;
                 }

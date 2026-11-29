@@ -39,7 +39,7 @@ def test_locked_layout_gets_data_only(tmp_path):
     (dest / "shell").mkdir()
     (dest / "shell" / "greeter.qml").write_text("// root's\n")
     os.chmod(dest / "shell", 0o555)
-    os.chmod(dest, 0o555)                      # as root-owned 0755 looks to you
+    os.chmod(dest, 0o555)
     try:
         r = run(dest, home)
         assert r.returncode == 0, r.stderr
@@ -67,7 +67,7 @@ def test_not_installed_does_nothing(tmp_path):
 def test_a_login_screen_you_can_write_gets_no_code_and_says_how_to_close_it(tmp_path):
     home = home_with_data(tmp_path)
     dest = tmp_path / "greeter"
-    dest.mkdir()                                # all yours: the layout before the split
+    dest.mkdir()
     r = run(dest, home)
     assert r.returncode == 0, r.stderr
     assert "greeter/install --code" in r.stderr
@@ -95,10 +95,9 @@ def test_install_script_keeps_the_code_roots():
     assert 'own=(-o root -g root); [ -z "$SYS" ] || own=()' in text, "root owns it, outside a stand-in root"
     assert 'install -d -m755 "${own[@]}" "$DEST"' in text
     assert '-o "$USER_NAME" "$DEST/home"' in text
-    assert '-o "$USER_NAME" "$DEST"\n' not in text      # the whole directory is never yours again
+    assert '-o "$USER_NAME" "$DEST"\n' not in text
 
 
-# ── Screens and keyboard: data the greeter reads, never runs ─────────────
 LUA = shutil.which("lua")
 JQ = shutil.which("jq")
 CONF = "home/.config/kuwai-greeter.conf"
@@ -213,11 +212,11 @@ def test_hostile_screens_and_layouts_are_not_written(tmp_path):
         monitors = [l for l in text.splitlines() if l.startswith("monitor=")]
         assert monitors == [
             "monitor=2560x1440@200;1920;0;1;0;10;srgb;Acer Technologies XV272U X1 7626041D84232",
-            "monitor=3840x2160@144;4480;0;1.5;0;10;;HDR on",       # HDR isn't carried; the 10-bit depth is
+            "monitor=3840x2160@144;4480;0;1.5;0;10;;HDR on",
         ]
         if LUA:
             got = greeter_reads(dest / CONF)
-            assert len(got) == 4 and got[-1] == "keyboard us||", got     # the file is taken: nothing in it is bad
+            assert len(got) == 4 and got[-1] == "keyboard us||", got
     finally:
         os.chmod(dest, 0o755)
 

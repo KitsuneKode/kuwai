@@ -35,7 +35,6 @@ def test_web_search_no_results_fails_item(run_agent):
 
 
 def test_web_fetch_returns_clean_text(run_agent):
-    # __FAKE__ becomes the fake server's URL, which also serves the page.
     events, _ = run_agent(USER, [[call("web_fetch", {"url": "__FAKE__/page"}), {"done": True}], answer()],
                           caps=CAPS, pages={"/page": ("text/html; charset=utf-8", PAGE)})
     item = [e for e in events if e["type"] == "item.started" and e["itemType"] == "dynamic_tool_call"][0]

@@ -1,8 +1,3 @@
-// The lock and screens coming back (2026-11-21). Waking with the session
-// locked, the external monitor returns as a new output; the shell used to
-// restart itself to cover it, and the process that holds the lock going away
-// is what showed Hyprland's "lock screen died" screen at every wake. Now it
-// restarts only when a screen is really left without a lock surface.
 import { expect, test } from 'bun:test';
 import { functions } from '../helpers/qml.mjs';
 
@@ -37,10 +32,6 @@ test('not locked, or the lock not confirmed yet: nothing happens', () => {
   expect(lock({ screens: ['DP-3'], surfaces: [], secure: false }).started).toEqual([]);
 });
 
-// The center crashed the shell as it opened (2026-11-20 21:47): a segfault in
-// Qt's icon loader (QIconLoader::findIconHelper) inside a binding that asked
-// for a theme icon. Theme icon names are asked once, through NotifAdapters'
-// cache; nothing else calls Quickshell.iconPath(…, true) by itself.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 test('theme icons are looked up through the one cache', () => {
@@ -54,17 +45,12 @@ test('theme icons are looked up through the one cache', () => {
   expect(hits).toEqual(['services/NotifAdapters.qml:' + (readFileSync(root + 'services/NotifAdapters.qml', 'utf8').split('\n').findIndex(l => /Quickshell\.iconPath\(icon, true\)/.test(l)) + 1)]);
 });
 
-// Screens off while agents worked (2026-11-21): turning them off disconnects
-// the external monitor here and Hyprland moved its workspaces onto the laptop
-// and back. While work runs on power the screens stay on (dim and lock still
-// happen), whatever Keep awake says; they go off once it ends if you're away.
 test('the screens stay on while work runs on power, and go off after', () => {
   const idle = readFileSync(new URL('../../shell/services/Idle.qml', import.meta.url), 'utf8');
   const caf = readFileSync(new URL('../../shell/services/Caffeine.qml', import.meta.url), 'utf8');
   expect(idle).toMatch(/screensHeld: Settings\.idleScreensWhileWork && Caffeine\.workNow\.length > 0/);
   expect(idle).toMatch(/if \(isIdle && root\.screensHeld\) return;/);
   expect(idle).toMatch(/onScreensHeldChanged: if \(!screensHeld && offMonitor\.enabled && offMonitor\.isIdle && !Saver\.screensOff\) screens\(true\)/);
-  // workNow ignores Keep awake; Keep awake's "work" mode is still only that mode's.
   expect(caf).toMatch(/readonly property var workNow: \{\s*if \(UPower\.onBattery\) return \[\];/);
   expect(caf).toMatch(/readonly property var reasons: Settings\.caffeineMode === "work" \? workNow : \[\]/);
   const schema = JSON.parse(readFileSync(new URL('../../shell/config/settings-schema.json', import.meta.url), 'utf8'));
@@ -72,13 +58,6 @@ test('the screens stay on while work runs on power, and go off after', () => {
   expect(list.find(s => s.key === 'idleScreensWhileWork').default).toBe(true);
 });
 
-// Closing the notification centre crashed the shell (2026-11-20 21:47,
-// 11-21 09:36): ScrollFade took the list's layer down inside the change that
-// tore the view down, and Qt then used the layer's deleted source. The layer
-// is decided a moment later now (bin/kuwai-ui-test --case center-keys fails
-// on any crash, teardown included). And the restart after a crash came up on
-// Quickshell's default config, an old prototype: the path rides along in the
-// environment so a restart is kuwai again.
 test('ScrollFade never switches a layer inside the change that asked for it', () => {
   const src = readFileSync(new URL('../../shell/components/ScrollFade.qml', import.meta.url), 'utf8');
   expect(src).toMatch(/onScrollsChanged:\s*settle\.restart\(\)/);

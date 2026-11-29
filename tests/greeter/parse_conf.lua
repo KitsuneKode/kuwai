@@ -1,6 +1,3 @@
--- lua tests/greeter/parse_conf.lua FILE: what greeter/hyprland.lua makes of
--- a kuwai-greeter.conf, one line per hl.monitor and the keyboard, for
--- tests/greeter/test_sync.py (sync's output must be what the greeter takes).
 local file = assert(arg[1], "usage: parse_conf.lua FILE")
 local CONF = "/var/lib/kuwai-greeter/home/.config/kuwai-greeter.conf"
 local real_open = io.open

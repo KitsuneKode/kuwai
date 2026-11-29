@@ -53,7 +53,7 @@ def test_german():
     assert h24["dayMonth"] == "17. Nov."
     assert h24["firstDay"] == 1
     assert h24["weekdayNames"] == ["Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So."]
-    assert h24["lead"] == 6          # 1 November 2026 is a Sunday: the last column
+    assert h24["lead"] == 6
     assert r["h12"]["clock"] == "9:05"
 
 

@@ -1,12 +1,8 @@
--- Without HyDE, Hyprland's side asks once (K.hyde) and the bridge adds nothing:
--- no startup commands, no binds that would run scripts that aren't there.
--- With it, the bridge starts HyDE's wallpaper and binds its pickers.
 package.path = 'hypr/?.lua;hypr/?/init.lua;' .. package.path
 
 local real_getenv = os.getenv
 local function core_with_home(home)
     os.getenv = function(k) if k == 'HOME' then return home end return real_getenv(k) end
-    -- core registers a few start hooks at load; nothing runs here.
     _G.hl = setmetatable({ on = function() end }, { __index = function() return function() end end })
     package.loaded['kuwai.core'] = nil
     local K = dofile('hypr/kuwai/core.lua')
@@ -27,7 +23,6 @@ assert(without.hyde_lib == tmp .. '/without/.local/lib/hyde')
 local with = core_with_home(tmp .. '/with')
 assert(with.hyde == true, 'HyDE installed: K.hyde must be true')
 
--- The bridge, against a stand-in core that records what it would do.
 local function bridge(hyde)
     local execs, binds, starts = {}, {}, {}
     _G.hl = {

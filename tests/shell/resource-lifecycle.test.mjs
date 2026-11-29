@@ -106,9 +106,9 @@ test('a failed live saver film falls back instead of keeping an empty film surfa
   const {movie, exit} = film();
   Object.defineProperty(movie, 'wantedFilm', {get:()=>movie.clipFailed ? '' : '/missing.mp4'});
   movie.syncFilm();
-  exit();   // the GPU's decoder: one more try, on the CPU
+  exit();
   expect(movie.clipFailed).toBe(false);
-  exit();   // the CPU too: Dusk
+  exit();
   expect(movie.clipFailed).toBe(true);
   expect(movie.filmProc.running).toBe(false);
   expect(movie.activeFilm).toBe('');
@@ -211,8 +211,6 @@ test('a film the GPU decoder refuses plays again decoded on the CPU, once', () =
 test('the CPU retry is asked for in the film process environment', () => {
   const src = source('shell/modules/screensaver/Screensaver.qml');
   expect(src).toMatch(/root\.filmOnCpu\s*\?\s*\(\{[^}]*QT_FFMPEG_DECODING_HW_DEVICE_TYPES: "none"/);
-  // A showing forgets a failure, not what the decoder taught: retrying the GPU each showing
-  // cut every film at its first loop (the extra allocation is asked for there).
   expect(src).toMatch(/function filmFresh\(\) \{ clipFailed = false; \}/);
   expect(src).toMatch(/test -r "\$KUWAI_SAVER_FILE" \|\| exit 66/);
   expect(src).toMatch(/onExited: \(exitCode, exitStatus\) => root\.filmExited\(exitCode\)/);
@@ -221,9 +219,9 @@ test('the CPU retry is asked for in the film process environment', () => {
 test('once the CPU decodes films, a later failure goes to Dusk without asking the GPU again', () => {
   const {movie, exit} = film();
   movie.wantedFilm = '/night.mp4'; movie.syncFilm();
-  exit();                                   // stopped on the GPU at its first loop
+  exit();
   expect(movie.filmOnCpu).toBe(true);
-  exit();                                   // and on the CPU
+  exit();
   expect(movie.filmOnCpu).toBe(true);
   expect(movie.clipFailed).toBe(true);
 });
@@ -250,17 +248,12 @@ test('a film with no picture in it goes straight to Dusk, with no CPU retry', ()
 
 test('mpv plays the saver film once for every screen, refusing what it could not open', () => {
   const src = source('shell/modules/screensaver/Screensaver.qml');
-  // One mpvpaper on '*' (one decoder for every screen; Qt's player had one per screen: 888 MiB).
   expect(src).toMatch(/exec setpriv --pdeathsig KILL mpvpaper -l top -o "\$1" "\*" "\$KUWAI_SAVER_FILE"/);
-  // mpvpaper waits forever on a file mpv can't open: refused before it starts.
   expect(src).toMatch(/ffprobe [^']*\|\| exit 65/);
-  // Copy-back decoding, or none on the GPU once the CPU was learnt; never your mpv config.
   expect(src).toMatch(/hwdec=" \+ \(filmOnCpu \? "no" : "auto-copy-safe"\)/);
   expect(src).toMatch(/MPV_HOME="\$home"/);
-  // A film left over from an earlier shell goes, and only the saver's (-l top) player.
   expect(src).not.toMatch(/pkill/);
   expect(src).toMatch(/exec setpriv --pdeathsig KILL mpvpaper/);
-  // It starts once the screen is dark; the black over it lifts once it plays.
   expect(src).toMatch(/wantedFilm: showing && darkened && !longDark \? film : ""/);
   expect(src).toMatch(/input-ipc-server=" \+ ipcPath/);
   expect(src).toMatch(/observe_property",1,"playback-time"/);

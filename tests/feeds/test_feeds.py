@@ -174,7 +174,6 @@ def test_reply_threads_with_the_original(rf):
     assert again["Subject"] == "RE: Offer"
 
 
-# ── Ingestion progress (review 2026-11-10, finding 14) ──────────────────────
 class FakeImap:
     """UID SEARCH only: new UIDs 11, 12, 13; the query matches all of them unless `query_ok` is False."""
     def __init__(self, query_ok=True):
@@ -223,7 +222,7 @@ def test_gmail_a_failed_card_is_tried_again_and_nothing_twice(rf, monkeypatch):
             raise OSError("connection reset")
         return card(uid)
     g, n = run_gmail(rf, monkeypatch, FakeImap(), flaky)
-    assert g["last"] == 11                     # 11 shown; 12 failed, so the next check starts at 12
+    assert g["last"] == 11
     assert len(n.sent) == 1
 
 

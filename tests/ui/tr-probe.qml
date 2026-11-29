@@ -1,7 +1,3 @@
-// Tr in a real (offscreen) Quickshell: run by tests/shell/test_tr_quickshell.py
-// under several locales, inside the same bwrap sandbox as bin/kuwai-ui-test.
-// Builds the real PowerPanel, reads what its tiles and hint say, measures the
-// labels against their tiles, saves a picture, prints one TR_RESULT line.
 import QtQuick
 import QtQuick.Window
 import Quickshell
@@ -26,7 +22,6 @@ ShellRoot {
             interval: 1200; running: true
             onTriggered: {
                 function labels(item, out) {
-                    // A tile's label: its tile carries the action (tiles grow with their longest label).
                     const tile = item.parent && item.parent.parent;
                     if (item.text !== undefined && item.size === Theme.tSub && tile && tile.modelData && item.text === tile.modelData.label) out.push({ text: item.text, w: Math.ceil(item.implicitWidth), tile: tile.width });
                     for (const c of item.children || []) labels(c, out);

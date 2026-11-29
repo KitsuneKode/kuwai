@@ -27,7 +27,7 @@ def load(tmp_path, monkeypatch):
         (d / "wall.set").symlink_to(img)
         (d / "kitty.theme").write_text(f"background #00000{i}\ncolor4 #1234{i}0\n")
         digest = hashlib.sha1(img.read_bytes()).hexdigest()
-        (thumbs / (digest + ".thmb")).write_bytes(b"png")     # present: nothing to make
+        (thumbs / (digest + ".thmb")).write_bytes(b"png")
         walls[name] = (str(img), digest)
     state = home / ".local/state/hyde"
     state.mkdir(parents=True)
@@ -61,7 +61,7 @@ def test_warm_listing_leaves_the_cache_file_alone(tmp_path, monkeypatch):
     m.listing()
     cache = home / ".cache/kuwai/themes.json"
     before = cache.stat().st_mtime_ns
-    cache.write_text(cache.read_text())          # same content, a known mtime
+    cache.write_text(cache.read_text())
     stamp = cache.stat().st_mtime_ns
     m.listing()
     assert cache.stat().st_mtime_ns == stamp and stamp >= before

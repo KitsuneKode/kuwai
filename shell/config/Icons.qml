@@ -1,10 +1,3 @@
-// Phosphor icons (MIT, assets/phosphor/LICENSE): name → codepoints, for
-// components/Icon. Loaded once.
-//
-// The fonts come with the shell (assets/phosphor/*.ttf) and are loaded here.
-// They used to be expected in ~/.local/share/fonts, where nothing put them:
-// on a machine that wasn't the author's every icon drew as stray letters
-// (found by the rehearsal, which has no home directory to lean on).
 pragma Singleton
 
 import QtQuick

@@ -164,10 +164,7 @@ def test_original_unit_enablement_survives_reinstall(install_env):
     i.run()
     i.run('--uninstall')
     recorded = json.loads(i.services.read_text())
-    # What you had survives both installs exactly...
     assert {u: recorded.get(u) for u in UNITS[:3]} == {UNITS[0]: 'enabled', UNITS[1]: 'disabled', UNITS[2]: 'enabled'}
-    # ...and a unit the record hadn't seen (kuwai-backup.* came later) is kept
-    # as it was before installing: not there, so disabled.
     assert all(v == 'disabled' for u, v in recorded.items() if u not in UNITS[:3]), recorded
 
 
@@ -269,8 +266,6 @@ def _without_python(install_env):
     return {'PATH': tools + ':' + str(nopy)}
 
 
-# A machine where the packages were never installed has no python3 (found
-# in a fresh Arch container, 2026-11-21: uninstall died with exit 127).
 def test_uninstall_without_python_and_nothing_installed_says_so(install_env):
     env = dict(install_env.env, **_without_python(install_env))
     r = subprocess.run(['bash', str(install_env.repo / 'install.sh'), '--uninstall'], env=env, text=True, capture_output=True)
@@ -278,10 +273,6 @@ def test_uninstall_without_python_and_nothing_installed_says_so(install_env):
     assert 'Nothing to put back' in r.stdout
 
 
-# Installing from a text console or SSH, before any desktop session (seen in a
-# clean container, 2026-11-21): no user bus, and install failed at its last
-# step after doing everything else. It links the services and says how to
-# enable them from the session instead.
 def test_install_without_a_user_session_links_and_says_how_to_enable(install_env):
     tools = Path(install_env.env['PATH'].split(':')[0])
     (tools / 'systemctl').write_text('#!/bin/sh\necho "Failed to connect to user scope bus" >&2\nexit 1\n')
@@ -291,7 +282,6 @@ def test_install_without_a_user_session_links_and_says_how_to_enable(install_env
 
 
 def test_the_glyph_font_is_the_package_that_has_it():
-    # ttf-nerd-fonts-symbols-mono is "Symbols Nerd Font Mono"; the shell asks for "Symbols Nerd Font".
     text = (ROOT / 'packages/fonts.txt').read_text()
     assert 'Symbols Nerd Font:ttf-nerd-fonts-symbols' in text
     assert 'Theme.fontGlyph' not in text

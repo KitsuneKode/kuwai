@@ -1,5 +1,4 @@
 .pragma library
-// Pure contract logic. settings-schema.json is the authored source of truth.
 function entry(schema, key) { return schema.settings.find(x => x.key === key); }
 function valid(e, v) {
     if (!e) return false;

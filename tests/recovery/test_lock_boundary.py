@@ -9,7 +9,7 @@ def run_lock(tmp_path, shell_ready):
     stubs=tmp_path/'bin'; stubs.mkdir()
     for name,body in {
         'qs': 'case "$*" in *"call lock state"*) echo locked;; *) exit '+('0' if shell_ready else '1')+';; esac',
-        'pidof':'exit 0',  # A process can persist without acquiring the lock.
+        'pidof':'exit 0',
         'hyprlock':'exit 0', 'setsid':'exit 0', 'sleep':'exit 0'
     }.items():
         p=stubs/name;p.write_text('#!/bin/sh\n'+body+'\n');p.chmod(0o755)

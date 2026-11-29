@@ -71,7 +71,7 @@ def test_notified_mark_does_not_create_through_a_dangling_link(env):
     _, jobs, secret = env
     (jobs / f"{JID}.status").write_text("0")
     target = secret.parent / "planted"
-    (jobs / f"{JID}.notified.tmp").write_text("")  # unrelated noise
+    (jobs / f"{JID}.notified.tmp").write_text("")
     (jobs / f"{JID}.notified").symlink_to(target)
     sb.finished_unnotified()
     assert not target.exists()
@@ -86,7 +86,7 @@ def test_hard_link_and_fifo_are_refused(env):
         sb.job_state("c1", JID)
     (jobs / f"{JID}.log").unlink()
     os.mkfifo(jobs / f"{JID}.log")
-    with pytest.raises(sb.SandboxError):     # and doesn't hang on the FIFO
+    with pytest.raises(sb.SandboxError):
         sb.job_state("c1", JID)
 
 

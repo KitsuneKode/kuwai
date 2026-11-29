@@ -1,7 +1,3 @@
-// The island's Agents capsule with T3 threads in its states (bin/kuwai-ui-test --case pill): it
-// says what is wanted as a word ("Approval", "Question 2", "Limit reached"),
-// the turning count only for plain work, and stays inside its outline. A
-// picture of each goes to /out/pill-<state>.png.
 import QtQuick
 import QtQuick.Window
 import QtTest

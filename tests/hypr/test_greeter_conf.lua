@@ -1,8 +1,3 @@
--- greeter/hyprland.lua reads your screens and keyboard from a file you can
--- write (home/.config/kuwai-greeter.conf, by greeter/sync). It runs as the
--- greeter, before a password is typed: the file is data, checked, and on
--- anything unexpected ignored whole (preferred modes, a US keyboard).
--- No compositor: hl is a recorder; the file is served from a string.
 local CONF = "/var/lib/kuwai-greeter/home/.config/kuwai-greeter.conf"
 local real_open = io.open
 local XKB = real_open("/usr/share/X11/xkb/symbols/us", "r")
@@ -52,7 +47,6 @@ local GOOD = table.concat({
 	"monitor=2560x1440@165.003;0;360;1.333333;0;8;srgb;California Institute of Technology 0x1509",
 }, "\n") .. "\n"
 
--- What sync writes on the author's machine is the old hard-coded setup.
 do
 	local m, input = load(GOOD)
 	assert(#m == 3, "two screens and the fallback")
@@ -69,7 +63,6 @@ defaults(nil, "missing file")
 defaults("", "empty file")
 defaults("\0\0\0", "binary")
 
--- Descriptions with quotes, brackets, newlines and Lua or shell syntax.
 defaults('monitor=1920x1080@60;0;0;1;0;8;;Dell "]] os.execute("id") --[[\n', "quotes and long brackets")
 defaults("monitor=1920x1080@60;0;0;1;0;8;;Dell [U2720Q]\n", "square brackets")
 defaults("monitor=1920x1080@60;0;0;1;0;8;;Dell\nos.execute('id')\n", "a newline splitting the description")
@@ -81,7 +74,6 @@ defaults("monitor=1920x1080@60;0;0;1;0;8;;\n", "an empty description")
 defaults("monitor=1920x1080@60;0;0;1;0;8;srgb\n", "a field missing")
 defaults("monitor=1920x1080@60;0;0;1;0;8;hdr;Dell U2720Q\n", "a colour mode not on the list")
 
--- Layouts with shell or Lua metacharacters, and other keyboard tricks.
 defaults("kb_layout=us;rm -rf ~\n", "shell metacharacters")
 defaults("kb_layout=us$(id)\n", "command substitution in a layout")
 defaults('kb_layout=us"..os.execute("id").."\n', "Lua in a layout")
@@ -96,7 +88,6 @@ defaults("kb_layout=us\nkb_model=pc105\n", "a key that isn't on the list")
 defaults("KB_LAYOUT=us\n", "a key in capitals")
 defaults("kb_layout us\n", "a line without =")
 
--- Huge, odd and non-decimal numbers.
 defaults("monitor=99999999999x1440@60;0;0;1;0;8;;Dell U2720Q\n", "a huge width")
 defaults("monitor=1920x1080@100000;0;0;1;0;8;;Dell U2720Q\n", "a huge refresh rate")
 defaults("monitor=1920x1080@60;0;0;1e308;0;8;;Dell U2720Q\n", "an exponent")
@@ -110,17 +101,14 @@ defaults("monitor=1920x1080@60;0;0;1;8;8;;Dell U2720Q\n", "a transform above 7")
 defaults("monitor=1920x1080@60;0;0;1;0;9;;Dell U2720Q\n", "9-bit")
 defaults("monitor=1920x1080@60;0;0;1;0;12;;Dell U2720Q\n", "12-bit")
 
--- Too much of it.
 local many = {}
 for i = 1, 9 do many[#many + 1] = "monitor=1920x1080@60;" .. (i * 1920) .. ";0;1;0;8;;Screen " .. i end
 defaults(table.concat(many, "\n") .. "\n", "nine screens")
 defaults(string.rep("# padding\n", 33), "33 lines")
 defaults("kb_layout=us\n" .. string.rep("#", 8200) .. "\n", "over 8 KiB")
 
--- One bad line spoils the file: the good monitor before it isn't used either.
 defaults(GOOD .. "monitor=1920x1080@60;0;0;1;0;8;;Dell \"x\"\n", "a bad line after good ones")
 
--- A layout xkb knows, with its variant and switch, does reach the config.
 if XKB then
 	local m, input = load("kb_layout=us,de\nkb_variant=,nodeadkeys\nkb_options=grp:alt_shift_toggle\n")
 	assert(#m == 1 and input.kb_layout == "us,de" and input.kb_variant == ",nodeadkeys" and input.kb_options == "grp:alt_shift_toggle")

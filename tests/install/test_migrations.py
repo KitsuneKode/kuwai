@@ -83,7 +83,6 @@ def test_first_failure_stops_and_stays_pending(env):
     assert (env['state'] / 'one').exists() and not (env['state'] / 'three').exists()
     listed = run(env, '--list').stdout
     assert 'done     0001-ok' in listed and 'pending  0002-bad' in listed and 'pending  0003-later' in listed
-    # Fixed: the rest runs, the first doesn't run again.
     add(env, '0002-bad.sh', 'true\n')
     (env['state'] / 'one').unlink()
     r = run(env)
@@ -121,7 +120,6 @@ def test_a_write_outside_the_xdg_folders_is_refused(env):
     assert r.returncode == 1 and '0001-escape failed' in r.stderr
     assert not (outside / 'file').exists()
     assert 'Permission denied' in r.stderr
-    # In $HOME but not an XDG folder: refused too.
     (env['mig'] / '0001-escape.sh').write_text('true\n')
     r = run(env)
     assert r.returncode == 1 and '0002-home failed' in r.stderr
@@ -162,7 +160,6 @@ def test_refuses_before_the_rename_has_moved_the_folders(env):
     add(env, '0001-a.sh', 'true\n')
     r = run(env)
     assert r.returncode == 2 and 'kuwai-migrate' in r.stderr
-    # Moved (rice left as a link, kuwai there): fine.
     (env['home'] / '.local/state/rice').rmdir()
     (env['home'] / '.local/state/kuwai').mkdir()
     (env['home'] / '.local/state/rice').symlink_to('kuwai')
@@ -195,8 +192,6 @@ def test_the_template_runs_and_changes_nothing(env):
     assert after == before
 
 
-# ── The shipped migrations ──────────────────────────────────────────────────
-
 @pytest.fixture
 def shipped(env):
     shutil.rmtree(env['mig'])
@@ -228,7 +223,6 @@ def test_0002_without_system_yet_and_without_a_file(shipped):
     launcher(shipped).write_text(json.dumps({'counts': {'action:Vitals': {'n': 1, 't': 7}}}))
     assert run(shipped).returncode == 0
     assert json.loads(launcher(shipped).read_text()) == {'counts': {'action:System': {'n': 1, 't': 7}}}
-    # Nothing to do on a fresh machine: runs, records, writes no launcher.json.
     fresh = dict(shipped)
     fresh['home'] = shipped['tmp'] / 'fresh'
     fresh['home'].mkdir()
@@ -244,7 +238,7 @@ def test_0002_run_twice_is_a_no_op(shipped, tmp_path):
     launcher(shipped).write_text(json.dumps({'counts': {'action:Vitals': {'n': 1, 't': 7}, 'action:System': {'n': 1, 't': 9}}}))
     assert run(shipped).returncode == 0
     once = launcher(shipped).read_text()
-    shutil.rmtree(shipped['state'] / 'migrations/done')      # its record lost
+    shutil.rmtree(shipped['state'] / 'migrations/done')
     assert run(shipped).returncode == 0
     assert launcher(shipped).read_text() == once
 
@@ -285,9 +279,6 @@ def test_list_without_a_state_folder_writes_nothing(shipped):
     assert not shipped['state'].exists()
 
 
-# kuwai promote asks `--check` before stable moves (2026-11-21): a machine
-# without Landlock was told only after stable had moved, and rolled back at
-# every promote.
 @needs_landlock
 def test_check_runs_nothing_and_says_they_can_run(env):
     add(env, '0001-a.sh', 'mkdir -p "$XDG_CONFIG_HOME/kuwai"; echo x > "$XDG_CONFIG_HOME/kuwai/changed"\n')

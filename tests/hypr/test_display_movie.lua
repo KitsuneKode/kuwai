@@ -1,10 +1,3 @@
--- Automatic Movie (hypr/kuwai/display.lua): a player takes 120 Hz only on the external
--- screen it is on, and keeps it until it closes, not until focus wanders.
--- It modeset every external screen whenever any player was focused, and went back 2.5 s after
--- focus left: a film on the laptop panel blanked the Acer (nothing played there), and every
--- look at the terminal driving the player (kunai) was two more blackouts.
---   lua tests/hypr/test_display_movie.lua      (from the repo root)
-
 package.path = "hypr/?.lua;hypr/?/init.lua;" .. package.path
 
 local DP3 = { name = "DP-3", width = 2560, height = 1440, available_modes = {
@@ -46,7 +39,7 @@ local function fresh()
 	modes, cms = {}, {}
 	return D, K
 end
-local function settle()   -- let every pending timer run (the settles are one-shot)
+local function settle()
 	for _ = 1, 10 do
 		local t = timers; timers = {}
 		if #t == 0 then return end
@@ -65,7 +58,7 @@ local function check(cond, what)
 	if not cond then fails = fails + 1; print("FAIL " .. what) end
 end
 
-do -- a film on the laptop panel leaves the Acer alone: no Movie, no reload, no modeset
+do
 	local D, K = fresh()
 	open({ address = "0x1", class = "mpv", monitor = EDP, fullscreen = 0 })
 	check(K.state.display_auto ~= "movie", "a player on the panel took Movie")
@@ -74,7 +67,7 @@ do -- a film on the laptop panel leaves the Acer alone: no Movie, no reload, no 
 	check(modes["DP-3"] == nil, "the Acer was modeset for a player on the panel")
 end
 
-do -- a film on the Acer: Movie, and 120 Hz there only
+do
 	local D, K = fresh()
 	open({ address = "0x1", class = "mpv", monitor = DP3, fullscreen = 0 })
 	check(K.state.display_auto == "movie", "a player on the Acer didn't take Movie")
@@ -84,7 +77,7 @@ do -- a film on the Acer: Movie, and 120 Hz there only
 	check(modes["eDP-1"] == nil, "the panel was modeset")
 end
 
-do -- looking at the terminal that drives the player keeps Movie; closing the player ends it
+do
 	local _, K = fresh()
 	local mpv = { address = "0x1", class = "mpv", monitor = DP3, fullscreen = 0 }
 	local term = { address = "0x2", class = "kitty", monitor = EDP, fullscreen = 0 }
@@ -100,7 +93,7 @@ do -- looking at the terminal that drives the player keeps Movie; closing the pl
 	check(reloads == 2, "closing the player is one reload back")
 end
 
-do -- Movie you chose yourself is for a browser too: every external screen, player or not
+do
 	local D, K = fresh()
 	K.state.display = "movie"
 	D.apply()
