@@ -69,7 +69,8 @@ local function press(keys, release, kind, script)
 	local b = assert(find(keys, release), keys .. ' is bound')
 	b.d()
 	local last = execs[#execs]
-	assert(last.cmd:find(script, 1, true), keys .. ' still runs ' .. script .. ': ' .. last.cmd)
+	assert((last.cmd:gsub("'", "")):find(script, 1, true), keys .. ' still runs ' .. script .. ': ' .. last.cmd)
+	assert(last.cmd:find("/voxtype-", 1, true) and last.cmd:sub(1, 1) == "'", keys .. ' quotes the script path: ' .. last.cmd)
 	assert(last.marked:match('^' .. kind .. ' %d+\n$'), keys .. ' marks "' .. kind .. '" before the helper starts: ' .. last.marked)
 	return last.marked
 end
