@@ -235,6 +235,7 @@ Singleton {
             outcomeFile.reload();
             root.settle(outcomeFile.text());
             if (!root.ending && !root.doing && root.since > 0 && Activities.voxGoneAt >= root.since) root.died();
+            root.closeIfDone();
         }
     }
     function settle(raw) {
@@ -296,10 +297,11 @@ Singleton {
             const q = root.queuedEnding;
             root.queuedEnding = null;
             if (q && !root.doing && !Activities.voxActive && Date.now() - q.at < D.PENDING_MS) root.show(q);
+            root.closeIfDone();
         }
     }
-    Timer { id: doLiveEnd; onTriggered: root.doing = null }
-    onPhaseChanged: if (phase === "" && Island.panel === "dictation") { if (Island.history.length) Island.back(); else Island.close(); }
+    Timer { id: doLiveEnd; onTriggered: { root.doing = null; root.closeIfDone(); } }
+    function closeIfDone() { if (phase === "" && Island.panel === "dictation") { if (Island.history.length) Island.back(); else Island.close(); } }
 
     Timer {
         interval: 250; repeat: true; triggeredOnStart: true

@@ -344,6 +344,23 @@ describe('a command take (the Do key held)', () => {
     expect(D.redact(D.doLive({ result: 'listening', at_ms: now, ask: 'Claude · kuwai · Run: npm test' }, now)).ask).toBe('');
     expect(D.redact(null)).toBeNull();
   });
+  test('a card is read for as long as it lives, and stays in front of a password prompt', () => {
+    const rec = { result: 'ask', verb: 'close', say: 'Close Zen?', at_ms: now - 5000, until_ms: now + 1000 };
+    expect(D.doEnding(rec, now).kind).toBe('do-ask');
+    expect(D.doEnding({ ...rec, at_ms: now - 7000, until_ms: now - 1000 }, now)).toBeNull();
+    expect(D.doEnding({ result: 'did', verb: 'send', at_ms: now - 5000 }, now)).toBeNull();
+    expect(D.doEnding({ ...rec, at_ms: now - 13000, until_ms: now + 600000 }, now)).toBeNull();
+    const rest = read('modules/island/IslandRest.qml');
+    expect(rest).toContain('readonly property string activity: DictationLive.phase === "do-ask" ? "vox"\n        : Island.authPending ? "auth"\n        : DictationLive.onStage');
+  });
+  test('the panel closes only once the ending has shown, never in the gap before it', () => {
+    const live = read('services/DictationLive.qml');
+    expect(live).not.toMatch(/onPhaseChanged:[^\n]*Island\.close/);
+    expect(live).toContain('function closeIfDone() { if (phase === "" && Island.panel === "dictation") { if (Island.history.length) Island.back(); else Island.close(); } }');
+    expect(live).toMatch(/id: endHold\n[^}]*?root\.show\(q\);\n\s*root\.closeIfDone\(\);/);
+    expect(live).toMatch(/root\.died\(\);\n\s*root\.closeIfDone\(\);/);
+    expect(live).toContain('Timer { id: doLiveEnd; onTriggered: { root.doing = null; root.closeIfDone(); } }');
+  });
   test('hidden: the panel, the notch and its accessible name read only what was redacted', () => {
     const live = read('services/DictationLive.qml');
     expect(live).toContain('readonly property var seen: hidden ? D.redact(ending) : ending');

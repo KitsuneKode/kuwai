@@ -81,10 +81,11 @@ export function doEnding(record, now) {
     const kind = command || DO_KINDS[result];
     if (!kind) return null;
     const at = Number(record.at_ms) || 0;
-    if (!(at > 0) || Math.abs((Number(now) || 0) - at) > DO_FRESH_MS) return null;
+    const until = Number(record.until_ms) || 0;
+    const life = kind === 'do-ask' && until > at ? Math.min(HOLD_MS['do-ask'] * 2, until - at) : DO_FRESH_MS;
+    if (!(at > 0) || Math.abs((Number(now) || 0) - at) > life) return null;
     const e = { kind, at, take: String(record.take_id || ''), cls: String(record.class || ''), chars: 0, limit: false };
     if (!command) return e;
-    const until = Number(record.until_ms) || 0;
     return Object.assign(e, {
         verb: String(record.verb || ''), say: String(record.say || ''), heard: String(record.heard || ''),
         near: String(record.near || ''), hint: strings(record.hint, 12),
