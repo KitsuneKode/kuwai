@@ -29,6 +29,7 @@ import qs.components
 import qs.services
 import "../../services/proximity.js" as Proximity
 import "state.mjs" as IslandState
+import "../../services/dictationLive.mjs" as DL
 
 Scope {
     id: root
@@ -169,7 +170,15 @@ Scope {
                 || m.value > 0.005 || pv.value > 0.005 || bv.value > 0.005 || nv.value > 0.005 || dv.value > 0.005 || wv.value > 0.005 || voxWords
                 || clockFlying || glanceDragging
             readonly property real restWinW: Math.min(maxWinW, Math.max(520, Math.ceil((Math.max(restW, nearStrip.visible ? nearStrip.width : 0) + 96) / 64) * 64))
-            implicitWidth: islandExpanded || splitActive ? maxWinW : restWinW
+            readonly property real screenW: Theme.screenSize(modelData, "width", 1120)
+            readonly property var voxStage: DL.stage({ phase: DictationLive.phase, here: voxHere, away: Saver.showing || Saver.locked || Saver.screensOff,
+                panel: panelHere ? Island.panel : "", grown: grown, banner: bannerHere, peek: peekHere, device: deviceHere,
+                activity: restRow.activity, bare: !showBar, auth: Island.authPending !== "",
+                critical: (peekHere && !!Notifs.peek && Notifs.rank(Notifs.peek) === 0) || (bannerHere && !!Alerts.banner && Alerts.banner.level === "crit") })
+            readonly property bool voxSplit: voxStage.mode === "split"
+            readonly property real voxNeedW: 2 * (targetW / 2 + 14 + Theme.s2 + voxSat.naturalW + Theme.s4)
+            readonly property string voxSeat: !showBar ? "alone" : voxNeedW <= screenW ? "beside" : "below"
+            implicitWidth: Math.max(islandExpanded || splitActive ? maxWinW : restWinW, voxSplit || voxSat.out ? Math.min(screenW, voxNeedW) : 0)
             implicitHeight: islandExpanded ? maxWinH : Math.min(72, maxWinH)
             exclusiveZone: showBar && !tucked && !screenFullscreen ? restH + top + (notch ? 2 : 6) : 0
             color: "transparent"
@@ -197,6 +206,8 @@ Scope {
                 Region { item: split.pills.length > 4 && split.pills[4].visible && split.pills[4].enabled ? split.pills[4].inputTarget : null }
                 Region { item: split.pills.length > 5 && split.pills[5].visible && split.pills[5].enabled ? split.pills[5].inputTarget : null }
                 Region { item: split.pills.length > 6 && split.pills[6].visible && split.pills[6].enabled ? split.pills[6].inputTarget : null }
+                Region { item: split.pills.length > 7 && split.pills[7].visible && split.pills[7].enabled ? split.pills[7].inputTarget : null }
+                Region { item: voxSat.visible && voxSat.enabled ? voxSat.inputTarget : null }
             }
             // Nearing the island: the pointer resting on the top edge over it
             // (its resting width and 80 px either side, not the grown one, so
@@ -332,7 +343,8 @@ Scope {
                         overPills: win.overPills, compact: restRow.compact, menus: win.menus, nearOff: nearOff.running, zoneHits: win.zoneHits,
                         pointer: [Pointer.x, Pointer.y, Math.round(Pointer.speed), Pointer.wanted], inZone: win.inZone(20),
                         peekGeom: peekLoader.item ? peekLoader.item.geom() : null, frameH: frame.height, bodyH: body.height,
-                        springs: { m: m.value, fv: fv.value, pv: pv.value, sw: sw.value, sh: sh.value, need: win.needGlow }, reduceMotion: Theme.reduceMotion });
+                        springs: { m: m.value, fv: fv.value, pv: pv.value, sw: sw.value, sh: sh.value, need: win.needGlow }, reduceMotion: Theme.reduceMotion,
+                        vox: { stage: win.voxStage, seat: win.voxSeat, out: voxSat.out, screen: DictationLive.screen, phase: DictationLive.phase } });
                 }
             }
             readonly property bool hoverFull: Settings.hoverView === "full" || full || peeked
@@ -607,7 +619,7 @@ Scope {
                 NumberAnimation { id: needSettle; target: win; property: "needGlow"; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
             }
             // Expanded with a whole message (a mail, a comment): room to read it.
-            readonly property real peekH: Notifs.peekExpanded ? (peekLoader.item ? Math.min(peekLoader.item.wantH, maxWinH - 40) : 172) : 76
+            readonly property real peekH: Notifs.peekExpanded ? (peekLoader.item ? Math.min(peekLoader.item.wantH, maxWinH - 40) : 172) : Theme.sp(76)
             readonly property real bannerH: bannerHere && alertLoader.item ? alertLoader.item.implicitHeight : 72
             readonly property real targetW: panelHere ? panelSize.width : grown ? hoverSize.width : bannerHere ? Theme.cardW : peekHere ? Theme.cardW : deviceHere ? (win.alarmCard ? Theme.cardW : Theme.cardWNarrow) : voxWords ? Math.max(restRow.implicitWidth + 32, Theme.cardW) : restRow.implicitWidth + 32
             readonly property bool filmRest: screenFullscreen && !panelHere && !grown && !cardHere && !askingMoment && !voxHere && !Activities.micInUse && !Activities.camInUse
@@ -809,7 +821,7 @@ Scope {
                 id: split
                 anchors.fill: parent
                 bar: win
-                leftEdge: frame.x + win.ear
+                leftEdge: frame.x + win.ear - voxSat.room
                 rightEdge: frame.x + frame.width - win.ear
                 topY: win.top
                 h: win.restH
@@ -818,6 +830,18 @@ Scope {
                 atRest: win.showBar && win.outNow && !Saver.showing && !Saver.locked && !Saver.screensOff && !win.screenFullscreen
                         && !win.panelHere && !win.grown && !win.bannerHere && !win.peekHere && !win.deviceHere
                         && restRow.opacity > 0.01
+            }
+            DictationSatellite {
+                id: voxSat
+                bar: win
+                shown: win.voxSplit
+                warn: win.voxStage.warn
+                seat: win.voxSeat
+                edge: frame.x
+                topY: win.top
+                h: win.restH
+                under: frame.y + frame.height
+                moving: !Saver.showing && !Saver.locked && !Saver.screensOff
             }
             Item {
                 id: frame

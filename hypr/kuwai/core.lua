@@ -137,13 +137,15 @@ end
 
 function K.set_state(key, value)
 	K.state[key] = value ~= nil and tostring(value) or nil
-	local f = io.open(K.state_dir .. "/state", "w")
+	local path = K.state_dir .. "/state"
+	local tmp = K.state_dir .. "/.state.new"
+	local f = io.open(tmp, "w")
 	if not f then
 		os.execute("mkdir -p -m 700 " .. K.q(K.state_dir))
-		f = io.open(K.state_dir .. "/state", "w")
+		f = io.open(tmp, "w")
 	end
 	if not f then
-		K.err("cannot write " .. K.state_dir .. "/state")
+		K.err("cannot write " .. path)
 		return
 	end
 	local keys = {}
@@ -151,10 +153,19 @@ function K.set_state(key, value)
 		keys[#keys + 1] = k
 	end
 	table.sort(keys)
+	local ok = true
 	for _, k in ipairs(keys) do
-		f:write(k, "=", K.state[k], "\n")
+		ok = f:write(k, "=", K.state[k], "\n") and ok
 	end
-	f:close()
+	ok = f:close() and ok
+	local moved, why = false, "short write"
+	if ok then
+		moved, why = os.rename(tmp, path)
+	end
+	if not moved then
+		os.remove(tmp)
+		K.err("cannot write " .. path .. ": " .. tostring(why))
+	end
 end
 
 function K.run(d)
@@ -329,8 +340,19 @@ function K.count_bind(id)
 	end
 end
 
+K.holding = {}
+
+function K.release_held()
+	local held = K.holding
+	K.holding = {}
+	for _, release in pairs(held) do
+		pcall(K.run, release)
+	end
+end
+
 pcall(hl.on, "config.unload", function()
 	pcall(K.counts_flush)
+	pcall(K.release_held)
 end)
 
 function K.bind(keys, desc, action, opts)
@@ -442,18 +464,17 @@ function K.submap(name, fn)
 end
 
 function K.bind_hold(keys, desc, press, release, opts)
-	local held = false
 	local p = {}
 	for k, v in pairs(opts or {}) do
 		p[k] = v
 	end
 	K.bind(keys, desc, function()
-		held = true
+		K.holding[keys] = release
 		K.run(press)
 	end, p)
 	K.bind(keys, nil, function()
-		if held then
-			held = false
+		if K.holding[keys] then
+			K.holding[keys] = nil
 			K.run(release)
 		end
 	end, { release = true, transparent = true, ignore_mods = true, non_consuming = true })

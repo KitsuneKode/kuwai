@@ -35,6 +35,8 @@ def test_package_manifests_exist_and_parse():
     assert any("matugen" in l for l in opt)
     assert ":sound-theme-freedesktop" in core, "timers, alarms and notifications play freedesktop sounds: without them they are silent"
     assert "kitty:kitty" in core, "the terminal keys, the drop-down terminal and kittymux open kitty"
+    assert "hyprlock:hyprlock" in core and "hypridle:hypridle" in core, "the lock before sleep falls back to hyprlock when the shell is down"
+    assert not any(l.startswith(("hyprlock:", "hypridle:")) for l in opt)
     assert any("inter-font" in l for l in fonts)
 
 

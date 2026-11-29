@@ -1,0 +1,22 @@
+# Lock the screen before every sleep: holds a logind "delay" inhibitor and
+# lets it go only once a lock screen (the shell's, or hyprlock when the shell
+# is down) is confirmed on screen. If none is, it keeps holding until logind's
+# own deadline, locks again on waking and tells you.
+#
+# Its own unit, outside the shell's cgroup, so `kuwai stop`, a shell restart
+# or a shell crash never leaves a gap. Started by bin/kuwai-shell, like the
+# shell, once the user manager has this Hyprland's environment; the guard
+# rereads that environment before each lock.
+[Unit]
+Description=kuwai sleep guard (lock before sleep)
+PartOf=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+EnvironmentFile=-%t/kuwai/shell.env
+ExecStart=/bin/sh -c 'exec "${KUWAI_SHELL_ROOT:-${KUWAI_ROOT:-%h/.local/share/kuwai}}/bin/kuwai-sleepguard" "${KUWAI_SHELL_ROOT:-${KUWAI_ROOT:-%h/.local/share/kuwai}}/bin/kuwai"'
+Restart=always
+RestartSec=1
+Slice=session.slice

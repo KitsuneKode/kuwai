@@ -67,6 +67,7 @@ package.loaded['kuwai.core'] = {
     exists = function() return false end,
     feature = function() return false end,
     get = function() return 'us' end,
+    q = function(s) return "'" .. s .. "'" end,
     bind = function(keys, _, act) native_binds[keys] = act end,
     group = function() end,
 }

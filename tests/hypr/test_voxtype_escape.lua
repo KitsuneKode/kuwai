@@ -1,7 +1,10 @@
 package.path = 'hypr/?.lua;hypr/?/init.lua;' .. package.path
 
-local function run(state, keys, ask)
+local real_execute = os.execute
+local function run(state, keys, ask, live)
     local esc, execs = nil, {}
+    local asked = nil
+    os.execute = function(cmd) asked = cmd; if live == false then return nil, 'exit', 1 end; return true, 'exit', 0 end
     _G.hl = {
         exec_cmd = function(cmd) execs[#execs + 1] = cmd end,
         dispatch = function() end,
@@ -21,7 +24,9 @@ local function run(state, keys, ask)
     }
     dofile('hypr/kuwai/voxtype.lua')
     assert(esc, 'Escape is bound')
-    return esc(), execs
+    local r = esc()
+    os.execute = real_execute
+    return r, execs, asked
 end
 
 local r, execs = run('recording', 'panel')
@@ -40,4 +45,10 @@ r, execs = run('idle', '', gone)
 assert(type(r) == 'table' and r.ok == false and #execs == 0, 'a card that has gone: Esc passes through')
 r, execs = run('idle', 'panel', soon)
 assert(type(r) == 'table' and r.ok == false and #execs == 0, 'a kuwai panel still has the keys first')
+local asked
+r, execs, asked = run('recording', '', nil, false)
+assert(type(r) == 'table' and r.ok == false and #execs == 0, 'a state file left by a dead daemon, or older than the longest take: Esc passes through')
+assert(asked == "'/kuwai/bin/kuwai-dictating'", 'the daemon and the age are asked of kuwai-dictating: ' .. tostring(asked))
+r, execs, asked = run('idle', '', nil, false)
+assert(asked == nil, 'not dictating by the file: nothing is run on Esc')
 print('test_voxtype_escape: ok')

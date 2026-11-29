@@ -71,7 +71,7 @@ Singleton {
     // or "global". Read from kuwai's state file.
     property string workspaceModel: "per_screen"
     FileView {
-        path: Quickshell.env("HOME") + "/.local/state/kuwai/state"
+        path: Paths.stateHome + "/kuwai/state"
         watchChanges: true; printErrors: false
         onFileChanged: reload()
         onLoaded: {

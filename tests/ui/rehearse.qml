@@ -180,7 +180,7 @@ ShellRoot {
                 }
                 if (!(one[1] in svc)) { fail("scene " + s.id + ": " + one[0] + " has no " + one[1]); return false; }
                 undo.push([svc, one[1], svc[one[1]]]);
-                svc[one[1]] = one[2];
+                svc[one[1]] = stage.resolve(one[2]);
             }
             return true;
         }

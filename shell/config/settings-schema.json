@@ -1129,10 +1129,10 @@
       ],
       "maxLength": 512,
       "section": "keyboard",
-      "label": "F7 and F8",
-      "detail": "F7 dims, F8 brightens; Plain leaves them to apps (for keyboards whose Fn row already sends those)",
+      "label": "F7 to F10",
+      "detail": "F7 dims and F8 brightens; F9 and F10 are dictation’s. Plain leaves all four to apps: games, editors, or an Fn row that sends its own",
       "group": "Function keys",
-      "searchTerms": "function keys fn f7 f8 brightness media plain raw laptop",
+      "searchTerms": "function keys fn f7 f8 f9 f10 brightness dictation do media plain raw laptop games ide",
       "requires": [],
       "restartScope": "live"
     }

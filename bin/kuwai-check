@@ -39,11 +39,15 @@ descends() {
     done
     return 1
 }
+guarded() { grep -qE '/kuwai-sleepguard\.service$' "/proc/$1/cgroup" 2>/dev/null; }
 orph=""
 for p in $(pgrep -f '^systemd-inhibit .*--who=kuwai' ; pgrep -f 'gdbus monitor --system --dest org.freedesktop.login1'); do
-    descends "$p" || orph="$orph $p"
+    descends "$p" || guarded "$p" || orph="$orph $p"
 done
 if [ -z "$orph" ]; then ok "orphans: none"; else bad "orphans: helpers left by an earlier shell:$orph (kill them)"; fi
+if systemctl --user -q is-active kuwai-sleepguard.service 2>/dev/null; then ok "sleep guard: its own unit, so sleep waits for the lock even without the shell"
+elif pgrep -P "$pid" -f 'kuwai-sleepguard ' >/dev/null; then ok "sleep guard: inside the shell (kuwai-sleepguard.service isn't linked: kuwai migrations)"
+else bad "sleep guard: not running, so sleep wouldn't wait for the lock (kuwai restart)"; fi
 
 expected='^(udevadm monitor |(bun|node) [^ ]*/kuwai-usage --watch|(bun|node) [^ ]*/kuwai-spend --watch|sh -c setpriv --pdeathsig KILL -- gdbus monitor --system --dest org\.freedesktop\.login1|systemd-inhibit .*--who=kuwai|pactl subscribe|[^ ]*/voxtype-audio-bridge|mpvpaper -l top |qs -p [^ ]*/shell-saver|(/usr/bin/)?python3 [^ ]*/brightness-client\.py watch --part osd[[:space:]]*$|python3 [^ ]*/kuwai-inhibit|bash [^ ]*/kuwai-sleepguard |tail -n \+1 -F [^ ]*/kuwai/update\.jsonl|([^ ]*/)?voxtype meeting watch --json --levels[[:space:]]*$)'
 open_ui=$(hyprctl layers -j 2>/dev/null | jq -r '[.. | objects | select(.namespace?) | .namespace] | map(select(test("^kuwai-(assistant|island)$"))) | length' 2>/dev/null)
@@ -54,7 +58,7 @@ for c in $(pgrep -P "$pid"); do
     printf '%s' "$cmd" | grep -qE "$expected" && continue
     if printf '%s' "$cmd" | grep -q 'kuwai-render'; then [ "${open_ui:-0}" -gt 0 ] && continue; fi
     up=$(ps -o etimes= -p "$c" 2>/dev/null | tr -d ' ')
-    [ -n "$up" ] && [ "$up" -lt 30 ] && ! printf '%s' "$cmd" | grep -qE 'brightness-client|kuwai-render' && continue
+    [ -n "$up" ] && [ "$up" -lt 30 ] && ! printf '%s' "$cmd" | grep -qE 'brightness-client\.py (watch|--serve)|kuwai-render' && continue
     stray="$stray
       $c (${up:-?} s): $(printf '%s' "$cmd" | cut -c1-110)"
 done

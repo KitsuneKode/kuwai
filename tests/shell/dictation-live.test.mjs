@@ -274,9 +274,100 @@ describe('a command take (the Do key held)', () => {
     expect(D.words({ phase: 'did', final: 'a take' })).toEqual({ mode: '', text: '' });
     expect(D.words({ phase: 'do-listening', open: true, text: 'go to' })).toEqual({ mode: '', text: '' });
   });
+  test('agents: the approval allow would answer shows while Do is held, never on a shared screen', () => {
+    const l = D.doLive({ result: 'listening', at_ms: now, take_id: '7', class: 'kitty', ask: 'Claude · kuwai · Run: npm test', asks: 1 }, now);
+    expect(l.ask).toBe('Claude · kuwai · Run: npm test');
+    expect(D.words({ phase: 'do-listening', ask: l.ask })).toEqual({ mode: 'final', text: 'Claude · kuwai · Run: npm test' });
+    expect(D.words({ phase: 'do-working', ask: l.ask })).toEqual({ mode: 'final', text: 'Claude · kuwai · Run: npm test' });
+    expect(D.words({ phase: 'do-listening', ask: l.ask, hidden: true })).toEqual({ mode: '', text: '' });
+    expect(D.doLive({ result: 'listening', at_ms: now, ask: 'x'.repeat(300) }, now).ask.length).toBeLessThanOrEqual(D.ASK_CHARS);
+  });
+  test('agents: a card only a voice answers says so; status is a short summary with the agents under it', () => {
+    const v = D.doEnding({ result: 'ask', at_ms: now, until_ms: now + 6000, verb: 'allow_always', say: 'Allow always?', voice: true, what: 'Claude · kuwai · Run: pnpm test' }, now);
+    expect(v.voice).toBe(true);
+    expect(D.said('do-ask', 'Kitty', '', v)).toBe('Allow always? · say yes');
+    expect(D.words({ phase: 'do-ask', what: v.what })).toEqual({ mode: 'final', text: 'Claude · kuwai · Run: pnpm test' });
+    expect(D.words({ phase: 'do-ask', what: v.what, hidden: true })).toEqual({ mode: '', text: '' });
+    expect(D.words({ phase: 'do-ask', options: [{ n: 1, say: 'Claude · kuwai · Run: npm test' }, { n: 2, say: 'Codex · shuush · Edit: a.qml' }] }).text)
+      .toBe('1 Claude · kuwai · 2 Codex · shuush');
+    const s = D.doEnding({ result: 'status', at_ms: now, verb: 'status', say: '1 needs you · 2 working', hint: ['1 Claude · kuwai · Approval', '2 Codex · shuush · working', '3 Kiro · working', '4 more'] }, now);
+    expect(s.kind).toBe('do-status');
+    expect(D.said('do-status', '', '', s)).toBe('1 needs you · 2 working');
+    expect(D.said('do-status', '', '', {})).toBe('No agent is working');
+    expect(D.words({ phase: 'do-status', hint: s.hint }).text).toBe('1 Claude · kuwai · Approval');
+    expect(D.words({ phase: 'do-status', hint: ['1 Claude · Approval', '2 Kiro · working', '3 Codex · working'] }).text).toBe('1 Claude · Approval · 2 Kiro · working');
+    expect(D.words({ phase: 'do-status', hint: ['1 Claude · kittymux-production-hotfix · Approval', '2 Codex'] }).text).toBe('1 Claude · kittymux-production-hotfix · Approval');
+    expect([D.tone('do-status'), D.glyph('do-status')]).toEqual(['writing', 'robot']);
+    expect(D.holdFor('do-status', s)).toBe(6000);
+  });
   test('the island answers the card through shuush, values as arguments', () => {
     const src = read('services/DictationLive.qml');
     expect(src).toMatch(/exec shuush do "\$@"', "sh"\]\.concat\(args\)/);
-    expect(src).toMatch(/if \(doing \|\| \(rec && rec\.take_id && String\(rec\.take_id\) === doTake\)\) return;/);
+    expect(src).toMatch(/if \(rec && rec\.take_id && String\(rec\.take_id\) === doTake\) return;/);
+    expect(src).toMatch(/if \(doing \|\| Activities\.voxActive \|\| !cur\) \{ const q = D\.later\(e, false\); if \(q\) queuedEnding = q; return; \}/);
+    expect(src).toContain('function confirm(n) { const a = D.answer(ending, n); if (a.length) doCall(a); }');
+    expect(src).toContain('function dismiss() { const a = D.leave(ending); if (a.length) doCall(a); }');
+    expect(src).not.toMatch(/\["confirm"|\["dismiss"/);
+  });
+  test('a click answers the card it shows, by the card\'s id and the option\'s id; with no id, nothing', () => {
+    const e = D.doEnding({ result: 'ask', at_ms: now, until_ms: now + 6000, verb: 'agent', say: 'Which agent?',
+      options: [{ n: 1, say: 'Claude · kuwai' }, { n: 2, say: 'Claude · rice' }], ask_id: 'k0a1b2c3d4e5f6a7b', choices: ['c1', 'c2'] }, now);
+    expect([e.askId, e.choices]).toEqual(['k0a1b2c3d4e5f6a7b', ['c1', 'c2']]);
+    expect(D.answer(e, 2)).toEqual(['answer', 'k0a1b2c3d4e5f6a7b', 'c2']);
+    expect(D.answer(e, 1)).toEqual(['answer', 'k0a1b2c3d4e5f6a7b', 'c1']);
+    expect(D.answer(e, 3)).toEqual([]);
+    expect(D.leave(e)).toEqual(['leave', 'k0a1b2c3d4e5f6a7b']);
+    const old = D.doEnding({ result: 'ask', at_ms: now, until_ms: now + 6000, say: 'Close Zen?' }, now);
+    expect([D.answer(old, 1), D.leave(old)]).toEqual([[], []]);
+    const odd = D.doEnding({ result: 'ask', at_ms: now, ask_id: '--all; rm', choices: ['$(x)', 'ok1'] }, now);
+    expect([odd.askId, odd.choices, D.answer(odd, 1)]).toEqual(['', ['ok1'], []]);
+    expect(D.answer(D.doEnding({ result: 'did', at_ms: now, ask_id: 'k1', choices: ['c1'] }, now), 1)).toEqual([]);
+    expect(D.answer(null, 1)).toEqual([]);
+  });
+  test('hidden: agent names, asks and options are taken out once, before anything is worded', () => {
+    const ask = D.doEnding({ result: 'ask', at_ms: now, until_ms: now + 6000, verb: 'stop', say: 'Stop Claude · kuwai?', voice: true,
+      what: 'Claude · kuwai · Run: rm -rf ~/work', options: [{ n: 1, say: 'Claude · kuwai' }, { n: 2, say: 'Codex · shuush' }] }, now);
+    const r = D.redact(ask);
+    const shown = JSON.stringify([D.said('do-ask', 'Kitty', '', r), D.words({ phase: 'do-ask', options: r.options, what: r.what }), r]);
+    for (const secret of ['kuwai', 'Claude', 'Codex', 'shuush', 'rm -rf']) expect(shown).not.toContain(secret);
+    expect(D.said('do-ask', 'Kitty', '', r)).toBe('Which one? · say a number');
+    expect(D.words({ phase: 'do-ask', options: r.options })).toEqual({ mode: 'final', text: '1 · 2' });
+    expect([r.askId, r.choices, r.voice]).toEqual([ask.askId, ask.choices, true]);
+    const s = D.redact(D.doEnding({ result: 'status', at_ms: now, verb: 'status', say: '1 needs you · 2 working', hint: ['1 Claude · kuwai · Approval'] }, now));
+    expect([D.said('do-status', '', '', s), D.words({ phase: 'do-status', hint: s.hint })]).toEqual(['1 needs you · 2 working', { mode: '', text: '' }]);
+    const did = D.redact(D.doEnding({ result: 'did', at_ms: now, verb: 'allow', say: 'Allowed · Run: npm test' }, now));
+    expect(D.said('did', '', '', did)).toBe('Done');
+    const go = D.redact(D.doEnding({ result: 'did', at_ms: now, verb: 'agent', say: 'Go to Claude · kuwai' }, now));
+    expect(D.said('did', '', '', go)).toBe('Done');
+    const sent = D.redact(D.doEnding({ result: 'did', at_ms: now, verb: 'send', say: 'Sent · T3 Code' }, now));
+    expect(D.said('did', '', '', sent)).toBe('Sent · T3 Code');
+    expect(D.redact(D.doLive({ result: 'listening', at_ms: now, ask: 'Claude · kuwai · Run: npm test' }, now)).ask).toBe('');
+    expect(D.redact(null)).toBeNull();
+  });
+  test('a card is read for as long as it lives, and stays in front of a password prompt', () => {
+    const rec = { result: 'ask', verb: 'close', say: 'Close Zen?', at_ms: now - 5000, until_ms: now + 1000 };
+    expect(D.doEnding(rec, now).kind).toBe('do-ask');
+    expect(D.doEnding({ ...rec, at_ms: now - 7000, until_ms: now - 1000 }, now)).toBeNull();
+    expect(D.doEnding({ result: 'did', verb: 'send', at_ms: now - 5000 }, now)).toBeNull();
+    expect(D.doEnding({ ...rec, at_ms: now - 13000, until_ms: now + 600000 }, now)).toBeNull();
+    const rest = read('modules/island/IslandRest.qml');
+    expect(rest).toContain('readonly property string activity: DictationLive.phase === "do-ask" ? "vox"\n        : Island.authPending ? "auth"\n        : DictationLive.onStage');
+  });
+  test('the panel closes only once the ending has shown, never in the gap before it', () => {
+    const live = read('services/DictationLive.qml');
+    expect(live).not.toMatch(/onPhaseChanged:[^\n]*Island\.close/);
+    expect(live).toContain('function closeIfDone() { if (phase === "" && Island.panel === "dictation") { if (Island.history.length) Island.back(); else Island.close(); } }');
+    expect(live).toMatch(/id: endHold\n[^}]*?root\.show\(q\);\n\s*root\.closeIfDone\(\);/);
+    expect(live).toMatch(/root\.died\(\);\n\s*root\.closeIfDone\(\);/);
+    expect(live).toContain('Timer { id: doLiveEnd; onTriggered: { root.doing = null; root.closeIfDone(); } }');
+  });
+  test('hidden: the panel, the notch and its accessible name read only what was redacted', () => {
+    const live = read('services/DictationLive.qml');
+    expect(live).toContain('readonly property var seen: hidden ? D.redact(ending) : ending');
+    expect(live).toContain('readonly property var seenDoing: hidden ? D.redact(doing) : doing');
+    expect(live).toMatch(/readonly property var told: commanding \? \(\{ heard: hidden \? "" : Activities\.voxText \}\) : seen\n/);
+    expect(live).not.toMatch(/(?:hint|options|heard|what): ending|ask: doing/);
+    const panel = read('modules/island/DictationPanel.qml');
+    expect(panel).not.toMatch(/DictationLive\.(?:ending|doing)\.(?:say|options|hint|heard|what|ask)/);
   });
 });

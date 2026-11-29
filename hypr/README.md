@@ -29,7 +29,7 @@ hypr/kuwai/core.lua            K: paths, file probes, binds (K.bind/K.bind_hold/
            browsers.lua        popups float in place (replaces zen_popups.py)
            actions.lua         float/pin/PiP/zoom/close as Lua (replaces scripts)
            binds.lua           the keyboard (groups = Super+/ panel sections)
-           keys.lua            your chords over binds.lua, live (keys.tsv); F7/F8 plain or kuwai's (fKeys)
+           keys.lua            your chords over binds.lua, live (keys.tsv); F7–F10 plain or kuwai's (fKeys)
            voxtype.lua         dictation: PTT hold, toggle, Esc guard, output submap
            hyde.lua            HyDE bridge (only if HyDE is installed)
            startup.lua         session services, the shell, clipboard, tray

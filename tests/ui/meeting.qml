@@ -51,6 +51,9 @@ ShellRoot {
         Component.onCompleted: Qt.callLater(begin)
         function begin() {
             if (Meeting.active || Meeting.following) return fail("something runs at rest");
+            if (!Meeting.sharing) return fail("an unknown share state must hide the meeting's words");
+            Notifs.shareKnown = true;
+            if (Meeting.sharing) return fail("a known, unshared screen must show them");
             Meeting.start({ title: "Standup", url: "https://meet.google.com/abc-defg-hij" });
             wait("the meeting to start and its lines to arrive", () => Meeting.active && Meeting.segments.length >= 5 && Meeting.micLevel > 0 && called(["meeting", "start", "--title", "Standup", "--url", "https://meet.google.com/abc-defg-hij"]), recording);
         }

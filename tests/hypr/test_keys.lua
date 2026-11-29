@@ -112,12 +112,23 @@ write({ 'SUPER+L\t\tLock' })
 M.apply()
 assert(bound('SUPER + L') == 1, 'Lock never goes without a chord')
 
+local function released(keys)
+	local n = 0
+	for b in pairs(live) do
+		if K.chord(b.keys) == K.chord(keys) and (b.opts or {}).release then n = n + 1 end
+	end
+	return n
+end
 write({})
 M.plain_fkeys = nil
 assert(not M.plain(), 'F-keys act as kuwai actions by default')
 M.apply()
 assert(bound('F7') == 1 and bound('F8') == 1, 'F7 and F8 are bound by default')
 assert(bound('F10') == 0, 'F10 is no second Mute: it is the Do key, bound with dictation')
+K.bind_hold('F9', 'Dictate while held (tap: hands-free)', 'true', 'true')
+K.bind_hold('F10', 'Tap to send · hold to say a command', 'true', 'true')
+M.apply()
+assert(bound('F9') == 1 and bound('F10') == 1, 'F9 and F10 are dictation\'s by default')
 local f = assert(io.open(dir .. '/kuwai/settings.json', 'w'))
 f:write('{\n  "clock24": true,\n  "fKeys": "plain"\n}\n')
 f:close()
@@ -125,11 +136,15 @@ M.plain_fkeys = nil
 assert(M.plain(), 'the setting is read from the shell settings')
 M.apply()
 assert(bound('F7') == 0 and bound('F8') == 0, 'plain F-keys leave F7 and F8 to the apps')
+assert(bound('F9') == 0 and bound('F10') == 0, 'and F9 and F10, for games and editors')
+assert(released('F9') == 0 and released('F10') == 0, 'their key-up binds go with them')
+assert(M.hidden[K.bind_id('F10')], 'the palette leaves F10 out too')
 assert(M.hidden[K.bind_id('F7')], 'and the palette leaves them out')
 assert(bound('XF86MonBrightnessDown') == 1 and bound('SUPER + F7') == 1, 'the media keys and Super+F7 stay')
 M.plain_fkeys = false
 M.apply()
 assert(bound('F7') == 1 and bound('F8') == 1 and not M.hidden[K.bind_id('F7')], 'switching back binds them again')
+assert(bound('F9') == 1 and bound('F10') == 1 and released('F9') == 1 and released('F10') == 1, 'F9 and F10 come back with their key-up binds')
 
 os.execute('rm -rf ' .. dir)
 print('keys fixtures pass')

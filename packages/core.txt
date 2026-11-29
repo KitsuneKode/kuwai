@@ -25,6 +25,8 @@ checkupdates:pacman-contrib
 pactl:libpulse
 hyprsunset:hyprsunset
 hyprpicker:hyprpicker
+hyprlock:hyprlock
+hypridle:hypridle
 xdg-open:xdg-utils
 pkexec:polkit
 upower:upower

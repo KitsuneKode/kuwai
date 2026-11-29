@@ -199,8 +199,9 @@ Item {
     }
 
     // Which live activity, if any.
-    readonly property string activity: Island.authPending ? "auth"
-        : DictationLive.onStage ? "vox"
+    readonly property string activity: DictationLive.phase === "do-ask" ? "vox"
+        : Island.authPending ? "auth"
+        : DictationLive.onStage && !(!!Moments.now && Moments.now === DictationLive.keptMoment) ? "vox"
         : Moments.now ? "moment"
         : Meeting.active ? "meet"
         : Clipboard.recSince > 0 ? "rec"

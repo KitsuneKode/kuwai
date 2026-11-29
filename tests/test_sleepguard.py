@@ -1,12 +1,13 @@
-"""kuwai-sleepguard: sleep waits for a confirmed lock, never past logind's deadline, and the guard comes back on waking."""
+"""kuwai-sleepguard: sleep waits for a confirmed lock, never lets go of it unlocked, locks again on waking and says so, and runs as its own unit."""
 import os
+import re
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(tmp_path, lock_ok_after, events):
+def run(tmp_path, lock_ok, events):
     bin_ = tmp_path / "bin"
     bin_.mkdir()
     log = tmp_path / "log"
@@ -15,24 +16,54 @@ def run(tmp_path, lock_ok_after, events):
         (bin_ / name).chmod(0o755)
     stub("systemd-inhibit", f'echo hold >> {log}\ntrap "echo release >> {log}; kill $s; exit 0" TERM\nsleep 1000 >/dev/null 2>&1 & s=$!; wait\n')
     stub("busctl", 'echo "t 2000000"\n')
-    stub("gdbus", "".join(f'sleep {d}; echo "/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep ({v},)"\n' for d, v in events) + "sleep 0.5\n")
-    stub("kuwai", f'n=$(( $(cat {tmp_path}/n 2>/dev/null || echo 0) + 1 )); echo $n > {tmp_path}/n; echo "lock $n" >> {log}; [ $n -ge {lock_ok_after} ]\n')
+    stub("systemctl", 'echo WAYLAND_DISPLAY=wayland-test\n')
+    stub("notify-send", f'echo "tell ${{@: -2:1}} · ${{@: -1}}" >> {log}\n')
+    stub("gdbus", "".join(
+        f'sleep {d}; {"touch " + str(tmp_path / "woke") + "; " if v == "false" else ""}'
+        f'echo "/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep ({v},)"\n'
+        for d, v in events) + "sleep 0.5\n")
+    stub("kuwai", f'n=$(( $(cat {tmp_path}/n 2>/dev/null || echo 0) + 1 )); echo $n > {tmp_path}/n; echo "lock $n" >> {log}; {lock_ok}\n')
     env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}")
-    p = subprocess.run([str(ROOT / "bin/kuwai-sleepguard"), str(bin_ / "kuwai")], env=env, capture_output=True, text=True, timeout=20)
+    p = subprocess.run([str(ROOT / "bin/kuwai-sleepguard"), str(bin_ / "kuwai")], env=env, capture_output=True, text=True, timeout=30)
     return p.returncode, log.read_text().split("\n")[:-1]
 
 
 def test_released_only_after_the_lock_is_confirmed_then_held_again(tmp_path):
-    code, log = run(tmp_path, 3, [(0.3, "true"), (0.3, "false")])
+    code, log = run(tmp_path, "[ $n -ge 3 ]", [(0.3, "true"), (0.3, "false")])
     assert log[:5] == ["hold", "lock 1", "lock 2", "lock 3", "release"]
     assert log[5] == "hold"
     assert log[-1] == "release"
+    assert not any(l.startswith("tell") for l in log)
     assert code == 1
 
 
-def test_a_lock_that_never_comes_still_lets_sleep_go_by_the_deadline(tmp_path):
-    code, log = run(tmp_path, 999, [(0.3, "true")])
+def test_a_lock_that_never_comes_keeps_the_hold_and_says_so_on_waking(tmp_path):
+    code, log = run(tmp_path, "false", [(0.3, "true"), (2.5, "false")])
     assert log[0] == "hold"
-    assert log.count("release") >= 1
-    assert sum(1 for l in log if l.startswith("lock")) >= 3
-    assert log.index("release") > log.index("lock 3")
+    assert log.count("hold") == 1, "the hold is never let go before a lock, so it is never taken again"
+    assert log.count("release") == 1 and log[-1] == "release", "let go only when the guard itself stops"
+    tells = [l for l in log if l.startswith("tell")]
+    assert len(tells) == 1 and "wasn’t locked before sleep" in tells[0] and "Super+L" in tells[0]
+    assert sum(1 for l in log if l.startswith("lock")) >= 6, "it kept trying before sleep and again after waking"
+
+
+def test_a_lock_that_comes_only_after_waking_is_taken_and_reported(tmp_path):
+    woke = tmp_path / "woke"
+    code, log = run(tmp_path, f"[ -e {woke} ]", [(0.3, "true"), (2.5, "false")])
+    tells = [l for l in log if l.startswith("tell")]
+    assert len(tells) == 1 and "locked now" in tells[0]
+    assert log.index(tells[0]) > max(i for i, l in enumerate(log) if l.startswith("lock"))
+    assert log.count("release") == 1 and log[-1] == "release"
+
+
+def test_the_guard_is_its_own_unit_outside_the_shell():
+    unit = (ROOT / "systemd/kuwai-sleepguard.service").read_text()
+    assert re.search(r"^Restart=always$", unit, re.M)
+    assert re.search(r"^StartLimitIntervalSec=0$", unit, re.M)
+    assert "kuwai-sleepguard" in unit and "PartOf=graphical-session.target" in unit
+    units = re.search(r"^UNITS=\((.*)\)$", (ROOT / "install.sh").read_text(), re.M).group(1).split()
+    assert "kuwai-sleepguard.service" in units
+    assert "kuwai-sleepguard.service" in (ROOT / "bin/kuwai-shell").read_text()
+    assert "kuwai-sleepguard.service" in (ROOT / "migrations/0008-sleepguard-unit.sh").read_text()
+    stop = re.search(r"^    stop\)(.*?);;", (ROOT / "bin/kuwai-ctl").read_text(), re.M | re.S).group(1)
+    assert "sleepguard" not in stop, "kuwai stop leaves the guard running"

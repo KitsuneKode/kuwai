@@ -5,7 +5,7 @@
 - **Arch Linux** with systemd user sessions.
 - **Hyprland 0.57 or newer** (Lua configuration). `install.sh` refuses older versions.
 - **Core packages** listed in [packages/core.txt](../../packages/core.txt) and fonts in [packages/fonts.txt](../../packages/fonts.txt) (`inter-font`, `ttf-nerd-fonts-symbols`).
-- **Optional packages** in [packages/optional.txt](../../packages/optional.txt) add screenshot annotation (`satty`), OCR (`tesseract`), live wallpapers (`mpv`, `mpvpaper`), external monitor brightness (`ddcutil`), Wi-Fi (`networkmanager`), Bluetooth (`bluez-utils`), GitHub/Gmail feeds (`github-cli`, `libsecret`), Cleanup (`ripgrep`), and fallback bar/lock (`waybar`, `hyprlock`, `hypridle`).
+- **Optional packages** in [packages/optional.txt](../../packages/optional.txt) add screenshot annotation (`satty`), OCR (`tesseract`), live wallpapers (`mpv`, `mpvpaper`), external monitor brightness (`ddcutil`), Wi-Fi (`networkmanager`), Bluetooth (`bluez-utils`), GitHub/Gmail feeds (`github-cli`, `libsecret`), Cleanup (`ripgrep`), and the fallback bar (`waybar`). The fallback lock and idle daemon (`hyprlock`, `hypridle`) are core: sleep waits for a lock screen, and they are the one when the shell is down.
 
 ## Installing a signed release
 
@@ -45,7 +45,7 @@ What `install.sh` puts in place:
 2. Records the original state of every file and user unit it replaces under `~/.local/state/kuwai/original/`.
 3. Writes `~/.config/kuwai/hypr/hyprland.lua` and creates empty `monitors.lua` and `user.lua` beside it if missing (never overwritten). `~/.config/hypr` is untouched.
 4. Symlinks `~/.local/bin/kuwai` to `~/.local/share/kuwai/bin/kuwai`.
-5. Links user systemd units (`kuwai-shell.service`, `kuwai-shell-broken.service`, `kuwai-auth.service`, `kuwai-wallpaper.service`, `kuwai-backup.service`, `kuwai-backup.timer`, plus opt-in `kuwai-clipboard.service` and `kuwai-feeds.service`).
+5. Links user systemd units (`kuwai-shell.service`, `kuwai-shell-broken.service`, `kuwai-sleepguard.service`, `kuwai-auth.service`, `kuwai-wallpaper.service`, `kuwai-backup.service`, `kuwai-backup.timer`, plus opt-in `kuwai-clipboard.service` and `kuwai-feeds.service`).
 6. Installs the **kuwai** login session entry (`sudo /usr/local/lib/kuwai/current/system/session`) and pins the polkit password prompt (`kuwai auth pin`) from root's checked copy when run interactively; without that copy it says how to get it.
 7. Downloads the first wallpaper from `themes/kuwai-night/wallpapers.tsv` (verified by checksum) when no wallpaper or HyDE setup is present.
 
