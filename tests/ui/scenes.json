@@ -654,6 +654,176 @@
    "panel": "KeysPanel"
   },
   {
+   "id": "commands/list",
+   "name": "commands",
+   "panel": "CommandsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "VoiceCommands",
+     "groups",
+     [
+      {
+       "area": "Writing",
+       "items": [
+        {
+         "say": "send",
+         "does": "Enter in the window you spoke over"
+        },
+        {
+         "say": "new line · new paragraph",
+         "does": "A line break that does not send"
+        },
+        {
+         "say": "scratch that",
+         "does": "Remove what you just dictated"
+        },
+        {
+         "say": "undo · redo · copy that · paste · cut that · select all",
+         "does": "The app's own"
+        }
+       ]
+      },
+      {
+       "area": "Screens",
+       "items": [
+        {
+         "say": "next monitor · previous monitor",
+         "does": "Focus the next or previous screen"
+        },
+        {
+         "say": "focus the left screen · monitor 2",
+         "does": "Focus a screen by side, or by number from the left"
+        },
+        {
+         "say": "move this to monitor 2 · to the other screen",
+         "does": "Move the window to another screen"
+        }
+       ]
+      },
+      {
+       "area": "Windows",
+       "items": [
+        {
+         "say": "fullscreen · maximise",
+         "does": "Fill the screen, or the space between bar and gaps"
+        },
+        {
+         "say": "float this · tile this",
+         "does": "Float or tile the window"
+        },
+        {
+         "say": "pin this · unpin this",
+         "does": "Keep the window on every workspace"
+        },
+        {
+         "say": "centre this",
+         "does": "Centre the window"
+        }
+       ]
+      },
+      {
+       "area": "Apps",
+       "items": [
+        {
+         "say": "open Firefox · launch Spotify",
+         "does": "Go to the app, or start it when it isn't open"
+        },
+        {
+         "say": "new terminal · new Zen window",
+         "does": "A new window"
+        },
+        {
+         "say": "close Spotify",
+         "does": "Close the app's window (asks first)"
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "VoiceCommands",
+     "state",
+     "ready"
+    ]
+   ]
+  },
+  {
+   "id": "commands/loading",
+   "name": "commands",
+   "panel": "CommandsPanel",
+   "set": [
+    [
+     "VoiceCommands",
+     "groups",
+     []
+    ],
+    [
+     "VoiceCommands",
+     "state",
+     "loading"
+    ]
+   ]
+  },
+  {
+   "id": "commands/unavailable",
+   "name": "commands",
+   "panel": "CommandsPanel",
+   "set": [
+    [
+     "VoiceCommands",
+     "groups",
+     []
+    ],
+    [
+     "VoiceCommands",
+     "state",
+     "missing"
+    ]
+   ]
+  },
+  {
+   "id": "commands/worst",
+   "name": "commands",
+   "panel": "CommandsPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "VoiceCommands",
+     "groups",
+     [
+      {
+       "area": "Writing",
+       "items": [
+        {
+         "say": "send",
+         "does": "Enter in the window you spoke over"
+        },
+        {
+         "say": "new line · new paragraph",
+         "does": "A line break that does not send"
+        }
+       ]
+      },
+      {
+       "area": "A very long area name that a translation or a module could bring along with it",
+       "items": [
+        {
+         "say": "move this window to the screen on the far left of the desk · move it to the other monitor · send this over there",
+         "does": "Moves the window you were in to another screen, keeping its size where the screen allows it, and follows it"
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "VoiceCommands",
+     "state",
+     "ready"
+    ]
+   ]
+  },
+  {
    "id": "agents/new-machine",
    "name": "agents",
    "panel": "AgentsPanel"
@@ -17999,6 +18169,68 @@
        "fixed": false
       }
      ]
+    ]
+   ]
+  },
+  {
+   "id": "settings/dictation-commands",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "current": 10,
+    "searchText": "say a command"
+   },
+   "set": [
+    [
+     "VoiceCommands",
+     "groups",
+     [
+      {
+       "area": "Writing",
+       "items": [
+        {
+         "say": "send",
+         "does": "Enter in the window you spoke over"
+        },
+        {
+         "say": "new line · new paragraph",
+         "does": "A line break that does not send"
+        }
+       ]
+      },
+      {
+       "area": "Agents",
+       "items": [
+        {
+         "say": "allow · deny · allow always",
+         "does": "The approval waiting in the window you were in, else the only one"
+        },
+        {
+         "say": "allow 2 · deny claude",
+         "does": "One of several, by its number or its agent"
+        }
+       ]
+      },
+      {
+       "area": "Screens",
+       "items": [
+        {
+         "say": "next monitor · previous monitor",
+         "does": "Focus the next or previous screen"
+        },
+        {
+         "say": "focus the left screen · monitor 2",
+         "does": "Focus a screen by side, or by number from the left"
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "VoiceCommands",
+     "state",
+     "ready"
     ]
    ]
   },

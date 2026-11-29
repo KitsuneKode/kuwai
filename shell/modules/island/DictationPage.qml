@@ -188,6 +188,8 @@ Column {
         }
     }
 
+    DictationCommands {}
+
     SettingsGroup {
         title: "Shortcuts"
         SettingsRow {

@@ -1385,6 +1385,13 @@
     },
     {
       "page": "dictation",
+      "label": "Say a command",
+      "detail": "Hold F10, say it, let go: it is done in the window you were in",
+      "group": "Voice commands",
+      "words": "say a command hold f10 say it let go it is done in the window you were in voice commands do key what can i say command list say commands teach alias near miss"
+    },
+    {
+      "page": "dictation",
       "label": "Change them",
       "detail": "In Shortcuts, with the rest of the desktop's keys",
       "group": "Shortcuts",

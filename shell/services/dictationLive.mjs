@@ -216,6 +216,8 @@ export function words(s) {
         return !s.hidden && s.heard ? { mode: 'final', text: '“' + heard(s.heard, 120) + '”' } : { mode: '', text: '' };
     if (s.phase === 'do-ask' && s.options && s.options.length)
         return { mode: 'final', text: s.options.map(o => o.say ? o.n + ' ' + who(o.say) : String(o.n)).join(' · ') };
+    if (s.phase === 'do-ask' && s.verb === 'teach')
+        return !s.hidden && s.heard ? { mode: 'final', text: 'Heard “' + heard(s.heard, 120) + '”' } : { mode: '', text: '' };
     if (s.hidden || s.inField) return { mode: '', text: '' };
     if (s.phase === 'delivered' || s.phase === 'clipboard') {
         const line = firstLine(s.final);

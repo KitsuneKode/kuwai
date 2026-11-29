@@ -68,7 +68,7 @@ Singleton {
     property bool warm: false
     Binding on warm { when: !root.staged; value: !Activities.voxActive && Activities.voxStreams.length > 0 }
     readonly property int queued: D.waiting(pending, state, takeId)
-    readonly property var shown: hosts ? D.words({ phase: phase, hidden: hidden, inField: fieldTake || Activities.voxInField, open: wordsOpen, text: Activities.voxText, final: final, hint: seen ? seen.hint : [], options: seen ? seen.options : [], heard: seen ? seen.heard : "", ask: seenDoing && seenDoing.ask ? seenDoing.ask : "", what: seen && seen.what ? seen.what : "" })
+    readonly property var shown: hosts ? D.words({ phase: phase, hidden: hidden, inField: fieldTake || Activities.voxInField, open: wordsOpen, text: Activities.voxText, final: final, hint: seen ? seen.hint : [], options: seen ? seen.options : [], heard: seen ? seen.heard : "", ask: seenDoing && seenDoing.ask ? seenDoing.ask : "", what: seen && seen.what ? seen.what : "", verb: seen ? seen.verb : "" })
                                        : ({ mode: phase === "recovered" ? "note" : "", text: phase === "recovered" ? "Click to bring it back" : "" })
     readonly property string said: bringFailed && phase === "recovered" ? "Nothing to bring back" : D.said(phase, app, ending && ending.limit ? "limit" : "", told)
     readonly property string saidPrivate: D.said("private-listening", app, "")

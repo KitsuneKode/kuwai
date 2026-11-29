@@ -271,6 +271,8 @@ describe('a command take (the Do key held)', () => {
     expect(D.words({ phase: 'do-miss', heard: 'send it now', hidden: true })).toEqual({ mode: '', text: '' });
     expect(D.words({ phase: 'do-ask', options: [{ n: 1, say: 'Zen' }, { n: 2, say: 'Firefox' }] })).toEqual({ mode: 'final', text: '1 Zen · 2 Firefox' });
     expect(D.words({ phase: 'do-ask', options: [] })).toEqual({ mode: '', text: '' });
+    expect(D.words({ phase: 'do-ask', verb: 'teach', heard: 'nest window', options: [] })).toEqual({ mode: 'final', text: 'Heard “nest window”' });
+    expect(D.words({ phase: 'do-ask', verb: 'teach', heard: 'nest window', hidden: true, options: [] })).toEqual({ mode: '', text: '' });
     expect(D.words({ phase: 'did', final: 'a take' })).toEqual({ mode: '', text: '' });
     expect(D.words({ phase: 'do-listening', open: true, text: 'go to' })).toEqual({ mode: '', text: '' });
   });
@@ -370,4 +372,16 @@ describe('a command take (the Do key held)', () => {
     const panel = read('modules/island/DictationPanel.qml');
     expect(panel).not.toMatch(/DictationLive\.(?:ending|doing)\.(?:say|options|hint|heard|what|ask)/);
   });
+});
+
+test("the island still passes an agent ask and its preview through the merge with the teach card", () => {
+  const qml = readFileSync(new URL("../../shell/services/DictationLive.qml", import.meta.url), "utf8");
+  const shown = qml.split("\n").find(l => l.includes("readonly property var shown:"));
+  for (const k of ["ask:", "what:", "verb:", "heard:", "options:"]) expect(shown).toContain(k);
+  const now = 1000000;
+  const l = D.doLive({ result: 'listening', at_ms: now, take_id: '1', ask: 'Claude · Run: npm test' }, now);
+  expect(D.words({ phase: 'do-listening', ask: l ? l.ask : 'Claude · Run: npm test' })).toEqual({ mode: 'final', text: 'Claude · Run: npm test' });
+  const e = D.doEnding({ result: 'ask', at_ms: now, until_ms: now + 6000, verb: 'allow_always', say: 'Allow always?', voice: true, what: 'Claude · kuwai · Run: pnpm test' }, now);
+  expect(D.words({ phase: 'do-ask', what: e.what, verb: e.verb })).toEqual({ mode: 'final', text: 'Claude · kuwai · Run: pnpm test' });
+  expect(D.words({ phase: 'do-ask', verb: 'teach', heard: 'sand' })).toEqual({ mode: 'final', text: 'Heard “sand”' });
 });
