@@ -91,8 +91,33 @@ export function doEnding(record, now) {
         options: (Array.isArray(record.options) ? record.options : []).slice(0, 5)
             .map((o, i) => ({ n: Number(o && o.n) || i + 1, say: String((o && o.say) || '') })),
         voice: record.voice === true, what: heard(record.what, ASK_CHARS),
+        askId: CARD_ID.test(String(record.ask_id || '')) ? String(record.ask_id) : '',
+        choices: strings(record.choices, 5).filter(c => CARD_ID.test(c)),
         hold: kind === 'do-ask' && until > at ? Math.min(HOLD_MS['do-ask'] * 2, until - at) : 0
     });
+}
+
+const CARD_ID = /^[a-z0-9]{1,40}$/;
+const AGENT_VERBS = ['allow', 'allow_always', 'deny', 'stop', 'tell', 'agent', 'slash', 'status'];
+
+export function redact(e) {
+    if (!e || typeof e !== 'object') return e;
+    const agent = AGENT_VERBS.indexOf(String(e.verb || '')) >= 0;
+    const r = Object.assign({}, e, { heard: '', what: '', near: '', ask: '' });
+    if (Array.isArray(e.options)) r.options = e.options.map(o => ({ n: o.n, say: '' }));
+    if (agent || e.kind === 'do-status') r.hint = [];
+    if (agent && e.kind !== 'do-status') r.say = '';
+    return r;
+}
+
+export function answer(e, n) {
+    if (!e || e.kind !== 'do-ask' || !e.askId) return [];
+    const c = (e.choices || [])[(Number(n) || 1) - 1];
+    return c ? ['answer', e.askId, c] : [];
+}
+
+export function leave(e) {
+    return e && e.kind === 'do-ask' && e.askId ? ['leave', e.askId] : [];
 }
 
 export function doLive(record, now) {
@@ -189,7 +214,7 @@ export function words(s) {
     if (s.phase === 'do-miss')
         return !s.hidden && s.heard ? { mode: 'final', text: '“' + heard(s.heard, 120) + '”' } : { mode: '', text: '' };
     if (s.phase === 'do-ask' && s.options && s.options.length)
-        return { mode: 'final', text: s.options.map(o => o.n + ' ' + who(o.say)).join(' · ') };
+        return { mode: 'final', text: s.options.map(o => o.say ? o.n + ' ' + who(o.say) : String(o.n)).join(' · ') };
     if (s.hidden || s.inField) return { mode: '', text: '' };
     if (s.phase === 'delivered' || s.phase === 'clipboard') {
         const line = firstLine(s.final);

@@ -62,11 +62,13 @@ Singleton {
     readonly property bool commanding: D.COMMAND_LIVE.indexOf(phase) >= 0
     readonly property bool working: writing || phase === "do-working"
     readonly property bool asking: phase === "do-ask"
-    readonly property var told: commanding ? ({ heard: hidden ? "" : Activities.voxText }) : ending && hidden ? Object.assign({}, ending, { heard: "" }) : ending
+    readonly property var seen: hidden ? D.redact(ending) : ending
+    readonly property var seenDoing: hidden ? D.redact(doing) : doing
+    readonly property var told: commanding ? ({ heard: hidden ? "" : Activities.voxText }) : seen
     property bool warm: false
     Binding on warm { when: !root.staged; value: !Activities.voxActive && Activities.voxStreams.length > 0 }
     readonly property int queued: D.waiting(pending, state, takeId)
-    readonly property var shown: hosts ? D.words({ phase: phase, hidden: hidden, inField: fieldTake || Activities.voxInField, open: wordsOpen, text: Activities.voxText, final: final, hint: ending ? ending.hint : [], options: ending ? ending.options : [], heard: ending ? ending.heard : "", ask: doing && doing.ask ? doing.ask : "", what: ending && ending.what ? ending.what : "" })
+    readonly property var shown: hosts ? D.words({ phase: phase, hidden: hidden, inField: fieldTake || Activities.voxInField, open: wordsOpen, text: Activities.voxText, final: final, hint: seen ? seen.hint : [], options: seen ? seen.options : [], heard: seen ? seen.heard : "", ask: seenDoing && seenDoing.ask ? seenDoing.ask : "", what: seen && seen.what ? seen.what : "" })
                                        : ({ mode: phase === "recovered" ? "note" : "", text: phase === "recovered" ? "Click to bring it back" : "" })
     readonly property string said: bringFailed && phase === "recovered" ? "Nothing to bring back" : D.said(phase, app, ending && ending.limit ? "limit" : "", told)
     readonly property string saidPrivate: D.said("private-listening", app, "")
@@ -279,8 +281,8 @@ Singleton {
     function doCall(args) {
         Quickshell.execDetached(["sh", "-c", 'command -v shuush >/dev/null 2>&1 && exec shuush do "$@"', "sh"].concat(args));
     }
-    function confirm(n) { doCall(n >= 1 ? ["confirm", String(n)] : ["confirm"]); }
-    function dismiss() { doCall(["dismiss"]); }
+    function confirm(n) { const a = D.answer(ending, n); if (a.length) doCall(a); }
+    function dismiss() { const a = D.leave(ending); if (a.length) doCall(a); }
     function appFor(cls) {
         let entry = null;
         try { entry = cls ? DesktopEntries.heuristicLookup(cls) : null; } catch (e) { entry = null; }
