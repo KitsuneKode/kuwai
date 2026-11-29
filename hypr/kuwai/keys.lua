@@ -1,6 +1,6 @@
 local K = require("kuwai.core")
 
-local M = { applied = {}, displaced = {}, hidden = {}, overrides = {}, fkeys = { "F7", "F8" } }
+local M = { applied = {}, displaced = {}, hidden = {}, overrides = {}, fkeys = { "F7", "F8", "F9", "F10" } }
 
 function M.path()
 	return K.config_home .. "/kuwai/keys.tsv"
@@ -120,6 +120,7 @@ function M.apply()
 			local id = K.bind_id(k)
 			if K.palette_index[id] and not M.overrides[id] and drop(id) then
 				M.hidden[id] = true
+				drop(K.bind_id(k, true))
 			end
 		end
 	end

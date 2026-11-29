@@ -723,10 +723,10 @@ FocusScope {
                 title: "Function keys"
                 SettingsRow {
                     key: "fKeys"
-                    label: "F7 and F8"
-                    detail: Settings.fKeys === "plain" ? "Apps get them as F7 and F8; brightness stays on its own keys" : "F7 dims, F8 brightens; Plain leaves them to apps (for keyboards whose Fn row already sends those)"
+                    label: "F7 to F10"
+                    detail: Settings.fKeys === "plain" ? "Apps get F7 to F10; brightness stays on its own keys, and dictation on Super+Ctrl+D" : "F7 dims and F8 brightens; F9 and F10 are dictation’s. Plain leaves all four to apps: games, editors, or an Fn row that sends its own"
                     Segmented {
-                        options: [{ id: "actions", label: "Brightness" }, { id: "plain", label: "Plain" }]
+                        options: [{ id: "actions", label: "Actions" }, { id: "plain", label: "Plain" }]
                         current: Settings.fKeys
                         onPicked: id => Settings.set("fKeys", id)
                     }

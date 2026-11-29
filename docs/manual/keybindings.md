@@ -5,7 +5,7 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 ## Customising shortcuts
 
 - Open **`Settings → Shortcuts`** (`Super+Ctrl+I`) and click any row to record a new chord. Conflicts are flagged before replacing; overrides are stored in `~/.config/kuwai/keys.tsv` and applied live (`kuwai keys`).
-- **Function keys:** `F7` and `F8` control brightness by default. Switch **`Settings → Keyboard → Function keys`** to **Plain** (`kuwai set fKeys plain`) to leave `F7`/`F8` to applications. `F9` and `F10` are dictation's: Talk and Do.
+- **Function keys:** `F7` and `F8` control brightness by default, and `F9` and `F10` are dictation's: Talk and Do. Switch **`Settings → Keyboard → Function keys`** to **Plain** (`kuwai set fKeys plain`) to leave all four to applications (games, editors); dictation stays on `Super+Ctrl+D`.
 - For custom app bindings, edit `~/.config/kuwai/hypr/user.lua`.
 
 ## Shell and island (`hypr/kuwai/binds.lua`)

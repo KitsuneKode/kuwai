@@ -13,7 +13,7 @@ Changes apply immediately and are stored in `~/.config/kuwai/settings.json`, val
 | Notifications | `notifs` | Peek vs toast routing, hide sensitive chat text, fullscreen notifications, how long seen rows stay |
 | Assistant | `assistant` | Opt-in switch for the local Ollama assistant, model selection |
 | Accessibility & Motion | `motion` | Reduce Motion, Increase Contrast, Text Size (100%–200%) |
-| Keyboard | `keyboard` | Keyboard layouts, switch shortcut, key repeat, function keys (`kuwai` vs `plain` for F7/F8) |
+| Keyboard | `keyboard` | Keyboard layouts, switch shortcut, key repeat, function keys (`actions` vs `plain` for F7–F10) |
 | Shortcuts | `shortcuts` | Rebind any kuwai shortcut by pressing the new chord (`~/.config/kuwai/keys.tsv`) |
 | Mouse & Trackpad | `pointer` | Pointer speed, acceleration, natural scrolling, tap-to-click |
 | Displays | `displays` | Monitor resolution, refresh rate, scale, and display presets |
