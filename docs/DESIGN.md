@@ -208,3 +208,115 @@ moves. A device connecting never pushes one aside. Locked, the lock island
 has the same answers.
 
 ![Alarm, reminder and timer cards](media/island-alarm-cards.gif)
+
+## Dictation (the island hosts it)
+
+A take lives in the island, like a live activity on a phone, and its words are
+said in one place only. `services/Dictation.qml` reads the take (logic in
+`services/dictation.mjs`), `island/DictationMark` is its two sides,
+`island/DictationWords` the words under them, `island/DictationPanel` the
+expanded view. Settings → Dictation words: `island` (the default) hides
+shuush's pill at the bottom of the screen (VoxtypeHost suppresses its surface;
+KitsuneHud's own `island` style stays hidden while this shell is alive).
+
+- **Stage:** dictation outranks everything but a password prompt, a moment
+  included; a running meeting keeps its small mark (● 12:04) beside it; music
+  steps into its capsule. A notification that isn't critical waits until the
+  take is written (`Notifs.peekWaits`), then peeks as usual.
+- **States:** listening (a breathing pink dot, five bars from the mic, the clock,
+  where it goes: "0:12 T3 Code"); too quiet (orange, three seconds without a
+  word); mic muted or sending nothing (a crossed mic); writing (the bars turn
+  accent and a light runs through them, "Writing into Kitty"); then the ending,
+  held long enough to read: Typed into Kitty ✓, Copied · paste it, Kept · the
+  window changed (click to bring it back, `shuush recover`), Private · not
+  typed, Cancelled · nothing typed, Didn’t hear anything, one plain sentence
+  for a failure. More takes waiting: a small `+1`. Voxtype keeping the mic warm
+  after a take: a hollow dot among the privacy dots.
+- **Words, never twice:** where the field shows the live words (the fork's
+  preedit, `live_in_field`, latched for the whole take) the island shows none.
+  Where it can't (terminals, apps without an input method) the island grows down
+  into the words, the newest two lines sliding up, then the first line of what
+  was typed. A private field (`sensitive_field`, `pp_private`) or a shared
+  screen: no words, ever. The ring stays around the target window; its caption
+  is gone.
+- **Expanded:** click the activity: the full text so far, Cancel and Finish,
+  Bring back for a kept take. It never takes the keyboard (`Island.keyless`):
+  the words are going into the window you were in. Right-click cancels; Esc
+  cancels as before.
+- **Reduced motion:** the dot stops breathing, the bars hold a still shape, the
+  words don't slide; colour and words still change.
+- **One palette:** `Theme.dictation` is the pill's own colours, named once:
+  listening `#ff7a98` (pink), writing `#a9a4ff` (periwinkle), done `#86e0b4`, warn `#f2cc4d`,
+  bad `#f2594d`, and the bars' width and gap. The island's dot, bars, marks and
+  words, the ring around the window (pink while listening, periwinkle
+  while writing) and shuush's pill when it shows (sent in `voxtype-pill.json` as
+  `palette`) all take it; each colour reads at 4.5:1 or better on the island.
+- **Marks:** the dot, the bars and the glyphs grow with Text size; a glyph's
+  stroke follows its words (bold beside an ending's semibold words, regular
+  beside the live ones); one glyph gives way to the next by a cross-fade
+  (opacity, scale 0.25 to 1, a 4 px blur clearing) on the enter and exit
+  tokens, from wherever the last one was. The expanded view's headline carries
+  the mark on its first line; its buttons are 40 px targets.
+- **The Do key (F10):** a tap sends: Enter into the window the last take went
+  into, only while that window is still there and still has focus (shuush's
+  `do` router decides; the island reads its one-slot `do.json`). In a take it
+  finishes the take and sends once the take is typed. Its endings share the
+  take's slot and hold: Sent · T3 Code ✓ (done colour, a paper plane), Not sent ·
+  window closed, Not sent · focus moved, Not sent · nothing typed (warn colour), Nothing to send yet.
+- **A command (F10 held):** shuush's command take; the island shows it in the
+  writing colour, never the listening pink, with no bars: the command glyph
+  breathing and the words heard so far beside it in secondary text (they show
+  nowhere else: a command take never types and has no preedit). On release the
+  glyph runs a light through the words while it is matched, then one ending,
+  in shuush's terse words: Go to T3 Code ✓, Pressed Enter ✓, Sent · T3 Code
+  (the plane), Didn’t catch that with the words heard under it (secondary, a
+  question mark: nothing was done), Say a command and three of what can be
+  said (nothing heard), Cancelled · nothing done, Not in a terminal or Not
+  done · window closed (warn, a no sign). What can't be taken back asks first
+  in the warn colour with a raised hand: Close Zen? · tap Do (six seconds;
+  tap Do or say confirm, Esc or no leaves it; Which one? · say a number lists
+  the windows a name fits). Click for the expanded view: the words, the list
+  of what can be said, and the answers as buttons. A private field or a shared
+  screen: the action, never the words.
+
+## Meetings (voxtype's meeting mode)
+
+kuwai is voxtype's meeting view host (`services/Meeting.qml`, logic in
+`services/meeting.mjs`). Settings → Island Behaviour → Meetings turns it off,
+and voxtype's own meeting window comes back.
+
+- **Nothing runs at rest.** The daemon's `meeting_state` file and its runtime
+  folder are watched; a reader (`setpriv --pdeathsig KILL -- voxtype meeting
+  watch --json --levels`) runs only while a meeting does, and lets go once it
+  has ended and its summary has arrived (or 10 minutes later).
+- **The live activity** (`island/MeetingMark`): a red dot that breathes, the
+  elapsed time, four level bars, and the latest line ("Dana: …", plain text,
+  cut to the island's room). Paused: orange pause bars, the bars stop.
+  Click: the panel. Right-click: pause or resume.
+- **Dictation and a meeting at once:** dictation has the stage (it is what you
+  are doing this second); the meeting keeps a small mark (● 12:04) beside the
+  status, and the panel says the meeting hears your dictation too. Music steps
+  into its capsule for a meeting as it does for dictation.
+- **Privacy:** the orange mic dot shows for the whole meeting, paused too; over
+  a fullscreen window a single dot (`island/PrivacyOverFilm`, layer
+  `kuwai.privacy`, click-through) sits in the top-right corner. While the
+  screen is shared, transcript lines are hidden in the island and the panel.
+- **The panel** (`island/MeetingPanel`): Now (status, Pause/Resume, Stop, the
+  two meters, the consent notice word for word with OK, speakers, the summary
+  and action items, the transcript following its end) and Meetings (past ones;
+  a meeting opens with Copy, Save as Markdown into Documents/Meetings, and
+  Delete, which takes two presses).
+- **Offers, never recording:** a calendar event with a call link, from a
+  minute before its start to five after, or a call app holding the mic for six
+  seconds (`voxtype meeting suggest --dry-run`, only when the daemon doesn't
+  prompt itself) brings an alarm-style card: the title, "Record this
+  meeting?", Not now · Record. Once per event or call
+  (`~/.local/state/kuwai/meeting-offers.json`); never while meetings are off.
+
+Taken from Hex (anomalyco/hex, MIT; ideas only): the offer's words and its
+two answers ("Q4 sync detected" · Not now · Record), the newest transcript line
+beside the timer in the live capsule rather than a separate window, the
+timer in tabular figures after a status dot, a destructive action that takes a
+second press, and "Copied" said by the button itself instead of a
+toast. Left out: Hex's always-dark dot-scope HUD (the island already is that
+surface) and its separate history window (the panel's Meetings section is it).

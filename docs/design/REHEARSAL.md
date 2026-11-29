@@ -29,6 +29,8 @@ It never touches the session: the shell's files are copied into a bubblewrap
 sandbox with its own X server (software rendering), an empty home and no
 network or session bus. Helpers are stand-ins that exit at once, so a panel
 with no scene data shows what it shows on a machine that has nothing yet.
+`/proc/meminfo` there is a calm, fixed one: the machine's own memory never
+raises a warning into a frame.
 
 ## What a scene is
 
@@ -65,7 +67,11 @@ sandbox copy of the shell is made mappable without a compositor, the scope is
 created, `set` puts services in state (`["Notifs", "at", "items.0.popup", true]`
 sets a property of one list entry), `calls` runs a method of the scope once
 (`showBrightness`), `after` assigns its properties once it is up (`"@screens"`
-is every screen's name), and the picture is the window's own pixels.
+is every screen's name, `"@screen"` the first one's, in `calls` too and inside
+objects), and the picture is the window's own pixels. A window must have an
+`id` on the line after `PanelWindow {` to be found. The dictation ring
+(`voxring/*`) is staged this way: `calls` feeds `read` what `hyprctl` would
+say (a window, maximised, fullscreen) and `after` sets the voice's `peak`.
 
 A scene may carry `scales` (a list of text sizes) with a `why` when its surface
 does not follow Text size yet; today only the clipboard shelf, and a test keeps
@@ -108,6 +114,8 @@ what the frame says about itself, never from a list of panel names. A surface
 that floats over its panel (a `ContextMenu`'s card) says `floats: true`; the
 frame records the box it covers, and what lies under it is judged in the
 scenes where nothing floats (its own texts and targets are judged as usual).
+A light with no words by design (the dictation ring) says `wordless: true`, and
+`says-nothing` passes it by.
 
 ## Gestures
 
@@ -166,6 +174,45 @@ The screensaver is not a scene. `bin/kuwai-ui-test --case saver --backend x11
 --text-scale 1|1.2|2 --output DIR` stages `SaverClock` over a painted wallpaper
 (`clock-full.png`, `clock-bare.png`, `clock-long.png`) and fails when the face
 does not fit the screen.
+
+## The dictation pill
+
+By default the island hosts dictation and the pill stays hidden
+(`dictationPill`: `island`); the scenes `dictation/*` stage the real island
+(`IslandBar` as a window) in every state of a take, beside music, a meeting
+and a waiting notification, and the expanded view (`DictationPanel`).
+`bin/kuwai-ui-test --case voxhost` stages
+`VoxtypeHost` over a fake voxtype UI and proves a changed pill file is drawn
+after the take and never during it.
+
+The pill is shuush's (`osd/kitsune-hud/KitsuneHud.qml`), drawn in this shell
+by `VoxtypeHost`; how it shows a take is Settings → Dictation → Words on
+screen (`dictationPill`, `island` by default; the page offers every value the schema allows), which
+`VoxTarget` passes on with the Text size, the target window and the spring
+its ring glides on in `$XDG_RUNTIME_DIR/kuwai/voxtype-pill.json`.
+
+```sh
+bin/kuwai-rehearse --pill ~/Projects/ai-agents/shussh/osd/kitsune-hud/KitsuneHud.qml --out DIR
+```
+
+stages that file (`tests/ui/dictation.qml`, `bin/kuwai-ui-test --case
+dictation`) over a painted screen with this shell's own ring and caption, in a
+T3-like composer, a terminal, a maximised and a fullscreen window, at seven
+moments of a take (quiet, loud, a two-minute take, transcribing, delivered,
+cancelled, a mic that sends nothing), text at 1x and 2x. Out come one sheet per
+style (`sheet-words.png`, `sheet-ticker.png`, `sheet-status.png`) and
+`side-by-side.png` with today's beside them; a cell whose pill lies over the
+field says so. `hyprctl` there is a stand-in that answers with the staged
+window. Nothing is judged: it is for choosing.
+
+The ticker gets two more sheets (`--ticker` makes only these):
+`sheet-ticker-states.png`, at text 1x and 2x, in a composer loud and too
+quiet, a window moving mid-take (a frame mid-glide and one settled), a
+terminal's long take, a maximised window, transcribing, delivered and
+cancelled; and `sheet-ticker-seats.png`, where it sits inside a maximised or
+fullscreen window (the centre of the bottom edge, the bottom-left or the
+bottom-right corner) over T3 and a maximised terminal. A cell whose pill lies
+over the composer or the terminal's prompt says so.
 
 ## The known list
 

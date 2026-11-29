@@ -40,7 +40,7 @@ Item {
     // like a live activity. Music doesn't: it plays for hours beside them.
     // "minimal": only what's alive, always. Either way, nearing the top edge,
     // hovering or Super+Alt+I brings the details back.
-    readonly property bool takeover: ["auth", "update", "vox", "rec", "timer", "shazam", "moment"].indexOf(activity) >= 0
+    readonly property bool takeover: ["auth", "update", "vox", "meet", "rec", "timer", "shazam", "moment"].indexOf(activity) >= 0
     // A live activity has the stage: the other activities step aside (it sat
     // between a ring and its own value); privacy dots and warnings stay.
     readonly property bool stageTaken: compact && !mini
@@ -51,7 +51,7 @@ Item {
     // island holds still over them. T3 in the middle (t3centre, while music
     // has the stage) and its mini wordmark were missing: resting on them
     // opened Now Playing.
-    readonly property bool marksHovered: agents.hovered || agents.open || leadSys.hovered || trailSys.hovered || t3mark.hovered || t3centre.hovered || t3word.hovered || missedHover.hovered || micHover.hovered || camHover.hovered
+    readonly property bool marksHovered: agents.hovered || agents.open || leadSys.hovered || trailSys.hovered || t3mark.hovered || t3centre.hovered || t3word.hovered || missedHover.hovered || micHover.hovered || camHover.hovered || meetAsideHover.hovered || warmHover.hovered
     // The mini notch: compact with nothing alive shows the time, and only
     // the time (plus a privacy dot when one is lit). Anything alive (music,
     // a moment, a password, dictation, a recording) takes its place.
@@ -104,7 +104,7 @@ Item {
     Connections {
         target: Moments
         function onNowChanged() {
-            if (Moments.now && Moments.now.kind === "hello") {
+            if (Moments.now && Moments.now.kind === "hello" && rest.activity === "moment") {
                 chromeRevealAnim.stop();
                 rest.chromeReveal = 0;
             } else if (rest.chromeReveal < 0.99) {
@@ -123,7 +123,7 @@ Item {
     implicitHeight: 32
     readonly property int gap: 22
     // Activities whose value sits beside their icon when the full row shows.
-    readonly property bool joined: !compact && ["update", "vox", "auth", "rec", "timer"].indexOf(activity) >= 0
+    readonly property bool joined: !compact && ["update", "meet", "auth", "rec", "timer"].indexOf(activity) >= 0
     // Paused a while (10 min): the music leaves the notch until it plays
     // again (a dim cover and a still waveform sat there all afternoon).
     readonly property bool restMusic: bar.player && Settings.restMedia && !!Media.active && (Media.playing || !pauseStale)
@@ -156,7 +156,12 @@ Item {
     readonly property string activityDetail: {
         const line = s => { s = String(s || "").trim(); return s.length > 70 ? s.slice(0, 69) + "…" : s; };
         if (activity === "update") return [Updates.phaseLabel || "Updating", line(Updates.currentLine)].filter(x => x).join(" · ") + " · click for details";
-        if (activity === "vox") return Activities.voxListening ? "Dictating · click to finish · right-click to cancel" : "Writing out what you said…";
+        if (activity === "vox") return DictationLive.phase === "recovered" ? "Kept because the window changed · click to bring it back"
+            : DictationLive.commanding ? "A command" + (DictationLive.app ? " for " + DictationLive.app : "") + " · right-click to cancel"
+            : DictationLive.phase === "do-ask" ? DictationLive.said + " · click to answer · right-click to leave it"
+            : DictationLive.live || DictationLive.writing ? "Dictating" + (DictationLive.app ? " into " + DictationLive.app : "") + " · click for more · right-click to cancel"
+            : DictationLive.said;
+        if (activity === "meet") return (Meeting.paused ? "Meeting paused · right-click to resume" : "Recording a meeting · right-click to pause") + " · click for the transcript";
         if (activity === "auth") return "A password is needed · click to bring it here";
         if (activity === "rec") return "Recording " + (Clipboard.recTarget || "the screen") + " · click to stop";
         if (activity === "timer" && Timers.next) return Timers.next.label + " · " + timerLeft + " left" + (Timers.timers.length > 1 ? " · " + (Timers.timers.length - 1) + " more" : "") + " · right-click to cancel";
@@ -171,7 +176,8 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: activity === "moment" && Moments.now ? [Moments.now.label, Moments.now.value].filter(x => x).join(", ")
         : activity === "auth" ? "A password is needed"
-        : activity === "vox" ? "Dictation"
+        : activity === "vox" ? (DictationLive.commanding || DictationLive.phase.startsWith("do-") || DictationLive.phase === "did" ? "Command, " : "Dictation, ") + (DictationLive.writing ? "writing" : DictationLive.said || "listening")
+        : activity === "meet" ? (Meeting.paused ? "Meeting paused, " : "Recording a meeting, ") + Meeting.clock(rest.meetNow)
         : activity === "rec" ? "Screen recording"
         : activity === "timer" && Timers.next ? Timers.next.label + ", " + timerLeft + " left"
         : activity === "update" ? "Updating"
@@ -185,7 +191,8 @@ Item {
         if (activity === "auth") { Island.summonAuth(bar.screenName); return; }
         if (activity === "update") { Island.open("updates", bar.screenName, "pointer", "island"); return; }
         if (activity === "rec") { Clipboard.recordKey(); return; }
-        if (activity === "vox") { Activities.voxToggle(); return; }
+        if (activity === "vox") { if (DictationLive.phase === "recovered") DictationLive.bringBack(); else DictationLive.open(bar.screenName); return; }
+        if (activity === "meet") { Meeting.openOn(bar.screenName); return; }
         if (activity === "shazam" && Activities.shazamFound) { Activities.shazamOpen(); return; }
         if (activity === "media") { Island.open("media", bar.screenName, "pointer", "island"); return; }
         bar.full = true; bar.grown = true;
@@ -193,8 +200,9 @@ Item {
 
     // Which live activity, if any.
     readonly property string activity: Island.authPending ? "auth"
+        : DictationLive.onStage ? "vox"
         : Moments.now ? "moment"
-        : Activities.voxActive ? "vox"
+        : Meeting.active ? "meet"
         : Clipboard.recSince > 0 ? "rec"
         : Timers.next ? "timer"
         : Updates.running ? "update"
@@ -212,6 +220,7 @@ Item {
     property real actReveal: 1
     property string lastActivity: ""
     onActivityChanged: {
+        if (activity !== "moment" && chromeReveal < 0.99) { chromeRevealAnim.from = chromeReveal; chromeRevealAnim.restart(); }
         if (activity !== "" && activity !== "moment" && !Theme.reduceMotion) { actReveal = 0; actIn.restart(); }
         if (activity === "" && lastActivity !== "" && lastActivity !== "moment" && !Theme.reduceMotion && actGhost.width > 0) {
             const at = actChip.mapToItem(rest, 0, 0);
@@ -241,11 +250,11 @@ Item {
     }
     NumberAnimation { id: actIn; target: rest; property: "actReveal"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
 
-    property real voxSecs: 0
+    property real meetNow: Date.now()
     Timer {
-        running: Activities.voxListening
-        interval: 250; repeat: true; triggeredOnStart: true
-        onTriggered: rest.voxSecs = Math.max(0, (Date.now() - Activities.voxSince) / 1000)
+        running: Meeting.active && rest.onScreen
+        interval: 1000; repeat: true; triggeredOnStart: true
+        onTriggered: rest.meetNow = Date.now()
     }
 
     Row {
@@ -340,7 +349,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 7
         Item {
-            width: rest.videoArt ? 32 : 20; height: 20
+            width: rest.activity === "vox" ? voxLead.implicitWidth : rest.videoArt ? 32 : 20; height: 20
             anchors.verticalCenter: parent.verticalCenter
 
             // A password prompt is waiting: a lock (click: bring it here).
@@ -393,25 +402,19 @@ Item {
                 text: ""
                 label: ""
             }
-            // Dictation: a mic that breathes while it listens, a spinner while it writes.
-            Text {
-                textFormat: Text.PlainText
+            DictationMark {
+                id: voxLead
                 visible: rest.activity === "vox"
                 anchors.centerIn: parent
-                text: Activities.voxListening ? "\u{f036c}" : "\u{f0772}"
-                font.family: Theme.fontGlyph
-                font.pixelSize: 15
-                color: Activities.voxListening ? Theme.red : Theme.accent
-                SequentialAnimation on opacity {
-                    running: rest.onScreen && rest.activity === "vox" && Activities.voxListening && !Theme.reduceMotion
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 0.45; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                    NumberAnimation { to: 1; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                }
-                RotationAnimation on rotation {
-                    running: rest.onScreen && rest.activity === "vox" && !Activities.voxListening && !Theme.reduceMotion
-                    loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs
-                }
+                lead: true
+                moving: rest.onScreen && (DictationLive.screen === "" || DictationLive.screen === rest.bar.screenName)
+            }
+            MeetingMark {
+                visible: rest.activity === "meet"
+                anchors.centerIn: parent
+                lead: true
+                moving: rest.onScreen
+                time: false
             }
             // A warning that hasn't cleared: its mark, in its colour.
             Text {
@@ -461,7 +464,7 @@ Item {
             visible: rest.joined && text !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: rest.activity === "update" ? Math.round(Updates.progress * 100) + "%"
-                : rest.activity === "vox" ? (Activities.voxListening ? Math.floor(rest.voxSecs / 60) + ":" + String(Math.floor(rest.voxSecs % 60)).padStart(2, "0") : "Writing")
+                : rest.activity === "meet" ? Meeting.clock(rest.meetNow)
                 : rest.activity === "auth" ? "Password"
                 : rest.activity === "rec" ? rest.clockOf(rest.recSecs)
                 : rest.activity === "timer" ? rest.timerLeft : ""
@@ -576,7 +579,7 @@ Item {
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         // The centre opens everything (the calendar is its time chip); a click
         // that beats the hover delay lands here, so it does the same as the glance.
-        TapHandler { onTapped: { rest.bar.full = true; rest.bar.grown = true; } }
+        TapHandler { margin: Theme.s2; onTapped: { rest.bar.full = true; rest.bar.grown = true; } }
         Accessible.role: Accessible.Button
         Accessible.name: Dates.clock(rest.bar.now)
         Accessible.description: "Opens the island"
@@ -604,8 +607,21 @@ Item {
       x: rest.mini ? (soonLabel.visible ? soonLabel.x + soonLabel.width : clock.x + clock.width) + 12
          : rest.width - width
       spacing: 10
+    MeetingMark {
+        visible: Meeting.active && rest.activity !== "meet"
+        anchors.verticalCenter: parent.verticalCenter
+        lead: true
+        moving: rest.onScreen
+        now: rest.meetNow
+        HoverHandler { id: meetAsideHover; margin: Theme.s2; cursorShape: Qt.PointingHandCursor }
+        TapHandler { margin: Theme.s2; onTapped: Meeting.openOn(rest.bar.screenName) }
+        Tip { text: (Meeting.paused ? "Meeting paused · " : "Recording a meeting · ") + Meeting.clock(rest.meetNow) + " · click for the transcript"; shown: meetAsideHover.hovered; below: true }
+        Accessible.role: Accessible.Button
+        Accessible.name: (Meeting.paused ? "Meeting paused, " : "Recording a meeting, ") + Meeting.clock(rest.meetNow)
+        Accessible.onPressAction: Meeting.openOn(rest.bar.screenName)
+    }
     Row {
-        visible: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute)
+        visible: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse)
         spacing: 7
         anchors.verticalCenter: parent.verticalCenter
         Rectangle {
@@ -618,6 +634,16 @@ Item {
         }
         // Privacy, together (Apple's colours): mic orange (above), camera
         // green, the screen shared or recorded purple. Each says who on hover.
+        Rectangle {
+            visible: DictationLive.warm && !Activities.micInUse
+            anchors.verticalCenter: parent.verticalCenter
+            width: 6; height: 6; radius: 3
+            readonly property bool wordless: true
+            color: "transparent"
+            border.width: 1; border.color: Theme.textTertiary
+            HoverHandler { id: warmHover; margin: 6 }
+            Tip { text: "Dictation keeps the microphone ready for a few seconds after a take"; shown: warmHover.hovered; below: true }
+        }
         Rectangle {
             visible: Activities.camInUse
             anchors.verticalCenter: parent.verticalCenter
@@ -703,7 +729,7 @@ Item {
         }
         IslandStatus { visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; bar: rest.bar }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: if (!agents.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
+        TapHandler { enabled: parent.width > 0; onTapped: if (!agents.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
         Accessible.role: Accessible.Button
         Accessible.name: "Status, open Control Centre"
         Accessible.onPressAction: Notifs.toggleCenter("controls", "pointer", rest.bar.screenName)
@@ -809,13 +835,21 @@ Item {
                 color: Theme.red
                 tabular: true
             }
-            Label {
+            MeetingMark {
+                visible: rest.activity === "meet"
+                anchors.verticalCenter: parent.verticalCenter
+                lead: false
+                line: true
+                bars: Meeting.live && rest.onScreen && !Theme.reduceMotion
+                moving: rest.onScreen
+                now: rest.meetNow
+            }
+            DictationMark {
                 visible: rest.activity === "vox"
                 anchors.verticalCenter: parent.verticalCenter
-                text: Activities.voxListening ? Math.floor(rest.voxSecs / 60) + ":" + String(Math.floor(rest.voxSecs % 60)).padStart(2, "0") : "Writing"
-                size: Theme.tBody; weight: Theme.wSemibold; rounded: true
-                color: Activities.voxListening ? Theme.red : Theme.textSecondary
-                tabular: true
+                lead: false
+                moving: rest.onScreen
+                room: Theme.sp(200)
             }
             Label {
                 visible: rest.activity === "auth"
@@ -980,14 +1014,19 @@ Item {
     // A click on an activity acts on it: stop dictation, open the song.
     // (Music: its art and waveform open Now Playing; see musicTap.)
     TapHandler {
-        enabled: rest.activity === "auth" || rest.activity === "vox" || rest.activity === "update" || rest.activity === "rec" || rest.activity === "timer" || (rest.activity === "shazam" && !!Activities.shazamFound)
+        enabled: rest.activity === "auth" || rest.activity === "vox" || rest.activity === "meet" || rest.activity === "update" || rest.activity === "rec" || rest.activity === "timer" || (rest.activity === "shazam" && !!Activities.shazamFound)
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onTapped: (point, button) => {
             if (rest.activity === "auth") { Island.summonAuth(rest.bar.screenName); return; }
             if (rest.activity === "update") { Island.open("updates", rest.bar.screenName, "pointer", "island"); return; }
             if (rest.activity === "rec") { Clipboard.recordKey(); return; }
             if (rest.activity === "timer") { if (button === Qt.RightButton && Timers.next) Timers.cancel(Timers.next.id); return; }
-            if (rest.activity === "vox") { if (button === Qt.RightButton) Activities.voxCancel(); else Activities.voxToggle(); }
+            if (rest.activity === "meet") { if (button === Qt.RightButton) Meeting.togglePause(); else Meeting.openOn(rest.bar.screenName); return; }
+            if (rest.activity === "vox") {
+                if (button === Qt.RightButton) { if (DictationLive.phase === "do-ask") DictationLive.dismiss(); else if (Activities.voxActive) DictationLive.cancel(); }
+                else if (DictationLive.phase === "recovered") DictationLive.bringBack();
+                else DictationLive.open(rest.bar.screenName);
+            }
             else Activities.shazamOpen();
         }
     }

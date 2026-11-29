@@ -47,6 +47,7 @@ Singleton {
         id: inField
         path: root.runtime + "/voxtype/live_in_field"
         watchChanges: true
+        blockLoading: true
         printErrors: false
         onFileChanged: reload()
         onLoaded: root.voxInField = true
@@ -60,6 +61,7 @@ Singleton {
         onLoaded: { root.voxText = text().trim().slice(-160); inField.reload(); }
     }
     function voxToggle() { Quickshell.execDetached(["sh", "-c", 'for d in "$1" "$HOME/Scripts"; do [ -x "$d/voxtype-toggle.sh" ] && exec "$d/voxtype-toggle.sh"; done', "sh", scripts]); }
+    function voxRecheckField() { inField.reload(); }
     function voxCancel() { Quickshell.execDetached(["voxtype", "record", "cancel"]); }
 
     // ── Shazam ───────────────────────────────────────────────────────────
@@ -173,7 +175,7 @@ Singleton {
         return raw.replace(/^Monitor of /i, "");
     })
     // Dictation already has its own live activity — don't also flash the privacy dot.
-    readonly property bool micInUse: !voxListening && micUsers.length > 0
+    readonly property bool micInUse: Meeting.active || (!voxListening && micUsers.length > 0)
     readonly property var mic: Pipewire.defaultAudioSource
     // Default input label (USB Boya, built-in, …). Prefer voxtype's capture device while dictating.
     readonly property string micName: {
@@ -185,6 +187,7 @@ Singleton {
         return cleanMicLabel(mic);
     }
     readonly property string micUseSummary: {
+        if (Meeting.active) return (Meeting.paused ? "the paused meeting" : "the meeting recording") + (voxListening ? " and dictation" : "");
         if (voxListening) return micName ? "Dictating · " + micName : "Dictating";
         if (!micInUse) return "";
         const who = [...new Set(micUsers)].join(", ");

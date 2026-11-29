@@ -14,6 +14,7 @@ if not K.exists(TOGGLE) then
 	return
 end
 local STATE = K.runtime .. "/voxtype/state"
+local ASK = K.runtime .. "/voxtype/do_ask.json"
 local KEYS = K.runtime .. "/kuwai/keys"
 
 local function dictating()
@@ -21,18 +22,27 @@ local function dictating()
 	return s == "recording" or s == "streaming" or s == "transcribing"
 end
 
+local function asking()
+	local due = tonumber(string.match(K.read_line(ASK) or "", '"until_ms":%s*(%d+)'))
+	return due ~= nil and due / 1000 > os.time()
+end
+
 group("Dictation")
 bind("SUPER + CTRL + D", "Dictate (again to stop)", TOGGLE)
 bind("SUPER + SHIFT + F23", "Dictate (again to stop)", TOGGLE)
 bind("SUPER + SHIFT + D", "Cancel dictation", CANCEL .. " now")
 bind("SUPER + CTRL + ALT + D", "Bring back the cancelled dictation",
-	"sh -c 'voxtype record recover 2>/dev/null || \"$1\" -a Dictation \"Nothing to bring back\" \"A cancelled take is kept for 10 minutes when it held 2 seconds of speech\"' sh "
+	"sh -c '{ if command -v shuush >/dev/null; then shuush recover; else voxtype record recover; fi; } 2>/dev/null || \"$1\" -a Dictation \"Nothing to bring back\" \"A cancelled take is kept for 10 minutes when it held 2 seconds of speech\"' sh "
 		.. K.bin .. "/kuwai-notify")
 bind("SUPER + CTRL + SHIFT + D", "Teach a dictation fix", SCRIPTS .. "voxtype_learn.py fix")
 if K.exists(SCRIPTS .. "voxtype-studio.py") then
 	bind("SUPER + ALT + D", "Voxtype Studio (history, corrections, vocabulary, snippets)", SCRIPTS .. "voxtype-studio.py")
 end
 K.bind_hold("F9", "Dictate while held (tap: hands-free)", TOGGLE .. " hold", TOGGLE .. " release")
+local DO = SCRIPTS .. "shuush_do.py"
+if K.exists(DO) then
+	K.bind_hold("F10", "Tap to send · hold to say a command", "python3 -I " .. K.q(DO) .. " press", "python3 -I " .. K.q(DO) .. " release")
+end
 bind("SUPER + CTRL + E", "Edit the selection by voice", TOGGLE .. " command")
 
 bind("Escape", "", function()
@@ -41,6 +51,10 @@ bind("Escape", "", function()
 	end
 	if dictating() then
 		hl.exec_cmd(CANCEL)
+		return
+	end
+	if K.exists(DO) and asking() then
+		hl.exec_cmd("python3 -I " .. K.q(DO) .. " dismiss")
 		return
 	end
 	return { ok = false }

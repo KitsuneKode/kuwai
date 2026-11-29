@@ -364,7 +364,7 @@ FocusScope {
             Loader {
                 id: page
                 width: parent.width
-                sourceComponent: [barPage, clockPage, notifPage, assistantPage, appearancePage, motionPage, keyboardPage, shortcutsPage, pointerPage, displaysPage, islandRestPage, workspacesPage, powerPage, saverPage, timePage, clipboardPage, updatesPage, aboutPage][settings.current]
+                sourceComponent: [barPage, clockPage, notifPage, assistantPage, appearancePage, motionPage, keyboardPage, shortcutsPage, pointerPage, displaysPage, islandRestPage, dictationPage, workspacesPage, powerPage, saverPage, timePage, clipboardPage, updatesPage, aboutPage][settings.current]
             }
         }
         ScrollFade { flickable: pageFlick }
@@ -769,10 +769,10 @@ FocusScope {
                 title: "Function keys"
                 SettingsRow {
                     key: "fKeys"
-                    label: "F7, F8 and F10"
-                    detail: Settings.fKeys === "plain" ? "Apps get them as F7, F8 and F10; brightness and mute stay on their own keys" : "F7 dims, F8 brightens, F10 mutes; Plain leaves them to apps (for keyboards whose Fn row already sends those)"
+                    label: "F7 and F8"
+                    detail: Settings.fKeys === "plain" ? "Apps get them as F7 and F8; brightness stays on its own keys" : "F7 dims, F8 brightens; Plain leaves them to apps (for keyboards whose Fn row already sends those)"
                     Segmented {
-                        options: [{ id: "actions", label: "Brightness, mute" }, { id: "plain", label: "Plain" }]
+                        options: [{ id: "actions", label: "Brightness" }, { id: "plain", label: "Plain" }]
                         current: Settings.fKeys
                         onPicked: id => Settings.set("fKeys", id)
                     }
@@ -798,6 +798,10 @@ FocusScope {
     Component {
         id: shortcutsPage
         ShortcutsPage {}
+    }
+    Component {
+        id: dictationPage
+        DictationPage {}
     }
     Component {
         id: pointerPage
@@ -995,6 +999,23 @@ FocusScope {
                 }
                 SettingsRow {
                     label: "Quick switch"; detail: "Shown first in the hover shelf: " + (Settings.quickPrimary || "caffeine") + ". Hold another one in the shelf to make it first."
+                }
+            }
+            SettingsGroup {
+                title: "Meetings"
+                SettingsRow {
+                    key: "meetingsInIsland"
+                    label: "Meetings in the island"; detail: Settings.meetingsInIsland ? "A meeting voxtype records shows in the island: its time, its level and its latest line; click it for the transcript, speakers and notes" : "Voxtype's own meeting window shows meetings; the island keeps only the live activity"
+                    Toggle { on: Settings.meetingsInIsland; label: "Meetings in the island"; onToggled: Settings.set("meetingsInIsland", !Settings.meetingsInIsland) }
+                }
+                SettingsRow {
+                    key: "meetingOffers"
+                    label: "Offer to record calls"; detail: "When a calendar event with a call link starts, or a call takes the microphone, the island asks once; it never records by itself"
+                    Toggle { on: Settings.meetingOffers; label: "Offer to record calls"; onToggled: Settings.set("meetingOffers", !Settings.meetingOffers) }
+                }
+                SettingsRow {
+                    label: "Past meetings"; detail: "Their transcripts, summaries and action items, to read, copy, save or delete"
+                    Button { height: Theme.sp(30); size: Theme.tSub; text: "Open"; onClicked: { Meeting.startView = "past"; Island.open("meeting", Island.screen, "pointer", "island"); } }
                 }
             }
             SettingsGroup {

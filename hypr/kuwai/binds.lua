@@ -248,7 +248,6 @@ local l = { locked = true }
 bind("XF86AudioRaiseVolume", "Volume up", VOL .. "5%+", lr)
 bind("XF86AudioLowerVolume", "Volume down", VOL .. "5%-", lr)
 bind("XF86AudioMute", "Mute", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle", l)
-bind("F10", "Mute", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle", l)
 bind("XF86AudioMicMute", "Microphone on/off", "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle", l)
 bind("CTRL + ALT + M", "Microphone on/off", "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle", l)
 

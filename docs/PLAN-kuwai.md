@@ -40,9 +40,26 @@ Left:
       then `--system --tag v0.2.0` (check the fingerprint 7C78…0270; never plain
       `kuwai setup` here) → `sudo /usr/local/lib/kuwai/current/greeter/install`
       → `kuwai auth pin` → `kuwai update install-helper`.
-- [ ] Real hardware only: Plymouth at boot, lock plate and swipe, saver styles,
-      live wallpaper pause/resume, DPMS, Activity Stop/Force quit, warm mic,
-      per-monitor wallpapers on two screens, Docker prune from Caches.
+- [ ] Real hardware only (the owner, a few minutes each):
+      - Plymouth: reboot; the black screen with one accent ring shows, no text.
+      - Lock: Super+L; the backing plate is behind the clock; a swipe up (or a
+        key) shows the password field; a wrong then right password unlocks.
+      - Saver styles: Settings → Screensaver, each style, then wait or start it
+        from the island; brightness comes back on wake; centred clock.
+      - Live wallpaper: pause/resume when a window covers it and on battery.
+      - DPMS: screens turn off after the idle time and come back on a key.
+      - Activity tab: Stop and Force quit on a harmless app (e.g. a calculator).
+      - Dictation: warm mic (first word kept), release tail (last word kept),
+        queued takes, the ticker pill on a maximised window and in a terminal.
+      - Per-monitor wallpapers on two screens; a Docker prune from Caches.
+- [ ] Housekeeping (2026-11-28 evening): uncommitted in the live checkout,
+      from another session: hypr/kuwai/startup.lua runs a new, untracked
+      bin/kuwai-gtk-font; that session should commit it (with a test) or drop
+      it. Unmerged branches are all superseded (their work is on main under other
+      commits: notification undo 576ea65, the System panel, theme-list cache,
+      greetd harness port 09bb818, logout fix 04915c6, the per-monitor wallpaper
+      duplicate run) and can be deleted, with the wip/*-saved-20261124 snapshots,
+      after a glance; 29 merged clean worktrees under ~/.t3/worktrees/rice too.
 - [x] A greetd login in the fresh VM: tests/fresh/vm.sh logs in through greetd
       and the kuwai greeter, password from a guest-only file (09bb818, 96/96).
 - [x] Notification centre in the island look (6951884); kittymux's pxbar padding
@@ -367,7 +384,7 @@ Landed and live (stable d1ff63a, then the row polish): Settings → Shortcuts
 rebinds any kuwai action (a key-free submap so the chord reaches the panel;
 conflicts named, Replace moves a chord off another action; ~/.config/kuwai/keys.tsv,
 `kuwai keys`, hypr/kuwai/keys.lua applies it live after user.lua). Keyboard →
-Function keys: F7/F8/F10 kuwai's (default) or plain (settings fKeys). Agents:
+Function keys: F7/F8 kuwai's (default) or plain (settings fKeys); F10 is the Do key (dictation: tap sends, hold says a command; shuush docs/VOICE-FIRST.md phase 2). Agents:
 one canonical key per session (kitty pane, T3 thread, hook session) in
 agents.mjs `sessions`; every surface reads Agents.sessions / Agents.tally
 (tests/shell/agents-identity.test.mjs). Proven live: a rebind and its reset,
