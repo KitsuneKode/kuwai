@@ -137,13 +137,15 @@ end
 
 function K.set_state(key, value)
 	K.state[key] = value ~= nil and tostring(value) or nil
-	local f = io.open(K.state_dir .. "/state", "w")
+	local path = K.state_dir .. "/state"
+	local tmp = K.state_dir .. "/.state.new"
+	local f = io.open(tmp, "w")
 	if not f then
 		os.execute("mkdir -p -m 700 " .. K.q(K.state_dir))
-		f = io.open(K.state_dir .. "/state", "w")
+		f = io.open(tmp, "w")
 	end
 	if not f then
-		K.err("cannot write " .. K.state_dir .. "/state")
+		K.err("cannot write " .. path)
 		return
 	end
 	local keys = {}
@@ -151,10 +153,19 @@ function K.set_state(key, value)
 		keys[#keys + 1] = k
 	end
 	table.sort(keys)
+	local ok = true
 	for _, k in ipairs(keys) do
-		f:write(k, "=", K.state[k], "\n")
+		ok = f:write(k, "=", K.state[k], "\n") and ok
 	end
-	f:close()
+	ok = f:close() and ok
+	local moved, why = false, "short write"
+	if ok then
+		moved, why = os.rename(tmp, path)
+	end
+	if not moved then
+		os.remove(tmp)
+		K.err("cannot write " .. path .. ": " .. tostring(why))
+	end
 end
 
 function K.run(d)
