@@ -59,8 +59,21 @@ ShellRoot {
             ["c-doit", "Card: Do it in …?", {}, { take: "201" }, command(() => ask({ take_id: "201", class: "kitty", verb: "keys", say: "Do it in T3 Code?", voice: true, what: "T3 Code isn’t in front any more · Pressed Enter", choices: ["c0ffee01"] }), 800)],
             ["c-hidden", "Card while the screen is shared", { hide: true }, { take: "201" }, command(() => ask({ take_id: "201", class: "kitty", verb: "allow", say: "Allow which?", voice: true, options: [{ n: 1, say: "Claude · rice" }, { n: 2, say: "Codex · shuush" }], choices: ["c0ffee01", "c0ffee02"] }), 800)],
             ["v-contrast", "Card, high contrast", { contrast: true }, { take: "201" }, command(() => ask({ take_id: "201", class: "kitty", verb: "close", say: "Close kitty?", voice: true, choices: ["c0ffee01"] }), 800)],
-            ["v-still", "Kept, reduced motion", { still: true }, { take: "101" }, ending("recovered", 300)]
+            ["v-still", "Kept, reduced motion", { still: true }, { take: "101" }, ending("recovered", 300)],
+            ["s-floating", "Under the floating island", { under: { "": 48 } }, { take: "101", island: [6, 34, 200] }, listening(seen)],
+            ["s-peek", "Under the island, grown for a notification", { under: { "": 204 } }, { take: "101", island: [6, 196, 360] }, listening(seen)],
+            ["s-glide", "The island grows mid-take: the pill glides down", {}, { take: "101" }, [[200, () => st("streaming")], [260, () => voice = "loud"], [500, () => words(seen)], [700, () => { put("kuwai/voxtype-pill.json", JSON.stringify(Object.assign(stage.wishOf(stage.states[stage.at]), { under: { "": 204 } }))); stage.island = [6, 196, 360]; }], [760, null]]],
+            ["s-other", "The island on another screen only: the pill's own place", { under: { "DP-9": 48 } }, { take: "101", island: [] }, listening(seen)],
+            ["s-away", "Focus moved off the take's window", { away: true }, { take: "101" }, [[200, () => st("streaming")], [260, () => voice = "loud"], [1300, null]]],
+            ["s-long", "A long take: one line, the oldest words fade out", {}, { take: "101" }, listening(long)],
+            ["f-final", "Live words, then the cleaned text replaces them", {}, { take: "101" }, [[200, () => st("streaming")], [260, () => voice = "loud"], [400, () => words("so the idea is")], [600, () => words("so the idea is so the idea is we cache")], [800, () => { voice = "none"; st("transcribing"); }], [900, () => put("voxtype/pp_final", Date.now() + "\nSo the idea is we cache.")], [1400, null]]],
+            ["f-burst", "Twenty new words in one update", {}, { take: "101" }, [[200, () => st("streaming")], [260, () => voice = "loud"], [400, () => words("first words here")], [600, () => words("first words here " + burst)], [1100, null]]],
+            ["f-queued", "The next take while the last is written", {}, { take: "101" }, [[200, () => st("streaming")], [260, () => voice = "loud"], [400, () => words("the first take")], [600, () => st("transcribing")], [700, () => put("voxtype/take_id", "102")], [800, () => st("streaming")], [900, () => words("")], [1000, () => words("second")], [1200, () => words("second take")], [1600, null]]]
         ]
+        readonly property string long: "okay so for the pill I think the thing that matters most is that it never reads the same words out twice"
+        readonly property string burst: "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"
+        function listening(t) { return [[200, () => st("streaming")], [260, () => voice = "loud"], [600, () => words(t)], [1300, null]]; }
+        property var island: [0, 34, 200]
 
         function ending(outcome, after) {
             return [[200, () => st("streaming")], [260, () => voice = "loud"], [600, () => words(seen)], [900, () => { voice = "none"; st("transcribing"); }],
@@ -121,12 +134,22 @@ ShellRoot {
             x: 120; y: 24; width: 960; height: 300; radius: 18
             color: "#0e0e11"; border.width: 2; border.color: "#33333a"
             Column {
-                x: 32; y: 28; spacing: 10
+                x: 32; y: 232; spacing: 10
                 Repeater {
                     model: ["kuwai · Dictation pill states", "The pill owns every take: dictation and commands.", "Endings, cards and the microphone, at the pill's own quality."]
                     Text { required property string modelData; required property int index; text: modelData; color: index === 0 ? "#e4e4e7" : "#a1a1aa"; font.pixelSize: index === 0 ? 15 : 13 }
                 }
             }
+        }
+        Rectangle {
+            visible: stage.island.length === 3
+            x: (stage.width - width) / 2
+            y: stage.island[0] || 0
+            width: stage.island[2] || 0
+            height: stage.island[1] || 0
+            radius: stage.island[0] > 0 ? Math.min(height / 2, 22) : 14
+            color: "#000000"
+            Rectangle { visible: stage.island[0] === 0; width: parent.width; height: parent.radius; color: "#000000" }
         }
         Item { id: pillLayer; anchors.fill: parent }
 
@@ -143,9 +166,13 @@ ShellRoot {
         }
         Process { id: files; onExited: stage.afterFiles() }
         property var afterFiles: function() {}
+        function wishOf(s) {
+            return Object.assign({ style: "ticker", textScale: scale, under: { "": 42 }, palette: { listening: pal.listening, writing: pal.writing, done: pal.done, warn: pal.warn, bad: pal.bad } }, s[2]);
+        }
         function prepare(s, then) {
             afterFiles = then;
-            const wish = Object.assign({ style: "ticker", textScale: scale, palette: { listening: pal.listening, writing: pal.writing, done: pal.done, warn: pal.warn, bad: pal.bad } }, s[2]);
+            const wish = wishOf(s);
+            island = s[3].island || [0, 34, 200];
             const before = s[3];
             const mic = before.mic === "unfed" ? JSON.stringify({ ok: false, why: "unfed", say: "Your microphone isn’t reaching dictation", detail: "Easy Effects has no microphone to use" }) : JSON.stringify({ ok: true, why: "ok" });
             files.command = ["sh", "-c", 'mkdir -p "$1/voxtype" "$1/kuwai"; cd "$1"; rm -f voxtype/sensitive_field voxtype/do.json voxtype/outcome.json voxtype/pid kuwai/vox-press;'
@@ -192,7 +219,8 @@ ShellRoot {
             const card = cardOf();
             if (!card || card.opacity < 0.5) { fail(s[0] + ": the pill isn't showing"); return; }
             const said = find(card, c => c.text !== undefined && c.visible && c.opacity > 0.3 && String(c.text) !== "" && c.elide !== undefined && c.font && c.font.weight === Font.Medium);
-            console.log("PILL_STATE " + JSON.stringify({ id: s[0], label: s[1], pill: rect(card), said: said ? String(said.text) : "", take: pill.takeId, pending: pill.pending, queued: pill.queued }));
+            console.log("PILL_STATE " + JSON.stringify({ id: s[0], label: s[1], pill: rect(card), said: said ? String(said.text) : "", take: pill.takeId, pending: pill.pending, queued: pill.queued,
+                                                         line: [pill.tickOldText || "", pill.tickFreshText || ""].filter(x => x).join(" "), seat: pill.seatTop === true }));
             stage.contentItem.grabToImage(result => {
                 if (!result.saveToFile("/out/" + s[0] + ".png")) { stage.fail("capture failed: " + s[0]); return; }
                 stage.next();

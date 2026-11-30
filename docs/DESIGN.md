@@ -226,8 +226,31 @@ Island moves takes back into the notch (the section below).
   (solid glass). The pill shows on the take's screen (`DictationLive.screen`),
   reads `vox-press` for the first frame (18 ms in the sandbox, Xvfb), and says
   "Stopped · nothing typed" when the daemon goes away mid-take.
+- **Where it sits:** top centre, just under the island, on the take's screen
+  (`under` in `voxtype-pill.json`: each screen's island edge from
+  `Island.reaches`, which IslandBar publishes from its target height, plus
+  `Theme.s2`). It never covers a composer or a prompt, sits clear of the
+  island grown, peeking a notification or holding a panel, and glides on
+  `Theme.springSlow` when the island grows mid-take. Its top centre is its
+  anchor: it grows out of it, widens about it on the same spring (never a
+  jump; a label wider than the room so far fades at the right edge) and folds
+  back into it. The ticker stays one line there. A screen with no island
+  keeps the pill's own place.
+- **Switching windows mid-take:** the words go to the window that had focus at
+  the key-down, and only while it has focus when they are written; otherwise
+  the take is kept ("Kept · the window changed", **Bring it back**). While the
+  take runs, `away` in `voxtype-pill.json` (the take's window isn't focused,
+  from `focusHistoryID`, looked at again on `activewindowv2`) makes the pill
+  say "Listening · back to T3 Code to type". The ring shows which window.
+- **A spoken send:** a dictation whose last sentence is only "Send." ("Send
+  it.", "Press enter.") is typed without it, then Enter, by the Do key's tap
+  rules (shuush's `PP_SPOKEN_SEND`, on by default; never in a field that may
+  be private; in a terminal only into an agent's prompt). The pill says
+  "Sent · T3 Code", or "Not sent · …" and why.
 - **Rehearsed:** `bin/kuwai-rehearse --pill FILE --states` pictures every state
-  at text 1x and 2x on one sheet (`tests/ui/pillstates.qml`).
+  at text 1x and 2x on one sheet (`tests/ui/pillstates.qml`), including where
+  it sits (notch, floating island, a grown island, mid-glide, another screen)
+  and the live-words feed (the final pass, a 20-word burst, a queued take).
 
 ## The notch's budget
 

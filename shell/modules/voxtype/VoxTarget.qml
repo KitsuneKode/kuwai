@@ -49,7 +49,7 @@ Scope {
     }
 
     FileView { id: wishFile; path: root.runtime + "/kuwai/voxtype-pill.json"; printErrors: false }
-    readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictation, { hide: Notifs.sharing, contrast: Theme.contrast }))
+    readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictation, { hide: Notifs.sharing, contrast: Theme.contrast }, { under: VoxRing.under(Island.reaches, Theme.s2), away: on }))
     onWishChanged: wishFile.setText(wish + "\n")
     Timer { interval: 1500; running: true; onTriggered: wishFile.setText(root.wish + "\n") }
 
@@ -87,7 +87,7 @@ Scope {
         target: Hyprland
         enabled: root.on
         function onRawEvent(event) {
-            if (/^(movewindow|changefloatingmode|fullscreen|workspace|focusedmon|openwindow|closewindow|activelayout|activespecial|moveworkspace|monitorremoved)/.test(event.name)) look.restart();
+            if (/^(movewindow|changefloatingmode|fullscreen|workspace|focusedmon|openwindow|closewindow|activelayout|activespecial|moveworkspace|monitorremoved|activewindowv2)/.test(event.name)) look.restart();
         }
     }
 

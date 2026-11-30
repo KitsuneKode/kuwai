@@ -26,14 +26,15 @@ export function place(address, clients, monitors, look) {
     const room = !full && (c.fullscreen | 0) === 0
         && win.x - out >= r[0] && win.y - out >= r[1]
         && win.x + win.w + out <= screen.w - r[2] && win.y + win.h + out <= screen.h - r[3];
+    const focused = (c.focusHistoryID | 0) === 0;
     if (room)
-        return { address, monitor: m.name, win, inside: false, x: win.x - out, y: win.y - out, w: win.w + out * 2, h: win.h + out * 2, radius: look.rounding + out };
+        return { address, monitor: m.name, focused, win, inside: false, x: win.x - out, y: win.y - out, w: win.w + out * 2, h: win.h + out * 2, radius: look.rounding + out };
     if (full)
-        return { address, monitor: m.name, win: { x: 0, y: 0, w: screen.w, h: screen.h }, inside: true, x: 0, y: 0, w: screen.w, h: screen.h, radius: 0 };
+        return { address, monitor: m.name, focused, win: { x: 0, y: 0, w: screen.w, h: screen.h }, inside: true, x: 0, y: 0, w: screen.w, h: screen.h, radius: 0 };
     const b = look.border;
     const x0 = Math.max(0, win.x - b), y0 = Math.max(0, win.y - b);
     const x1 = Math.min(screen.w, win.x + win.w + b), y1 = Math.min(screen.h, win.y + win.h + b);
-    return { address, monitor: m.name, win, inside: true, x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0), radius: look.rounding + b };
+    return { address, monitor: m.name, focused, win, inside: true, x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0), radius: look.rounding + b };
 }
 
 export function quiet() {
@@ -66,7 +67,16 @@ export function palette(p) {
     return Object.keys(out).length === PALETTE_KEYS.length ? out : null;
 }
 
-export function pillWish(style, textScale, box, stroke, motion, colours, seen) {
+export function under(reaches, gap) {
+    const out = {};
+    for (const [name, y] of Object.entries(reaches || {})) {
+        const v = Number(y);
+        if (name && Number.isFinite(v) && v >= 0) out[name] = Math.round(v + (Number(gap) || 0));
+    }
+    return out;
+}
+
+export function pillWish(style, textScale, box, stroke, motion, colours, seen, seat) {
     const target = box && box.address && box.win
         ? { address: box.address, monitor: box.monitor, x: box.win.x, y: box.win.y, w: box.win.w, h: box.win.h,
             seam: box.inside ? null : box.y + box.h - (stroke || 0) / 2 } : null;
@@ -77,6 +87,8 @@ export function pillWish(style, textScale, box, stroke, motion, colours, seen) {
     if (pal) wish.palette = pal;
     if (seen && seen.hide) wish.hide = true;
     if (seen && seen.contrast) wish.contrast = true;
+    if (seat && seat.under && Object.keys(seat.under).length) wish.under = seat.under;
+    if (seat && seat.away && box && box.focused === false) wish.away = true;
     return wish;
 }
 
