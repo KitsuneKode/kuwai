@@ -28,13 +28,13 @@ export function place(address, clients, monitors, look) {
         && win.x + win.w + out <= screen.w - r[2] && win.y + win.h + out <= screen.h - r[3];
     const focused = (c.focusHistoryID | 0) === 0;
     if (room)
-        return { address, monitor: m.name, focused, win, inside: false, x: win.x - out, y: win.y - out, w: win.w + out * 2, h: win.h + out * 2, radius: look.rounding + out };
+        return { address, monitor: m.name, focused, screen, win, inside: false, x: win.x - out, y: win.y - out, w: win.w + out * 2, h: win.h + out * 2, radius: look.rounding + out };
     if (full)
-        return { address, monitor: m.name, focused, win: { x: 0, y: 0, w: screen.w, h: screen.h }, inside: true, x: 0, y: 0, w: screen.w, h: screen.h, radius: 0 };
+        return { address, monitor: m.name, focused, screen, win: { x: 0, y: 0, w: screen.w, h: screen.h }, inside: true, x: 0, y: 0, w: screen.w, h: screen.h, radius: 0 };
     const b = look.border;
     const x0 = Math.max(0, win.x - b), y0 = Math.max(0, win.y - b);
     const x1 = Math.min(screen.w, win.x + win.w + b), y1 = Math.min(screen.h, win.y + win.h + b);
-    return { address, monitor: m.name, focused, win, inside: true, x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0), radius: look.rounding + b };
+    return { address, monitor: m.name, focused, screen, win, inside: true, x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0), radius: look.rounding + b };
 }
 
 export function quiet() {
@@ -62,32 +62,123 @@ export const ATTACK_MS = 30;
 export const RELEASE_MS = 180;
 export const REST = 0.004;
 
-export function breathe(s, peak, dtMs) {
+export function breathe(s, peak, dtMs, attackMs, releaseMs) {
     const was = s || quiet();
     const l = loudness(was, peak, dtMs);
-    const tau = l.v > was.glow ? ATTACK_MS : RELEASE_MS;
+    const tau = l.v > was.glow ? (attackMs || ATTACK_MS) : (releaseMs || RELEASE_MS);
     const g = was.glow + (l.v - was.glow) * (1 - Math.exp(-Math.max(0, dtMs) / tau));
     return { noise: l.noise, top: l.top, glow: g < REST ? 0 : Math.min(1, g) };
 }
 
-export const RING_KINDS = ['listening', 'writing', 'done', 'warn', 'private'];
+export const RING_KINDS = ['listening', 'writing', 'command', 'done', 'warn', 'private'];
+
+export const RING_TONE = { listening: 'listening', writing: 'listening', command: 'writing', done: 'done', warn: 'warn' };
 
 export function ringKind(phase, tone, privateTake) {
     if (!phase) return '';
-    const live = tone === 'listening' || tone === 'writing' || tone === 'warn';
-    const during = ['listening', 'quiet', 'muted', 'silent-mic', 'writing', 'do-listening', 'do-working'].includes(phase);
+    const command = phase === 'do-listening' || phase === 'do-working';
+    const during = command || ['listening', 'quiet', 'muted', 'silent-mic', 'writing'].includes(phase);
     if (privateTake) return during ? 'private' : '';
-    if (during && live) return tone;
+    if (command) return 'command';
+    if (during) return tone === 'warn' ? 'warn' : phase === 'writing' ? 'writing' : 'listening';
     return tone === 'done' && (phase === 'delivered' || phase === 'sent' || phase === 'did') ? 'done' : '';
 }
 
+export const DICTATION_MOTION = { attackMs: ATTACK_MS, releaseMs: RELEASE_MS };
+export const COMMAND_MOTION = { attackMs: 120, releaseMs: 600 };
+export const AC_TICK_MS = 40;
+export const BATTERY_TICK_MS = 100;
+
 export function ringLook(kind, seen) {
     const s = seen || {};
-    if (s.contrast) return { stroke: 3, alpha: 1, glowMax: 0, breathes: false };
-    if (kind === 'private') return { stroke: 2, alpha: s.light ? 0.4 : 0.45, glowMax: 0, breathes: false };
-    const live = !!s.hearing && !s.still && (kind === 'listening' || kind === 'writing' || kind === 'warn');
-    return s.light ? { stroke: 3, alpha: 1, glowMax: live ? 0.3 : 0, breathes: live }
-                   : { stroke: 2, alpha: 0.9, glowMax: live ? 0.45 : 0, breathes: live };
+    const motion = kind === 'command' ? COMMAND_MOTION : DICTATION_MOTION;
+    const flat = Object.assign({ glowMax: 0, breathes: false, pulse: 0, sweep: false, tickMs: AC_TICK_MS }, motion);
+    if (s.contrast) return Object.assign(flat, { stroke: 3, alpha: 1 });
+    if (kind === 'private') return Object.assign(flat, { stroke: 2, alpha: s.light ? 0.4 : 0.45 });
+    const base = s.light ? { stroke: 3, alpha: 1 } : { stroke: 2, alpha: 0.9 };
+    const alpha = kind === 'writing' ? base.alpha * 0.65 : base.alpha;
+    const live = !!s.hearing && !s.still && (kind === 'listening' || kind === 'command' || kind === 'warn');
+    const sweep = kind === 'command' && !s.still;
+    if (s.battery) return Object.assign(flat, base, { alpha, breathes: live, pulse: live ? 1 : 0, sweep, tickMs: BATTERY_TICK_MS });
+    return Object.assign(flat, base, { alpha, glowMax: live ? (s.light ? 0.3 : 0.45) : 0, breathes: live, sweep });
+}
+
+export const VARIANTS = ['aurora', 'breathe', 'wave', 'ribbon', 'spectrum'];
+
+export function variantMix(variant, look) {
+    const on = !!look && look.glowMax > 0;
+    const aurora = on && variant === 'aurora' ? 1 : 0;
+    return { wave: aurora || (on && variant === 'wave') ? 1 : 0, ribbon: on && variant === 'ribbon' ? 1 : 0,
+             spectrum: on && variant === 'spectrum' ? 1 : 0, aurora };
+}
+
+export function companionLightness(l, light) {
+    return light ? Math.min(Number(l) || 0, 0.55) : Number(l) || 0;
+}
+
+export const COMPANION_HUE = { listening: 0.09, command: -0.14, warn: 0.04 };
+
+export function companionHue(kind, hue) {
+    const off = COMPANION_HUE[kind] || 0;
+    return ((Number(hue) || 0) + off + 1) % 1;
+}
+
+export const DRIFT_PER_S = 0.15;
+
+export function drift(d, level, dtMs) {
+    return ((Number(d) || 0) + Math.max(0, level) * DRIFT_PER_S * Math.max(0, dtMs) / 1000) % 1;
+}
+
+export function ribbonPlace(box, seat) {
+    if (!box || !seat || seat.monitor !== box.monitor || !(seat.w > 0)) return { dx: 0, top: false };
+    const cx = seat.x + seat.w / 2, cy = seat.y + seat.h / 2;
+    const half = box.w / 2;
+    return { dx: Math.max(-half, Math.min(half, cx - (box.x + half))), top: cy < box.y + box.h / 2 };
+}
+
+export function notchRect(island, monitor, screen) {
+    const n = island && island.screens && island.screens[monitor];
+    if (!n || !screen) return null;
+    const w = Number(n.w) || 0, h = Number(n.h) || 0;
+    return w > 0 && h > 0 ? { x: Math.round((screen.w - w) / 2), y: Number(n.top) || 0, w, h } : null;
+}
+
+export const PILL_GUESS = { w: 560, h: 96 };
+
+export function pillRect(seat, monitor, notch, screen) {
+    if (seat && seat.monitor === monitor && seat.w > 0 && seat.h > 0) return { x: seat.x, y: seat.y, w: seat.w, h: seat.h, seated: true };
+    if (!screen) return null;
+    const top = notch ? notch.y + notch.h : 0;
+    return { x: Math.round((screen.w - PILL_GUESS.w) / 2), y: top, w: PILL_GUESS.w, h: PILL_GUESS.h, seated: false };
+}
+
+export function others(address, clients, monitors, monitorName) {
+    const m = (monitors || []).find(x => x && x.name === monitorName);
+    if (!m) return [];
+    return (clients || []).filter(c => c && c.address !== address && c.monitor === m.id && c.mapped && !c.hidden && onShow(c, m))
+        .map(c => ({ x: c.at[0] - m.x, y: c.at[1] - m.y, w: c.size[0], h: c.size[1] }));
+}
+
+function meets(a, b, gap) {
+    return a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+}
+
+export function tagSpot(box, band, size, keep, gap) {
+    if (!box || !box.screen || !size || !(size.w > 0) || !(size.h > 0)) return null;
+    const inset = Math.max(box.radius, gap * 2);
+    if (box.w < size.w + inset * 2) return null;
+    const top = Math.round(box.y + band / 2 - size.h);
+    const bottom = Math.round(box.y + box.h - band / 2);
+    const left = Math.round(box.x + inset), right = Math.round(box.x + box.w - inset - size.w);
+    const spots = [{ x: left, y: top, edge: 'top' }, { x: right, y: top, edge: 'top' }];
+    if (!box.inside) spots.push({ x: left, y: bottom, edge: 'bottom' }, { x: right, y: bottom, edge: 'bottom' });
+    for (const p of spots) {
+        const r = { x: p.x, y: p.y, w: size.w, h: size.h };
+        if (r.x < 0 || r.y < 0 || r.x + r.w > box.screen.w || r.y + r.h > box.screen.h) continue;
+        if ((keep || []).some(k => k && meets(r, k, gap))) continue;
+        return Object.assign(r, { edge: p.edge });
+    }
+    return null;
 }
 
 export function shift(h0, h1, level) {
@@ -120,7 +211,8 @@ export function under(reaches, gap) {
 export function pillWish(style, textScale, box, stroke, motion, colours, seen, seat) {
     const target = box && box.address && box.win
         ? { address: box.address, monitor: box.monitor, x: box.win.x, y: box.win.y, w: box.win.w, h: box.win.h,
-            seam: box.inside ? null : box.y + box.h - (stroke || 0) / 2 } : null;
+            seam: box.inside ? null : box.y + box.h - (stroke || 0) / 2,
+            top: box.y + (stroke || 0) / 2 } : null;
     const tier = motion && motion.tier;
     const wish = { style: PILL_STYLES.includes(style) ? style : 'island', textScale: Math.max(1, Math.min(2, Number(textScale) || 1)), target,
                    glide: tier ? { stiffness: tier.stiffness, damping: tier.damping } : null, still: !!(motion && motion.still) };
@@ -130,6 +222,7 @@ export function pillWish(style, textScale, box, stroke, motion, colours, seen, s
     if (seen && seen.contrast) wish.contrast = true;
     if (seat && seat.under && Object.keys(seat.under).length) wish.under = seat.under;
     if (seat && seat.away && box && box.focused === false) wish.away = true;
+    if (seen && seen.tag) wish.tag = { monitor: seen.tag.monitor, x: seen.tag.x, y: seen.tag.y, w: seen.tag.w, h: seen.tag.h };
     return wish;
 }
 
