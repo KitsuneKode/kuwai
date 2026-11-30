@@ -412,7 +412,7 @@ Item {
 
     // Volume and brightness keys: their HUD (the session's own is under the lock).
     LockOsd {
-        ddcFile: Paths.runtime + "/kuwai-greeter/brightness"
+        ddcFile: (Quickshell.env("KUWAI_GREETER_RUN") || Paths.runtime + "/kuwai-greeter") + "/brightness"
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 72 }
         z: 50
     }

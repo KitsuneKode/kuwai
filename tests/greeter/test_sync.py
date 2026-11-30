@@ -275,3 +275,29 @@ def test_sync_copies_font_profiles_and_strips_private_settings(tmp_path):
         }
     finally:
         os.chmod(dest, 0o755)
+
+
+def test_repeated_offline_sync_preserves_greeter_group_and_monitor_snapshot(tmp_path):
+    home = home_with_data(tmp_path)
+    dest = locked(tmp_path)
+    existing = dest / CONF
+    existing.parent.mkdir()
+    existing.write_text(
+        "kb_layout=us\n"
+        "monitor=1920x1080@60;0;0;1;0;8;;Test display\n"
+    )
+    greeter_home = dest / "home"
+    greeter_home.chmod(0o2750)
+    try:
+        for _ in range(2):
+            result = run_with(dest, home, hyprland=False)
+            assert result.returncode == 0, result.stderr
+            assert "kb_layout=us\n" in existing.read_text()
+            assert "monitor=1920x1080@60;0;0;1;0;8;;Test display\n" in existing.read_text()
+            for directory in (greeter_home, existing.parent, existing.parent / "kuwai"):
+                assert stat.S_IMODE(directory.stat().st_mode) == 0o2750
+            for file in (existing, existing.parent / "kuwai/settings.json", greeter_home / ".kuwai-user"):
+                assert stat.S_IMODE(file.stat().st_mode) == 0o640
+                assert file.stat().st_gid == greeter_home.stat().st_gid
+    finally:
+        dest.chmod(0o755)

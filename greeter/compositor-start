@@ -1,7 +1,46 @@
-#!/bin/sh
+#!/usr/bin/env bash
 ROOT=${KUWAI_GREETER_DIR:-/var/lib/kuwai-greeter}
-printf '\033[2J\033[3J\033[H\033[?25l'
-if command -v systemd-cat >/dev/null 2>&1 && [ -S /run/systemd/journal/stdout ]; then
-    exec systemd-cat -t kuwai-greeter start-hyprland -- --config "$ROOT/hyprland.lua"
-fi
-exec start-hyprland -- --config "$ROOT/hyprland.lua"
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+compositor=
+run=
+
+cleanup() {
+    if [ -n "$compositor" ]; then
+        kill -KILL "$compositor" 2>/dev/null || true
+        wait "$compositor" 2>/dev/null || true
+    fi
+    if [ -n "$run" ]; then rm -rf -- "$run"; fi
+}
+
+fallback() {
+    printf '\033[?25h\n'
+    exec agreety --cmd /bin/sh
+}
+
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+run=$(mktemp -d "$runtime/kuwai-greeter.XXXXXX") || fallback
+export KUWAI_GREETER_RUN="$run"
+
+exec 3<&0
+for attempt in 1 2; do
+    rm -f -- "$run/ready" "$run/handoff"
+    sh -c 'export KUWAI_GREETER_COMPOSITOR_PID=$$; exec Hyprland "$@"' sh --config "$ROOT/hyprland.lua" <&3 &
+    compositor=$!
+    for ((tick = 0; tick < 150; tick++)); do
+        if [ -e "$run/ready" ] || [ -e "$run/handoff" ]; then break; fi
+        kill -0 "$compositor" 2>/dev/null || break
+        sleep 0.1
+    done
+    if [ ! -e "$run/ready" ] && [ ! -e "$run/handoff" ]; then
+        kill -KILL "$compositor" 2>/dev/null || true
+    fi
+    wait "$compositor" 2>/dev/null || true
+    compositor=
+    [ ! -e "$run/handoff" ] || exit 0
+done
+
+cleanup
+trap - EXIT
+exec 3<&-
+fallback

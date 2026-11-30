@@ -1,9 +1,16 @@
 #!/bin/sh
-ROOT=/var/lib/kuwai-greeter
+ROOT=${KUWAI_GREETER_DIR:-/var/lib/kuwai-greeter}
+run=${KUWAI_GREETER_RUN:?no supervised greeter compositor}
+case ${1:-} in
+    --ready) : >"$run/ready"; exit ;;
+    --handoff)
+        : >"$run/handoff" || exit
+        exec timeout 2s hyprctl dispatch 'hl.dsp.exit()'
+        ;;
+esac
+
 [ -n "${LANG:-}" ] || . /etc/locale.conf 2>/dev/null
 export LANG="${LANG:-C.UTF-8}"
-run="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/kuwai-greeter"
-[ -L "$run" ] && { echo "kuwai greeter: $run is a link; not using it" >&2; exit 1; }
 mkdir -p "$run/state/kuwai" "$run/cache"
 : >"$run/brightness"
 cp -f "$ROOT/home/.local/state/kuwai/prefs.json" "$run/state/kuwai/" 2>/dev/null
@@ -13,14 +20,19 @@ face=
 for f in "$ROOT/home/.face" "$ROOT/face"; do [ -f "$f" ] && { face=$f; break; }; done
 
 run_face() {
-HOME="$ROOT/home" \
-	XDG_CONFIG_HOME="$ROOT/home/.config" \
-	XDG_STATE_HOME="$run/state" \
-	XDG_CACHE_HOME="$run/cache" \
-	KUWAI_GREETER_USER="$who" \
-	KUWAI_GREETER_FACE="$face" \
-	QSG_RENDER_LOOP=basic \
-	qs -p "$ROOT/shell/greeter.qml"
+    if [ -z "$who" ] || [ "$who" = greeter ]; then
+        echo "kuwai greeter: missing login account" >&2
+        return 1
+    fi
+    HOME="$ROOT/home" \
+        XDG_CONFIG_HOME="$ROOT/home/.config" \
+        XDG_STATE_HOME="$run/state" \
+        XDG_CACHE_HOME="$run/cache" \
+        KUWAI_GREETER_USER="$who" \
+        KUWAI_GREETER_FACE="$face" \
+        QS_DISABLE_CRASH_HANDLER=1 \
+        QSG_RENDER_LOOP=basic \
+        qs -p "$ROOT/shell/greeter.qml"
 }
 if command -v systemd-cat >/dev/null 2>&1 && [ -S /run/systemd/journal/stdout ]; then
     run_face 2>&1 | systemd-cat -t kuwai-greeter-ui
@@ -28,4 +40,14 @@ else
     run_face 2>&1 | tail -c 1048576 >"$run/qs.log"
 fi
 
-hyprctl dispatch 'hl.dsp.exit()'
+pid=${KUWAI_GREETER_COMPOSITOR_PID:-}
+case $pid in ''|*[!0-9]*|0|1) exit 1 ;; esac
+if timeout 2s hyprctl dispatch 'hl.dsp.exit()'; then
+    for tick in 1 2 3 4 5 6 7 8 9 10; do
+        kill -0 "$pid" 2>/dev/null || exit 0
+        sleep 0.1
+    done
+fi
+kill -TERM "$pid" 2>/dev/null || exit 0
+sleep 1
+kill -KILL "$pid" 2>/dev/null || true

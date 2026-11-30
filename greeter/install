@@ -84,6 +84,7 @@ install_code() {
     done
     install -m644 "${own[@]}" "$src/greeter/hyprland.lua" "$DEST/hyprland.lua"
     install -m644 "${own[@]}" "$src/code-revision" "$DEST/code-revision"
+    [ ! -L "$DEST/home" ] || { echo "refused: $DEST/home is a symlink" >&2; exit 1; }
     if greeter_group; then
         install -d -m2750 -o "$USER_NAME" -g greeter "$DEST/home"
         chgrp greeter "$DEST/home"; chmod 2750 "$DEST/home"
@@ -266,6 +267,9 @@ sync_greeter
 
 install -d "$SYS/etc/greetd"
 cat >"$SYS/etc/greetd/config.toml" <<EOF
+[general]
+source_profile = false
+
 [terminal]
 vt = 1
 

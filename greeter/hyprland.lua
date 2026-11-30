@@ -1,5 +1,9 @@
 local ROOT = "/var/lib/kuwai-greeter"
 
+hl.on("hyprland.start", function()
+	hl.exec_cmd(ROOT .. "/start")
+end)
+
 local function read_line(path)
 	local f = io.open(path, "r")
 	if not f then
@@ -28,14 +32,22 @@ if nvidia then
 			end
 		end
 	end
-	if lit then
+	local on_ac = false
+	for _, name in ipairs({ "ACAD", "AC", "AC0", "ADP0", "ADP1", "ACAD0" }) do
+		if read_line("/sys/class/power_supply/" .. name .. "/online") == "1" then
+			on_ac = true
+			break
+		end
+	end
+	local uptime = tonumber((read_line("/proc/uptime") or ""):match("^[%d.]+"))
+	if lit or (on_ac and uptime and uptime < 120) then
 		table.insert(others, 1, nvidia)
 	else
 		others[#others + 1] = nvidia
 	end
 end
 if #others > 1 then
-	hl.env("AQ_DRM_DEVICES", table.concat(others, ":"))
+	pcall(hl.env, "AQ_DRM_DEVICES", table.concat(others, ":"))
 end
 
 local CONF = ROOT .. "/home/.config/kuwai-greeter.conf"
@@ -168,11 +180,11 @@ if not ok or not conf then
 	conf = { kb = DEFAULT_KB, screens = {} }
 end
 for _, m in ipairs(conf.screens) do
-	hl.monitor(m)
+	pcall(hl.monitor, m)
 end
-hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+pcall(hl.monitor, { output = "", mode = "preferred", position = "auto", scale = 1 })
 
-hl.config({
+pcall(hl.config, {
 	input = {
 		kb_layout = conf.kb.kb_layout,
 		kb_variant = conf.kb.kb_variant,
@@ -190,10 +202,6 @@ hl.config({
 	animations = { enabled = false },
 	ecosystem = { no_update_news = true, no_donation_nag = true },
 })
-
-hl.on("hyprland.start", function()
-	hl.exec_cmd(ROOT .. "/start")
-end)
 
 for _, k in ipairs({
 	{ "XF86MonBrightnessUp", ROOT .. "/keys brightness up" },
