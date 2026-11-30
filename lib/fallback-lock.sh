@@ -23,13 +23,15 @@ fallback_lock_confirmed() {
 
 fallback_lock_start() {
     command -v hyprlock >/dev/null || return 1
-    local d
+    local d conf=()
     d=$(fallback_lock_dir)
+    [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprlock.conf" ] ||
+        conf=(-c "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/hyprlock.conf")
     (
         flock -w 2 9 || exit 1
         fallback_lock_pid >/dev/null && exit 0
         pidof hyprlock >/dev/null && exit 0
         : >"$d/hyprlock.log"
-        setsid -f sh -c 'echo $$ >"$1"; exec hyprlock >>"$2" 2>&1' sh "$d/hyprlock.pid" "$d/hyprlock.log" </dev/null >/dev/null 2>&1
+        setsid -f sh -c 'echo $$ >"$1"; log=$2; shift 2; exec hyprlock "$@" >>"$log" 2>&1' sh "$d/hyprlock.pid" "$d/hyprlock.log" "${conf[@]}" </dev/null >/dev/null 2>&1
     ) 9>"$d/hyprlock.start"
 }
