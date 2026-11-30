@@ -158,6 +158,7 @@ Singleton {
         const app = (p["application.name"] || "").toLowerCase();
         if (bin === "quickshell" || bin === "qs") return true;
         if ((p["node.name"] || "").startsWith("quickshell")) return true;
+        if (/^kuwai_/.test(p["node.name"] || "") || p["node.passive"] === true || p["node.passive"] === "true") return true;
         if (/^voxtype|voxtype-audio-bridge|^pw-(play|record|cat)|^pipewire$/.test(bin)) return true;
         if (/^alsa plug-in \[voxtype/.test(app)) return true;
         return false;

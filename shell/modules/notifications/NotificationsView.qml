@@ -10,6 +10,7 @@ import QtQuick
 import Quickshell
 import qs.config
 import qs.components
+import qs.components.ui as Ui
 import qs.services
 
 Item {
@@ -180,11 +181,24 @@ Item {
     // (A list builds rows only for the room it has, so contentHeight reads
     // short right after opening: more than a few groups simply wants the
     // full card, and a few want at least their rows' typical height.)
-    readonly property real naturalHeight: (todayRow.visible ? todayRow.height + Theme.s3 : 0) + filterBar.height + Theme.s3 + (list.count === 0 ? 220
+    readonly property real naturalHeight: (shareNote.visible ? shareNote.height + Theme.s3 : 0) + (todayRow.visible ? todayRow.height + Theme.s3 : 0) + filterBar.height + Theme.s3 + (list.count === 0 ? 220
         : list.count > 3 ? 100000 : Math.max(list.contentHeight, list.count * 96) + 8)
+
+    Ui.Notice {
+        id: shareNote
+        visible: Notifs.shareKnown && Notifs.dndMute
+        width: parent.width
+        tone: Theme.purple
+        glyph: "\u{f048b}"
+        title: "Sharing your screen"
+        detail: "Notifications and previews are held while you share."
+        action: "Stop hiding (I'm not sharing)"
+        onActed: Notifs.clearSharing()
+    }
 
     TodayRow {
         id: todayRow
+        y: shareNote.visible ? shareNote.height + Theme.s3 : 0
         visible: !!view.center.inIsland && !view.center.terms.length
         width: parent.width
     }
@@ -198,7 +212,7 @@ Item {
     }
     Row {
         id: filterRow
-        y: todayRow.visible ? todayRow.height + Theme.s3 : 0
+        y: todayRow.visible ? todayRow.y + todayRow.height + Theme.s3 : (shareNote.visible ? shareNote.height + Theme.s3 : 0)
         spacing: Theme.s1
 
         Repeater {

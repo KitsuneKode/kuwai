@@ -552,7 +552,7 @@ Rectangle {
                                         onClicked: { OllamaService.mode = "chat"; OllamaService.syncCurrentSession(); } }
                             Accessible.role: Accessible.RadioButton
                             Accessible.name: "Chat"
-                            Accessible.description: "Answers, search, prices, your screen; reads, never changes. Control period switches"
+                            Accessible.description: "Read-only answers and search. Ctrl+. switches"
                             Accessible.checkable: true
                             Accessible.checked: !modeSwitch.agent
                             Accessible.onPressAction: { OllamaService.mode = "chat"; OllamaService.syncCurrentSession(); }
@@ -573,16 +573,16 @@ Rectangle {
                                         onClicked: { OllamaService.mode = "agent"; OllamaService.syncCurrentSession(); } }
                             Accessible.role: Accessible.RadioButton
                             Accessible.name: "Agent"
-                            Accessible.description: "Files, sandbox, plans, your machine (asks first). Control period switches"
+                            Accessible.description: "Files, plans, and actions (asks first). Ctrl+. switches"
                             Accessible.checkable: true
                             Accessible.checked: modeSwitch.agent
                             Accessible.onPressAction: { OllamaService.mode = "agent"; OllamaService.syncCurrentSession(); }
                         }
                     }
                     MessageAction { x: 0; width: chatSeg.width; height: 30; color: "transparent"; icon: ""; enabled: false; hoverSource: chatSegArea
-                                    tip: "Chat: answers, search, prices, your screen · reads, never changes · Ctrl+." }
+                                    tip: "Chat: read-only answers and search · Ctrl+." }
                     MessageAction { x: chatSeg.width; width: agentSeg.width; height: 30; color: "transparent"; icon: ""; enabled: false; hoverSource: agentSegArea
-                                    tip: "Agent: files, sandbox, plans, your machine (asks first) · Ctrl+." }
+                                    tip: "Agent: files and actions (asks first) · Ctrl+." }
                 }
 
                 Item { width: 2; height: 1 }

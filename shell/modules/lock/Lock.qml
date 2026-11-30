@@ -207,6 +207,10 @@ Scope {
                 root.fails = 0; root.lockedUntil = 0; root.missed = false;
                 root.leaving = true;
                 release.restart();
+            } else if (result === PamResult.Error) {
+                root.password = "";
+                if (root.error === "") root.error = "Couldn't check the password. Try again";
+                fingerAgain.restart();
             } else {
                 root.password = "";
                 root.error = result === PamResult.MaxTries ? "Too many attempts" : "Incorrect password";
