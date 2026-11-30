@@ -520,7 +520,7 @@ Item {
                                 : Display.hdrPending ? (Display.hdrRequested ? "Turning HDR on…" : "Returning to SDR…")
                                 : Display.hdrError !== "" ? Display.hdrError
                                 : Display.hdrActive ? "On · external display (EDID) · reload YouTube for HDR"
-                                : "Off · turn on for browser HDR (mpv and games switch on their own)"
+                                : "Off · turn on before watching HDR content"
                             size: Theme.tFootnote
                             color: Display.hdrError !== "" ? Theme.orange : Theme.textTertiary
                         }

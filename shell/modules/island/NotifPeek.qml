@@ -21,6 +21,14 @@ Item {
     readonly property int pad: 16
     readonly property real maxBody: peek.item && peek.item.full ? 260 : 96
     readonly property real wantH: pad + copyCol.implicitHeight + 12 + 28 + pad
+    readonly property int lines: Theme.textScale > 1 ? 2 : 1
+    readonly property bool hasBody: !!item && (!!item.body || redacted)
+    function extra(fit, fm) { return lines > 1 && fit.advanceWidth > titleLine.width ? Math.ceil(fm.height) : 0; }
+    readonly property real restGrow: expanded ? 0 : extra(titleFit, titleFm) + (hasBody && otp === "" ? extra(bodyFit, bodyFm) : 0)
+    TextMetrics { id: titleFit; font: titleLine.font; text: titleLine.text }
+    TextMetrics { id: bodyFit; font: bodyLine.font; text: bodyLine.text }
+    FontMetrics { id: titleFm; font: titleLine.font }
+    FontMetrics { id: bodyFm; font: bodyLine.font }
     readonly property bool redacted: !!item && Notifs.bodyRedacted(item)
     // Opened on purpose: the body shows (a chat's too), unless sharing the screen.
     readonly property bool hiddenOpen: !!item && Notifs.bodyHidden(item, true)
@@ -144,16 +152,19 @@ Item {
                 color: peek.item && peek.item.status ? peek.statusColor : Theme.textTertiary
             }
             Label {
+                id: titleLine
                 width: parent.width; elide: Text.ElideRight
+                wrapMode: Text.Wrap; maximumLineCount: peek.lines
                 text: peek.item ? peek.item.title || peek.item.app : ""
                 size: Theme.tCallout; weight: Theme.wSemibold
             }
             Label {
-                visible: !!peek.item && (!!peek.item.body || peek.redacted) && !peek.expanded
+                id: bodyLine
+                visible: peek.hasBody && !peek.expanded
                 width: parent.width
                 elide: Text.ElideRight
-                wrapMode: Text.NoWrap
-                maximumLineCount: 1
+                wrapMode: peek.otp !== "" ? Text.NoWrap : Text.Wrap
+                maximumLineCount: peek.otp !== "" ? 1 : peek.lines
                 // A one-time code takes the line: big, spaced, tabular.
                 text: peek.otp !== "" ? Notifs.spacedCode(peek.otp) : Notifs.bodyForDisplay(peek.item, false)
                 textFormat: Text.PlainText

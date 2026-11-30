@@ -19,3 +19,4 @@ place instead of drifting inside source files.
 | [ADR-010](ADR-010-comment-ban-and-ratchet.md) | Code Comment Policy and Per-File Ratchet Enforcement | Accepted |
 | [ADR-011](ADR-011-brand-type-icons.md) | Brand, Bundled Type, Clock Type, Phosphor Icons, and the Glass Floor | Accepted |
 | [ADR-012](ADR-012-shell-tokens-locale-and-test-invariants.md) | Shell Design Tokens, Locale Formatting, and Test Harness Invariants | Accepted |
+| [ADR-013](ADR-013-fullscreen-without-modesets.md) | Films and Fullscreen Without Modesets | Accepted |

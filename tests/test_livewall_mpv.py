@@ -177,7 +177,7 @@ def test_play_starts_one_player_per_screen_then_stop_ends_it(tmp_path):
     assert f"input-ipc-server={sock}/mpvpaper-DP-3.sock" in line and "no-audio" in line
     assert ("hwdec=vaapi-copy" in line or "hwdec=nvdec-copy" in line or "hwdec=no" in line) and "hwdec=auto" not in line
     assert f"DP-3 {video}" in line and " pause " not in line + " "
-    pid = int((sock / "mpvpaper-DP-3.pid").read_text())
+    pid = int((sock / "mpvpaper-DP-3.pid").read_text().split()[0])
     assert Path(f"/proc/{pid}/comm").read_text().strip() == "mpvpaper"
     assert lw(env, "out-play", "DP-3", str(video)).returncode == 0
     assert log.read_text().count("mpvpaper ") == 1
@@ -250,7 +250,7 @@ def test_the_shell_taking_over_ends_a_fallback_player(tmp_path):
     video.write_text("v")
     assert lw(env, "play", str(video)).returncode == 0
     assert wait_for(log, "mpvpaper")
-    fallback = int((sock / "mpvpaper-ipc.pid").read_text())
+    fallback = int((sock / "mpvpaper-ipc.pid").read_text().split()[0])
     assert Path(f"/proc/{fallback}/comm").read_text().strip() == "mpvpaper"
     assert lw(env, "out-play", "DP-3", str(video)).returncode == 0
     time.sleep(0.3)
@@ -286,10 +286,41 @@ def test_two_quick_changes_on_one_output_serialize_cleanly(tmp_path):
     assert p2.wait(timeout=15) == 0
     assert log.read_text().count("mpvpaper ") == 1, "second change serialized onto the first player via loadfile"
     assert (sock / "mpvpaper-DP-3.file").read_text() == str(v2)
-    pid = int((sock / "mpvpaper-DP-3.pid").read_text())
+    pid = int((sock / "mpvpaper-DP-3.pid").read_text().split()[0])
     assert not proc_dead(pid)
     lock_check = subprocess.run(["flock", "-n", str(sock / "mpvpaper-DP-3.lock"), "true"], timeout=5)
     assert lock_check.returncode == 0, "spawned mpvpaper must not inherit the per-output lock fd"
     assert lw(env, "out-stop", "DP-3").returncode == 0
     time.sleep(0.2)
     assert proc_dead(pid)
+
+
+def test_global_stop_only_ends_its_own_players(tmp_path):
+    env, _, sock = setup(tmp_path)
+    for name in ("qs", "notify-send"):
+        stub = tmp_path / "fakebin" / name
+        stub.write_text("#!/bin/sh\nexit 0\n")
+        stub.chmod(0o755)
+    video = str(tmp_path / "loop.mp4")
+    for output in ("DP-3", "eDP-1"):
+        assert lw(env, "out-play", output, video).returncode == 0
+    own = [int(f.read_text().split()[0]) for f in sock.glob("mpvpaper-*.pid")]
+    player = subprocess.Popen(["mpvpaper", "-l", "top", "*", video], env=env)
+    film = tmp_path / "fakebin/mpv"
+    film.write_text(FAKE_MPVPAPER)
+    film.chmod(0o755)
+    owner = subprocess.Popen([str(film), "kuwai-livewall watch"], env=env)
+    try:
+        (sock / "mpvpaper-ipc.pid").write_text(str(player.pid))
+        (sock / "livewall-watch.pid").write_text(str(owner.pid))
+        (sock / "mpvpaper-stale.pid").write_text(f"{own[0]} 1")
+        assert lw(env, "out-stop", "stale").returncode == 0
+        assert all(not proc_dead(p) for p in own)
+        assert lw(env, "stop").returncode == 0
+        assert all(proc_dead(p) for p in own)
+        assert player.poll() is None and owner.poll() is None
+        assert not list(sock.glob("*.pid"))
+    finally:
+        for proc in (player, owner):
+            proc.terminate()
+            proc.wait(timeout=2)

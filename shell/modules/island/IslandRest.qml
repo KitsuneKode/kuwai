@@ -754,7 +754,7 @@ Item {
             Tip {
                 readonly property var w: Display.hdrWire[rest.bar.screenName]
                 text: w && w.hdr ? "HDR on the wire: " + w.eotf + (w.maxNits ? ", mastered at " + w.maxNits + " nits" : "") + "\nThe screen is receiving a real HDR picture"
-                                 : "HDR preset on · the picture switches to HDR when an HDR video or game is fullscreen"
+                                 : "HDR is enabled for this display"
                 shown: hdrHover.hovered; below: true
             }
         }

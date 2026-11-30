@@ -195,11 +195,11 @@ do
 	})
 
 	ctx.windows[1] = { address = "0x1", class = "mpv", monitor = A, fullscreen = 0 }
-	K.state.display_auto = "movie"
+	K.state.display = "movie"
 	D.apply()
 	local m = by_output(ctx.calls())
-	check(m["DP-1"] and m["DP-1"].mode == "2560x1440@120", "shared desc rule: auto movie targets DP-1 by connector name")
-	check(m["DP-2"] == nil, "shared desc rule: auto movie does not clobber identical DP-2")
+	check(m["DP-1"] and m["DP-1"].mode == "2560x1440@120", "shared desc rule: chosen Movie targets DP-1 by connector name")
+	check(m["DP-2"] and m["DP-2"].mode == "2560x1440@120", "chosen Movie targets both external screens")
 	check(m["desc:LG Electronics LG ULTRAGEAR"] == nil, "shared desc rule: never emits shared desc selector")
 
 	ctx.clear()
