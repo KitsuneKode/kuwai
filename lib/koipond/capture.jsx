@@ -1,12 +1,16 @@
 import { createRoot } from "react-dom/client";
 import { KoiPond } from "./src/KoiPond";
 
-const {width, height, fps, frames, fade, look, seed} = window.capture;
-window.__koiManual = true;
+const {width, height, fps, frames, fade, look, seed, start} = window.capture;
 const root = document.getElementById("pond");
 root.style.width = width + "px";
 root.style.height = height + "px";
 createRoot(root).render(<KoiPond look={look} seed={seed} interactive={false} cursor={false} scrollCurrent={false} />);
+
+async function post(path, body) {
+    const reply = await fetch(path, {method: "POST", body});
+    if (!reply.ok) throw Error("Frame rejected");
+}
 
 async function record() {
     while (!window.__koiFrame) await new Promise(resolve => setTimeout(resolve, 20));
@@ -20,15 +24,16 @@ async function record() {
     for (let i = 0; i < frames; i++) {
         for (let step = 0; step < 60 / fps; step++) window.__koiFrame(1 / 60);
         if (gl.isContextLost()) throw Error("WebGL context lost");
-        let body;
+        if (i < start) {
+            if (i % 120 === 119) await post("./seek/" + i, "");
+            continue;
+        }
         if (i < fade) {
-            body = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+            await post("./frame/" + i, await new Promise(resolve => canvas.toBlob(resolve, "image/png")));
         } else {
             gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-            body = pixels;
+            await post("./frame/" + i, pixels);
         }
-        const reply = await fetch("./frame/" + i, {method: "POST", body});
-        if (!reply.ok) throw Error("Frame rejected");
     }
 }
 record().catch(error => fetch("./error", {method: "POST", body: String(error)}));

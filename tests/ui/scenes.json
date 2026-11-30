@@ -2701,6 +2701,31 @@
    ]
   },
   {
+   "id": "theme/koipond-low-memory",
+   "name": "theme",
+   "panel": "ThemePanel",
+   "kind": "worst",
+   "props": {
+    "mode": "live",
+    "loading": false,
+    "liveListed": true,
+    "touched": true,
+    "current": 1
+   },
+   "set": [
+    [
+     "KoiRender",
+     "state",
+     "failed"
+    ],
+    [
+     "KoiRender",
+     "message",
+     "Not enough free memory to render the pond: 2.1 GB free, 4.5 GB needed. Close some apps and try again."
+    ]
+   ]
+  },
+  {
    "id": "theme/first-use",
    "name": "theme",
    "panel": "ThemePanel",

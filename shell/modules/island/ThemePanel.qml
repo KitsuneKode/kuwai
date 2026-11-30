@@ -110,7 +110,7 @@ FocusScope {
     }
     function clipName(c) {
         const koi = /^[0-9]+-koipond-(natural|garden|lagoon|ink)-([0-9]+)$/.exec(c);
-        if (koi) return "Koi pond · " + koi[1] + " " + koi[2];
+        if (koi) return "Night · Koi pond" + (koi[1] + koi[2] === "natural7" ? "" : ", " + koi[1] + " " + koi[2]);
         return "Night · " + (({ "smoke-soft": "Smoke", "stars-lake": "Stars" })[c] || c.replace(/[-_]/g, " ").replace(/^./, x => x.toUpperCase()));
     }
     readonly property var saverItems: {
@@ -587,7 +587,7 @@ FocusScope {
                 width: parent.width
                 wrapMode: Text.Wrap
                 visible: picker.needsRender
-                text: KoiRender.state === "failed" ? "The pond couldn’t be rendered." : KoiRender.state === "rendering"
+                text: KoiRender.state === "failed" ? (KoiRender.message || "The pond couldn’t be rendered.") : KoiRender.state === "rendering"
                     ? (KoiRender.progress > 0 ? "Rendering · " + KoiRender.progress + "%" : "Preparing the pond…")
                     : "Render once to add this pond. It takes several minutes."
                 size: Theme.tSub
