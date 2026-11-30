@@ -109,30 +109,30 @@ FocusScope {
         { name: "Clipboard", sub: "History and pins", glyph: "\u{f014c}", run: () => Clipboard.toggle("all") },
         { name: "Screen Recording", sub: "Choose a screen, audio and frame rate", glyph: "\u{f044a}", run: () => Clipboard.recordKey() },
         { name: "Screenshot", sub: "Pick an area or a window, then annotate", glyph: "\u{f0104}", run: () => Apps.run([Paths.bin + "/kuwai-shot", "area"]) },
-        { name: "Notifications", sub: "The center", glyph: "\u{f009a}", run: () => Notifs.toggleCenter("notifications", "key") },
+        { name: "Notifications", sub: "Notification center", glyph: "\u{f009a}", run: () => Notifs.toggleCenter("notifications", "key") },
         { name: "Claude here", need: "claude", sub: "Claude Code in this folder, as a kittymux tab", glyph: "\u{f06a9}", run: () => launcher.agentHere("claude") },
         { name: "Codex here", need: "codex", sub: "Codex in this folder, as a kittymux tab", glyph: "\u{f06a9}", run: () => launcher.agentHere("codex") },
-        { name: "Agents", sub: "Every kitty pane and T3 thread, the model each runs", glyph: "\u{f0e7b}", run: () => Qt.callLater(() => Island.open("agents", Island.screen, "key")), keep: true },
-        { name: "Agent Usage", sub: "What each account has left, and when it resets", glyph: "\u{f029a}", run: () => Qt.callLater(() => Island.open("usage", Island.screen, "key")), keep: true },
-        { name: "Idle Projects", sub: "What sweep could free, and the old projects holding it", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("sweep", Island.screen, "key")), keep: true },
-        { name: "Now Playing", sub: "The player, its queue and the output", glyph: "\u{f075a}", run: () => Qt.callLater(() => Island.open("media", Island.screen, "key")), keep: true },
-        { name: "T3 Code", need: "t3", sub: "Open T3 Code · its threads are in Agents", glyph: "\u{f0a1e}", run: () => T3Code.focus() },
-        { name: "Bluetooth", sub: "Pair, connect, forget · in Controls", glyph: "\u{f00af}", run: () => Qt.callLater(() => Island.open("bluetooth", Island.screen, "key")), keep: true },
-        { name: "Cleanup", sub: "Skills your agents never use, what they cost each session · leftovers on disk", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("cleanup", Island.screen, "key")), keep: true },
+        { name: "Agents", sub: "Kitty panes and T3 threads", glyph: "\u{f0e7b}", run: () => Qt.callLater(() => Island.open("agents", Island.screen, "key")), keep: true },
+        { name: "Agent Usage", sub: "Account quotas and reset timers", glyph: "\u{f029a}", run: () => Qt.callLater(() => Island.open("usage", Island.screen, "key")), keep: true },
+        { name: "Idle Projects", sub: "Reclaimable build folders (Sweep)", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("sweep", Island.screen, "key")), keep: true },
+        { name: "Now Playing", sub: "Player, queue, and output", glyph: "\u{f075a}", run: () => Qt.callLater(() => Island.open("media", Island.screen, "key")), keep: true },
+        { name: "T3 Code", need: "t3", sub: "Open T3 Code", glyph: "\u{f0a1e}", run: () => T3Code.focus() },
+        { name: "Bluetooth", sub: "Pair and manage devices", glyph: "\u{f00af}", run: () => Qt.callLater(() => Island.open("bluetooth", Island.screen, "key")), keep: true },
+        { name: "Cleanup", sub: "Unused skills, caches, and idle projects", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("cleanup", Island.screen, "key")), keep: true },
         { name: "Software Update", sub: "Review and install updates", glyph: "\u{f06b0}", run: () => Qt.callLater(() => Island.open("updates", Island.screen, "key")), keep: true },
         { name: "Update in a terminal", sub: "Arch, the AUR and Flatpak", glyph: "\u{f018d}", run: () => Updates.terminal() },
-        { name: "Do Not Disturb", sub: Notifs.dnd ? "On: turn off" : "Off: turn on", glyph: "\u{f0594}", run: () => { Notifs.toggleUserDnd(); } },
-        { name: "Sound", sub: "Outputs, inputs, the microphone", glyph: "\u{f057e}", run: () => Notifs.toggleCenter("sound", "key") },
-        { name: "Focus mode", sub: "Desktop mode: opaque windows, glass on the shell only", also: "desktop mode", glyph: "\u{f0f49}", run: () => Apps.run([Paths.bin + "/kuwai", "mode", "focus"]) },
-        { name: "Default mode", sub: "Desktop mode: the theme as designed, per-app translucency", also: "desktop mode", glyph: "\u{f0f49}", run: () => Apps.run([Paths.bin + "/kuwai", "mode", "default"]) },
-        { name: "Glass mode", sub: "Desktop mode: liquid glass, translucent windows", also: "desktop mode", glyph: "\u{f0f49}", run: () => Apps.run([Paths.bin + "/kuwai", "mode", "glass"]) },
-        { name: "Gaming mode", sub: "Desktop mode: nothing between you and the frame", also: "desktop mode", glyph: "\u{f0eb5}", run: () => Apps.run([Paths.bin + "/kuwai", "mode", "gaming"]) },
-        { name: "Battery mode", sub: "Desktop mode: light effects, longer battery", also: "desktop mode", glyph: "\u{f0079}", run: () => Apps.run([Paths.bin + "/kuwai", "mode", "battery"]) },
-        { name: "Controls", sub: "Wi-Fi, Bluetooth, Do Not Disturb, brightness, sound · Super+Ctrl+Space", glyph: "\u{f0493}", run: () => Notifs.toggleCenter("controls", "key") },
-        { name: "Wi-Fi", sub: "Networks, join one · Super+Ctrl+Alt+W", glyph: "\u{f05a9}", run: () => Notifs.openControls("wifi") },
+        { name: "Do Not Disturb", sub: Notifs.dnd ? "On · turn off" : "Off · turn on", glyph: "\u{f0594}", run: () => { Notifs.toggleUserDnd(); } },
+        { name: "Sound", sub: "Outputs, inputs, and microphone", glyph: "\u{f057e}", run: () => Notifs.toggleCenter("sound", "key") },
+        { name: "Focus mode", sub: "Opaque windows, glass shell only", also: "desktop mode", glyph: "\u{f0f49}", run: () => Apps.run([Paths.bin + "/kuwai", "mode", "focus"]) },
+        { name: "Default mode", sub: "Theme default translucency", also: "desktop mode", glyph: "\u{f0f49}", run: () => Apps.run([Paths.bin + "/kuwai", "mode", "default"]) },
+        { name: "Glass mode", sub: "Liquid glass windows", also: "desktop mode", glyph: "\u{f0f49}", run: () => Apps.run([Paths.bin + "/kuwai", "mode", "glass"]) },
+        { name: "Gaming mode", sub: "No blur or effects", also: "desktop mode", glyph: "\u{f0eb5}", run: () => Apps.run([Paths.bin + "/kuwai", "mode", "gaming"]) },
+        { name: "Battery mode", sub: "Light effects for battery", also: "desktop mode", glyph: "\u{f0079}", run: () => Apps.run([Paths.bin + "/kuwai", "mode", "battery"]) },
+        { name: "Controls", sub: "Wi-Fi, Bluetooth, DND, brightness, sound · Super+Ctrl+Space", glyph: "\u{f0493}", run: () => Notifs.toggleCenter("controls", "key") },
+        { name: "Wi-Fi", sub: "Networks and connections · Super+Ctrl+Alt+W", glyph: "\u{f05a9}", run: () => Notifs.openControls("wifi") },
         // vicinae's names for them (it went on 11-05), so the habit still works.
-        { name: "Kill Process", sub: "End an app or a process · or type kill zen", glyph: "\u{f0675}", run: () => launcher.enterMode("! "), keep: true },
-        { name: "Kill Port", sub: "Free a port, or type kill 3000", glyph: "\u{f0675}", run: () => launcher.enterMode("! :"), keep: true }
+        { name: "Kill Process", sub: "End a process · or type kill zen", glyph: "\u{f0675}", run: () => launcher.enterMode("! "), keep: true },
+        { name: "Kill Port", sub: "Free a port · or type kill 3000", glyph: "\u{f0675}", run: () => launcher.enterMode("! :"), keep: true }
     ]
 
     // ── Conversions: "5 km to mi", "72 f in c", "100 usd to inr" ────────
@@ -186,8 +186,8 @@ FocusScope {
         { name: "Calculator", sub: "Math, units, currencies", prefix: "= ", glyph: "=" },
         { name: "Emoji", sub: "Search by name, type it", prefix: ":", glyph: "\u{f0785}" },
         { name: "Glyphs", sub: "Nerd Font symbols", prefix: ";", glyph: "\u{f0f3c}" },
-        { name: "Processes", sub: "What's using the most · end one · free a port (! 3000)", prefix: "!", glyph: "\u{f0675}" },
-        { name: "Packages", sub: "Search Arch, the AUR and Flatpak · install or remove (+ firefox)", prefix: "+ ", glyph: "\u{f03d7}" }
+        { name: "Processes", sub: "Top processes and listening ports (! 3000)", prefix: "!", glyph: "\u{f0675}" },
+        { name: "Packages", sub: "Search Arch, AUR and Flatpak (+ firefox)", prefix: "+ ", glyph: "\u{f03d7}" }
     ]
 
     // ── `!`: processes and ports (bin/kuwai-procs) ──
