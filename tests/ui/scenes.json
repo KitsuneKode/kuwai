@@ -35902,6 +35902,11 @@
    "id": "island/budget",
    "set": [
     [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
      "Moments",
      "now",
      null
@@ -35989,6 +35994,11 @@
    "settle": 1600,
    "id": "island/budget-two",
    "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
     [
      "Moments",
      "now",
@@ -36117,6 +36127,16 @@
    "set": [
     [
      "Moments",
+     "now",
+     null
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
      "armed",
      false
     ],
@@ -36202,6 +36222,76 @@
      "Caffeine",
      "until",
      0
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/moment-over-warning",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "temp",
+       "level": "warn",
+       "glyph": "\udb81\udd0f",
+       "title": "CPU at 96\u00b0",
+       "detail": "cooling"
+      }
+     ]
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     {
+      "kind": "focus",
+      "glyph": "\udb81\udd94",
+      "label": "Do Not Disturb",
+      "value": "On",
+      "ring": -1,
+      "tone": "#bf5af2"
+     }
     ]
    ]
   },
@@ -38437,6 +38527,136 @@
      "@setting",
      "islandStyle",
      "floating"
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/caffeine-pill",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     3
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      },
+      {
+       "thread": "w2",
+       "status": "running",
+       "provider": "devin",
+       "title": "Execute PR checks"
+      },
+      {
+       "thread": "w3",
+       "status": "running",
+       "provider": "antigravity",
+       "title": "Audit tokens"
+      }
+     ]
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
     ]
    ],
    "wordless": true

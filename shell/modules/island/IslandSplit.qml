@@ -203,6 +203,10 @@ Item {
         + (sysMasked && sysMarks.any ? 1 : 0)
         + (agentsMasked && agentsPresent ? 1 : 0)
         + (musicMasked && !!player ? 1 : 0)
+        + (caffeineHidden && Caffeine.on ? 1 : 0)
+    property bool caffeineHidden: false
+    Connections { target: Caffeine; function onOnChanged() { split.caffeineHidden = false; if (Caffeine.on) caffeineFold.restart(); } }
+    Timer { id: caffeineFold; interval: 8000; onTriggered: split.caffeineHidden = true }
     readonly property bool hasHidden: hiddenCount > 0 || Island.rehearseHiddenMarks.length > 0
     function restoreHidden() {
         const had = hasHidden;
@@ -210,6 +214,7 @@ Item {
         sysHidden = "";
         agentsHiddenKey = "";
         musicHiddenKey = "";
+        if (caffeineHidden) { caffeineHidden = false; caffeineFold.restart(); }
         if (Island.rehearseHiddenMarks.length) Island.rehearseHiddenMarks = [];
         return had;
     }
@@ -218,11 +223,28 @@ Item {
     property var limits: Limits.summarize(null)
     onLimitsNowChanged: if (limitsNow.items.length) limits = limitsNow
     readonly property color limitTint: !limitActive ? Theme.orange : limitActive.tone === "out" ? Theme.red : Theme.orange
-    readonly property string activeHoverKind: (Island.rehearseHover === "agents" || Island.rehearseHover === "ask") && agentsPill.shown && agentsSummary.total > 0 ? "agents"
-        : Island.rehearseHover === "limits" && limitsPill.shown && limitActive ? "limits"
-        : agentsPill.shown && agentsPill.hovered && agentsSummary.total > 0 ? "agents"
+    readonly property string pillHoverKind: agentsPill.shown && agentsPill.hovered && agentsSummary.total > 0 ? "agents"
         : limitsPill.shown && limitsPill.hovered && limitActive ? "limits"
         : ""
+    property string keptHoverKind: ""
+    property bool cardHovered: false
+    onPillHoverKindChanged: {
+        if (pillHoverKind !== "") { keptHoverKind = pillHoverKind; hoverGrace.stop(); }
+        else if (!cardHovered) hoverGrace.restart();
+    }
+    onCardHoveredChanged: {
+        if (cardHovered) hoverGrace.stop();
+        else if (pillHoverKind === "") hoverGrace.restart();
+    }
+    Timer { id: hoverGrace; interval: Theme.hoverLeaveMs; onTriggered: split.keptHoverKind = "" }
+    function closeHoverCard() { hoverGrace.stop(); keptHoverKind = ""; cardHovered = false; }
+    readonly property string activeHoverKind: (Island.rehearseHover === "agents" || Island.rehearseHover === "ask") && agentsPill.shown && agentsSummary.total > 0 ? "agents"
+        : Island.rehearseHover === "limits" && limitsPill.shown && limitActive ? "limits"
+        : pillHoverKind !== "" ? pillHoverKind
+        : keptHoverKind === "agents" && agentsPill.shown && agentsSummary.total > 0 ? "agents"
+        : keptHoverKind === "limits" && limitsPill.shown && limitActive ? "limits"
+        : ""
+    readonly property Item hoverCardItem: hoverDetailLoader.item ? hoverDetailLoader.item.card : null
     readonly property bool hoverCardShown: activeHoverKind !== ""
     property string heldHoverKind: ""
     onActiveHoverKindChanged: if (activeHoverKind !== "") heldHoverKind = activeHoverKind
@@ -247,13 +269,14 @@ Item {
         agents: on && !agentsMasked && (agentsLive || agentsLinger.running),
         sys: on && !sysMasked && (sysLive || sysLinger.running),
         limits: on && !limitsMasked && (limitsLive || limitsLinger.running),
-        custom: on && UserCapsules.latest !== null
+        custom: on && UserCapsules.latest !== null,
+        caffeine: on && Caffeine.on && !caffeineHidden
     })
 
     // ── Who sits where ──
     // Fixed lanes, nearest the notch first: left is what you run, right is
     // what the system tells you. A lane never depends on what came first.
-    readonly property var order: ["agents", "music", "sys", "limits", "custom", "min"]
+    readonly property var order: ["agents", "music", "sys", "limits", "custom", "caffeine", "min"]
     // Windows tucked away with Super+O (special:minimized): a capsule of their
     // icons, each one a way back. Without it they were nowhere to be seen.
     property var minimized: Hyprland.toplevels.values.filter(t => t.workspace && t.workspace.name === "special:minimized")
@@ -267,8 +290,8 @@ Item {
         Hyprland.dispatch("hl.dsp.window.move({ window = " + JSON.stringify("address:" + address) + ", workspace = " + ws + " })");
         Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:" + address) + " })");
     }
-    readonly property var sideOf: ({ music: -1, agents: -1, min: -1, sys: 1, limits: 1, custom: 1 })
-    function pillOf(k) { return ({ music: musicPill, agents: agentsPill, sys: sysPill, limits: limitsPill, custom: customPill, min: minPill, more: morePill })[k]; }
+    readonly property var sideOf: ({ music: -1, agents: -1, min: -1, sys: 1, limits: 1, custom: 1, caffeine: 1 })
+    function pillOf(k) { return ({ music: musicPill, agents: agentsPill, sys: sysPill, limits: limitsPill, custom: customPill, caffeine: caffeinePill, min: minPill, more: morePill })[k]; }
 
     // Reserve one slot for More when there are too many activities. Urgent
     // items take the available direct slots first, then keep their usual sides
@@ -361,7 +384,7 @@ Item {
     readonly property bool agentsNeed: Agents.tally.needs > 0
     readonly property bool agentsHold: agentsPill.shown || (on && agentsMasked)
     // For the window's input mask (IslandBar): what's out takes clicks.
-    readonly property var pills: [agentsPill, musicPill, sysPill, limitsPill, customPill, minPill, morePill]
+    readonly property var pills: [agentsPill, musicPill, sysPill, limitsPill, customPill, caffeinePill, minPill, morePill]
     // Is this point (in this item's coordinates) on a capsule, or within
     // `margin` of one? A capsule is its own target: the island does not take
     // a pointer that is on its way to one for a pointer reaching the island.
@@ -387,12 +410,10 @@ Item {
         }
         function activate(how = "pointer") {
             if (name === "limits") {
-                if (split.shownLimitList.length > 1) split.stepLimit(1);
-                else {
-                    if (split.limitActive && split.limitActive.id) Limits.usageTab = split.limitActive.id;
-                    Island.open("usage", split.bar.screenName, how);
-                }
+                if (split.limitActive && split.limitActive.id) Limits.usageTab = split.limitActive.id;
+                Island.open("usage", split.bar.screenName, how);
             } else if (name === "custom") UserCapsules.activate();
+            else if (name === "caffeine") Notifs.openControls("display", how, split.bar.screenName);
             else if (panel) openPanel(how);
             else if (name === "min") split.bringBack(split.minimized[split.minimized.length - 1]);
         }
@@ -848,59 +869,24 @@ Item {
             spacing: Theme.s1
             transform: Translate { x: askSlideX.value }
             opacity: 1 - Math.min(0.35, Math.abs(askSlideX.value) / 28)
-            Item {
+            MarkStack {
                 id: avatarStack
-                readonly property var list: split.agentsSummary.avatars
-                readonly property int count: list.length
-                readonly property real avSize: Theme.sp(20)
-                readonly property real restStep: Math.round(avSize * 0.62)
-                readonly property real fanStep: avSize + Theme.s1
-                readonly property real step: restStep + (fanStep - restStep) * fanSpring.value
                 anchors.verticalCenter: parent.verticalCenter
-                width: count > 0 ? Math.ceil(avSize + (count - 1) * step) : 0
-                height: avSize
-                Repeater {
-                    model: avatarStack.list
-                    Item {
-                        id: av
-                        required property var modelData
-                        required property int index
-                        width: avatarStack.avSize
-                        height: avatarStack.avSize
-                        x: Math.round(index * avatarStack.step)
-                        z: avatarStack.count - index
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: width / 2
-                            color: Theme.wash(2)
-                            border.width: 1.5
-                            border.color: av.modelData.state === "needs" ? Theme.orange
-                                : av.modelData.state === "error" ? Theme.red
-                                : Theme.glassIsland
-                            Image {
-                                id: avImg
-                                anchors.centerIn: parent
-                                width: Math.round(parent.width * 0.7)
-                                height: width
-                                sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(width * 2))
-                                source: Kittymux.brand(av.modelData.agent)
-                                visible: status === Image.Ready
-                                smooth: true; mipmap: true
-                            }
-                            Icon {
-                                visible: !avImg.visible
-                                anchors.centerIn: parent
-                                name: "robot"
-                                size: Theme.sp(11)
-                                color: Theme.textPrimary
-                            }
-                        }
-                    }
-                }
+                fan: fanSpring.value
+                marks: split.agentsSummary.avatars.map(a => ({
+                    source: Kittymux.brand(a.agent),
+                    edge: a.state === "needs" ? Theme.orange : a.state === "error" ? Theme.red : ""
+                }))
             }
             Label {
+                id: agentCount
                 visible: split.agentsSummary.total > 1
                 anchors.verticalCenter: parent.verticalCenter
+                property int was: split.agentsSummary.total
+                readonly property int now: split.agentsSummary.total
+                onNowChanged: { if (now > was && !Theme.reduceMotion) countPop.value = 1.3; was = now; }
+                Spring { id: countPop; tier: Theme.springFast; target: 1; epsilon: 0.004; Component.onCompleted: settle() }
+                scale: countPop.value
                 text: String(split.agentsSummary.total)
                 size: Theme.tSub
                 weight: Theme.wSemibold
@@ -938,6 +924,23 @@ Item {
         }
     }
 
+    Pill {
+        id: caffeinePill
+        name: "caffeine"
+        dismissible: true
+        hasAlt: true
+        stateKey: String(Caffeine.until)
+        onDismissed: { split.caffeineHidden = true; caffeineFold.stop(); }
+        onAltActivated: Caffeine.stop()
+        Icon {
+            name: "coffee"
+            size: Theme.sp(Theme.tSub)
+            active: true
+            color: Qt.alpha(Theme.yellow, 0.9)
+        }
+        Tip { text: "Caffeine on, " + Caffeine.endsText + "\nClick: Display · right-click: off"; shown: caffeinePill.hovered; below: true }
+        Accessible.name: "Caffeine on, " + Caffeine.endsText
+    }
     Pill {
         id: customPill
         name: "custom"
@@ -987,37 +990,22 @@ Item {
             spacing: Theme.s1
             transform: Translate { x: limitSlideX.value }
             opacity: 1 - Math.min(0.35, Math.abs(limitSlideX.value) / 28)
-            Item {
-                id: leadMark
-                readonly property var p: split.limitActive
-                readonly property bool ringed: !!p && (p.tone === "soon" || p.tone === "near")
+            MarkStack {
+                id: limitStack
                 anchors.verticalCenter: parent.verticalCenter
-                width: Theme.sp(20); height: width
-                StatRing {
-                    visible: leadMark.ringed
-                    anchors.fill: parent
-                    size: Theme.sp(20); stroke: 2
-                    value: !leadMark.p ? 0
-                        : leadMark.p.tone === "near" ? Math.max(0, Math.min(1, (leadMark.p.usedPct || 80) / 100))
-                        : leadMark.p.resetsAt > Limits.now ? Math.max(0, Math.min(1, (leadMark.p.resetsAt - Limits.now) / Limits.soonMs)) : 0
-                    color: split.limitTint
-                    text: ""; label: ""
+                fan: limitFan.value
+                marks: {
+                    const list = split.shownLimitList, n = list.length, out = [], seen = new Set();
+                    for (let k = 0; k < n && out.length < 3; k++) {
+                        const p = list[(split.limitIdx + k) % n];
+                        const key = String((p && p.brand) || (p && p.name) || k);
+                        if (seen.has(key)) continue;
+                        seen.add(key);
+                        out.push({ source: (p && p.brand) || "", icon: "timer", edge: out.length === 0 ? split.limitTint : "" });
+                    }
+                    return out;
                 }
-                Image {
-                    id: leadImg
-                    anchors.centerIn: parent
-                    width: leadMark.ringed ? Theme.sp(10) : Theme.sp(14); height: width
-                    source: leadMark.p ? leadMark.p.brand || "" : ""
-                    sourceSize: Qt.size(28, 28)
-                    asynchronous: true
-                }
-                Icon {
-                    visible: leadImg.status !== Image.Ready
-                    anchors.centerIn: parent
-                    name: "timer"
-                    size: Theme.sp(12)
-                    color: split.limitTint
-                }
+                Spring { id: limitFan; tier: Theme.springFast; target: limitsPill.hovered || Island.rehearseHover === "limits" ? 1 : 0; epsilon: 0.005; Component.onCompleted: settle() }
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
@@ -1026,16 +1014,6 @@ Item {
                 weight: Theme.wSemibold
                 tabular: true
                 color: split.limitTint
-            }
-            Label {
-                visible: split.shownLimitList.length > 1
-                anchors.verticalCenter: parent.verticalCenter
-                text: (split.limitIdx + 1) + "/" + split.shownLimitList.length
-                size: Theme.tCaption
-                weight: Theme.wSemibold
-                rounded: true
-                tabular: true
-                color: Theme.textSecondary
             }
         }
     }
@@ -1117,21 +1095,40 @@ Item {
         sourceComponent: Item {
             anchors.fill: parent
             opacity: split.hoverFade
+            readonly property Item card: hoverCard
             Item {
                 id: hoverCard
+                HoverHandler { onHoveredChanged: split.cardHovered = hovered }
+                property int hot: -1
                 readonly property bool floats: true
                 readonly property bool isAgents: split.heldHoverKind === "agents"
                 readonly property Item anchorPill: isAgents ? agentsPill : limitsPill
                 readonly property var fanData: isAgents ? IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 6) : ({ rows: [], more: 0 })
-                readonly property string fullText: !isAgents
-                    ? IslandCarousel.usageHoverDetail(split.limitActive, split.limitIdx, split.shownLimitList.length, Limits.now)
-                    : ""
-                readonly property var parts: fullText.split("\n")
+                readonly property var rows: isAgents
+                    ? fanData.rows.map(r => ({
+                        source: Kittymux.brand(r.agent), icon: "robot",
+                        title: r.task ? r.who + " · " + r.task : r.who,
+                        state: r.stateLabel, loud: r.state === "needs" || r.state === "error",
+                        tone: r.state === "needs" ? Theme.orange : r.state === "error" ? Theme.red : r.state === "working" ? Theme.accent : Theme.green,
+                        raw: r.raw }))
+                    : split.shownLimitList.slice(split.limitIdx).concat(split.shownLimitList.slice(0, split.limitIdx)).slice(0, 6).map(p => ({
+                        source: p.brand || "", icon: "timer",
+                        title: [String(p.name || "Usage") + (p.account && p.account.toLowerCase() !== String(p.name || "").toLowerCase() ? " (" + p.account + ")" : ""), p.windowLabel || ""].filter(x => x).join(" · "),
+                        state: p.tone === "near" ? (p.usedPct ? p.usedPct + "% used" : "Almost out") : p.resetsAt > Limits.now ? "Back in " + p.label : "Out",
+                        loud: p.tone !== "near",
+                        tone: p.tone === "out" ? Theme.red : Theme.orange,
+                        limit: p }))
+                readonly property int more: isAgents ? fanData.more : Math.max(0, split.shownLimitList.length - 6)
+                function choose(row) {
+                    split.closeHoverCard();
+                    if (row.limit) {
+                        if (row.limit.id) Limits.usageTab = row.limit.id;
+                        Island.open("usage", split.bar.screenName, "pointer");
+                    } else if (!Agents.go(row.raw)) agentsPill.openPanel("pointer");
+                }
                 readonly property real maxCardW: Math.min(Theme.sp(380), Math.max(Theme.sp(220), split.width - 2 * Theme.s2))
-                width: isAgents
-                    ? Math.min(maxCardW, Math.max(Theme.sp(250), Math.min(Theme.sp(330), maxCardW)))
-                    : Math.min(maxCardW, Math.ceil(Math.max(headMeasure.implicitWidth, subMeasure.implicitWidth)) + 2 * Theme.s3)
-                height: Math.ceil(isAgents ? agentsCol.implicitHeight : detailCol.implicitHeight) + 2 * Theme.s2
+                width: Math.min(maxCardW, Math.max(Theme.sp(250), Math.min(Theme.sp(330), maxCardW)))
+                height: Math.ceil(agentsCol.implicitHeight) + 2 * Theme.s2
                 x: Math.round(Math.max(Theme.s2, Math.min(split.width - width - Theme.s2, anchorPill.x + anchorPill.width / 2 - width / 2)))
                 y: Math.round(anchorPill.y + anchorPill.height + Theme.s1)
                 property real k: 0
@@ -1144,25 +1141,34 @@ Item {
                     xScale: Theme.reduceMotion ? 1 : 0.96 + 0.04 * hoverCard.k
                     yScale: xScale
                 }
-                Label { id: headMeasure; visible: false; text: hoverCard.parts[0] || ""; size: Theme.tSub; weight: Theme.wSemibold }
-                Label { id: subMeasure; visible: false; text: hoverCard.parts[1] || ""; size: Theme.tFootnote }
                 MenuSurface { anchors.fill: parent; radius: Theme.r2 }
+                FluidHighlight {
+                    radius: Theme.r1
+                    target: hoverCard.hot >= 0 && hoverCard.hot < fanRep.count ? fanRep.itemAt(hoverCard.hot) : null
+                }
                 Column {
                     id: agentsCol
-                    visible: hoverCard.isAgents
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s3; rightMargin: Theme.s3 }
-                    spacing: Theme.s1 + 2
+                    spacing: 0
                     Repeater {
-                        model: hoverCard.fanData.rows
+                        id: fanRep
+                        model: hoverCard.rows
                         Item {
                             id: fanRow
                             required property var modelData
-                            readonly property color stateTone: modelData.state === "needs" ? Theme.orange
-                                : modelData.state === "error" ? Theme.red
-                                : modelData.state === "working" ? Theme.accent
-                                : Theme.green
+                            required property int index
                             width: agentsCol.width
-                            height: Math.max(Theme.sp(20), Math.ceil(Math.max(rowLeft.implicitHeight, rowRight.implicitHeight)))
+                            height: Math.max(Theme.s5, Math.ceil(Math.max(rowLeft.implicitHeight, rowRight.implicitHeight)) + Theme.s1)
+                            MouseArea {
+                                anchors { fill: parent; leftMargin: -Theme.s1; rightMargin: -Theme.s1 }
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onContainsMouseChanged: if (containsMouse) hoverCard.hot = fanRow.index; else if (hoverCard.hot === fanRow.index) hoverCard.hot = -1
+                                onClicked: hoverCard.choose(fanRow.modelData)
+                            }
+                            Accessible.role: Accessible.Button
+                            Accessible.name: fanRow.modelData.title + ", " + fanRow.modelData.state
+                            Accessible.onPressAction: hoverCard.choose(fanRow.modelData)
                             Row {
                                 id: rowRight
                                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -1170,14 +1176,14 @@ Item {
                                 Rectangle {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: Theme.sp(6); height: width; radius: width / 2
-                                    color: fanRow.stateTone
+                                    color: fanRow.modelData.tone
                                 }
                                 Label {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: fanRow.modelData.stateLabel
+                                    text: fanRow.modelData.state
                                     size: Theme.tFootnote
-                                    weight: fanRow.modelData.state === "needs" ? Theme.wSemibold : Theme.wMedium
-                                    color: fanRow.modelData.state === "needs" || fanRow.modelData.state === "error" ? fanRow.stateTone : Theme.textSecondary
+                                    weight: fanRow.modelData.loud ? Theme.wSemibold : Theme.wMedium
+                                    color: fanRow.modelData.loud ? fanRow.modelData.tone : Theme.textSecondary
                                     tabular: true
                                 }
                             }
@@ -1191,15 +1197,15 @@ Item {
                                     Image {
                                         id: rowBrand
                                         anchors.fill: parent
-                                        sourceSize: Qt.size(28, 28)
-                                        source: Kittymux.brand(fanRow.modelData.agent)
+                                        sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(width * 2))
+                                        source: fanRow.modelData.source || ""
                                         visible: status === Image.Ready
                                         smooth: true; mipmap: true
                                     }
                                     Icon {
                                         visible: !rowBrand.visible
                                         anchors.centerIn: parent
-                                        name: "robot"
+                                        name: fanRow.modelData.icon || "robot"
                                         size: Theme.sp(12)
                                         color: Theme.textSecondary
                                     }
@@ -1207,9 +1213,9 @@ Item {
                                 Label {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: Math.max(Theme.sp(40), rowLeft.width - Theme.sp(14) - Theme.s1 - 2)
-                                    text: fanRow.modelData.task ? fanRow.modelData.who + " · " + fanRow.modelData.task : fanRow.modelData.who
+                                    text: fanRow.modelData.title
                                     size: Theme.tSub
-                                    weight: fanRow.modelData.state === "needs" ? Theme.wSemibold : Theme.wMedium
+                                    weight: fanRow.modelData.loud ? Theme.wSemibold : Theme.wMedium
                                     color: Theme.textPrimary
                                     elide: Text.ElideRight
                                 }
@@ -1217,34 +1223,12 @@ Item {
                         }
                     }
                     Label {
-                        visible: hoverCard.fanData.more > 0
+                        visible: hoverCard.more > 0
                         width: parent.width
-                        text: "+" + hoverCard.fanData.more + " more"
+                        text: "+" + hoverCard.more + " more"
                         size: Theme.tFootnote
                         color: Theme.textSecondary
                         tabular: true
-                    }
-                }
-                Column {
-                    id: detailCol
-                    visible: !hoverCard.isAgents
-                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s3; rightMargin: Theme.s3 }
-                    spacing: Theme.s1 / 2
-                    Label {
-                        width: parent.width
-                        text: hoverCard.parts[0] || ""
-                        size: Theme.tSub
-                        weight: Theme.wSemibold
-                        color: Theme.textPrimary
-                        wrapMode: Text.Wrap
-                    }
-                    Label {
-                        visible: (hoverCard.parts[1] || "") !== ""
-                        width: parent.width
-                        text: hoverCard.parts[1] || ""
-                        size: Theme.tFootnote
-                        color: Theme.textSecondary
-                        wrapMode: Text.Wrap
                     }
                 }
             }
