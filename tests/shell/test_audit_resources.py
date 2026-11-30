@@ -25,3 +25,16 @@ def test_hot_models_keep_their_delegates():
     assert overview.count("model: SettledObjectModel") == 3
     assert 'model: ["You", "Call"]' in meeting
     assert "model: [{ name: \"You\", level:" not in meeting
+
+
+def test_session_state_has_one_watcher_and_panels_do_not_block_file_reads():
+    consumers = [
+        "services/Island.qml", "services/Notifs.qml", "services/Display.qml",
+        "modules/island/IslandStatus.qml", "modules/island/SettingsPanel.qml",
+    ]
+    for consumer in consumers:
+        source = read(consumer)
+        assert "/kuwai/state" not in source
+        assert "SessionState" in source
+    for panel in ("PowerPanel", "SystemPanel", "ThemePanel"):
+        assert "blockLoading: true" not in read(f"modules/island/{panel}.qml")

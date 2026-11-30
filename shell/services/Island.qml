@@ -69,23 +69,14 @@ Singleton {
     // kuwai's workspace model (features.lua `desktops`): "desktops" (every
     // screen switches together; one row of pills everywhere), "per_screen",
     // or "global". Read from kuwai's state file.
-    property string workspaceModel: "per_screen"
-    FileView {
-        path: Paths.stateHome + "/kuwai/state"
-        watchChanges: true; printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            const t = text();
-            const m = t.match(/^workspace_model=(\S+)/m);
-            root.workspaceModel = m ? m[1] : "per_screen";
-            // Each screen's workspace block, as kuwai assigned it (wsbase.DP-3=10).
-            const bases = {};
-            const rx = /^wsbase\.(\S+)=(\d+)$/gm;   // (no String.matchAll in QML's engine)
-            for (let b = rx.exec(t); b; b = rx.exec(t)) bases[b[1]] = Number(b[2]);
-            root.wsBases = bases;
+    readonly property string workspaceModel: SessionState.values.workspace_model || "per_screen"
+    readonly property var wsBases: {
+        const bases = {};
+        for (const [name, value] of Object.entries(SessionState.values)) {
+            if (name.startsWith("wsbase.") && /^\d+$/.test(value)) bases[name.slice(7)] = Number(value);
         }
+        return bases;
     }
-    property var wsBases: ({})
     readonly property bool desktops: workspaceModel === "desktops"
 
     // A password prompt is waiting (kuwai's polkit agent, shell-auth, writes

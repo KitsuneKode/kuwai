@@ -189,18 +189,18 @@ FocusScope {
     // ~/.cache/kuwai/themes-list.json; this panel is destroyed on close, so it
     // used to start from nothing every time), then the fresh one replaces it.
     // Only the very first open, with no listing kept yet, shows the skeleton.
-    // Read now (blockLoading), once the panel is built: an async read
-    // finishing after a quick close could land in a destroyed panel.
-    FileView {
-        id: kept
-        path: Quickshell.env("HOME") + "/.cache/kuwai/themes-list.json"
-        blockLoading: true
-        printErrors: false
+    Process {
+        running: !picker.useLook
+        command: ["cat", (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/kuwai/themes-list.json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (picker.loading && text) {
+                    try { picker.took(JSON.parse(text)); } catch (error) {}
+                }
+            }
+        }
     }
-    Component.onCompleted: {
-        try { const t = !useLook ? kept.text() : ""; if (t && loading) took(JSON.parse(t)); } catch (e) {}
-        Qt.callLater(() => picker.settled = true);
-    }
+    Component.onCompleted: Qt.callLater(() => picker.settled = true)
     // Built: from here a change fades (the skeleton giving way to the cards);
     // an open that had the kept listing from the start shows it, no fade.
     property bool settled: false

@@ -445,7 +445,7 @@ Singleton {
                 let up = false;
                 try { up = JSON.parse(text).running; } catch (e) {}
                 if (up) { root.plan = { repo: true, aur: [], flatpak: [] }; root.resetRun(); root.running = true; root.jobSeen = true; follower.running = true; }
-                else missedDone.running = true;
+                else root.checkMissedDone = true;
             }
         }
     }
@@ -453,9 +453,21 @@ Singleton {
     // seconds): its "done" is still in the feed. Shown once, if it ended in
     // the last 15 minutes and isn't the one already shown (updates-shown).
     readonly property string shownPath: Paths.stateHome + "/kuwai/updates-shown"
-    FileView { id: shownFile; path: root.shownPath; blockLoading: true; printErrors: false }
+    property bool checkMissedDone: false
+    property bool shownReady: false
+    property string shownLog: ""
+    FileView {
+        id: shownFile
+        path: root.shownPath
+        atomicWrites: true
+        printErrors: false
+        onLoaded: { root.shownLog = text().trim(); root.shownReady = true; }
+        onLoadFailed: root.shownReady = true
+    }
     Process {
         id: missedDone
+        running: root.checkMissedDone && root.shownReady
+        onExited: root.checkMissedDone = false
         command: ["sh", "-c", 'f="$1"; [ -f "$f" ] && [ $(( $(date +%s) - $(stat -c %Y "$f") )) -lt 900 ] && tail -n 3 "$f"', "kuwai-missed",
                   Paths.runtime + "/kuwai/update.jsonl"]
         stdout: StdioCollector {
@@ -466,7 +478,7 @@ Singleton {
                     let ev = null;
                     try { ev = JSON.parse(lines[i]); } catch (e) { continue; }
                     if (ev.e !== "done") continue;
-                    if (ev.cancelled || !ev.log || String(shownFile.text()).trim() === ev.log) return;
+                    if (ev.cancelled || !ev.log || root.shownLog === ev.log) return;
                     root.ownedRun = true;
                     root.result = ev;
                     if (ev.error) root.runError = ev.error;

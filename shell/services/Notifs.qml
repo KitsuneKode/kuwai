@@ -45,17 +45,17 @@ Singleton {
     property bool shareKnown: false
     property int shareSyncTries: 0
     readonly property bool muted: root.dnd || root.dndMute
-    FileView {
-        path: Paths.stateHome + "/kuwai/state"
-        watchChanges: true; printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            const m = text().match(/^sharing=([01])/m);
-            if (m) {
-                root.dndMute = m[1] === "1";
+    Connections {
+        target: SessionState
+        function syncShare() {
+            const sharing = SessionState.values.sharing;
+            if (sharing === "0" || sharing === "1") {
+                root.dndMute = sharing === "1";
                 root.shareKnown = true;
             }
         }
+        function onValuesChanged() { syncShare(); }
+        Component.onCompleted: syncShare()
     }
     function requestShareState() {
         root.shareSyncTries++;
