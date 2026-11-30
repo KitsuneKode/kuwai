@@ -3,4 +3,5 @@ if omarchy-hyprland-session-locked; then
     echo "kuwai is locked. The shell will restart after the next login." >&2
     exit 1
 fi
-exec systemctl --user restart kuwai-shell.service
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+exec env -u KUWAI_UPDATE_STATUS PATH="${PATH#*:}" "$root/bin/kuwai-shell"
