@@ -4,6 +4,10 @@ local function unit(name)
 	return "systemctl --user start " .. name
 end
 
+hl.on("hyprland.shutdown", function()
+	hl.exec_cmd(K.q(K.bin .. "/kuwai-session-env") .. " --stop")
+end)
+
 hl.on("hyprland.start", function()
     print("[kuwai-handoff " .. (os.getenv("KUWAI_HANDOFF_ID") or "unknown") .. "] hyprland-start-hook")
 

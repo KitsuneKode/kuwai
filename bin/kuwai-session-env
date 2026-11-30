@@ -1,5 +1,21 @@
 #!/usr/bin/env bash
 set -u
+runtime=${XDG_RUNTIME_DIR:-}
+if [ -n "$runtime" ] && [ -O "$runtime" ]; then
+    umask 077
+    mkdir -p -- "$runtime/kuwai" || exit 1
+    exec 9>"$runtime/kuwai/session-env.lock"
+    flock -w 10 9 || exit 1
+fi
+if [ "${1:-}" = --stop ]; then
+    sig=${HYPRLAND_INSTANCE_SIGNATURE:-}
+    [ -n "$sig" ] && [ -n "$runtime" ] && [ -O "$runtime" ] || exit 0
+    env=$(timeout 2s systemctl --user show-environment) || exit 1
+    grep -qxF -- "HYPRLAND_INSTANCE_SIGNATURE=$sig" <<<"$env" || exit 0
+    timeout -k 1s 6s systemctl --user stop kuwai-shell.service kuwai-shell-broken.service \
+        kuwai-sleepguard.service kuwai-clipboard.service kuwai-auth.service kuwai-feeds.service kuwai-wallpaper.service
+    exec timeout 2s systemctl --user unset-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE KUWAI_ENV_STAMP
+fi
 stamp=${1:-0}
 case $stamp in ""|*[!0-9]*) stamp=0 ;; esac
 names=()
