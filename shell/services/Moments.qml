@@ -20,6 +20,7 @@ import Quickshell.Networking
 import Quickshell.Services.UPower
 import qs.config
 import "moments.mjs" as MomentsLogic
+import "outputs.mjs" as OutputsLogic
 import "sizes.mjs" as Sizes
 
 Singleton {
@@ -242,8 +243,22 @@ Singleton {
             if (!ds.length) return;
             const c = root.btCard(ds[ds.length - 1]);
             if (ds.length > 1) c.detail = "and " + ds.slice(0, -1).map(d => d.name || "a device").join(", ");
+            const audio = ["earbuds", "iem", "headphones", "speaker"].indexOf(root.btKind(ds[ds.length - 1])) >= 0;
+            if (audio && Outputs.armed && !Outputs.speaking()) { audioSettle.c = c; audioSettle.restart(); return; }
+            if (audio && Outputs.speaking()) return;
             root.showCard(c);
-            if (["earbuds", "iem", "headphones", "speaker"].indexOf(root.btKind(ds[ds.length - 1])) >= 0) { stays.key = c.key; stays.restart(); }
+            if (audio) { stays.key = c.key; stays.restart(); }
+        }
+    }
+    Timer {
+        id: audioSettle
+        property var c: null
+        interval: 2000
+        onTriggered: {
+            if (!c || Outputs.speaking()) return;
+            root.showCard(c);
+            stays.key = c.key;
+            stays.restart();
         }
     }
     // Sound gear connected while sound stays elsewhere (the IEMs still
@@ -253,7 +268,7 @@ Singleton {
         property string key: ""
         interval: 2500
         onTriggered: {
-            if (!root.card || root.card.key !== key || !root.output || root.output.key === key) return;
+            if (!root.card || root.card.key !== key || !root.output || root.output.key === key || Outputs.speaking()) return;
             root.showCard(Object.assign({}, root.card, { detail: "Sound stays on " + root.short(root.output.title) }), 3000);
         }
     }
@@ -261,7 +276,7 @@ Singleton {
     // Osd: the output sound is on now ({ key, title, wired, bt, … }).
     property var output: null
     function deviceGone(g) {
-        if (!deviceNews(g.name.toLowerCase(), false)) return;
+        if (!deviceNews(g.name.toLowerCase(), false) || Outputs.quiet()) return;
         const art = DeviceArt.lookup(g.name);
         lastGone = { key: g.name.toLowerCase(), at: Date.now(), output: true };
         showCard({ key: lastGone.key, glyph: kindGlyph[g.kind], image: art ? art.image : "", title: art ? art.label : g.name,
@@ -291,7 +306,7 @@ Singleton {
         else if (!deviceNews(o.key, true, !linked)) return;
         showCard({ key: o.key, glyph: o.glyph, image: o.image, title: o.title,
                    state: linked ? "Connected" : "Sound output", tone: linked ? Theme.green : Theme.textSecondary,
-                   detail: o.via ? "via " + o.via : "", battery: o.battery, gone: false, link: o.link || "", quiet: !linked,
+                   detail: [o.via ? "via " + o.via : "", o.note || ""].filter(x => x).join(" · "), battery: o.battery, gone: false, link: o.link || "", quiet: !linked,
                    level: linked ? o.level : -1, muted: !!o.muted }, linked ? 4800 : 2600);
     }
     // Osd, for inputs: a USB microphone plugged in or out, or the input
@@ -299,13 +314,7 @@ Singleton {
     // "Sony WF-C510" → "WF-C510", "Kiwi Ears Cadenza" → "Cadenza": the maker
     // goes where a detail line is short of room; a name that is the model
     // ("AirPods Pro", "Galaxy Buds 2") stays whole.
-    readonly property var makers: ["Kiwi Ears", "Audio-Technica", "Sennheiser", "Soundcore", "Moondrop", "Truthear", "Samsung", "OnePlus",
-                                   "Xiaomi", "Nothing", "Google", "Realme", "Anker", "Jabra", "Apple", "Beats", "Sony", "Bose", "FiiO", "JBL", "7Hz", "BOYA"]
-    function short(t) {
-        t = t || "";
-        for (const m of makers) if (t.toLowerCase().startsWith(m.toLowerCase() + " ") && t.length > m.length + 1) return t.slice(m.length + 1);
-        return t;
-    }
+    function short(t) { return OutputsLogic.short(t); }
     function inputCard(c) {
         if (c.login) noteDevice(c.key, !c.gone);
         else if (!deviceNews(c.key, !c.gone, !!c.quiet)) return;

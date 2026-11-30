@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Per-output EQ through EasyEffects' own autoload (Settings → Sound).
+
+  kuwai-sound status            one JSON object: EasyEffects' output presets, and for every output
+                                PipeWire has now its routes, the active one, the preset EasyEffects
+                                will load for it and any autoload file it no longer reads
+  kuwai-sound eq NODE PRESET    makes EasyEffects load PRESET on NODE, for each of its output routes;
+                                an empty PRESET loads "No effects" (an empty chain kuwai writes once)
+  kuwai-sound migrate           rewrites the old one-file-per-device autoload files as EasyEffects 8
+                                reads them, for the outputs that are here
+
+EasyEffects 8.3 matches an autoload file by name: <node name>:<route description>.json, with "/" in
+either written "_" (presets_autoload_manager.cpp, getFilePath). The route is the device's active
+output route as PipeWire describes it ("Analog Output", "Headphones", "HDMI / DisplayPort"), the
+same text `pactl list sinks` prints for each port. A file named <node name>.json, or one whose route
+is a card profile ("analog-stereo"), is never read: EasyEffects then keeps whatever preset it had.
+
+Nothing here changes a default output, a volume, a stream or a running service.
+"""
+import json
+import os
+import subprocess
+import sys
+
+FLAT = "No effects"
+FLAT_PRESET = {"output": {"blocklist": [], "plugins_order": []}}
+MAX_NAME = 256
+
+
+def data_home():
+    return os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+
+
+def ee_dir():
+    return os.path.join(data_home(), "easyeffects")
+
+
+def presets_dir():
+    return os.path.join(ee_dir(), "output")
+
+
+def autoload_dir():
+    return os.path.join(ee_dir(), "autoload", "output")
+
+
+def safe(text):
+    return str(text).replace("/", "_")
+
+
+def valid_node(name):
+    return isinstance(name, str) and 0 < len(name) <= MAX_NAME and "/" not in name and "\0" not in name \
+        and "\n" not in name and not name.startswith(".") and not name.startswith(("easyeffects_", "ee_"))
+
+
+def valid_preset(name):
+    return isinstance(name, str) and len(name) <= 128 and not any(c in name for c in "/\\\0\n") and not name.startswith(".")
+
+
+def sinks():
+    """Every output sink PipeWire has now: {name: {"routes": [...], "route": str, "description": str}}."""
+    try:
+        out = subprocess.run(["pactl", "-f", "json", "list", "sinks"], capture_output=True, text=True,
+                             timeout=6, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    try:
+        doc = json.loads(out.stdout)
+    except ValueError:
+        return None
+    found = {}
+    for s in doc if isinstance(doc, list) else []:
+        name = s.get("name") if isinstance(s, dict) else None
+        if not valid_node(name):
+            continue
+        ports = [p for p in s.get("ports") or [] if isinstance(p, dict)]
+        routes = [str(p.get("description") or p.get("name") or "") for p in ports]
+        active = next((str(p.get("description") or p.get("name") or "") for p in ports if p.get("name") == s.get("active_port")), "")
+        props = s.get("properties") if isinstance(s.get("properties"), dict) else {}
+        found[name] = {"routes": [r for r in routes if r] or [""], "route": active or (routes[0] if routes else ""),
+                       "description": str(props.get("node.nick") or s.get("description") or name)}
+    return found
+
+
+def presets():
+    try:
+        names = sorted(f[:-5] for f in os.listdir(presets_dir()) if f.endswith(".json") and not f.startswith("."))
+    except OSError:
+        return []
+    return [n for n in names if valid_preset(n)]
+
+
+def read_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+def write_json(path, doc):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".kuwai-tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(doc, f, indent=4)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def autoload_path(node, route):
+    return os.path.join(autoload_dir(), safe(node) + ":" + safe(route) + ".json")
+
+
+def legacy_path(node):
+    return os.path.join(autoload_dir(), safe(node) + ".json")
+
+
+def autoload_files():
+    """[(file name, document)] for every autoload file EasyEffects keeps for outputs."""
+    try:
+        names = sorted(os.listdir(autoload_dir()))
+    except OSError:
+        return []
+    found = []
+    for n in names:
+        if not n.endswith(".json") or n.startswith("."):
+            continue
+        doc = read_json(os.path.join(autoload_dir(), n))
+        if doc is not None:
+            found.append((n, doc))
+    return found
+
+
+def ensure_flat():
+    path = os.path.join(presets_dir(), FLAT + ".json")
+    if not os.path.exists(path):
+        write_json(path, FLAT_PRESET)
+
+
+def status():
+    here = sinks()
+    files = autoload_files()
+    by_name = {n: d for n, d in files}
+    report = {"presets": presets(), "flat": FLAT, "readable": here is not None, "sinks": {}, "stale": []}
+    for name, s in (here or {}).items():
+        current = by_name.get(safe(name) + ":" + safe(s["route"]) + ".json")
+        legacy = by_name.get(safe(name) + ".json")
+        report["sinks"][name] = {
+            "routes": s["routes"], "route": s["route"], "description": s["description"],
+            "eq": str(current.get("preset-name") or "") if current else None,
+            "legacy": str(legacy.get("preset-name") or "") if legacy else None,
+        }
+    live = {safe(n) + ":" + safe(r) + ".json" for n, s in (here or {}).items() for r in s["routes"]}
+    for n, d in files:
+        device = str(d.get("device") or "")
+        if here is not None and device in here and n not in live:
+            report["stale"].append({"device": device, "file": n, "preset": str(d.get("preset-name") or "")})
+    return report
+
+
+def set_eq(node, preset):
+    if not valid_node(node):
+        return {"ok": False, "reason": "name"}
+    if preset and (not valid_preset(preset) or preset not in presets()):
+        return {"ok": False, "reason": "preset"}
+    here = sinks()
+    if here is None:
+        return {"ok": False, "reason": "unreadable"}
+    if node not in here:
+        return {"ok": False, "reason": "absent"}
+    name = preset or FLAT
+    if not preset:
+        ensure_flat()
+    s = here[node]
+    written = 0
+    for route in s["routes"]:
+        path = autoload_path(node, route)
+        doc = {"device": node, "device-description": s["description"], "device-profile": route, "preset-name": name}
+        if read_json(path) != doc:
+            write_json(path, doc)
+            written += 1
+    legacy = legacy_path(node)
+    if os.path.exists(legacy):
+        os.remove(legacy)
+    for n, d in autoload_files():
+        if d.get("device") == node and n not in {os.path.basename(autoload_path(node, r)) for r in s["routes"]} \
+                and str(d.get("device-profile") or "") not in s["routes"]:
+            os.remove(os.path.join(autoload_dir(), n))
+    return {"ok": True, "written": written, "preset": name}
+
+
+def migrate():
+    here = sinks()
+    if here is None:
+        return {"ok": False, "reason": "unreadable", "moved": []}
+    moved = []
+    for n, d in autoload_files():
+        device = str(d.get("device") or "")
+        if device not in here:
+            continue
+        legacy = n == safe(device) + ".json"
+        wrong_route = str(d.get("device-profile") or "") not in here[device]["routes"]
+        if not (legacy or wrong_route):
+            continue
+        preset = str(d.get("preset-name") or "")
+        if preset and preset != FLAT and preset not in presets():
+            continue
+        res = set_eq(device, "" if preset == FLAT else preset)
+        if res.get("ok"):
+            path = os.path.join(autoload_dir(), n)
+            if os.path.exists(path) and n not in {os.path.basename(autoload_path(device, r)) for r in here[device]["routes"]}:
+                os.remove(path)
+            moved.append({"device": device, "preset": preset})
+    return {"ok": True, "moved": moved}
+
+
+def main(argv):
+    if len(argv) == 2 and argv[1] == "status":
+        print(json.dumps(status()))
+        return 0
+    if len(argv) == 4 and argv[1] == "eq":
+        res = set_eq(argv[2], argv[3])
+        print(json.dumps(res))
+        return 0 if res["ok"] else 1
+    if len(argv) == 2 and argv[1] == "migrate":
+        res = migrate()
+        print(json.dumps(res))
+        return 0 if res["ok"] else 1
+    sys.stderr.write("usage: kuwai-sound status | eq NODE PRESET | migrate\n")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

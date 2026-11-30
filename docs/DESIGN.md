@@ -207,6 +207,15 @@ The text rises 4 px in order, the answers last. Reduced motion: none of it
 moves. A device connecting never pushes one aside. Locked, the lock island
 has the same answers.
 
+Sound outputs ask the same way (`modules/island/OutputCard.qml`, decided by
+`services/Outputs.qml` with its logic in `services/outputs.mjs`): an output
+connecting asks "Play through Sony WF-C510?" with Not now · Play under the
+words, the device's photo or kind on the left with its link badge, and nothing
+switches until Play. The output in use going says "Playing on JA11" once, in
+green, with what went under it; a tap opens the other outputs that are here
+as buttons. Either takes the place of the plain Connected / Disconnected card
+for that moment, never adds a second one.
+
 ![Alarm, reminder and timer cards](media/island-alarm-cards.gif)
 
 ## Dictation (the pill owns every take)

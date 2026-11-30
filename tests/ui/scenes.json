@@ -15964,7 +15964,7 @@
    "name": "settings",
    "panel": "SettingsPanel",
    "props": {
-    "current": 13,
+    "current": 14,
     "searchText": "sunrise"
    },
    "set": [
@@ -15985,7 +15985,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 13
+    "current": 14
    }
   },
   {
@@ -15994,7 +15994,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 13
+    "current": 14
    },
    "set": [
     [
@@ -16023,7 +16023,7 @@
    "panel": "SettingsPanel",
    "kind": "worst",
    "props": {
-    "current": 13
+    "current": 14
    },
    "set": [
     [
@@ -31489,6 +31489,1219 @@
      "Calendar",
      "events",
      []
+    ]
+   ]
+  },
+  {
+   "id": "settings/sound",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "current": 11
+   },
+   "set": [
+    [
+     "Outputs",
+     "pinned",
+     true
+    ],
+    [
+     "Outputs",
+     "present",
+     [
+      {
+       "name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
+       "kind": "usb",
+       "title": "FiiO JA11",
+       "detail": "Kiwi Ears Cadenza",
+       "codec": "",
+       "glyph": "󱡏",
+       "image": "",
+       "volume": 0.36,
+       "muted": false,
+       "battery": -1
+      },
+      {
+       "name": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+       "kind": "usb",
+       "title": "Audiocular D07",
+       "detail": "Kiwi Ears Cadenza",
+       "codec": "",
+       "glyph": "󱡏",
+       "image": "",
+       "volume": 0.35,
+       "muted": false,
+       "battery": -1
+      },
+      {
+       "name": "alsa_output.pci-0000_00_1f.3.analog-stereo",
+       "kind": "builtin",
+       "title": "Built-in Speakers",
+       "detail": "",
+       "codec": "",
+       "glyph": "󰌢",
+       "image": "",
+       "volume": 0.4,
+       "muted": false,
+       "battery": -1
+      },
+      {
+       "name": "alsa_output.pci-0000_01_00.1.hdmi-stereo",
+       "kind": "hdmi",
+       "title": "XV272U X1",
+       "detail": "",
+       "codec": "",
+       "glyph": "󰍹",
+       "image": "",
+       "volume": 0.55,
+       "muted": false,
+       "battery": -1
+      }
+     ]
+    ],
+    [
+     "Outputs",
+     "store",
+     {
+      "version": 1,
+      "order": [
+       "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
+       "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+       "bluez_output.41_42_FC_8B_C5_71.1",
+       "alsa_output.pci-0000_00_1f.3.analog-stereo",
+       "alsa_output.pci-0000_01_00.1.hdmi-stereo"
+      ],
+      "devices": {
+       "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo": {
+        "title": "FiiO JA11",
+        "kind": "usb",
+        "onConnect": "ask",
+        "eq": "cadenza",
+        "limit": 0,
+        "volume": 0.36,
+        "seen": "@now-600000ms",
+        "detail": "Kiwi Ears Cadenza"
+       },
+       "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo": {
+        "title": "Audiocular D07",
+        "kind": "usb",
+        "onConnect": "ask",
+        "eq": "cadenza",
+        "limit": 0,
+        "volume": 0.35,
+        "seen": "@now-600000ms",
+        "detail": "Kiwi Ears Cadenza"
+       },
+       "bluez_output.41_42_FC_8B_C5_71.1": {
+        "title": "Sony WF-C510",
+        "kind": "bluetooth",
+        "onConnect": "ask",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.3,
+        "seen": "@now-259200000ms",
+        "started": 0.3
+       },
+       "alsa_output.pci-0000_00_1f.3.analog-stereo": {
+        "title": "Built-in Speakers",
+        "kind": "builtin",
+        "onConnect": "ask",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.4,
+        "seen": "@now-600000ms"
+       },
+       "alsa_output.pci-0000_01_00.1.hdmi-stereo": {
+        "title": "XV272U X1",
+        "kind": "hdmi",
+        "onConnect": "never",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.55,
+        "seen": "@now-600000ms"
+       }
+      }
+     }
+    ],
+    [
+     "Outputs",
+     "report",
+     {
+      "presets": [
+       "cadenza"
+      ],
+      "flat": "No effects",
+      "sinks": {},
+      "readable": true
+     }
+    ],
+    [
+     "Outputs",
+     "playing",
+     "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo"
+    ],
+    [
+     "Outputs",
+     "stagedRoute",
+     {
+      "title": "FiiO JA11",
+      "eq": "Cadenza",
+      "eqOn": true,
+      "codec": "",
+      "line": "Cadenza EQ"
+     }
+    ],
+    [
+     "Outputs",
+     "openRow",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/sound-device",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "current": 11
+   },
+   "set": [
+    [
+     "Outputs",
+     "pinned",
+     true
+    ],
+    [
+     "Outputs",
+     "present",
+     [
+      {
+       "name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
+       "kind": "usb",
+       "title": "FiiO JA11",
+       "detail": "Kiwi Ears Cadenza",
+       "codec": "",
+       "glyph": "󱡏",
+       "image": "",
+       "volume": 0.36,
+       "muted": false,
+       "battery": -1
+      },
+      {
+       "name": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+       "kind": "usb",
+       "title": "Audiocular D07",
+       "detail": "Kiwi Ears Cadenza",
+       "codec": "",
+       "glyph": "󱡏",
+       "image": "",
+       "volume": 0.35,
+       "muted": false,
+       "battery": -1
+      },
+      {
+       "name": "alsa_output.pci-0000_00_1f.3.analog-stereo",
+       "kind": "builtin",
+       "title": "Built-in Speakers",
+       "detail": "",
+       "codec": "",
+       "glyph": "󰌢",
+       "image": "",
+       "volume": 0.4,
+       "muted": false,
+       "battery": -1
+      },
+      {
+       "name": "alsa_output.pci-0000_01_00.1.hdmi-stereo",
+       "kind": "hdmi",
+       "title": "XV272U X1",
+       "detail": "",
+       "codec": "",
+       "glyph": "󰍹",
+       "image": "",
+       "volume": 0.55,
+       "muted": false,
+       "battery": -1
+      }
+     ]
+    ],
+    [
+     "Outputs",
+     "store",
+     {
+      "version": 1,
+      "order": [
+       "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
+       "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+       "bluez_output.41_42_FC_8B_C5_71.1",
+       "alsa_output.pci-0000_00_1f.3.analog-stereo",
+       "alsa_output.pci-0000_01_00.1.hdmi-stereo"
+      ],
+      "devices": {
+       "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo": {
+        "title": "FiiO JA11",
+        "kind": "usb",
+        "onConnect": "ask",
+        "eq": "cadenza",
+        "limit": 0,
+        "volume": 0.36,
+        "seen": "@now-600000ms",
+        "detail": "Kiwi Ears Cadenza"
+       },
+       "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo": {
+        "title": "Audiocular D07",
+        "kind": "usb",
+        "onConnect": "ask",
+        "eq": "cadenza",
+        "limit": 0,
+        "volume": 0.35,
+        "seen": "@now-600000ms",
+        "detail": "Kiwi Ears Cadenza"
+       },
+       "bluez_output.41_42_FC_8B_C5_71.1": {
+        "title": "Sony WF-C510",
+        "kind": "bluetooth",
+        "onConnect": "ask",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.3,
+        "seen": "@now-259200000ms",
+        "started": 0.3
+       },
+       "alsa_output.pci-0000_00_1f.3.analog-stereo": {
+        "title": "Built-in Speakers",
+        "kind": "builtin",
+        "onConnect": "ask",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.4,
+        "seen": "@now-600000ms"
+       },
+       "alsa_output.pci-0000_01_00.1.hdmi-stereo": {
+        "title": "XV272U X1",
+        "kind": "hdmi",
+        "onConnect": "never",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.55,
+        "seen": "@now-600000ms"
+       }
+      }
+     }
+    ],
+    [
+     "Outputs",
+     "report",
+     {
+      "presets": [
+       "cadenza"
+      ],
+      "flat": "No effects",
+      "sinks": {},
+      "readable": true
+     }
+    ],
+    [
+     "Outputs",
+     "playing",
+     "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo"
+    ],
+    [
+     "Outputs",
+     "stagedRoute",
+     {
+      "title": "FiiO JA11",
+      "eq": "Cadenza",
+      "eqOn": true,
+      "codec": "",
+      "line": "Cadenza EQ"
+     }
+    ],
+    [
+     "Outputs",
+     "openRow",
+     "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo"
+    ]
+   ]
+  },
+  {
+   "id": "settings/sound-cap",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "current": 11,
+    "searchText": "volume limit"
+   },
+   "set": [
+    [
+     "Outputs",
+     "pinned",
+     true
+    ],
+    [
+     "Outputs",
+     "present",
+     [
+      {
+       "name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
+       "kind": "usb",
+       "title": "FiiO JA11",
+       "detail": "Kiwi Ears Cadenza",
+       "codec": "",
+       "glyph": "󱡏",
+       "image": "",
+       "volume": 0.36,
+       "muted": false,
+       "battery": -1
+      },
+      {
+       "name": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+       "kind": "usb",
+       "title": "Audiocular D07",
+       "detail": "Kiwi Ears Cadenza",
+       "codec": "",
+       "glyph": "󱡏",
+       "image": "",
+       "volume": 0.35,
+       "muted": false,
+       "battery": -1
+      },
+      {
+       "name": "alsa_output.pci-0000_00_1f.3.analog-stereo",
+       "kind": "builtin",
+       "title": "Built-in Speakers",
+       "detail": "",
+       "codec": "",
+       "glyph": "󰌢",
+       "image": "",
+       "volume": 0.4,
+       "muted": false,
+       "battery": -1
+      },
+      {
+       "name": "alsa_output.pci-0000_01_00.1.hdmi-stereo",
+       "kind": "hdmi",
+       "title": "XV272U X1",
+       "detail": "",
+       "codec": "",
+       "glyph": "󰍹",
+       "image": "",
+       "volume": 0.55,
+       "muted": false,
+       "battery": -1
+      }
+     ]
+    ],
+    [
+     "Outputs",
+     "store",
+     {
+      "version": 1,
+      "order": [
+       "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
+       "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+       "bluez_output.41_42_FC_8B_C5_71.1",
+       "alsa_output.pci-0000_00_1f.3.analog-stereo",
+       "alsa_output.pci-0000_01_00.1.hdmi-stereo"
+      ],
+      "devices": {
+       "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo": {
+        "title": "FiiO JA11",
+        "kind": "usb",
+        "onConnect": "ask",
+        "eq": "cadenza",
+        "limit": 0,
+        "volume": 0.36,
+        "seen": "@now-600000ms",
+        "detail": "Kiwi Ears Cadenza"
+       },
+       "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo": {
+        "title": "Audiocular D07",
+        "kind": "usb",
+        "onConnect": "ask",
+        "eq": "cadenza",
+        "limit": 0,
+        "volume": 0.35,
+        "seen": "@now-600000ms",
+        "detail": "Kiwi Ears Cadenza"
+       },
+       "bluez_output.41_42_FC_8B_C5_71.1": {
+        "title": "Sony WF-C510",
+        "kind": "bluetooth",
+        "onConnect": "ask",
+        "eq": "",
+        "limit": 0.5,
+        "volume": 0.3,
+        "seen": "@now-259200000ms",
+        "started": 0.3
+       },
+       "alsa_output.pci-0000_00_1f.3.analog-stereo": {
+        "title": "Built-in Speakers",
+        "kind": "builtin",
+        "onConnect": "ask",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.4,
+        "seen": "@now-600000ms"
+       },
+       "alsa_output.pci-0000_01_00.1.hdmi-stereo": {
+        "title": "XV272U X1",
+        "kind": "hdmi",
+        "onConnect": "never",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.55,
+        "seen": "@now-600000ms"
+       }
+      }
+     }
+    ],
+    [
+     "Outputs",
+     "report",
+     {
+      "presets": [
+       "cadenza"
+      ],
+      "flat": "No effects",
+      "sinks": {},
+      "readable": true
+     }
+    ],
+    [
+     "Outputs",
+     "playing",
+     "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo"
+    ],
+    [
+     "Outputs",
+     "stagedRoute",
+     {
+      "title": "FiiO JA11",
+      "eq": "Cadenza",
+      "eqOn": true,
+      "codec": "",
+      "line": "Cadenza EQ"
+     }
+    ],
+    [
+     "Outputs",
+     "openRow",
+     "bluez_output.41_42_FC_8B_C5_71.1"
+    ]
+   ]
+  },
+  {
+   "id": "settings/sound-bluetooth",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "current": 11
+   },
+   "set": [
+    [
+     "Outputs",
+     "pinned",
+     true
+    ],
+    [
+     "Outputs",
+     "present",
+     [
+      {
+       "name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
+       "kind": "usb",
+       "title": "FiiO JA11",
+       "detail": "Kiwi Ears Cadenza",
+       "codec": "",
+       "glyph": "󱡏",
+       "image": "",
+       "volume": 0.36,
+       "muted": false,
+       "battery": -1
+      },
+      {
+       "name": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+       "kind": "usb",
+       "title": "Audiocular D07",
+       "detail": "Kiwi Ears Cadenza",
+       "codec": "",
+       "glyph": "󱡏",
+       "image": "",
+       "volume": 0.35,
+       "muted": false,
+       "battery": -1
+      },
+      {
+       "name": "alsa_output.pci-0000_00_1f.3.analog-stereo",
+       "kind": "builtin",
+       "title": "Built-in Speakers",
+       "detail": "",
+       "codec": "",
+       "glyph": "󰌢",
+       "image": "",
+       "volume": 0.4,
+       "muted": false,
+       "battery": -1
+      },
+      {
+       "name": "alsa_output.pci-0000_01_00.1.hdmi-stereo",
+       "kind": "hdmi",
+       "title": "XV272U X1",
+       "detail": "",
+       "codec": "",
+       "glyph": "󰍹",
+       "image": "",
+       "volume": 0.55,
+       "muted": false,
+       "battery": -1
+      },
+      {
+       "name": "bluez_output.41_42_FC_8B_C5_71.1",
+       "kind": "bluetooth",
+       "title": "Sony WF-C510",
+       "detail": "",
+       "codec": "aac",
+       "glyph": "󱡏",
+       "image": "",
+       "volume": 0.3,
+       "muted": false,
+       "battery": -1
+      }
+     ]
+    ],
+    [
+     "Outputs",
+     "store",
+     {
+      "version": 1,
+      "order": [
+       "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
+       "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+       "bluez_output.41_42_FC_8B_C5_71.1",
+       "alsa_output.pci-0000_00_1f.3.analog-stereo",
+       "alsa_output.pci-0000_01_00.1.hdmi-stereo"
+      ],
+      "devices": {
+       "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo": {
+        "title": "FiiO JA11",
+        "kind": "usb",
+        "onConnect": "ask",
+        "eq": "cadenza",
+        "limit": 0,
+        "volume": 0.36,
+        "seen": "@now-600000ms",
+        "detail": "Kiwi Ears Cadenza"
+       },
+       "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo": {
+        "title": "Audiocular D07",
+        "kind": "usb",
+        "onConnect": "ask",
+        "eq": "cadenza",
+        "limit": 0,
+        "volume": 0.35,
+        "seen": "@now-600000ms",
+        "detail": "Kiwi Ears Cadenza"
+       },
+       "bluez_output.41_42_FC_8B_C5_71.1": {
+        "title": "Sony WF-C510",
+        "kind": "bluetooth",
+        "onConnect": "ask",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.3,
+        "seen": "@now-259200000ms",
+        "started": 0.3
+       },
+       "alsa_output.pci-0000_00_1f.3.analog-stereo": {
+        "title": "Built-in Speakers",
+        "kind": "builtin",
+        "onConnect": "ask",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.4,
+        "seen": "@now-600000ms"
+       },
+       "alsa_output.pci-0000_01_00.1.hdmi-stereo": {
+        "title": "XV272U X1",
+        "kind": "hdmi",
+        "onConnect": "never",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.55,
+        "seen": "@now-600000ms"
+       }
+      }
+     }
+    ],
+    [
+     "Outputs",
+     "report",
+     {
+      "presets": [
+       "cadenza"
+      ],
+      "flat": "No effects",
+      "sinks": {},
+      "readable": true
+     }
+    ],
+    [
+     "Outputs",
+     "playing",
+     "bluez_output.41_42_FC_8B_C5_71.1"
+    ],
+    [
+     "Outputs",
+     "stagedRoute",
+     {
+      "title": "Sony WF-C510",
+      "eq": "",
+      "eqOn": false,
+      "codec": "AAC",
+      "line": "EQ off · AAC"
+     }
+    ],
+    [
+     "Outputs",
+     "openRow",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/sound-nothing",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "current": 11
+   },
+   "set": [
+    [
+     "Outputs",
+     "pinned",
+     true
+    ],
+    [
+     "Outputs",
+     "present",
+     []
+    ],
+    [
+     "Outputs",
+     "store",
+     {
+      "version": 1,
+      "order": [],
+      "devices": {}
+     }
+    ],
+    [
+     "Outputs",
+     "report",
+     {
+      "presets": [
+       "cadenza"
+      ],
+      "flat": "No effects",
+      "sinks": {},
+      "readable": true
+     }
+    ],
+    [
+     "Outputs",
+     "playing",
+     ""
+    ],
+    [
+     "Outputs",
+     "stagedRoute",
+     {
+      "title": "",
+      "eq": "",
+      "eqOn": false,
+      "codec": "",
+      "line": "EQ off"
+     }
+    ],
+    [
+     "Outputs",
+     "openRow",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/sound-worst",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "worst",
+   "props": {
+    "current": 11
+   },
+   "set": [
+    [
+     "Outputs",
+     "pinned",
+     true
+    ],
+    [
+     "Outputs",
+     "present",
+     [
+      {
+       "name": "alsa_output.usb-worst-2.analog-stereo",
+       "kind": "usb",
+       "title": "Universal Audio Volt 476P USB Audio Interface",
+       "detail": "Kiwi Ears Cadenza with the long cable and the spare tips",
+       "codec": "",
+       "glyph": "󱡏",
+       "image": "",
+       "volume": 0.3,
+       "muted": false,
+       "battery": -1
+      },
+      {
+       "name": "alsa_output.usb-worst-5.analog-stereo",
+       "kind": "builtin",
+       "title": "Built-in Speakers",
+       "detail": "",
+       "codec": "",
+       "glyph": "󰌢",
+       "image": "",
+       "volume": 0.4,
+       "muted": false,
+       "battery": -1
+      }
+     ]
+    ],
+    [
+     "Outputs",
+     "store",
+     {
+      "version": 1,
+      "order": [
+       "bluez_output.00_11_22_33_44_00.1",
+       "bluez_output.00_11_22_33_44_01.1",
+       "alsa_output.usb-worst-2.analog-stereo",
+       "alsa_output.usb-worst-3.analog-stereo",
+       "alsa_output.usb-worst-4.analog-stereo",
+       "alsa_output.usb-worst-5.analog-stereo",
+       "alsa_output.usb-worst-6.analog-stereo",
+       "bluez_output.00_11_22_33_44_07.1"
+      ],
+      "devices": {
+       "bluez_output.00_11_22_33_44_00.1": {
+        "title": "Sennheiser Momentum True Wireless 4 Special Edition",
+        "kind": "bluetooth",
+        "onConnect": "ask",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.3,
+        "seen": "@now-86400000ms"
+       },
+       "bluez_output.00_11_22_33_44_01.1": {
+        "title": "Audio-Technica ATH-M50xBT2 Wireless Studio Headphones",
+        "kind": "bluetooth",
+        "onConnect": "ask",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.3,
+        "seen": "@now-172800000ms"
+       },
+       "alsa_output.usb-worst-2.analog-stereo": {
+        "title": "Universal Audio Volt 476P USB Audio Interface",
+        "kind": "usb",
+        "onConnect": "ask",
+        "eq": "cadenza",
+        "limit": 0,
+        "volume": 0.3,
+        "seen": "@now-259200000ms"
+       },
+       "alsa_output.usb-worst-3.analog-stereo": {
+        "title": "FiiO KA17 Desktop Mode",
+        "kind": "usb",
+        "onConnect": "ask",
+        "eq": "cadenza",
+        "limit": 0,
+        "volume": 0.3,
+        "seen": "@now-345600000ms"
+       },
+       "alsa_output.usb-worst-4.analog-stereo": {
+        "title": "Living Room Soundbar (HDMI ARC)",
+        "kind": "hdmi",
+        "onConnect": "never",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.3,
+        "seen": "@now-432000000ms"
+       },
+       "alsa_output.usb-worst-5.analog-stereo": {
+        "title": "Built-in Speakers",
+        "kind": "builtin",
+        "onConnect": "ask",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.3,
+        "seen": "@now-518400000ms"
+       },
+       "alsa_output.usb-worst-6.analog-stereo": {
+        "title": "Moondrop Dawn Pro",
+        "kind": "usb",
+        "onConnect": "ask",
+        "eq": "cadenza",
+        "limit": 0,
+        "volume": 0.3,
+        "seen": "@now-604800000ms"
+       },
+       "bluez_output.00_11_22_33_44_07.1": {
+        "title": "JBL Charge 5 Wi-Fi",
+        "kind": "bluetooth",
+        "onConnect": "ask",
+        "eq": "",
+        "limit": 0,
+        "volume": 0.3,
+        "seen": "@now-691200000ms"
+       }
+      }
+     }
+    ],
+    [
+     "Outputs",
+     "report",
+     {
+      "presets": [
+       "cadenza"
+      ],
+      "flat": "No effects",
+      "sinks": {},
+      "readable": true
+     }
+    ],
+    [
+     "Outputs",
+     "playing",
+     "alsa_output.usb-worst-2.analog-stereo"
+    ],
+    [
+     "Outputs",
+     "stagedRoute",
+     {
+      "title": "Universal Audio Volt 476P USB Audio Interface",
+      "eq": "Cadenza",
+      "eqOn": true,
+      "codec": "",
+      "line": "Cadenza EQ"
+     }
+    ],
+    [
+     "Outputs",
+     "openRow",
+     "bluez_output.00_11_22_33_44_00.1"
+    ],
+    [
+     "Outputs",
+     "report",
+     {
+      "presets": [
+       "cadenza",
+       "Harman 2019 in-ear target with bass shelf",
+       "Podcast voice"
+      ],
+      "flat": "No effects",
+      "sinks": {},
+      "readable": true
+     }
+    ]
+   ]
+  },
+  {
+   "id": "sound/ask",
+   "name": "sound",
+   "panel": "OutputCard",
+   "kind": "typical",
+   "props": {
+    "item": {
+     "key": "output:bluez_output.41_42_FC_8B_C5_71.1",
+     "kind": "output",
+     "id": "bluez_output.41_42_FC_8B_C5_71.1",
+     "name": "bluez_output.41_42_FC_8B_C5_71.1",
+     "title": "Play through Sony WF-C510?",
+     "sub": "Sound stays on JA11",
+     "battery": 0.8,
+     "glyph": "󱡏",
+     "image": "",
+     "link": "bluetooth",
+     "act": {
+      "secondary": [
+       "Not now"
+      ],
+      "primary": [
+       "Play"
+      ]
+     }
+    },
+    "bar": {}
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "sound/ask-worst",
+   "name": "sound",
+   "panel": "OutputCard",
+   "kind": "worst",
+   "props": {
+    "item": {
+     "key": "output:bluez_output.41_42_FC_8B_C5_71.1",
+     "kind": "output",
+     "id": "bluez_output.41_42_FC_8B_C5_71.1",
+     "name": "bluez_output.41_42_FC_8B_C5_71.1",
+     "title": "Play through Sennheiser Momentum True Wireless 4 Special Edition?",
+     "sub": "Sound stays on Universal Audio Volt 476P USB Audio Interface",
+     "battery": -1,
+     "glyph": "󱡏",
+     "image": "",
+     "link": "bluetooth",
+     "act": {
+      "secondary": [
+       "Not now"
+      ],
+      "primary": [
+       "Play"
+      ]
+     }
+    },
+    "bar": {}
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "sound/ask-usb",
+   "name": "sound",
+   "panel": "OutputCard",
+   "kind": "typical",
+   "props": {
+    "item": {
+     "key": "output:alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+     "kind": "output",
+     "id": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+     "name": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+     "title": "Play through Audiocular D07?",
+     "sub": "Sound stays on Built-in Speakers",
+     "battery": -1,
+     "glyph": "󱡏",
+     "image": "",
+     "link": "usb",
+     "act": {
+      "secondary": [
+       "Not now"
+      ],
+      "primary": [
+       "Play"
+      ]
+     }
+    },
+    "bar": {}
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "sound/fallback",
+   "name": "sound",
+   "panel": "OutputCard",
+   "kind": "typical",
+   "props": {
+    "item": {
+     "key": "output-fallback",
+     "kind": "fallback",
+     "id": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo|Sony WF-C510",
+     "name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
+     "title": "Playing on JA11",
+     "sub": "WF-C510 disconnected",
+     "glyph": "󱡏",
+     "image": "",
+     "link": "usb",
+     "choices": [
+      {
+       "name": "alsa_output.pci-0000_00_1f.3.analog-stereo",
+       "title": "Built-in Speakers"
+      },
+      {
+       "name": "alsa_output.pci-0000_01_00.1.hdmi-stereo",
+       "title": "XV272U X1"
+      }
+     ]
+    },
+    "bar": {}
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "sound/fallback-choosing",
+   "name": "sound",
+   "panel": "OutputCard",
+   "kind": "typical",
+   "props": {
+    "item": {
+     "key": "output-fallback",
+     "kind": "fallback",
+     "id": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo|Sony WF-C510",
+     "name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
+     "title": "Playing on JA11",
+     "sub": "WF-C510 disconnected",
+     "glyph": "󱡏",
+     "image": "",
+     "link": "usb",
+     "choices": [
+      {
+       "name": "alsa_output.pci-0000_00_1f.3.analog-stereo",
+       "title": "Built-in Speakers"
+      },
+      {
+       "name": "alsa_output.pci-0000_01_00.1.hdmi-stereo",
+       "title": "XV272U X1"
+      }
+     ]
+    },
+    "bar": {},
+    "choosing": true
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "sound/fallback-alone",
+   "name": "sound",
+   "panel": "OutputCard",
+   "kind": "typical",
+   "props": {
+    "item": {
+     "key": "output-fallback",
+     "kind": "fallback",
+     "id": "alsa_output.pci-0000_00_1f.3.analog-stereo|JA11",
+     "name": "alsa_output.pci-0000_00_1f.3.analog-stereo",
+     "title": "Playing on Built-in Speakers",
+     "sub": "JA11 disconnected",
+     "glyph": "󰌢",
+     "image": "",
+     "link": "",
+     "choices": []
+    },
+    "bar": {}
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "sound/fallback-worst",
+   "name": "sound",
+   "panel": "OutputCard",
+   "kind": "worst",
+   "props": {
+    "item": {
+     "key": "output-fallback",
+     "kind": "fallback",
+     "id": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo|Sony WF-C510",
+     "name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
+     "title": "Playing on Universal Audio Volt 476P USB Audio Interface",
+     "sub": "Sennheiser Momentum True Wireless 4 Special Edition disconnected",
+     "glyph": "󱡏",
+     "image": "",
+     "link": "usb",
+     "choices": [
+      {
+       "name": "a",
+       "title": "Built-in Speakers"
+      },
+      {
+       "name": "b",
+       "title": "Living Room Soundbar (HDMI ARC)"
+      },
+      {
+       "name": "c",
+       "title": "Moondrop Dawn Pro"
+      }
+     ]
+    },
+    "bar": {},
+    "choosing": true
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "sound/island-ask",
+   "name": "sound",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "card",
+     {
+      "key": "output:bluez_output.41_42_FC_8B_C5_71.1",
+      "kind": "output",
+      "id": "bluez_output.41_42_FC_8B_C5_71.1",
+      "name": "bluez_output.41_42_FC_8B_C5_71.1",
+      "title": "Play through Sony WF-C510?",
+      "sub": "Sound stays on JA11",
+      "battery": 0.8,
+      "glyph": "󱡏",
+      "image": "",
+      "link": "bluetooth",
+      "act": ""
+     }
     ]
    ]
   }

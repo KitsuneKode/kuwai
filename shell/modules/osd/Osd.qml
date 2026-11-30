@@ -194,6 +194,7 @@ Scope {
         onTriggered: {
             if (root.sink && root.sink.ready && root.sink.audio && root.outNode && root.outNode.ready) {
                 stop();
+                if (Outputs.quiet()) { root.leftOut = null; root.remember(); return; }
                 const now = Date.now();
                 root.sinkSwitchedAt = now;
                 const o = root.outInfo(root.outNode);
@@ -439,7 +440,7 @@ Scope {
         interval: 1500
         onTriggered: {
             const c = pending; pending = null;
-            if (!c || !root.outNode || root.outNode.name === c.name || (root.lastOut && root.lastOut.name === c.name)) return;
+            if (!c || !root.outNode || root.outNode.name === c.name || (root.lastOut && root.lastOut.name === c.name) || Outputs.speaking()) return;
             const on = root.lastOut ? Moments.short(root.lastOut.title) : "";
             Moments.inputCard({ key: c.key, glyph: c.glyph, image: c.image, title: c.title, link: "usb", gone: c.gone,
                                 detail: on ? (c.gone ? "Sound on " : "Sound stays on ") + on : "" });
@@ -530,7 +531,7 @@ Scope {
             if (boot && !live) return;
             Moments.outputSwitched({
                 key: rawLabel.toLowerCase(), glyph: typeGlyph[shownType], image: art ? art.image : "",
-                title: art ? art.label : sinkLabel(type, props, dev), via: art ? art.via : "",
+                title: art ? art.label : sinkLabel(type, props, dev), via: art ? art.via : "", note: Outputs.routeNote(out.name),
                 battery: dev && dev.batteryAvailable ? dev.battery : -1, live: live, boot: !!boot,
                 link: bt ? "bluetooth" : wired ? "usb" : "", fresh: !!boot || fresh(out.name),
                 level: live ? Math.min(1, v / 100) : -1, muted: sink.audio.muted
