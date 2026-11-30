@@ -20911,6 +20911,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Meeting",
      "staged",
      true
@@ -22689,6 +22694,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -22779,6 +22789,11 @@
    "kind": "worst",
    "settle": 1600,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -22871,6 +22886,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -22961,6 +22981,11 @@
    "kind": "typical",
    "settle": 1600,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -23063,6 +23088,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -23158,6 +23188,11 @@
    "kind": "typical",
    "settle": 1600,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -23255,6 +23290,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -23345,6 +23385,11 @@
    "kind": "typical",
    "settle": 1600,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -23456,6 +23501,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -23546,6 +23596,11 @@
    "kind": "typical",
    "settle": 1600,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -23638,6 +23693,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -23708,6 +23768,11 @@
    "kind": "typical",
    "settle": 1600,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -23780,6 +23845,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -23850,6 +23920,11 @@
    "kind": "typical",
    "settle": 1600,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -23922,6 +23997,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -23992,6 +24072,11 @@
    "kind": "typical",
    "settle": 1600,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -24064,6 +24149,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -24134,6 +24224,11 @@
    "kind": "typical",
    "settle": 1600,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -24206,6 +24301,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -24276,6 +24376,11 @@
    "kind": "typical",
    "settle": 1600,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -24349,6 +24454,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -24420,6 +24530,11 @@
    "kind": "typical",
    "settle": 1600,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -24493,6 +24608,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -24562,6 +24682,11 @@
    "panel": "IslandBar",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -24648,6 +24773,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -24732,6 +24862,11 @@
    "panel": "IslandBar",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -24819,6 +24954,11 @@
    "kind": "worst",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -24905,6 +25045,11 @@
    "kind": "worst",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -24989,6 +25134,11 @@
    "panel": "IslandBar",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -25080,6 +25230,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -25165,6 +25320,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -25248,6 +25408,11 @@
    "panel": "IslandBar",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -25333,6 +25498,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -25416,6 +25586,11 @@
    "panel": "IslandBar",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -25501,6 +25676,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -25584,6 +25764,11 @@
    "panel": "IslandBar",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -25670,6 +25855,11 @@
    "panel": "IslandBar",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -25763,6 +25953,11 @@
    "panel": "IslandBar",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -25858,6 +26053,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -25942,6 +26142,11 @@
    "kind": "worst",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -26025,6 +26230,11 @@
    "panel": "IslandBar",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -26119,6 +26329,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -26212,6 +26427,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -26299,6 +26519,11 @@
    "panel": "IslandBar",
    "kind": "worst",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -26390,6 +26615,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -26473,6 +26703,11 @@
    "panel": "IslandBar",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -26558,6 +26793,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -26641,6 +26881,11 @@
    "panel": "IslandBar",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -26726,6 +26971,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -26810,6 +27060,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -26892,6 +27147,11 @@
    "panel": "DictationPanel",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -26977,6 +27237,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -27058,6 +27323,11 @@
    "panel": "DictationPanel",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -27142,6 +27412,11 @@
    "panel": "DictationPanel",
    "kind": "worst",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -27238,6 +27513,11 @@
    "kind": "worst",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -27330,6 +27610,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -27411,6 +27696,11 @@
    "panel": "DictationPanel",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -27507,6 +27797,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -27592,6 +27887,11 @@
    "panel": "DictationPanel",
    "kind": "worst",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -27683,6 +27983,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -27754,6 +28059,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -27778,6 +28088,11 @@
    "kind": "typical",
    "settle": 1600,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Media",
      "active",
@@ -27911,6 +28226,11 @@
    "kind": "typical",
    "settle": 1600,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Meeting",
      "staged",
@@ -28062,6 +28382,11 @@
    "settle": 1600,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -28185,6 +28510,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -28273,6 +28603,11 @@
    "panel": "DictationPanel",
    "kind": "worst",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -28363,6 +28698,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -28452,6 +28792,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -28540,6 +28885,11 @@
    "panel": "DictationPanel",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -28639,6 +28989,11 @@
    "panel": "DictationPanel",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -28748,6 +29103,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -28817,6 +29177,11 @@
    "kind": "typical",
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -28885,6 +29250,11 @@
    "panel": "DictationPanel",
    "kind": "typical",
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -28956,6 +29326,11 @@
    "kind": "typical",
    "settle": 1800,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -29058,6 +29433,11 @@
    "settle": 1800,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -29158,6 +29538,11 @@
    "kind": "typical",
    "settle": 1800,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -29260,6 +29645,11 @@
    "settle": 1800,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -29340,6 +29730,11 @@
    "kind": "typical",
    "settle": 1800,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -29461,6 +29856,11 @@
    "settle": 1800,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -29556,6 +29956,11 @@
    "settle": 1800,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -29649,6 +30054,11 @@
    "kind": "typical",
    "settle": 1800,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -29751,6 +30161,11 @@
    "settle": 1800,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      false
@@ -29851,6 +30266,11 @@
    "kind": "typical",
    "settle": 1800,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "@setting",
      "islandStyle",
@@ -29957,6 +30377,11 @@
    "kind": "typical",
    "settle": 1800,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "peek",
@@ -30089,6 +30514,11 @@
    "settle": 1800,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -30214,6 +30644,11 @@
    "settle": 1800,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -30317,6 +30752,11 @@
    "settle": 1800,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -30419,6 +30859,11 @@
    "kind": "typical",
    "settle": 1800,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Moments",
      "now",
@@ -30529,6 +30974,11 @@
    "kind": "typical",
    "settle": 1800,
    "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
     [
      "Notifs",
      "shareKnown",
@@ -30641,6 +31091,11 @@
    "settle": 1800,
    "set": [
     [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
      "Notifs",
      "shareKnown",
      true
@@ -30700,6 +31155,340 @@
      "DictationLive",
      "wordsOpen",
      false
+    ]
+   ]
+  },
+  {
+   "id": "dictation/pill-listening",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the idea is that we cache the tokens once, and every later take reads them from the cache instead of asking again"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     true
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "dictation/pill-card",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Zen"
+    ],
+    [
+     "DictationLive",
+     "doing",
+     null
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "do-ask",
+      "at": "@now-300ms",
+      "take": "",
+      "cls": "",
+      "chars": 0,
+      "limit": false,
+      "verb": "close",
+      "say": "Close Zen?",
+      "heard": "close window",
+      "near": "",
+      "hint": [],
+      "options": [],
+      "hold": 6000
+     }
+    ]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/budget",
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "a",
+       "status": "running",
+       "title": "Refactor the notch"
+      },
+      {
+       "thread": "b",
+       "status": "running",
+       "title": "Pill states"
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "temp",
+       "level": "warn",
+       "glyph": "󰔏",
+       "title": "CPU at 96°",
+       "detail": "cooling"
+      }
+     ]
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+1200000ms",
+       "end": "@now+3000000ms",
+       "title": "Standup",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/budget-two",
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "a",
+       "status": "running",
+       "title": "Refactor the notch"
+      },
+      {
+       "thread": "b",
+       "status": "running",
+       "title": "Pill states"
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
     ]
    ]
   }

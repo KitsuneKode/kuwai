@@ -56,13 +56,10 @@ ShellRoot {
         });
     }
     function hidden() {
-        if (Settings.dictationPill !== "island") return fail("the island isn't the default");
-        if (!shown().osdSuppressed) return fail("the pill shows although the island hosts dictation");
-        Settings.set("dictationPill", "ticker");
-        wait("the pill to come back for the ticker", () => !shown().osdSuppressed, () => {
-            Settings.set("dictationPill", "island");
-            wait("the pill to hide again", () => shown().osdSuppressed, midTake);
-        });
+        if (Settings.dictationPill !== "ticker") return fail("the pill isn't the default");
+        if (shown().osdSuppressed) return fail("the pill is hidden although it owns the takes");
+        Settings.set("dictationPill", "island");
+        wait("the pill to hide for the island", () => shown().osdSuppressed, midTake);
     }
     function midTake() {
         customFile.setText(version("two"));

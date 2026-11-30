@@ -184,7 +184,10 @@ Scope {
         if ("outcome" in osd && "outcome" in sh.state) osd.outcome = Qt.binding(() => sh.state.outcome);
         if ("activeOutput" in osd) {
             const name = scr.name;
-            osd.activeOutput = Qt.binding(() => !Screens.focusedName || Screens.focusedName === name);
+            osd.activeOutput = Qt.binding(() => {
+                const take = DictationLive.onStage || Activities.voxActive ? DictationLive.screen : "";
+                return take ? take === name : !Screens.focusedName || Screens.focusedName === name;
+            });
         }
         return osd;
     }
@@ -240,6 +243,20 @@ Scope {
         target: Quickshell
         function onScreensChanged() { if (host.hosting) screensSettle.restart(); }
     }
+    FileView {
+        path: host.runtime + "/kuwai/voxtype-pill-ask"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            let a = {};
+            try { a = JSON.parse(text() || "{}") || {}; } catch (e) { a = {}; }
+            if (a.open !== "sound" || !(Math.abs(Date.now() - Number(a.at)) < 5000) || Number(a.at) <= host.askedAt) return;
+            host.askedAt = Number(a.at);
+            if (!(Notifs.centerOpen && Notifs.centerTab === "sound")) Notifs.toggleCenter("sound", "pointer", DictationLive.screen || Screens.focusedName);
+        }
+    }
+    property real askedAt: Date.now()
     property var meetingView: null
     function syncMeeting() {
         const want = hosting && !Settings.meetingsInIsland;

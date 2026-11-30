@@ -19,6 +19,10 @@
                                          then the ticker's own states and where it
                                          sits in a maximised window
   kuwai-rehearse --pill FILE --ticker    only the ticker's sheets
+  kuwai-rehearse --pill FILE --states    every state of the pill (dictation,
+                                         commands, endings, cards, the mic, the
+                                         key before the daemon), text 1x and 2x,
+                                         one sheet (tests/ui/pillstates.qml)
 
 A whole run also drives the gestures with a real pointer, with motion and
 without (tests/ui/gestures.qml): the row follows the pointer 1:1, a flick or
@@ -274,6 +278,62 @@ def pill_sheets(pill, out):
     return bad, sheets
 
 
+def pill_states(pill, out):
+    """Every state of the pill at text 1x and 2x, one row each, cropped to the pill."""
+    from concurrent.futures import ThreadPoolExecutor
+    from PIL import Image, ImageDraw, ImageFont
+
+    def run(scale):
+        where = out / "states" / f"x{scale}"
+        subprocess.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "pillstates", "--backend", "x11", "--motion", "full",
+                        "--text-scale", f"{scale:g}", "--pill", str(pill), "--output", str(where)], capture_output=True, text=True)
+        log = where / "runtime.log"
+        facts = [json.loads(m[1]) for m in re.finditer(r"PILL_STATE (\{.*\})", log.read_text(errors="replace") if log.is_file() else "")]
+        press = [int(m[1]) for m in re.finditer(r"PRESS_FRAME (\d+)", log.read_text(errors="replace") if log.is_file() else "")]
+        return where, facts, press
+
+    with ThreadPoolExecutor(2) as pool:
+        runs = list(pool.map(run, (1, 2)))
+    order = [f["id"] for f in runs[0][1]]
+    if not order or [f["id"] for f in runs[1][1]] != order:
+        return ["states"], [], []
+    labels = {f["id"]: f["label"] for f in runs[0][1]}
+    pad = 26
+
+    def crop(where, f):
+        x, y, w, h = f["pill"]
+        img = Image.open(where / (f["id"] + ".png")).convert("RGB")
+        return img.crop((max(0, x - pad), max(0, y - pad), min(img.width, x + w + pad), min(img.height, y + h + pad)))
+
+    cells = [[crop(where, f) for f in facts] for where, facts, _ in runs]
+    cw = [max(c.width for c in col) for col in cells]
+    ch = [max(cells[0][i].height, cells[1][i].height) for i in range(len(order))]
+    try:
+        big = ImageFont.truetype(subprocess.run(["fc-match", "-f", "%{file}", "sans-serif:bold"], capture_output=True, text=True).stdout.strip(), 26)
+        font = ImageFont.truetype(subprocess.run(["fc-match", "-f", "%{file}", "sans-serif"], capture_output=True, text=True).stdout.strip(), 17)
+    except OSError:
+        big = font = ImageFont.load_default()
+    side, top, gap = 330, 90, 10
+    page = Image.new("RGB", (side + sum(cw) + gap * 3, top + sum(ch) + gap * (len(order) + 1)), (24, 24, 28))
+    draw = ImageDraw.Draw(page)
+    draw.text((gap, 18), "The pill, every state (text 1x and 2x)", fill=(244, 244, 245), font=big)
+    draw.text((side, top - 30), "text 1x", fill=(212, 212, 216), font=font)
+    draw.text((side + cw[0] + gap, top - 30), "text 2x", fill=(212, 212, 216), font=font)
+    y = top
+    for i, sid in enumerate(order):
+        draw.text((gap, y + ch[i] // 2 - 20), sid, fill=(161, 161, 170), font=font)
+        draw.text((gap, y + ch[i] // 2), labels[sid], fill=(228, 228, 231), font=font)
+        x = side
+        for k in (0, 1):
+            c = cells[k][i]
+            page.paste(c, (x + (cw[k] - c.width) // 2, y + (ch[i] - c.height) // 2))
+            x += cw[k] + gap
+        y += ch[i] + gap
+    path = out / "sheet-pill-states.png"
+    page.save(path)
+    return [], [path], runs[0][2] + runs[1][2]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("only", nargs="*", help="scene id prefixes (default: all)")
@@ -288,10 +348,20 @@ def main():
     ap.add_argument("--accent", default="#0a84ff", help="with --wall: the theme's accent, which tints the clock")
     ap.add_argument("--pill", type=Path, metavar="FILE", help="instead of the scenes: the dictation pill in each style (one sheet per style, one side by side)")
     ap.add_argument("--ticker", action="store_true", help="with --pill: only the ticker's sheets (its states, and where it sits in a maximised window)")
+    ap.add_argument("--states", action="store_true", help="with --pill: every state of the pill, text 1x and 2x, one sheet")
     args = ap.parse_args()
 
     if args.pill:
         out = args.out or Path(tempfile.mkdtemp(prefix="kuwai-pill-"))
+        if args.states:
+            bad, sheets, press = pill_states(args.pill.resolve(), out)
+            if press:
+                print(f"the key to the pill's first frame: {min(press)}-{max(press)} ms (sandbox, Xvfb)")
+            for b in bad:
+                print(f"could not stage the pill's {b} ({out})", file=sys.stderr)
+            for path in sheets:
+                print(path)
+            return 2 if bad else 0
         bad, sheets = ticker_sheets(args.pill.resolve(), out)
         if not args.ticker:
             more_bad, more = pill_sheets(args.pill.resolve(), out)

@@ -2,8 +2,8 @@ const ENGINES = { parakeet: "Parakeet", whisper: "Whisper", moonshine: "Moonshin
 const PROVIDERS = { local: "Ollama on this computer", groq: "Groq", groq2: "Groq (second key)", openrouter: "OpenRouter", opencode: "OpenCode", cerebras: "Cerebras" };
 const SOURCES = [["seed", "built in", "built in"], ["auto", "learned by itself", "learned by itself"], ["user fix", "your fix", "your fixes"], ["accepted hint", "suggestion you accepted", "suggestions you accepted"], ["edit-watch", "from your edits", "from your edits"]];
 const PILLS = [
-    ["island", "Island", "In the island: status at the top, words in your field, or in the island where the field can't show them"],
-    ["ticker", "Ticker", "The field shows the words; a one-line pill on the window's bottom edge shows the newest, or all of them where the field can't"],
+    ["ticker", "Ticker", "The pill shows every take, dictation and commands: a line on the window's bottom edge with the newest words, then how it ended"],
+    ["island", "Island", "In the island instead of the pill: status at the top, words in your field, or in the island where the field can't show them"],
     ["field", "Field", "The field shows the words; the pill at the bottom of the screen shows them only where the field can't"],
     ["words", "Words", "Every word in the pill at the bottom of the screen, the newest sliding in; for when words in the field are off"],
     ["status", "Status", "The field shows the words; the pill shows only the level and the time, and a caption on the window shows them where the field can't"]

@@ -983,12 +983,12 @@
     {
       "key": "dictationPill",
       "type": "string",
-      "default": "island",
+      "default": "ticker",
       "enum": [
+        "ticker",
         "island",
         "field",
         "words",
-        "ticker",
         "status"
       ],
       "maxLength": 512,

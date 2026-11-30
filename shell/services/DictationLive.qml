@@ -57,6 +57,7 @@ Singleton {
     Binding on silent { when: !root.staged; value: root.listening && D.micSilent({ feeding: voice.enabled && !!root.heard, elapsed: root.elapsed, lastSignal: root.lastSignal }) }
     readonly property string phase: D.phase({ state: state, muted: muted, silent: silent, quiet: quiet, ending: ending, command: doing ? doing.state : "" })
     readonly property bool onStage: phase !== ""
+    readonly property bool inIsland: hosts && onStage
     readonly property bool live: D.LIVE.indexOf(phase) >= 0
     readonly property bool writing: phase === "writing"
     readonly property bool commanding: D.COMMAND_LIVE.indexOf(phase) >= 0
@@ -309,9 +310,10 @@ Singleton {
         onTriggered: root.now = Date.now()
     }
 
-    FileView { id: takeFile; path: root.dir + "/take_id"; blockLoading: true; printErrors: false }
+    FileView { id: takeFile; path: root.dir + "/take_id"; blockLoading: true; blockAllReads: true; printErrors: false }
     FileView {
         id: outcomeFile
+        blockAllReads: true
         path: root.dir + "/outcome.json"
         watchChanges: true
         blockLoading: true
@@ -340,6 +342,7 @@ Singleton {
     }
     FileView {
         id: sensitiveFile
+        blockAllReads: true
         property bool here: false
         function present() { reload(); text(); return here; }
         path: root.dir + "/sensitive_field"
@@ -359,6 +362,7 @@ Singleton {
     }
     FileView {
         id: targetFile
+        blockAllReads: true
         path: root.dir + "/target_window"
         blockLoading: true
         printErrors: false

@@ -156,11 +156,13 @@ Item {
     // Reserve one slot for More when there are too many activities. Urgent
     // items take the available direct slots first, then keep their usual sides
     // wherever there is space. Side zero places More below a full-width notch.
-    function arrange(keys, preferred, leftSlots, rightSlots) {
+    readonly property int marks: 2
+    function arrange(keys, preferred, leftSlots, rightSlots, budget) {
         const sides = {}, overflow = [];
         const free = { "-1": leftSlots, "1": rightSlots };
-        const total = leftSlots + rightSlots;
-        const directCount = keys.length > total ? Math.max(0, total - 1) : keys.length;
+        const room = leftSlots + rightSlots;
+        const allowed = budget > 0 ? Math.min(room, budget) : room;
+        const directCount = keys.length > allowed ? Math.max(0, Math.min(allowed, room - 1)) : keys.length;
         for (const [index, key] of keys.entries()) {
             if (index >= directCount) { overflow.push(key); continue; }
             const side = preferred[key] || -1;
@@ -183,7 +185,7 @@ Item {
     readonly property real rightRoom: Math.max(0, width - rightEdge - Theme.s2)
     readonly property int leftSlots: Math.floor(leftRoom / (minimumTarget + gap))
     readonly property int rightSlots: Math.floor(rightRoom / (minimumTarget + gap))
-    readonly property var arrangement: arrange(priorityKeys, sideOf, leftSlots, rightSlots)
+    readonly property var arrangement: arrange(priorityKeys, sideOf, leftSlots, rightSlots, marks)
     readonly property var displayOrder: [...order, "more"]
     function placement(k) {
         const lane = arrangement.sides[k];

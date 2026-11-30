@@ -209,13 +209,62 @@ has the same answers.
 
 ![Alarm, reminder and timer cards](media/island-alarm-cards.gif)
 
-## Dictation (the island hosts it)
+## Dictation (the pill owns every take)
 
-A take lives in the island, like a live activity on a phone, and its words are
-said in one place only. `services/Dictation.qml` reads the take (logic in
+shuush's pill (`osd/kitsune-hud/KitsuneHud.qml`, its words in `pill.mjs`),
+hosted in this shell by `modules/voxtype/VoxtypeHost.qml`, shows every take:
+F9 dictation and F10 commands, their endings and their cards. The notch keeps
+to ambient status (the time, music, agents, notifications, a recording) and
+shows nothing new during a take; afterwards it shows details only when asked:
+the dictation panel and history, and "what can I say" (the commands list).
+Settings → Dictation words: Ticker (the default) and the other pill styles;
+Island moves takes back into the notch (the section below).
+
+- **One pill, more states.** The material never changes (dark tint over blur,
+  the light lip, the dark ring and inner hairline, the shade inside the bottom,
+  the contact shadow), nor the width tiers or the meter. Every ending is the
+  meter gathering into a drawn mark in the ending's colour (check, send,
+  back, lock, question, bang) with one line beside it, or the bars lying flat
+  for one that only reports; one ending following another redraws only the
+  mark. An ending with words or buttons grows one row under the first line,
+  the first line staying where it was.
+- **Commands:** the writing colour from the first frame (bars, voice glow), the
+  words heard as the label, a scan while they are matched, then the result.
+  A tap's "Sent · T3 Code" is an ending with no take behind it.
+- **Cards:** the question in the warn colour, its buttons (Leave it / Yes, None
+  and each numbered option) and how else to answer ("or say yes"). A click
+  sends `shuush do answer ASK OPTION` / `leave ASK` with the card's own ids; the
+  card stays its whole life and comes back after a take that covered it. While
+  buttons show, the surface takes the pointer over them only.
+- **The microphone:** a take hearing nothing asks `shuush mic` once: "Your
+  microphone isn’t reaching dictation" with the reason in plain words and
+  **Open Sound** (the pill writes `kuwai/voxtype-pill-ask`; VoxtypeHost opens
+  the Sound centre).
+- **From this shell:** `voxtype-pill.json` adds `hide` (the screen is shared: no
+  words, names or asks; a numbered card shows its numbers) and `contrast`
+  (solid glass). The pill shows on the take's screen (`DictationLive.screen`),
+  reads `vox-press` for the first frame (18 ms in the sandbox, Xvfb), and says
+  "Stopped · nothing typed" when the daemon goes away mid-take.
+- **Rehearsed:** `bin/kuwai-rehearse --pill FILE --states` pictures every state
+  at text 1x and 2x on one sheet (`tests/ui/pillstates.qml`).
+
+## The notch's budget
+
+At rest the notch holds one main thing (the time, or the live activity) and at
+most two small marks beside it. Privacy dots always show and lead; a mark that
+needs you comes before one that only reports (T3 waiting, a warning, T3 at
+work, a meeting, the next event, something missed, HDR). The rest wait behind
+`+N`, which opens the glance where everything shows (`IslandRest.markBudget`).
+With the split island, at most two capsules sit beside it and the rest go
+behind More (`IslandSplit.marks`; urgent ones first).
+
+## Dictation in the island (opt in)
+
+With Settings → Dictation words → Island, a take lives in the island, like a
+live activity on a phone, and its words are said in one place only. `services/Dictation.qml` reads the take (logic in
 `services/dictation.mjs`), `island/DictationMark` is its two sides,
 `island/DictationWords` the words under them, `island/DictationPanel` the
-expanded view. Settings → Dictation words: `island` (the default) hides
+expanded view. Settings → Dictation words: `island` hides
 shuush's pill at the bottom of the screen (VoxtypeHost suppresses its surface;
 KitsuneHud's own `island` style stays hidden while this shell is alive).
 

@@ -42,6 +42,7 @@ ShellRoot {
             { id: "limits-soon", running: 0, waiting: 0, items: [], pill: "limits", want: "15m", quota: [["antigravity", "Antigravity", ["Antigravity", 15], ["Antigravity-2", 25]]] },
             { id: "limits-later", running: 0, waiting: 0, items: [], pill: "limits", want: "1h", quota: [["claude", "Claude", ["Work", 90]], ["codex", "Codex", ["Personal", 200]]] },
             { id: "limits-swipe", running: 0, waiting: 0, items: [], pill: "limits", want: "1h", swipe: true, quota: [["claude", "Claude", ["Work", 90]], ["codex", "Codex", ["Personal", 200]]] },
+            { id: "budget", running: 1, waiting: 1, items: [{ thread: "a", status: "waiting", ask: "approval", title: "Approve the plan" }, { thread: "b", status: "running", title: "x" }], pill: "more", want: "", held: "limits", alerts: [{ id: "temp", level: "warn", glyph: "\u{f050f}", title: "CPU at 96°", detail: "" }], quota: [["antigravity", "Antigravity", ["Antigravity", 15]]] },
             { id: "working", running: 2, waiting: 0, items: [{ thread: "a", status: "running", title: "w" }, { thread: "b", status: "running", title: "w2" }, { thread: "c", status: "completed", title: "d" }], pill: "agents", want: "" }
         ]
         property int at: 0
@@ -51,6 +52,7 @@ ShellRoot {
             const s = states[at];
             Settings.set("islandSplit", true);
             Settings.set("limitAlerts", true);
+            Alerts.active = s.alerts || [];
             T3Code.alive = true;
             T3Code.running = s.running; T3Code.waiting = s.waiting;
             T3Code.rawItems = s.items; T3Code.rawFinished = s.items.filter(i => i.status === "completed").length;
@@ -67,6 +69,9 @@ ShellRoot {
                 const s = scene.states[scene.at];
                 const pill = split.pills.find(p => p.name === s.pill);
                 if (!pill || !pill.out) { scene.fail(s.id + ": the " + s.pill + " capsule isn't out"); return; }
+                const out = split.pills.filter(p => p.out && p.name !== "more").length;
+                if (out > split.marks) { scene.fail(s.id + ": " + out + " capsules beside the island, the budget is " + split.marks); return; }
+                if (s.held && split.pills.find(p => p.name === s.held).out) { scene.fail(s.id + ": " + s.held + " should wait behind More"); return; }
                 if (s.pill === "limits" && pill.x < split.rightEdge) { scene.fail(s.id + ": limits must sit on the right"); return; }
                 if (s.want) {
                     const said = scene.find(pill, c => c.text !== undefined && String(c.text) === s.want && c.visible);

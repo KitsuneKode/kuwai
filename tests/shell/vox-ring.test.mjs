@@ -124,13 +124,15 @@ describe('one palette for the island, the ring and the pill', () => {
     expect(w.palette).toEqual({ listening: '#ff7a98', writing: '#a9a4ff', done: '#86e0b4', warn: '#f2cc4d', bad: '#f2594d' });
     expect(pillWish('ticker', 1, null, 3, null, { ...tokens, bad: 'red' }).palette).toBeUndefined();
     expect(pillWish('ticker', 1, null, 3).palette).toBeUndefined();
+    expect(pillWish('ticker', 1, null, 3, null, null, { hide: true, contrast: true })).toMatchObject({ hide: true, contrast: true });
+    expect(pillWish('ticker', 1, null, 3, null, null, { hide: false }).hide).toBeUndefined();
   });
   test('the ring and the island draw from it, not from the system red or the accent', () => {
     const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
     const ring = read('modules/voxtype/VoxTarget.qml');
     expect(ring).toContain('property color listenColor: Theme.dictation.listening');
     expect(ring).toContain('property color writeColor: Theme.dictation.writing');
-    expect(ring).toContain('Theme.dictation)');
+    expect(ring).toContain('Theme.dictation, { hide: Notifs.sharing');
     const mark = read('modules/island/DictationMark.qml');
     expect(mark).not.toMatch(/Theme\.(red|orange|green|accent)\b/);
     expect(read('services/DictationLive.qml')).not.toMatch(/Theme\.(red|orange|green|accent)\b/);

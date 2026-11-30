@@ -221,6 +221,23 @@ fullscreen window (the centre of the bottom edge, the bottom-left or the
 bottom-right corner) over T3 and a maximised terminal. A cell whose pill lies
 over the composer or the terminal's prompt says so.
 
+`--states` pictures every state of the pill instead, at text 1x and 2x on one
+sheet (`sheet-pill-states.png`; `tests/ui/pillstates.qml`, `bin/kuwai-ui-test
+--case pillstates`): listening, the key before the daemon, private, too quiet,
+the microphone not reaching dictation (live and as the ending), writing,
+queued (+1), every dictation ending, a daemon gone, a command listening, heard,
+over an agent asking, matched and done, a tap's Sent, Didn’t catch that, Did
+you mean …?, Can’t read it all, what can I say, the yes/no, numbered and "Do it
+in …?" cards, a card while the screen is shared, high contrast and reduced
+motion. It stages the daemon's and shuush's files in a private runtime
+(`do.json`, `outcome.json`, `vox-press`, …) with a stand-in `shuush` for `caps`
+and `mic`, and says how long the key took to reach the first frame.
+
+The island scenes `dictation/*` set Dictation words to Island (they rehearse
+that choice); `dictation/pill-listening` and `dictation/pill-card` show the
+notch staying quiet while the pill has the take, and `island/budget*` the
+resting notch's two marks and `+N`.
+
 ## The known list
 
 `tests/ui/rehearsal-known.txt` holds faults that exist and are not fixed yet.

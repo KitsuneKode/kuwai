@@ -517,7 +517,7 @@ Scope {
             // warning, a device — and an agent asking you (Moments.allowed), unless
             // Settings → fullscreen notifications is off.
             readonly property bool askingMoment: agentMoment && !!Moments.now && (!!Moments.now.sticky || !!Moments.now.asks) && (Settings.notifFullscreen || "important") !== "off"
-            readonly property bool voxHere: DictationLive.onStage && (DictationLive.screen === "" || DictationLive.screen === screenName)
+            readonly property bool voxHere: DictationLive.inIsland && (DictationLive.screen === "" || DictationLive.screen === screenName)
             readonly property bool voxWords: voxHere && DictationLive.wordsHere(screenName) && restRow.activity === "vox" && !panelHere && !grown && !cardHere
             Spring { id: wv; tier: win.voxWords ? win.grow : win.shrink; epsilon: 0.001; target: win.voxWords ? 1 : 0 }
             readonly property real voxWordsH: voxWords && voxWordsLoader.item ? voxWordsLoader.item.implicitHeight : 0

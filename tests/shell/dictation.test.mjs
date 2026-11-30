@@ -120,9 +120,9 @@ describe("words on screen", () => {
     expect(c.map(x => x.id).sort()).toEqual([...allowed].sort());
     for (const x of c) expect(x.detail.length).toBeGreaterThan(20);
   });
-  test("the island comes first once the schema has it; a value this page doesn't know still shows", () => {
+  test("the pill comes first, the island after it; a value this page doesn't know still shows", () => {
     expect(D.pillChoices(["field", "words", "ticker", "status"]).map(x => x.label)).toEqual(["Ticker", "Field", "Words", "Status"]);
-    expect(D.pillChoices(["field", "words", "ticker", "status", "island"]).map(x => x.id)).toEqual(["island", "ticker", "field", "words", "status"]);
+    expect(D.pillChoices(["field", "words", "ticker", "status", "island"]).map(x => x.id)).toEqual(["ticker", "island", "field", "words", "status"]);
     expect(D.pillChoices(["ticker", "corner"]).map(x => x.label)).toEqual(["Ticker", "Corner"]);
     expect(D.pillDetail(D.pillChoices(["island"]), "island")).toMatch(/^In the island/);
     expect(D.pillChoices(undefined)).toEqual([]);

@@ -153,12 +153,23 @@ describe('the waveform', () => {
 
 describe('wiring', () => {
   const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
-  test('the island hosts dictation by default and its words never repeat the field', () => {
+  test('the pill owns every take by default; the island hosts them only when chosen', () => {
     const schema = JSON.parse(read('config/settings-schema.json'));
     const e = schema.settings.find(s => s.key === 'dictationPill');
-    expect(e.default).toBe('island');
-    expect(e.enum[0]).toBe('island');
+    expect(e.default).toBe('ticker');
+    expect(e.enum[0]).toBe('ticker');
+    expect(e.enum).toContain('island');
     expect(read('modules/voxtype/VoxtypeHost.qml')).toContain('sh.state.osdSuppressed || Settings.dictationPill === "island"');
+    const live = read('services/DictationLive.qml');
+    expect(live).toContain('readonly property bool inIsland: hosts && onStage');
+    expect(read('modules/island/IslandBar.qml')).toContain('readonly property bool voxHere: DictationLive.inIsland && (');
+  });
+  test('the pill shows on the take\'s screen and asks the host for Sound', () => {
+    const host = read('modules/voxtype/VoxtypeHost.qml');
+    expect(host).toContain('const take = DictationLive.onStage || Activities.voxActive ? DictationLive.screen : "";');
+    expect(host).toContain('path: host.runtime + "/kuwai/voxtype-pill-ask"');
+    expect(host).toContain('if (a.open !== "sound" || !(Math.abs(Date.now() - Number(a.at)) < 5000)');
+    expect(read('modules/voxtype/VoxTarget.qml')).toContain('{ hide: Notifs.sharing, contrast: Theme.contrast }');
   });
   test('the dictation panel never takes the keyboard from the window the words go to', () => {
     expect(read('services/Island.qml')).toContain('readonly property bool keyless: previewing || panel === "dictation"');
@@ -353,7 +364,7 @@ describe('a command take (the Do key held)', () => {
     expect(D.doEnding({ result: 'did', verb: 'send', at_ms: now - 5000 }, now)).toBeNull();
     expect(D.doEnding({ ...rec, at_ms: now - 13000, until_ms: now + 600000 }, now)).toBeNull();
     const rest = read('modules/island/IslandRest.qml');
-    expect(rest).toContain('readonly property string activity: DictationLive.phase === "do-ask" ? "vox"\n        : Island.authPending ? "auth"\n        : DictationLive.onStage');
+    expect(rest).toContain('readonly property string activity: DictationLive.hosts && DictationLive.phase === "do-ask" ? "vox"\n        : Island.authPending ? "auth"\n        : DictationLive.inIsland');
   });
   test('the panel closes only once the ending has shown, never in the gap before it', () => {
     const live = read('services/DictationLive.qml');

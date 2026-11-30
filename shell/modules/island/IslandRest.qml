@@ -56,6 +56,25 @@ Item {
     // the time (plus a privacy dot when one is lit). Anything alive (music,
     // a moment, a password, dictation, a recording) takes its place.
     readonly property bool mini: compact && activity === ""
+    readonly property int markBudget: 2
+    readonly property bool privacyOn: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse)
+    readonly property var miniMarks: {
+        if (!mini || helloFocus) return [];
+        const want = [];
+        if (privacyOn) want.push("privacy");
+        const t3 = T3Code.total > 0 && !musicSides && !Settings.islandSplit;
+        if (t3 && T3Code.waiting > 0) want.push("t3");
+        if (leadSys.any && !Settings.islandSplit) want.push("sys");
+        if (t3 && T3Code.waiting === 0) want.push("t3");
+        if (Meeting.active) want.push("meet");
+        if (soonText !== "") want.push("soon");
+        if (Notifs.missed.length > 0) want.push("missed");
+        if (!!Display.hdrOn[bar.screenName]) want.push("hdr");
+        return want;
+    }
+    readonly property var miniShown: miniMarks.slice(0, markBudget)
+    readonly property var miniHeld: miniMarks.slice(markBudget)
+    function shows(mark) { return !mini || miniShown.indexOf(mark) >= 0; }
     readonly property real clockW: compact && !mini ? 0 : clock.width
     readonly property real gaps: mini ? (rightGroup.implicitWidth > 0 ? 12 : 0)
                                : compact ? (leftGroup.implicitWidth > 0 && rightGroup.implicitWidth > 0 ? gap : 0) : gap * 2
@@ -199,9 +218,9 @@ Item {
     }
 
     // Which live activity, if any.
-    readonly property string activity: DictationLive.phase === "do-ask" ? "vox"
+    readonly property string activity: DictationLive.hosts && DictationLive.phase === "do-ask" ? "vox"
         : Island.authPending ? "auth"
-        : DictationLive.onStage && !(!!Moments.now && Moments.now === DictationLive.keptMoment) ? "vox"
+        : DictationLive.inIsland && !(!!Moments.now && Moments.now === DictationLive.keptMoment) ? "vox"
         : Moments.now ? "moment"
         : Meeting.active ? "meet"
         : Clipboard.recSince > 0 ? "rec"
@@ -269,12 +288,12 @@ Item {
          : mini ? clock.x - 12 - width
          : 0
       spacing: 10
-    SysMarks { id: leadSys; bar: rest.bar; updateOffStage: Updates.running && rest.activity !== "update"; visible: rest.mini && any && !rest.helloFocus && !Settings.islandSplit; anchors.verticalCenter: parent.verticalCenter }
+    SysMarks { id: leadSys; bar: rest.bar; updateOffStage: Updates.running && rest.activity !== "update"; visible: rest.mini && any && !rest.helloFocus && !Settings.islandSplit && rest.shows("sys"); anchors.verticalCenter: parent.verticalCenter }
     // Mini notch, T3 at work: its name leads the time and its count trails
     // it (t3mark), a live activity's two sides with the time between.
     RestMark {
         id: t3word
-        visible: rest.mini && T3Code.total > 0 && !rest.helloFocus && !rest.musicSides && !Settings.islandSplit
+        visible: rest.mini && T3Code.total > 0 && !rest.helloFocus && !rest.musicSides && !Settings.islandSplit && rest.shows("t3")
         anchors.verticalCenter: parent.verticalCenter
         wordmark: "T3"
         tone: T3Code.waiting > 0 ? Theme.orange : Theme.cyan
@@ -575,7 +594,7 @@ Item {
     // Mini notch, an event soon: "19:35 · Standup · 25m".
     Label {
         id: soonLabel
-        visible: rest.mini && rest.soonText !== "" && !rest.helloFocus
+        visible: rest.mini && rest.soonText !== "" && !rest.helloFocus && rest.shows("soon")
         opacity: rest.chromeReveal
         x: clock.x + clock.width + 12
         anchors.verticalCenter: parent.verticalCenter
@@ -595,7 +614,7 @@ Item {
          : rest.width - width
       spacing: 10
     MeetingMark {
-        visible: Meeting.active && rest.activity !== "meet"
+        visible: Meeting.active && rest.activity !== "meet" && rest.shows("meet")
         anchors.verticalCenter: parent.verticalCenter
         lead: true
         moving: rest.onScreen
@@ -662,7 +681,7 @@ Item {
         // Rest on it: the T3 panel (threads, who's waiting). Click: T3 Code.
         RestMark {
             id: t3mark
-            visible: T3Code.total > 0 && !rest.stageTaken && !Settings.islandSplit
+            visible: T3Code.total > 0 && !rest.stageTaken && !Settings.islandSplit && rest.shows("t3")
             anchors.verticalCenter: parent.verticalCenter
             wordmark: rest.mini && !rest.musicSides ? "" : "T3"
             // T3 ③: the count in a ring that turns while threads work, solid
@@ -677,7 +696,7 @@ Item {
         // Something you missed that wants you (Notifs.missed): a white dot,
         // red if urgent. Hover the island's bell for them.
         Rectangle {
-            visible: Notifs.missed.length > 0
+            visible: Notifs.missed.length > 0 && rest.shows("missed")
             anchors.verticalCenter: parent.verticalCenter
             width: 6; height: 6; radius: 3
             color: Notifs.missed.some(i => i.severity === "critical") ? Theme.critical : Theme.textPrimary
@@ -701,7 +720,7 @@ Item {
         // This screen is in HDR right now (an HDR film or game switched it):
         // a small label, so you can see it engaged; gone when it switches back.
         Label {
-            visible: !!Display.hdrOn[rest.bar.screenName]
+            visible: !!Display.hdrOn[rest.bar.screenName] && rest.shows("hdr")
             anchors.verticalCenter: parent.verticalCenter
             text: "HDR"
             size: Theme.tCaption; weight: Theme.wSemibold
@@ -714,9 +733,23 @@ Item {
                 shown: hdrHover.hovered; below: true
             }
         }
+        Label {
+            visible: rest.miniHeld.length > 0
+            anchors.verticalCenter: parent.verticalCenter
+            text: "+" + rest.miniHeld.length
+            size: Theme.tCaption; weight: Theme.wSemibold; rounded: true
+            tabular: true
+            color: Theme.textSecondary
+            HoverHandler { id: moreHover; margin: Theme.s2 }
+            TapHandler { margin: Theme.s2; onTapped: { rest.bar.full = true; rest.bar.grown = true; } }
+            Tip { text: rest.miniHeld.length === 1 ? "One more thing to see · click" : rest.miniHeld.length + " more things to see · click"; shown: moreHover.hovered; below: true }
+            Accessible.role: Accessible.Button
+            Accessible.name: rest.miniHeld.length + " more"
+            Accessible.onPressAction: { rest.bar.full = true; rest.bar.grown = true; }
+        }
         IslandStatus { visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; bar: rest.bar }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
-        TapHandler { enabled: parent.width > 0; onTapped: if (!agents.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
+        TapHandler { enabled: parent.width > 0; margin: Theme.s1; onTapped: if (!agents.hovered && !moreHover.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
         Accessible.role: Accessible.Button
         Accessible.name: "Status, open Control Centre"
         Accessible.onPressAction: Notifs.toggleCenter("controls", "pointer", rest.bar.screenName)

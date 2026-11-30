@@ -66,7 +66,7 @@ export function palette(p) {
     return Object.keys(out).length === PALETTE_KEYS.length ? out : null;
 }
 
-export function pillWish(style, textScale, box, stroke, motion, colours) {
+export function pillWish(style, textScale, box, stroke, motion, colours, seen) {
     const target = box && box.address && box.win
         ? { address: box.address, monitor: box.monitor, x: box.win.x, y: box.win.y, w: box.win.w, h: box.win.h,
             seam: box.inside ? null : box.y + box.h - (stroke || 0) / 2 } : null;
@@ -75,6 +75,8 @@ export function pillWish(style, textScale, box, stroke, motion, colours) {
                    glide: tier ? { stiffness: tier.stiffness, damping: tier.damping } : null, still: !!(motion && motion.still) };
     const pal = palette(colours);
     if (pal) wish.palette = pal;
+    if (seen && seen.hide) wish.hide = true;
+    if (seen && seen.contrast) wish.contrast = true;
     return wish;
 }
 
