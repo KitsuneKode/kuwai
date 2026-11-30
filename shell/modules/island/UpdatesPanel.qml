@@ -194,7 +194,7 @@ FocusScope {
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - applyChoices.width - parent.spacing; wrapMode: Text.Wrap
-                text: Updates.pacnewResult || "Use new saves yours in /var/lib/kuwai/pacnew-backups. sudoers is checked with visudo first."
+                text: Updates.pacnewResult || "Use new keeps a backup of your file first; system permission files are checked before saving."
                 size: Theme.tFootnote; color: Updates.pacnewResult ? Theme.textSecondary : Theme.textTertiary
             }
         }
@@ -364,14 +364,14 @@ FocusScope {
                             Rectangle {
                                 id: holdBox
                                 y: Theme.s1 / 2
-                                width: Theme.sp(16); height: width; radius: Theme.r1 / 2
-                                color: repoRow.held ? "transparent" : Theme.accent
-                                border.width: repoRow.held ? 1 : 0; border.color: Theme.textTertiary
+                                width: Theme.sp(18); height: width; radius: Theme.r1 / 2
+                                color: repoRow.held ? "transparent" : Theme.accentFill
+                                border.width: repoRow.held ? 1.5 : 0; border.color: Theme.edge(4)
                                 Icon {
                                     visible: !repoRow.held
                                     anchors.centerIn: parent
-                                    name: "check"; style: "bold"; size: Theme.tCaption
-                                    color: Theme.onAccent
+                                    name: "check"; style: "bold"; size: Theme.sp(Theme.tCaption)
+                                    color: Theme.contrastInk(Theme.accentFill)
                                 }
                                 TapHandler { margin: Theme.s1; onTapped: Updates.setHeld(repoRow.modelData.name, !repoRow.held) }
                                 HoverHandler { margin: Theme.s1; cursorShape: Qt.PointingHandCursor }
@@ -397,7 +397,7 @@ FocusScope {
                     visible: Updates.repoExtra.length > 0
                     width: parent.width
                     wrapMode: Text.Wrap
-                    text: "pacman also installs " + Updates.repoExtra.slice(0, 6).map(p => p.name).join(", ")
+                    text: "Also installs " + Updates.repoExtra.slice(0, 6).map(p => p.name).join(", ")
                         + (Updates.repoExtra.length > 6 ? " and " + (Updates.repoExtra.length - 6) + " more" : "")
                         + " (new dependencies or replacements)"
                     size: Theme.tFootnote; color: Theme.textSecondary
@@ -426,7 +426,7 @@ FocusScope {
                         width: parent.width - 32 - (bumps.visible ? bumps.width + Theme.s3 : 0)
                         spacing: 1
                         Label { text: "AUR · " + Updates.aur.length + (Updates.aur.length === 1 ? " package" : " packages"); size: Theme.tCallout; weight: Theme.wSemibold }
-                        Label { width: parent.width; elide: Text.ElideRight; text: Updates.aurReadOnly ? "Read-only here · update from a terminal with an AUR helper" : "Built as you, from exactly the change you approve"; size: Theme.tFootnote; color: Theme.textTertiary }
+                        Label { width: parent.width; wrapMode: Text.Wrap; text: Updates.aurReadOnly ? "Read-only here · update from a terminal" : "Built as you, from exactly the change you approve"; size: Theme.tFootnote; color: Theme.textTertiary }
                     }
                     // Approve the plain version bumps in one go (each one was read).
                     Button {
@@ -515,18 +515,39 @@ FocusScope {
                             ContextMenuCheckboxItem { text: "Hold at " + aurRow.modelData.old; checked: Updates.isHeld(aurRow.modelData.name); onToggled: on => Updates.setHeld(aurRow.modelData.name, on) }
                             ContextMenuItem { text: "Copy name"; glyph: "\u{f018f}"; onTriggered: Clipboard.copyText(aurRow.modelData.name) }
                         }
-                        Toggle {
+                        Rectangle {
+                            id: aurCheck
+                            readonly property bool canPick: Updates.selectable(aurRow.modelData.name)
+                            readonly property bool picked: Updates.selected(aurRow.modelData.name)
                             anchors.verticalCenter: parent.verticalCenter
-                            label: "Include " + aurRow.modelData.name
-                            enabled: Updates.selectable(aurRow.modelData.name)
-                            on: Updates.selected(aurRow.modelData.name)
-                            opacity: enabled ? 1 : 0.35
-                            onToggled: Updates.setExcluded(aurRow.modelData.name, Updates.selected(aurRow.modelData.name))
+                            width: Theme.sp(18); height: width; radius: Theme.r1 / 2
+                            color: picked ? Theme.accentFill : "transparent"
+                            border.width: picked ? 0 : 1.5; border.color: Theme.edge(4)
+                            opacity: canPick ? 1 : 0.35
+                            Icon {
+                                visible: aurCheck.picked
+                                anchors.centerIn: parent
+                                name: "check"; style: "bold"; size: Theme.sp(Theme.tCaption)
+                                color: Theme.contrastInk(Theme.accentFill)
+                            }
+                            TapHandler {
+                                enabled: aurCheck.canPick
+                                margin: Theme.s2
+                                gesturePolicy: TapHandler.ReleaseWithinBounds
+                                onTapped: Updates.setExcluded(aurRow.modelData.name, aurCheck.picked)
+                            }
+                            HoverHandler { enabled: aurCheck.canPick; margin: Theme.s2; cursorShape: Qt.PointingHandCursor }
+                            Accessible.role: Accessible.CheckBox
+                            Accessible.checkable: true
+                            Accessible.checked: aurCheck.picked
+                            Accessible.name: "Include " + aurRow.modelData.name
+                            Accessible.onPressAction: if (aurCheck.canPick) Updates.setExcluded(aurRow.modelData.name, aurCheck.picked)
+                            Accessible.onToggleAction: if (aurCheck.canPick) Updates.setExcluded(aurRow.modelData.name, aurCheck.picked)
                         }
                         Column {
                             id: aurWords
-                            x: 56; anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 56 - stateChip.width - 40
+                            x: aurCheck.width + Theme.s3; anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - x - stateChip.width - Theme.s5 - Theme.s4
                             spacing: 1
                             Label { width: parent.width; elide: Text.ElideRight; text: aurRow.modelData.name; size: Theme.tBody; weight: Theme.wMedium }
                             Version { from: aurRow.modelData.old; to: aurRow.modelData.new }
@@ -562,10 +583,11 @@ FocusScope {
                     Icon { anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f08c4}"; size: Theme.glyphM; color: Theme.accent }
                     Column {
                         id: fpHead
-                        x: 32; anchors.verticalCenter: parent.verticalCenter
+                        x: Theme.s5 + Theme.s2; anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - x
                         spacing: 1
                         Label { text: "Flatpak · " + Updates.flatpak.length + (Updates.flatpak.length === 1 ? " update" : " updates"); size: Theme.tCallout; weight: Theme.wSemibold }
-                        Label { text: "Sandboxed and signed: pick any, no review needed"; size: Theme.tFootnote; color: Theme.textTertiary }
+                        Label { width: parent.width; wrapMode: Text.Wrap; text: "Sandboxed and signed: pick any, no review needed"; size: Theme.tFootnote; color: Theme.textTertiary }
                     }
                 }
                 Repeater {
@@ -595,16 +617,35 @@ FocusScope {
                             ContextMenuSeparator {}
                             ContextMenuItem { text: "Copy app ID"; glyph: "\u{f018f}"; onTriggered: Clipboard.copyText(fpRow.modelData.app || fpRow.modelData.id) }
                         }
-                        Toggle {
+                        Rectangle {
+                            id: fpCheck
                             anchors.verticalCenter: parent.verticalCenter
-                            label: "Include " + fpRow.modelData.name
-                            on: fpRow.chosen
-                            onToggled: Updates.setFlatpakOff(fpRow.modelData.id, !Updates.flatpakOff[fpRow.modelData.id])
+                            width: Theme.sp(18); height: width; radius: Theme.r1 / 2
+                            color: fpRow.chosen ? Theme.accentFill : "transparent"
+                            border.width: fpRow.chosen ? 0 : 1.5; border.color: Theme.edge(4)
+                            Icon {
+                                visible: fpRow.chosen
+                                anchors.centerIn: parent
+                                name: "check"; style: "bold"; size: Theme.sp(Theme.tCaption)
+                                color: Theme.contrastInk(Theme.accentFill)
+                            }
+                            TapHandler {
+                                margin: Theme.s2
+                                gesturePolicy: TapHandler.ReleaseWithinBounds
+                                onTapped: Updates.setFlatpakOff(fpRow.modelData.id, !Updates.flatpakOff[fpRow.modelData.id])
+                            }
+                            HoverHandler { margin: Theme.s2; cursorShape: Qt.PointingHandCursor }
+                            Accessible.role: Accessible.CheckBox
+                            Accessible.checkable: true
+                            Accessible.checked: fpRow.chosen
+                            Accessible.name: "Include " + fpRow.modelData.name
+                            Accessible.onPressAction: Updates.setFlatpakOff(fpRow.modelData.id, !Updates.flatpakOff[fpRow.modelData.id])
+                            Accessible.onToggleAction: Updates.setFlatpakOff(fpRow.modelData.id, !Updates.flatpakOff[fpRow.modelData.id])
                         }
                         Column {
                             id: fpWords
-                            x: 56; anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 56
+                            x: fpCheck.width + Theme.s3; anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - x
                             spacing: 1
                             Label {
                                 width: parent.width; elide: Text.ElideRight; size: Theme.tBody; weight: Theme.wMedium

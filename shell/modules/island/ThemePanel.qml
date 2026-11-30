@@ -137,17 +137,17 @@ FocusScope {
             steps: ["Find a HyDE theme repository (search “hyde theme” on GitHub).", "Run the command with its name and URL.", "It appears here on the next open; ↵ applies it."],
             cmd: home + "/.local/lib/hyde/theme.patch.sh \"Theme-Name\" https://github.com/User/Repository",
             folder: home + "/.config/hyde/themes",
-            worth: "One clear accent on near-black: the island keeps colour for state." } : { title: "Add a theme",
+            worth: "One clear accent on near-black: the island keeps color for state." } : { title: "Add a theme",
             steps: ["Install any kuwai theme git repository.", "Run kuwai-look install with the repository URL.", "It appears here on the next open; ↵ applies it."],
             cmd: "kuwai-look install https://github.com/User/kuwai-theme",
             folder: home + "/.local/share/kuwai-data/themes",
-            worth: "One clear accent on near-black: the island keeps colour for state." },
+            worth: "One clear accent on near-black: the island keeps color for state." },
         wallpapers: Hyde.present ? { title: "Add a wallpaper",
-            steps: ["Pick an image at least 2560×1440 (PNG or JPG).", "Copy it into this theme's wallpapers folder.", "Reopen this tab; ↵ sets it, Colours can follow it."],
+            steps: ["Pick an image at least 2560×1440 (PNG or JPG).", "Copy it into this theme's wallpapers folder.", "Reopen this tab; ↵ sets it, Colors can follow it."],
             cmd: "cp ~/Pictures/my-wallpaper.png \"" + home + "/.config/hyde/themes/" + (info.current || "THEME") + "/wallpapers/\"",
             folder: home + "/.config/hyde/themes/" + (info.current || "") + "/wallpapers",
             worth: "A calm, dark top edge: the island and its text sit there." } : { title: "Add a wallpaper",
-            steps: ["Pick an image at least 2560×1440 (PNG or JPG).", "Drop it into ~/Pictures/wallpapers or run kuwai-look set-wallpaper.", "Reopen this tab; ↵ sets it and recolours the desktop."],
+            steps: ["Pick an image at least 2560×1440 (PNG or JPG).", "Drop it into your Pictures/wallpapers folder.", "Reopen this tab; ↵ sets it and recolors the desktop."],
             cmd: "kuwai-look set-wallpaper ~/Pictures/my-wallpaper.png",
             folder: home + "/Pictures/wallpapers",
             worth: "A calm, dark top edge: the island and its text sit there." },
@@ -295,12 +295,12 @@ FocusScope {
             const nice = picker.applyingName.replace(/-/g, " ");
             if (code === 0) {
                 picker.applyError = "";
-                picker.said(nice ? nice + " applied" : "Colours updated");
+                picker.said(nice ? nice + " applied" : "Colors updated");
                 if (picker.useLook) { Theme.reloadLook(); Hyde.refresh(); }
             }
             else {
                 const why = String(applyErr.text || "").split("\n").map(x => x.trim()).filter(x => x).pop() || "";
-                picker.applyError = "Couldn't apply " + (nice || "colours") + (why ? ": " + why.slice(0, 120) : "") + " · ↵ tries again";
+                picker.applyError = "Couldn't apply " + (nice || "colors") + (why ? ": " + why.slice(0, 120) : "") + " · ↵ tries again";
             }
             picker.applyingName = "";
             lister.running = true;
@@ -519,12 +519,12 @@ FocusScope {
                         }
                     }
                 }
-                Label { id: palCaption; y: 22; text: picker.mode === "themes" ? "Theme palette" : "Wallpaper colours"; size: Theme.tFootnote; color: Theme.textTertiary }
+                Label { id: palCaption; y: 22; text: picker.mode === "themes" ? "Theme palette" : "Wallpaper colors"; size: Theme.tFootnote; color: Theme.textTertiary }
             }
             Row {
                 id: applyLine
                 readonly property bool busy: applicator.running
-                readonly property string words: busy ? (picker.applyingName ? "Applying " + picker.applyingName.replace(/-/g, " ") + "…" : "Updating colours…") : picker.applyError !== "" ? picker.applyError : picker.applyNote
+                readonly property string words: busy ? (picker.applyingName ? "Applying " + picker.applyingName.replace(/-/g, " ") + "…" : "Updating colors…") : picker.applyError !== "" ? picker.applyError : picker.applyNote
                 visible: words !== ""
                 spacing: 6
                 Accessible.role: Accessible.StatusBar
@@ -580,7 +580,7 @@ FocusScope {
                 onPicked: id => picker.wallScope = id
             }
         }
-        Label { text: "Colours"; size: Theme.tSub; weight: Theme.wMedium; color: Theme.textSecondary }
+        Label { text: "Colors"; size: Theme.tSub; weight: Theme.wMedium; color: Theme.textSecondary }
         Segmented {
             width: parent.width
             options: [{ id: "theme", label: "Theme" }, { id: "auto", label: "Wallpaper" }, { id: "dark", label: "Dark" }, { id: "light", label: "Light" }]

@@ -2,7 +2,10 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Services.Mpris
 import qs.config
+import "appmatch.mjs" as Match
 
 Singleton {
     id: root
@@ -59,8 +62,24 @@ Singleton {
         return out;
     }
 
+    function world() {
+        return {
+            tray: Tray.items,
+            players: Mpris.players.values.filter(p => p).map(p => ({ desktopEntry: p.desktopEntry, identity: p.identity, canRaise: p.canRaise, player: p })),
+            windows: Hyprland.toplevels.values.filter(t => t && t.lastIpcObject).map(t => ({ address: t.address, cls: t.lastIpcObject["class"] || "", initialClass: t.lastIpcObject.initialClass || "" }))
+        };
+    }
+    function bringBack(entry) {
+        const b = Match.bringBack(entry, world());
+        if (b.how === "focus") { Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + String(b.window.address).replace(/^0x/, "") + "'})"); return true; }
+        if (b.how === "tray") { b.item.activate(); return true; }
+        if (b.how === "raise") { b.player.player.raise(); return true; }
+        return false;
+    }
+
     function launch(entry) {
         if (!entry || !entry.command || !entry.command.length) return;
+        if (!entry.runInTerminal && bringBack({ id: entry.id, name: entry.name, startupClass: entry.startupClass })) { lastUserLaunchAt = Date.now(); return; }
         const cleaned = stripFieldCodes(entry.command);
         if (!cleaned.length) return;
         const cmd = entry.runInTerminal

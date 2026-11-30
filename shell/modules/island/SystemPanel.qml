@@ -31,7 +31,15 @@ FocusScope {
     property string tab: "overview"
     readonly property bool overview: tab === "overview"
     readonly property var tabOrder: ["overview", "activity", "ports"]
-    readonly property string headerMeta: uptime + (SystemStats.load ? " · load " + SystemStats.load.split(" ")[0] : "")
+    readonly property string loadWords: {
+        if (!SystemStats.load) return "";
+        const v = parseFloat(SystemStats.load.split(" ")[0]);
+        if (!(v >= 0)) return "";
+        const cores = Math.max(1, SystemStats.cores.length || 1);
+        const r = v / cores;
+        return r >= 0.85 ? "heavy load" : r >= 0.45 ? "busy" : "quiet";
+    }
+    readonly property string headerMeta: uptime + (loadWords ? " · " + loadWords : "")
     focus: true
     implicitWidth: Theme.panelM
     implicitHeight: col.implicitHeight + 40
@@ -123,8 +131,8 @@ FocusScope {
             Label { anchors.verticalCenter: parent.verticalCenter; text: "System"; size: Theme.tTitle3; weight: Theme.wSemibold }
             Label {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                text: sys.uptime + (SystemStats.load ? "  ·  load " + SystemStats.load.split(" ")[0] : "")
-                size: Theme.tSub; color: Theme.textTertiary
+                text: sys.headerMeta
+                size: Theme.tSub; color: Theme.textTertiary; tabular: true
             }
         }
 
@@ -309,9 +317,9 @@ FocusScope {
         }
         Item {
             id: upd
-            width: parent.width; height: 34
+            width: parent.width; height: Theme.sp(34)
             visible: sys.overview && SystemStats.updates > 0
-            readonly property real radius: 12           // FocusRing follows it
+            readonly property real radius: Theme.r2
             function go() { Island.open("updates", Island.screen, updArea.containsMouse ? "pointer" : "key", "island"); }
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
@@ -325,13 +333,13 @@ FocusScope {
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             }
             Row {
-                anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-                spacing: 8
-                Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f06b0}"; font.family: Theme.fontGlyph; font.pixelSize: 15; color: Theme.accent }
+                anchors { left: parent.left; leftMargin: Theme.s3 + Theme.s1 / 2; verticalCenter: parent.verticalCenter }
+                spacing: Theme.s2
+                Icon { anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f06b0}"; size: Theme.sp(Theme.tCallout); color: Theme.accent }
                 Label { anchors.verticalCenter: parent.verticalCenter; text: SystemStats.updates + (SystemStats.updates === 1 ? " update" : " updates") + " available"; size: Theme.tBody; weight: Theme.wMedium }
             }
-            Label { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                text: "Review and update ›"; size: Theme.tSub; color: Theme.textSecondary }
+            Label { anchors { right: parent.right; rightMargin: Theme.s3 + Theme.s1 / 2; verticalCenter: parent.verticalCenter }
+                text: "Review and update ›"; size: Theme.tFootnote; color: Theme.textSecondary }
             MouseArea { id: updArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: upd.go() }
         }
     }

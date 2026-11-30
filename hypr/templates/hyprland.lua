@@ -42,7 +42,12 @@ local ok, err = pcall(dofile, KUWAI_ROOT .. "/hypr/init.lua")
 if not ok then
 	local term = "kitty"
 	for _, t in ipairs({ "kitty", "ghostty", "foot", "alacritty", "wezterm", "konsole", "xterm" }) do
-		if os.execute("command -v " .. t .. " >/dev/null 2>&1") then
+		local p = io.popen("command -v " .. t .. " 2>/dev/null")
+		local found = p and p:read("l")
+		if p then
+			p:close()
+		end
+		if found and found ~= "" then
 			term = t
 			break
 		end

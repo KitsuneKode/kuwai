@@ -14,7 +14,7 @@ Singleton {
     property bool pinned: false
     property var store: O.empty()
     property bool storeLoaded: false
-    property var report: ({ presets: [], sinks: {}, readable: false })
+    property var report: ({ presets: [], sinks: {}, readable: false, running: false, unit: false })
     property bool reportLoaded: false
     property var present: []
     property string playing: ""
@@ -25,22 +25,30 @@ Singleton {
     readonly property var route: pinned && stagedRoute ? stagedRoute : AudioRoute.summary
 
     readonly property var sinkNodes: Pipewire.nodes.values.filter(n => n.type === PwNodeType.AudioSink && !n.isStream && !O.isEffects(n.name))
-    readonly property var eeSink: Pipewire.nodes.values.find(n => n.name === "easyeffects_sink") || null
-    PwObjectTracker { objects: root.sinkNodes.concat([root.eeSink, Pipewire.defaultAudioSink]).filter(n => n) }
+    PwObjectTracker { objects: root.sinkNodes.concat([Pipewire.defaultAudioSink, Pipewire.preferredDefaultAudioSink]).filter(n => n) }
 
     readonly property var live: sinkNodes.filter(n => n.ready).map(n => describe(n))
-    onLiveChanged: if (!pinned) { present = live; changed(); }
+    onLiveChanged: if (!pinned) settle.restart()
     readonly property string liveDefault: Pipewire.defaultAudioSink ? Pipewire.defaultAudioSink.name || "" : ""
-    onLiveDefaultChanged: if (!pinned) Qt.callLater(root.defaultMoved)
-    readonly property var sinkNames: sinkNodes.map(n => n.name)
-    onSinkNamesChanged: {
-        const t = Date.now(), f = Object.assign({}, firstSeen);
-        for (const n of sinkNames) if (!(n in f)) f[n] = armed ? t : 0;
-        firstSeen = f;
-    }
+    onLiveDefaultChanged: if (!pinned) settle.restart()
+    readonly property string configured: Pipewire.preferredDefaultAudioSink ? Pipewire.preferredDefaultAudioSink.name || "" : ""
+    onConfiguredChanged: if (!pinned) settle.restart()
+    Timer { id: settle; interval: Theme.handoffMs; onTriggered: root.take() }
     property var firstSeen: ({})
 
-    readonly property var rows: O.ordered(store, present)
+    function take() {
+        if (pinned) return;
+        const snap = live;
+        const t = Date.now(), f = Object.assign({}, firstSeen);
+        for (const d of snap) if (!(d.name in f)) f[d.name] = armed ? t : 0;
+        firstSeen = f;
+        present = snap;
+        defaultMoved();
+        changed();
+        anchor();
+    }
+
+    readonly property var rows: O.ordered(store, present, report)
     readonly property var presets: report.presets || []
     readonly property var playingDev: present.find(p => p.name === playing) || null
     readonly property real safeLevel: Math.max(0.05, Math.min(1, Settings.soundSafeLevel / 100))
@@ -69,19 +77,22 @@ Singleton {
             name: n.name, kind: kind, title: title, detail: art && art.via ? art.label : "",
             codec: String(p["api.bluez5.codec"] || ""), glyph: glyphs[look] || glyphs.other, image: art ? art.image : "",
             volume: n.audio ? n.audio.volume : null, muted: n.audio ? n.audio.muted : false,
-            battery: bt && bt.batteryAvailable ? bt.battery : -1
+            battery: bt && bt.batteryAvailable ? bt.battery : -1, address: String(p["api.bluez5.address"] || "").toUpperCase()
         };
     }
     function node(name) { return sinkNodes.find(n => n.name === name) || null; }
     function dev(name) { return present.find(p => p.name === name) || null; }
     function eqFor(name) {
+        const auto = O.autoloadEq(report, name);
+        if (auto !== null) return auto;
         const r = store.devices[name];
         return r ? r.eq : "";
     }
     function knows(name) { return !!store.devices[name]; }
     function routeNote(name) {
         const d = dev(name);
-        const eq = AudioRoute.output && AudioRoute.output.name === name && AudioRoute.summary.eqOn ? AudioRoute.summary.eq + " EQ" : "";
+        const rt = route || {};
+        const eq = rt.name === name && rt.eqOn ? rt.eqLine : "";
         return [eq, d ? O.codecLabel(d.codec) : ""].filter(x => x).join(" · ");
     }
 
@@ -97,11 +108,14 @@ Singleton {
     }
     function play(name) {
         if (pinned) return;
-        intent = name;
-        intentAt = Date.now();
-        const eq = eqFor(name);
-        if (knows(name) && ((report.sinks || {})[name] || {}).eq !== (eq || report.flat || O.FLAT)) helper(["eq", name, eq], () => root.choose(name));
-        else choose(name);
+        choose(name);
+    }
+    function anchor() {
+        if (pinned) return;
+        const to = O.anchor({ armed: armed, inUse: inUse, liveDefault: liveDefault, configured: configured, present: present.map(p => p.name) });
+        if (!to) return;
+        const n = node(to);
+        if (n) Pipewire.preferredDefaultAudioSink = n;
     }
 
     property string inUse: ""
@@ -109,15 +123,16 @@ Singleton {
     property real inUseAt: 0
     function defaultMoved() {
         const next = liveDefault;
-        if (!next) return;
+        if (!next || next === inUse) return;
         const names = present.map(p => p.name);
         const d = O.guard({ prev: inUse, next: next, intent: intent, intentAt: intentAt, now: Date.now(), freshAt: armed ? firstSeen : ({}),
                             store: store, present: names, kind: O.kindOf({}, next), behind: AudioRoute.target ? AudioRoute.target.name : "" });
         if (d === "revert") { quietUntil = Date.now() + 2500; choose(inUse); return; }
         if (d === "behind") { choose(AudioRoute.target.name); return; }
         if (O.isEffects(next)) return;
-        if (next !== inUse) { wasInUse = inUse; inUse = next; inUseAt = Date.now(); }
+        wasInUse = inUse; inUse = next; inUseAt = Date.now();
         playing = next;
+        if (armed) refresh();
     }
 
     property real quietUntil: 0
@@ -142,24 +157,53 @@ Singleton {
         const r = O.appear(store, d, Date.now(), safeLevel, st.eq === O.FLAT ? "" : st.eq || st.legacy || undefined);
         store = r.store;
         save();
-        if (r.volume !== null) setVolume(d.name, r.volume);
-        if (!report.sinks || !report.sinks[d.name]) refresh(() => root.syncEq(d.name));
-        else syncEq(d.name);
+        if (r.volume !== null && d.name !== inUse) setVolume(d.name, r.volume);
+        refresh(() => { if (O.needsFlat(root.report, d.name, r.isNew)) root.helper(["eq", d.name, ""], () => root.refresh()); });
+        const waiting = expecting && (!expecting.address || expecting.address === d.address) ? expecting : null;
+        if (waiting) { expecting = null; expectFor.stop(); }
         if (d.name === inUse) return;
         if (r.action === "switch") { spokeAt = Date.now(); play(d.name); return; }
-        if (r.action === "ask") { asking = d.name; spokeAt = Date.now(); askLater.restart(); }
+        if (r.action === "ask") { asking = d.name; askBattery = waiting ? waiting.battery : -1; spokeAt = Date.now(); askLater.restart(); return; }
+        if (waiting && waiting.card) { spokeAt = Date.now(); Moments.showCard(Object.assign({}, waiting.card, { detail: "Sound stays on " + O.short((dev(inUse) || {}).title || "") }), 3400); }
     }
     property string asking: ""
-    Timer { id: askLater; interval: 1500; onTriggered: root.ask() }
+    property real askBattery: -1
+    Timer { id: askLater; interval: 700; onTriggered: root.ask() }
     function ask() {
         const d = dev(asking);
         if (!d || d.name === inUse || Saver.away) return;
         spokeAt = Date.now();
         const c = O.askCard(d, dev(inUse));
-        if (d.battery >= 0) c.battery = d.battery;
+        const b = d.battery >= 0 ? d.battery : askBattery;
+        if (b >= 0) c.battery = b;
         c.act = { secondary: ["Not now", () => {}], primary: ["Play", () => root.play(c.name)] };
         Moments.showCard(c, 12000);
     }
+
+    property var expecting: null
+    function expect(card, address) {
+        if (!armed || pinned) return false;
+        const addr = String(address || "").toUpperCase();
+        const here = addr ? present.find(p => p.address === addr) || null : null;
+        if (here && here.name === inUse) return false;
+        if (here) {
+            if (!speaking()) { spokeAt = Date.now(); Moments.showCard(Object.assign({}, card, { detail: "Sound stays on " + O.short((dev(inUse) || {}).title || "") }), 3400); }
+            return true;
+        }
+        expecting = { card: card, address: addr, battery: card && card.battery >= 0 ? card.battery : -1 };
+        expectFor.restart();
+        return true;
+    }
+    Timer {
+        id: expectFor
+        interval: 5000
+        onTriggered: {
+            const w = root.expecting;
+            root.expecting = null;
+            if (w && w.card && !root.speaking() && !Saver.away) Moments.showCard(w.card);
+        }
+    }
+
     function left(name) {
         const used = name === inUse || (name === wasInUse && Date.now() - inUseAt < 3000);
         if (!used) return;
@@ -190,7 +234,7 @@ Singleton {
         n.audio.volume = Math.max(0, Math.min(1, v));
     }
     readonly property real inUseVolume: { const d = present.find(p => p.name === inUse); return d && typeof d.volume === "number" ? d.volume : -1; }
-    onInUseVolumeChanged: noteVolume()
+    onInUseVolumeChanged: if (armed) Qt.callLater(root.noteVolume)
     function noteVolume() {
         if (!armed || pinned || inUseVolume < 0 || !knows(inUse)) return;
         const cap = O.overLimit(store, inUse, inUseVolume);
@@ -199,34 +243,22 @@ Singleton {
         if (s !== store) { store = s; save(); }
     }
 
-    readonly property real eeVolume: eeSink && eeSink.audio ? eeSink.audio.volume : -1
-    onEeVolumeChanged: Qt.callLater(root.unstack)
-    function unstack() {
-        if (!armed || pinned || eeVolume < 0 || (eeSink.audio && eeSink.audio.muted)) return;
-        const out = AudioRoute.target ? node(AudioRoute.target.name) : null;
-        if (!out || !out.audio) return;
-        const f = O.fold(eeVolume, out.audio.volume);
-        if (!f) return;
-        out.audio.volume = f.device;
-        eeSink.audio.volume = f.effects;
-    }
-
     function move(name, delta) { store = O.move(store, present, name, delta); save(); }
     function setPolicy(d, v) { store = O.setField(store, d, "onConnect", v); save(); }
     function setLimit(d, v) { store = O.setField(store, d, "limit", v); save(); if (d.name === inUse) noteVolume(); }
     function setEq(d, preset) {
         store = O.setField(store, d, "eq", preset);
         save();
-        if (dev(d.name)) syncEq(d.name);
+        if (!dev(d.name) || pinned || !report.readable) return;
+        const now = d.name === (route || {}).name && report.running;
+        helper(["eq", d.name, preset].concat(now ? ["--now"] : []), () => root.refresh());
     }
     function forget(name) { if (dev(name)) return; store = O.forget(store, name); save(); }
-    function syncEq(name) {
-        if (pinned || !knows(name) || !report.readable) return;
-        const want = eqFor(name);
-        const st = (report.sinks || {})[name];
-        if (!st || st.eq === (want || report.flat || O.FLAT)) return;
-        helper(["eq", name, want], () => root.refresh());
+    function startEq() {
+        if (pinned || report.running || !report.unit) return;
+        helper(["start"], () => startedEq.restart());
     }
+    Timer { id: startedEq; interval: 3000; onTriggered: root.refresh() }
 
     property var jobs: []
     function helper(args, then) {
@@ -255,7 +287,10 @@ Singleton {
             root.next();
         }
     }
-    function refresh(then) { helper(["status"], then); }
+    function refresh(then) {
+        if (!then && jobs.some(j => j.args[0] === "status" && !j.then)) return;
+        helper(["status"], then);
+    }
 
     FileView {
         id: file
@@ -270,13 +305,13 @@ Singleton {
     Timer { id: saving; interval: 800; onTriggered: if (!root.pinned) file.setText(O.serialize(root.store)) }
     function save() { if (!pinned) saving.restart(); }
 
-    Timer { running: Pipewire.ready && !root.pinned; interval: 4000; onTriggered: root.start() }
+    Timer { running: Pipewire.ready && !root.pinned && !root.started; interval: 4000; onTriggered: root.start() }
     property bool started: false
     function start() {
         if (started || pinned || !storeLoaded || !Pipewire.ready) return;
         started = true;
-        helper(["migrate"]);
         refresh(() => {
+            root.present = root.live;
             let s = root.store;
             for (const d of root.present) {
                 const st = (root.report.sinks || {})[d.name] || {};
@@ -285,12 +320,14 @@ Singleton {
             }
             root.store = s;
             root.save();
+            const f = {};
+            for (const d of root.present) f[d.name] = 0;
+            root.firstSeen = f;
             root.known = root.present.map(p => p.name);
             root.inUse = root.liveDefault;
             root.playing = root.liveDefault;
             root.armed = true;
-            for (const d of root.present) root.syncEq(d.name);
-            root.unstack();
+            root.anchor();
         });
     }
 
@@ -298,6 +335,6 @@ Singleton {
 
     IpcHandler {
         target: "outputs"
-        function state(): string { return JSON.stringify({ playing: root.playing, inUse: root.inUse, rows: root.rows, route: AudioRoute.summary }); }
+        function state(): string { return JSON.stringify({ playing: root.playing, inUse: root.inUse, configured: root.configured, rows: root.rows, route: root.route }); }
     }
 }

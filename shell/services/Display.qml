@@ -83,7 +83,7 @@ Singleton {
     // (an open colour app → accurate, unplugged → battery); preset = in effect.
     readonly property var presets: [
         { id: "everyday", label: "Everyday",  about: "Each screen at its configured refresh rate" },
-        { id: "accurate", label: "Accurate",  about: "Night Shift held off · strict colour pipeline, for judging colour" },
+        { id: "accurate", label: "Accurate",  about: "Night Shift held off · strict color pipeline, for judging color" },
         { id: "movie",    label: "Movie",     about: "Monitor at 120 Hz: 24, 30 and 60 fps play without judder" },
         { id: "gaming",   label: "Game",      about: "Game look: no blur, shadows or animation · tearing allowed" },
         { id: "battery",  label: "Battery",   about: "Built-in screen at 60 Hz" }

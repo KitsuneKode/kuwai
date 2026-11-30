@@ -33,6 +33,11 @@ own Xvfb, inert helpers: bin/kuwai-ui-test --case rehearse), never in the
 session. Out come one picture per scene, a contact sheet with each fault
 boxed (red: wrong, amber: look at it), and one line per fault.
 
+Rehearse is the fast, deterministic static gate (Xvfb, no layer-shell, no
+Hyprland Lua). For interactive and compositor-coupled checks (real layer-shell,
+multi-monitor, pointer/keyboard input, Lua reloads), use
+bin/kuwai-sandbox-session (docs/AGENT-OS.md).
+
 The known faults (tests/ui/rehearsal-known.txt) are a debt list, not an
 excuse: --gate fails on a new fault and also on a listed one that is gone,
 so the list only ever gets shorter. Exit 2: could not stage (no bwrap, qs,
