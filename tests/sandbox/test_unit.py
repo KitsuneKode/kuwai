@@ -375,3 +375,20 @@ def test_reap_only_touches_sandbox_named_folders(tmp_path):
     os.utime(old, (time.time() - 30 * 3600, time.time() - 30 * 3600))
     sbx.reap_dead_sandboxes(base)
     assert foreign.exists() and old.exists()
+
+
+def test_translate_jail_runtime_path_stays_inside_rt_dir(tmp_path):
+    rt = tmp_path / "rt"
+    log_dir = rt / "quickshell/by-id/abc"
+    log_dir.mkdir(parents=True)
+    log_file = log_dir / "log.qslog"
+    log_file.write_text("ok", encoding="utf-8")
+    outside = tmp_path / "secret.log"
+    outside.write_text("secret", encoding="utf-8")
+    (rt / "escape.log").symlink_to(outside)
+
+    assert sbx.translate_jail_runtime_path(rt, "/run/k/quickshell/by-id/abc/log.qslog") == str(log_file.resolve())
+    assert sbx.translate_jail_runtime_path(rt, "/run/k/../../etc/passwd") == ""
+    assert sbx.translate_jail_runtime_path(rt, "/run/k/escape.log") == ""
+    assert sbx.translate_jail_runtime_path(rt, "/etc/passwd") == ""
+    assert sbx.translate_jail_runtime_path(rt, "") == ""

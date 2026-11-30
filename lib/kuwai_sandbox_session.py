@@ -189,6 +189,24 @@ def cap_untrusted(value, limit=UNTRUSTED_CAP):
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+def translate_jail_runtime_path(rt_dir, jail_path):
+    raw = str(jail_path or "")
+    if not raw.startswith("/run/k/"):
+        return ""
+    rel = raw[len("/run/k/") :]
+    if not rel or ".." in Path(rel).parts:
+        return ""
+    rt_real = Path(os.path.realpath(str(rt_dir)))
+    candidate = rt_real / rel
+    try:
+        cand_real = Path(os.path.realpath(str(candidate)))
+    except OSError:
+        return ""
+    if rt_real not in cand_real.parents:
+        return ""
+    return str(cand_real)
+
+
 def parse_duration_s(spec, default_s):
     if spec is None or spec == "":
         return default_s
@@ -1898,6 +1916,7 @@ def cmd_start(args, env=None):
             except (OSError, ValueError, subprocess.TimeoutExpired):
                 sup_pid = None
 
+        host_shell_log = translate_jail_runtime_path(rt_dir, ready_data.get("shell_log", ""))
         state = {
             "id": sid,
             "worktree": str(worktree),
@@ -1910,7 +1929,7 @@ def cmd_start(args, env=None):
             "wayland_display": ready_data["wayland_display"],
             "outputs": ready_data["outputs"],
             "shell_loaded": ready_data["shell_loaded"],
-            "shell_log": ready_data.get("shell_log", ""),
+            "shell_log": host_shell_log,
             "render_node": render,
             "net": bool(args.net),
             "xwayland": bool(args.xwayland),
@@ -1928,7 +1947,7 @@ def cmd_start(args, env=None):
             "live_checkout": is_live_checkout,
             "outputs": ready_data["outputs"],
             "hypr": {"instance": ready_data["hypr_instance"]},
-            "shell": {"loaded": ready_data["shell_loaded"], "log": ready_data.get("shell_log", "")},
+            "shell": {"loaded": ready_data["shell_loaded"], "log": host_shell_log},
             "render": render,
             "net": bool(args.net),
             "pid": sup_pid,
