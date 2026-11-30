@@ -122,3 +122,19 @@ def reap(base, run_prefix, gnupg_prefix, failed_keep_s):
                 pass
         gone["agents"].append(pid)
     return gone
+
+
+def manager_test_vars(real_env):
+    """The PYTEST_* and kuwai-pytest entries in the real user manager's environment, read once,
+    read-only, with the addresses the run had before it isolated itself. None when no manager answers."""
+    env = {k: real_env[k] for k in ("PATH", "HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS") if real_env.get(k)}
+    if not env.get("XDG_RUNTIME_DIR"):
+        return None
+    try:
+        r = subprocess.run(["systemctl", "--user", "show-environment"], env=env, stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    return {line for line in r.stdout.splitlines() if line.startswith("PYTEST_") or "kuwai-pytest" in line}

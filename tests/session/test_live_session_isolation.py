@@ -3,6 +3,7 @@ buses at a folder of the run's own; these fail when that stops being true, befor
 writes into the user manager (cf57c49c's teardown test once set HYPRLAND_INSTANCE_SIGNATURE=old there)."""
 import os
 import re
+import sys
 import subprocess
 import tempfile
 from pathlib import Path
@@ -51,3 +52,36 @@ def test_no_session_test_names_the_real_runtime_folder_or_bus():
 
 def test_the_real_runtime_folder_is_not_where_tests_run():
     assert not os.environ["XDG_RUNTIME_DIR"].startswith(REAL_RUNTIME)
+
+
+FAKE_MANAGER = """#!/bin/sh
+case "$XDG_RUNTIME_DIR" in */runtime) exit 1 ;; esac
+n=$(cat "$XDG_RUNTIME_DIR/reads" 2>/dev/null || echo 0)
+echo $((n + 1)) >"$XDG_RUNTIME_DIR/reads"
+echo HOME=/home/owner
+if [ "$n" -ge 1 ] && [ -e "$XDG_RUNTIME_DIR/leak" ]; then echo PYTEST_VERSION=9.2.0; fi
+"""
+
+
+@pytest.mark.parametrize("leak", [False, True])
+def test_a_run_fails_when_the_real_manager_gains_a_test_environment(tmp_path, leak):
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "systemctl").write_text(FAKE_MANAGER)
+    (fake / "systemctl").chmod(0o755)
+    real = tmp_path / "owner-runtime"
+    real.mkdir(mode=0o700)
+    if leak:
+        (real / "leak").touch()
+    env = {"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path), "LANG": "C.UTF-8",
+           "XDG_RUNTIME_DIR": str(real), "DBUS_SESSION_BUS_ADDRESS": f"unix:path={real}/bus",
+           "TMPDIR": tempfile.gettempdir()}
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                        "tests/session/test_live_session_isolation.py::test_the_real_runtime_folder_is_not_where_tests_run"],
+                       cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+    assert (real / "reads").read_text().strip() == "2", "read once before isolating, once at the end"
+    if leak:
+        assert r.returncode == 1, r.stdout + r.stderr
+        assert "gained a test's environment" in r.stderr and "PYTEST_VERSION=9.2.0" in r.stderr
+    else:
+        assert r.returncode == 0, r.stdout + r.stderr
