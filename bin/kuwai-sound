@@ -8,6 +8,8 @@
                                 makes EasyEffects load PRESET on NODE, for each of its output routes;
                                 an empty PRESET loads "No effects" (an empty chain kuwai writes once).
                                 --now also loads it into a running EasyEffects (for the output in use)
+  kuwai-sound start             starts EasyEffects through its user unit (easyeffects.service), the one
+                                way kuwai starts it; never runs it itself
   kuwai-sound migrate           writes the autoload files EasyEffects 8 reads for the old
                                 one-file-per-device ones, for the outputs that are here
 
@@ -125,8 +127,10 @@ def read_json(path):
 
 
 def write_json(path, doc):
-    """Writes doc whole beside EasyEffects' folders, then renames it into place: a reader sees the old
-    file or the new one, never a missing or partial one."""
+    """Writes doc whole in the staging folder beside EasyEffects' folders, syncs it, then renames it
+    into place: a reader sees the old file or the new one, never a missing or partial one. Nothing is
+    ever created, truncated or removed inside a folder EasyEffects watches; if the rename can't be
+    atomic (another filesystem), nothing is written."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     os.makedirs(staging_dir(), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=staging_dir(), prefix="write-", suffix=".part")
@@ -134,19 +138,17 @@ def write_json(path, doc):
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(doc, f, indent=4)
             f.write("\n")
-        try:
-            os.replace(tmp, path)
-        except OSError as e:
-            if e.errno != errno.EXDEV:
-                raise
-            near = os.path.join(os.path.dirname(path), "." + os.path.basename(path) + ".part")
-            with open(near, "w", encoding="utf-8") as f:
-                json.dump(doc, f, indent=4)
-                f.write("\n")
-            os.replace(near, path)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise
+        return False
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
+    return True
 
 
 def autoload_path(node, route):
@@ -175,8 +177,7 @@ def autoload_files():
 
 def ensure_flat():
     path = os.path.join(presets_dir(), FLAT + ".json")
-    if not os.path.exists(path):
-        write_json(path, FLAT_PRESET)
+    return os.path.exists(path) or write_json(path, FLAT_PRESET)
 
 
 def status():
@@ -185,7 +186,7 @@ def status():
     files = autoload_files()
     by_name = {n: d for n, d in files}
     report = {"presets": presets(), "flat": FLAT, "readable": here is not None, "running": effects_running(doc),
-              "sinks": {}, "stale": []}
+              "unit": unit_loaded(), "sinks": {}, "stale": []}
     for name, s in (here or {}).items():
         current = by_name.get(safe(name) + ":" + safe(s["route"]) + ".json")
         legacy = by_name.get(safe(name) + ".json")
@@ -200,6 +201,29 @@ def status():
         if here is not None and device in here and n not in live:
             report["stale"].append({"device": device, "file": n, "preset": str(d.get("preset-name") or "")})
     return report
+
+
+UNIT = "easyeffects.service"
+
+
+def unit_loaded():
+    try:
+        out = subprocess.run(["systemctl", "--user", "show", "-p", "LoadState", "--value", UNIT], capture_output=True,
+                             text=True, timeout=6, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.returncode == 0 and out.stdout.strip() == "loaded"
+
+
+def start_effects():
+    if not unit_loaded():
+        return {"ok": False, "reason": "no-unit"}
+    try:
+        out = subprocess.run(["systemctl", "--user", "start", "--no-block", UNIT], capture_output=True, text=True,
+                             timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return {"ok": False, "reason": "systemctl"}
+    return {"ok": out.returncode == 0}
 
 
 def load_now(name):
@@ -225,15 +249,16 @@ def set_eq(node, preset, now=False):
     if node not in here:
         return {"ok": False, "reason": "absent"}
     name = preset or FLAT
-    if not preset:
-        ensure_flat()
+    if not preset and not ensure_flat():
+        return {"ok": False, "reason": "staging"}
     s = here[node]
     written = 0
     for route in s["routes"]:
         path = autoload_path(node, route)
         doc = {"device": node, "device-description": s["description"], "device-profile": route, "preset-name": name}
         if read_json(path) != doc:
-            write_json(path, doc)
+            if not write_json(path, doc):
+                return {"ok": False, "reason": "staging"}
             written += 1
     loaded = bool(now) and effects_running(listed) and load_now(name)
     return {"ok": True, "written": written, "preset": name, "loaded": loaded}
@@ -273,11 +298,15 @@ def main(argv):
         res = set_eq(argv[2], argv[3], len(argv) == 5)
         print(json.dumps(res))
         return 0 if res["ok"] else 1
+    if len(argv) == 2 and argv[1] == "start":
+        res = start_effects()
+        print(json.dumps(res))
+        return 0 if res["ok"] else 1
     if len(argv) == 2 and argv[1] == "migrate":
         res = migrate()
         print(json.dumps(res))
         return 0 if res["ok"] else 1
-    sys.stderr.write("usage: kuwai-sound status | eq NODE PRESET [--now] | migrate\n")
+    sys.stderr.write("usage: kuwai-sound status | eq NODE PRESET [--now] | start | migrate\n")
     return 2
 
 

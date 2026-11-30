@@ -21,7 +21,11 @@ kuwai decides where sound plays so you don't have to, and never moves it to some
 - **Place in the list**: what plays first when the output in use goes.
 - **Forget it**, for an output that isn't here.
 
-**Playing now** says the output, what's plugged into it, and the EQ that is really on ("Cadenza EQ", or "EQ off" when EasyEffects isn't running or is bypassed). The playing row in the list says the same. When EasyEffects isn't running, **Start EQ** starts it.
+**Playing now** says the output, what's plugged into it, and the EQ that is really on ("Cadenza EQ", or "EQ off" when EasyEffects isn't running or is bypassed). The playing row in the list says the same. When EasyEffects isn't running, **Start EQ** starts its user unit.
+
+### EasyEffects runs as a user unit
+
+Run EasyEffects as `easyeffects.service` in the user manager (`ExecStart=/usr/bin/easyeffects --service-mode --hide-window`, `Restart=on-failure`, `WantedBy=graphical-session.target`), so a crash restarts it in seconds instead of leaving the EQ and the calls mic chain gone. kuwai never runs EasyEffects itself: **Start EQ** is `systemctl --user start easyeffects.service` (`bin/kuwai-sound start`) and shows only when that unit exists. Start it one way only: not also from a Hyprland exec line or an XDG autostart entry.
 
 The same list orders **Output** in the Sound panel, and picking an output there goes through the same path.
 

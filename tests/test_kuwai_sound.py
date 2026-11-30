@@ -2,8 +2,11 @@
 it reads them (<node>:<route description>.json), "none" is a real empty preset, nothing in a folder
 EasyEffects watches is ever deleted or half-written (a file going away under its listing aborts
 EasyEffects 8.3.3), and nothing outside EasyEffects' own folder is written."""
+import ctypes
+import ctypes.util
 import json
 import os
+import struct
 import subprocess
 from pathlib import Path
 
@@ -50,6 +53,10 @@ def env(tmp_path):
     ee = bin_ / "easyeffects"
     ee.write_text(f'#!/bin/sh\necho "$*" >> "{tmp_path}/easyeffects.calls"\n')
     ee.chmod(0o755)
+    sc = bin_ / "systemctl"
+    sc.write_text(f'#!/bin/sh\necho "$*" >> "{tmp_path}/systemctl.calls"\n'
+                  f'case "$*" in *show*) [ -e "{tmp_path}/no-unit" ] && echo not-found || echo loaded ;; esac\n')
+    sc.chmod(0o755)
     e = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", XDG_DATA_HOME=str(data), HOME=str(tmp_path))
     return {"env": e, "data": data, "auto": data / "easyeffects" / "autoload" / "output", "tmp": tmp_path, "answer": answer}
 
@@ -206,3 +213,61 @@ def test_a_bad_command_is_a_usage_error(env):
     assert out.returncode == 2 and "usage" in out.stderr
     out = subprocess.run([str(HELPER), "eq", JA11, "cadenza", "--later"], env=env["env"], capture_output=True, text=True)
     assert out.returncode == 2
+
+
+IN_MODIFY, IN_CLOSE_WRITE, IN_MOVED_FROM, IN_MOVED_TO, IN_CREATE, IN_DELETE = 0x2, 0x8, 0x40, 0x80, 0x100, 0x200
+
+
+class Inotify:
+    def __init__(self, *dirs):
+        self.libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
+        self.fd = self.libc.inotify_init1(os.O_NONBLOCK)
+        assert self.fd >= 0
+        for d in dirs:
+            assert self.libc.inotify_add_watch(self.fd, str(d).encode(), 0xFFF) >= 0
+
+    def events(self):
+        out = []
+        while True:
+            try:
+                buf = os.read(self.fd, 65536)
+            except BlockingIOError:
+                break
+            i = 0
+            while i < len(buf):
+                _, mask, _, size = struct.unpack_from("iIII", buf, i)
+                name = buf[i + 16:i + 16 + size].rstrip(b"\0").decode()
+                out.append((mask, name))
+                i += 16 + size
+        os.close(self.fd)
+        return out
+
+
+def test_easyeffects_folders_see_only_whole_files_renamed_in(env):
+    legacy(env, JA11, "JadeAudio JA11", "cadenza")
+    (env["auto"] / (D07 + ":analog-stereo.json")).write_text(json.dumps(
+        {"device": D07, "device-description": "Audiocular D07", "device-profile": "analog-stereo", "preset-name": "cadenza"}))
+    watch = Inotify(env["auto"], env["data"] / "easyeffects" / "output")
+    run(env, "migrate")
+    for preset in ("", "cadenza", "", "cadenza"):
+        assert run(env, "eq", SPK, preset)[1]["ok"]
+        assert run(env, "eq", JA11, preset, "--now")[1]["ok"]
+    run(env, "status")
+    seen = watch.events()
+    bad = [(hex(m), n) for m, n in seen if m & (IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MODIFY | IN_CLOSE_WRITE)]
+    assert bad == []
+    assert any(m & IN_MOVED_TO for m, n in seen)
+    assert all(n.endswith(".json") for m, n in seen if m & IN_MOVED_TO)
+
+
+def test_easyeffects_is_started_only_through_its_user_unit(env):
+    code, res = run(env, "start")
+    assert code == 0 and res["ok"]
+    calls = (env["tmp"] / "systemctl.calls").read_text().split("\n")
+    assert "--user start --no-block easyeffects.service" in calls
+    assert not (env["tmp"] / "easyeffects.calls").exists()
+    assert run(env, "status")[1]["unit"] is True
+    (env["tmp"] / "no-unit").touch()
+    code, res = run(env, "start")
+    assert code == 1 and res["reason"] == "no-unit"
+    assert run(env, "status")[1]["unit"] is False

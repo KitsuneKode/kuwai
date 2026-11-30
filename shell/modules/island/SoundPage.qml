@@ -27,8 +27,8 @@ Column {
         SettingsRow {
             visible: !!page.playingRow && !!page.route.stopped && Outputs.presets.length > 0
             label: "EQ isn't running"
-            detail: "Your EQ presets come back when it starts"
-            Button { kind: "secondary"; height: Theme.sp(30); size: Theme.tSub; text: "Start EQ"; onClicked: Outputs.startEq() }
+            detail: Outputs.report.unit ? "Your EQ presets come back when it starts" : "Start EasyEffects to use your EQ presets"
+            Button { visible: !!Outputs.report.unit; kind: "secondary"; height: Theme.sp(30); size: Theme.tSub; text: "Start EQ"; onClicked: Outputs.startEq() }
         }
     }
 

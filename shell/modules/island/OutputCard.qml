@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.config
 import qs.components
 import qs.components.ui
@@ -186,7 +187,7 @@ Item {
             visible: card.choosing
             spacing: Theme.s2
             Repeater {
-                model: card.choosing ? card.choices : []
+                model: ScriptModel { values: card.choosing ? card.choices : []; objectProp: "name" }
                 Button {
                     required property var modelData
                     kind: "secondary"

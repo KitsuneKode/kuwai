@@ -14,7 +14,7 @@ Singleton {
     property bool pinned: false
     property var store: O.empty()
     property bool storeLoaded: false
-    property var report: ({ presets: [], sinks: {}, readable: false, running: false })
+    property var report: ({ presets: [], sinks: {}, readable: false, running: false, unit: false })
     property bool reportLoaded: false
     property var present: []
     property string playing: ""
@@ -255,9 +255,8 @@ Singleton {
     }
     function forget(name) { if (dev(name)) return; store = O.forget(store, name); save(); }
     function startEq() {
-        if (pinned || report.running) return;
-        Apps.run(["easyeffects", "--service-mode", "--hide-window"]);
-        startedEq.restart();
+        if (pinned || report.running || !report.unit) return;
+        helper(["start"], () => startedEq.restart());
     }
     Timer { id: startedEq; interval: 3000; onTriggered: root.refresh() }
 
