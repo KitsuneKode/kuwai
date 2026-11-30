@@ -31173,6 +31173,682 @@
      false
     ]
    ]
+  },
+  {
+   "id": "sweep/not-installed",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "sweep/stale-battery",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "onBattery",
+     true
+    ],
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-10800s",
+      "stale": false,
+      "root": "/home/ada/Projects",
+      "reclaimable": 36000000000.0,
+      "safe": 29000000000.0,
+      "caution": 7000000000.0,
+      "protected": 12,
+      "idle": {
+       "days": 30,
+       "projects": 5,
+       "bytes": 31800000000.0,
+       "kinds": [
+        {
+         "kind": "node_modules",
+         "bytes": 22000000000.0,
+         "count": 19
+        },
+        {
+         "kind": "target",
+         "bytes": 6100000000.0,
+         "count": 4
+        },
+        {
+         "kind": ".next",
+         "bytes": 2400000000.0,
+         "count": 6
+        },
+        {
+         "kind": "dist",
+         "bytes": 900000000.0,
+         "count": 11
+        },
+        {
+         "kind": ".venv",
+         "bytes": 400000000.0,
+         "count": 2
+        }
+       ]
+      },
+      "kinds": [
+       {
+        "kind": "node_modules",
+        "bytes": 22000000000.0,
+        "count": 19
+       },
+       {
+        "kind": "target",
+        "bytes": 6100000000.0,
+        "count": 4
+       },
+       {
+        "kind": ".next",
+        "bytes": 2400000000.0,
+        "count": 6
+       },
+       {
+        "kind": "dist",
+        "bytes": 900000000.0,
+        "count": 11
+       },
+       {
+        "kind": ".venv",
+        "bytes": 400000000.0,
+        "count": 2
+       }
+      ],
+      "projects": [
+       {
+        "name": "old-shop",
+        "path": "/home/ada/Projects/old-shop",
+        "bytes": 9400000000.0,
+        "idleDays": 212
+       },
+       {
+        "name": "sweep-ui",
+        "path": "/home/ada/Projects/kuwai/.worktrees/sweep-ui",
+        "bytes": 6300000000.0,
+        "idleDays": 44
+       },
+       {
+        "name": "rust-raytracer",
+        "path": "/home/ada/Projects/rust-raytracer",
+        "bytes": 6100000000.0,
+        "idleDays": 130
+       },
+       {
+        "name": "hackathon-2025",
+        "path": "/home/ada/Projects/hackathon-2025",
+        "bytes": 3800000000.0,
+        "idleDays": 340
+       },
+       {
+        "name": "blog",
+        "path": "/home/ada/Projects/blog",
+        "bytes": 1200000000.0,
+        "idleDays": 61
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "sweep/receipt-trash",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-2700s",
+      "stale": false,
+      "root": "/home/ada/Projects",
+      "reclaimable": 36000000000.0,
+      "safe": 29000000000.0,
+      "caution": 7000000000.0,
+      "protected": 12,
+      "idle": {
+       "days": 30,
+       "projects": 5,
+       "bytes": 31800000000.0,
+       "kinds": [
+        {
+         "kind": "node_modules",
+         "bytes": 22000000000.0,
+         "count": 19
+        },
+        {
+         "kind": "target",
+         "bytes": 6100000000.0,
+         "count": 4
+        },
+        {
+         "kind": ".next",
+         "bytes": 2400000000.0,
+         "count": 6
+        },
+        {
+         "kind": "dist",
+         "bytes": 900000000.0,
+         "count": 11
+        },
+        {
+         "kind": ".venv",
+         "bytes": 400000000.0,
+         "count": 2
+        }
+       ]
+      },
+      "kinds": [
+       {
+        "kind": "node_modules",
+        "bytes": 22000000000.0,
+        "count": 19
+       },
+       {
+        "kind": "target",
+        "bytes": 6100000000.0,
+        "count": 4
+       },
+       {
+        "kind": ".next",
+        "bytes": 2400000000.0,
+        "count": 6
+       },
+       {
+        "kind": "dist",
+        "bytes": 900000000.0,
+        "count": 11
+       },
+       {
+        "kind": ".venv",
+        "bytes": 400000000.0,
+        "count": 2
+       }
+      ],
+      "projects": [
+       {
+        "name": "old-shop",
+        "path": "/home/ada/Projects/old-shop",
+        "bytes": 9400000000.0,
+        "idleDays": 212
+       },
+       {
+        "name": "sweep-ui",
+        "path": "/home/ada/Projects/kuwai/.worktrees/sweep-ui",
+        "bytes": 6300000000.0,
+        "idleDays": 44
+       },
+       {
+        "name": "rust-raytracer",
+        "path": "/home/ada/Projects/rust-raytracer",
+        "bytes": 6100000000.0,
+        "idleDays": 130
+       },
+       {
+        "name": "hackathon-2025",
+        "path": "/home/ada/Projects/hackathon-2025",
+        "bytes": 3800000000.0,
+        "idleDays": 340
+       },
+       {
+        "name": "blog",
+        "path": "/home/ada/Projects/blog",
+        "bytes": 1200000000.0,
+        "idleDays": 61
+       }
+      ]
+     }
+    ],
+    [
+     "Sweep",
+     "receiptRaw",
+     {
+      "receiptVersion": 1,
+      "id": "rehearsal-trash",
+      "completedAt": "@now-120iso",
+      "targetDir": "/home/ada/Projects",
+      "mode": "trash",
+      "deletedCount": 5,
+      "failedCount": 0,
+      "unattemptedCount": 0,
+      "stopped": false,
+      "totalBytesFreed": 0,
+      "totalBytesMoved": 3758096384
+     }
+    ]
+   ]
+  },
+  {
+   "id": "sweep/empty",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-600s",
+      "root": "/home/ada/Projects",
+      "reclaimable": 0,
+      "safe": 0,
+      "caution": 0,
+      "protected": 0,
+      "idle": {
+       "days": 30,
+       "projects": 0,
+       "bytes": 0,
+       "kinds": []
+      },
+      "kinds": [],
+      "projects": []
+     }
+    ]
+   ]
+  },
+  {
+   "id": "system/ports",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       },
+       {
+        "port": 5432,
+        "host": "192.168.1.20",
+        "proc": "postgres",
+        "what": "postgres",
+        "project": "household",
+        "pid": 4303,
+        "start": 1003,
+        "age": 172800,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 92600000,
+        "cpu": 0.4,
+        "local": false
+       },
+       {
+        "port": 8080,
+        "host": "0.0.0.0",
+        "proc": "python",
+        "what": "uvicorn api",
+        "project": "shopfront",
+        "pid": 4304,
+        "start": 1004,
+        "age": 540,
+        "agent": "agy",
+        "parentApp": "Kitty",
+        "memBytes": 145000000,
+        "cpu": 5.7,
+        "local": false
+       }
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-armed",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       },
+       {
+        "port": 5432,
+        "host": "192.168.1.20",
+        "proc": "postgres",
+        "what": "postgres",
+        "project": "household",
+        "pid": 4303,
+        "start": 1003,
+        "age": 172800,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 92600000,
+        "cpu": 0.4,
+        "local": false
+       },
+       {
+        "port": 8080,
+        "host": "0.0.0.0",
+        "proc": "python",
+        "what": "uvicorn api",
+        "project": "shopfront",
+        "pid": 4304,
+        "start": 1004,
+        "age": 540,
+        "agent": "agy",
+        "parentApp": "Kitty",
+        "memBytes": 145000000,
+        "cpu": 5.7,
+        "local": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Ports",
+     "call",
+     "press",
+     [
+      "4301:1001",
+      "stop",
+      "marketplace"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-worst",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "worst",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev --turbo --experimental-https",
+        "project": "marketplace-with-an-extraordinarily-long-project-name",
+        "pid": 4301,
+        "start": 1001,
+        "age": 604800,
+        "agent": "claude-opus",
+        "parentApp": "Kitty",
+        "memBytes": 2412000000,
+        "cpu": 98.4,
+        "local": true
+       },
+       {
+        "port": 65535,
+        "host": "192.168.1.20",
+        "proc": "postgres",
+        "what": "postgres",
+        "project": "household",
+        "pid": 4303,
+        "start": 1003,
+        "age": 172800,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 92600000,
+        "cpu": 0.4,
+        "local": false
+       }
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-empty",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-error",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "failed",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "welcome/whats-new-worst",
+   "name": "welcome",
+   "panel": "WelcomePanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Welcome",
+     "version",
+     "2026.11.30-super-long-release-tag"
+    ],
+    [
+     "Welcome",
+     "loaded",
+     true
+    ],
+    [
+     "Welcome",
+     "settingsChecked",
+     true
+    ],
+    [
+     "Welcome",
+     "announced",
+     true
+    ],
+    [
+     "Welcome",
+     "seen",
+     "2026.11.29"
+    ],
+    [
+     "Welcome",
+     "notes",
+     [
+      {
+       "group": "The notch",
+       "text": "Super long changelog heading that wraps cleanly across lines without overlapping the icon or clipping at two hundred percent text scale."
+      },
+      {
+       "group": "Design",
+       "text": "Appearance: deterministic brand marks, bundled Geist fallback, and desktop app font synchronization with receipt-backed rollback."
+      },
+      {
+       "group": "System",
+       "text": "Listening ports: one-click stop, force-stop escalation, and local vs LAN network badges."
+      },
+      {
+       "group": "Storage",
+       "text": "Sweep: clean disk reclamation for idle project build artifacts and caches."
+      },
+      {
+       "group": "Agents",
+       "text": "Unified session tracking: Kitty terminals, T3 Code, and desktop hooks with failed-state badges."
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "welcome/empty",
+   "name": "welcome",
+   "panel": "WelcomePanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "version",
+     "0.1.0"
+    ],
+    [
+     "Welcome",
+     "loaded",
+     true
+    ],
+    [
+     "Welcome",
+     "settingsChecked",
+     true
+    ],
+    [
+     "Welcome",
+     "announced",
+     true
+    ],
+    [
+     "Welcome",
+     "seen",
+     "0.0.9"
+    ],
+    [
+     "Welcome",
+     "notes",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-loading",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "clear",
+     []
+    ],
+    [
+     "Ports",
+     "staged",
+     true
+    ],
+    [
+     "Ports",
+     "ready",
+     false
+    ],
+    [
+     "Ports",
+     "failed",
+     false
+    ]
+   ]
   }
  ]
 }

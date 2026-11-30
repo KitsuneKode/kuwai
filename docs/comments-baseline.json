@@ -1,6 +1,6 @@
 {
-  "total_comment_lines": 6976,
-  "files_with_comments": 253,
+  "total_comment_lines": 6973,
+  "files_with_comments": 252,
   "files": {
     "shell/components/ActionMenu.qml": 23,
     "shell/components/ArtImage.qml": 18,
@@ -232,7 +232,6 @@
     "tests/shell/clipstate.test.mjs": 8,
     "tests/shell/context-menu.test.mjs": 3,
     "tests/shell/dates.test.mjs": 9,
-    "tests/shell/moments.test.mjs": 3,
     "tests/shell/proximity.test.mjs": 6,
     "tests/shell/resource-lifecycle.test.mjs": 11,
     "tests/shell/spend.test.mjs": 6,

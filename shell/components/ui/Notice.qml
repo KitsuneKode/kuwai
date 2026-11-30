@@ -8,7 +8,9 @@ import qs.components
 
 Rectangle {
     id: n
-    property string glyph
+    property string glyph: ""
+    property string icon: ""
+    property string iconStyle: "bold"
     property string title
     property string detail
     property color tone: Theme.orange
@@ -23,7 +25,7 @@ Rectangle {
     radius: Theme.r3 - 2
     color: Qt.alpha(tone, Theme.tintNotice)
 
-    Icon { x: 14; y: n.stacked ? 10 : (n.height - height) / 2; nerd: n.glyph; size: Theme.sp(Theme.glyphM); color: n.tone }
+    Icon { x: 14; y: n.stacked ? 10 : (n.height - height) / 2; name: n.icon; nerd: n.glyph; style: n.iconStyle; size: Theme.sp(Theme.glyphM); color: n.tone }
     Column {
         id: col
         x: Theme.sp(42); y: n.stacked ? 10 : (n.height - implicitHeight) / 2

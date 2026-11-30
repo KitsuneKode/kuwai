@@ -72,7 +72,7 @@ Item {
             anchors.centerIn: parent
             width: parent.width - 3; height: width
             sourceSize: Qt.size(26, 26)
-            source: am.t3 ? NotifAdapters.entryIcon("t3code") : ""
+            source: am.t3 ? (NotifAdapters.entryIcon("t3code") || NotifAdapters.entryIcon("com.t3tools.T3Code") || (Kittymux.brandDir + "/t3.svg")) : ""
             smooth: true; mipmap: true
         }
     }

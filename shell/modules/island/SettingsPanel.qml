@@ -113,7 +113,20 @@ FocusScope {
         else return;
         event.accepted = true;
     }
-    onCurrentChanged: { scrollTo.stop(); pageFlick.contentY = 0; if (!query) sideFlick.reveal(current); markLater.restart(); }
+    Spring {
+        id: pageSpring
+        tier: Theme.springModerate
+        target: 1
+        epsilon: 0.005
+        Component.onCompleted: settle()
+    }
+    onCurrentChanged: {
+        scrollTo.stop();
+        pageFlick.contentY = 0;
+        if (!query) sideFlick.reveal(current);
+        markLater.restart();
+        if (!Theme.reduceMotion) { pageSpring.value = Math.min(pageSpring.value, 0.4); pageSpring.target = 1; }
+    }
     // A control reached with Tab scrolls into view.
     readonly property Item focusedItem: Window.activeFocusItem
     onFocusedItemChanged: {
@@ -228,15 +241,29 @@ FocusScope {
               if (y < contentY) contentY = y;
               else if (y + h > contentY + height) contentY = y + h - height;
           }
+        Item {
+            id: sideWrap
+            visible: !settings.query
+            width: parent.width
+            height: sideCol.implicitHeight
+            FluidHighlight {
+                z: 0
+                target: !settings.query && settings.current >= 0 && settings.current < sideRep.count ? sideRep.itemAt(settings.current) : null
+                lit: target !== null
+                radius: Theme.r2
+                fill: Theme.wash(2)
+                glideKeys: true
+            }
         Column {
             id: sideCol
-            visible: !settings.query
+            z: 1
             width: parent.width
             spacing: 2
             Accessible.role: Accessible.PageTabList
             Accessible.name: "Settings"
 
             Repeater {
+                id: sideRep
                 model: settings.sections
                 Rectangle {
                     id: item
@@ -245,8 +272,8 @@ FocusScope {
                     readonly property bool on: settings.current === index
                     width: parent.width
                     height: Math.max(36, sideLabel.implicitHeight + 10)
-                    radius: 9
-                    color: on ? Theme.wash(2) : itemArea.containsMouse ? Theme.rowHover : "transparent"
+                    radius: Theme.r2
+                    color: !on && itemArea.containsMouse ? Theme.rowHover : "transparent"
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                     Rectangle {
                         id: chip
@@ -257,7 +284,7 @@ FocusScope {
                     }
                     Label { id: sideLabel; anchors { left: chip.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                     wrapMode: Text.Wrap; maximumLineCount: 2
-                    text: item.modelData.label; size: Theme.tBody; weight: item.on ? Theme.wMedium : Theme.wRegular }
+                    text: item.modelData.label; size: Theme.tBody; weight: Theme.wMedium; color: item.on ? Theme.textPrimary : Theme.textSecondary }
                     MouseArea { id: itemArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: settings.current = item.index }
                     Accessible.role: Accessible.PageTab
                     Accessible.name: item.modelData.label
@@ -265,6 +292,7 @@ FocusScope {
                     Accessible.onPressAction: settings.current = item.index
                 }
             }
+        }
         }
         // What the search found: the row's name, and where it lives.
         Column {
@@ -363,6 +391,8 @@ FocusScope {
             Loader {
                 id: page
                 width: parent.width
+                opacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, pageSpring.value))
+                transform: Translate { y: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, pageSpring.value))) * Theme.s2 }
                 sourceComponent: [barPage, clockPage, notifPage, assistantPage, appearancePage, motionPage, keyboardPage, shortcutsPage, pointerPage, displaysPage, islandRestPage, dictationPage, workspacesPage, powerPage, saverPage, timePage, clipboardPage, updatesPage, aboutPage][settings.current]
             }
         }

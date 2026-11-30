@@ -207,6 +207,7 @@ Scope {
                 Region { item: split.pills.length > 5 && split.pills[5].visible && split.pills[5].enabled ? split.pills[5].inputTarget : null }
                 Region { item: split.pills.length > 6 && split.pills[6].visible && split.pills[6].enabled ? split.pills[6].inputTarget : null }
                 Region { item: split.pills.length > 7 && split.pills[7].visible && split.pills[7].enabled ? split.pills[7].inputTarget : null }
+                Region { item: split.pills.length > 8 && split.pills[8].visible && split.pills[8].enabled ? split.pills[8].inputTarget : null }
                 Region { item: voxSat.visible && voxSat.enabled ? voxSat.inputTarget : null }
             }
             // Nearing the island: the pointer resting on the top edge over it

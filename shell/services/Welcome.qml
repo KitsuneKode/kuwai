@@ -39,9 +39,9 @@ Singleton {
         id: changelog
         path: Paths.root + "/CHANGELOG.md"
         printErrors: false
-        onLoaded: root.notes = W.notesFor(text(), root.version)
+        onLoaded: root.notes = W.notesFor(text(), root.version, 14)
     }
-    onVersionChanged: if (changelog.loaded) notes = W.notesFor(changelog.text(), version)
+    onVersionChanged: if (changelog.loaded) notes = W.notesFor(changelog.text(), version, 14)
     property bool announced: false
     Timer {
         interval: 6000
@@ -50,7 +50,7 @@ Singleton {
             if (Saver.locked || Saver.showing || Island.panel !== "" || Notifs.centerOpen || Notifs.fullscreenNow) { restart(); return; }
             root.announced = true;
             if (root.mode === "first") Island.open("welcome", "", "pointer");
-            else Moments.show({ kind: "update", glyph: "\u{f06b0}", label: "kuwai " + root.version, value: "What's new", ring: -1, tone: Theme.textPrimary,
+            else Moments.show({ kind: "update", image: "file://" + Paths.root + "/shell/assets/brand/kuwai-mark-on-dark.svg", glyph: "\u{f06b0}", label: "kuwai " + root.version, value: "What’s new", ring: -1, tone: Theme.accent,
                                 go: () => Island.open("welcome", "", "pointer"), dismiss: () => root.markSeen() }, 8000);
         }
     }
