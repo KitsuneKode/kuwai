@@ -44,7 +44,7 @@ Item {
     // window (IslandBar takes this as the grown shape's width). Past that the
     // agents strip shows what fits and a "+N" (agents.room).
     readonly property real gap: 16
-    readonly property real sideW: Math.max(28 + caps.width, 28 + rightCol.width)
+    readonly property real sideW: Math.max(28 + leftCol.width, 28 + caps.width, 28 + rightCol.width)
     readonly property real maxW: Math.max(720, bar.implicitWidth - 40)
     // With music the card is the centre: the right column (the updates chip,
     // the status icons) ran under it at a fixed 720.
@@ -58,17 +58,17 @@ Item {
     implicitWidth: Math.min(maxW, Math.max(720, heldW))
     // Music playing: a second row under Now Playing for the machine and your
     // agents (they used to vanish, then to widen the island beside the card).
-    readonly property real mediaRowH: hover.media ? 42 : 0
-    implicitHeight: 148 + mediaRowH + (OllamaService.recentWork.length || OllamaService.bgWorking ? 38 : 0)
+    readonly property real mediaRowH: hover.media ? Theme.sp(42) : 0
+    implicitHeight: Theme.sp(148) + mediaRowH + (OllamaService.recentWork.length || OllamaService.bgWorking ? Theme.sp(38) : 0)
 
     // Recent background work from the assistant (done or failed while its panel
     // was closed): click one to open that chat.
     Row {
         visible: OllamaService.recentWork.length > 0 || OllamaService.bgWorking
         x: 18
-        y: 148 + hover.mediaRowH
-        height: 30
-        spacing: 8
+        y: Theme.sp(148) + hover.mediaRowH
+        height: Theme.sp(30)
+        spacing: Theme.s2
         Label {
             anchors.verticalCenter: parent.verticalCenter
             text: "Assistant"
@@ -79,9 +79,9 @@ Item {
         // What it's doing right now, in the shimmer the panel uses for thinking.
         Rectangle {
             visible: OllamaService.bgWorking
-            height: 26
+            height: Theme.sp(26)
             width: nowRow.implicitWidth + 18
-            radius: 13
+            radius: height / 2
             color: Qt.rgba(1, 1, 1, nowArea.containsMouse ? 0.12 : 0.07)
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             Row {
@@ -114,9 +114,9 @@ Item {
             Rectangle {
                 id: workChip
                 required property var modelData
-                height: 26
+                height: Theme.sp(26)
                 width: workRow.implicitWidth + 16
-                radius: 13
+                radius: height / 2
                 color: Qt.rgba(1, 1, 1, workArea.containsMouse ? 0.12 : 0.07)
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                 Row {
@@ -136,7 +136,7 @@ Item {
                         size: Theme.tSub
                         color: Theme.textSecondary
                         elide: Text.ElideRight
-                        width: Math.min(implicitWidth, 200)
+                        width: Math.min(implicitWidth, Theme.sp(200))
                     }
                 }
                 MouseArea { id: workArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: OllamaService.openSession(workChip.modelData.sessionId) }
@@ -152,24 +152,25 @@ Item {
 
     // ── Left: where ──────────────────────────────────────────────────────
     Column {
+        id: leftCol
         x: 28; y: 24
-        width: 200
-        spacing: 16
+        width: Theme.sp(200)
+        spacing: Theme.s4
         Row {
-            spacing: 8
+            spacing: Theme.s2
             // Quieter on a screen that isn't focused, like its pills.
             opacity: hover.bar.focusedHere ? 1 : 0.55
             Item {
                 id: appIcon
-                width: 18; height: 18
+                width: Theme.glyphM; height: Theme.glyphM
                 anchors.verticalCenter: parent.verticalCenter
                 readonly property string path: hover.app && hover.app.icon ? NotifAdapters.iconSource(hover.app.icon) : ""
                 IconImage { anchors.fill: parent; visible: appIcon.path !== ""; source: appIcon.path; asynchronous: true }
-                Text { visible: appIcon.path === ""; anchors.centerIn: parent; text: "\u{f05b5}"; font.family: Theme.fontGlyph; font.pixelSize: 14; color: Theme.textSecondary }
+                Icon { visible: appIcon.path === ""; anchors.centerIn: parent; name: "app-window"; size: Theme.tBody; color: Theme.textSecondary }
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, 170)
+                width: Math.min(implicitWidth, Theme.sp(170))
                 elide: Text.ElideRight
                 text: hover.app ? hover.app.name : hover.winClass ? hover.winClass.charAt(0).toUpperCase() + hover.winClass.slice(1) : "Desktop"
                 size: Theme.tCallout; weight: Theme.wMedium
@@ -184,7 +185,7 @@ Item {
         Capsules { id: caps; bar: hover.bar; scale: 1.1 }
     }
     Item {
-        x: 28; y: 24; width: 200; height: 18
+        x: 28; y: 24; width: Theme.sp(200); height: Theme.glyphM
         Tip { anchors.horizontalCenter: undefined; x: 0; text: hover.focusWin ? (hover.focusWin.title || "") : ""; shown: appHover.hovered; below: true }
     }
 
@@ -193,7 +194,7 @@ Item {
         id: timeChip
         anchors.horizontalCenter: parent.horizontalCenter
         y: 12
-        height: Math.max(38, timeRow.implicitHeight + 10); radius: Theme.r2
+        height: Math.max(Theme.sp(38), timeRow.implicitHeight + 10); radius: Theme.r2
         width: timeRow.implicitWidth + 22
         color: chipHover.hovered ? Theme.ghostHover : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
@@ -226,10 +227,9 @@ Item {
                 visible: Settings.restWeather && Weather.ok
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 5
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: Weather.glyph; font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphS
+                    nerd: Weather.glyph; size: Theme.glyphS
                     color: Theme.textSecondary
                 }
                 Label {
@@ -258,8 +258,8 @@ Item {
         id: card
         visible: hover.media
         anchors.horizontalCenter: parent.horizontalCenter
-        y: 62
-        width: 380; height: 66; radius: 18
+        y: timeChip.y + timeChip.height + Theme.s3
+        width: Theme.sp(380); height: Theme.sp(66); radius: Theme.r3 + 2
         color: Qt.rgba(1, 1, 1, cardHover.hovered ? 0.07 : 0.045)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         HoverHandler { id: cardHover }
@@ -267,10 +267,10 @@ Item {
         ClippingRectangle {
             id: art
             x: 9; anchors.verticalCenter: parent.verticalCenter
-            width: 48; height: 48; radius: 11
+            width: Theme.sp(48); height: Theme.sp(48); radius: Theme.r2 - 1
             color: Theme.wash(2)
             ArtImage { anchors.fill: parent; source: hover.player ? (hover.player.trackArtUrl || "") : ""; px: 96; windowSource: hover.player && !(hover.player.trackArtUrl || "") ? Media.windowShowing(hover.player) : null }
-            ImageEdge { radius: 11 }
+            ImageEdge { radius: Theme.r2 - 1 }
         }
         // The art and the title open Now Playing (MediaPanel); right-click for
         // the sound panel (outputs, per-app volume).
@@ -298,7 +298,7 @@ Item {
         Item {
             id: trail
             anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-            width: 112; height: 30
+            width: Theme.sp(112); height: Theme.sp(30)
 
             PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
             PwNodePeakMonitor {
@@ -362,12 +362,12 @@ Item {
                     Rectangle {
                         id: tb
                         required property var modelData
-                        width: 32; height: 30; radius: 15
+                        width: Theme.sp(32); height: Theme.sp(30); radius: height / 2
                         opacity: modelData.ok ? 1 : 0.35
                         color: tbArea.containsMouse ? Theme.pillHover : "transparent"
-                        scale: tbArea.pressed ? 0.9 : 1
+                        scale: tbArea.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
                         Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: tb.modelData.g; font.family: Theme.fontGlyph; font.pixelSize: tb.modelData.big ? 19 : 15; color: Theme.textPrimary }
+                        Icon { anchors.centerIn: parent; nerd: tb.modelData.g; style: "fill"; size: tb.modelData.big ? Theme.sp(Theme.tTitle3) : Theme.sp(Theme.tCallout); color: Theme.textPrimary }
                         MouseArea { id: tbArea; anchors.fill: parent; enabled: tb.modelData.ok; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tb.modelData.on() }
                         Accessible.role: Accessible.Button
                         Accessible.name: tb.modelData.big ? (hover.player && hover.player.isPlaying ? "Pause" : "Play") : tb.modelData.g === "\u{f04ae}" ? "Previous track" : "Next track"
@@ -534,7 +534,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         // With agents beside the machine: tighter. No offset: the island's
         // width (needW) keeps both sides clear.
-        y: 64
+        y: timeChip.y + timeChip.height + Theme.s3
         spacing: hover.agentsHere ? 14 : 22
         // The machine. With your agents beside it there's room for two rings:
         // CPU and Memory, and resting on them a moment turns the page to GPU
@@ -549,14 +549,15 @@ Item {
             HoverHandler { id: machineHover }
             Timer { interval: 700; running: machine.paged && machineHover.hovered && machine.page === 0; onTriggered: machine.page = 1 }
             Timer { interval: Theme.hoverLeaveMs; running: machine.page === 1 && !machineHover.hovered; onTriggered: machine.page = 0 }
+            Spring { id: pageASpring; tier: Theme.springModerate; epsilon: 0.25; target: !machine.paged || machine.page === 0 || Theme.reduceMotion ? 0 : -4; Component.onCompleted: settle() }
+            Spring { id: pageBSpring; tier: Theme.springModerate; epsilon: 0.25; target: !machine.paged || machine.page === 1 || Theme.reduceMotion ? 0 : 4; Component.onCompleted: settle() }
             Row {
                 id: pageA
                 spacing: hover.agentsHere ? 14 : 22
                 opacity: !machine.paged || machine.page === 0 ? 1 : 0
-                y: !machine.paged || machine.page === 0 || Theme.reduceMotion ? 0 : -4
+                y: pageASpring.value
                 visible: opacity > 0.01
                 Behavior on opacity { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                Behavior on y { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 StatRing {
                     value: SystemStats.cpu; label: "CPU"; size: Theme.statRingSize
                     HoverHandler { id: h1 }
@@ -573,10 +574,9 @@ Item {
                 x: machine.paged ? 0 : pageA.width + 22
                 spacing: hover.agentsHere ? 14 : 22
                 opacity: !machine.paged || machine.page === 1 ? 1 : 0
-                y: !machine.paged || machine.page === 1 || Theme.reduceMotion ? 0 : 4
+                y: pageBSpring.value
                 visible: opacity > 0.01
                 Behavior on opacity { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                Behavior on y { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 StatRing {
                     value: SystemStats.gpu; label: "GPU"; size: Theme.statRingSize
                     text: SystemStats.gpuState === "suspended" ? "off" : Math.round(SystemStats.gpu * 100) + "%"
@@ -729,8 +729,8 @@ Item {
     Label {
         visible: text !== ""
         anchors.horizontalCenter: parent.horizontalCenter
-        y: hover.media ? mediaRow.y + mediaRow.height + 3 : 126
-        width: Math.min(implicitWidth, 460)
+        y: hover.media ? mediaRow.y + mediaRow.height + 3 : centreRow.y + centreRow.height + 6
+        width: Math.min(implicitWidth, Theme.sp(460))
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
         text: {
@@ -845,11 +845,11 @@ Item {
                 id: updChip
                 visible: Updates.running || Updates.total > 0
                 anchors.verticalCenter: parent.verticalCenter
-                height: 24; radius: Theme.r2
+                height: Theme.sp(24); radius: Theme.r2
                 width: updRow.implicitWidth + 16
                 Behavior on width { NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 clip: true
-                scale: updArea.pressed ? 0.96 : 1
+                scale: updArea.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
                 Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 readonly property bool hot: updArea.containsMouse
                 color: Qt.alpha(Theme.accent, Updates.running ? 0.12 : hot ? 0.28 : 0.16)

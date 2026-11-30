@@ -54,12 +54,11 @@ Rectangle {
             text: drop.displayText
             size: Theme.tBody; weight: Theme.wSemibold
         }
-        indicator: Text {
-            textFormat: Text.PlainText
+        indicator: Icon {
             x: drop.width - width - 10
             anchors.verticalCenter: parent.verticalCenter
-            text: "\u{f0140}"                       // chevron down
-            font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphS
+            name: "caret-down"
+            size: Theme.glyphS
             color: Theme.textSecondary
         }
         delegate: Controls.ItemDelegate {

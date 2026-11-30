@@ -920,7 +920,7 @@ FocusScope {
                     width: parent.width - 24
                     wrapMode: Text.WrapAnywhere
                     text: picker.guideNow.cmd
-                    font.family: "monospace"; font.pixelSize: Theme.tSub
+                    font.family: Theme.fontMono; font.pixelSize: Theme.tSub
                     color: Theme.textPrimary
                 }
                 MouseArea { id: cmdArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: picker.copyCmd(picker.guideNow.cmd) }

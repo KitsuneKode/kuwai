@@ -617,12 +617,11 @@ FocusScope {
         x: 20; y: 12                    // the panel's one gutter (its footer's)
         width: parent.width - 40
         height: 40
-        Text {
+        Icon {
             id: lens
             anchors.verticalCenter: parent.verticalCenter
-            text: "\u{f0349}"
-            font.family: Theme.fontGlyph
-            font.pixelSize: 18
+            name: "magnifying-glass"
+            size: Theme.glyphM
             color: Theme.textTertiary
         }
         TextInput {

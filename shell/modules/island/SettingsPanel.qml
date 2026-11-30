@@ -139,31 +139,30 @@ FocusScope {
             id: searchBox
             x: 10; y: 12
             width: parent.width - 20
-            height: Theme.sp(32)
-            radius: 9
+            height: Theme.sp(36)
+            radius: Theme.r2
             color: Qt.rgba(1, 1, 1, search.activeFocus ? 0.10 : 0.06)
             border.width: 1
             border.color: search.activeFocus ? Theme.edge(3) : Theme.edge(0)
             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
             Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 id: searchGlyph
                 anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
-                text: "\u{f0349}"                                   // magnify
-                font.family: Theme.fontGlyph; font.pixelSize: 14
+                name: "magnifying-glass"
+                size: Theme.glyphS
                 color: Theme.textTertiary
             }
             TextInput {
                 id: search
                 anchors { left: searchGlyph.right; right: clearSearch.visible ? clearSearch.left : parent.right; leftMargin: 7; rightMargin: 8; verticalCenter: parent.verticalCenter }
                 color: Theme.textPrimary
-                selectionColor: Qt.alpha(Theme.blue, 0.5)
+                selectionColor: Qt.alpha(Theme.accent, 0.5)
                 selectedTextColor: Theme.textPrimary
                 font.family: Theme.fontText
-                font.pixelSize: Theme.sp(13)          // what you type grows with Text size, as its placeholder does
-                font.variableAxes: ({ "opsz": Theme.opszFor(13), "wght": Theme.wRegular })
-                font.letterSpacing: Theme.tracking(13, false)
+                font.pixelSize: Theme.sp(Theme.tSub)
+                font.variableAxes: Theme.axesFor(Theme.sp(Theme.tSub))
+                font.letterSpacing: Theme.tracking(Theme.sp(Theme.tSub), false)
                 renderType: Text.NativeRendering
                 cursorDelegate: SpringCaret {}
                 clip: true
@@ -194,13 +193,12 @@ FocusScope {
                 Accessible.description: !settings.query ? "Type to find any setting"
                     : settings.results.length === 1 ? "1 result" : settings.results.length + " results"
             }
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 id: clearSearch
                 visible: search.text !== ""
                 anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
-                text: "\u{f0159}"                                   // close-circle
-                font.family: Theme.fontGlyph; font.pixelSize: 14
+                name: "x-circle"
+                size: Theme.glyphS
                 color: clearArea.containsMouse ? Theme.textSecondary : Theme.textTertiary
                 Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                 MouseArea {
@@ -253,9 +251,9 @@ FocusScope {
                     Rectangle {
                         id: chip
                         x: 8; anchors.verticalCenter: parent.verticalCenter
-                        width: 24; height: 24; radius: 7
+                        width: Theme.sp(24); height: Theme.sp(24); radius: Theme.r1 - 1
                         color: item.modelData.tint
-                        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: item.modelData.glyph; font.family: Theme.fontGlyph; font.pixelSize: 14; color: "white" }
+                        Icon { anchors.centerIn: parent; nerd: item.modelData.glyph; size: Theme.sp(Theme.tBody); color: Theme.inkOnFill(item.modelData.tint) }
                     }
                     Label { id: sideLabel; anchors { left: chip.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                     wrapMode: Text.Wrap; maximumLineCount: 2
@@ -291,9 +289,9 @@ FocusScope {
                     Rectangle {
                         id: resChip
                         x: 8; anchors.verticalCenter: parent.verticalCenter
-                        width: 22; height: 22; radius: 6
+                        width: Theme.sp(22); height: Theme.sp(22); radius: Theme.r1 - 2
                         color: res.modelData.section.tint
-                        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: res.modelData.section.glyph; font.family: Theme.fontGlyph; font.pixelSize: 13; color: "white" }
+                        Icon { anchors.centerIn: parent; nerd: res.modelData.section.glyph; size: Theme.sp(Theme.tSub); color: Theme.inkOnFill(res.modelData.section.tint) }
                     }
                     Column {
                         id: resText

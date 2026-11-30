@@ -119,7 +119,7 @@ FocusScope {
         Row {
             width: parent.width
             spacing: 8
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f0219}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphS; color: Theme.textSecondary }
+            Icon { anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f0219}"; size: Theme.glyphS; color: Theme.textSecondary }
             Column {
                 width: parent.width - 30
                 spacing: 2
@@ -313,7 +313,7 @@ FocusScope {
                 visible: Updates.repo.length > 0
                 Item {
                     width: parent.width; height: Math.max(Theme.sp(34), archHead.implicitHeight)
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f08c7}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphM; color: Theme.accent }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f08c7}"; size: Theme.glyphM; color: Theme.accent }
                     Column {
                         id: archHead
                         x: 32; anchors.verticalCenter: parent.verticalCenter
@@ -367,11 +367,10 @@ FocusScope {
                                 width: Theme.sp(16); height: width; radius: Theme.r1 / 2
                                 color: repoRow.held ? "transparent" : Theme.accent
                                 border.width: repoRow.held ? 1 : 0; border.color: Theme.textTertiary
-                                Text {
+                                Icon {
                                     visible: !repoRow.held
                                     anchors.centerIn: parent
-                                    textFormat: Text.PlainText
-                                    text: "\u{f012c}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.tCaption
+                                    name: "check"; style: "bold"; size: Theme.tCaption
                                     color: Theme.onAccent
                                 }
                                 TapHandler { margin: Theme.s1; onTapped: Updates.setHeld(repoRow.modelData.name, !repoRow.held) }
@@ -420,7 +419,7 @@ FocusScope {
                 Item {
                     width: parent.width; height: Math.max(Theme.sp(34), aurHead.implicitHeight)
                     FluidHighlight { target: aurCard.hoverRow; radius: Theme.r1 }
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f0393}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphM; color: Theme.accent }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f0393}"; size: Theme.glyphM; color: Theme.accent }
                     Column {
                         id: aurHead
                         x: 32; anchors.verticalCenter: parent.verticalCenter
@@ -550,7 +549,7 @@ FocusScope {
                             }
                             text: look[0]; tone: look[1]; glyph: look[2]
                         }
-                        Text { id: chev; textFormat: Text.PlainText; anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; text: "\u{f0142}"; font.family: Theme.fontGlyph; font.pixelSize: 15; color: Theme.textTertiary }
+                        Icon { id: chev; anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; name: "caret-right"; size: Theme.sp(Theme.glyphS); color: Theme.textTertiary }
                     }
                 }
             }
@@ -560,7 +559,7 @@ FocusScope {
                 visible: Updates.flatpak.length > 0
                 Item {
                     width: parent.width; height: Math.max(Theme.sp(34), fpHead.implicitHeight)
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f08c4}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphM; color: Theme.accent }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f08c4}"; size: Theme.glyphM; color: Theme.accent }
                     Column {
                         id: fpHead
                         x: 32; anchors.verticalCenter: parent.verticalCenter
@@ -879,11 +878,10 @@ FocusScope {
                 width: 44; height: 44; radius: Theme.r4
                 color: Updates.running ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.18)
                      : runCol.ok ? Qt.rgba(0.19, 0.82, 0.35, 0.18) : Qt.rgba(1, 0.62, 0.04, 0.18)
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     anchors.centerIn: parent
-                    text: Updates.running ? "\u{f06b0}" : runCol.ok ? "\u{f012c}" : "\u{f0026}"
-                    font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphM   // in a status disc, as its siblings (it was 20)
+                    nerd: Updates.running ? "\u{f06b0}" : runCol.ok ? "\u{f012c}" : "\u{f0026}"
+                    size: Theme.glyphM
                     color: Updates.running ? Theme.accent : runCol.ok ? Theme.green : Theme.orange
                     RotationAnimation on rotation { running: Updates.running && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
                 }
@@ -945,12 +943,11 @@ FocusScope {
                     // (Not after a run that ended unexplained: "skipped" would be a guess.)
                     readonly property bool skipped: !Updates.running && !!runCol.res && !runCol.res.unknown && !seen
                     spacing: 10
-                    Text {
-                        textFormat: Text.PlainText
-                        width: 16
+                    Icon {
+                        width: Theme.sp(Theme.glyphS)
                         anchors.verticalCenter: parent.verticalCenter
-                        text: parent.now ? "\u{f0997}" : parent.seen ? "\u{f012c}" : parent.skipped ? "\u{f0374}" : "\u{f0766}"
-                        font.family: Theme.fontGlyph; font.pixelSize: 13
+                        nerd: parent.now ? "\u{f0997}" : parent.seen ? "\u{f012c}" : parent.skipped ? "\u{f0374}" : "\u{f0766}"
+                        size: Theme.sp(Theme.tSub)
                         color: parent.now ? Theme.accent : parent.seen ? Theme.green : Theme.textTertiary
                     }
                     Label { anchors.verticalCenter: parent.verticalCenter; text: modelData.label + (parent.skipped ? " · skipped" : ""); size: Theme.tBody; weight: parent.now ? Theme.wSemibold : Theme.wRegular; color: parent.seen || parent.now ? Theme.textPrimary : Theme.textTertiary }
