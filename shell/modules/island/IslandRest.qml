@@ -751,7 +751,7 @@ Item {
         }
         // System news (updates, a warning): trailing here, leading in the
         // mini notch (leadSys) so the two sides balance.
-        SysMarks { id: trailSys; bar: rest.bar; quiet: rest.stageTaken; updateOffStage: Updates.running && rest.activity !== "update"; visible: !rest.mini && any && !Settings.islandSplit; anchors.verticalCenter: parent.verticalCenter }
+        SysMarks { id: trailSys; bar: rest.bar; quiet: rest.stageTaken; updateOffStage: Updates.running && rest.activity !== "update"; visible: !rest.mini && any && !Settings.islandSplit && !(rest.compact && rest.activity === "moment"); anchors.verticalCenter: parent.verticalCenter }
         // This screen is in HDR right now (an HDR film or game switched it):
         // a small label, so you can see it engaged; gone when it switches back.
         Label {
