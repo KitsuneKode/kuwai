@@ -37,3 +37,24 @@ def test_not_an_image_or_nothing_kept(tmp_path):
     assert r.returncode != 0 and "not an image" in r.stderr
     assert not (tmp_path / "state/kuwai/wallpaper").exists()
     assert wall(tmp_path, "restore").returncode == 0 and not (tmp_path / "awww.log").exists()
+
+
+def test_restore_waits_for_the_managed_wallpaper_daemon(tmp_path):
+    image = tmp_path / "sea.png"
+    image.write_bytes(PNG)
+    assert wall(tmp_path, "set", str(image)).returncode == 0
+    fixture = env(tmp_path)
+    directory = tmp_path / "stub"
+    for name, body in {
+        "awww": 'if [ "$1" = query ]; then [ -e "$AWWW_LOG.ready" ]; else printf "wallpaper\\n" >>"$AWWW_LOG"; fi',
+        "systemctl": '[ "$*" = "--user start --no-block kuwai-wallpaper.service" ] || exit 1; touch "$AWWW_LOG.ready"',
+        "setsid": 'printf "orphan\\n" >>"$AWWW_LOG"; touch "$AWWW_LOG.ready"',
+    }.items():
+        stub = directory / name
+        stub.write_text("#!/bin/sh\n" + body + "\n")
+        stub.chmod(0o755)
+    result = subprocess.run([ROOT / "bin/kuwai-wall", "restore"], env=fixture, capture_output=True, timeout=10)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "awww.log.ready").exists()
+    assert (tmp_path / "awww.log").read_text().splitlines()[-1] == "wallpaper"
+    assert "orphan" not in (tmp_path / "awww.log").read_text()

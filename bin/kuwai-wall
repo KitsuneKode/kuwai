@@ -157,10 +157,7 @@ still() {
     [ -f "$f" ] || { echo "kuwai-wall: no such image: $f" >&2; return 1; }
     case "$(file -b --mime-type "$f" 2>/dev/null)" in image/*) ;; *) echo "kuwai-wall: not an image: $f" >&2; return 1 ;; esac
     command -v awww >/dev/null || { echo "kuwai-wall: awww isn't installed" >&2; return 1; }
-    if ! awww query >/dev/null 2>&1; then
-        setsid -f awww-daemon --format xrgb >/dev/null 2>&1
-        for _ in $(seq 1 50); do awww query >/dev/null 2>&1 && break; sleep 0.1; done
-    fi
+    "$(dirname "$(readlink -f "$0")")/kuwai-wall-ready" || return 1
     if [ "${WALLPAPER_AWWW_TRANSITION_DEFAULT:-}" = none ]; then awww img "$f" --transition-type none >/dev/null 2>&1 || return 1
     else awww img "$f" --transition-type fade --transition-duration 0.6 >/dev/null 2>&1 || return 1; fi
     mkdir -p "$(dirname "$STILL")"
