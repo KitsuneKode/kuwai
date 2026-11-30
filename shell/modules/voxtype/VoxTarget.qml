@@ -26,7 +26,7 @@ Scope {
     id: root
 
     property var host: null
-    property string variant: "breathe"
+    property string variant: "aurora"
     property bool still: Theme.reduceMotion
     property bool battery: Idle.battery
     readonly property bool taking: Activities.voxBusy && !Saver.away
@@ -57,7 +57,7 @@ Scope {
     readonly property int gap: 3
     readonly property int stroke: 3
     readonly property color tint: shownKind === "private" ? (light ? Theme.inkOnLight : Theme.textPrimary) : Theme.dictation[VoxRing.RING_TONE[shownKind]]
-    readonly property color tint2: Qt.hsla(VoxRing.companionHue(shownKind, tint.hslHue), tint.hslSaturation, tint.hslLightness, 1)
+    readonly property color tint2: Qt.hsla(VoxRing.companionHue(shownKind, tint.hslHue), tint.hslSaturation, VoxRing.companionLightness(tint.hslLightness, light), 1)
     readonly property var mix: VoxRing.variantMix(variant, paint)
     readonly property var ribbonAt: VoxRing.ribbonPlace(box, seat)
     property real drift: 0
@@ -238,6 +238,7 @@ Scope {
                         property real wave: root.mix.wave
                         property real ribbon: root.mix.ribbon
                         property real spectrum: root.mix.spectrum
+                        property real aurora: root.mix.aurora
                         property real drift: root.drift
                         property vector4d ribbonAt: Qt.vector4d(root.ribbonAt.dx, root.ribbonAt.top ? 1 : 0, 0, 0)
                         property real pulse: root.paint.pulse

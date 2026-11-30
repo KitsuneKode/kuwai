@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, RELEASE_MS, RING_TONE, VARIANTS, breathe, companionHue, drift, ribbonPlace, variantMix, captionWanted, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot } from '../../shell/modules/voxtype/voxRing.mjs';
+import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, RELEASE_MS, RING_TONE, VARIANTS, breathe, companionHue, companionLightness, drift, ribbonPlace, variantMix, captionWanted, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot } from '../../shell/modules/voxtype/voxRing.mjs';
 import { tone } from '../../shell/services/dictationLive.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -339,12 +339,15 @@ describe('the tag is wired as it is drawn', () => {
 describe('the voice variants', () => {
   test('one at a time, and none where there is no glow (battery, contrast, private, still)', () => {
     const ac = ringLook('listening', { hearing: true });
-    expect(VARIANTS).toEqual(['breathe', 'wave', 'ribbon', 'spectrum']);
-    expect(variantMix('breathe', ac)).toEqual({ wave: 0, ribbon: 0, spectrum: 0 });
-    expect(variantMix('ribbon', ac)).toEqual({ wave: 0, ribbon: 1, spectrum: 0 });
-    expect(variantMix('spectrum', ac)).toEqual({ wave: 0, ribbon: 0, spectrum: 1 });
-    for (const seen of [{ hearing: true, battery: true }, { hearing: true, contrast: true }, { hearing: true, still: true }])
+    expect(VARIANTS).toEqual(['aurora', 'breathe', 'wave', 'ribbon', 'spectrum']);
+    expect(variantMix('breathe', ac)).toEqual({ wave: 0, ribbon: 0, spectrum: 0, aurora: 0 });
+    expect(variantMix('ribbon', ac)).toEqual({ wave: 0, ribbon: 1, spectrum: 0, aurora: 0 });
+    expect(variantMix('spectrum', ac)).toEqual({ wave: 0, ribbon: 0, spectrum: 1, aurora: 0 });
+    for (const seen of [{ hearing: true, battery: true }, { hearing: true, contrast: true }, { hearing: true, still: true }]) {
       expect(variantMix('ribbon', ringLook('listening', seen)).ribbon).toBe(0);
+      expect(variantMix('aurora', ringLook('listening', seen))).toEqual({ wave: 0, ribbon: 0, spectrum: 0, aurora: 0 });
+    }
+    expect(variantMix('aurora', ringLook('writing', { hearing: false }))).toEqual({ wave: 0, ribbon: 0, spectrum: 0, aurora: 0 });
     expect(variantMix('spectrum', ringLook('private', { hearing: true })).spectrum).toBe(0);
   });
   test('the companion colour turns warm from dictation\'s pink and cool from a command\'s lavender', () => {
@@ -363,5 +366,25 @@ describe('the voice variants', () => {
     expect(ribbonPlace(b, { monitor: 'DP-3', x: 500, y: 60, w: 400, h: 48 })).toEqual({ dx: 100, top: true });
     expect(ribbonPlace(b, { monitor: 'DP-3', x: 200, y: 680, w: 200, h: 48 })).toEqual({ dx: -300, top: false });
     expect(ribbonPlace(b, { monitor: 'eDP-1', x: 500, y: 60, w: 400, h: 48 })).toEqual({ dx: 0, top: false });
+  });
+});
+
+describe('aurora, the default look', () => {
+  const ring = readFileSync(new URL('../../shell/modules/voxtype/VoxTarget.qml', import.meta.url), 'utf8');
+  test('it is the default: the waveform with the glow under it, shading with the voice, and no drift', () => {
+    expect(ring).toContain('property string variant: "aurora"');
+    const m = variantMix('aurora', ringLook('listening', { hearing: true }));
+    expect(m).toEqual({ wave: 1, ribbon: 0, spectrum: 0, aurora: 1 });
+    expect(ring).toMatch(/if \(root\.mix\.spectrum\) root\.drift/);
+  });
+  test('a command keeps its sweep and its slower breath under aurora', () => {
+    const c = ringLook('command', { hearing: true });
+    expect(c.sweep).toBe(true);
+    expect(variantMix('aurora', c).aurora).toBe(1);
+  });
+  test('on a light theme the companion colour is no lighter than 0.55, so it reads on a pale ground', () => {
+    expect(companionLightness(0.74, true)).toBe(0.55);
+    expect(companionLightness(0.4, true)).toBe(0.4);
+    expect(companionLightness(0.74, false)).toBe(0.74);
   });
 });

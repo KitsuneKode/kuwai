@@ -315,8 +315,13 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
   down against dictation's 30 and 180). Yellow when the mic is too quiet, a dim
   neutral for a private field (no glow, no words), green flashed once when the
   words land. On the charger a glow breathes outside it with the voice the
-  pill's meter hears (at most 0.45). Three calm alternatives on the charger,
-  `VoxTarget.variant`: `wave`, a thin waveform riding outside the stroke;
+  pill's meter hears (at most 0.45). The default look on the charger is
+  `aurora`: that glow, under a thin waveform riding just outside the stroke
+  whose amplitude is the smoothed level, the wave and glow shading a little
+  into a companion hue as the voice rises (pink into peach for dictation,
+  lavender into cyan for a command; no lighter than 0.55 on a light theme). One
+  motion, the wave; the colour follows the level and never drifts. Other looks,
+  `VoxTarget.variant`: `breathe`, the glow alone; `wave`, the waveform alone;
   `ribbon`, a level-driven band along the edge under the pill (the bottom
   middle until the pill writes its seat), the voice entering at its middle;
   `spectrum`, the stroke and glow shading into a companion hue as the voice

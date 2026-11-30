@@ -102,11 +102,17 @@ export function ringLook(kind, seen) {
     return Object.assign(flat, base, { alpha, glowMax: live ? (s.light ? 0.3 : 0.45) : 0, breathes: live, sweep });
 }
 
-export const VARIANTS = ['breathe', 'wave', 'ribbon', 'spectrum'];
+export const VARIANTS = ['aurora', 'breathe', 'wave', 'ribbon', 'spectrum'];
 
 export function variantMix(variant, look) {
     const on = !!look && look.glowMax > 0;
-    return { wave: on && variant === 'wave' ? 1 : 0, ribbon: on && variant === 'ribbon' ? 1 : 0, spectrum: on && variant === 'spectrum' ? 1 : 0 };
+    const aurora = on && variant === 'aurora' ? 1 : 0;
+    return { wave: aurora || (on && variant === 'wave') ? 1 : 0, ribbon: on && variant === 'ribbon' ? 1 : 0,
+             spectrum: on && variant === 'spectrum' ? 1 : 0, aurora };
+}
+
+export function companionLightness(l, light) {
+    return light ? Math.min(Number(l) || 0, 0.55) : Number(l) || 0;
 }
 
 export const COMPANION_HUE = { listening: 0.09, command: -0.14, warn: 0.04 };

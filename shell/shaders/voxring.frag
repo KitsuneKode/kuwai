@@ -16,6 +16,7 @@ layout(std140, binding = 0) uniform buf {
     float wave;
     float ribbon;
     float spectrum;
+    float aurora;
     float drift;
     float pulse;
     float sweep;
@@ -65,7 +66,7 @@ void main() {
     float s = 1.0 - abs(atan(q.x, -q.y)) / 3.14159265;
     float lv = along(s) * wave;
     float run = s * (box.x + box.y);
-    float at = half_ + 2.5 + lv * 2.5 * sin(run / 4.0);
+    float at = half_ + 2.5 + lv * 2.5 * sin(run / mix(4.0, 6.0, aurora));
     float wl = smoothstep(1.0, 0.25, abs(side - at)) * smoothstep(0.02, 0.12, lv) * (0.35 + 0.65 * lv);
 
     float edgeY = ribbonAt.y > 0.5 ? -1.0 : 1.0;
@@ -86,8 +87,18 @@ void main() {
     float rib = rFill * alpha * (0.75 + 0.25 * rMix) * glowMax / 0.45;
     float a = clamp(line * (body + lit * 0.5) + halo * (1.0 - 0.5 * wave) * (1.0 - 0.6 * ribbon) + wl * alpha * glowMax / 0.45 + sheen + rib, 0.0, 1.0);
     vec3 rgb = mix(tint.rgb, tint2.rgb, clamp(max(shade, rFill * rMix), 0.0, 1.0));
+    vec4 plain = vec4(rgb * a, a);
+
+    float aStroke = line * (body + lit * 0.5) + sheen;
+    float aHalo = halo * 0.8;
+    float aWave = wl * alpha * glowMax / 0.45;
+    float sum = aStroke + aHalo + aWave;
+    vec3 pm = mix(tint.rgb, tint2.rgb, 0.2 * level) * aStroke
+            + mix(tint.rgb, tint2.rgb, 0.45 * level) * aHalo
+            + mix(tint.rgb, tint2.rgb, 0.3 + 0.5 * lv) * aWave;
+    float aa = clamp(sum, 0.0, 1.0);
+    vec4 glow = vec4(pm * (aa / max(sum, 0.0001)), aa);
 
     vec2 inHole = step(hole.xy, px) * step(px, hole.xy + hole.zw);
-    a *= 1.0 - inHole.x * inHole.y;
-    fragColor = vec4(rgb * a, a) * qt_Opacity;
+    fragColor = mix(plain, glow, aurora) * (1.0 - inHole.x * inHole.y) * qt_Opacity;
 }
