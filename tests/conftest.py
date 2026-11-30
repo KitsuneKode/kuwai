@@ -88,6 +88,8 @@ def pytest_configure(config):
     tempfile.tempdir = d
     if not config.option.basetemp:
         config.option.basetemp = os.path.join(d, "t")
+    _run["real_env"] = {k: os.environ.get(k, "") for k in ("PATH", "HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")}
+    _run["manager_before"] = leftovers.manager_test_vars(_run["real_env"])
     isolate_from_the_live_session(d)
     atexit.register(_end_run)
     if signal.getsignal(signal.SIGTERM) in (signal.SIG_DFL, None):
@@ -95,7 +97,15 @@ def pytest_configure(config):
 
 
 def pytest_sessionfinish(session, exitstatus):
-    _run["failed"] = exitstatus == pytest.ExitCode.TESTS_FAILED
+    before = _run.get("manager_before")
+    after = leftovers.manager_test_vars(_run.get("real_env") or {}) if before is not None else None
+    gained = sorted((after or set()) - (before or set()))
+    if gained:
+        sys.stderr.write("\nkuwai tests: the live user manager gained a test's environment during this run:\n  "
+                         + "\n  ".join(line[:160] for line in gained)
+                         + "\n  (a helper ran unfaked: dbus-update-activation-environment or systemctl --user import-environment)\n")
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+    _run["failed"] = session.exitstatus == pytest.ExitCode.TESTS_FAILED
 
 
 def pytest_unconfigure(config):
