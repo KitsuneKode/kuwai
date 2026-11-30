@@ -31,6 +31,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai sandbox [start|list|status|input|capture|ipc|hypr|logs|stop|doctor]  ephemeral headless Hyprland + shell sandbox
   kuwai update install-helper     one password per update from then on (see kuwai update --help)
   kuwai pkg search|info|install|remove|installed|repo   software from Arch, the AUR and Flatpak (kuwai pkg help)
+  kuwai disk [--json]             each disk: how full, its limit, how soon it gets there
   kuwai reload
 KUWAI_USAGE
 }
@@ -537,6 +538,7 @@ case ${1:-info} in
     sleep) shift; cmd_sleep ;;
     binds) shift; cmd_binds "$@" ;;
     keys) shift; exec "$HERE/kuwai-keys" "$@" ;;
+    disk) shift; if [ "${1:-}" = --json ]; then exec "$HERE/kuwai-storage" disks; else exec "$HERE/kuwai-storage" disks --text; fi ;;
     sandbox) shift; exec "$HERE/kuwai-sandbox-session" "$@" ;;
     secrets) shift; exec "$HERE/kuwai-secrets" "$@" ;;
     update|updates) shift; exec "$HERE/kuwai-update" "$@" ;;
