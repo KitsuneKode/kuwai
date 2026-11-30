@@ -224,7 +224,7 @@ FocusScope {
                 visible: Meeting.active && Meeting.dictating
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: "You're dictating. The meeting records your microphone, so it hears this too."
+                text: "Dictation active — meeting mic also captures this."
                 size: Theme.tFootnote
                 color: Theme.orange
             }

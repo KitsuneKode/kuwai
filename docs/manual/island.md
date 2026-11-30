@@ -14,8 +14,8 @@ The island is kuwai's top-edge status surface. At rest it shows workspaces, the 
 
 Background activity floats beside the notch in separate capsules (Settings → Bar & Island → *Separate pills*):
 
-- **Agents** (working count) and **Approval** (orange capsule when an agent waits for permission or an answer).
-- **Usage limits** (orange ring with the soonest reset time when an account hits a cap).
+- **Agents**: up to three overlapping provider marks, how many agents there are, and one dot for their state (orange: one needs you, red: one failed, blue: working, green: done). An agent that needs you is this dot, never a second capsule; ignored, the capsule's halo pulses about every 90 s. Hover fans the marks out into one short line per agent.
+- **Usage limits**: one mark for every account that is near, at or past a limit, with a live countdown to its reset; several take turns (1/3, 2/3…).
 - **System news** (updates available, high CPU/temperature/memory warning, or idle projects when `sweep` is installed).
 - **Minimised windows** (`Super+O`).
 
@@ -27,6 +27,21 @@ Background activity floats beside the notch in separate capsules (Settings → B
 - **Cleanup (`Alt+4`)**: Unused agent skills (30/90/180 days) with token counts and Trash + **Put back**, recoverable tool caches (`bin/kuwai-storage`; Docker and the systemd journal are listed "check first" with the commands that shrink them: only `docker image prune` and `docker builder prune` can be run from the panel, after a second click; volumes, stopped containers and the system journal are commands to copy), and idle project builds when `sweep` is installed (`bin/kuwai-sweep`).
 
 Custom capsules can also be published from scripts with `kuwai capsule set NAME --text "…"`.
+
+## Gestures and the menu
+
+| On | Do | What happens |
+|---|---|---|
+| a capsule | swipe up | hides it until its state changes (a new agent, another limit) |
+| a capsule | swipe left | dismisses it (music goes back into the notch); on a capsule taking turns, it steps back instead |
+| the agents or usage capsule | swipe right, swipe left, or ← → | the next or previous waiting agent or limit |
+| the notch | swipe right or down | brings hidden capsules back |
+| the notch, while music plays | swipe left | music moves out into its own capsule; swipe right brings it back |
+| the notch | right-click | a menu: Settings, Wi-Fi, Bluetooth, Sound, Notifications, Show hidden (N), Do Not Disturb. Arrow keys, Home/End, the first letter and Enter work; Esc or a click anywhere else closes it |
+| a capsule | click | opens its panel (Agents, Usage, Now Playing) |
+| a capsule | right-click | its second action: agents go to the one waiting, usage opens that account, music plays or pauses |
+
+The notch keeps to one main item and at most two capsules; anything more waits behind **+N**.
 
 ## Usage limits in the notch
 
@@ -47,7 +62,7 @@ To answer T3 permission requests from the notch, issue a separate operate token 
 
 - While media plays, the rest row shows album art and live levels (if enabled in `Settings → Bar & Island`). Paused tracks show art and a still silhouette beside the clock.
 - Click the media card or hover to open **Now Playing** with a seek bar and transport controls (`Space` play/pause, `←`/`→` ±10 s, `Shift+←`/`→` ±30 s, `N`/`P` next/prev, `S` shuffle, `R` repeat).
-- `bin/kuwai-player` provides one player-specific action (`L`): Cider love rating (via Cider's local API, token in keyring via `kuwai-player cider-token`) or copying the current timestamped URL from supported browsers.
+- `bin/kuwai-player` provides one player-specific action (`L`): Cider love rating (via Cider's local API, token in keyring via `kuwai player cider-token`) or copying the current timestamped URL from supported browsers.
 
 ## Privacy dots and cards
 

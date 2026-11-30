@@ -6,6 +6,7 @@ import Quickshell.Hyprland
 import Quickshell.Services.Mpris
 import qs.config
 import "appmatch.mjs" as Match
+import "appsLaunch.mjs" as AppsLaunch
 
 Singleton {
     id: root
@@ -16,10 +17,7 @@ Singleton {
     property real lastUserLaunchAt: 0
 
     function safeDir(dir) {
-        let d = String(dir || "").trim();
-        if (d.startsWith("~/")) d = home + d.slice(1);
-        else if (d === "~") d = home;
-        return d.startsWith("/") ? d : home;
+        return AppsLaunch.safeDir(dir, home);
     }
 
     function command(cmd, dir) {
@@ -27,8 +25,9 @@ Singleton {
         return ["systemd-run", "--user", "--collect", "--quiet", "--slice=app.slice",
                 "--description=kuwai: opened from the shell",
                 "--property=ExitType=cgroup", "--property=OOMScoreAdjust=500",
+                "--property=OOMPolicy=continue",
                 "--property=StandardOutput=null", "--property=StandardError=null",
-                "--working-directory=" + safeDir(dir), "--"].concat(cmd);
+                "--property=WorkingDirectory=" + AppsLaunch.workingDirectoryProp(dir, home), "--"].concat(cmd);
     }
 
     function run(cmd, dir) {
@@ -53,14 +52,8 @@ Singleton {
              "sh", "-c", 'f="$1"; mkdir -p "$(dirname "$f")" && [ -e "$f" ] || : > "$f"; set -- ${VISUAL:-${EDITOR:-nvim}}; exec "$@" "$f"', "sh", String(path)]);
     }
 
-    function stripFieldCodes(args) {
-        const out = [];
-        for (let i = 0; i < args.length; i++) {
-            const a = String(args[i]);
-            if (/^%[fFuUdDnNickvm]$/.test(a)) continue;
-            out.push(a.replace(/%%/g, "%"));
-        }
-        return out;
+    function stripFieldCodes(args, meta) {
+        return AppsLaunch.cleanExecArgs(args, meta);
     }
 
     function world() {
@@ -81,7 +74,7 @@ Singleton {
     function launch(entry) {
         if (!entry || !entry.command || !entry.command.length) return;
         if (!entry.runInTerminal && bringBack({ id: entry.id, name: entry.name, startupClass: entry.startupClass })) { lastUserLaunchAt = Date.now(); return; }
-        const cleaned = stripFieldCodes(entry.command);
+        const cleaned = stripFieldCodes(entry.command, { name: entry.name, icon: entry.icon, id: entry.id });
         if (!cleaned.length) return;
         const cmd = entry.runInTerminal
             ? [Paths.bin + "/kuwai-term", "--title", String(entry.name || "Terminal"), "--"].concat(cleaned)

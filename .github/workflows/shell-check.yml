@@ -60,9 +60,11 @@ jobs:
       - name: Python tests (as an ordinary user, parallel)
         run: |
           useradd -m tester
+          uid=$(id -u tester)
+          install -d -m 700 -o tester -g tester "/run/user/$uid"
           chown -R tester: "$GITHUB_WORKSPACE"
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          sudo -u tester env HOME=/home/tester PYTHONDONTWRITEBYTECODE=1 python -m pytest -n auto -q -p no:cacheprovider tests
+          sudo -u tester env HOME=/home/tester XDG_RUNTIME_DIR="/run/user/$uid" PYTHONDONTWRITEBYTECODE=1 python -m pytest -n auto -q -p no:cacheprovider tests
 
   chat-state:
     name: chat-state

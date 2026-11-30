@@ -130,6 +130,9 @@ def main():
             calm = private/'meminfo'
             calm.write_text('MemTotal:       32000000 kB\nMemFree:        20000000 kB\nMemAvailable:   24000000 kB\nSwapTotal:       8000000 kB\nSwapFree:        8000000 kB\n')
             command[-2:-2] = ['--ro-bind',str(calm),'/proc/meminfo']
+            welcomed = private/'welcomed'
+            welcomed.write_text('0\n')
+            command[-2:-2] = ['--dir','/run/test/kuwai','--ro-bind',str(welcomed),'/run/test/kuwai/welcomed']
         env={'PATH':'/app/bin:/usr/bin:/bin','HOME':'/home/test','XDG_RUNTIME_DIR':'/run/test',
              'XDG_CONFIG_HOME':'/home/test/config','XDG_STATE_HOME':'/home/test/state',
              'XDG_CACHE_HOME':'/home/test/cache','XDG_DATA_HOME':'/home/test/data',
@@ -151,7 +154,7 @@ def main():
             launch = 'mkdir -p /run/test; chmod 700 /run/test; ' + ('mkdir -p /run/test/kuwai /run/test/voxtype; printf idle > /run/test/voxtype/state; ' if args.case == 'voxpress' else '')
             if args.backend == 'x11':
                 launch += ('mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix; '
-                           'Xvfb :99 -screen 0 ' + ('2400x1400x24' if args.case == 'rehearse' else '1600x1000x24' if args.case == 'dictation' else '1280x720x24') + ' -nolisten tcp >/out/xvfb.log 2>&1 & server=$!; '
+                           'Xvfb :99 -screen 0 ' + ('2640x1520x24' if args.case == 'rehearse' else '1600x1000x24' if args.case == 'dictation' else '1280x720x24') + ' -nolisten tcp >/out/xvfb.log 2>&1 & server=$!; '
                            'i=0; while [ ! -S /tmp/.X11-unix/X99 ] && [ $i -lt 100 ]; do '
                            'kill -0 "$server" 2>/dev/null || exit 2; i=$((i+1)); sleep 0.02; done; '
                            '[ -S /tmp/.X11-unix/X99 ] || exit 2; ')

@@ -492,6 +492,7 @@ Singleton {
     readonly property int shackleOpenWaitMs: 0
     readonly property int shackleOpenMs: 220
     readonly property int idleDimMs: 14000
+    readonly property int lockClaimMs: 6000
     readonly property int greetStepMs: 420
     readonly property int greetWallMs: 1400
     readonly property int greetClockMs: 560
@@ -510,7 +511,7 @@ Singleton {
     readonly property int saverLongFadeMs: 5000
     readonly property int saverPhotoFadeMs: 4000
     readonly property int saverPulseMs: 3200
-    readonly property real saverLongDim: 0.4
+    readonly property real saverLongDim: 0.5
     readonly property int duskMeteorWaitMs: 14000
     readonly property int duskMeteorInMs: 180
     readonly property int duskMeteorMs: 900

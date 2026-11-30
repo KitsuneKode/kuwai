@@ -62,8 +62,9 @@ test('the screens stay on while work runs on power, and go off after', () => {
   const idle = readFileSync(new URL('../../shell/services/Idle.qml', import.meta.url), 'utf8');
   const caf = readFileSync(new URL('../../shell/services/Caffeine.qml', import.meta.url), 'utf8');
   expect(idle).toMatch(/screensHeld: Settings\.idleScreensWhileWork && Caffeine\.workNow\.length > 0/);
-  expect(idle).toMatch(/if \(isIdle && root\.screensHeld\) return;/);
-  expect(idle).toMatch(/onScreensHeldChanged: if \(!screensHeld && offMonitor\.enabled && offMonitor\.isIdle && !Saver\.screensOff\) screens\(true\)/);
+  expect(idle).toMatch(/screensWanted: !screensHeld\n\s*&& \(\(offMonitor\.enabled && offMonitor\.isIdle\) \|\| \(lockedOff\.enabled && lockedOff\.isIdle\)\)/);
+  expect(idle).toMatch(/onScreensHeldChanged: syncScreens\(\)/);
+  expect(idle).toMatch(/else if \(screensDone \|\| Saver\.screensOff\) \{ screensDone = false; screens\(false\); \}/);
   // workNow ignores Keep awake; Keep awake's "work" mode is still only that mode's.
   expect(caf).toMatch(/readonly property var workNow: \{\s*if \(UPower\.onBattery\) return \[\];/);
   expect(caf).toMatch(/readonly property var reasons: Settings\.caffeineMode === "work" \? workNow : \[\]/);

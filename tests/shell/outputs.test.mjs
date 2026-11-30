@@ -204,15 +204,63 @@ test("the EQ choices are None and EasyEffects' presets, without kuwai's flat one
   expect(O.presetChoices([], "gone").map(c => c.id)).toEqual(["", "gone"]);
 });
 
-test("the cards say it in the owner's words", () => {
-  const ask = O.askCard(buds, ja11);
-  expect(ask.title).toBe("Play through Sony WF-C510?");
-  expect(ask.sub).toBe("Sound stays on JA11");
+test("the cards say it in few words", () => {
+  const ask = O.askCard(buds);
+  expect(ask.title).toBe("Play on WF-C510?");
+  expect(ask.sub).toBe("");
   expect(ask.kind).toBe("output");
-  const fb = O.fallbackCard(ja11, "Sony WF-C510", [ja11, spk, hdmi]);
-  expect(fb.title).toBe("Playing on JA11");
-  expect(fb.sub).toBe("WF-C510 disconnected");
-  expect(fb.choices.map(c => c.name)).toEqual([SPK, HDMI]);
+  expect(ask.link).toBe("bluetooth");
+  expect(O.fallbackNote(ja11).label).toBe("Sound on JA11");
+  expect(O.fallbackNote(ja11).kind).toBe("output");
+});
+
+test("only Bluetooth and USB outputs connecting are worth a question", () => {
+  const now = 100_000;
+  expect(O.freshConnect(buds, [], now)).toBe(true);
+  expect(O.freshConnect(ja11, [], now)).toBe(true);
+  expect(O.freshConnect(spk, [], now)).toBe(false);
+  expect(O.freshConnect(hdmi, [], now)).toBe(false);
+  expect(O.freshConnect(dev("x", "other", "Loopback"), [], now)).toBe(false);
+});
+
+test("a device back within seconds is a re-apply or a rename, not a connect; anything right after a disconnect is churn", () => {
+  const now = 100_000;
+  const gone = (d, ago) => Object.assign({}, d, { at: now - ago });
+  expect(O.freshConnect(ja11, [gone(ja11, 1500)], now)).toBe(false);
+  expect(O.freshConnect(ja11, [gone(ja11, 4000)], now)).toBe(false);
+  expect(O.freshConnect(ja11, [gone(ja11, 6000)], now)).toBe(true);
+  const renamed = Object.assign({}, buds, { name: BUDS.replace(/\.1$/, ".2"), address: "41:42:FC:8B:C5:71" });
+  expect(O.freshConnect(renamed, [gone(Object.assign({}, buds, { address: "41:42:FC:8B:C5:71" }), 3000)], now)).toBe(false);
+  expect(O.freshConnect(d07, [gone(buds, 300)], now)).toBe(false);
+  expect(O.freshConnect(d07, [gone(buds, 3000)], now)).toBe(true);
+  expect(O.recentGone([gone(buds, 9000), gone(ja11, 10)], now).map(g => g.name)).toEqual([JA11]);
+});
+
+test("a resume is armed only for headphone-class fallbacks and only for players playing in the second before", () => {
+  const at = 50_000;
+  const players = [
+    { name: "cider", playing: true, paused: false },
+    { name: "zen", playing: false, paused: true, stoppedAt: at - 400 },
+    { name: "vlc", playing: false, paused: true, stoppedAt: at - 60_000 }
+  ];
+  expect(O.resumeArm(players, at, "usb").names).toEqual(["cider", "zen"]);
+  expect(O.resumeArm(players, at, "bluetooth").names).toEqual(["cider", "zen"]);
+  expect(O.resumeArm(players, at, "builtin")).toBe(null);
+  expect(O.resumeArm(players, at, "hdmi")).toBe(null);
+  expect(O.resumeArm([{ name: "vlc", playing: false, paused: true, stoppedAt: at - 5000 }], at, "usb")).toBe(null);
+});
+
+test("only a pause right around the fallback is undone, never a stop, never late, never a player that was already paused", () => {
+  const at = 50_000;
+  const arm = { at, names: ["cider", "zen"] };
+  const p = (name, paused, stoppedAt) => ({ name, playing: !paused, paused, stoppedAt });
+  expect(O.toResume(arm, [p("cider", true, at + 250)], at + 300)).toEqual(["cider"]);
+  expect(O.toResume(arm, [p("zen", true, at - 400)], at + 300)).toEqual(["zen"]);
+  expect(O.toResume(arm, [p("cider", false, at + 250)], at + 300)).toEqual([]);
+  expect(O.toResume(arm, [{ name: "cider", playing: false, paused: false, stoppedAt: at + 100 }], at + 300)).toEqual([]);
+  expect(O.toResume(arm, [p("cider", true, at + 250)], at + O.RESUME_AFTER_MS + 1)).toEqual([]);
+  expect(O.toResume(arm, [p("vlc", true, at + 100)], at + 300)).toEqual([]);
+  expect(O.toResume(null, [p("cider", true, at + 100)], at + 300)).toEqual([]);
 });
 
 test("the status line says what the device is doing", () => {
