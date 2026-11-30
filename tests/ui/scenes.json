@@ -212,7 +212,8 @@
    ]
   },
   "cover-sample.png": "copy:tests/ui/fixtures/cover-sample.png",
-  "walls/bright.jpg": "copy:tests/ui/fixtures/wall-bright.jpg"
+  "walls/bright.jpg": "copy:tests/ui/fixtures/wall-bright.jpg",
+  "face.png": "copy:tests/ui/fixtures/face-sample.png"
  },
  "scenes": [
   {
@@ -14914,6 +14915,25 @@
    },
    "fake": {
     "password": "hunter2"
+   }
+  },
+  {
+   "id": "lock/wrong-face",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "fake": {
+    "error": "Wrong password. Try again.",
+    "failures": 1,
+    "face": "/home/test/face.png"
    }
   },
   {
@@ -33891,6 +33911,2152 @@
    "props": {
     "initialPage": "appearance"
    }
+  },
+  {
+   "id": "settings/account",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-no-picture",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "",
+      "accounts": true,
+      "icon": "",
+      "face": "",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": false,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-long-name",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "worst",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "alexandria-montgomery",
+      "uid": 1000,
+      "home": "/home/alexandria-montgomery",
+      "realName": "Alexandria Montgomery-Featherstonehaugh the Third of Wessex",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "alexandria-montgomery",
+       "adm",
+       "audio",
+       "disk",
+       "docker",
+       "input",
+       "kvm",
+       "libvirt",
+       "lp",
+       "network",
+       "optical",
+       "power",
+       "rfkill",
+       "scanner",
+       "storage",
+       "sys",
+       "systemd-journal",
+       "tty",
+       "users",
+       "uucp",
+       "video",
+       "wheel",
+       "wireshark"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": true,
+       "where": "greetd"
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Goodix MOC Fingerprint Sensor with a rather long model name",
+       "enrolled": [
+        "right-index-finger",
+        "left-index-finger",
+        "right-thumb"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-long-name-groups",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "worst",
+   "props": {
+    "initialPage": "account",
+    "searchText": "groups"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "alexandria-montgomery",
+      "uid": 1000,
+      "home": "/home/alexandria-montgomery",
+      "realName": "Alexandria Montgomery-Featherstonehaugh the Third of Wessex",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "alexandria-montgomery",
+       "adm",
+       "audio",
+       "disk",
+       "docker",
+       "input",
+       "kvm",
+       "libvirt",
+       "lp",
+       "network",
+       "optical",
+       "power",
+       "rfkill",
+       "scanner",
+       "storage",
+       "sys",
+       "systemd-journal",
+       "tty",
+       "users",
+       "uucp",
+       "video",
+       "wheel",
+       "wireshark"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": true,
+       "where": "greetd"
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Goodix MOC Fingerprint Sensor with a rather long model name",
+       "enrolled": [
+        "right-index-finger",
+        "left-index-finger",
+        "right-thumb"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-no-reader",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account",
+    "searchText": "fingerprint"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": false,
+       "reader": false,
+       "name": "",
+       "enrolled": [],
+       "pam": false,
+       "stages": 0
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-enrolling",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account",
+    "searchText": "fingerprint"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "enrolling",
+     "left-index-finger"
+    ],
+    [
+     "Account",
+     "enrollStage",
+     3
+    ],
+    [
+     "Account",
+     "enrollStages",
+     8
+    ],
+    [
+     "Account",
+     "enrollWord",
+     "Move your finger to the middle of the sensor"
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-wrong-password",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account",
+    "searchText": "login password"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "pwOpen",
+     true
+    ],
+    [
+     "Account",
+     "stagedForm",
+     {
+      "current": "",
+      "next": "correct horse battery staple",
+      "confirm": "correct horse battery staple"
+     }
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     {
+      "state": "wrong",
+      "title": "That's not your current password",
+      "detail": "",
+      "keyring": {
+       "text": "",
+       "tone": ""
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-weak-password",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account",
+    "searchText": "login password"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "pwOpen",
+     true
+    ],
+    [
+     "Account",
+     "stagedForm",
+     {
+      "current": "my old password",
+      "next": "sunshine1",
+      "confirm": "sunshine1"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-rejected-password",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account",
+    "searchText": "login password"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "pwOpen",
+     true
+    ],
+    [
+     "Account",
+     "stagedForm",
+     {
+      "current": "",
+      "next": "",
+      "confirm": ""
+     }
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     {
+      "state": "weak",
+      "title": "Too easy to guess for this computer's rules",
+      "detail": "",
+      "keyring": {
+       "text": "",
+       "tone": ""
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-password-changed",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account",
+    "searchText": "login password"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     {
+      "state": "done",
+      "title": "Password changed",
+      "detail": "Use it the next time you log in or unlock.",
+      "keyring": {
+       "text": "Your login keyring still opens with the old password: apps that keep saved passwords will ask for it once. Change it in Passwords and Keys.",
+       "tone": "warn"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-crop",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "draft",
+     "/home/test/walls/bright.jpg"
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-countdown",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     2
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-unavailable",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "",
+      "accounts": false,
+      "icon": "",
+      "face": "",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": false,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-unreadable",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "failed",
+     true
+    ]
+   ]
   },
   {
    "id": "notifications/high-contrast",

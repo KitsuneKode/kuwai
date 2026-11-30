@@ -20,6 +20,12 @@ kuwai runs as your normal user session (Hyprland, Quickshell, systemd user units
 - **Local assistant:** off by default (`Settings → Assistant`). Secret-shaped text is redacted from clipboard/selection reads and sandbox logs; file reads and searches share one exclusion policy.
 - **Permissions on disk:** `~/.config/kuwai`, `~/.local/state/kuwai`, and `~/.cache/kuwai` are kept mode `0700`. T3 Code tokens (`t3-token`, `t3-operate-token`) are ignored if group/world-readable and can be stored in the system keyring instead.
 
+## Logging in
+
+- **Your account (Settings → Account, `bin/kuwai-account`):** nothing in kuwai changes your account as root. The name and the picture go to AccountsService (`SetRealName`, `SetIconFile`), which asks polkit; the picture is also `~/.face`, which the login screen copies at your next login and kuwai's lock screen shows. Fingerprints go to fprintd, which asks polkit. The password goes to the system's own `passwd` through PAM: the two passwords reach the helper on stdin and `passwd` through a pseudo-terminal, never a file, an argument or a log, and the reply the shell sees is only what PAM said, with both passwords cut out of it. When your login keyring isn't changed by PAM itself, the helper changes it with the old and the new password over the session bus, or says it kept the old one. `tests/test_kuwai_account.py` runs it against a stand-in `passwd` and stand-in services on a private bus.
+- **Automatic login:** kuwai's login screen never logs anyone in by itself, and Settings → Account only reads whether something else does (greetd's `initial_session`, a getty `--autologin`, AccountsService, SDDM or LightDM). Turning it on is left to an administrator on purpose: anyone who turns on the computer becomes you, and your login keyring stays locked until you type the password anyway.
+- **Groups:** Settings → Account names the groups that give every app you run more than your own files: `docker`, `lxd`, `incus`, `libvirt`, `disk` and `shadow` are as good as root without a password; `wheel` and `sudo` are root with it; `input` reads every key you press. Leaving one is `sudo gpasswd -d $USER GROUP`, then log out and back in.
+
 ## Hardening enforced by tests
 
 - **Untrusted text (`tests/security/test_text_format.py`):** external strings (titles, notification text, tool output) render as `Text.PlainText` or sanitised markup with no remote `<img>` fetches.

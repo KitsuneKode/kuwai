@@ -14,6 +14,7 @@ import "../config/settingsSchema.js" as Contract
 Singleton {
     id: root
     readonly property var sections: [
+        { id: "account", keys: "account user profile picture photo avatar face name full name password change login keyring fingerprint fprint touch enrol enroll auto-login automatic login groups docker wheel admin administrator home folder disk", label: "Account", glyph: "\u{f0009}", tint: Theme.gray },
         { id: "bar", keys: "top bar waybar notch shape workspaces at rest battery signal music weather hover delay now playing", label: "Bar & Island", glyph: "\u{f1513}", tint: Theme.blue },
         { id: "clock", keys: "clock 24-hour time seconds date", label: "Clock & Date", glyph: "\u{f0954}", tint: Theme.orange },
         { id: "notifs", keys: "notifications do not disturb dnd focus toast where they appear clear seen", label: "Notifications", glyph: "\u{f009a}", tint: Theme.red },
@@ -36,7 +37,7 @@ Singleton {
         { id: "about", keys: "about restart version shell", label: "About", glyph: "\u{f02fd}", tint: Theme.gray }
     ]
     // The panel's page Components, in sections' order (SettingsPanel's Loader).
-    readonly property var pages: ({ barPage: "bar", clockPage: "clock", notifPage: "notifs", assistantPage: "assistant", appearancePage: "appearance", motionPage: "motion", keyboardPage: "keyboard", shortcutsPage: "shortcuts", pointerPage: "pointer", displaysPage: "displays", islandRestPage: "island", dictationPage: "dictation", soundPage: "sound", workspacesPage: "workspaces", powerPage: "power", saverPage: "saver", timePage: "time", clipboardPage: "clipboard", updatesPage: "updates", aboutPage: "about" })
+    readonly property var pages: ({ accountPage: "account", barPage: "bar", clockPage: "clock", notifPage: "notifs", assistantPage: "assistant", appearancePage: "appearance", motionPage: "motion", keyboardPage: "keyboard", shortcutsPage: "shortcuts", pointerPage: "pointer", displaysPage: "displays", islandRestPage: "island", dictationPage: "dictation", soundPage: "sound", workspacesPage: "workspaces", powerPage: "power", saverPage: "saver", timePage: "time", clipboardPage: "clipboard", updatesPage: "updates", aboutPage: "about" })
     readonly property var rows: Contract.rows(Settings.schema)
     // Rows and pages matching every word of q, best first:
     // [{ section, row: { label, detail, group } | null }] (the Settings search).
