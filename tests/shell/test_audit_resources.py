@@ -21,8 +21,8 @@ def test_hot_models_keep_their_delegates():
     wifi = read("modules/notifications/WifiList.qml")
     overview = read("modules/overview/Overview.qml")
     meeting = read("modules/island/MeetingPanel.qml")
-    assert "model: SettledObjectModel" in wifi
-    assert overview.count("model: SettledObjectModel") == 3
+    assert "model: SettledModel" in wifi
+    assert overview.count("model: SettledModel") == 3
     assert 'model: ["You", "Call"]' in meeting
     assert "model: [{ name: \"You\", level:" not in meeting
 

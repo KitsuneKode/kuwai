@@ -114,7 +114,7 @@ Column {
     }
 
     Repeater {
-        model: SettledObjectModel { candidates: Networking.wifiEnabled ? wifi.networks.slice(0, 12) : [] }
+        model: SettledModel { source: Networking.wifiEnabled ? wifi.networks.slice(0, 12) : []; comparisonMode: ObjectComparison.Identity }
 
         Item {
             id: row

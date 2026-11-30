@@ -318,7 +318,7 @@ Scope {
                     readonly property real tileH: tileW * win.monH / Math.max(1, win.monW)
 
                     Repeater {
-                        model: SettledObjectModel { candidates: win.spaces }
+                        model: SettledModel { source: win.spaces; comparisonMode: ObjectComparison.Identity }
                         delegate: Item {
                             id: tile
                             required property var modelData
@@ -352,7 +352,7 @@ Scope {
                                 clip: true
 
                                 Repeater {
-                                    model: SettledObjectModel { candidates: tile.modelData ? win.windowsOf(tile.modelData.id) : [] }
+                                    model: SettledModel { source: tile.modelData ? win.windowsOf(tile.modelData.id) : []; comparisonMode: ObjectComparison.Identity }
                                     delegate: ScreencopyView {
                                         required property var modelData
                                         readonly property var ipc: modelData.lastIpcObject || ({})
@@ -478,7 +478,7 @@ Scope {
                     }
 
                     Repeater {
-                        model: SettledObjectModel { candidates: win.shown }
+                        model: SettledModel { source: win.shown; comparisonMode: ObjectComparison.Identity }
                         delegate: Item {
                             id: card
                             required property var modelData
