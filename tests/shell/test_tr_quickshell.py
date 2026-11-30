@@ -22,7 +22,6 @@ ROOT = Path(__file__).resolve().parents[2]
 NEEDS = ("qs", "bwrap", "dbus-run-session")
 pytestmark = pytest.mark.skipif(any(shutil.which(b) is None for b in NEEDS), reason="needs qs, bwrap and dbus-run-session")
 
-# A plural entry the shipped catalogue doesn't have yet: added to the copy only.
 PLURAL = {"{n} update": {"one": "{n} Aktualisierung", "other": "{n} Aktualisierungen"}}
 
 
@@ -36,8 +35,6 @@ def run(env_extra: dict, out_dir: Path) -> dict:
         cat = json.loads(de.read_text())
         cat.update(PLURAL)
         de.write_text(json.dumps(cat, ensure_ascii=False))
-        # The services module needs a layer-shell window (WallFx), which
-        # offscreen has none of: the copy gets the two PowerPanel calls as stubs.
         shutil.rmtree(app / "shell/services")
         (app / "shell/services").mkdir()
         for name, body in (("Island", "function close() {}"), ("Goodbye", "function run(kind, cmd) {}")):
@@ -67,8 +64,6 @@ def run(env_extra: dict, out_dir: Path) -> dict:
         for k, v in env.items():
             command += ["--setenv", k, v]
         command += ["/usr/bin/sh", "-c", "mkdir -p /run/test; chmod 700 /run/test; exec dbus-run-session -- qs -p /app/shell/tr-probe.qml"]
-        # Quickshell ignores Qt.quit(): read until the probe reports, then stop
-        # the sandbox (bwrap --die-with-parent takes everything in it along).
         proc = subprocess.Popen(command, env={"PATH": "/usr/bin:/bin"}, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, start_new_session=True)
         lines = []
@@ -113,22 +108,17 @@ def test_german_under_a_german_locale(out):
     assert [t["text"] for t in r["tiles"]] == ["Sperren", "Bereitschaft", "Abmelden", "Neu starten", "Firmware", "Herunterfahren"]
     assert r["hints"][5]["text"] == "Zum Herunterfahren gedrückt halten"
     assert r["today"] == "Heute" and r["yesterday"] == "Gestern"
-    # Plural through the singleton: the category for the count.
     assert r["one"] == "1 Aktualisierung" and r["many"] == "5 Aktualisierungen"
-    # A key no catalogue has reads English; a value put into a text is never looked up.
     assert r["missing"] == "A string no catalogue has"
     assert r["outside"] == "Shut Down"
-    # The tiles grow to the longest label ("Herunterfahren"): every label fits inside its tile.
     assert all(t["w"] < t["tile"] for t in r["tiles"])
     print("GEOMETRY de", json.dumps({"tiles": r["tiles"], "hints": r["hints"]}, ensure_ascii=False))
     assert (out / "power.png").is_file()
 
 
 def test_language_list_order(out):
-    # LANGUAGE=fr:de with no French catalogue: German, the next one asked for.
     r = run({"LANG": "fr_FR.UTF-8", "LANGUAGE": "fr:de"}, out)
     assert r["language"] == "de" and r["tiles"][0]["text"] == "Sperren"
-    # English listed first wins over German.
     r = run({"LANG": "de_DE.UTF-8", "LANGUAGE": "en:de"}, out)
     assert r["language"] == "" and r["tiles"][0]["text"] == "Lock"
 

@@ -131,9 +131,6 @@ def test_notes_outside_home_fail_explicitly_instead_of_misleading_backup(backup,
 
 
 def test_links_in_scope_are_left_out_not_fatal(backup, tmp_path):
-    # ~/.config/hypr/hypridle.conf is a link into kuwai's own files on an
-    # installed machine, and ~/.config/kuwai/searxng one to the container's
-    # folder: a snapshot refused every night from the day links were checked.
     run, settings, directory, env = backup
     shipped = tmp_path / 'kuwai-hypridle.conf'
     shipped.write_text('shipped')

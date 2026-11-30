@@ -1,5 +1,3 @@
-// One-time codes: what the notch may show big with a Copy button, and what
-// the lock screen hides. `bun test tests/shell/otp.test.mjs`
 import { describe, expect, test } from "bun:test";
 import { otpOf, otpLikely, candidates, clean, mentionsCode, codeShaped, originBound, secretForHistory } from "../../shell/services/otp.mjs";
 
@@ -32,7 +30,6 @@ describe("real codes are found", () => {
 
 describe("what a developer's desktop is full of is not a code", () => {
   const no = [
-    // The eight from the owner's history, 2026-11-17 (shapes kept, names changed).
     n("Release Guard", "**Branch**: [chore/dead-code-and-size-20261117](<https://github.com/o/r/tree/chore/dead-code-and-size-20261117>)"),
     n("CI", "**Branch**: [ci/macos-15-runner-20261117](<https://github.com/o/r/tree/ci/macos-15-runner-20261117>) Code scanning passed"),
     n("Jobs", "Sign in to apply: https://www.example.com/careers/jobs/7284613?utm_source=cv"),

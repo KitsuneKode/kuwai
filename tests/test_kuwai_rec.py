@@ -127,7 +127,6 @@ def test_failed_state_publication_stops_our_new_recorder(recorder):
     assert result.returncode != 0
     assert not state.exists()
     pid = int(marker.read_text().strip())
-    # A zombie is terminated; it is reaped by the fixture's process owner.
     stat = Path(f'/proc/{pid}/stat')
     import time
     for _ in range(30):

@@ -1,0 +1,43 @@
+---
+const SWATCHES: [string, string][] = [
+  ["Desktop ground", "#0b0b0f"],
+  ["Glass tint base", "#111114"],
+  ["Solid surface", "#1c1c1f"],
+  ["Primary fill", "#0071e3"],
+  ["Accent (selection)", "#0a84ff"],
+  ["Attention / warning", "#ff9f0a"],
+  ["Positive / charging", "#30d158"],
+  ["Critical / error", "#ff453a"],
+  ["Search / Caffeine", "#ffd60a"],
+  ["Focus / screen share", "#bf5af2"]
+];
+---
+<div class="swatch-grid">
+  {SWATCHES.map(([name, hex]) => (
+    <button type="button" class="swatch-btn" data-swatch={hex}>
+      <span class="swatch-color" style={`background:${hex}`} />
+      <span class="swatch-name">{name}</span>
+      <span class="swatch-hex tabular" data-swatch-label>{hex}</span>
+    </button>
+  ))}
+</div>
+
+<script is:inline>
+  (() => {
+    document.querySelectorAll("[data-swatch]").forEach((btn) => {
+      let timer = 0;
+      const hex = btn.getAttribute("data-swatch") || "";
+      const out = btn.querySelector("[data-swatch-label]");
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(hex);
+          if (out) out.textContent = "Copied";
+        } catch {
+          if (out) out.textContent = hex;
+        }
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => { if (out) out.textContent = hex; }, 1200);
+      });
+    });
+  })();
+</script>

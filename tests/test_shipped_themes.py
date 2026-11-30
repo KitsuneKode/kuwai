@@ -70,7 +70,6 @@ def test_theme_leaves_motion_to_kuwai(theme):
 
 @pytest.mark.parametrize("theme", OWN_PALETTE, ids=lambda p: p.name)
 def test_blur_stays_inside_the_budget(theme):
-    # hypr/kuwai/look.lua caps passes at 3 whatever a theme says; a theme of ours asks for what it gets.
     for m in re.finditer(r"passes = (\d+)", (theme / "hypr.theme").read_text()):
         assert int(m[1]) <= 3
 

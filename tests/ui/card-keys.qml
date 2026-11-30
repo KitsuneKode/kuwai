@@ -1,7 +1,3 @@
-// The island's cards from the keyboard alone (bin/kuwai-ui-test --case
-// card-keys): an alarm card and a notification peek, each taking the keyboard
-// only once asked (Island.cardKeys, Super+Ctrl+↵), walking its buttons,
-// answering with ↵ and giving the keyboard back with Esc.
 import QtQuick
 import QtQuick.Window
 import QtTest
@@ -36,7 +32,6 @@ ShellRoot {
             interval: 600; running: true
             onTriggered: {
                 if (scene.activeFocusItem && scene.activeFocusItem !== scene.contentItem && scene.activeFocusItem.activeFocusOnTab) { scene.fail("a card took the keyboard unasked"); return; }
-                // Alarm: asked, its answer (Stop) takes the keyboard; ← reaches Snooze, ↵ snoozes.
                 alarm.visible = true; peek.visible = false;
                 Island.cardKeys = true;
                 t.wait(100);
@@ -45,7 +40,6 @@ ShellRoot {
                 if (scene.activeFocusItem.Accessible.name !== "Snooze") { scene.fail("← did not reach Snooze"); return; }
                 t.keyClick(Qt.Key_Return);
                 if (scene.answered !== "snooze" || Island.cardKeys) { scene.fail("↵ on Snooze did not answer and give the keyboard back (" + scene.answered + ")"); return; }
-                // Peek: Open takes it; → reaches nothing past Open, ← Dismiss; Esc gives it back.
                 alarm.visible = false; peek.visible = true;
                 Island.cardKeys = true;
                 t.wait(100);

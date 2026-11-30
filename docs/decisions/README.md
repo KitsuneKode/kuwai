@@ -17,3 +17,5 @@ place instead of drifting inside source files.
 | [ADR-008](ADR-008-desktop-helpers-and-media-architecture.md) | Desktop Helpers Architecture (Brightness, Clipboard, Feeds, Media, and Usage/Spend) | Accepted |
 | [ADR-009](ADR-009-typography-rendering-and-hyde-interop.md) | Typography, FreeType Rendering, and HyDE Interoperability | Accepted |
 | [ADR-010](ADR-010-comment-ban-and-ratchet.md) | Code Comment Policy and Per-File Ratchet Enforcement | Accepted |
+| [ADR-011](ADR-011-brand-type-icons.md) | Brand, Bundled Type, Clock Type, Phosphor Icons, and the Glass Floor | Accepted |
+| [ADR-012](ADR-012-shell-tokens-locale-and-test-invariants.md) | Shell Design Tokens, Locale Formatting, and Test Harness Invariants | Accepted |

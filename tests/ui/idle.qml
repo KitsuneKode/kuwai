@@ -1,10 +1,3 @@
-// Idle cost: the island with a capsule out and the login face, at rest, must
-// draw nothing. Counts each window's frames over a quiet 7 s once everything
-// settled (private X11, real motion: bin/kuwai-ui-test --case idle --backend
-// x11 --motion full; bin/kuwai-rehearse runs it). Before 2026-11-20 a capsule
-// re-took its swap snapshot every 500 ms (8 frames in 4 s), a hidden working
-// ring turned on every beat (a frame every 3 s), and the login's clock woke
-// every second for a face that shows minutes.
 import QtQuick
 import QtQuick.Window
 import Quickshell
@@ -47,7 +40,6 @@ ShellRoot {
         Component.onCompleted: {
             Settings.set("islandSplit", true);
             Kittymux.feedPinned = true;
-            // A state that draws nothing by itself (no spinner, no working ring).
             Kittymux.feed = { version: 1, agents: [
                 { key: "fixture-1", agent: "codex", brand: "codex", title: "Fixture", state: "limited", account: "personal", limit_reset: Math.round(Date.now() / 1000) + 5400 }
             ] };
@@ -71,8 +63,6 @@ ShellRoot {
             onTriggered: {
                 scene.counting = false;
                 console.log("IDLE_FRAMES island", scene.frames, "login", loginScene.frames, "login clock ticks", loginScene.ticks);
-                // The login clock may turn over a minute in the window (its digits
-                // morph once, ~1 s of frames); otherwise nothing draws.
                 const ok = scene.frames === 0 && loginScene.ticks <= 1 && (loginScene.frames === 0 || loginScene.ticks === 1 && loginScene.frames <= 90);
                 console.log(ok ? "UI_SMOKE_CAPTURED" : "UI_SMOKE_FAILED: drew or woke at rest (above)");
                 Qt.quit();
@@ -80,7 +70,6 @@ ShellRoot {
         }
     }
 
-    // The login face at rest (previewed: no intro, no PAM, no power).
     Window {
         id: loginScene
         visible: true

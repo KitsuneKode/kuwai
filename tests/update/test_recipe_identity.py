@@ -69,7 +69,6 @@ def test_verified_installed_recipe_precedes_same_version_guess(updater, monkeypa
             git('update-ref', 'refs/kuwai/installed', installed)
     newest = git('rev-parse', 'HEAD')
     monkeypatch.setattr(m, 'installed_version', lambda p: '1.0-1')
-    # No durable receipt means we cannot prove which matching-version recipe was installed.
     assert m.baseline(str(tmp_path), 'fixture', newest) == ''
 
 
@@ -81,7 +80,6 @@ def test_durable_receipt_owns_baseline_and_invalidates_external_install(updater,
     monkeypatch.setattr(m, 'git', lambda d, *args, **kw: SimpleNamespace(returncode=0, stdout=old))
     m.record_install('fixture', old, [])
     assert m.baseline(str(tmp_path), 'fixture', new) == old
-    # Same package version installed outside this updater is not the same installation.
     monkeypatch.setattr(m, 'installed_fingerprint', lambda p: {'version': '1.0-1', 'identity': 'install-B'})
     assert m.baseline(str(tmp_path), 'fixture', new) == ''
 

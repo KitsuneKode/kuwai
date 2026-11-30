@@ -1,5 +1,3 @@
-// Shell-wide UI rules that each came from a real bug (2026-11-18).
-//   bun test tests/shell/ui-polish.test.mjs
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -30,9 +28,6 @@ describe("screen geometry", () => {
     expect(s.screenSize({ width: 2560 }, "width", 7)).toBe(2560);
     expect(s.screenSize({ height: 720 }, "height", 9)).toBe(720);
   });
-  // The tooltip collapsed into a one-letter column from screen.width = 0.
-  // Window sizes go through Theme.screenSize; the pointer zone may read the
-  // raw value (0 means "not on this screen", which is right).
   test("no window size reads screen geometry straight", () => {
     const raw = /\b(modelData|screen|Screen)\??\.(width|height)\b/;
     const hits = [];
@@ -49,9 +44,6 @@ describe("screen geometry", () => {
 });
 
 describe("waveforms", () => {
-  // A Behavior restarted by every audio peak, plus a timer per bar, redrew
-  // the surface on every frame while music played (IslandRest's notch was
-  // fixed first; the hover view and the media panel kept the old pattern).
   const files = qml.filter((p) => /readonly property real liveH:/.test(read(p)));
   test("found the waveform surfaces", () => expect(files.length).toBeGreaterThanOrEqual(3));
   for (const p of files) {
@@ -69,7 +61,6 @@ describe("waveforms", () => {
 });
 
 describe("hover fills", () => {
-  // Ten hand-typed greys (0.05–0.11) for the same job; Theme names them now.
   test("faint white hover fills come from Theme", () => {
     const faint = /(containsMouse|hovered)[^?]*\?\s*Qt\.rgba\(1,\s*1,\s*1,\s*0\.(0\d*|1([0-4]\d*)?)\)/;
     const hits = [];
