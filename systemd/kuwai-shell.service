@@ -41,6 +41,8 @@ ExecStart=/bin/sh -c 'exec "${KUWAI_SHELL_ROOT:-${KUWAI_ROOT:-%h/.local/share/ku
 ExecStartPost=-/bin/sh -c 'exec "${KUWAI_SHELL_ROOT:-${KUWAI_ROOT:-%h/.local/share/kuwai}}/bin/kuwai-shell" --settle'
 Restart=always
 RestartMode=direct
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=2000
 RestartSec=1
 # SIGKILL: Quickshell 0.3.2 can segfault tearing down on a polite exit. And
 # that SIGKILL is a clean stop: counted as a failure (systemd's default), every
