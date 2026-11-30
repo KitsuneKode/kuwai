@@ -301,6 +301,20 @@ Item {
                 visible: momentPic.status === Image.Ready
                 Image { id: momentPic; anchors.fill: parent; source: momentLead.m.image || ""; sourceSize: Qt.size(44, 44); fillMode: momentLead.m.round ? Image.PreserveAspectCrop : Image.PreserveAspectFit; asynchronous: true; mipmap: true }
             }
+            Rectangle {
+                visible: !!momentLead.m.t3Badge && momentPic.status === Image.Ready && momentT3Badge.status === Image.Ready
+                anchors { right: parent.right; bottom: parent.bottom; rightMargin: -2; bottomMargin: -2 }
+                width: Math.round(parent.width * 0.5); height: width; radius: Math.round(width / 3)
+                color: Theme.cutout
+                Image {
+                    id: momentT3Badge
+                    anchors.centerIn: parent
+                    width: parent.width - 2; height: width
+                    sourceSize: Qt.size(20, 20)
+                    source: momentLead.m.t3Badge || ""
+                    smooth: true; mipmap: true
+                }
+            }
             Text { textFormat: Text.PlainText; visible: !momentPic.visible; anchors.centerIn: parent; text: parent.parent.m.glyph || ""; font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphM; color: parent.parent.m.kind !== "device" && parent.parent.m.tone ? parent.parent.m.tone : Theme.textPrimary }
         }
         Label {
@@ -673,14 +687,14 @@ Item {
         // Rest on it: the T3 panel (threads, who's waiting). Click: T3 Code.
         RestMark {
             id: t3mark
-            visible: T3Code.total > 0 && !rest.stageTaken && !Settings.islandSplit
+            visible: (T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !Settings.islandSplit
             anchors.verticalCenter: parent.verticalCenter
             wordmark: rest.mini && !rest.musicSides ? "" : "T3"
             // T3 ③: the count in a ring that turns while threads work, solid
             // orange (with how many) when one needs you. Hover says which.
-            value: T3Code.waiting > 0 ? String(T3Code.waiting) : String(T3Code.running)
-            ring: T3Code.waiting > 0 ? "solid" : "spin"
-            tone: T3Code.waiting > 0 ? Theme.orange : Theme.cyan
+            value: T3Code.waiting > 0 ? String(T3Code.waiting) : Agents.t3FailedCount > 0 && T3Code.running === 0 ? String(Agents.t3FailedCount) : String(T3Code.running)
+            ring: T3Code.waiting > 0 || (Agents.t3FailedCount > 0 && T3Code.running === 0) ? "solid" : "spin"
+            tone: T3Code.waiting > 0 ? Theme.orange : Agents.t3FailedCount > 0 && T3Code.running === 0 ? Theme.red : Theme.cyan
             previews: true
             onPreviewRequested: if (Island.panel === "") Island.preview("t3", rest.bar.screenName)
             onClicked: T3Code.openBest()
@@ -715,7 +729,7 @@ Item {
             visible: !!Display.hdrOn[rest.bar.screenName]
             anchors.verticalCenter: parent.verticalCenter
             text: "HDR"
-            size: Theme.tCaption; weight: Theme.wSemibold
+            size: Theme.tCaption; compact: true; weight: Theme.wSemibold
             color: Theme.yellow
             HoverHandler { id: hdrHover; margin: 6 }
             Tip {

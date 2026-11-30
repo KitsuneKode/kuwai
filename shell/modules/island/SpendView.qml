@@ -349,5 +349,6 @@ Column {
         }
     }
     ScrollFade { flickable: flick }
+    ScrollHint { flickable: flick; inside: true }
     }
 }

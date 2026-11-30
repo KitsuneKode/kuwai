@@ -5,10 +5,12 @@ import qs.components
 Column {
     id: empty
     property string icon: ""
+    property string iconStyle: "duotone"
     property string glyph: ""
     property string title: ""
     property string body: ""
     property string actionLabel: ""
+    property string actionKind: "secondary"
     signal actionTriggered()
 
     spacing: Theme.s2
@@ -19,6 +21,7 @@ Column {
         anchors.horizontalCenter: parent.horizontalCenter
         name: empty.icon
         nerd: empty.glyph
+        style: empty.iconStyle
         size: Theme.sp(Theme.glyphXL)
         color: Theme.textTertiary
     }
@@ -47,6 +50,7 @@ Column {
     Button {
         visible: empty.actionLabel !== ""
         anchors.horizontalCenter: parent.horizontalCenter
+        kind: empty.actionKind
         text: empty.actionLabel
         onClicked: empty.actionTriggered()
     }

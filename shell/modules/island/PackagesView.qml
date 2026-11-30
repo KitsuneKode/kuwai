@@ -184,6 +184,7 @@ Item {
         }
     }
     ScrollFade { flickable: rows }
+    ScrollHint { flickable: rows; inside: true }
     Label {
         id: note
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.s5; rightMargin: Theme.s5; bottomMargin: Theme.s4 }

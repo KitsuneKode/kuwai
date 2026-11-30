@@ -20,7 +20,7 @@ import { stateOf, stateGlyph } from "./t3.mjs";
 
 /** T3's provider names → kittymux's agent names (its brand marks). @param {string | undefined} p */
 export function t3Agent(p) {
-    const base = String(p || "").replace(/^acpRegistry_/, "").replace(/_(\d+|personal|work|main)$/, "");
+    const base = String(p || "").replace(/^provider-instance:/, "").replace(/^acpRegistry_/, "").replace(/_(\d+|personal|work|main)$/, "");
     const known = /** @type {Record<string, string>} */ ({ claudeAgent: "claude", codex: "codex", cursor: "cursor", antigravity: "antigravity",
         opencode: "opencode", gemini: "gemini", grok: "grok", devin: "devin", kiro: "kiro" });
     return known[base] || known[base.split("_")[0]] || base;
@@ -170,10 +170,13 @@ export function sessions(panes, threads, desktop, opts) {
         const pane = of("kitty"), t3 = of("t3"), hook = of("desktop");
         const kitty = group.find(x => x.it.src === "kitty");
         const desk = group.find(x => x.it.src === "desktop");
+        const hotIsErr = stateOfItem(hot.it) === "error";
         return Object.assign({}, lead.it, {
-            key: id, stateKey: hot.it.stateKey, glyph: hot.it.glyph, word: hot.it.word, rank: hot.it.rank, t: hot.it.t || lead.it.t,
+            key: id,
+            agent: hotIsErr && hot.it.agent ? hot.it.agent : lead.it.agent,
+            stateKey: hot.it.stateKey, glyph: hot.it.glyph, word: hot.it.word, rank: hot.it.rank, t: hot.it.t || lead.it.t,
             reset: Math.max(...group.map(x => x.it.reset || 0)),
-            title: lead.it.title || hot.it.title,
+            title: hotIsErr && hot.it.title ? hot.it.title : (lead.it.title || hot.it.title),
             event: kitty ? kitty.it.event : "", action: kitty ? kitty.it.action : lead.it.action,
             thread: t3 ? String(t3.thread || "") : lead.it.thread,
             windowClass: desk ? desk.it.windowClass : "", desktopId: desk ? desk.it.desktopId : "",
@@ -208,10 +211,16 @@ export function counts(list) {
 /**
  * The capsule's stack: the sessions that need you, then the ones working, each
  * surface in turn (kitty, T3, desktop), with what the marks and the tip need.
- * @param {Session[]} list @param {string} [only] "needs" or "work"
- * @returns {(Session & { needs: boolean, status: string, where: string })[]}
+ * @param {Session[]} list @param {string} [only] "needs", "work", or "error"
+ * @returns {(Session & { needs: boolean, failed?: boolean, status: string, where: string })[]}
  */
 export function stackList(list, only) {
+    if (only === "error") {
+        return failedOf(list).map(x => Object.assign({}, x, {
+            needs: false, failed: true, status: "failed",
+            where: x.src === "t3" ? "T3" : x.src === "desktop" ? "Desktop" : "TUI"
+        }));
+    }
     const live = list.filter(x => x.state === "needs" || x.state === "working")
         .sort((a, b) => Number(b.state === "needs") - Number(a.state === "needs") || LEAD[a.src] - LEAD[b.src]);
     const out = live.map(x => Object.assign({}, x, {
@@ -219,6 +228,11 @@ export function stackList(list, only) {
         where: x.src === "t3" ? "T3" : x.src === "desktop" ? "Desktop" : "TUI"
     }));
     return only === "needs" ? out.filter(x => x.needs) : only === "work" ? out.filter(x => !x.needs) : out;
+}
+
+/** @param {Session[]} list @returns {Session[]} */
+export function failedOf(list) {
+    return ranked(list).filter(x => x.rank === FAILED);
 }
 
 /**
@@ -364,23 +378,32 @@ export function targetOf(list) {
 }
 
 /**
- * The capsule's marks: each provider once, the one that wants you first, with
- * how many of its agents are active and whether any of them needs you.
- * @param {{ agent?: string, needs?: boolean }[]} list @param {number} max
- * @returns {{ marks: { agent: string, count: number, needs: boolean }[], more: number }}
+ * The capsule's marks: each provider once (T3 threads kept distinct from
+ * terminal/desktop runs), the one that wants you first, with how many of its
+ * agents are active and whether any of them needs you or failed.
+ * @param {{ agent?: string, needs?: boolean, failed?: boolean, src?: string, t3?: boolean }[]} list @param {number} max
+ * @returns {{ marks: { agent: string, count: number, needs: boolean, t3?: boolean, failed?: boolean }[], more: number }}
  */
 export function stackMarks(list, max) {
-    /** @type {Record<string, { agent: string, count: number, needs: boolean }>} */
+    /** @type {Record<string, { agent: string, count: number, needs: boolean, t3?: boolean, failed?: boolean }>} */
     const by = {};
-    /** @type {{ agent: string, count: number, needs: boolean }[]} */
+    /** @type {{ agent: string, count: number, needs: boolean, t3?: boolean, failed?: boolean }[]} */
     const all = [];
     for (const a of list || []) {
-        const k = String(a.agent || "agent");
-        if (!by[k]) all.push(by[k] = { agent: k, count: 0, needs: false });
+        const ag = String(a.agent || "agent");
+        const isT3 = a.src === "t3" || !!a.t3;
+        const k = isT3 ? ag + ":t3" : ag;
+        if (!by[k]) {
+            /** @type {{ agent: string, count: number, needs: boolean, t3?: boolean, failed?: boolean }} */
+            const entry = { agent: ag, count: 0, needs: false };
+            if (isT3) entry.t3 = true;
+            all.push(by[k] = entry);
+        }
         by[k].count++;
         if (a.needs) by[k].needs = true;
+        if (a.failed) by[k].failed = true;
     }
-    all.sort((a, b) => Number(b.needs) - Number(a.needs));
+    all.sort((a, b) => Number(b.needs) - Number(a.needs) || Number(!!b.failed) - Number(!!a.failed));
     return { marks: all.slice(0, max), more: Math.max(0, all.length - max) };
 }
 
