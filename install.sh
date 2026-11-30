@@ -349,6 +349,16 @@ install_all() {
             ok "checkout cloned (its own copy: moving or deleting $REPO doesn't break it)"
         fi
     fi
+    local legacy_mig=$STABLE/bin/kuwai-migrate
+    [ -x "$legacy_mig" ] || legacy_mig=$REPO/bin/kuwai-migrate
+    if [ -x "$legacy_mig" ] && [ -d "${XDG_STATE_HOME:-$HOME/.local/state}/rice" ] && [ ! -L "${XDG_STATE_HOME:-$HOME/.local/state}/rice" ] && [ ! -e "$STATE" ]; then
+        if [ $DRY = 1 ]; then say "  would: migrate legacy rice state with $legacy_mig"
+        else
+            local mig_rc=0
+            "$legacy_mig" 2>&1 | sed 's/^/  /' || mig_rc=${PIPESTATUS[0]}
+            [ "$mig_rc" -eq 0 ] || warn "legacy state migration returned $mig_rc"
+        fi
+    fi
     do_ mkdir -p "$STATE"
     [ $DRY = 1 ] || [ $FROM_RELEASE = 1 ] || printf '%s\n' "$REPO" >"$STATE/dev-root"
     [ -f "$STATE/channel" ] || { [ $DRY = 1 ] && say "  would: write stable to $STATE/channel" || echo stable >"$STATE/channel"; }

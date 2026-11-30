@@ -115,12 +115,15 @@ def summarize(plan: dict, now_ms: float, idle_days: int = IDLE_DAYS, top_kinds: 
 
     def ranked(d: dict) -> list[dict]:
         return sorted(({"kind": n, **v} for n, v in d.items()), key=lambda k: k["bytes"], reverse=True)[:top_kinds]
-    return {
+    res = {
         "reclaimable": safe + caution, "safe": safe, "caution": caution, "protected": prot,
         "idle": {"days": idle_days, "projects": len(idle), "bytes": sum(p["bytes"] for p in idle),
                  "kinds": ranked(idle_kinds)},
         "kinds": ranked(kinds), "projects": idle[:top_projects],
     }
+    if plan.get("partial") or plan.get("incomplete") or plan.get("truncated"):
+        res["partial"] = True
+    return res
 
 
 def read_cache(path: Path) -> dict | None:
@@ -194,7 +197,7 @@ def from_status(st: dict) -> dict:
     idle = {"days": si["days"], "projects": si["projects"], "bytes": si["bytes"]}
     if isinstance(si.get("kinds"), list):
         idle["kinds"] = [{"kind": k["kind"], "bytes": k["bytes"], "count": k.get("count", 0)} for k in si["kinds"][:4]]
-    return {
+    res = {
         "reclaimable": st["reclaimableBytes"], "safe": st["safeBytes"], "caution": st["cautionBytes"],
         "protected": st["protectedCount"], "idle": idle,
         "kinds": st.get("kinds", [])[:4],
@@ -202,6 +205,9 @@ def from_status(st: dict) -> dict:
                       **({"path": p["path"]} if isinstance(p.get("path"), str) else {})}
                      for p in st.get("projects", [])[:5]],
     }
+    if st.get("partial") or st.get("incomplete") or st.get("truncated"):
+        res["partial"] = True
+    return res
 
 
 def status(root: str) -> dict | None:
