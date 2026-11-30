@@ -198,7 +198,7 @@ Singleton {
     }
     function sleepIfIdle() {
         if (sleepIdle.enabled && sleepIdle.isIdle && !(Settings.idleNoSleepWhilePlaying && Media.playing))
-            Quickshell.execDetached(["sh", "-c", '"$1" lock --wait && exec systemctl suspend', "sh", root.kuwai]);
+            Quickshell.execDetached(["sh", "-c", '"$1" lock --wait && exec "$1" sleep', "sh", root.kuwai]);
     }
     Connections { target: Media; function onPlayingChanged() { if (Media.playing) afterMusic.stop(); else afterMusic.restart(); } }
     Timer { id: afterMusic; interval: 10000; onTriggered: root.sleepIfIdle() }

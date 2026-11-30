@@ -1,0 +1,104 @@
+import { test, expect } from 'bun:test';
+import * as P from '../../shell/services/power.mjs';
+
+const prefs = { powerDocked: 'performance', powerBalanced: 'balanced', powerBattery: 'power-saver' };
+
+test('where the laptop is: battery wins, then an external screen, else plugged in', () => {
+  expect(P.situation({ onBattery: true, external: true })).toBe('battery');
+  expect(P.situation({ onBattery: false, external: true })).toBe('docked');
+  expect(P.situation({ onBattery: false, external: false })).toBe('balanced');
+  expect(P.hasExternal(['eDP-1', 'DP-3'])).toBe(true);
+  expect(P.hasExternal(['eDP-1'])).toBe(false);
+  expect(P.hasExternal(['eDP-1', 'HEADLESS-2', 'FALLBACK'])).toBe(false);
+});
+
+test('a new situation asks for its own mode, once', () => {
+  expect(P.plan({ auto: true, available: true, sit: 'battery', previous: 'docked', profile: 'performance', prefs })).toBe('power-saver');
+  expect(P.plan({ auto: true, available: true, sit: 'docked', previous: 'balanced', profile: 'balanced', prefs })).toBe('performance');
+  expect(P.plan({ auto: true, available: true, sit: 'battery', previous: 'battery', profile: 'performance', prefs })).toBe(null);
+  expect(P.plan({ auto: true, available: true, sit: 'battery', previous: 'docked', profile: 'power-saver', prefs })).toBe(null);
+});
+
+test('a login in a different place than the last one switches; a shell restart in the same place leaves Fn+Q alone', () => {
+  expect(P.plan({ auto: true, available: true, sit: 'battery', previous: 'docked', profile: 'performance', prefs })).toBe('power-saver');
+  expect(P.plan({ auto: true, available: true, sit: 'docked', previous: 'docked', profile: 'balanced', prefs })).toBe(null);
+  expect(P.plan({ auto: true, available: true, sit: 'battery', previous: '', profile: 'performance', prefs })).toBe('power-saver');
+});
+
+test('nothing switches when automatic is off or the daemon is missing', () => {
+  expect(P.plan({ auto: false, available: true, sit: 'battery', previous: 'docked', profile: 'performance', prefs })).toBe(null);
+  expect(P.plan({ auto: true, available: false, sit: 'battery', previous: 'docked', profile: 'performance', prefs })).toBe(null);
+});
+
+test('missing or broken preferences fall back to performance docked, power saver on battery', () => {
+  expect(P.wanted('docked', {})).toBe('performance');
+  expect(P.wanted('battery', { powerBattery: 'turbo' })).toBe('power-saver');
+  expect(P.wanted('balanced', null)).toBe('balanced');
+});
+
+test('Fn+Q is remembered for the place it was pressed in; our own switch is not', () => {
+  expect(P.learn({ auto: true, available: true, sit: 'docked', profile: 'balanced', prefs, ours: false })).toEqual({ key: 'powerDocked', value: 'balanced' });
+  expect(P.learn({ auto: true, available: true, sit: 'docked', profile: 'performance', prefs, ours: false })).toBe(null);
+  expect(P.learn({ auto: true, available: true, sit: 'docked', profile: 'balanced', prefs, ours: true })).toBe(null);
+  expect(P.learn({ auto: false, available: true, sit: 'docked', profile: 'balanced', prefs, ours: false })).toBe(null);
+  expect(P.learn({ auto: true, available: true, sit: 'docked', profile: '', prefs, ours: false })).toBe(null);
+});
+
+test('a change we asked for is recognised for a few seconds only', () => {
+  expect(P.ours({ profile: 'balanced', at: 1000 }, 'balanced', 2000)).toBe(true);
+  expect(P.ours({ profile: 'balanced', at: 1000 }, 'performance', 2000)).toBe(false);
+  expect(P.ours({ profile: 'balanced', at: 1000 }, 'balanced', 9000)).toBe(false);
+  expect(P.ours(null, 'balanced', 9000)).toBe(false);
+});
+
+test("Lenovo's firmware modes: Extreme and Custom have no daemon profile but still have a name", () => {
+  expect(P.firmware('max-power')).toEqual({ id: 'max-power', profile: '', label: 'Extreme' });
+  expect(P.firmware('custom').label).toBe('Custom');
+  expect(P.firmware('low-power').profile).toBe('power-saver');
+  expect(P.firmware('balanced\n').profile).toBe('balanced');
+  expect(P.firmware('').label).toBe('');
+  expect(P.firmware('something-new')).toEqual({ id: 'something-new', profile: '', label: 'something-new' });
+});
+
+test('one quiet notice: the mode, and the place only when it switched by itself', () => {
+  expect(P.notice({ label: 'Performance', sit: 'docked', cause: 'auto' })).toEqual({ kind: 'profile', label: 'Performance', value: 'Docked', ring: -1 });
+  expect(P.notice({ label: 'Extreme', sit: 'docked', cause: 'key' }).value).toBe('');
+  expect(P.notice({ label: '', sit: 'docked', cause: 'key' })).toBe(null);
+});
+
+test('daemon enum indexes and names both map to profiles', () => {
+  expect(P.profileOf(0)).toBe('power-saver');
+  expect(P.profileOf(2)).toBe('performance');
+  expect(P.profileOf('balanced')).toBe('balanced');
+  expect(P.profileOf(7)).toBe('');
+});
+
+test('the NVIDIA card: asleep, awake but able to sleep, or stuck on', () => {
+  const on = 'Runtime D3 status:          Enabled (fine-grained)\nVideo Memory:               Off\n';
+  const off = 'Runtime D3 status:          Disabled by default\n';
+  expect(P.nvidiaState(on, 'suspended\n').id).toBe('asleep');
+  expect(P.nvidiaState(on, 'active\n').id).toBe('awake');
+  expect(P.nvidiaState(off, 'active\n').id).toBe('stuck');
+  expect(P.nvidiaState('', '').id).toBe('none');
+});
+
+test('the session file Hyprland writes at login, and a forged one', () => {
+  const s = P.gpuSession('instance=abc\nprimary=nvidia\nprofile=docked\nmode=auto\nac=1\nnvidia_outputs=DP-3\nnvidia_pci=0000:01:00.0\n');
+  expect(s).toEqual({ profile: 'docked', primary: 'nvidia', mode: 'auto', nvidiaPci: '0000:01:00.0' });
+  const bad = P.gpuSession('profile=../../x\nnvidia_pci=../../../etc/passwd\n');
+  expect(bad.profile).toBe('');
+  expect(bad.nvidiaPci).toBe('');
+});
+
+test('next login follows the choice, then the screens and the charger', () => {
+  expect(P.gpuNext({ mode: 'auto', onBattery: false, external: true })).toBe('docked');
+  expect(P.gpuNext({ mode: 'auto', onBattery: true, external: false })).toBe('battery');
+  expect(P.gpuNext({ mode: 'intel', onBattery: false, external: true })).toBe('balanced');
+  expect(P.gpuNext({ mode: 'nvidia', onBattery: true, external: false })).toBe('docked');
+});
+
+test('kuwai state lines: the last value of a key wins', () => {
+  expect(P.stateValue('gpu=intel\nmode=focus\ngpu=nvidia\n', 'gpu')).toBe('nvidia');
+  expect(P.stateValue('gpu_leakfix=off\n', 'gpu')).toBe('');
+  expect(P.stateValue('', 'gpu')).toBe('');
+});

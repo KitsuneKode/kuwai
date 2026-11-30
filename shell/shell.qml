@@ -38,6 +38,7 @@ ShellRoot {
     readonly property var welcome: Welcome
     readonly property var dimmer: Dim
     readonly property int trayItems: Tray.items.length
+    readonly property var powerMode: PowerMode
     readonly property var wallFx: WallFx         // wallpaper changes out of the island (its IPC: wallfx play PATH)
     // The stable copy (~/.local/share/kuwai) doesn't hot-reload: each reload
     // left ~25–30 MB behind, and `kuwai promote` restarts it cleanly anyway.

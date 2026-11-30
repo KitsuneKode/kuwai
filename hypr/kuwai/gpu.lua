@@ -8,6 +8,7 @@ for n = 0, 7 do
 	local vendor = K.read_line("/sys/class/drm/card" .. n .. "/device/vendor")
 	if vendor then
 		local card = { n = n, dev = "/dev/dri/card" .. n, vendor = VENDORS[vendor] or vendor, outputs = {} }
+		card.pci = ((K.read("/sys/class/drm/card" .. n .. "/device/uevent") or ""):match("PCI_SLOT_NAME=([%x:%.]+)")) or ""
 		for _, kind in ipairs(CONNECTORS) do
 			for i = 1, 8 do
 				local name = kind .. "-" .. i
@@ -34,6 +35,13 @@ local igpu = first("intel") or first("amd")
 
 local G = { cards = cards, nvidia = nv, igpu = igpu }
 
+local on_ac = false
+for _, name in ipairs({ "ACAD", "AC", "AC0", "ADP0", "ADP1", "ACAD0" }) do
+	if K.read_line("/sys/class/power_supply/" .. name .. "/online") == "1" then
+		on_ac = true
+	end
+end
+
 local mode = os.getenv("KUWAI_GPU") or K.state["gpu"] or "auto"
 local primary = igpu or nv
 if nv and igpu then
@@ -42,17 +50,55 @@ if nv and igpu then
 	elseif mode == "intel" or mode == "igpu" then
 		primary = igpu
 	else
-		local on_ac = false
-		for _, name in ipairs({ "ACAD", "AC", "AC0", "ADP0", "ADP1", "ACAD0" }) do
-			if K.read_line("/sys/class/power_supply/" .. name .. "/online") == "1" then
-				on_ac = true
-			end
-		end
 		local uptime = tonumber((K.read_line("/proc/uptime") or ""):match("^[%d.]+")) or 0
 		primary = (#nv.outputs > 0 or (on_ac and uptime < 120)) and nv or igpu
 	end
 end
+
+G.session_file = K.runtime .. "/kuwai-gpu"
+local instance = os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or ""
+local kept = {}
+for line in (K.read(G.session_file) or ""):gmatch("[^\n]+") do
+	local k, v = line:match("^([%w_]+)=(.*)$")
+	if k then
+		kept[k] = v
+	end
+end
+if instance ~= "" and kept.instance == instance then
+	for _, c in ipairs(cards) do
+		if c.vendor == kept.primary then
+			primary = c
+		end
+	end
+	on_ac = kept.ac == "1"
+end
+
+local function profile_of(p)
+	if nv and p == nv then
+		return "docked"
+	end
+	return on_ac and "balanced" or "battery"
+end
 G.mode, G.primary = mode, primary and primary.vendor or "none"
+G.profile = profile_of(primary)
+G.leakfix = K.state["gpu_leakfix"] ~= "off"
+
+if instance ~= "" and kept.instance ~= instance then
+	local f = io.open(G.session_file .. ".new", "w")
+	if f then
+		f:write(("instance=%s\nprimary=%s\nprofile=%s\nmode=%s\nac=%s\nnvidia_outputs=%s\nnvidia_pci=%s\n"):format(
+			instance,
+			G.primary,
+			G.profile,
+			mode,
+			on_ac and "1" or "0",
+			nv and table.concat(nv.outputs, ",") or "",
+			nv and nv.pci or ""
+		))
+		f:close()
+		os.rename(G.session_file .. ".new", G.session_file)
+	end
+end
 
 if primary and #cards > 1 then
 	local list = { primary.dev }
@@ -72,12 +118,17 @@ if nv then
 		end
 		hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
 	end
+	if G.leakfix then
+		hl.env("__GL_4718a5", "0")
+	end
 end
 
 hl.env("KUWAI_GPU_PRIMARY", G.primary)
-print(("[kuwai] gpu: mode=%s primary=%s nvidia_outputs=%s"):format(
+hl.env("KUWAI_GPU_PROFILE", G.profile)
+print(("[kuwai] gpu: mode=%s primary=%s profile=%s nvidia_outputs=%s"):format(
 	mode,
 	G.primary,
+	G.profile,
 	nv and table.concat(nv.outputs, ",") or "-"
 ))
 

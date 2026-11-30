@@ -1,0 +1,19 @@
+# kuwai (system/tune/install, part nvidia-rtd3). Re-probes the NVIDIA GPU from a
+# normal process once at boot when the driver says runtime D3 is off, so it can
+# power down (NVIDIA/open-gpu-kernel-modules#1507). It does nothing when D3 is
+# already on, and leaves the GPU as it was when anything holds it. It runs
+# before the login screen and the NVIDIA and supergfxd daemons, so nothing does.
+# Status: /run/kuwai/nvidia-rtd3 (on, off, busy or failed), read by Settings.
+[Unit]
+Description=Let the NVIDIA GPU power down when idle (Linux 7.3 probe fix)
+After=systemd-modules-load.service systemd-udev-trigger.service
+Before=display-manager.service greetd.service nvidia-powerd.service nvidia-persistenced.service supergfxd.service
+ConditionPathIsDirectory=/proc/driver/nvidia/gpus
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/kuwai/nvidia-rtd3-rebind
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target
