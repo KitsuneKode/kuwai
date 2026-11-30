@@ -158,7 +158,7 @@ Item {
                             caption: view.deviceName(view.source)
                         }
                         Repeater {
-                            model: ScriptModel { values: view.apps }
+                            model: SettledModel { source: view.apps; comparisonMode: ObjectComparison.Identity }
                             Strip {
                                 required property var modelData
                                 node: modelData

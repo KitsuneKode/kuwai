@@ -189,7 +189,7 @@ Item {
         id: note
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.s5; rightMargin: Theme.s5; bottomMargin: Theme.s4 }
         wrapMode: Text.Wrap
-        text: "A held package stays at its version on every update (pacman --ignore). Arch updates the rest together; if a held one would break what depends on it, pacman stops before changing anything."
+        text: "Held packages stay at their current version across updates. Other system packages update together, and nothing changes if a held package would break a dependency."
         size: Theme.tCaption; color: Theme.textTertiary
     }
 }

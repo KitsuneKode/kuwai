@@ -1,10 +1,15 @@
 package.path = 'hypr/?.lua;hypr/?/init.lua;' .. package.path
 
-local real_execute = os.execute
+local real_execute, real_popen = os.execute, io.popen
 local function run(state, keys, ask, live)
     local esc, execs = nil, {}
     local asked = nil
-    os.execute = function(cmd) asked = cmd; if live == false then return nil, 'exit', 1 end; return true, 'exit', 0 end
+    os.execute = function() return nil, 'No child processes', 10 end
+    io.popen = function(cmd)
+        asked = cmd
+        local said = live == false and '' or 'yes\n'
+        return { read = function() return said:match('^[^\n]*') end, close = function() return nil, 'No child processes', 10 end }
+    end
     _G.hl = {
         exec_cmd = function(cmd) execs[#execs + 1] = cmd end,
         dispatch = function() end,
@@ -25,7 +30,7 @@ local function run(state, keys, ask, live)
     dofile('hypr/kuwai/voxtype.lua')
     assert(esc, 'Escape is bound')
     local r = esc()
-    os.execute = real_execute
+    os.execute, io.popen = real_execute, real_popen
     return r, execs, asked
 end
 
@@ -48,7 +53,9 @@ assert(type(r) == 'table' and r.ok == false and #execs == 0, 'a kuwai panel stil
 local asked
 r, execs, asked = run('recording', '', nil, false)
 assert(type(r) == 'table' and r.ok == false and #execs == 0, 'a state file left by a dead daemon, or older than the longest take: Esc passes through')
-assert(asked == "'/kuwai/bin/kuwai-dictating'", 'the daemon and the age are asked of kuwai-dictating: ' .. tostring(asked))
+assert(asked == "'/kuwai/bin/kuwai-dictating' && echo yes", 'the daemon and the age are asked of kuwai-dictating, by what it prints: ' .. tostring(asked))
 r, execs, asked = run('idle', '', nil, false)
 assert(asked == nil, 'not dictating by the file: nothing is run on Esc')
+r, execs = run('streaming', '', nil, true)
+assert(r == nil and #execs == 1, 'under Hyprland os.execute never has a status (it reaps its children): the answer is read, so Esc still cancels')
 print('test_voxtype_escape: ok')

@@ -41,7 +41,13 @@ def test_scan_and_move_never_print_the_value(tmp_path):
     for out in (s, m):
         assert VALUE not in out.stdout + out.stderr
     text = rc.read_text().split("\n")
-    assert text[1] == 'export OPENAI_API_KEY="$(secret-tool lookup service kuwai-env key OPENAI_API_KEY 2>/dev/null </dev/null)"'
+    assert text[1] == 'export OPENAI_API_KEY="$({ [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" ]; } && timeout 2 secret-tool lookup service kuwai-env key OPENAI_API_KEY 2>/dev/null </dev/null)"'
+    no_dbus = {k: v for k, v in env.items() if k not in ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR")}
+    out_empty = subprocess.run(["bash", "-c", f'{text[1]}; printf "%s" "$OPENAI_API_KEY"'], env=no_dbus, capture_output=True, text=True, timeout=5)
+    assert out_empty.stdout == ""
+    with_dbus = {**no_dbus, "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/fake"}
+    out_val = subprocess.run(["bash", "-c", f'{text[1]}; printf "%s" "$OPENAI_API_KEY"'], env=with_dbus, capture_output=True, text=True, timeout=5)
+    assert out_val.stdout == VALUE
     assert VALUE in text[2], "a key inside a command is left for you, with how to move it"
     assert "inside a command" in m.stdout
     assert (store / "OPENAI_API_KEY").read_text() == VALUE

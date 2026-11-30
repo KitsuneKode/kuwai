@@ -22,7 +22,7 @@ FocusScope {
     readonly property string headerMeta: !Limits.loaded || !limitsView ? "" : outCount
         ? outCount + " out" + (partCount ? " · " + partCount + " partly" : "") + (backIn(firstBack) ? " · first back in " + backIn(firstBack) : "")
         : partCount ? partCount + " partly out" : ""
-    readonly property color headerMetaTone: outCount ? Theme.orange : Theme.textTertiary
+    readonly property color headerMetaTone: outCount ? Theme.redText : Theme.textTertiary
     focus: true
     implicitWidth: Theme.panelS
     implicitHeight: col.implicitHeight + 40
@@ -187,7 +187,7 @@ FocusScope {
                     : usage.partCount ? usage.partCount + " partly out · the rest have room"
                     : usage.earlyCount ? usage.earlyCount + " on pace to run out early · the rest have room" : "All agents have room"
                 size: Theme.tFootnote; weight: Theme.wSemibold
-                color: usage.outCount || usage.earlyCount ? Theme.orange : Theme.textTertiary
+                color: usage.outCount ? Theme.redText : usage.earlyCount ? Theme.orange : Theme.textTertiary
                 tabular: true
             }
         }
@@ -474,7 +474,7 @@ FocusScope {
                                         visible: secHead.behind
                                         text: "as of " + secHead.fresh.age
                                         size: Theme.tCaption
-                                        color: secHead.fresh.old ? Theme.orange : Theme.textTertiary
+                                        color: Theme.textTertiary
                                         tabular: true
                                     }
                                 }
@@ -656,12 +656,11 @@ FocusScope {
             height: Math.max(14, retry.visible ? retry.height : 0)
             readonly property var fresh: Usage.freshness(Limits.checkedAt, Limits.now, Limits.source)
             readonly property bool live: Limits.source === "t3" && !Limits.down && !(fresh.known && fresh.stale)
-            readonly property bool caution: Limits.down || fresh.old
             Rectangle {
                 id: dot
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 width: 6; height: 6; radius: 3
-                color: foot.live ? Theme.green : foot.caution ? Theme.orange : Theme.textTertiary
+                color: Limits.down ? Theme.red : foot.live ? Theme.green : Theme.textTertiary
             }
             Ui.Button {
                 id: retry
@@ -678,7 +677,7 @@ FocusScope {
                     : (foot.live ? "Live from " : "From ") + (Usage.sourceName(Limits.source) || "the last reading")
                       + (foot.fresh.known ? " · checked " + foot.fresh.age : "")
                 size: Theme.tCaption
-                color: foot.caution ? Theme.orange : Theme.textTertiary
+                color: Limits.down ? Theme.redText : Theme.textTertiary
                 tabular: true
             }
         }

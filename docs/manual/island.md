@@ -54,3 +54,8 @@ To answer T3 permission requests from the notch, issue a separate operate token 
 - **Privacy dots** beside status show active microphone (orange), camera (green), and screen share/recording (purple), naming the process on hover.
 - **Cards** for ringing alarms, due reminders, finished timers, and connecting audio devices grow out of the notch. Answer them from the keyboard with `Super+Ctrl+Enter`.
 - **Settings**: open with `Super+Ctrl+I`, from the launcher, or `kuwai settings`.
+
+## Apps hidden in the tray
+
+- The tray (in the hover view) holds every app's tray icon from the moment the shell starts; an app that started before any tray existed (Electron apps such as Cider) only shows after you restart it once.
+- Opening an app that is closed to its tray icon (from the launcher, its Frequent row, or the assistant) brings its window back through the tray icon, as clicking the icon would, instead of starting it a second time. A music player with no tray icon is raised through its media controls. An app with a tray icon and a window open is focused. Every other app opens as before.

@@ -121,7 +121,7 @@ bind("CTRL + ALT + E", "Fit all visible", dsp.layout("fit visible"))
 bind("CTRL + ALT + SHIFT + F", "Scroll column fully into view", dsp.layout("fit_into_view"))
 bind("CTRL + ALT + SHIFT + E", "Grow column into free space", dsp.layout("fit expand"))
 bind("CTRL + ALT + G", "Hold the tape still on this workspace", dsp.layout("inhibit_scroll"))
-bind("CTRL + ALT + Return", "Centre column", dsp.layout("center"))
+bind("CTRL + ALT + Return", "Center column", dsp.layout("center"))
 if K.exists(K.bin .. "/kuwai-tile-two") then
 	bind(S .. " + ALT + F", "Tile two side by side", K.bin .. "/kuwai-tile-two r")
 	bind(S .. " + ALT + SHIFT + F", "Tile two (left)", K.bin .. "/kuwai-tile-two l")
@@ -158,7 +158,7 @@ if K.feature("quake") then
 end
 if K.feature("minimize") then
 	bind(S .. " + O", "Minimise window", W.minimize)
-	bind(S .. " + SHIFT + O", "Bring back the last minimised", W.restore)
+	bind(S .. " + SHIFT + O", "Bring back the last minimized", W.restore)
 end
 
 group("Launch")
@@ -237,7 +237,7 @@ bind(S .. " + SHIFT + ALT + P", "Copy the text in a region (OCR)", shot .. "ocr"
 bind(S .. " + CTRL + SHIFT + P", "Screenshot this monitor", shot .. "monitor", { locked = true })
 bind("Print", "Screenshot every monitor", shot .. "all", { locked = true })
 bind("SHIFT + Print", "Screenshot this monitor in 3 seconds", shot .. "delay")
-bind(S .. " + SHIFT + P", "Pick a colour", "hyprpicker -an")
+bind(S .. " + SHIFT + P", "Pick a color", "hyprpicker -an")
 bind(S .. " + SHIFT + ALT + R", "Screen recording: set up or stop", kuwai("record"))
 bind(S .. " + CTRL + ALT + R", "Record a region (again to stop)", BIN .. "/kuwai-rec toggle region")
 

@@ -84,7 +84,6 @@ Singleton {
     readonly property string notifSurface: value("notifSurface")
     readonly property string notifFullscreen: value("notifFullscreen")
     readonly property bool notifToastInstantOpen: value("notifToastInstantOpen")
-    readonly property bool seenNotifC1Hint: value("seenNotifC1Hint")
     readonly property bool notifEngageReply: value("notifEngageReply")
     readonly property string notifPrivacy: value("notifPrivacy")
     readonly property string notifPrivateSenders: value("notifPrivateSenders")

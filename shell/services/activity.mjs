@@ -3,6 +3,21 @@ import { bytes as sizeText } from "./sizes.mjs";
 
 export const BEAT = 5;
 
+const REVERSE_DNS = /^(?:org|com|io|net|dev|app|me|de|uk|fr|nl|se|ch|eu|info)\.[a-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+$/i;
+const GENERIC_TAIL = /^(?:desktop|app|client|studio|devel)$/i;
+
+/** @param {string} raw */
+export function humanName(raw) {
+    const s = String(raw || "");
+    if (!REVERSE_DNS.test(s)) return s;
+    const parts = s.split(".");
+    let pick = parts[parts.length - 1] || s;
+    if (GENERIC_TAIL.test(pick) && parts.length >= 3) pick = parts[parts.length - 2];
+    const spaced = pick.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim();
+    if (!spaced) return s;
+    return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
 /**
  * @param {string} line one line of what bin/kuwai-activity streams
  * @returns {{cpus: number, units: any[]} | null}
@@ -19,7 +34,7 @@ export function parseFrame(line) {
             unit: u.unit,
             id: String(u.id || ""),
             launcher: String(u.launcher || ""),
-            label: String(u.label || u.main || u.id || u.unit),
+            label: humanName(String(u.label || u.main || u.id || u.unit)),
             main: String(u.main || ""),
             pid: Number(u.pid) || 0,
             start: Number(u.start) || 0,
@@ -107,9 +122,9 @@ export function diff(from, to) {
 }
 
 /** @param {number} cpu percent of one logical CPU */
-export function cpuText(cpu) {
-    const n = Math.round(cpu);
-    return n + "%";
+export function cpuText(cpu, cpus = 1) {
+    const share = cpus > 1 ? Math.min(100, cpu / cpus) : cpu;
+    return Math.round(share) + "%";
 }
 
 /** @param {number} bytes -1 when it could not be read */

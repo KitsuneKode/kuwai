@@ -26,6 +26,9 @@ there, then bring the change over in one go.
 
 - Never type synthetic text, move the pointer, open a keyboard-grabbing panel,
   or play/pause media to test. Use `qs ipc -p shell call test …` and `grim`.
+- To drive the shell with a real pointer, keyboard, layer-shell, several
+  monitors or a `hypr/` change, use `bin/kuwai-sandbox-session`
+  (`docs/AGENT-OS.md`), not the live session.
 - A failed reload keeps the old shell running and says so only in the log
   (`qs log -p shell | grep -nE "Failed to load|Configuration Loaded" | tail -2`).
 

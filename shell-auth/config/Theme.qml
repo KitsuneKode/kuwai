@@ -19,9 +19,45 @@ Singleton {
     readonly property color blue: "#0a84ff"
     readonly property color blueFill: "#0071e3"
     readonly property color redFill: "#d72621"
+    readonly property color surfaceDark: "#0b0b0d"
+    readonly property color glassRim0: Qt.rgba(1, 1, 1, 0.20)
+    readonly property color glassRim1: Qt.rgba(1, 1, 1, 0.10)
+    readonly property color glassRim2: Qt.rgba(1, 1, 1, 0.03)
+    readonly property color glassRim3: Qt.rgba(1, 1, 1, 0.0)
+    readonly property color glassBorder: Qt.rgba(1, 1, 1, 0.07)
+
+    readonly property int s1: 4
+    readonly property int s2: 8
+    readonly property int s3: 12
+    readonly property int s4: 16
+    readonly property int s5: 20
+    readonly property int s6: 24
+    readonly property int r1: 8
+    readonly property int r2: 12
+    readonly property int r3: 18
+    readonly property int r4: 26
+
+    readonly property int tCaption: 11
+    readonly property int tFootnote: 12
+    readonly property int tSub: 13
+    readonly property int tBody: 14
+    readonly property int tCallout: 15
+    readonly property int tHeadline: 16
+    readonly property int tTitle3: 19
+
+    function wash(step) {
+        const table = [0.03, 0.06, 0.10, 0.14, 0.20, 0.28];
+        const i = Math.max(0, Math.min(table.length - 1, Math.round(step)));
+        return Qt.rgba(1, 1, 1, table[i]);
+    }
+    function edge(step) {
+        const table = [0.06, 0.10, 0.15, 0.22, 0.32, 0.45];
+        const i = Math.max(0, Math.min(table.length - 1, Math.round(step)));
+        return Qt.rgba(1, 1, 1, table[i]);
+    }
 
     property color accent: blue
-    Behavior on accent { ColorAnimation { duration: 400; easing.type: Easing.OutCubic } }
+    Behavior on accent { ColorAnimation { duration: root.artMs; easing.type: Easing.OutCubic } }
     function luminance(c) {
         function linear(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
         return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
@@ -203,7 +239,17 @@ Singleton {
     function sp(n) { return Math.round(n * textScale); }
 
     readonly property var easeOut: [0.23, 1, 0.32, 1, 1, 1]
+    readonly property var easeInOut: [0.65, 0, 0.35, 1, 1, 1]
     readonly property int pressMs: 140
+    readonly property int colorMs: 140
+    readonly property int uiMs: 160
+    readonly property int pulseFastMs: 90
+    readonly property int pulseFadeMs: 220
+    readonly property int shakeStepMs: 65
+    readonly property int sweepMs: 620
+    readonly property int dotWaveMs: 28
+    readonly property int artMs: 400
+    readonly property real pressScaleSmall: 0.97
     readonly property var springFast: ({ stiffness: 13300, damping: 231, exitMs: 60 })
     readonly property var springModerate: ({ stiffness: 3329, damping: 115, exitMs: 120 })
     readonly property var springSlow: ({ stiffness: 1069, damping: 57.5, exitMs: 160 })

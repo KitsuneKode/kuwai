@@ -4,6 +4,7 @@ import qs.config
 import qs.components
 import qs.components.ui
 import qs.services
+import "../../services/outputs.mjs" as O
 
 Column {
     id: page
@@ -20,8 +21,14 @@ Column {
         title: "Playing now"
         SettingsRow {
             label: page.playingRow ? page.playingRow.title : "Nothing to play on"
-            detail: page.playingRow ? [page.playingRow.detail, page.route.codec].filter(x => x).join(" · ") : "Plug in or connect something to hear sound"
-            Chip { visible: !!page.playingRow; text: page.route.eqOn ? page.route.eq + " EQ" : "No EQ"; tone: page.route.eqOn ? Theme.green : Theme.textSecondary }
+            detail: page.playingRow ? O.playingDetail(page.route) : "Plug in or connect something to hear sound"
+            Chip { visible: !!page.playingRow; text: page.route.eqLine || "EQ off"; tone: page.route.eqOn ? Theme.green : Theme.textSecondary }
+        }
+        SettingsRow {
+            visible: !!page.playingRow && !!page.route.stopped && Outputs.presets.length > 0
+            label: "EQ isn't running"
+            detail: Outputs.report.unit ? "Your EQ presets come back when it starts" : "Start EasyEffects to use your EQ presets"
+            Button { visible: !!Outputs.report.unit; kind: "secondary"; height: Theme.sp(30); size: Theme.tSub; text: "Start EQ"; onClicked: Outputs.startEq() }
         }
     }
 
@@ -29,12 +36,13 @@ Column {
         title: "Outputs, best first"
         visible: page.rows.length > 0
         Repeater {
-            model: ScriptModel { values: page.rows; objectProp: "name" }
+            model: SettledModel { source: page.rows; objectProp: "name" }
             SoundOutputRow {
                 required property var modelData
                 item: modelData
                 count: page.rows.length
                 playing: Outputs.playing
+                route: page.route
                 presets: Outputs.presets
                 now: Outputs.now
                 open: page.open === modelData.name

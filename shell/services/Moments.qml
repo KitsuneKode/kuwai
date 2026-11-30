@@ -227,9 +227,12 @@ Singleton {
     readonly property var connected: Bluetooth.devices.values.filter(d => d.connected)
     property var known: []            // [{ address, name, kind }]
     property var pending: []
-    onConnectedChanged: {
-        const now = connected.map(d => ({ address: d.address, name: d.name || d.deviceName || "Device", kind: btKind(d) }));
-        const fresh = connected.filter(d => !known.some(k => k.address === d.address));
+    onConnectedChanged: btChanged.restart()
+    Timer { id: btChanged; interval: Theme.handoffMs; onTriggered: root.takeConnected() }
+    function takeConnected() {
+        const live = connected.filter(d => d);
+        const now = live.map(d => ({ address: d.address, name: d.name || d.deviceName || "Device", kind: btKind(d) }));
+        const fresh = live.filter(d => !known.some(k => k.address === d.address));
         const gone = known.filter(k => !now.some(n => n.address === k.address));
         known = now;
         if (!armed) return;
@@ -241,27 +244,17 @@ Singleton {
         id: settle
         interval: 1500
         onTriggered: {
-            const ds = root.pending.filter(d => d.connected && root.deviceNews((d.name || d.deviceName || "Device").toLowerCase(), true));
+            const ds = root.pending.filter(d => d && d.connected && root.deviceNews((d.name || d.deviceName || "Device").toLowerCase(), true));
             root.pending = [];
             if (!ds.length) return;
-            const c = root.btCard(ds[ds.length - 1]);
+            const last = ds[ds.length - 1];
+            const c = root.btCard(last);
             if (ds.length > 1) c.detail = "and " + ds.slice(0, -1).map(d => d.name || "a device").join(", ");
-            const audio = ["earbuds", "iem", "headphones", "speaker"].indexOf(root.btKind(ds[ds.length - 1])) >= 0;
-            if (audio && Outputs.armed && !Outputs.speaking()) { audioSettle.c = c; audioSettle.restart(); return; }
+            const audio = ["earbuds", "iem", "headphones", "speaker"].indexOf(root.btKind(last)) >= 0;
             if (audio && Outputs.speaking()) return;
+            if (audio && ds.length === 1 && Outputs.expect(c, last.address)) return;
             root.showCard(c);
             if (audio) { stays.key = c.key; stays.restart(); }
-        }
-    }
-    Timer {
-        id: audioSettle
-        property var c: null
-        interval: 2000
-        onTriggered: {
-            if (!c || Outputs.speaking()) return;
-            root.showCard(c);
-            stays.key = c.key;
-            stays.restart();
         }
     }
     // Sound gear connected while sound stays elsewhere (the IEMs still
@@ -279,7 +272,23 @@ Singleton {
     // Osd: the output sound is on now ({ key, title, wired, bt, … }).
     property var output: null
     function deviceGone(g) {
-        if (!deviceNews(g.name.toLowerCase(), false) || Outputs.quiet()) return;
+        if (Outputs.quiet()) return;
+        if (Outputs.armed && ["earbuds", "iem", "headphones", "speaker"].indexOf(g.kind) >= 0) { goneLater.gone = goneLater.gone.concat([g]); goneLater.restart(); return; }
+        sayGone(g);
+    }
+    Timer {
+        id: goneLater
+        property var gone: []
+        interval: 1200
+        onTriggered: {
+            const gs = gone;
+            gone = [];
+            if (Outputs.speaking()) { for (const g of gs) root.deviceNews(g.name.toLowerCase(), false); return; }
+            for (const g of gs) root.sayGone(g);
+        }
+    }
+    function sayGone(g) {
+        if (!deviceNews(g.name.toLowerCase(), false)) return;
         const art = DeviceArt.lookup(g.name);
         lastGone = { key: g.name.toLowerCase(), at: Date.now(), output: true };
         showCard({ key: lastGone.key, glyph: kindGlyph[g.kind], image: art ? art.image : "", title: art ? art.label : g.name,
