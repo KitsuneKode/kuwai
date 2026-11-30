@@ -38,7 +38,13 @@ local function dictating()
 	if s ~= "recording" and s ~= "streaming" and s ~= "transcribing" then
 		return false
 	end
-	return os.execute(K.q(K.bin .. "/kuwai-dictating")) == true
+	local p = io.popen(K.q(K.bin .. "/kuwai-dictating") .. " && echo yes")
+	if not p then
+		return false
+	end
+	local said = p:read("l")
+	p:close()
+	return said == "yes"
 end
 
 local function asking()
