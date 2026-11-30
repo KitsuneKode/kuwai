@@ -1,14 +1,78 @@
-"""Throwaway OpenPGP keys for the release tests, in a GNUPGHOME of their own (never yours)."""
+"""Throwaway OpenPGP keys for the release tests, in a GNUPGHOME of their own (never yours).
+
+Every run also gets a temporary folder of its own (TMPDIR for the tests and what they start), which
+goes when the run ends, is interrupted, or is stopped with SIGTERM; a run whose tests fail keeps it
+a day so their files can be read. Leftovers of runs that were killed outright are reaped when the next run
+starts: their folders, their gpg-agents, and the agents' socket folders."""
+import atexit
 import os
 import shutil
+import signal
 import subprocess
+import sys
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 VERIFY = ROOT / "bin/kuwai-verify"
+sys.path.insert(0, str(Path(__file__).resolve().parent / "helpers"))
+import leftovers  # noqa: E402
+
+RUN_PREFIX = "kuwai-pytest-"
+GNUPG_PREFIX = "kuwai-test-gnupg-"
+FAILED_KEEP_S = 24 * 3600
+_run = {"dir": None, "failed": False}
+
+
+def _end_run():
+    d = _run["dir"]
+    _run["dir"] = None
+    if not d:
+        return
+    if _run["tmpdir"] is None:
+        os.environ.pop("TMPDIR", None)
+    else:
+        os.environ["TMPDIR"] = _run["tmpdir"]
+    tempfile.tempdir = None
+    leftovers.stop_gnupg_homes(d, GNUPG_PREFIX)
+    if _run["failed"]:
+        (Path(d) / leftovers.FAILED).touch()
+    else:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _on_term(signum, frame):
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    raise KeyboardInterrupt("SIGTERM")
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_configure(config):
+    if hasattr(config, "workerinput") or _run["dir"]:
+        return
+    base = tempfile.gettempdir()
+    leftovers.reap(base, RUN_PREFIX, GNUPG_PREFIX, failed_keep_s=FAILED_KEEP_S)
+    d = tempfile.mkdtemp(prefix=RUN_PREFIX, dir=base)
+    leftovers.claim(d)
+    _run.update(dir=d, tmpdir=os.environ.get("TMPDIR"), failed=False)
+    os.environ["TMPDIR"] = d
+    tempfile.tempdir = d
+    if not config.option.basetemp:
+        config.option.basetemp = os.path.join(d, "t")
+    atexit.register(_end_run)
+    if signal.getsignal(signal.SIGTERM) in (signal.SIG_DFL, None):
+        signal.signal(signal.SIGTERM, _on_term)
+
+
+def pytest_sessionfinish(session, exitstatus):
+    _run["failed"] = exitstatus == pytest.ExitCode.TESTS_FAILED
+
+
+def pytest_unconfigure(config):
+    _end_run()
 
 
 class Keys:
@@ -53,10 +117,12 @@ class Keys:
 
 @pytest.fixture(scope="session")
 def release_keys():
-    home = tempfile.mkdtemp(prefix="kuwai-test-gnupg-")
+    home = tempfile.mkdtemp(prefix=GNUPG_PREFIX)
     os.chmod(home, 0o700)
+    leftovers.claim(home)
+    Path(home, "gpg-agent.conf").write_text("disable-scdaemon\ndefault-cache-ttl 60\nmax-cache-ttl 120\n")
     try:
         yield Keys(home)
     finally:
-        subprocess.run(["gpgconf", "--homedir", home, "--kill", "all"], capture_output=True)
+        leftovers.stop_gnupg(home)
         shutil.rmtree(home, ignore_errors=True)

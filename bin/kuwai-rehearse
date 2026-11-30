@@ -51,9 +51,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
 from rehearse import gate  # noqa: E402
+import kuwai_leftovers as leftovers  # noqa: E402
 
 KNOWN = ROOT / "tests/ui/rehearsal-known.txt"
 PART = re.compile(r"REHEARSE_PART (\S+) (\d+) (.*)$")
+RUN = {"out": None, "passed": None}
 
 
 def at_now(value, now=None):
@@ -76,7 +78,7 @@ def stage(scenes, scale, out, pixels=1):
     out.mkdir(parents=True, exist_ok=True)
     listing = out / "scenes.json"
     listing.write_text(json.dumps(scenes))
-    run = subprocess.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "rehearse", "--backend", "x11",
+    run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "rehearse", "--backend", "x11",
                           "--text-scale", f"{scale:g}", "--pixels", f"{pixels:g}", "--scenes", str(listing), "--output", str(out)],
                          capture_output=True, text=True)
     try:
@@ -164,7 +166,7 @@ SEAT_FRAMES = [("maximised", "loud", 1, "maximised T3, text 1x"), ("fullscreen",
 
 def pill_stage(pill, style, scale, out, frames=None, seat=""):
     extra = ["--pill-frames", json.dumps(frames)] if frames else []
-    run = subprocess.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "dictation", "--backend", "x11", "--motion", "full",
+    run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "dictation", "--backend", "x11", "--motion", "full",
                           "--text-scale", f"{scale:g}", "--pill", str(pill), "--pill-style", style, "--pill-seat", seat,
                           "--output", str(out)] + extra, capture_output=True, text=True)
     log = out / "runtime.log"
@@ -334,6 +336,13 @@ def pill_states(pill, out):
     return [], [path], runs[0][2] + runs[1][2]
 
 
+def own_folder(prefix):
+    """A folder of this run's own: the last few passing runs and every failed one are kept."""
+    base = tempfile.gettempdir()
+    leftovers.keep_runs(base, prefix)
+    return leftovers.claim(tempfile.mkdtemp(prefix=prefix, dir=base))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("only", nargs="*", help="scene id prefixes (default: all)")
@@ -352,7 +361,8 @@ def main():
     args = ap.parse_args()
 
     if args.pill:
-        out = args.out or Path(tempfile.mkdtemp(prefix="kuwai-pill-"))
+        out = args.out or own_folder("kuwai-pill-")
+        RUN["out"] = out
         if args.states:
             bad, sheets, press = pill_states(args.pill.resolve(), out)
             if press:
@@ -397,7 +407,8 @@ def main():
     if not scenes:
         print("no scene matches", file=sys.stderr)
         return 2
-    out = args.out or Path(tempfile.mkdtemp(prefix="kuwai-rehearsal-"))
+    out = args.out or own_folder("kuwai-rehearsal-")
+    RUN["out"] = out
     scales = args.scale or [1, 1.2, 2]
 
     if args.pixels != 1:
@@ -434,7 +445,7 @@ def main():
 
     if not args.only and not args.scale:
         for motion in ("full", "reduced"):
-            run = subprocess.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "gestures", "--backend", "x11", "--motion", motion,
+            run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "gestures", "--backend", "x11", "--motion", motion,
                                   "--output", str(out / f"gestures-{motion}")], capture_output=True, text=True)
             log = out / f"gestures-{motion}" / "runtime.log"
             said = re.search(r"UI_SMOKE_FAILED: (.*)", log.read_text(errors="replace")) if log.is_file() else None
@@ -444,7 +455,7 @@ def main():
 
     if not args.only and not args.scale:
         for case in ("center-keys", "center-clear", "center-controls", "card-keys", "pill"):
-            run = subprocess.run([str(ROOT / "bin/kuwai-ui-test"), "--case", case, "--backend", "x11",
+            run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", case, "--backend", "x11",
                                   "--output", str(out / case)], capture_output=True, text=True)
             log = out / case / "runtime.log"
             said = re.search(r"UI_SMOKE_FAILED: (.*)", log.read_text(errors="replace")) if log.is_file() else None
@@ -453,7 +464,7 @@ def main():
                                          said[1].strip() if said else f"the {case} run did not finish ({log})", None))
 
     if not args.only and not args.scale:
-        run = subprocess.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "idle", "--backend", "x11", "--motion", "full",
+        run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "idle", "--backend", "x11", "--motion", "full",
                               "--output", str(out / "idle")], capture_output=True, text=True)
         log = out / "idle" / "runtime.log"
         text = log.read_text(errors="replace") if log.is_file() else ""
@@ -466,7 +477,7 @@ def main():
     if not args.only and not args.scale:
         from PIL import Image
         cg = out / "clock-ground"
-        subprocess.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "clock-ground", "--backend", "x11", "--output", str(cg)], capture_output=True, text=True)
+        leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "clock-ground", "--backend", "x11", "--output", str(cg)], capture_output=True, text=True)
         seen = [json.loads(m[1]) for m in re.finditer(r"CLOCK_GROUND (\{.*\})", (cg / "runtime.log").read_text(errors="replace"))] if (cg / "runtime.log").is_file() else []
         if len(seen) != 3:
             faults.append(gate.Fault("lock clock", "lock-clock", "fail", f"the lock clock's ground was not staged ({cg / 'runtime.log'})", None))
@@ -503,6 +514,7 @@ def main():
         print("fixed  " + k + "   (remove it from the known list: kuwai-rehearse --accept)")
     print(f"\n{len(shots)} frames, {len(fails)} wrong ({len(new)} new), {len(looks)} to look at; sheet: {out / 'sheet.png'}")
 
+    RUN["passed"] = not new and not gone
     if args.accept:
         if args.only or args.scale:
             print("--accept needs a whole run (no scene prefix, no --scale)", file=sys.stderr)
@@ -520,4 +532,13 @@ def main():
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    leftovers.exit_cleanly_on_term()
+    rc = 1
+    try:
+        rc = main()
+    except leftovers.Terminated:
+        rc = 143
+    finally:
+        if RUN["out"] is not None and rc != 143 and Path(RUN["out"]).is_dir():
+            leftovers.write_verdict(RUN["out"], rc == 0 and RUN["passed"] is not False)
+    raise SystemExit(rc)

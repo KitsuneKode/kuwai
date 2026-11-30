@@ -31,6 +31,7 @@ def stop(*_):
     sys.exit(0)
 signal.signal(signal.SIGINT, stop)
 signal.signal(signal.SIGTERM, stop)
+signal.alarm(120)
 while True: signal.pause()
 ''')
     helper.chmod(0o755)

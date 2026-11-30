@@ -3,3 +3,4 @@
 [test]
 root = "."
 pathIgnorePatterns = ["refs/**", ".worktrees/**", "plugins/**", "node_modules/**"]
+preload = ["./tests/helpers/tmp-preload.mjs"]
