@@ -87,6 +87,13 @@ def test_what_the_shell_opens_for_you_goes_through_apps():
     assert not found, "opened inside the shell's cgroup (a restart would close it); use Apps.open/run/launch:\n" + "\n".join(found)
 
 
+def test_a_link_opened_in_an_app_from_the_clipboard_outlives_the_shell():
+    src = (REPO / "shell/services/Clipboard.qml").read_text()
+    body = src[src.index("function openWith("):src.index("function editIn(")]
+    assert "Apps.run(h.command)" in body
+    assert "createObject" not in body, "mpv, Cider, Vesktop and Zoom would close with the next shell restart"
+
+
 def test_apps_never_writes_what_it_opens_into_the_journal():
     src = (REPO / "shell/services/Apps.qml").read_text()
     assert '"--description=kuwai: opened from the shell"' in src

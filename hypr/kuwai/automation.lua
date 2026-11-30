@@ -168,54 +168,12 @@ if K.feature("auto_battery") and AC then
 	end)
 end
 
-local function is_game(w)
-	if not w then
-		return false
-	end
-	if w.content_type == "game" then
-		return true
-	end
-	local c = (w.class or ""):lower()
-	return c:match("^steam_app_") ~= nil or c == "gamescope" or c:match("%.exe$") ~= nil or c == "cs2"
-end
-
 if K.feature("auto_game") then
-	local gaming = false
-	local function sync(w)
-		local fs_game = w and is_game(w) and (w.fullscreen or 0) > 0
-		if fs_game and not gaming and (K.state["mode"] or "focus") ~= "gaming" then
-			gaming = true
-			K.config({
-				animations = { enabled = false },
-				decoration = {
-					blur = { enabled = false },
-					shadow = { enabled = false },
-					glow = { enabled = false },
-					motion_blur = { enabled = false },
-					wobble = { enabled = false },
-				},
-			})
-		elseif gaming and not fs_game then
-			for _, x in ipairs(hl.get_windows() or {}) do
-				if is_game(x) and (x.fullscreen or 0) > 0 then
-					return
-				end
-			end
-			gaming = false
-			hl.dispatch(dsp.reload_config())
-		end
-	end
-	hl.on("window.fullscreen", sync)
-	hl.on("window.destroy", function()
-		if K.shutting_down or not gaming then
-			return
-		end
-		hl.timer(function()
-			if gaming then
-				sync(nil)
-			end
-		end, { timeout = 1, type = "oneshot" })
-	end)
+	hl.window_rule({
+		name = "fullscreen-game-effects",
+		match = { content = "game", fullscreen = true },
+		no_anim = true, no_blur = true, no_shadow = true, no_glow = true, no_wobble = true,
+	})
 end
 
 K.night = K.night or { warm = 4200, start = 20, stop = 6 }

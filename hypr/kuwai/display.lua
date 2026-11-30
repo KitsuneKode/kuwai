@@ -44,6 +44,11 @@ function D.hdr_active(preset)
 	return D.hdr_choice() and (preset or D.current()) ~= "accurate"
 end
 
+if K.state["display_auto"] == "movie" then
+	K.set_state("display_auto", nil)
+	K.set_state("display_why", nil)
+end
+
 local rules = {}
 
 local function key_of(output)
@@ -173,40 +178,6 @@ function D.icc_for(m)
 	return K.exists(path) and path or nil
 end
 
-local function is_video(w)
-	if not w then
-		return false
-	end
-	if w.content_type == "video" then
-		return true
-	end
-	local c = (w.class or w.initial_class or ""):lower()
-	return c:find("mpv", 1, true) ~= nil
-		or c == "vlc"
-		or c:find("celluloid", 1, true) ~= nil
-		or c:find("haruna", 1, true) ~= nil
-		or c:find("clapper", 1, true) ~= nil
-end
-
-local function player_screens(gone)
-	local on = {}
-	for _, w in ipairs(hl.get_windows() or {}) do
-		if is_video(w) and not (gone and w.address == gone.address) and w.monitor and w.monitor.name then
-			on[w.monitor.name] = true
-		end
-	end
-	return on
-end
-
-local function external_player(gone)
-	for name in pairs(player_screens(gone)) do
-		if not internal({ name = name }) then
-			return true
-		end
-	end
-	return false
-end
-
 local function hdr_capable(m, r)
 	if r then
 		if r.base.hdr == false then
@@ -264,7 +235,6 @@ local function original(m)
 end
 
 local function apply_screens(preset)
-	local players = preset == "movie" and D.choice() == "everyday" and player_screens() or nil
 	local hdr = D.hdr_active(preset)
 	local mons = hl.get_monitors() or {}
 	for _, m in ipairs(mons) do
@@ -279,8 +249,7 @@ local function apply_screens(preset)
 			spec.output = m.name
 			base = D.override(spec, m, k)
 		end
-		local mode = (players and not players[m.name]) and base.mode
-			or mode_for(m, base.mode, preset) or base.mode
+		local mode = mode_for(m, base.mode, preset) or base.mode
 		local cm = (hdr and hdr_capable(m, r)) and "hdredid" or base.cm
 		if r and not shared then
 			r.ref.mode = mode
@@ -319,12 +288,9 @@ function D.apply()
 	local p = D.current()
 	local ok, err = pcall(function()
 		apply_screens(p)
-		local auto_hdr = (not D.hdr_active(p) and (p == "movie" or p == "gaming")) and 2 or 0
 		if p == "accurate" then
-			K.config({ render = { non_shader_cm = 0, direct_scanout = 0, cm_auto_hdr = 0 } })
+			K.config({ render = { non_shader_cm = 0, direct_scanout = 0 } })
 			hl.exec_cmd(K.night_off)
-		else
-			K.config({ render = { cm_auto_hdr = auto_hdr } })
 		end
 	end)
 	if not ok then
@@ -446,184 +412,37 @@ local function find_colour(gone)
 	return why
 end
 
-local function is_game(w)
-	if not w then
-		return false
-	end
-	if w.content_type == "game" then
-		return true
-	end
-	local c = (w.class or w.initial_class or ""):lower()
-	return c:match("^steam_app_") ~= nil or c == "gamescope" or c:match("%.exe$") ~= nil or c == "cs2"
-end
-
-local function fullscreen(w)
-	return w and (w.fullscreen or 0) > 0
-end
-
-local function any_such(pred)
-	for _, w in ipairs(hl.get_windows() or {}) do
-		if pred(w) then
-			return w
-		end
-	end
-end
-
 function D.battery_auto()
 	if K.feature("auto_display") and K.feature("auto_battery") and K.ac_online and K.ac_online() == false then
 		return "battery", "On battery"
 	end
 end
 
-local hdr_forced = false
-local function preset_wants_hdr()
-	local p = D.current()
-	return D.hdr_active(p) or p == "movie" or p == "gaming"
-end
-local function hdr_arm(on)
-	if preset_wants_hdr() then
-		return
-	end
-	if on == hdr_forced then
-		return
-	end
-	hdr_forced = on
-	K.config({ render = { cm_auto_hdr = on and 2 or 0 } })
-end
-
-local ticket, pending = 0, nil
-local function cancel()
-	pending = nil
-	ticket = ticket + 1
-end
-local function schedule(kind, ms, fn)
-	if pending == kind then
-		return
-	end
-	pending = kind
-	ticket = ticket + 1
-	local mine = ticket
-	hl.timer(function()
-		if K.shutting_down or mine ~= ticket then
-			return
-		end
-		pending = nil
-		fn()
-	end, { timeout = ms, type = "oneshot" })
-end
-
-local function go(preset, why)
-	hdr_forced = false
-	D.auto(preset, why)
-end
-
-local function front(hint)
-	local active = hl.get_active_window()
-	if hint and (is_video(hint) or is_game(hint)) then
-		if fullscreen(hint) or not active or active.address == hint.address then
-			return hint
-		end
-	end
-	return active
-end
-
+local restore_pending = false
 function D.reconcile(gone, hint)
 	if K.shutting_down or not K.feature("auto_display") or D.choice() ~= "everyday" then
 		return
 	end
-	local colour = find_colour(gone)
-	local video_fs = any_such(function(w)
-		return is_video(w) and fullscreen(w)
-	end)
-	local active = front(hint)
-	local watching = is_video(active) or video_fs
-	if colour and not video_fs then
-		cancel()
-		go("accurate", colour)
-		return
+	local colour = colour_app(hint) or find_colour(gone)
+	if colour then
+		D.auto("accurate", colour)
+	elseif K.state["display_auto"] ~= D.battery_auto() and not restore_pending then
+		restore_pending = true
+		hl.timer(function()
+			restore_pending = false
+			if K.shutting_down or D.choice() ~= "everyday" or find_colour() then
+				return
+			end
+			D.auto(D.battery_auto())
+		end, { timeout = 2500, type = "oneshot" })
 	end
-	if watching then
-		if pending == "idle" then
-			cancel()
-		end
-		if video_fs and D.current() ~= "movie" then
-			hdr_arm(true)
-			return
-		end
-		if not video_fs and K.state["display_auto"] ~= "movie" and not colour and external_player(gone) then
-			local why = (active and (active.class or active.initial_class)) or "video"
-			schedule("movie", 1200, function()
-				if D.choice() ~= "everyday" or find_colour() then
-					return
-				end
-				local fs = any_such(function(w)
-					return is_video(w) and fullscreen(w)
-				end)
-				if fs or not is_video(hl.get_active_window()) or not external_player() then
-					return
-				end
-				go("movie", why)
-			end)
-		end
-		return
-	end
-	if any_such(function(w)
-		return is_game(w) and fullscreen(w)
-	end) then
-		cancel()
-		hdr_arm(true)
-		return
-	end
-	if K.state["display_auto"] == "movie" and external_player(gone) then
-		if pending == "idle" then
-			cancel()
-		end
-		return
-	end
-	local back = D.battery_auto()
-	if not hdr_forced and K.state["display_auto"] == back then
-		return
-	end
-	schedule("idle", 2500, function()
-		if find_colour() then
-			go("accurate", find_colour())
-			return
-		end
-		if (is_video(hl.get_active_window()) and external_player()) or any_such(function(w)
-			return (is_video(w) or is_game(w)) and fullscreen(w)
-		end) then
-			return
-		end
-		hdr_arm(false)
-		local preset, why = D.battery_auto()
-		if K.state["display_auto"] ~= preset then
-			go(preset, why)
-		end
-	end)
 end
 
-hl.on("window.open", function(w)
-	D.reconcile(nil, w)
-	if is_video(w) then
-		hl.timer(function()
-			D.reconcile()
-		end, { timeout = 500, type = "oneshot" })
-	end
-end)
-hl.on("window.active", function(w)
-	D.reconcile(nil, w)
-end)
-hl.on("window.class", function(w)
-	D.reconcile(nil, w)
-end)
-hl.on("window.fullscreen", function(w)
-	D.reconcile(nil, w)
-end)
-hl.on("window.update_rules", function(w)
-	if is_video(w) or is_game(w) then
+for _, event in ipairs({ "window.open", "window.class" }) do
+	hl.on(event, function(w)
 		D.reconcile(nil, w)
-	end
-end)
+	end)
+end
 local destroy_pending = false
 hl.on("window.destroy", function()
 	if K.shutting_down or destroy_pending then
