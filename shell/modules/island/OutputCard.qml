@@ -129,7 +129,7 @@ Item {
                 textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: parent.linkGlyph
-                font.family: Theme.fontGlyph; font.pixelSize: 12
+                font.family: Theme.fontGlyph; font.pixelSize: Theme.tFootnote
                 color: card.item && card.item.link === "bluetooth" ? Theme.blue : Theme.textPrimary
             }
         }

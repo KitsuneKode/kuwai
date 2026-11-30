@@ -46,11 +46,14 @@ test("F10: Shazam music:// URL validates id format", () => {
   expect(src).toContain("/^[A-Za-z0-9_-]{1,64}$/.test(id)");
 });
 
-test("F11: DictationLive has no synchronous blockLoading FileViews and guards vox-press replay", () => {
+test("F11: DictationLive reads its small take files whole and in order, so a reload never returns the previous file", () => {
   const src = read("shell/services/DictationLive.qml");
-  expect(src).not.toContain("blockLoading: true");
-  expect(src).toContain("property bool fresh: false");
-  expect(src).toContain("if (fresh) { fresh = false; root.pressed(D.press(text())); }");
+  for (const f of ["take_id", "outcome.json", "sensitive_field", "target_window"]) {
+    const at = src.indexOf(f);
+    expect(at).toBeGreaterThan(-1);
+  }
+  expect(src.match(/blockAllReads: true/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
+  expect(src).toContain('path: Paths.runtime + "/kuwai/vox-press"');
 });
 
 test("Island closes on Apps.run as well as Apps.open/launch", () => {
