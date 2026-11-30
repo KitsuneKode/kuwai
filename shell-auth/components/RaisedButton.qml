@@ -16,14 +16,13 @@ Item {
     readonly property bool pressed: area.pressed && enabled
     readonly property bool lit: area.containsMouse && enabled
     readonly property color fill: !enabled ? Qt.rgba(1, 1, 1, 0.08)
-        : kind === "danger" ? Theme.red
+        : kind === "danger" ? Theme.redFill
         : kind === "secondary" ? Qt.rgba(1, 1, 1, 0.12)
-        : Theme.accent
+        : Qt.colorEqual(Theme.accent, Theme.blue) ? Theme.blueFill : Theme.accentFill
     readonly property bool solid: enabled && kind !== "secondary"
     readonly property color ink: !enabled ? Theme.textTertiary
         : kind === "secondary" ? Theme.textPrimary
-        : kind === "danger" ? Theme.onDanger
-        : Theme.onAccent
+        : Theme.contrastInk(fill)
 
     Item {
         id: plate

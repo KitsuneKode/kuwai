@@ -10,10 +10,10 @@ Singleton {
     readonly property bool contrast: Settings.highContrast
     readonly property real textScale: Math.max(1, Math.min(2, Settings.textScale || 1))
     function sp(n) { return Math.round(n * textScale); }
-    readonly property color glassTint: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.94 : 0.58)
-    readonly property color glassTintThick: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.96 : 0.68)
-    readonly property color glassTintElevated: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.97 : 0.74)
-    readonly property color glassIsland: Qt.rgba(0.02, 0.02, 0.027, contrast ? 0.98 : 0.84)
+    readonly property color glassTint: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.94 : 0.74)
+    readonly property color glassTintThick: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.96 : 0.78)
+    readonly property color glassTintElevated: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.97 : 0.82)
+    readonly property color glassIsland: Qt.rgba(0.02, 0.02, 0.027, contrast ? 0.98 : 0.86)
     readonly property color notchGlassMid: Qt.rgba(0.024, 0.024, 0.031, contrast ? 0.97 : 0.86)
     readonly property color notchGlassBottom: Qt.rgba(0.035, 0.035, 0.045, contrast ? 0.96 : 0.78)
     readonly property color platter: Qt.rgba(1, 1, 1, 0.15)
@@ -177,6 +177,19 @@ Singleton {
         const y = luminance(c);
         return (y + 0.05) / 0.05 >= 1.05 / (y + 0.05) ? "#000000" : "#ffffff";
     }
+    function fillFor(c) {
+        c = Qt.color(c);
+        if (contrastRatio("#ffffff", c) >= 4.5) return c;
+        let lo = 0.08, hi = c.hslLightness;
+        const h = c.hslHue < 0 ? 0 : c.hslHue;
+        for (let i = 0; i < 8; i++) {
+            const mid = (lo + hi) * 0.5;
+            if (contrastRatio("#ffffff", Qt.hsla(h, c.hslSaturation, mid, 1)) >= 4.5) lo = mid;
+            else hi = mid;
+        }
+        return Qt.hsla(h, c.hslSaturation, lo, 1);
+    }
+    readonly property color accentFill: fillFor(accent)
     readonly property color onAccent: contrastInk(accent)
     readonly property color onDanger: contrastInk(red)
     property color themeBg: "#16161d"

@@ -21,24 +21,24 @@ Item {
 
     implicitHeight: 34
     implicitWidth: Math.max(88, row.implicitWidth + 30)
+    readonly property real radius: height / 2
 
     readonly property bool pressed: area.pressed && enabled
     readonly property bool lit: area.containsMouse && enabled
     readonly property color fill: !enabled ? Theme.wash(2)
-        : kind === "danger" ? Theme.red
+        : kind === "danger" ? Theme.redFill
         : kind === "secondary" ? Theme.wash(2)
-        : Theme.accent
+        : Qt.colorEqual(Theme.accent, Theme.blue) ? Theme.blueFill : Theme.accentFill
     readonly property bool solid: enabled && kind !== "secondary"
     readonly property color ink: !enabled ? Theme.textTertiary
         : kind === "secondary" ? Theme.textPrimary
-        : kind === "danger" ? Theme.onDanger
-        : Theme.onAccent
+        : Theme.contrastInk(fill)
 
     // The plate (everything that moves on press).
     Item {
         id: plate
         anchors.fill: parent
-        scale: b.pressed && !Theme.reduceMotion ? 0.97 : 1
+        scale: b.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
         Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
         // One tight drop under the plate. It thins while the plate is pressed.
@@ -101,5 +101,5 @@ Item {
     Accessible.name: b.text
     Accessible.onPressAction: if (b.enabled) b.clicked()
     Keys.onPressed: e => { if (b.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { b.clicked(); e.accepted = true; } }
-    FocusRing { cornerRadius: 10 }
+    FocusRing { cornerRadius: b.radius }
 }
