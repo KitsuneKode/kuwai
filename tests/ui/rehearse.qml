@@ -260,13 +260,23 @@ ShellRoot {
                     }
                     it = wins[0].contentItem;
                     const all = Array.from(it.children).filter(c => c.visible && c.width > 1 && c.height > 1);
-                    const part = all.filter(c => stage.kind(c) !== "Elevation" && c.width * c.height < 0.9 * it.width * it.height);
-                    const seen = part.length ? part : all;
-                    const x0 = Math.min(...seen.map(c => c.x)), y0 = Math.min(...seen.map(c => c.y));
-                    const x1 = Math.max(...seen.map(c => c.x + c.width)), y1 = Math.max(...seen.map(c => c.y + c.height));
+                    const limit = 0.9 * it.width * it.height;
+                    const boxes = [];
+                    function collectBoxes(node, ox, oy) {
+                        for (const c of Array.from(node.children || [])) {
+                            if (!c.visible || c.opacity < 0.02 || c.width <= 1 || c.height <= 1) continue;
+                            if (stage.kind(c) === "Elevation") continue;
+                            if (c.width * c.height < limit) boxes.push([ox + c.x, oy + c.y, ox + c.x + c.width, oy + c.y + c.height]);
+                            else collectBoxes(c, ox + c.x, oy + c.y);
+                        }
+                    }
+                    collectBoxes(it, 0, 0);
+                    const seen = boxes.length ? boxes : all.map(c => [c.x, c.y, c.x + c.width, c.y + c.height]);
+                    const x0 = Math.max(0, Math.min(...seen.map(b => b[0]))), y0 = Math.max(0, Math.min(...seen.map(b => b[1])));
+                    const x1 = Math.min(it.width, Math.max(...seen.map(b => b[2]))), y1 = Math.min(it.height, Math.max(...seen.map(b => b[3])));
                     holder.width = it.width; holder.height = it.height;
                     holder.x = -x0; holder.y = -y0;
-                    clipper.width = x1 - x0; clipper.height = y1 - y0;
+                    clipper.width = Math.max(1, x1 - x0); clipper.height = Math.max(1, y1 - y0);
                     for (const c of all) c.parent = holder;
                     it = holder; grab = clipper; stage.ref = clipper;
                 }

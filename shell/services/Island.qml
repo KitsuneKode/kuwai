@@ -150,6 +150,25 @@ Singleton {
     // itself (typing would land in it). Tab or ←→ between its buttons, ↵
     // presses, Esc gives the keyboard back; off once the card goes.
     property bool cardKeys: false
+    property bool notchMenu: false
+    property string notchMenuScreen: ""
+    property bool rehearseReminder: false
+    property string rehearseHover: ""
+    property var rehearseHiddenMarks: []
+    function openNotchMenu(screenName) {
+        if (panel !== "") close();
+        notchMenuScreen = screenName || Screens.focusedName;
+        notchMenu = true;
+    }
+    function closeNotchMenu() {
+        notchMenu = false;
+        notchMenuScreen = "";
+    }
+    function toggleNotchMenu(screenName) {
+        const scr = screenName || Screens.focusedName;
+        if (notchMenu && (notchMenuScreen === "" || notchMenuScreen === scr)) closeNotchMenu();
+        else openNotchMenu(scr);
+    }
     function peekFor(ms) {
         if (peek) { peek = false; peekTimer.stop(); return; }
         Screens.underPointer(looking => {
@@ -180,6 +199,7 @@ Singleton {
     readonly property bool hostsCenter: Settings.bar === "island"
     function isCenter(name) { return name === "notifications" || name === "controls"; }
     function open(name, screenName, how, from) {
+        closeNotchMenu();
         if (name === "notifs" || name === "notifications") { Notifs.toggleCenter("notifications", how || "key", screenName || ""); return; }
         if (name === "controls" || name === "sound") { Notifs.toggleCenter(name, how || "key", screenName || ""); return; }
         if (name === "sweep") { cleanupView = "projects"; name = "cleanup"; }
@@ -192,6 +212,7 @@ Singleton {
     }
     property string cleanupView: ""
     function openOn(name, screenName, how, from) {
+        closeNotchMenu();
         if (name === "sweep") { cleanupView = "projects"; name = "cleanup"; }
         name = canon(name);
         if (Notifs.centerOpen && !hostsCenter) Notifs.setCenter(false, how === "key" ? "key" : "pointer");

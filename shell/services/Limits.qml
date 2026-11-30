@@ -158,6 +158,18 @@ Singleton {
         windowLabel: windowLabel(x.window),
         source: "quota"
     }))
+    readonly property var quotaApproaching: windows.filter(x => x.level === "approaching").map(x => ({
+        key: x.key,
+        id: String(x.provider.driver || x.provider.label || ""),
+        brand: brandFor(x.provider),
+        tint: String(tintFor(x.provider)),
+        name: providerShort(x.provider),
+        account: (x.provider.accounts || []).length > 1 ? accountLabel(x.provider, x.account) : "",
+        resetsAt: x.window.resetsAt || 0,
+        windowLabel: windowLabel(x.window),
+        usedPct: Math.round(x.used * 100),
+        source: "quota"
+    }))
     readonly property var partitioned: L.partitionLimits(quotaExhausted, [], now, soonMs)
     readonly property var resettingSoon: partitioned.resettingSoon
     readonly property var exhaustedLater: partitioned.exhaustedLater
@@ -168,6 +180,7 @@ Singleton {
         name: resettingSoon[0].name
     }) : null
     function partitionWith(extra) { return L.partitionLimits(quotaExhausted, extra || [], now, soonMs); }
+    function carouselWith(extra) { return L.carouselLimits(quotaExhausted, quotaApproaching, extra || [], now, soonMs); }
     function summarize(part) { return L.summarizeLimits(part, now); }
     readonly property bool markShown: Settings.limitAlerts && backSoon !== null
     // One entry per account for the hover view's rings: the session window
@@ -234,7 +247,7 @@ Singleton {
     Timer {
         interval: 60000
         repeat: true
-        running: root.exhausted.length > 0 || root.panelShown || root.centerShown
+        running: root.exhausted.length > 0 || root.quotaApproaching.length > 0 || root.panelShown || root.centerShown
         onTriggered: { root.now = Date.now(); root.scan(); }
     }
     onPanelShownChanged: if (panelShown) { now = Date.now(); if (!reader.running && !probe.running) probe.running = true; }
