@@ -120,8 +120,10 @@ ShellRoot {
                 const cx = item.leftPadding + (ha === Text.AlignHCenter ? freeW / 2 : ha === Text.AlignRight ? freeW : 0);
                 const cy = item.topPadding + (va === Text.AlignVCenter ? freeH / 2 : va === Text.AlignBottom ? freeH : 0);
                 const morphed = item.parent && item.parent.capH !== undefined;
+                const inked = morphed && item.parent.inkBox !== undefined;
+                const ink = inked ? item.parent.inkBox : null;
                 out.texts.push({
-                    t: item.text.slice(0, 60), box: morphed ? box(item.parent, 0, 0, item.parent.width, item.parent.height) : box(item, cx, cy, cw, ch), own: morphed ? box(item.parent, 0, 0, item.parent.width, item.parent.height) : box(item, 0, 0, item.width, item.height),
+                    t: item.text.slice(0, 60), box: inked ? box(item.parent, ink.x, ink.y, ink.width, ink.height) : morphed ? box(item.parent, 0, 0, item.parent.width, item.parent.height) : box(item, cx, cy, cw, ch), own: morphed ? box(item.parent, 0, 0, item.parent.width, item.parent.height) : box(item, 0, 0, item.width, item.height),
                     size: item.font.pixelSize, weight: item.font.weight, family: item.font.family, drawn: item.fontInfo.family,
                     color: String(item.color), op: r1(here.op), on: item.enabled,
                     cut: item.truncated, elides: item.elide !== Text.ElideNone, wraps: item.wrapMode !== Text.NoWrap,

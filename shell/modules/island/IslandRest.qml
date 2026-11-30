@@ -70,6 +70,7 @@ Item {
         if (soonText !== "") want.push("soon");
         if (Notifs.missed.length > 0) want.push("missed");
         if (!!Display.hdrOn[bar.screenName]) want.push("hdr");
+        if (Caffeine.on) want.push("caffeine");
         return want;
     }
     readonly property var miniShown: miniMarks.slice(0, markBudget)
@@ -758,6 +759,17 @@ Item {
                 shown: hdrHover.hovered; below: true
             }
         }
+        Icon {
+            visible: Caffeine.on && rest.shows("caffeine")
+            anchors.verticalCenter: parent.verticalCenter
+            name: "coffee"; size: Theme.sp(Theme.tSub)
+            active: true
+            color: Qt.alpha(Theme.yellow, 0.85)
+            HoverHandler { id: cupHover; margin: Theme.s2 }
+            Tip { text: "Caffeine on, " + Caffeine.endsText; shown: cupHover.hovered; below: true }
+            Accessible.role: Accessible.StaticText
+            Accessible.name: "Caffeine on, " + Caffeine.endsText
+        }
         Label {
             visible: rest.miniHeld.length > 0
             anchors.verticalCenter: parent.verticalCenter
@@ -774,7 +786,7 @@ Item {
         }
         IslandStatus { visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; bar: rest.bar }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
-        TapHandler { enabled: parent.width > 0; margin: Theme.s1; onTapped: if (!agents.hovered && !moreHover.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
+        TapHandler { enabled: parent.width > 0; margin: Math.max(Theme.s1, Math.ceil((Theme.s5 - Math.min(parent.width, parent.height)) / 2)); onTapped: if (!agents.hovered && !moreHover.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
         Accessible.role: Accessible.Button
         Accessible.name: "Status, open Control Center"
         Accessible.onPressAction: Notifs.toggleCenter("controls", "pointer", rest.bar.screenName)

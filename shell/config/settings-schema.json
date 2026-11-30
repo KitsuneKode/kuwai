@@ -343,7 +343,7 @@
     {
       "key": "screensaverMins",
       "type": "integer",
-      "default": 3,
+      "default": 2,
       "min": 1,
       "max": 1440,
       "section": "saver",
@@ -456,6 +456,24 @@
       "restartScope": "live"
     },
     {
+      "key": "screensaverBattery",
+      "type": "string",
+      "default": "still",
+      "enum": [
+        "still",
+        "same",
+        "off"
+      ],
+      "maxLength": 512,
+      "section": "saver",
+      "label": "On battery",
+      "detail": "Still: your wallpaper without motion, the cheapest look. Off: the screens dim, then turn off",
+      "group": "",
+      "searchTerms": "on battery screensaver still same off power saving cheap battery look",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "idleOwner",
       "type": "string",
       "default": "shell",
@@ -503,7 +521,7 @@
     {
       "key": "idleOffAc",
       "type": "integer",
-      "default": 330,
+      "default": 240,
       "min": 0,
       "max": 86400,
       "section": "power",
@@ -531,7 +549,7 @@
     {
       "key": "idleDimBattery",
       "type": "integer",
-      "default": 120,
+      "default": 60,
       "min": 0,
       "max": 86400,
       "section": "power",
@@ -559,7 +577,7 @@
     {
       "key": "idleOffBattery",
       "type": "integer",
-      "default": 210,
+      "default": 120,
       "min": 0,
       "max": 86400,
       "section": "power",
@@ -689,6 +707,38 @@
       "detail": "",
       "group": "",
       "searchTerms": "keep awake caffeine at login startup while work runs agents updates manual",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "caffeineFor",
+      "type": "string",
+      "default": "until",
+      "enum": [
+        "hour",
+        "until",
+        "charging"
+      ],
+      "maxLength": 512,
+      "section": "power",
+      "label": "Caffeine lasts",
+      "detail": "",
+      "group": "",
+      "searchTerms": "caffeine lasts duration one hour until off while charging keep awake timer",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "idleAwakeLockMins",
+      "type": "integer",
+      "default": 60,
+      "min": 15,
+      "max": 480,
+      "section": "power",
+      "label": "Lock anyway after",
+      "detail": "However the screen is kept on (Caffeine, a film, a call), it locks after this long with no input",
+      "group": "",
+      "searchTerms": "lock anyway after caffeine long away walk away security film call fullscreen hour",
       "requires": [],
       "restartScope": "live"
     },

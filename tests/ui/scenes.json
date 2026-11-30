@@ -212,7 +212,8 @@
    ]
   },
   "cover-sample.png": "copy:tests/ui/fixtures/cover-sample.png",
-  "walls/bright.jpg": "copy:tests/ui/fixtures/wall-bright.jpg"
+  "walls/bright.jpg": "copy:tests/ui/fixtures/wall-bright.jpg",
+  "walls/night.jpg": "copy:tests/ui/fixtures/wall-night.jpg"
  },
  "scenes": [
   {
@@ -32808,6 +32809,159 @@
    ]
   },
   {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/caffeine",
+   "set": [
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/budget-caffeine",
+   "set": [
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "a",
+       "status": "running",
+       "title": "Refactor the notch"
+      },
+      {
+       "thread": "b",
+       "status": "running",
+       "title": "Pill states"
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "temp",
+       "level": "warn",
+       "glyph": "󰔏",
+       "title": "CPU at 96°",
+       "detail": "cooling"
+      }
+     ]
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+1200000ms",
+       "end": "@now+3000000ms",
+       "title": "Standup",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ]
+   ]
+  },
+  {
    "id": "settings/sound",
    "name": "settings",
    "panel": "SettingsPanel",
@@ -35559,6 +35713,287 @@
      "Ports",
      "failed",
      false
+    ]
+   ]
+  },
+  {
+   "id": "saver/qhd",
+   "name": "saver",
+   "panel": "../screensaver/SaverFace",
+   "size": [
+    2560,
+    1440
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1500,
+   "props": {
+    "still": "file:///home/test/walls/bright.jpg",
+    "showing": true
+   },
+   "set": [
+    [
+     "@setting",
+     "notifPrivacy",
+     "never"
+    ],
+    [
+     "Weather",
+     "ok",
+     true
+    ],
+    [
+     "Weather",
+     "temp",
+     14
+    ],
+    [
+     "Weather",
+     "desc",
+     "Light rain"
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+900000ms",
+       "end": "@now+4500000ms",
+       "title": "Design review with the platform team",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "saver/laptop",
+   "name": "saver",
+   "panel": "../screensaver/SaverFace",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1500,
+   "props": {
+    "still": "file:///home/test/walls/bright.jpg",
+    "showing": true
+   },
+   "set": [
+    [
+     "@setting",
+     "notifPrivacy",
+     "never"
+    ],
+    [
+     "Weather",
+     "ok",
+     true
+    ],
+    [
+     "Weather",
+     "temp",
+     14
+    ],
+    [
+     "Weather",
+     "desc",
+     "Light rain"
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+900000ms",
+       "end": "@now+4500000ms",
+       "title": "Design review with the platform team",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "saver/night",
+   "name": "saver",
+   "panel": "../screensaver/SaverFace",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1500,
+   "props": {
+    "still": "file:///home/test/walls/night.jpg",
+    "showing": true
+   },
+   "set": [
+    [
+     "Weather",
+     "ok",
+     false
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "saver/long-dark",
+   "name": "saver",
+   "panel": "../screensaver/SaverFace",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1500,
+   "props": {
+    "still": "file:///home/test/walls/night.jpg",
+    "showing": true,
+    "longLevel": 1,
+    "longDark": true
+   },
+   "set": [
+    [
+     "@setting",
+     "notifPrivacy",
+     "never"
+    ],
+    [
+     "Weather",
+     "ok",
+     true
+    ],
+    [
+     "Weather",
+     "temp",
+     14
+    ],
+    [
+     "Weather",
+     "desc",
+     "Light rain"
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+900000ms",
+       "end": "@now+4500000ms",
+       "title": "Design review with the platform team",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true
+      }
+     ]
     ]
    ]
   }

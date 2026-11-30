@@ -1,24 +1,20 @@
 pragma Singleton
 
-// Idle: dim, fade, lock, screens off and sleep, owned by the shell (it was
-// hypridle). Timings differ on the charger and on battery (Settings.idle*);
-// Caffeine holds everything; a video app's own inhibitor (Wayland idle
-// inhibit) is respected; while music plays the machine never sleeps on its
-// own (it still locks: you walked away).
+// Idle: the ladder of docs/IDLE.md (screensaver, dim, fade, screens off,
+// lock, sleep), owned by the shell. idleLadder.mjs says when each step
+// comes; this file runs them. A step held never fires; the lock still comes
+// after Settings.idleAwakeLockMins of no input whatever holds the screen.
 //
-//   on charger   dim 3:00 · saver 3:00 · fade 4:45 · lock 5:00 · screens off 5:30
-//   on battery   dim 2:00 · saver 2:30 · fade 2:45 · lock 3:00 · screens off 3:30 · sleep 15:00
-//
-// Before any sleep (lid, power menu, `systemctl suspend`) the screen locks
-// first: a logind "delay" inhibitor is held and let go only once the lock is
-// confirmed. `loginctl lock-session` locks too. If the shell can't run,
-// kuwai-shell starts hypridle as the fallback (bin/kuwai-shell: broken()).
+// Before any sleep the screen locks first (kuwai-sleepguard), and
+// `loginctl lock-session` locks too. If the shell can't run, kuwai-shell
+// starts hypridle as the fallback (bin/kuwai-shell: broken()).
 // (No braces before the pragma: Quickshell's scanner stops at the first.)
 
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import Quickshell.Services.UPower
 import qs.config
 import "idleLadder.mjs" as Ladder
@@ -70,21 +66,37 @@ Singleton {
         }
     }
     readonly property bool battery: UPower.onBattery
-    // Seconds; 0 turns a step off.
-    readonly property int dimAfter: battery ? Settings.idleDimBattery : Settings.idleDimAc
-    readonly property int lockAfter: battery ? Settings.idleLockBattery : Settings.idleLockAc
-    readonly property int offAfter: battery ? Settings.idleOffBattery : Settings.idleOffAc
-    readonly property int sleepAfter: battery ? Settings.idleSleepBattery : Settings.idleSleepAc
-    readonly property bool saverAllowed: Ladder.saverAllowed(Settings.screensaverWhen, Caffeine.on)
-    readonly property int saverAfter: Ladder.saverAfter(Settings.screensaverMins, lockAfter, Caffeine.on || !enabled)
+    readonly property bool dictating: Activities.voxBusy && dictationLive
+    readonly property bool fullscreen: Hyprland.workspaces.values.some(w => w.hasFullscreen
+        && Hyprland.monitors.values.some(m => m.activeWorkspace === w))
+    readonly property bool inCall: Activities.micInUse || Activities.camInUse
+    readonly property bool awake: dictating || fullscreen || inCall || appHeld || (Platform.omarchy && Omarchy.stayAwake)
+    readonly property bool held: Caffeine.on || awake
+    readonly property var steps: Ladder.ladder({
+        battery: battery,
+        dim: battery ? Settings.idleDimBattery : Settings.idleDimAc,
+        off: battery ? Settings.idleOffBattery : Settings.idleOffAc,
+        lock: battery ? Settings.idleLockBattery : Settings.idleLockAc,
+        sleep: battery ? Settings.idleSleepBattery : Settings.idleSleepAc,
+        saverMins: Settings.screensaverMins,
+        saverWhen: Settings.screensaverWhen,
+        saverBattery: Settings.screensaverBattery,
+        caffeine: Caffeine.on,
+        awake: awake,
+        awakeLock: Settings.idleAwakeLockMins * 60
+    })
+    readonly property int dimAfter: steps.dim
+    readonly property int lockAfter: steps.lock
+    readonly property int offAfter: steps.off
+    readonly property int sleepAfter: steps.sleep
+    readonly property int saverAfter: enabled ? steps.saver : 0
+    readonly property bool saverAllowed: saverAfter > 0
+    readonly property string saverLook: steps.look
     readonly property string saverAfterText: Ladder.afterText(saverAfter)
-    readonly property var saverLong: Ladder.longIdle(Settings.screensaverLongMins, saverAfter, lockAfter, offAfter, held || !enabled)
+    readonly property var saverLong: Ladder.longIdle(Settings.screensaverLongMins, steps.saver, steps.lock || steps.lockAnyway, steps.off)
     readonly property int saverLongAfter: saverLong.action === "clock" ? saverLong.at : 0
     readonly property string saverLongText: Ladder.afterText(saverLong.at)
-    // Caffeine, or you're dictating: talking to voxtype is no key or pointer
-    // input, and the screen dimmed and locked mid-sentence. (voxtype's own
-    // systemd-inhibit only spoke to hypridle; these monitors don't read it.)
-    readonly property bool held: Caffeine.on || (Activities.voxBusy && dictationLive) || appHeld || (Platform.omarchy && Omarchy.stayAwake)
+    readonly property string awakeLockText: Ladder.afterText(Settings.idleAwakeLockMins * 60)
     property bool dictationLive: true
     Process {
         id: dictationCheck
@@ -117,11 +129,9 @@ Singleton {
 
     function run(cmd) { Quickshell.execDetached(["sh", "-c", cmd]); }
 
-    // ── Dim: every screen (services/Dim: the panel to 1, a monitor to 0),
-    // the keyboard light off
     IdleMonitor {
-        enabled: root.enabled && !root.held && root.dimAfter > 0
-        timeout: root.dimAfter
+        enabled: root.enabled && root.steps.dim > 0
+        timeout: Math.max(1, root.steps.dim)
         respectInhibitors: true
         property bool down: false
         onIsIdleChanged: {
@@ -130,10 +140,9 @@ Singleton {
         }
         onEnabledChanged: if (!enabled && down) { down = false; Dim.up(); root.run("brightnessctl -qrd rgb:kbd_backlight 2>/dev/null"); }
     }
-    // ── Fade, 15 s before the lock: any input cancels it (modules/lock)
     IdleMonitor {
-        enabled: root.enabled && !root.held && root.lockAfter > 20
-        timeout: root.lockAfter - Ladder.fadeLead
+        enabled: root.enabled && root.steps.fade > 0
+        timeout: Math.max(1, root.steps.fade)
         respectInhibitors: true
         property bool fading: false
         onIsIdleChanged: {
@@ -142,17 +151,19 @@ Singleton {
         }
         onEnabledChanged: if (!enabled && fading) { fading = false; Quickshell.execDetached([root.kuwai, "fade", "stop"]); }
     }
-    // ── Lock
+    function lockNow() { if (!Saver.locked) Quickshell.execDetached([root.kuwai, "lock"]); }
     IdleMonitor {
-        enabled: root.enabled && !root.held && root.lockAfter > 0
-        timeout: root.lockAfter
+        enabled: root.enabled && root.steps.lock > 0
+        timeout: Math.max(1, root.steps.lock)
         respectInhibitors: true
-        onIsIdleChanged: if (isIdle) Quickshell.execDetached([root.kuwai, "lock"])
+        onIsIdleChanged: if (isIdle && enabled) root.lockNow()
     }
-    // ── Screens off. Not while work runs on power (Settings.idleScreensWhileWork,
-    // Caffeine.workNow): dim and lock still happen, the screens stay on, and
-    // they go off once the work ends if you're still away. (Holding the
-    // monitor off instead would wake the screens whenever an agent started.)
+    IdleMonitor {
+        enabled: root.enabled && root.steps.lockAnyway > 0
+        timeout: Math.max(1, root.steps.lockAnyway)
+        respectInhibitors: false
+        onIsIdleChanged: if (isIdle && enabled) root.lockNow()
+    }
     readonly property bool screensHeld: Settings.idleScreensWhileWork && Caffeine.workNow.length > 0
     property string dpmsPending: ""
     function screens(off) {
@@ -175,24 +186,32 @@ Singleton {
     }
     IdleMonitor {
         id: offMonitor
-        enabled: root.enabled && !root.held && root.offAfter > 0
-        timeout: root.offAfter
+        enabled: root.enabled && root.steps.off > 0
+        timeout: Math.max(1, root.steps.off)
         respectInhibitors: true
-        onIsIdleChanged: {
-            if (isIdle && root.screensHeld) return;
-            if (isIdle || Saver.screensOff) root.screens(isIdle);
-        }
-        // Disabled while held (Caffeine, a dictation): the screens come back.
-        // Clearing the flag is not DPMS. A click in the shell is not a key,
-        // so key_press_enables_dpms does not run for it.
-        onEnabledChanged: if (!enabled && Saver.screensOff) root.screens(false)
+        onIsIdleChanged: root.syncScreens()
+        onEnabledChanged: root.syncScreens()
     }
-    onScreensHeldChanged: if (!screensHeld && offMonitor.enabled && offMonitor.isIdle && !Saver.screensOff) screens(true)
-    // ── Sleep (never while music plays, nor while work runs: Caffeine.working)
+    IdleMonitor {
+        id: lockedOff
+        enabled: root.enabled && Saver.locked
+        timeout: root.steps.lockedOff
+        respectInhibitors: false
+        onIsIdleChanged: root.syncScreens()
+        onEnabledChanged: root.syncScreens()
+    }
+    readonly property bool screensWanted: !screensHeld
+        && ((offMonitor.enabled && offMonitor.isIdle) || (lockedOff.enabled && lockedOff.isIdle))
+    property bool screensDone: false
+    function syncScreens() {
+        if (screensWanted) { screensDone = true; screens(true); }
+        else if (screensDone || Saver.screensOff) { screensDone = false; screens(false); }
+    }
+    onScreensHeldChanged: syncScreens()
     IdleMonitor {
         id: sleepIdle
-        enabled: root.enabled && !root.held && !Caffeine.working && root.sleepAfter > 0
-        timeout: root.sleepAfter
+        enabled: root.enabled && !Caffeine.working && root.steps.sleep > 0
+        timeout: Math.max(1, root.steps.sleep)
         respectInhibitors: true
         onIsIdleChanged: root.sleepIfIdle()
     }

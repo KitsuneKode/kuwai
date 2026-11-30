@@ -68,7 +68,7 @@ end
 if K.feature("overview") then
 	bind(S .. " + Tab", "Mission Control: every workspace and window", kuwai("overview"))
 	bind(S .. " + ALT + I", "Show the island's details (minimal island)", kuwai("island-peek"))
-	bind(S .. " + SHIFT + C", "Caffeine: keep awake (no dim, lock or sleep)", kuwai("caffeine"))
+	bind(S .. " + SHIFT + C", "Caffeine: keep the screen on", kuwai("caffeine"))
 else
 	bind(S .. " + Tab", "Previous workspace", dsp.focus({ workspace = "previous_per_monitor" }))
 end

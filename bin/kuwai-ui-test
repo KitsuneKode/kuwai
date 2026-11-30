@@ -151,7 +151,7 @@ def main():
             launch = 'mkdir -p /run/test; chmod 700 /run/test; ' + ('mkdir -p /run/test/kuwai /run/test/voxtype; printf idle > /run/test/voxtype/state; ' if args.case == 'voxpress' else '')
             if args.backend == 'x11':
                 launch += ('mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix; '
-                           'Xvfb :99 -screen 0 ' + ('2400x1400x24' if args.case == 'rehearse' else '1600x1000x24' if args.case == 'dictation' else '1280x720x24') + ' -nolisten tcp >/out/xvfb.log 2>&1 & server=$!; '
+                           'Xvfb :99 -screen 0 ' + ('2640x1520x24' if args.case == 'rehearse' else '1600x1000x24' if args.case == 'dictation' else '1280x720x24') + ' -nolisten tcp >/out/xvfb.log 2>&1 & server=$!; '
                            'i=0; while [ ! -S /tmp/.X11-unix/X99 ] && [ $i -lt 100 ]; do '
                            'kill -0 "$server" 2>/dev/null || exit 2; i=$((i+1)); sleep 0.02; done; '
                            '[ -S /tmp/.X11-unix/X99 ] || exit 2; ')
