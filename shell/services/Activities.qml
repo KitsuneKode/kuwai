@@ -25,6 +25,7 @@ Singleton {
     // idle | recording | streaming | transcribing | review …
     property string voxState: "idle"
     property string voxText: ""
+    property int voxChars: 0
     property real voxSince: 0
     property real voxGoneAt: 0
     readonly property bool voxActive: voxState !== "idle" && voxState !== ""
@@ -63,7 +64,7 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: { root.voxText = text().trim().slice(-160); inField.reload(); }
+        onLoaded: { const t = text().trim(); root.voxChars = t.length; root.voxText = t.slice(-160); inField.reload(); }
     }
     function voxToggle() { Quickshell.execDetached(["sh", "-c", 'for d in "$1" "$HOME/Scripts"; do [ -x "$d/voxtype-toggle.sh" ] && exec "$d/voxtype-toggle.sh"; done', "sh", scripts]); }
     function voxRecheckField() { inField.reload(); }

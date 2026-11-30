@@ -245,16 +245,30 @@ Island moves takes back into the notch (the section below).
   (solid glass). The pill shows on the take's screen (`DictationLive.screen`),
   reads `vox-press` for the first frame (18 ms in the sandbox, Xvfb), and says
   "Stopped · nothing typed" when the daemon goes away mid-take.
-- **Where it sits:** top centre, just under the island, on the take's screen
-  (`under` in `voxtype-pill.json`: each screen's island edge from
-  `Island.reaches`, which IslandBar publishes from its target height, plus
-  `Theme.s2`). It never covers a composer or a prompt, sits clear of the
-  island grown, peeking a notification or holding a panel, and glides on
-  `Theme.springSlow` when the island grows mid-take. Its top centre is its
-  anchor: it grows out of it, widens about it on the same spring (never a
-  jump; a label wider than the room so far fades at the right edge) and folds
-  back into it. The ticker stays one line there. A screen with no island
-  keeps the pill's own place. While it shows, the pill writes its rect to
+- **Where it sits:** `VoxTarget` decides the seat (`voxRing.mjs` `pillSeat`)
+  and says it in `voxtype-pill.json` (`seat`, `target.field`):
+  - *field*: just above the focused text field, where its hint or status line
+    is (a chat app's composer, a browser's chat box), never over it. The box
+    is the AT-SPI focused field's (shuush writes `voxtype/field_box.json`, in
+    the window's pixels, the moment it finds the field), or, for an app that
+    shows no accessibility tree, its composer measured (`COMPOSERS`: T3 Code's,
+    grown by the words already in it, so the pill rises with it on the spring).
+  - *seam*: centred on the window's bottom edge: a terminal, a field that
+    fills most of the window, no room above the field, a box nobody knows.
+    Maximised, inside its bottom-right corner.
+  - *island*: top centre, just under the island, on the take's screen (`under`:
+    each screen's island edge from `Island.reaches` plus `Theme.s2`), only for
+    a fullscreen window, a window it can't see or on another monitor, or one
+    too small to hold the pill. It sits clear of the island grown and glides
+    when the island grows; the ticker stays one line there.
+  The seat holds for the take while the window and the field stay (a composer
+  growing moves the pill, not its kind); a change glides on `Theme.springSlow`.
+  The pill enters where it will stay: while the host is still finding the
+  window (`wait`, at most `SEEK_MS`) or an accessible app's field (at most
+  `FIELD_WAIT_MS`), or its wish is for an earlier take (`at`), it holds its
+  entrance (at most 360 ms), so it never shows at the last seat first. It
+  grows out of its anchor (the field's top, the seam, the island's edge) and
+  widens about it on the same spring (never a jump). While it shows, the pill writes its rect to
   `kuwai/voxtype-pill-seat.json` (`{monitor, x, y, w, h}`, atomically; where
   it is and where it is going, so it holds through a glide), which the ring
   cuts a gap for and keeps its app tag clear of; the file goes with the pill.
@@ -379,9 +393,14 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
   (it reveals nothing); its words and its tag don't.
 - **The ring's tag:** the app the words go to (its icon, else a dot in the
   ring's colour, and its name, at most `tagMaxW`), standing on the ring's top
-  edge at the left, else the right, else the bottom edge; always outside the
-  window and clear of other windows, the notch (`island.json`) and the pill. No
-  room (fullscreen, a window too narrow): no tag.
+  edge at the right corner, else the bottom-right, else the left; always
+  outside the window and clear of other windows, the notch (`island.json`) and
+  the pill. No room (fullscreen, a window too narrow): no tag.
+- **Its first frame:** the ring looks up the window at the take's first frame
+  (no wait), shows only once this take's look is back (never the last take's
+  box), and keeps its surface made, unmapped, between takes: in the sandbox the
+  ring shows 19 to 28 ms after the take starts (it was 82 to 97, or the last
+  take's place at once), at a steady 16 to 17 ms a frame.
 - **The ring and the pill:** `voxtype-pill.json` gives the pill the window, the
   ring's lines (`target.top`, `target.seam`: the band's centre) and the tag's
   rect (`tag`), all in the monitor's logical pixels. A pill that writes

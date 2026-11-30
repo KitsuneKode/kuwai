@@ -214,7 +214,16 @@ its ring glides on in `$XDG_RUNTIME_DIR/kuwai/voxtype-pill.json`.
 
 ```sh
 bin/kuwai-rehearse --pill ~/Projects/ai-agents/shussh/osd/kitsune-hud/KitsuneHud.qml --out DIR
+bin/kuwai-rehearse --pill …/KitsuneHud.qml --seats   # where it sits, judged
 ```
+
+`--seats` stages every kind of window (kitty, maximised kitty, T3 Code with a
+short and a long take in its composer, T3 maximised, a browser's chat box, a
+field at the very top, fullscreen, the window on another monitor) at text 1x
+and 2x in `sheet-pill-seats.png`, and fails a cell whose pill is over the
+field, in the wrong seat, first shown away from its seat or moved after it
+showed (from its track, every frame of the take), or whose tag is not at the
+window's top right, is over the window or under the pill.
 
 stages that file (`tests/ui/dictation.qml`, `bin/kuwai-ui-test --case
 dictation`) over a painted screen with this shell's own ring and caption, in a

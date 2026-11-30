@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, RELEASE_MS, RING_TONE, VARIANTS, breathe, companionHue, companionLightness, drift, ribbonPlace, variantMix, captionWanted, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot, under } from '../../shell/modules/voxtype/voxRing.mjs';
-import { tone } from '../../shell/services/dictationLive.mjs';
+import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, RELEASE_MS, RING_TONE, VARIANTS, breathe, companionHue, companionLightness, drift, ribbonPlace, variantMix, captionWanted, fieldBox, fieldWait, pillSeat, seatKey, COMPOSERS, FIELD_WAIT_MS, TERMINAL, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot, under } from '../../shell/modules/voxtype/voxRing.mjs';
+import { tone, words, LIVE } from '../../shell/services/dictationLive.mjs';
 import { readFileSync } from 'node:fs';
 
 const look = { border: 2, rounding: 18, gap: 3, stroke: 3 };
@@ -262,16 +262,22 @@ describe('the app tag on the ring', () => {
   const scr = { ...dp, x: 0 };
   const tiled = place('0xa', [win({ at: [17, 48] })], [scr], look);
   const size = { w: 140, h: 22 };
-  test('above the top edge at the left, its foot on the ring line, never over the window', () => {
+  test('above the top edge at the right, its foot on the ring line, never over the window', () => {
     const t = tagSpot(tiled, 3, size, [], 8);
-    expect(t).toMatchObject({ edge: 'top', x: tiled.x + tiled.radius, w: 140, h: 22 });
+    expect(t).toMatchObject({ edge: 'top', x: tiled.x + tiled.w - tiled.radius - 140, w: 140, h: 22 });
     expect(t.y + t.h).toBeLessThanOrEqual(tiled.win.y);
+    expect(t.x + t.w).toBeLessThanOrEqual(tiled.x + tiled.w);
   });
-  test('the notch and the pill keep it out; it moves to the right end, then the bottom', () => {
-    const left = tagSpot(tiled, 3, size, [], 8);
-    const t = tagSpot(tiled, 3, size, [{ ...left, x: left.x - 4 }], 8);
-    expect(t.x).toBeGreaterThan(tiled.x + tiled.w / 2);
+  test('the notch and the pill keep it out; it moves to the bottom right, then the left', () => {
+    const right = tagSpot(tiled, 3, size, [], 8);
     const short = place('0xa', [win({ at: [17, 48], size: [2526, 1000] })], [scr], look);
+    const low = tagSpot(short, 3, size, [{ ...right, x: right.x - 4 }], 8);
+    expect(low).toMatchObject({ edge: 'bottom', x: right.x });
+    const max = place('0xa', [win({ fullscreen: 1, at: [0, 36], size: [2560, 1404] })], [scr], look);
+    const maxRight = tagSpot(max, 3, size, [], 8);
+    const t = tagSpot(max, 3, size, [{ ...maxRight, x: maxRight.x - 4 }], 8);
+    expect(t.edge).toBe('top');
+    expect(t.x).toBeLessThan(max.x + max.w / 2);
     const t2 = tagSpot(short, 3, size, [{ x: 0, y: 0, w: 2560, h: short.y + 10 }], 8);
     expect(t2.edge).toBe('bottom');
     expect(t2.y).toBeGreaterThanOrEqual(short.win.y + short.win.h);
@@ -422,7 +428,104 @@ describe('the island says where it ends', () => {
     expect(bar).toContain('onReachChanged: Island.setReach(screenName, reach)');
   });
   test('VoxTarget hands it to the pill, and looks again when focus moves mid-take', () => {
-    expect(target).toContain('{ under: VoxRing.under(Island.reaches, Theme.s2), away: on }');
+    expect(target).toContain('{ under: VoxRing.under(Island.reaches, Theme.s2), away: on, at: takeAt, kind: seatKind, field: seatKind === "field" ? field : null, wait: waiting }');
     expect(target).toMatch(/monitorremoved\|activewindowv2\)\//);
+  });
+});
+
+describe('where the pill sits: above the field, on the seam, or under the island', () => {
+  const tiled = place('0xa', [win({ at: [1937, 48], size: [2400, 1300] })], [dp], look);
+  const max = place('0xa', [win({ fullscreen: 1, at: [1920, 36], size: [2560, 1404] })], [dp], look);
+  const full = place('0xa', [win({ fullscreen: 2, at: [1920, 0], size: [2560, 1440] })], [dp], look);
+  const pill = { h: 44, gap: 8 };
+  test('a browser\'s chat box the accessibility tree knows: its box, in the monitor\'s pixels', () => {
+    const f = fieldBox(tiled, { address: '0xa', x: 600, y: 700, w: 900, h: 60, frame: { w: 2400, h: 1300 } }, 'firefox', 0);
+    expect(f).toEqual({ x: 617, y: 748, w: 900, h: 60, from: 'field' });
+    expect(pillSeat(tiled, f, pill)).toBe('field');
+  });
+  test('a toolkit that draws its own shadow: the frame\'s margins come off', () => {
+    const f = fieldBox(tiled, { address: '0xa', x: 640, y: 740, w: 900, h: 60, frame: { w: 2480, h: 1380 } }, 'org.gnome.TextEditor', 0);
+    expect(f).toMatchObject({ x: 617, y: 748 });
+  });
+  test('another window\'s box, a frame smaller than the window, or no box: none from the tree', () => {
+    expect(fieldBox(tiled, { address: '0xb', x: 10, y: 10, w: 90, h: 30 }, 'firefox', 0)).toBeNull();
+    expect(fieldBox(tiled, { address: '0xa', x: 10, y: 10, w: 90, h: 30, frame: { w: 800, h: 600 } }, 'firefox', 0)).toBeNull();
+    expect(fieldBox(tiled, { address: '0xa', x: 5000, y: 10, w: 90, h: 30 }, 'firefox', 0)).toBeNull();
+    expect(fieldBox(tiled, null, 'firefox', 0)).toBeNull();
+    expect(fieldBox(full, { address: '0xa', x: 10, y: 10, w: 90, h: 30 }, 'firefox', 0)).toBeNull();
+  });
+  test('T3 Code shows no tree: its composer, at the window\'s bottom, growing with the words in it', () => {
+    const app = COMPOSERS['com.t3tools.T3Code'];
+    const one = fieldBox(tiled, null, 'com.t3tools.T3Code', 0);
+    expect(one).toMatchObject({ w: app.w, h: app.h, from: 'app' });
+    expect(one.y + one.h).toBe(tiled.win.y + tiled.win.h - app.bottom);
+    expect(one.x + one.w / 2).toBeCloseTo(tiled.win.x + tiled.win.w / 2, 0);
+    const perLine = Math.floor((app.w - app.pad) / app.charW);
+    expect(fieldBox(tiled, null, 'com.t3tools.T3Code', perLine * app.base).h).toBe(app.h);
+    const four = fieldBox(tiled, null, 'com.t3tools.T3Code', perLine * 3 + 1);
+    expect(four.h).toBe(app.h + app.line * 2);
+    expect(four.y).toBe(one.y - app.line * 2);
+    expect(fieldBox(tiled, null, 'com.t3tools.T3Code', 1e6).h).toBe(app.h + app.grow);
+    const narrow = place('0xa', [win({ at: [1937, 48], size: [700, 1300] })], [dp], look);
+    expect(fieldBox(narrow, null, 'com.t3tools.T3Code', perLine * 3).h).toBeGreaterThan(app.h + app.line * 2);
+    expect(pillSeat(tiled, one, pill)).toBe('field');
+    expect(pillSeat(max, fieldBox(max, null, 'com.t3tools.T3Code', 0), pill)).toBe('field');
+  });
+  test('a terminal: no field, the bottom seam; a field filling most of the window: the seam', () => {
+    expect(fieldBox(tiled, null, 'kitty', 0)).toBeNull();
+    expect(pillSeat(tiled, null, pill)).toBe('seam');
+    expect(pillSeat(max, null, pill)).toBe('seam');
+    const editor = fieldBox(tiled, { address: '0xa', x: 0, y: 40, w: 2400, h: 1200 }, 'org.gnome.TextEditor', 0);
+    expect(pillSeat(tiled, editor, pill)).toBe('seam');
+  });
+  test('a field at the very top, no room above it: the seam', () => {
+    const top = fieldBox(tiled, { address: '0xa', x: 600, y: 20, w: 900, h: 40 }, 'firefox', 0);
+    expect(pillSeat(tiled, top, pill)).toBe('seam');
+    const low = fieldBox(tiled, { address: '0xa', x: 600, y: 80, w: 900, h: 40 }, 'firefox', 0);
+    expect(pillSeat(tiled, low, pill)).toBe('field');
+  });
+  test('fullscreen, or the window not visible (another workspace): under the island', () => {
+    expect(pillSeat(full, fieldBox(full, null, 'com.t3tools.T3Code', 0), pill)).toBe('island');
+    expect(pillSeat(null, null, pill)).toBe('island');
+  });
+  test('the pill waits for the field only where the tree may give one, and only so long', () => {
+    expect(fieldWait(tiled, null, 'firefox', 0)).toBe(true);
+    expect(fieldWait(tiled, null, 'firefox', FIELD_WAIT_MS)).toBe(false);
+    expect(fieldWait(tiled, { address: '0xa' }, 'firefox', 0)).toBe(false);
+    expect(fieldWait(tiled, { address: '0xb' }, 'firefox', 0)).toBe(true);
+    for (const cls of ['kitty', 'com.mitchellh.ghostty', 'Alacritty', 'foot', 'org.wezfurlong.wezterm', 'com.t3tools.T3Code']) expect(fieldWait(tiled, null, cls, 0)).toBe(false);
+    expect(fieldWait(full, null, 'firefox', 0)).toBe(false);
+    expect(TERMINAL.test('kitty')).toBe(true);
+    expect(TERMINAL.test('firefox')).toBe(false);
+  });
+  test('the seat holds for the take while the window and its field stay; the composer growing keeps it', () => {
+    const a = fieldBox(tiled, null, 'com.t3tools.T3Code', 0), b = fieldBox(tiled, null, 'com.t3tools.T3Code', 600);
+    expect(seatKey(tiled, a)).toBe(seatKey(tiled, b));
+    expect(seatKey(tiled, null)).not.toBe(seatKey(tiled, a));
+    expect(seatKey(max, a)).not.toBe(seatKey(tiled, a));
+    expect(seatKey(null, a)).toBe('');
+  });
+  test('the wish says the seat, the field, the wait and when the take began', () => {
+    const f = fieldBox(tiled, null, 'com.t3tools.T3Code', 0);
+    const w = pillWish('ticker', 1, tiled, 3, null, null, null, { kind: 'field', field: f, wait: false, at: 42 });
+    expect(w.seat).toBe('field');
+    expect(w.at).toBe(42);
+    expect('wait' in w).toBe(false);
+    expect(w.target.field).toEqual({ x: f.x, y: f.y, w: f.w, h: f.h });
+    const s = pillWish('ticker', 1, tiled, 3, null, null, null, { kind: 'seam', wait: true });
+    expect(s).toMatchObject({ seat: 'seam', wait: true });
+    expect('field' in s.target).toBe(false);
+    expect('seat' in pillWish('ticker', 1, tiled, 3)).toBe(false);
+  });
+});
+
+describe('the words are never read out twice', () => {
+  test('the ring\'s caption: never while the words are in the field, whatever the style', () => {
+    for (const style of ['island', 'field', 'words', 'ticker', 'status', 'fancy']) expect(captionWanted(style, true)).toBe(false);
+  });
+  test('the island: no dictated words while they are in the field, in any phase of a take', () => {
+    for (const phase of [...LIVE, 'writing', 'delivered', 'clipboard'])
+      expect(words({ phase, inField: true, open: true, text: 'so the idea is', final: 'So the idea is.' })).toEqual({ mode: '', text: '' });
+    expect(words({ phase: 'listening', inField: false, open: true, text: 'so the idea is' }).text).toContain('so the idea is');
   });
 });

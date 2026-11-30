@@ -3,11 +3,11 @@
 // starts), yellow when the mic is too quiet, a dim neutral for a private
 // field, green once when the words land. On the charger a glow breathes with
 // the voice the pill's meter hears; on battery the stroke only brightens. A
-// tag with the app's name sits on its top or bottom edge, outside the window,
+// tag with the app's name sits at its top-right corner, outside the window,
 // clear of other windows, the notch and the pill (voxRing.mjs places both).
-// Overlay layer, click-through, never touching the window (a thicker border
-// re-laid kitty's grid every take). voxtype-pill.json tells the pill the
-// style, Text size, window, ring lines, tag and spring; the pill's
+// Overlay layer, click-through, never touching the window. voxtype-pill.json
+// tells the pill the style, Text size, window, its seat (above the focused
+// field, on the bottom seam, or under the island), tag and spring; the pill's
 // voxtype-pill-seat.json, when it writes one, cuts the ring under it. The
 // caption shows words only where neither the field nor the pill does.
 import QtQuick
@@ -40,7 +40,7 @@ Scope {
         else if (DictationLive.phase !== "") tail = false;
     }
     property bool tail: false
-    onTakingChanged: { tail = !taking && (kind !== "" || DictationLive.phase === ""); if (taking) tailHold.stop(); else tailHold.restart(); }
+    onTakingChanged: { if (taking) begin(); tail = !taking && (kind !== "" || DictationLive.phase === ""); if (taking) tailHold.stop(); else tailHold.restart(); }
     Timer { id: tailHold; interval: Theme.durSlow; onTriggered: root.tail = false }
     readonly property bool on: taking || tail
     readonly property bool light: Theme.luminance(Theme.themeBg) > 0.5
@@ -86,21 +86,53 @@ Scope {
     readonly property bool tagWanted: on && !!box && !DictationLive.hidden && DictationLive.app !== "" && shownKind !== "private"
     readonly property var tagAt: tagWanted ? VoxRing.tagSpot(box, stroke, { w: tagSize.width, h: tagSize.height }, obstacles.concat([notch, pillAt]), Theme.s2) : null
 
+    property string cls: ""
     FileView {
         id: targetFile
         path: root.runtime + "/voxtype/target_window"
         watchChanges: true; printErrors: false
         onFileChanged: reload()
-        onLoaded: { try { root.address = JSON.parse(text() || "{}").address || ""; } catch (e) { root.address = ""; } if (root.on) look.restart(); }
+        onLoaded: {
+            let t = {};
+            try { t = JSON.parse(text() || "{}") || {}; } catch (e) { t = {}; }
+            root.address = String(t.address || "");
+            root.cls = String(t.class || "");
+            if (root.box && root.box.address !== root.address) root.box = null;
+            root.lookNow();
+        }
     }
-    onOnChanged: { if (on) { targetFile.reload(); look.restart(); } else drawn = null; }
+    property real takeAt: 0
+    property bool fresh: false
+    property real askedAt: 0
+    function begin() { fresh = false; seeking.restart(); fieldWait.restart(); takeAt = Date.now(); fieldFile.reload(); targetFile.reload(); }
+    onOnChanged: if (!on) drawn = null
     Connections {
         target: Activities
         function onVoxSinceChanged() { targetFile.reload(); }
     }
+    property var fieldRead: null
+    FileView {
+        id: fieldFile
+        path: root.runtime + "/voxtype/field_box.json"
+        watchChanges: true; printErrors: false
+        onFileChanged: reload()
+        onLoaded: { try { root.fieldRead = JSON.parse(text() || "null"); } catch (e) { root.fieldRead = null; } }
+        onLoadFailed: root.fieldRead = null
+    }
+    Timer { id: seeking; interval: VoxRing.SEEK_MS }
+    Timer { id: fieldWait; interval: VoxRing.FIELD_WAIT_MS; onTriggered: fieldFile.reload() }
+    Timer { interval: VoxRing.FIELD_POLL_MS; repeat: true; running: fieldWait.running && root.waiting; onTriggered: fieldFile.reload() }
+    readonly property var field: on && box ? VoxRing.fieldBox(box, fieldRead, cls, Activities.voxInField ? Activities.voxChars : 0) : null
+    readonly property string seatNow: VoxRing.pillSeat(box, field, { h: VoxRing.PILL_LINE_H * Theme.textScale, gap: Theme.s2 })
+    readonly property string seatAt: VoxRing.seatKey(box, field)
+    property string seatHeld: ""
+    property string seatHeldAt: ""
+    onSeatAtChanged: { seatHeldAt = seatAt; seatHeld = seatNow; }
+    readonly property string seatKind: seatHeldAt === seatAt && seatHeld !== "" ? seatHeld : seatNow
+    readonly property bool waiting: on && ((seeking.running && !fresh) || (fieldWait.running && VoxRing.fieldWait(box, fieldRead, cls, 0)))
 
     FileView { id: wishFile; path: root.runtime + "/kuwai/voxtype-pill.json"; printErrors: false }
-    readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictation, { hide: Notifs.sharing, contrast: Theme.contrast, tag: tagAt ? Object.assign({ monitor: box.monitor }, tagAt) : null }, { under: VoxRing.under(Island.reaches, Theme.s2), away: on }))
+    readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictation, { hide: Notifs.sharing, contrast: Theme.contrast, tag: tagAt ? Object.assign({ monitor: box.monitor }, tagAt) : null }, { under: VoxRing.under(Island.reaches, Theme.s2), away: on, at: takeAt, kind: seatKind, field: seatKind === "field" ? field : null, wait: waiting }))
     onWishChanged: wishFile.setText(wish + "\n")
     Timer { interval: 1500; running: true; onTriggered: wishFile.setText(root.wish + "\n") }
 
@@ -109,6 +141,7 @@ Scope {
         if (bsz && bsz.int !== undefined) border = bsz.int;
         box = VoxRing.place(address, clients, monitors, { border: border, rounding: rounding, gap: gap, stroke: stroke });
         obstacles = box ? VoxRing.others(address, clients, monitors, box.monitor) : [];
+        fresh = true;
     }
     property var drawn: null
     property Spring gx: Spring { tier: Theme.springSlow }
@@ -122,15 +155,23 @@ Scope {
         drawn = b;
         for (const [s, v] of [[gx, b.x], [gy, b.y], [gw, b.w], [gh, b.h]]) { if (jump) s.snap(v); else s.target = v; }
     }
-    Timer { id: look; interval: 60; onTriggered: if (root.on && root.address && !where.running) where.running = true }
+    Timer { id: look; interval: 60; onTriggered: root.lookNow() }
+    function lookNow() {
+        if (!on || !address) return;
+        if (where.running) look.restart();
+        else where.running = true;
+    }
     Process {
         id: where
+        onRunningChanged: if (running) root.askedAt = Date.now()
         command: ["sh", "-c", 'hyprctl clients -j; printf "\\036"; hyprctl monitors -j; printf "\\036"; hyprctl getoption decoration:rounding -j; printf "\\036"; hyprctl getoption general:border_size -j']
         stdout: StdioCollector {
             onStreamFinished: {
                 let parts = [];
-                try { parts = text.split("\x1e").map(p => JSON.parse(p)); } catch (e) { root.box = null; return; }
+                const mine = root.askedAt >= root.takeAt;
+                try { parts = text.split("\x1e").map(p => JSON.parse(p)); } catch (e) { root.box = null; root.fresh = mine; return; }
                 root.read(root.address, parts[0], parts[1], parts[2], parts[3]);
+                root.fresh = mine;
             }
         }
     }
@@ -184,7 +225,7 @@ Scope {
         }
         onRunningChanged: { root.level = VoxRing.quiet(); root.hist0 = Qt.vector4d(0, 0, 0, 0); root.hist1 = Qt.vector4d(0, 0, 0, 0); }
     }
-    readonly property string target: on && box ? box.monitor : ""
+    readonly property string target: on && fresh && box ? box.monitor : ""
     property string shownOn: ""
     onTargetChanged: { if (target) { linger.stop(); shownOn = target; } else linger.restart(); }
     Timer { id: linger; interval: Theme.exitMs + 60; onTriggered: root.shownOn = root.target }
@@ -194,12 +235,16 @@ Scope {
         LazyLoader {
             id: slot
             required property ShellScreen modelData
-            readonly property bool here: root.on && !!root.box && root.box.monitor === modelData.name
+            readonly property bool here: root.on && root.fresh && !!root.box && root.box.monitor === modelData.name
                 && !(Island.panel !== "" && Island.screen === modelData.name)
-            active: root.shownOn === modelData.name
+            readonly property bool wanted: root.shownOn === modelData.name
+            property bool used: false
+            onWantedChanged: if (wanted) used = true
+            active: wanted || used
             PanelWindow {
                 id: ringWindow
                 screen: slot.modelData
+                visible: slot.wanted
                 anchors { top: true; bottom: true; left: true; right: true }
                 exclusionMode: ExclusionMode.Ignore
                 WlrLayershell.layer: WlrLayer.Overlay
