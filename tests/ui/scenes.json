@@ -43872,7 +43872,7 @@
        "agent": "claude",
        "tool": "Bash",
        "what": "Run: bun test tests/shell",
-       "until": "@now+40s"
+       "until": "@now+3600s"
       }
      }
     ]
@@ -43947,7 +43947,7 @@
        "agent": "claude",
        "tool": "Bash",
        "what": "Run: git push --force origin main",
-       "until": "@now+40s"
+       "until": "@now+3600s"
       }
      }
     ]
@@ -44033,7 +44033,7 @@
        "agent": "claude",
        "tool": "Bash",
        "what": "Run: bun test tests/shell",
-       "until": "@now+40s"
+       "until": "@now+3600s"
       }
      }
     ]
@@ -44119,7 +44119,7 @@
        "agent": "claude",
        "tool": "Bash",
        "what": "Run: bun test tests/shell",
-       "until": "@now+40s"
+       "until": "@now+3600s"
       }
      }
     ]
@@ -44205,7 +44205,7 @@
        "agent": "claude",
        "tool": "Bash",
        "what": "Run: git push --force origin main",
-       "until": "@now+40s"
+       "until": "@now+3600s"
       }
      }
     ]
@@ -44366,7 +44366,7 @@
        "agent": "claude",
        "tool": "Bash",
        "what": "Run: bun test tests/shell",
-       "until": "@now+40s"
+       "until": "@now+3600s"
       }
      }
     ]
@@ -44441,7 +44441,7 @@
        "agent": "claude",
        "tool": "Edit",
        "what": "Edit: ~/Projects/rice/shell/services/Notifs.qml",
-       "until": "@now+40s"
+       "until": "@now+3600s"
       }
      }
     ]
@@ -44575,7 +44575,7 @@
        "agent": "claude",
        "tool": "Bash",
        "what": "Run: rsync -avh --delete --exclude node_modules --exclude .git --exclude '*.log' ~/Projects/rice/shell/ build@deploy-box.internal.example.org:/srv/kuwai/releases/2026-12-01T02-30-00Z/shell/ && ssh build@deploy-box 'systemctl --user restart kuwai'",
-       "until": "@now+40s"
+       "until": "@now+3600s"
       }
      }
     ]
@@ -44655,7 +44655,7 @@
        "agent": "claude",
        "tool": "Bash",
        "what": "Run: bun test tests/shell",
-       "until": "@now+40s"
+       "until": "@now+3600s"
       }
      }
     ]
@@ -44735,7 +44735,7 @@
        "agent": "claude",
        "tool": "Bash",
        "what": "Run: git push --force origin main",
-       "until": "@now+40s"
+       "until": "@now+3600s"
       }
      }
     ]
@@ -44826,7 +44826,7 @@
        "agent": "claude",
        "tool": "Bash",
        "what": "Run: bun test tests/shell",
-       "until": "@now+40s"
+       "until": "@now+3600s"
       }
      }
     ]
@@ -45261,7 +45261,7 @@
        "agent": "claude",
        "tool": "Bash",
        "what": "Run: bun test tests/shell",
-       "until": "@now+40s"
+       "until": "@now+3600s"
       }
      }
     ],
