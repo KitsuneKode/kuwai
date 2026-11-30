@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { captionWanted, listen, logical, pillWish, place, quiet } from '../../shell/modules/voxtype/voxRing.mjs';
+import { ATTACK_MS, RELEASE_MS, breathe, captionWanted, listen, logical, pillWish, place, quiet, ringKind, ringLook, shift } from '../../shell/modules/voxtype/voxRing.mjs';
+import { tone } from '../../shell/services/dictationLive.mjs';
 import { readFileSync } from 'node:fs';
 
 const look = { border: 2, rounding: 18, gap: 3, stroke: 3 };
@@ -130,8 +131,8 @@ describe('one palette for the island, the ring and the pill', () => {
   test('the ring and the island draw from it, not from the system red or the accent', () => {
     const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
     const ring = read('modules/voxtype/VoxTarget.qml');
-    expect(ring).toContain('property color listenColor: Theme.dictation.listening');
-    expect(ring).toContain('property color writeColor: Theme.dictation.writing');
+    expect(ring).toContain('Theme.dictation[shownKind]');
+    expect(ring).not.toMatch(/Theme\.(red|orange|green|accent)\b/);
     expect(ring).toContain('Theme.dictation, { hide: Notifs.sharing');
     const mark = read('modules/island/DictationMark.qml');
     expect(mark).not.toMatch(/Theme\.(red|orange|green|accent)\b/);
@@ -141,5 +142,85 @@ describe('one palette for the island, the ring and the pill', () => {
     const lum = hex => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
     const ground = lum('#0f0f0f');
     for (const k of ['listening', 'writing', 'done', 'warn', 'bad']) expect((lum(tokens[k]) + 0.05) / (ground + 0.05)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('the ring says where the words go, in the take\'s colour', () => {
+  const kind = (phase, priv) => ringKind(phase, tone(phase), !!priv);
+  test('listening, writing and commands, a warning while the mic is too quiet', () => {
+    expect(kind('listening')).toBe('listening');
+    expect(kind('writing')).toBe('writing');
+    expect(kind('do-listening')).toBe('writing');
+    expect(kind('do-working')).toBe('writing');
+    for (const p of ['quiet', 'muted', 'silent-mic']) expect(kind(p)).toBe('warn');
+  });
+  test('typed, sent or done flashes green; every other ending lets it go', () => {
+    for (const p of ['delivered', 'sent', 'did']) expect(kind(p)).toBe('done');
+    for (const p of ['cancelled', 'failed', 'clipboard', 'nothing', 'send-moved', 'do-ask', 'recovered', '']) expect(kind(p)).toBe('');
+  });
+  test('a private field is a dim neutral ring for the whole take, and no green flash', () => {
+    for (const p of ['listening', 'quiet', 'writing', 'do-listening']) expect(kind(p, true)).toBe('private');
+    expect(kind('delivered', true)).toBe('');
+  });
+});
+
+describe('how strong the ring is', () => {
+  test('dark: a 2 px stroke and a glow of at most 0.45 while the mic hears you', () => {
+    expect(ringLook('listening', { hearing: true })).toEqual({ stroke: 2, alpha: 0.9, glowMax: 0.45, breathes: true });
+    expect(ringLook('writing', { hearing: false }).glowMax).toBe(0);
+    expect(ringLook('done', { hearing: true }).breathes).toBe(false);
+  });
+  test('light: a fuller 3 px stroke, a softer glow', () => {
+    const l = ringLook('listening', { light: true, hearing: true });
+    expect(l.stroke).toBe(3);
+    expect(l.alpha).toBe(1);
+    expect(l.glowMax).toBeLessThan(0.45);
+  });
+  test('high contrast: solid 3 px, no glow; reduced motion: a still ring; private: no glow', () => {
+    expect(ringLook('listening', { contrast: true, hearing: true })).toEqual({ stroke: 3, alpha: 1, glowMax: 0, breathes: false });
+    expect(ringLook('listening', { still: true, hearing: true })).toMatchObject({ glowMax: 0, breathes: false });
+    expect(ringLook('private', { hearing: true })).toMatchObject({ glowMax: 0, breathes: false });
+  });
+});
+
+describe('the glow breathes with the voice', () => {
+  const settle = (peak, ms, s0) => { let s = s0 || quiet(); for (let t = 0; t < ms; t += 40) s = breathe(s, peak, 40); return s; };
+  test('it rises within a tick or two of speech and falls back over about 180 ms', () => {
+    const room = settle(0.001, 1200);
+    expect(room.glow).toBeLessThan(0.15);
+    const up = breathe(breathe(room, 0.05, 40), 0.05, 40);
+    expect(up.glow).toBeGreaterThan(0.85);
+    let down = up;
+    for (let t = 0; t < RELEASE_MS; t += 40) down = breathe(down, 0.001, 40);
+    expect(down.glow).toBeLessThan(up.glow * 0.5);
+    expect(down.glow).toBeGreaterThan(0.1);
+    expect(ATTACK_MS).toBeLessThan(RELEASE_MS);
+  });
+  test('silence settles to exactly zero, so nothing redraws', () => {
+    expect(settle(0, 2000, { ...quiet(), glow: 1 }).glow).toBe(0);
+  });
+  test('the waveform history moves one step per push, newest first', () => {
+    const h = shift([0.1, 0.2, 0.3, 0.4], [0.5, 0.6, 0.7, 0.8], 0.9);
+    expect(h).toEqual({ h0: [0.9, 0.1, 0.2, 0.3], h1: [0.4, 0.5, 0.6, 0.7] });
+  });
+});
+
+describe('the ring is wired as it is drawn', () => {
+  const ring = readFileSync(new URL('../../shell/modules/voxtype/VoxTarget.qml', import.meta.url), 'utf8');
+  test('the level comes from the pill\'s own bridge when this shell hosts it, peaks between ticks kept', () => {
+    expect(ring).toContain('host && host.audio && host.audio.running ? host.audio : null');
+    expect(ring).toMatch(/function onFrameReceived\(p\) \{ root\.held = Math\.max\(root\.held, p\); \}/);
+    expect(readFileSync(new URL('../../shell/shell.qml', import.meta.url), 'utf8')).toContain('VoxTarget { host: voxHost }');
+  });
+  test('nothing loops: no infinite animation, sampling only while the mic is heard', () => {
+    expect(ring).not.toContain('Animation.Infinite');
+    expect(ring).toMatch(/running: root\.hearing\n/);
+  });
+  test('it enters at 0.99 to 1 and fades, a colour change crossfades', () => {
+    expect(ring).toContain('scale: shown || root.still ? 1 : 0.99');
+    expect(ring).toMatch(/Behavior on tint \{ ColorAnimation \{ duration: Theme\.durBase/);
+  });
+  test('a private take and a shared screen never show the words', () => {
+    expect(ring).toContain('!Notifs.sharing && !DictationLive.privateTake');
   });
 });
