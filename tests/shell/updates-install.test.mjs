@@ -95,3 +95,28 @@ test("an Arch package from the launcher installs or goes through the update job,
   expect(updates({ lowSpace: true }).change("add", "ripgrep")).toBe(false);
   expect(updates({ lowSpace: true }).change("remove", "nano")).toBe(true);
 });
+
+test("Flatpak apps and orphans go through the same job, by id or name only", () => {
+  const u = updates();
+  expect(u.change("flatpak-add", "flathub:org.example.App")).toBe(true);
+  expect(u.starter.command).toEqual(["kuwai-update", "start", "--flatpak-add", "flathub:org.example.App"]);
+  expect(u.plan.flatpakAdd).toEqual(["flathub:org.example.App"]);
+  expect(updates().change("flatpak-add", "flathub:org.example.App; rm -rf ~")).toBe(false);
+  expect(updates().change("flatpak-remove", "ripgrep")).toBe(false);
+  expect(updates().change("purge", "ripgrep")).toBe(false);
+  const o = updates();
+  expect(o.change("remove", ["old-dep", "older-dep"])).toBe(true);
+  expect(o.starter.command).toEqual(["kuwai-update", "start", "--remove", "old-dep", "older-dep"]);
+  expect(updates().change("remove", ["old-dep", "x;y"])).toBe(false);
+  expect(updates().change("remove", [])).toBe(false);
+});
+
+test("the terminal runs kuwai's own update, and Omarchy's first on Omarchy", () => {
+  const ran = [];
+  const base = { Paths: { bin: "/k/bin" }, Apps: { run: a => ran.push(a) }, onOmarchy: false };
+  functions("shell/services/Updates.qml", ["terminal"], base).terminal();
+  functions("shell/services/Updates.qml", ["terminal"], Object.assign({}, base, { onOmarchy: true })).terminal();
+  expect(ran[0].slice(-2)).toEqual(['"$1" upgrade; printf "\\nDone. Press Enter to close. "; read _', "/k/bin/kuwai-pkgs"]);
+  expect(ran[1][ran[1].length - 2].startsWith("omarchy update; ")).toBe(true);
+  expect(ran.some(a => a.join(" ").includes("paru -Syu"))).toBe(false);
+});

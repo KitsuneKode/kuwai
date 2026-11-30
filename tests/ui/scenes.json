@@ -14293,6 +14293,61 @@
    }
   },
   {
+   "id": "launcher/packages-sources",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "worst",
+   "props": {
+    "query": "+ obs",
+    "pkgLoaded": true,
+    "pkgDone": false,
+    "armedPkg": "",
+    "pkgHits": [
+     {
+      "name": "obs-studio",
+      "repo": "extra",
+      "version": "32.0.2-1",
+      "desc": "Free, open source software for live streaming and recording",
+      "installed": true,
+      "aur": false,
+      "source": "repo",
+      "size": 82000000
+     },
+     {
+      "name": "obs-vkcapture",
+      "repo": "extra",
+      "version": "1.5.2-1",
+      "desc": "OBS Linux Vulkan/OpenGL game capture",
+      "installed": false,
+      "aur": false,
+      "source": "repo",
+      "size": 412000
+     },
+     {
+      "name": "obs-studio-browser",
+      "repo": "aur",
+      "version": "32.0.2-2",
+      "desc": "OBS with the browser source",
+      "installed": false,
+      "aur": true,
+      "source": "aur",
+      "votes": 312
+     },
+     {
+      "name": "OBS Studio",
+      "id": "com.obsproject.Studio",
+      "repo": "flathub",
+      "version": "32.0.2",
+      "desc": "Live stream and record videos",
+      "installed": false,
+      "aur": false,
+      "flatpak": true,
+      "source": "flatpak"
+     }
+    ]
+   }
+  },
+  {
    "id": "cleanup/caches",
    "name": "cleanup",
    "panel": "CleanupPanel",
@@ -16089,6 +16144,489 @@
     ]
    ],
    "kind": "typical"
+  },
+  {
+   "id": "updates/steady",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": [],
+      "channel": {
+       "channel": "steady",
+       "days": 7,
+       "pin": "2026/11/23"
+      }
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "updates/omarchy",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": [],
+      "omarchy": true
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "updates/finished-restart",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "repo",
+      "build",
+      "install",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": true,
+      "installed": [
+       "quickshell-git"
+      ],
+      "built": [
+       "quickshell-git"
+      ],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1,
+      "restart": false,
+      "restartWhy": [
+       "systemd",
+       "graphics drivers",
+       "Hyprland",
+       "Quickshell"
+      ],
+      "warnings": "2 new config files beside yours (.pacnew) · 1 pacman hook failed",
+      "orphans": [
+       "python-wheel",
+       "meson",
+       "ninja",
+       "python-installer",
+       "lib32-libva",
+       "gtk-doc"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "updates/finished-worst",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "worst",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "repo",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": true,
+      "installed": [],
+      "built": [],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1,
+      "restart": true,
+      "restartWhy": [
+       "the kernel",
+       "systemd",
+       "glibc",
+       "graphics drivers",
+       "Hyprland",
+       "Quickshell"
+      ],
+      "warnings": "12 new config files beside yours (.pacnew) · 3 pacman hooks failed · the initramfs may not have built: check the log before you restart",
+      "orphans": [
+       "a-package-with-an-unusually-long-name-for-testing-bin-0",
+       "a-package-with-an-unusually-long-name-for-testing-bin-1",
+       "a-package-with-an-unusually-long-name-for-testing-bin-2",
+       "a-package-with-an-unusually-long-name-for-testing-bin-3",
+       "a-package-with-an-unusually-long-name-for-testing-bin-4",
+       "a-package-with-an-unusually-long-name-for-testing-bin-5",
+       "a-package-with-an-unusually-long-name-for-testing-bin-6",
+       "a-package-with-an-unusually-long-name-for-testing-bin-7",
+       "a-package-with-an-unusually-long-name-for-testing-bin-8",
+       "a-package-with-an-unusually-long-name-for-testing-bin-9",
+       "a-package-with-an-unusually-long-name-for-testing-bin-10",
+       "a-package-with-an-unusually-long-name-for-testing-bin-11",
+       "a-package-with-an-unusually-long-name-for-testing-bin-12",
+       "a-package-with-an-unusually-long-name-for-testing-bin-13",
+       "a-package-with-an-unusually-long-name-for-testing-bin-14",
+       "a-package-with-an-unusually-long-name-for-testing-bin-15",
+       "a-package-with-an-unusually-long-name-for-testing-bin-16",
+       "a-package-with-an-unusually-long-name-for-testing-bin-17",
+       "a-package-with-an-unusually-long-name-for-testing-bin-18",
+       "a-package-with-an-unusually-long-name-for-testing-bin-19",
+       "a-package-with-an-unusually-long-name-for-testing-bin-20",
+       "a-package-with-an-unusually-long-name-for-testing-bin-21",
+       "a-package-with-an-unusually-long-name-for-testing-bin-22",
+       "a-package-with-an-unusually-long-name-for-testing-bin-23",
+       "a-package-with-an-unusually-long-name-for-testing-bin-24",
+       "a-package-with-an-unusually-long-name-for-testing-bin-25",
+       "a-package-with-an-unusually-long-name-for-testing-bin-26",
+       "a-package-with-an-unusually-long-name-for-testing-bin-27",
+       "a-package-with-an-unusually-long-name-for-testing-bin-28",
+       "a-package-with-an-unusually-long-name-for-testing-bin-29",
+       "a-package-with-an-unusually-long-name-for-testing-bin-30",
+       "a-package-with-an-unusually-long-name-for-testing-bin-31",
+       "a-package-with-an-unusually-long-name-for-testing-bin-32",
+       "a-package-with-an-unusually-long-name-for-testing-bin-33",
+       "a-package-with-an-unusually-long-name-for-testing-bin-34",
+       "a-package-with-an-unusually-long-name-for-testing-bin-35",
+       "a-package-with-an-unusually-long-name-for-testing-bin-36",
+       "a-package-with-an-unusually-long-name-for-testing-bin-37",
+       "a-package-with-an-unusually-long-name-for-testing-bin-38",
+       "a-package-with-an-unusually-long-name-for-testing-bin-39"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "updates/deferred-omarchy",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": false,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "build",
+      "install",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": null,
+      "deferred": "omarchy",
+      "installed": [
+       "quickshell-git"
+      ],
+      "built": [
+       "quickshell-git"
+      ],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1,
+      "restartWhy": [
+       "Quickshell"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "updates/review-aur-deps",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "props": {
+    "view": "review",
+    "pkg": "hyprshot-git",
+    "installing": true
+   },
+   "set": [
+    [
+     "Updates",
+     "reviews",
+     {
+      "hyprshot-git": {
+       "pkg": "hyprshot-git",
+       "packageBase": "hyprshot-git",
+       "base": null,
+       "head": "3f6b2c1d9e8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c",
+       "firstTime": true,
+       "routine": false,
+       "installed": "",
+       "next": "1.3.0.r12-1",
+       "files": [
+        {
+         "path": "PKGBUILD",
+         "status": "added",
+         "add": 3,
+         "del": 0,
+         "binary": false,
+         "hunks": [
+          {
+           "header": "@@ -0,0 +1,3 @@",
+           "context": "",
+           "lines": [
+            {
+             "t": "+",
+             "o": null,
+             "n": 1,
+             "s": "pkgname=hyprshot-git"
+            },
+            {
+             "t": "+",
+             "o": null,
+             "n": 2,
+             "s": "depends=(grim slurp hyprpicker-git)"
+            },
+            {
+             "t": "+",
+             "o": null,
+             "n": 3,
+             "s": "makedepends=(git)"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "flags": [],
+       "commits": [
+        {
+         "sha": "3f6b2c1",
+         "author": "Maintainer",
+         "when": "2 days ago",
+         "subject": "Initial import"
+        }
+       ],
+       "url": "https://aur.archlinux.org/cgit/aur.git/log/?h=hyprshot-git",
+       "approved": false,
+       "trusted": false,
+       "community": {
+        "version": "1.3.0.r12-1",
+        "votes": 140,
+        "popularity": 2.4,
+        "maintainer": "someone",
+        "firstSubmitted": 1600000000,
+        "outOfDate": null,
+        "binary": false,
+        "established": true
+       },
+       "aurDeps": [
+        {
+         "dep": "hyprpicker-git",
+         "pkg": "hyprpicker-git",
+         "approved": false,
+         "trusted": false
+        },
+        {
+         "dep": "wl-clip-persist",
+         "pkg": "wl-clip-persist",
+         "approved": true,
+         "trusted": false
+        },
+        {
+         "dep": "libkuwai-missing>=2",
+         "pkg": "",
+         "approved": false,
+         "trusted": false
+        }
+       ]
+      }
+     }
+    ]
+   ]
   },
   {
    "id": "agents/loading",

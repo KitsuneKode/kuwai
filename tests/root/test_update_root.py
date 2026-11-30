@@ -202,7 +202,7 @@ def test_held_names_are_package_names_only(ur, hold):
 
 def test_held_packages_stay_out_of_the_plan_and_the_upgrade(ur, monkeypatch):
     ran, printed = [], []
-    monkeypatch.setattr(ur, "pacman", lambda args: ran.append(args) or 0)
+    monkeypatch.setattr(ur, "pacman", lambda args, conf=None: ran.append(args) or 0)
     monkeypatch.setattr(ur.subprocess, "run", lambda cmd, **kw: printed.append(cmd) or type("R", (), {"returncode": 0, "stdout": "linux 7.3-1\n"})())
     monkeypatch.setattr(ur, "say", lambda **kw: None)
     ignore = ["--ignore", ",".join(ur.names({"hold": ["nvidia-dkms", "linux"]}, "hold"))]
@@ -252,11 +252,11 @@ def run_main(ur, monkeypatch, argv, requests, plan=PLAN, names=("foo",), resolve
     monkeypatch.setenv("PKEXEC_UID", str(os.getuid()))
     monkeypatch.setattr(ur.signal, "alarm", lambda n: None)
     monkeypatch.setattr(ur.signal, "signal", lambda *a: None)
-    monkeypatch.setattr(ur, "pacman", lambda args: ran.append(args) or 0)
-    monkeypatch.setattr(ur, "staged_sync", lambda: ran.append(["-Sy", "staged"]) or ("/staged", 0))
+    monkeypatch.setattr(ur, "pacman", lambda args, conf=None: ran.append(args) or 0)
+    monkeypatch.setattr(ur, "staged_sync", lambda conf=None: ran.append(["-Sy", "staged"]) or ("/staged", 0))
     monkeypatch.setattr(ur, "adopt", lambda d: ran.append(["adopt", d]))
     monkeypatch.setattr(ur, "discard", lambda d: None)
-    monkeypatch.setattr(ur, "resolved", resolve or (lambda ignore=(), dbpath=None: list(plan)))
+    monkeypatch.setattr(ur, "resolved", resolve or (lambda ignore=(), dbpath=None, conf=None: list(plan)))
     monkeypatch.setattr(ur, "files", lambda req, home, uid: [("/home/x/foo-1-1-any.pkg.tar.zst", "0" * 64)])
     monkeypatch.setattr(ur, "taken", lambda wanted, d, uid: [os.path.join(d, "foo-1-1-any.pkg.tar.zst")])
     monkeypatch.setattr(ur, "package_names", lambda paths: list(names))
@@ -309,7 +309,7 @@ def test_a_refused_upgrade_leaves_the_live_databases_as_they_were(ur, monkeypatc
 def test_databases_that_move_while_put_in_place_are_refused(ur, monkeypatch):
     answers = iter([list(PLAN), PLAN[:1]])
     ran, rcs, log = run_main(ur, monkeypatch, [f"upgrade={ur.plan_token(PLAN)}"], [{"op": "upgrade"}],
-                             resolve=lambda ignore=(), dbpath=None: next(answers))
+                             resolve=lambda ignore=(), dbpath=None, conf=None: next(answers))
     assert rcs == [ur.PLAN_CHANGED] and ran == [["-Sy", "staged"], ["adopt", "/staged"]]
 
 
@@ -331,7 +331,7 @@ def test_the_sync_writes_only_a_copy(ur, dbs, monkeypatch):
     live, stage = dbs
     synced = []
 
-    def pacman(args):
+    def pacman(args, conf=None):
         db = args[args.index("--dbpath") + 1]
         synced.append(args)
         (Path(db) / "sync" / "core.db").write_text("new core")

@@ -120,7 +120,7 @@ FocusScope {
         { name: "Bluetooth", sub: "Pair, connect, forget · in Controls", glyph: "\u{f00af}", run: () => Qt.callLater(() => Island.open("bluetooth", Island.screen, "key")), keep: true },
         { name: "Cleanup", sub: "Skills your agents never use, what they cost each session · leftovers on disk", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("cleanup", Island.screen, "key")), keep: true },
         { name: "Software Update", sub: "Review and install updates", glyph: "\u{f06b0}", run: () => Qt.callLater(() => Island.open("updates", Island.screen, "key")), keep: true },
-        { name: "Update in a terminal", sub: "sysup", glyph: "\u{f018d}", run: () => Updates.terminal() },
+        { name: "Update in a terminal", sub: "Arch, the AUR and Flatpak", glyph: "\u{f018d}", run: () => Updates.terminal() },
         { name: "Do Not Disturb", sub: Notifs.dnd ? "On: turn off" : "Off: turn on", glyph: "\u{f0594}", run: () => { Notifs.toggleUserDnd(); } },
         { name: "Sound", sub: "Outputs, inputs, the microphone", glyph: "\u{f057e}", run: () => Notifs.toggleCenter("sound", "key") },
         { name: "Focus mode", sub: "Desktop mode: opaque windows, glass on the shell only", also: "desktop mode", glyph: "\u{f0f49}", run: () => Apps.run([Paths.bin + "/kuwai", "mode", "focus"]) },
@@ -187,7 +187,7 @@ FocusScope {
         { name: "Emoji", sub: "Search by name, type it", prefix: ":", glyph: "\u{f0785}" },
         { name: "Glyphs", sub: "Nerd Font symbols", prefix: ";", glyph: "\u{f0f3c}" },
         { name: "Processes", sub: "What's using the most · end one · free a port (! 3000)", prefix: "!", glyph: "\u{f0675}" },
-        { name: "Packages", sub: "Search Arch and the AUR · install or remove (+ firefox)", prefix: "+ ", glyph: "\u{f03d7}" }
+        { name: "Packages", sub: "Search Arch, the AUR and Flatpak · install or remove (+ firefox)", prefix: "+ ", glyph: "\u{f03d7}" }
     ]
 
     // ── `!`: processes and ports (bin/kuwai-procs) ──
@@ -203,29 +203,70 @@ FocusScope {
     readonly property bool pkgMode: /^\s*\+/.test(query)
     readonly property string pkgQuery: pkgMode ? query.replace(/^\s*\+\s*/, "") : ""
     property var pkgHits: []
+    property var pkgBy: ({})
     property bool pkgLoaded: false
+    property bool pkgDone: true
+    property bool pkgFresh: false
     property string armedPkg: ""
     property string pkgNote: ""
     onPkgQueryChanged: { armedPkg = ""; pkgNote = ""; pkgLoaded = false; if (pkgMode) pkgSoon.restart(); }
-    Timer { id: pkgSoon; interval: 350; onTriggered: { if (launcher.pkgQuery.trim().length < 2) { launcher.pkgHits = []; return; } pkgSearch.running = false; pkgSearch.running = true; } }
-    Process {
-        id: pkgSearch
-        command: [Paths.bin + "/kuwai-pkgs", "search", launcher.pkgQuery.trim()]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (!text.trim()) { launcher.pkgNote = launcher.pkgHits.length ? "" : "Couldn't search packages (is pacman there?)"; launcher.pkgLoaded = true; return; }
-                try { launcher.pkgHits = JSON.parse(text) || []; } catch (e) { launcher.pkgHits = []; }
-                launcher.pkgLoaded = true;
-            }
+    Timer {
+        id: pkgSoon; interval: 350
+        onTriggered: {
+            if (launcher.pkgQuery.trim().length < 2) { launcher.pkgHits = []; return; }
+            pkgSearch.running = false;
+            launcher.pkgFresh = true;
+            launcher.pkgDone = false;
+            pkgSearch.running = true;
         }
     }
+    function mergePkgs(by) {
+        const repo = by.repo || [];
+        const names = {};
+        for (const p of repo) names[p.name] = true;
+        return repo.concat((by.aur || []).filter(p => !names[p.name])).concat(by.flatpak || []);
+    }
+    function takePkgLine(line) {
+        let ev = null;
+        try { ev = JSON.parse(line); } catch (e) { return; }
+        if (ev && ev.done) { pkgDone = true; pkgLoaded = true; return; }
+        if (!ev || !ev.source || !Array.isArray(ev.rows)) return;
+        const by = pkgFresh ? {} : Object.assign({}, pkgBy);
+        pkgFresh = false;
+        by[ev.source] = ev.rows;
+        pkgBy = by;
+        pkgHits = mergePkgs(by);
+        pkgLoaded = true;
+    }
+    Process {
+        id: pkgSearch
+        command: [Paths.bin + "/kuwai-pkgs", "search", "--stream", launcher.pkgQuery.trim()]
+        stdout: SplitParser { onRead: line => launcher.takePkgLine(line) }
+        onExited: {
+            launcher.pkgDone = true;
+            if (launcher.pkgFresh && !launcher.pkgHits.length) launcher.pkgNote = "Couldn't search packages (is pacman there?)";
+            launcher.pkgFresh = false;
+            launcher.pkgLoaded = true;
+        }
+    }
+    function pkgKey(p) { return p.flatpak ? p.id : p.name; }
     function runPkg(r) {
         const p = r.pkg;
         if (p.aur && !p.installed) { armedPkg = ""; Updates.requestInstall(p.name); return; }
-        if (armedPkg !== p.name) { armedPkg = p.name; return; }
+        if (armedPkg !== pkgKey(p)) { armedPkg = pkgKey(p); return; }
         armedPkg = "";
-        if (!Updates.change(p.installed ? "remove" : "add", p.name))
+        const done = p.flatpak ? Updates.change(p.installed ? "flatpak-remove" : "flatpak-add", p.installed ? p.id : p.repo + ":" + p.id)
+                               : Updates.change(p.installed ? "remove" : "add", p.name);
+        if (!done)
             pkgNote = Updates.running ? "An update is running: " + (p.installed ? "remove " : "install ") + p.name + " when it's done" : "Not enough free space to install " + p.name;
+    }
+    function pkgRow(p) {
+        const armed = armedPkg === pkgKey(p) ? "↵ again to " + (p.installed ? "remove it" : "install it") + " · " : "";
+        const where = p.flatpak ? "Flatpak · " + p.repo : p.aur ? (p.installed ? "AUR" : "AUR · ↵ reads its build files first") : p.repo;
+        const weight = p.size ? " · " + Sizes.bytes(p.size) : p.aur && p.votes !== undefined ? " · " + p.votes + (p.votes === 1 ? " vote" : " votes") : "";
+        return { kind: "pkg", pkg: p, name: p.name,
+                 sub: armed + where + (p.version ? " · " + p.version : "") + weight + (p.installed ? " · installed" : "") + (p.desc ? " · " + p.desc : ""),
+                 glyph: p.installed ? "\u{f012c}" : "\u{f03d7}" };
     }
     property var providers: []
     Process {
@@ -414,14 +455,15 @@ FocusScope {
         if (pkgMode) {
             const n = pkgQuery.trim();
             if (pkgNote) out.push({ kind: "tips", name: "", sub: pkgNote, tips: [] });
-            if (n.length < 2) out.push({ kind: "tips", name: "", prefix: "+ ", sub: "Type a package name: Arch's repositories, then the AUR", tips: ["+ firefox", "+ ripgrep", "+ obs"] });
-            else if (!pkgLoaded) out.push({ kind: "tips", name: "", sub: "Searching Arch and the AUR…", tips: [] });
-            else if (!pkgHits.length) out.push({ kind: "tips", name: "", sub: "No package matches “" + n + "”", tips: [] });
-            else section("Packages", pkgHits.map(p => ({
-                kind: "pkg", pkg: p, name: p.name,
-                sub: (armedPkg === p.name ? "↵ again to " + (p.installed ? "remove it" : "install it") + " · " : "")
-                     + (p.aur ? (p.installed ? "AUR" : "AUR · ↵ reads its build files first") : p.repo) + " · " + p.version + (p.installed ? " · installed" : "") + (p.desc ? " · " + p.desc : ""),
-                glyph: p.installed ? "\u{f012c}" : "\u{f03d7}" })));
+            if (n.length < 2) out.push({ kind: "tips", name: "", prefix: "+ ", sub: "Type a package name: Arch, the AUR and Flatpak", tips: ["+ firefox", "+ ripgrep", "+ obs"] });
+            else if (!pkgLoaded) out.push({ kind: "tips", name: "", sub: "Searching…", tips: [] });
+            else if (!pkgHits.length && pkgDone) out.push({ kind: "tips", name: "", sub: "No package matches “" + n + "”", tips: [] });
+            else {
+                section("Arch", pkgHits.filter(p => !p.aur && !p.flatpak).map(pkgRow));
+                section("AUR", pkgHits.filter(p => p.aur).map(pkgRow));
+                section("Flatpak", pkgHits.filter(p => p.flatpak).map(pkgRow));
+                if (!pkgDone) out.push({ kind: "tips", name: "", sub: "Searching…", tips: [] });
+            }
             return out;
         }
         if (procMode) {

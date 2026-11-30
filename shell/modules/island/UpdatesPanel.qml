@@ -31,7 +31,7 @@ FocusScope {
     implicitWidth: Theme.panelL
     // The list view is exactly its content plus the footer: a guessed constant
     // here left the list 4 px short, so it "scrolled" (and faded) with nothing to scroll.
-    implicitHeight: Math.min(560, (view === "review" || view === "pkgs" ? 540 : view === "run" ? runCol.implicitHeight + 44
+    implicitHeight: Math.min(560, (view === "review" || view === "pkgs" ? 540 : view === "run" ? runCol.implicitHeight + 40
         : listFlick.contentHeight + listFlick.anchors.bottomMargin + listFoot.height + listFoot.anchors.bottomMargin))
     Behavior on implicitHeight { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
@@ -289,6 +289,14 @@ FocusScope {
                 glyph: "\u{f0709}"; tone: Theme.accent
                 title: "Includes a new kernel"
                 detail: "Restart when it's done, so the new kernel and drivers load together."
+            }
+            Notice {
+                visible: Updates.onOmarchy && Updates.repo.length > 0
+                glyph: "\u{f0709}"; tone: Theme.accent
+                title: "Omarchy updates Arch packages"
+                detail: "Its own update runs them. Your AUR packages are reviewed and built here."
+                action: "Terminal"
+                onActed: { Island.close(); Updates.terminal(); }
             }
             Notice {
                 visible: up.phase === "error"
@@ -658,6 +666,37 @@ FocusScope {
                 }
             }
 
+            Card {
+                visible: !!Updates.data && !Updates.onOmarchy
+                Item {
+                    width: parent.width; height: Math.max(Theme.sp(34), steadyWords.implicitHeight)
+                    Icon { id: steadyMark; anchors.verticalCenter: parent.verticalCenter; name: "clock-counter-clockwise"; size: Theme.sp(Theme.glyphM); color: Theme.accent }
+                    Column {
+                        id: steadyWords
+                        x: Math.max(32, steadyMark.width + Theme.s3); anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - x - steadyToggle.width - Theme.s3
+                        spacing: 1
+                        Label { text: "Steady updates"; size: Theme.tCallout; weight: Theme.wSemibold }
+                        Label {
+                            width: parent.width; wrapMode: Text.Wrap
+                            readonly property string pin: Updates.channelInfo.pin || ""
+                            text: Updates.steady && pin
+                                ? "Arch packages as of " + Qt.formatDate(new Date(pin.replace(/\//g, "-") + "T12:00:00"), "d MMM") + " · security fixes at once"
+                                : "Arch packages " + Updates.channelInfo.days + " days behind, security fixes at once"
+                            size: Theme.tFootnote; color: Theme.textTertiary
+                        }
+                    }
+                    Toggle {
+                        id: steadyToggle
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        label: "Steady updates"
+                        on: Updates.steady
+                        enabled: !Updates.running
+                        onToggled: Updates.setSteady(!Updates.steady)
+                    }
+                }
+            }
+
             Button {
                 glyph: "\u{f03d6}"
                 text: "Your packages"
@@ -800,6 +839,25 @@ FocusScope {
             Flow {
                 width: parent.width
                 spacing: 6
+                readonly property var waiting: reviewView.r && reviewView.r.aurDeps
+                    ? reviewView.r.aurDeps.filter(d => !d.pkg).concat(reviewView.r.aurDeps.filter(d => d.pkg && !(d.trusted || d.approved))) : []
+                visible: waiting.length > 0
+                Button {
+                    readonly property var first: parent.waiting.length ? parent.waiting[0] : null
+                    readonly property string more: parent.waiting.length > 1 ? " · " + (parent.waiting.length - 1) + " more" : ""
+                    kind: "quiet"
+                    size: Theme.tFootnote
+                    tone: first && first.pkg ? Theme.orange : Theme.red
+                    icon: first && first.pkg ? "eye" : "warning"
+                    text: !first ? "" : first.pkg ? "Needs " + first.pkg + " from the AUR · review it first" + more
+                        : "Needs " + first.dep + ", which the AUR doesn't have" + more
+                    enabled: !!(first && first.pkg)
+                    onClicked: up.openReview(first.pkg)
+                }
+            }
+            Flow {
+                width: parent.width
+                spacing: 6
                 visible: !!(reviewView.r && reviewView.r.flags && reviewView.r.flags.length)
                 Repeater {
                     model: reviewView.r && reviewView.r.flags ? reviewView.r.flags : []
@@ -902,201 +960,246 @@ FocusScope {
     // ═════════════════════════════════════════════════════════════════════
     // Run (and the result)
     // ═════════════════════════════════════════════════════════════════════
-    Column {
-        id: runCol
+    Flickable {
+        id: runFlick
         visible: up.view === "run"
         opacity: up.view === "run" ? up.enter : 0
-        x: 22 + (1 - up.enter) * 14; y: 20
-        width: up.width - 44
-        spacing: 14
-        readonly property var res: Updates.result
-        readonly property bool ok: !!res && res.ok && !Updates.runError
-
-        Item {
-            width: parent.width; height: Math.max(44, runHead.implicitHeight)
-            Rectangle {
-                id: runBadge
-                width: 44; height: 44; radius: Theme.r4
-                color: Updates.running ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.18)
-                     : runCol.ok ? Qt.rgba(0.19, 0.82, 0.35, 0.18) : Qt.rgba(1, 0.62, 0.04, 0.18)
-                Icon {
-                    anchors.centerIn: parent
-                    nerd: Updates.running ? "\u{f06b0}" : runCol.ok ? "\u{f012c}" : "\u{f0026}"
-                    size: Theme.glyphM
-                    color: Updates.running ? Theme.accent : runCol.ok ? Theme.green : Theme.orange
-                    RotationAnimation on rotation { running: Updates.running && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
-                }
-            }
-            Column {
-                id: runHead
-                x: 56; anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - 56
-                spacing: 2
-                Label {
-                    readonly property var p: Updates.plan
-                    readonly property bool onlyChange: !p.repo && !(p.aur || []).length && !(p.flatpak || []).length
-                    text: Updates.running ? (onlyChange && (p.add || []).length ? "Installing" : onlyChange && (p.remove || []).length ? "Removing" : "Updating") : runCol.ok ? "All done" : (runCol.res && runCol.res.cancelled) ? "Cancelled"
-                        : (runCol.res && runCol.res.unknown) ? "Update stopped" : (runCol.res && runCol.res.partial) ? "Partly done"
-                        : "Finished, with things to look at"
-                    size: Theme.tTitle3; weight: Theme.wSemibold
-                }
-                Label {
-                    width: parent.width; elide: Text.ElideRight
-                    text: Updates.running ? Updates.phaseLabel
-                        : Updates.runError || (runCol.res ? [runCol.res.repo ? "Arch packages updated" : "", runCol.res.installed && runCol.res.installed.length ? runCol.res.installed.length + " AUR installed" : "",
-                                                             runCol.res.added && runCol.res.added.length ? runCol.res.added.join(", ") + " installed" : "",
-                                                             runCol.res.removed && runCol.res.removed.length ? runCol.res.removed.join(", ") + " removed" : ""].filter(x => x).join(" · ") : "")
-                    size: Theme.tSub; color: Updates.runError ? Theme.orange : Theme.textTertiary
-                }
-            }
-        }
-
-        // Progress
-        Item {
-            visible: Updates.running
-            width: parent.width; height: 26
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width; height: 6; radius: 3
-                color: Theme.pill
-                Rectangle {
-                    width: parent.width * Updates.progress; height: parent.height; radius: 3
-                    color: Theme.accent
-                    Behavior on width { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                }
-            }
-        }
-
-        // Steps
+        anchors.fill: parent
+        contentHeight: runCol.y + runCol.implicitHeight + 20
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
         Column {
-            width: parent.width
-            spacing: 6
-            Repeater {
-                model: [
-                    { id: "check", label: "Space and power" },
-                    ...(Updates.plan.repo ? [{ id: "repo", label: "Arch packages" }] : []),
-                    ...(Updates.plan.aur.length ? [{ id: "build", label: "Build AUR packages, as you" }, { id: "install", label: "Install AUR packages" }] : []),
-                    ...(Updates.plan.flatpak && Updates.plan.flatpak.length ? [{ id: "flatpak", label: "Flatpak" }] : []),
-                    ...(Updates.plan.add && Updates.plan.add.length ? [{ id: "add", label: "Install " + Updates.plan.add.join(", ") }] : []),
-                    ...(Updates.plan.remove && Updates.plan.remove.length ? [{ id: "remove", label: "Remove " + Updates.plan.remove.join(", ") }] : []),
-                    { id: "after", label: "Finish up" }
-                ]
-                Row {
-                    required property var modelData
-                    readonly property bool seen: Updates.phasesSeen.indexOf(modelData.id) >= 0
-                    readonly property bool now: Updates.running && Updates.phase === modelData.id
-                    // The run is over and this step never ran (its packages were skipped):
-                    // say so, instead of an empty circle that looks like it stalled.
-                    // (Not after a run that ended unexplained: "skipped" would be a guess.)
-                    readonly property bool skipped: !Updates.running && !!runCol.res && !runCol.res.unknown && !seen
-                    spacing: 10
+            id: runCol
+            x: 22 + (1 - up.enter) * 14; y: 20
+            width: up.width - 44
+            spacing: 14
+            readonly property var res: Updates.result
+            readonly property bool ok: !!res && res.ok && !Updates.runError
+
+            Item {
+                width: parent.width; height: Math.max(44, runHead.implicitHeight)
+                Rectangle {
+                    id: runBadge
+                    width: 44; height: 44; radius: Theme.r4
+                    color: Updates.running ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.18)
+                         : runCol.ok ? Qt.rgba(0.19, 0.82, 0.35, 0.18) : Qt.rgba(1, 0.62, 0.04, 0.18)
                     Icon {
-                        width: Theme.sp(Theme.glyphS)
-                        anchors.verticalCenter: parent.verticalCenter
-                        nerd: parent.now ? "\u{f0997}" : parent.seen ? "\u{f012c}" : parent.skipped ? "\u{f0374}" : "\u{f0766}"
-                        size: Theme.sp(Theme.tSub)
-                        color: parent.now ? Theme.accent : parent.seen ? Theme.green : Theme.textTertiary
+                        anchors.centerIn: parent
+                        nerd: Updates.running ? "\u{f06b0}" : runCol.ok ? "\u{f012c}" : "\u{f0026}"
+                        size: Theme.glyphM
+                        color: Updates.running ? Theme.accent : runCol.ok ? Theme.green : Theme.orange
+                        RotationAnimation on rotation { running: Updates.running && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
+                    }
+                }
+                Column {
+                    id: runHead
+                    x: 56; anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - 56
+                    spacing: 2
+                    Label {
+                        readonly property var p: Updates.plan
+                        readonly property bool onlyChange: !p.repo && !(p.aur || []).length && !(p.flatpak || []).length
+                        text: Updates.running ? (onlyChange && ((p.add || []).length || (p.flatpakAdd || []).length) ? "Installing" : onlyChange && ((p.remove || []).length || (p.flatpakRemove || []).length) ? "Removing" : "Updating") : runCol.ok ? "All done" : (runCol.res && runCol.res.cancelled) ? "Cancelled"
+                            : (runCol.res && runCol.res.unknown) ? "Update stopped" : (runCol.res && runCol.res.partial) ? "Partly done"
+                            : "Finished, with things to look at"
+                        size: Theme.tTitle3; weight: Theme.wSemibold
                     }
                     Label {
-                        id: stepLabel
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, runCol.width - parent.spacing - Theme.sp(Theme.glyphS))
-                        elide: Text.ElideRight
-                        text: modelData.label + (parent.skipped ? " · skipped" : ""); size: Theme.tBody; weight: parent.now ? Theme.wSemibold : Theme.wRegular; color: parent.seen || parent.now ? Theme.textPrimary : Theme.textTertiary
-                        HoverHandler { id: stepHover }
-                        Tip { text: stepLabel.text; shown: stepHover.hovered && stepLabel.truncated; below: true }
+                        width: parent.width; elide: Text.ElideRight
+                        text: Updates.running ? Updates.phaseLabel
+                            : Updates.runError || (runCol.res ? [runCol.res.repo ? "Arch packages updated" : "", runCol.res.installed && runCol.res.installed.length ? runCol.res.installed.length + " AUR installed" : "",
+                                                                 runCol.res.added && runCol.res.added.length ? runCol.res.added.join(", ") + " installed" : "",
+                                                                 runCol.res.removed && runCol.res.removed.length ? runCol.res.removed.join(", ") + " removed" : ""].filter(x => x).join(" · ") : "")
+                        size: Theme.tSub; color: Updates.runError ? Theme.orange : Theme.textTertiary
                     }
                 }
             }
-        }
 
-        // The current line, then the log on request.
-        Label {
-            visible: Updates.running && !up.showLog
-            width: parent.width; elide: Text.ElideRight
-            text: Updates.currentLine
-            size: Theme.tFootnote; font.family: Theme.fontMono; color: Theme.textTertiary
-        }
-
-        // What needs you now.
-        Notice {
-            visible: !Updates.running && !!runCol.res && !!runCol.res.restart
-            glyph: "\u{f0709}"; tone: Theme.accent
-            title: "Restart to finish"
-            detail: "A new kernel is installed; the running one's modules are gone until you restart."
-            action: "Restart"
-            onActed: Updates.restart()
-        }
-        Repeater {
-            model: !Updates.running && runCol.res && runCol.res.skipped ? runCol.res.skipped : []
-            Notice {
-                required property var modelData
-                glyph: "\u{f0026}"
-                title: modelData.pkg + " wasn't updated"
-                detail: modelData.why
-            }
-        }
-        // Asked more than once: offer the one-password helper (asks once more, to set it up).
-        Notice {
-            visible: !Updates.running && !!runCol.res && runCol.res.oneprompt === false && (runCol.res.prompts || 0) > 1 && Updates.helperState !== "done"
-            glyph: "\u{f0306}"; tone: Theme.accent
-            title: Updates.helperState !== "failed" ? "Asked for your password " + (runCol.res ? runCol.res.prompts : 0) + " times"
-                 : Updates.helperError ? "Not set up" : "Not set up (cancelled?)"
-            detail: Updates.helperState === "failed" && Updates.helperError ? Updates.helperError
-                  : "Set up once (your password one more time) and every update after asks just once."
-            detailLines: 8
-            action: Updates.helperState === "working" ? "" : "Set up"
-            onActed: Updates.setupOnePrompt()
-        }
-        ConfigReview {}
-        Notice {
-            visible: !Updates.running && !!runCol.res && !!runCol.res.failedUnits && runCol.res.failedUnits.length > 0
-            glyph: "\u{f0026}"; tone: Theme.red
-            title: "Services that failed"
-            detail: runCol.res && runCol.res.failedUnits ? runCol.res.failedUnits.join(" · ") : ""
-        }
-
-        Rectangle {
-            visible: up.showLog
-            width: parent.width; height: 190; radius: Theme.r2
-            color: Qt.rgba(0, 0, 0, 0.35)
-            ListView {
-                id: logList
-                anchors { fill: parent; margins: 10 }
-                clip: true
-                model: Updates.log
-                onCountChanged: if (atYEnd || count < 3) positionViewAtEnd()
-                delegate: Text {
-                    required property var modelData
-                    width: logList.width
-                    text: modelData
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    font.family: Theme.fontMono; font.pixelSize: 11
-                    color: /error|failed|warning/i.test(modelData) ? Theme.orange : Theme.textSecondary
+            // Progress
+            Item {
+                visible: Updates.running
+                width: parent.width; height: 26
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width; height: 6; radius: 3
+                    color: Theme.pill
+                    Rectangle {
+                        width: parent.width * Updates.progress; height: parent.height; radius: 3
+                        color: Theme.accent
+                        Behavior on width { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    }
                 }
             }
-        }
 
-        Item {
-            width: parent.width; height: 34
-            Button {
-                anchors.left: parent.left
-                glyph: "\u{f0219}"
-                text: up.showLog ? "Hide log" : "Show log"
-                onClicked: up.showLog = !up.showLog
+            // Steps
+            Column {
+                width: parent.width
+                spacing: 6
+                Repeater {
+                    model: [
+                        { id: "check", label: "Space and power" },
+                        ...(Updates.plan.repo ? [{ id: "repo", label: "Arch packages" }] : []),
+                        ...(Updates.plan.aur.length ? [{ id: "build", label: "Build AUR packages, as you" }, { id: "install", label: "Install AUR packages" }] : []),
+                        ...(Updates.plan.flatpak && Updates.plan.flatpak.length ? [{ id: "flatpak", label: "Flatpak" }] : []),
+                        ...(Updates.plan.add && Updates.plan.add.length ? [{ id: "add", label: "Install " + Updates.plan.add.join(", ") }] : []),
+                        ...(Updates.plan.remove && Updates.plan.remove.length ? [{ id: "remove", label: "Remove " + Updates.plan.remove.join(", ") }] : []),
+                        ...(Updates.plan.flatpakAdd && Updates.plan.flatpakAdd.length ? [{ id: "flatpak-add", label: "Install " + Updates.plan.flatpakAdd.map(a => a.replace(/^.*:/, "")).join(", ") }] : []),
+                        ...(Updates.plan.flatpakRemove && Updates.plan.flatpakRemove.length ? [{ id: "flatpak-remove", label: "Remove " + Updates.plan.flatpakRemove.join(", ") }] : []),
+                        { id: "after", label: "Finish up" }
+                    ]
+                    Row {
+                        required property var modelData
+                        readonly property bool seen: Updates.phasesSeen.indexOf(modelData.id) >= 0
+                        readonly property bool now: Updates.running && Updates.phase === modelData.id
+                        // The run is over and this step never ran (its packages were skipped):
+                        // say so, instead of an empty circle that looks like it stalled.
+                        // (Not after a run that ended unexplained: "skipped" would be a guess.)
+                        readonly property bool skipped: !Updates.running && !!runCol.res && !runCol.res.unknown && !seen
+                        spacing: 10
+                        Icon {
+                            width: Theme.sp(Theme.glyphS)
+                            anchors.verticalCenter: parent.verticalCenter
+                            nerd: parent.now ? "\u{f0997}" : parent.seen ? "\u{f012c}" : parent.skipped ? "\u{f0374}" : "\u{f0766}"
+                            size: Theme.sp(Theme.tSub)
+                            color: parent.now ? Theme.accent : parent.seen ? Theme.green : Theme.textTertiary
+                        }
+                        Label {
+                            id: stepLabel
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, runCol.width - parent.spacing - Theme.sp(Theme.glyphS))
+                            elide: Text.ElideRight
+                            text: modelData.label + (parent.skipped ? " · skipped" : ""); size: Theme.tBody; weight: parent.now ? Theme.wSemibold : Theme.wRegular; color: parent.seen || parent.now ? Theme.textPrimary : Theme.textTertiary
+                            HoverHandler { id: stepHover }
+                            Tip { text: stepLabel.text; shown: stepHover.hovered && stepLabel.truncated; below: true }
+                        }
+                    }
+                }
             }
-            Row {
-                anchors.right: parent.right
-                spacing: 8
-                Button { visible: !Updates.running && !!runCol.res && !!runCol.res.log; text: "Open log file"; onClicked: Updates.openLog() }
+
+            // The current line, then the log on request.
+            Label {
+                visible: Updates.running && !up.showLog
+                width: parent.width; elide: Text.ElideRight
+                text: Updates.currentLine
+                size: Theme.tFootnote; font.family: Theme.fontMono; color: Theme.textTertiary
+            }
+
+            // What needs you now.
+            Notice {
+                readonly property var why: runCol.res && runCol.res.restartWhy ? runCol.res.restartWhy : []
+                visible: !Updates.running && !!runCol.res && (!!runCol.res.restart || why.length > 0)
+                glyph: "\u{f0709}"; tone: Theme.accent
+                title: runCol.res && runCol.res.restart ? "Restart to finish" : "Restart when you're ready"
+                detail: runCol.res && runCol.res.restart ? "A new kernel is installed; the running one's modules are gone until you restart."
+                    : why.length ? why.join(", ").replace(/^./, c => c.toUpperCase()) + " changed. Running apps keep the old copy until then." : ""
+                action: "Restart"
+                onActed: Updates.restart()
+            }
+            Notice {
+                visible: !Updates.running && !!runCol.res && runCol.res.deferred === "omarchy"
+                glyph: "\u{f0709}"; tone: Theme.accent
+                title: "Arch packages update with Omarchy"
+                detail: "Its own update runs them; the rest is done here."
+                action: "Terminal"
+                onActed: { Island.close(); Updates.terminal(); }
+            }
+            Item {
+                visible: !Updates.running && !!runCol.res && !!runCol.res.warnings
+                width: parent.width; height: Math.max(Theme.sp(20), warnLine.implicitHeight)
+                Icon { id: warnMark; anchors.verticalCenter: parent.verticalCenter; name: "warning"; size: Theme.sp(Theme.tSub); color: Theme.orange }
+                Label {
+                    id: warnLine
+                    x: warnMark.width + Theme.s2; anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - x
+                    elide: Text.ElideRight
+                    text: runCol.res && runCol.res.warnings ? runCol.res.warnings : ""
+                    size: Theme.tFootnote; color: Theme.textSecondary
+                    HoverHandler { id: warnHover }
+                    Tip { text: warnLine.text; shown: warnHover.hovered && warnLine.truncated; below: true }
+                }
+            }
+            Notice {
+                readonly property var names: runCol.res && runCol.res.orphans ? runCol.res.orphans : []
+                visible: !Updates.running && names.length > 0
+                icon: "package"; tone: Theme.textSecondary
+                title: names.length + (names.length === 1 ? " package nothing needs now" : " packages nothing needs now")
+                detail: names.join(" · ")
+                action: "Remove"
+                onActed: Updates.removeOrphans()
+            }
+            Repeater {
+                model: !Updates.running && runCol.res && runCol.res.skipped ? runCol.res.skipped : []
+                Notice {
+                    required property var modelData
+                    glyph: "\u{f0026}"
+                    title: modelData.pkg + " wasn't updated"
+                    detail: modelData.why
+                }
+            }
+            // Asked more than once: offer the one-password helper (asks once more, to set it up).
+            Notice {
+                visible: !Updates.running && !!runCol.res && runCol.res.oneprompt === false && (runCol.res.prompts || 0) > 1 && Updates.helperState !== "done"
+                glyph: "\u{f0306}"; tone: Theme.accent
+                title: Updates.helperState !== "failed" ? "Asked for your password " + (runCol.res ? runCol.res.prompts : 0) + " times"
+                     : Updates.helperError ? "Not set up" : "Not set up (cancelled?)"
+                detail: Updates.helperState === "failed" && Updates.helperError ? Updates.helperError
+                      : "Set up once (your password one more time) and every update after asks just once."
+                detailLines: 8
+                action: Updates.helperState === "working" ? "" : "Set up"
+                onActed: Updates.setupOnePrompt()
+            }
+            ConfigReview {}
+            Notice {
+                visible: !Updates.running && !!runCol.res && !!runCol.res.failedUnits && runCol.res.failedUnits.length > 0
+                glyph: "\u{f0026}"; tone: Theme.red
+                title: "Services that failed"
+                detail: runCol.res && runCol.res.failedUnits ? runCol.res.failedUnits.join(" · ") : ""
+            }
+
+            Rectangle {
+                visible: up.showLog
+                width: parent.width; height: 190; radius: Theme.r2
+                color: Qt.rgba(0, 0, 0, 0.35)
+                ListView {
+                    id: logList
+                    anchors { fill: parent; margins: 10 }
+                    clip: true
+                    model: Updates.log
+                    onCountChanged: if (atYEnd || count < 3) positionViewAtEnd()
+                    delegate: Text {
+                        required property var modelData
+                        width: logList.width
+                        text: modelData
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font.family: Theme.fontMono; font.pixelSize: 11
+                        color: /error|failed|warning/i.test(modelData) ? Theme.orange : Theme.textSecondary
+                    }
+                }
+            }
+
+            Item {
+                width: parent.width; height: 34
                 Button {
-                    visible: !Updates.running
-                    primary: true
-                    text: "Done"
-                    onClicked: { Updates.result = null; up.go("list"); }
+                    anchors.left: parent.left
+                    glyph: "\u{f0219}"
+                    text: up.showLog ? "Hide log" : "Show log"
+                    onClicked: up.showLog = !up.showLog
+                }
+                Row {
+                    anchors.right: parent.right
+                    spacing: 8
+                    Button { visible: !Updates.running && !!runCol.res && !!runCol.res.log; text: "Open log file"; onClicked: Updates.openLog() }
+                    Button {
+                        visible: !Updates.running
+                        primary: true
+                        text: "Done"
+                        onClicked: { Updates.result = null; up.go("list"); }
+                    }
                 }
             }
         }
     }
+    ScrollFade { flickable: runFlick }
+    ScrollHint { flickable: runFlick; anchors { right: parent.right; top: runFlick.top; bottom: runFlick.bottom; rightMargin: 4 } }
 }
