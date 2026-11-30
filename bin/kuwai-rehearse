@@ -78,12 +78,12 @@ def at_now(value, now=None):
     return round(now * 1000) + int(m[1]) if m[2] == "ms" else round(now) + int(m[1])
 
 
-def stage(scenes, scale, out, pixels=1):
+def stage(scenes, scale, out, pixels=1, motion="reduced"):
     """Run the scenes at one text scale; frames as {id: facts}, or a reason."""
     out.mkdir(parents=True, exist_ok=True)
     listing = out / "scenes.json"
     listing.write_text(json.dumps(scenes))
-    run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "rehearse", "--backend", "x11",
+    run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "rehearse", "--backend", "x11", "--motion", motion,
                           "--text-scale", f"{scale:g}", "--pixels", f"{pixels:g}", "--scenes", str(listing), "--output", str(out)],
                          capture_output=True, text=True)
     try:
@@ -425,10 +425,12 @@ def main():
         return 0
 
     faults, shots = [], []
-    for scale in scales:
-        tag = f"x{scale:g}"
-        scenes_now = [s for s in scenes if scale in s.get("scales", scales)]
-        verdict, frames = stage({"seed": at_now(seed), "running": running, "scenes": at_now(scenes_now)}, scale, out / tag)
+    passes = [(scale, f"x{scale:g}", "reduced", [s for s in scenes if scale in s.get("scales", scales)]) for scale in scales]
+    moving = [s for s in scenes if s.get("motion")]
+    if moving:
+        passes.append((1, "x1-motion", "full", moving))
+    for scale, tag, motion, scenes_now in passes:
+        verdict, frames = stage({"seed": at_now(seed), "running": running, "scenes": at_now(scenes_now)}, scale, out / tag, motion=motion)
         if verdict.get("status") == "UNQUALIFIED":
             print(f"could not stage at text {tag}: {verdict.get('reason')}", file=sys.stderr)
             return 2
@@ -500,6 +502,7 @@ def main():
     known = set(KNOWN.read_text().splitlines()) - {""} if KNOWN.is_file() else set()
     known = {k for k in known if not k.startswith("#")}
     staged = {f"{s['id']} @x{scale:g}" for s in scenes for scale in scales if scale in s.get("scales", scales)}
+    staged |= {f"{s['id']} @x1-motion" for s in moving}
     if not args.only and not args.scale:
         staged |= {"gestures (full motion)", "gestures (reduced motion)", "lock clock"}
     known_here = {k for k in known if k.split(" | ", 1)[0] in staged}

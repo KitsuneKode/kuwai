@@ -70,6 +70,12 @@ ShellRoot {
         }
 
         readonly property bool screen: at >= 0 && at < scenes.length && !!scenes[at].screen
+        Image {
+            anchors.fill: parent
+            visible: source != ""
+            source: stage.cur && stage.cur.ground ? "file:///home/test/" + stage.cur.ground : ""
+            fillMode: Image.PreserveAspectCrop
+        }
         Item {
             id: island
             anchors.horizontalCenter: parent.horizontalCenter

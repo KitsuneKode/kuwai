@@ -54,6 +54,12 @@ separate by design.
   ellipsis is the right answer; everywhere else it is a fault.
 - `props` are the panel's own properties; `"@date:2026-11-18T10:10:00"` pins a date.
 - `"@now-300s"`, `"@now+5400000ms"`, `"@now-60iso"` are moments relative to the run.
+- `ground` is a seeded picture behind the island (`walls/bright.jpg`,
+  `walls/busy.jpg`, `walls/night.jpg`); without it the island stands on white,
+  the brightest ground there is.
+- `motion: true` stages the scene once more with motion on (text at 100 %),
+  judged the same: a swap that stops half-way shows only there
+  (`settings/account-after-switch`: a page switched once Settings is up).
 - `seed` (top level) are files written into the private home before start;
   `running` are helpers whose stand-in stays up instead of exiting.
 - `screen: true` stages a whole screen instead of the island (the lock:

@@ -251,10 +251,10 @@ FocusScope {
             height: sideCol.implicitHeight
             FluidHighlight {
                 z: 0
-                target: settings.query || settings.current < 0 ? null : settings.current === 0 ? meRow : sideRep.itemAt(settings.current - 1)
+                target: settings.query || settings.current < 0 ? null : settings.current === 0 ? meRow : sideRep.count > 0 ? sideRep.itemAt(settings.current - 1) : null
                 lit: target !== null
                 radius: Theme.r2
-                fill: Theme.wash(2)
+                fill: Theme.platter
                 glideKeys: true
             }
         Column {
@@ -323,7 +323,7 @@ FocusScope {
                     width: parent.width
                     height: Math.max(Theme.sp(44), resText.implicitHeight + 12)
                     radius: 9
-                    color: on ? Theme.wash(2) : resArea.containsMouse ? Theme.rowHover : "transparent"
+                    color: on ? Theme.platter : resArea.containsMouse ? Theme.rowHover : "transparent"
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                     Rectangle {
                         id: resChip

@@ -22,12 +22,10 @@ Rectangle {
 
     // A 1px drop, darker than the panel, so the card reads as sitting on it.
     Rectangle {
-        z: -1
-        x: 0
-        y: 1
-        width: card.width
-        height: card.height
-        radius: card.radius
+        x: card.radius
+        y: card.height
+        width: card.width - card.radius * 2
+        height: 1
         color: Theme.cardDrop
     }
 

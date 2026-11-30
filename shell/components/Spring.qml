@@ -27,6 +27,12 @@ QtObject {
         if (Theme.reduceMotion) settle();
         else settled = false;
     }
+    onValueChanged: wake()
+    function wake() {
+        if (settled && !Theme.reduceMotion && Math.abs(value - target) >= epsilon) settled = false;
+    }
+
+
 
     // Jump to the current target without motion (keeps a bound target bound).
     function settle() {

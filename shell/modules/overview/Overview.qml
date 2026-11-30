@@ -53,6 +53,17 @@ Scope {
         target: Quickshell
         function onScreensChanged() { if (root.open && !Quickshell.screens.some(s => s.name === root.screenName)) root.open = false; }
     }
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name !== "openwindow" || !root.open) return;
+            const addr = Island.yieldsTo(event.data);
+            if (!addr) return;
+            root.open = false;
+            Island.giveFocus(addr);
+        }
+    }
+    Connections { target: Island; function onDismissed() { root.open = false; } }
     // Built only while open (and a moment after, for the way out), only on
     // the screen it opens on: nothing of it sits in memory the rest of the
     // time (a full-screen layer per monitor did, with every preview).

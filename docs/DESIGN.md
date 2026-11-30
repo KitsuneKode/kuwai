@@ -137,6 +137,16 @@ never kept for it (`services/notifUndo.mjs`).
 - Toasts: click acts (default action, then focus the app's window), right
   click, the hover close button or a swipe right dismisses.
 - Every surface gets an IPC entry (`bin/kuwai …`) so it can be bound to keys.
+- An open panel closes with Esc, a click outside, a click on the notch (the
+  strip along the top edge over it), or a swipe up from its top or bottom edge
+  (a two-finger swipe there or on the notch too). The swipe is the cards' push
+  back: the island follows the pointer 1:1, a flick or `Theme.swipeThreshold`
+  closes it at the hand's speed, a flick back down keeps it.
+- A window that opens where Hyprland would focus it (Satty after a screenshot)
+  takes the keyboard: whatever kuwai surface held it steps aside. Super+Q
+  closes what you are looking at: the surface holding the keyboard if there is
+  one, never a window behind it, and nothing while a window that was refused
+  focus still shows.
 
 ## Primitives (`components/ui`)
 
