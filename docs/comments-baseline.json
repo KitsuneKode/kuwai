@@ -1,5 +1,5 @@
 {
-  "total_comment_lines": 6951,
+  "total_comment_lines": 6935,
   "files_with_comments": 251,
   "files": {
     "shell/components/ActionMenu.qml": 23,
@@ -144,7 +144,7 @@
     "shell/modules/screensaver/BorealisScene.qml": 20,
     "shell/modules/screensaver/DuskScene.qml": 24,
     "shell/modules/screensaver/Screensaver.qml": 94,
-    "shell/modules/voxtype/VoxTarget.qml": 15,
+    "shell/modules/voxtype/VoxTarget.qml": 13,
     "shell/modules/voxtype/VoxtypeHost.qml": 43,
     "shell/modules/voxtype/voxScreens.mjs": 12,
     "shell/modules/wallpaper/LiveWallpaper.qml": 46,

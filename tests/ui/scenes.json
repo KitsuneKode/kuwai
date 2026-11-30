@@ -213,6 +213,7 @@
   },
   "cover-sample.png": "copy:tests/ui/fixtures/cover-sample.png",
   "walls/bright.jpg": "copy:tests/ui/fixtures/wall-bright.jpg",
+  "face.png": "copy:tests/ui/fixtures/face-sample.png",
   "walls/night.jpg": "copy:tests/ui/fixtures/wall-night.jpg"
  },
  "scenes": [
@@ -10339,6 +10340,160 @@
    ]
   },
   {
+   "id": "updates/installing",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": false,
+      "aur": [],
+      "flatpak": [],
+      "add": [
+       "ripgrep"
+      ],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "running",
+     true
+    ],
+    [
+     "Updates",
+     "phase",
+     "add"
+    ],
+    [
+     "Updates",
+     "phaseLabel",
+     "Installing ripgrep"
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "add"
+     ]
+    ],
+    [
+     "Updates",
+     "progress",
+     0.45
+    ],
+    [
+     "Updates",
+     "currentLine",
+     "(1/1) installing ripgrep"
+    ]
+   ]
+  },
+  {
+   "id": "updates/installed",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": false,
+      "aur": [],
+      "flatpak": [],
+      "add": [
+       "ripgrep"
+      ],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "add",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": null,
+      "added": [
+       "ripgrep"
+      ],
+      "installed": [],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1
+     }
+    ]
+   ]
+  },
+  {
+   "id": "updates/remove-refused",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "worst",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": false,
+      "aur": [],
+      "flatpak": [],
+      "add": [],
+      "remove": [
+       "python-a-very-long-package-name-for-the-scientific-computing-stack-bindings"
+      ]
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "remove",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "runError",
+     "python-a-very-long-package-name-for-the-scientific-computing-stack-bindings wasn't removed (see the log): something you have may still need it."
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": false,
+      "repo": null,
+      "removed": [],
+      "installed": [],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1
+     }
+    ]
+   ]
+  },
+  {
    "id": "system/typical",
    "name": "system",
    "panel": "SystemPanel"
@@ -14140,6 +14295,61 @@
    }
   },
   {
+   "id": "launcher/packages-sources",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "worst",
+   "props": {
+    "query": "+ obs",
+    "pkgLoaded": true,
+    "pkgDone": false,
+    "armedPkg": "",
+    "pkgHits": [
+     {
+      "name": "obs-studio",
+      "repo": "extra",
+      "version": "32.0.2-1",
+      "desc": "Free, open source software for live streaming and recording",
+      "installed": true,
+      "aur": false,
+      "source": "repo",
+      "size": 82000000
+     },
+     {
+      "name": "obs-vkcapture",
+      "repo": "extra",
+      "version": "1.5.2-1",
+      "desc": "OBS Linux Vulkan/OpenGL game capture",
+      "installed": false,
+      "aur": false,
+      "source": "repo",
+      "size": 412000
+     },
+     {
+      "name": "obs-studio-browser",
+      "repo": "aur",
+      "version": "32.0.2-2",
+      "desc": "OBS with the browser source",
+      "installed": false,
+      "aur": true,
+      "source": "aur",
+      "votes": 312
+     },
+     {
+      "name": "OBS Studio",
+      "id": "com.obsproject.Studio",
+      "repo": "flathub",
+      "version": "32.0.2",
+      "desc": "Live stream and record videos",
+      "installed": false,
+      "aur": false,
+      "flatpak": true,
+      "source": "flatpak"
+     }
+    ]
+   }
+  },
+  {
    "id": "cleanup/caches",
    "name": "cleanup",
    "panel": "CleanupPanel",
@@ -15936,6 +16146,489 @@
     ]
    ],
    "kind": "typical"
+  },
+  {
+   "id": "updates/steady",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": [],
+      "channel": {
+       "channel": "steady",
+       "days": 7,
+       "pin": "2026/11/23"
+      }
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "updates/omarchy",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": [],
+      "handedOff": true
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "updates/finished-restart",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "repo",
+      "build",
+      "install",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": true,
+      "installed": [
+       "quickshell-git"
+      ],
+      "built": [
+       "quickshell-git"
+      ],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1,
+      "restart": false,
+      "restartWhy": [
+       "systemd",
+       "graphics drivers",
+       "Hyprland",
+       "Quickshell"
+      ],
+      "warnings": "2 new config files beside yours (.pacnew) · 1 pacman hook failed",
+      "orphans": [
+       "python-wheel",
+       "meson",
+       "ninja",
+       "python-installer",
+       "lib32-libva",
+       "gtk-doc"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "updates/finished-worst",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "worst",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "repo",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": true,
+      "installed": [],
+      "built": [],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1,
+      "restart": true,
+      "restartWhy": [
+       "the kernel",
+       "systemd",
+       "glibc",
+       "graphics drivers",
+       "Hyprland",
+       "Quickshell"
+      ],
+      "warnings": "12 new config files beside yours (.pacnew) · 3 pacman hooks failed · the initramfs may not have built: check the log before you restart",
+      "orphans": [
+       "a-package-with-an-unusually-long-name-for-testing-bin-0",
+       "a-package-with-an-unusually-long-name-for-testing-bin-1",
+       "a-package-with-an-unusually-long-name-for-testing-bin-2",
+       "a-package-with-an-unusually-long-name-for-testing-bin-3",
+       "a-package-with-an-unusually-long-name-for-testing-bin-4",
+       "a-package-with-an-unusually-long-name-for-testing-bin-5",
+       "a-package-with-an-unusually-long-name-for-testing-bin-6",
+       "a-package-with-an-unusually-long-name-for-testing-bin-7",
+       "a-package-with-an-unusually-long-name-for-testing-bin-8",
+       "a-package-with-an-unusually-long-name-for-testing-bin-9",
+       "a-package-with-an-unusually-long-name-for-testing-bin-10",
+       "a-package-with-an-unusually-long-name-for-testing-bin-11",
+       "a-package-with-an-unusually-long-name-for-testing-bin-12",
+       "a-package-with-an-unusually-long-name-for-testing-bin-13",
+       "a-package-with-an-unusually-long-name-for-testing-bin-14",
+       "a-package-with-an-unusually-long-name-for-testing-bin-15",
+       "a-package-with-an-unusually-long-name-for-testing-bin-16",
+       "a-package-with-an-unusually-long-name-for-testing-bin-17",
+       "a-package-with-an-unusually-long-name-for-testing-bin-18",
+       "a-package-with-an-unusually-long-name-for-testing-bin-19",
+       "a-package-with-an-unusually-long-name-for-testing-bin-20",
+       "a-package-with-an-unusually-long-name-for-testing-bin-21",
+       "a-package-with-an-unusually-long-name-for-testing-bin-22",
+       "a-package-with-an-unusually-long-name-for-testing-bin-23",
+       "a-package-with-an-unusually-long-name-for-testing-bin-24",
+       "a-package-with-an-unusually-long-name-for-testing-bin-25",
+       "a-package-with-an-unusually-long-name-for-testing-bin-26",
+       "a-package-with-an-unusually-long-name-for-testing-bin-27",
+       "a-package-with-an-unusually-long-name-for-testing-bin-28",
+       "a-package-with-an-unusually-long-name-for-testing-bin-29",
+       "a-package-with-an-unusually-long-name-for-testing-bin-30",
+       "a-package-with-an-unusually-long-name-for-testing-bin-31",
+       "a-package-with-an-unusually-long-name-for-testing-bin-32",
+       "a-package-with-an-unusually-long-name-for-testing-bin-33",
+       "a-package-with-an-unusually-long-name-for-testing-bin-34",
+       "a-package-with-an-unusually-long-name-for-testing-bin-35",
+       "a-package-with-an-unusually-long-name-for-testing-bin-36",
+       "a-package-with-an-unusually-long-name-for-testing-bin-37",
+       "a-package-with-an-unusually-long-name-for-testing-bin-38",
+       "a-package-with-an-unusually-long-name-for-testing-bin-39"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "updates/deferred-omarchy",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": false,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "build",
+      "install",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": null,
+      "deferred": "system",
+      "installed": [
+       "quickshell-git"
+      ],
+      "built": [
+       "quickshell-git"
+      ],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1,
+      "restartWhy": [
+       "Quickshell"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "updates/review-aur-deps",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "props": {
+    "view": "review",
+    "pkg": "hyprshot-git",
+    "installing": true
+   },
+   "set": [
+    [
+     "Updates",
+     "reviews",
+     {
+      "hyprshot-git": {
+       "pkg": "hyprshot-git",
+       "packageBase": "hyprshot-git",
+       "base": null,
+       "head": "3f6b2c1d9e8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c",
+       "firstTime": true,
+       "routine": false,
+       "installed": "",
+       "next": "1.3.0.r12-1",
+       "files": [
+        {
+         "path": "PKGBUILD",
+         "status": "added",
+         "add": 3,
+         "del": 0,
+         "binary": false,
+         "hunks": [
+          {
+           "header": "@@ -0,0 +1,3 @@",
+           "context": "",
+           "lines": [
+            {
+             "t": "+",
+             "o": null,
+             "n": 1,
+             "s": "pkgname=hyprshot-git"
+            },
+            {
+             "t": "+",
+             "o": null,
+             "n": 2,
+             "s": "depends=(grim slurp hyprpicker-git)"
+            },
+            {
+             "t": "+",
+             "o": null,
+             "n": 3,
+             "s": "makedepends=(git)"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "flags": [],
+       "commits": [
+        {
+         "sha": "3f6b2c1",
+         "author": "Maintainer",
+         "when": "2 days ago",
+         "subject": "Initial import"
+        }
+       ],
+       "url": "https://aur.archlinux.org/cgit/aur.git/log/?h=hyprshot-git",
+       "approved": false,
+       "trusted": false,
+       "community": {
+        "version": "1.3.0.r12-1",
+        "votes": 140,
+        "popularity": 2.4,
+        "maintainer": "someone",
+        "firstSubmitted": 1600000000,
+        "outOfDate": null,
+        "binary": false,
+        "established": true
+       },
+       "aurDeps": [
+        {
+         "dep": "hyprpicker-git",
+         "pkg": "hyprpicker-git",
+         "approved": false,
+         "trusted": false
+        },
+        {
+         "dep": "wl-clip-persist",
+         "pkg": "wl-clip-persist",
+         "approved": true,
+         "trusted": false
+        },
+        {
+         "dep": "libkuwai-missing>=2",
+         "pkg": "",
+         "approved": false,
+         "trusted": false
+        }
+       ]
+      }
+     }
+    ]
+   ]
   },
   {
    "id": "agents/loading",
@@ -20020,6 +20713,11 @@
    "kind": "typical",
    "set": [
     [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
      "Activities",
      "voxState",
      "streaming"
@@ -20028,6 +20726,11 @@
      "Activities",
      "voxInField",
      true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
     ]
    ],
    "calls": [
@@ -20092,7 +20795,8 @@
    ],
    "after": {
     "peak": 0.05,
-    "still": false
+    "still": false,
+    "variant": "breathe"
    }
   },
   {
@@ -20461,6 +21165,11 @@
    "kind": "typical",
    "set": [
     [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
      "Activities",
      "voxState",
      "streaming"
@@ -20469,6 +21178,11 @@
      "Activities",
      "voxInField",
      true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
     ]
    ],
    "calls": [
@@ -20545,6 +21259,11 @@
    "kind": "typical",
    "set": [
     [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
      "Activities",
      "voxState",
      "streaming"
@@ -20553,6 +21272,11 @@
      "Activities",
      "voxInField",
      true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
     ]
    ],
    "calls": [
@@ -20629,6 +21353,11 @@
    "kind": "typical",
    "set": [
     [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
      "DictationLive",
      "staged",
      true
@@ -20649,6 +21378,11 @@
      {
       "state": "listening"
      }
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
     ]
    ],
    "calls": [
@@ -20903,6 +21637,11 @@
    "kind": "typical",
    "set": [
     [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
      "DictationLive",
      "staged",
      true
@@ -20921,6 +21660,11 @@
      "DictationLive",
      "privateTake",
      true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
     ]
    ],
    "calls": [
@@ -20996,6 +21740,11 @@
    "kind": "typical",
    "set": [
     [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
      "Activities",
      "voxState",
      "streaming"
@@ -21009,6 +21758,11 @@
      "Theme",
      "themeBg",
      "#f2efe9"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
     ]
    ],
    "calls": [
@@ -21257,6 +22011,11 @@
    "kind": "typical",
    "set": [
     [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
      "Activities",
      "voxState",
      "streaming"
@@ -21270,6 +22029,11 @@
      "@setting",
      "highContrast",
      true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
     ]
    ],
    "calls": [
@@ -21451,6 +22215,11 @@
      "Activities",
      "voxText",
      "so the idea is we cache the tokens"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
     ]
    ],
    "calls": [
@@ -21526,6 +22295,11 @@
    "kind": "typical",
    "set": [
     [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
      "Activities",
      "voxState",
      "streaming"
@@ -21534,6 +22308,11 @@
      "Activities",
      "voxInField",
      true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
     ]
    ],
    "calls": [
@@ -21622,6 +22401,2390 @@
    "after": {
     "peak": 0.05,
     "still": false
+   }
+  },
+  {
+   "id": "voxring/tag-long",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "worst",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "A Very Long Application Name From A Flatpak That Ships Its Whole Description"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false
+   }
+  },
+  {
+   "id": "voxring/command-sweep",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening"
+     }
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.02,
+    "still": false,
+    "sweep": 0.45
+   }
+  },
+  {
+   "id": "voxring/battery",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "battery": true
+   }
+  },
+  {
+   "id": "voxring/battery-command",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening"
+     }
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.02,
+    "still": false,
+    "battery": true
+   }
+  },
+  {
+   "id": "voxring/pill-seat",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "seat": {
+     "monitor": "@screen",
+     "x": 700,
+     "y": 172,
+     "w": 600,
+     "h": 48
+    }
+   }
+  },
+  {
+   "id": "voxring/tag-maximised",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 1,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         0,
+         36
+        ],
+        "size": [
+         2400,
+         1364
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.004,
+    "still": false
+   }
+  },
+  {
+   "id": "voxring/ribbon-loud",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "ribbon"
+   }
+  },
+  {
+   "id": "voxring/ribbon-speaking",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.01,
+    "still": false,
+    "variant": "ribbon"
+   }
+  },
+  {
+   "id": "voxring/ribbon-command",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening"
+     }
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "ribbon"
+   }
+  },
+  {
+   "id": "voxring/ribbon-under-pill",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "ribbon",
+    "seat": {
+     "monitor": "@screen",
+     "x": 760,
+     "y": 172,
+     "w": 480,
+     "h": 48
+    }
+   }
+  },
+  {
+   "id": "voxring/spectrum-loud",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "spectrum"
+   }
+  },
+  {
+   "id": "voxring/spectrum-speaking",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.01,
+    "still": false,
+    "variant": "spectrum"
+   }
+  },
+  {
+   "id": "voxring/spectrum-command",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening"
+     }
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "spectrum"
+   }
+  },
+  {
+   "id": "voxring/wave-command",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening"
+     }
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "wave"
+   }
+  },
+  {
+   "id": "voxring/breathe-command",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening"
+     }
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "breathe"
+   }
+  },
+  {
+   "id": "voxring/breathe-speaking",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.01,
+    "still": false,
+    "variant": "breathe"
+   }
+  },
+  {
+   "id": "voxring/aurora-loud",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "aurora"
+   }
+  },
+  {
+   "id": "voxring/aurora-speaking",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.01,
+    "still": false,
+    "variant": "aurora"
+   }
+  },
+  {
+   "id": "voxring/aurora-writing",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "transcribing"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "variant": "aurora"
+   }
+  },
+  {
+   "id": "voxring/aurora-command",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening"
+     }
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "aurora"
+   }
+  },
+  {
+   "id": "voxring/aurora-light-loud",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "aurora"
+   }
+  },
+  {
+   "id": "voxring/aurora-light-speaking",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.01,
+    "still": false,
+    "variant": "aurora"
+   }
+  },
+  {
+   "id": "voxring/aurora-light-writing",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "transcribing"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "variant": "aurora"
+   }
+  },
+  {
+   "id": "voxring/aurora-light-command",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening"
+     }
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "aurora"
    }
   },
   {
@@ -35713,6 +38876,2171 @@
      "Ports",
      "failed",
      false
+    ]
+   ]
+  },
+  {
+   "id": "lock/wrong-face",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "fake": {
+    "error": "Wrong password. Try again.",
+    "failures": 1,
+    "face": "/home/test/face.png"
+   }
+  },
+  {
+   "id": "settings/account",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-no-picture",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "",
+      "accounts": true,
+      "icon": "",
+      "face": "",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": false,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-long-name",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "worst",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "alexandria-montgomery",
+      "uid": 1000,
+      "home": "/home/alexandria-montgomery",
+      "realName": "Alexandria Montgomery-Featherstonehaugh the Third of Wessex",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "alexandria-montgomery",
+       "adm",
+       "audio",
+       "disk",
+       "docker",
+       "input",
+       "kvm",
+       "libvirt",
+       "lp",
+       "network",
+       "optical",
+       "power",
+       "rfkill",
+       "scanner",
+       "storage",
+       "sys",
+       "systemd-journal",
+       "tty",
+       "users",
+       "uucp",
+       "video",
+       "wheel",
+       "wireshark"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": true,
+       "where": "greetd"
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Goodix MOC Fingerprint Sensor with a rather long model name",
+       "enrolled": [
+        "right-index-finger",
+        "left-index-finger",
+        "right-thumb"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-long-name-groups",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "worst",
+   "props": {
+    "initialPage": "account",
+    "searchText": "groups"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "alexandria-montgomery",
+      "uid": 1000,
+      "home": "/home/alexandria-montgomery",
+      "realName": "Alexandria Montgomery-Featherstonehaugh the Third of Wessex",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "alexandria-montgomery",
+       "adm",
+       "audio",
+       "disk",
+       "docker",
+       "input",
+       "kvm",
+       "libvirt",
+       "lp",
+       "network",
+       "optical",
+       "power",
+       "rfkill",
+       "scanner",
+       "storage",
+       "sys",
+       "systemd-journal",
+       "tty",
+       "users",
+       "uucp",
+       "video",
+       "wheel",
+       "wireshark"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": true,
+       "where": "greetd"
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Goodix MOC Fingerprint Sensor with a rather long model name",
+       "enrolled": [
+        "right-index-finger",
+        "left-index-finger",
+        "right-thumb"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-no-reader",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account",
+    "searchText": "fingerprint"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": false,
+       "reader": false,
+       "name": "",
+       "enrolled": [],
+       "pam": false,
+       "stages": 0
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-enrolling",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account",
+    "searchText": "fingerprint"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "enrolling",
+     "left-index-finger"
+    ],
+    [
+     "Account",
+     "enrollStage",
+     3
+    ],
+    [
+     "Account",
+     "enrollStages",
+     8
+    ],
+    [
+     "Account",
+     "enrollWord",
+     "Move your finger to the middle of the sensor"
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-wrong-password",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account",
+    "searchText": "login password"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "pwOpen",
+     true
+    ],
+    [
+     "Account",
+     "stagedForm",
+     {
+      "current": "",
+      "next": "correct horse battery staple",
+      "confirm": "correct horse battery staple"
+     }
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     {
+      "state": "wrong",
+      "title": "That's not your current password",
+      "detail": "",
+      "keyring": {
+       "text": "",
+       "tone": ""
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-weak-password",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account",
+    "searchText": "login password"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "pwOpen",
+     true
+    ],
+    [
+     "Account",
+     "stagedForm",
+     {
+      "current": "my old password",
+      "next": "sunshine1",
+      "confirm": "sunshine1"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-rejected-password",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account",
+    "searchText": "login password"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "pwOpen",
+     true
+    ],
+    [
+     "Account",
+     "stagedForm",
+     {
+      "current": "",
+      "next": "",
+      "confirm": ""
+     }
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     {
+      "state": "weak",
+      "title": "Too easy to guess for this computer's rules",
+      "detail": "",
+      "keyring": {
+       "text": "",
+       "tone": ""
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-password-changed",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account",
+    "searchText": "login password"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     {
+      "state": "done",
+      "title": "Password changed",
+      "detail": "Use it the next time you log in or unlock.",
+      "keyring": {
+       "text": "Your login keyring still opens with the old password: apps that keep saved passwords will ask for it once. Change it in Passwords and Keys.",
+       "tone": "warn"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-crop",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "draft",
+     "/home/test/walls/bright.jpg"
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-countdown",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     2
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-unavailable",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "",
+      "accounts": false,
+      "icon": "",
+      "face": "",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": false,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "settings/account-unreadable",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ],
+    [
+     "Account",
+     "failed",
+     true
     ]
    ]
   },

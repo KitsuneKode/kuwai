@@ -9,6 +9,7 @@ Singleton {
     id: root
 
     readonly property bool active: Platform.omarchy
+    readonly property string label: "Omarchy"
     readonly property string indicators: Contract.indicators(Quickshell.env("HOME"))
 
     property bool stayAwake: false

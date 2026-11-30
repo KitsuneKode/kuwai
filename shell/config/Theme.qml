@@ -75,6 +75,7 @@ Singleton {
     readonly property real saverClockScale: 1.3
     readonly property real lockHintAlpha: 0.85
     readonly property int lockPillW: 320
+    readonly property int tagMaxW: 200
     function lockTint(accent) { return Qt.tint(Qt.rgba(1, 1, 1, 0.9), Qt.alpha(accent, 0.35)); }
     function lockClockSize(screenH) { return Math.min(tLockClock, Math.floor(screenH * 0.2 / textScale)); }
     readonly property int glyphS: 16

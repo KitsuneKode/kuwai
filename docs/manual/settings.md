@@ -8,6 +8,7 @@ Changes apply immediately and are stored in `~/.config/kuwai/settings.json`, val
 
 | Section | ID (`kuwai settings <id>`) | What it configures |
 | --- | --- | --- |
+| Account | `account` | Your picture (a recent one, a file, or the camera, cropped to a circle), full name, login password (and the login keyring with it), fingerprints, automatic login (read only), the groups that give apps more than your files |
 | Bar & Island | `bar` | Top bar (`island` or `waybar`), notch vs floating shape, split capsules, rest workspaces/status/media/weather, hover delay and view |
 | Clock & Date | `clock` | 24-hour clock, show seconds |
 | Notifications | `notifs` | Peek vs toast routing, hide sensitive chat text, fullscreen notifications, how long seen rows stay |
