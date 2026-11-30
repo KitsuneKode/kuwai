@@ -29,7 +29,7 @@ esac
 own=(-o root -g root); [ -z "$SYS" ] || own=()
 greeter_group() { [ -z "$SYS" ] && getent group greeter >/dev/null; }
 as_user() { if [ -z "$SYS" ]; then sudo -u "$USER_NAME" -H "$@"; else "$@"; fi; }
-sync_greeter() { if [ -z "$SYS" ]; then sudo -u "$USER_NAME" -H "$KUWAI/greeter/sync"; else KUWAI_GREETER_DIR=$DEST "$KUWAI/greeter/sync"; fi; }
+sync_greeter() { if [ -z "$SYS" ]; then sudo -u "$USER_NAME" -H --preserve-env=HYPRLAND_INSTANCE_SIGNATURE,XDG_RUNTIME_DIR "$KUWAI/greeter/sync"; else KUWAI_GREETER_DIR=$DEST "$KUWAI/greeter/sync"; fi; }
 
 stage_code() {
     local out=$1 rev

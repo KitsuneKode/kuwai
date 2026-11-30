@@ -20,24 +20,24 @@ fallback() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 run=$(mktemp -d "$runtime/kuwai-greeter.XXXXXX") || fallback
-export KUWAI_GREETER_RUN="$run"
-
 exec 3<&0
 for attempt in 1 2; do
-    rm -f -- "$run/ready" "$run/handoff"
+    export KUWAI_GREETER_SAFE_MODE=$((attempt - 1))
+    export KUWAI_GREETER_RUN="$run/$attempt"
+    mkdir -m 700 -- "$KUWAI_GREETER_RUN" || break
     sh -c 'export KUWAI_GREETER_COMPOSITOR_PID=$$; exec Hyprland "$@"' sh --config "$ROOT/hyprland.lua" <&3 &
     compositor=$!
     for ((tick = 0; tick < 150; tick++)); do
-        if [ -e "$run/ready" ] || [ -e "$run/handoff" ]; then break; fi
+        if [ -e "$KUWAI_GREETER_RUN/ready" ] || [ -e "$KUWAI_GREETER_RUN/handoff" ]; then break; fi
         kill -0 "$compositor" 2>/dev/null || break
         sleep 0.1
     done
-    if [ ! -e "$run/ready" ] && [ ! -e "$run/handoff" ]; then
+    if [ ! -e "$KUWAI_GREETER_RUN/ready" ] && [ ! -e "$KUWAI_GREETER_RUN/handoff" ]; then
         kill -KILL "$compositor" 2>/dev/null || true
     fi
     wait "$compositor" 2>/dev/null || true
     compositor=
-    [ ! -e "$run/handoff" ] || exit 0
+    [ ! -e "$KUWAI_GREETER_RUN/handoff" ] || exit 0
 done
 
 cleanup

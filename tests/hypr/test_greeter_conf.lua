@@ -58,7 +58,7 @@ do
 	assert(#m == 3, "two screens and the fallback")
 	assert(m[1].output == "desc:Acer Technologies XV272U X1 7626041D84232")
 	assert(m[1].mode == "2560x1440@200.000" and m[1].position == "1920x0" and m[1].scale == 1)
-	assert(m[1].bitdepth == 10 and m[1].cm == "srgb", "10-bit and its colour carried to the login screen")
+	assert(m[1].bitdepth == nil and m[1].cm == nil, "the greeter must keep 8-bit sRGB")
 	assert(m[2].output == "desc:California Institute of Technology 0x1509" and m[2].mode == "2560x1440@165.003")
 	assert(m[2].position == "0x360" and math.abs(m[2].scale - 4 / 3) < 1e-5 and m[2].bitdepth == nil)
 	assert(m[3].output == "" and m[3].mode == "preferred")
@@ -126,6 +126,37 @@ if XKB then
 	assert(#m == 1 and input.kb_layout == "us,de" and input.kb_variant == ",nodeadkeys" and input.kb_options == "grp:alt_shift_toggle")
 	defaults("kb_layout=zz\n", "a layout xkb doesn't have")
 	defaults("kb_layout=us,zz\n", "one layout xkb doesn't have")
+end
+
+do
+	local getenv = os.getenv
+	local registered, device
+	os.getenv = function(key)
+		if key == "KUWAI_GREETER_SAFE_MODE" then return "1" end
+		return getenv(key)
+	end
+	io.open = function(path, mode)
+		local vendor = ({
+			["/sys/class/drm/card0/device/vendor"] = "0x10de",
+			["/sys/class/drm/card1/device/vendor"] = "0x8086",
+			["/sys/class/drm/card0-DP-1/status"] = "connected",
+		})[path]
+		if path:match("^/sys/") then
+			if vendor then return { read = function() return vendor end, close = function() end } end
+			return nil
+		end
+		if path == CONF then return nil end
+		return real_open(path, mode)
+	end
+	hl.on = function(event) registered = event end
+	hl.env = function(key, value) if key == "AQ_DRM_DEVICES" then device = value end end
+	hl.monitor = function()
+		assert(registered == "hyprland.start")
+		error("monitor rejected")
+	end
+	dofile("greeter/hyprland.lua")
+	io.open, os.getenv = real_open, getenv
+	assert(registered == "hyprland.start" and device == "/dev/dri/card1")
 end
 
 print("greeter conf fixtures pass")

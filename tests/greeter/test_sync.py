@@ -183,15 +183,15 @@ def test_screens_and_keyboard_from_the_session(tmp_path):
         lines = [l for l in conf.read_text().splitlines() if not l.startswith("#")]
         assert lines == [
             "kb_layout=us,de", "kb_variant=,nodeadkeys", "kb_options=grp:alt_shift_toggle",
-            "monitor=2560x1440@200;1920;0;1;0;10;srgb;Acer Technologies XV272U X1 7626041D84232",
-            "monitor=2560x1440@165.003;0;360;1.333333;0;8;srgb;California Institute of Technology 0x1509",
+            "monitor=2560x1440@200;1920;0;1;0;8;;Acer Technologies XV272U X1 7626041D84232",
+            "monitor=2560x1440@165.003;0;360;1.333333;0;8;;California Institute of Technology 0x1509",
         ]
         assert stat.S_IMODE(conf.stat().st_mode) == 0o640
         assert not list((dest / "home/.config").glob(".kuwai-greeter.*")), "the temporary file is left behind"
         if LUA:
             got = greeter_reads(conf)
-            assert got[0] == "monitor desc:Acer Technologies XV272U X1 7626041D84232|2560x1440@200.000|1920x0|1|0|10|srgb"
-            assert got[1].startswith("monitor desc:California Institute of Technology 0x1509|2560x1440@165.003|0x360|1.333333|0||srgb")
+            assert got[0] == "monitor desc:Acer Technologies XV272U X1 7626041D84232|2560x1440@200.000|1920x0|1|0||"
+            assert got[1].startswith("monitor desc:California Institute of Technology 0x1509|2560x1440@165.003|0x360|1.333333|0||")
             assert got[2] == "monitor |preferred|auto|1|||"
             if os.path.exists("/usr/share/X11/xkb/symbols/de"):
                 assert got[3] == "keyboard us,de|,nodeadkeys|grp:alt_shift_toggle"
@@ -211,8 +211,8 @@ def test_hostile_screens_and_layouts_are_not_written(tmp_path):
         assert "kb_" not in text, "a layout with metacharacters was written"
         monitors = [l for l in text.splitlines() if l.startswith("monitor=")]
         assert monitors == [
-            "monitor=2560x1440@200;1920;0;1;0;10;srgb;Acer Technologies XV272U X1 7626041D84232",
-            "monitor=3840x2160@144;4480;0;1.5;0;10;;HDR on",
+            "monitor=2560x1440@200;1920;0;1;0;8;;Acer Technologies XV272U X1 7626041D84232",
+            "monitor=3840x2160@144;4480;0;1.5;0;8;;HDR on",
         ]
         if LUA:
             got = greeter_reads(dest / CONF)

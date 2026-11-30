@@ -74,7 +74,7 @@ monitors=$(hyprctl_ monitors | jq -r '
                  and .refreshRate >= 1 and .refreshRate <= 1000 and (.x | fabs) <= 65536 and (.y | fabs) <= 65536
                  and .scale >= 0.25 and .scale <= 4 and (.transform // 0) >= 0 and (.transform // 0) <= 7)
         | .width |= floor | .height |= floor | .x |= floor | .y |= floor
-        | "monitor=\(.width)x\(.height)@\(.refreshRate * 1000 | round / 1000);\(.x);\(.y);\(.scale * 1000000 | round / 1000000);\(.transform // 0);\(if ((.currentFormat // "") | test("2101010")) then 10 else 8 end);\((.colorManagementPreset // "") | if test("^(auto|srgb|wide|edid|dcip3|dp3|adobe)$") then . else "" end);\($d)"
+        | "monitor=\(.width)x\(.height)@\(.refreshRate * 1000 | round / 1000);\(.x);\(.y);\(.scale * 1000000 | round / 1000000);\(.transform // 0);8;;\($d)"
     ' 2>/dev/null | head -n 8)
 keyboard=$(
     if [ ${#layout} -le 64 ] && printf '%s' "$layout" | grep -Eqx '[a-z0-9_,-]+'; then

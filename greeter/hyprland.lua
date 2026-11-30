@@ -14,13 +14,17 @@ local function read_line(path)
 	return l
 end
 
-local nvidia, others = nil, {}
+local nvidia, integrated, others = nil, nil, {}
 for n = 0, 7 do
 	local vendor = read_line("/sys/class/drm/card" .. n .. "/device/vendor")
 	if vendor == "0x10de" then
 		nvidia = "/dev/dri/card" .. n
 	elseif vendor then
-		others[#others + 1] = "/dev/dri/card" .. n
+		local dev = "/dev/dri/card" .. n
+		if vendor == "0x8086" or (vendor == "0x1002" and read_line("/sys/class/drm/card" .. n .. "/device/boot_vga") == "1") then
+			integrated = integrated or dev
+		end
+		others[#others + 1] = dev
 	end
 end
 if nvidia then
@@ -32,21 +36,15 @@ if nvidia then
 			end
 		end
 	end
-	local on_ac = false
-	for _, name in ipairs({ "ACAD", "AC", "AC0", "ADP0", "ADP1", "ACAD0" }) do
-		if read_line("/sys/class/power_supply/" .. name .. "/online") == "1" then
-			on_ac = true
-			break
-		end
-	end
-	local uptime = tonumber((read_line("/proc/uptime") or ""):match("^[%d.]+"))
-	if lit or (on_ac and uptime and uptime < 120) then
+	if lit then
 		table.insert(others, 1, nvidia)
 	else
 		others[#others + 1] = nvidia
 	end
 end
-if #others > 1 then
+if os.getenv("KUWAI_GREETER_SAFE_MODE") == "1" and integrated then
+	pcall(hl.env, "AQ_DRM_DEVICES", integrated)
+elseif #others > 1 then
 	pcall(hl.env, "AQ_DRM_DEVICES", table.concat(others, ":"))
 end
 
@@ -110,12 +108,6 @@ local function monitor(v)
 		scale = scale,
 		transform = transform,
 	}
-	if depth == 10 then
-		m.bitdepth = 10
-	end
-	if colour ~= "" then
-		m.cm = colour
-	end
 	return m
 end
 
