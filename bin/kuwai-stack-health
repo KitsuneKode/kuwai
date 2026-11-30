@@ -8,6 +8,7 @@ Prints one line per check, `ok|warn|bad<TAB>message`, and exits 1 when any is ba
   warn  less than 10 % of swap is free
   warn  Hyprland holds more than 1.5 GB (PSS + swap); voxtype more than 800 MB
   warn  Hyprland's event loop fell more than a second behind (its log, last 4 MB)
+  warn  the journal no longer reaches back to this boot's start (the login's logs are gone)
 
   kuwai-stack-health [--shell-log PATH] [--hypr-log PATH]
 
@@ -16,7 +17,9 @@ KUWAI_PROC, KUWAI_SYS and KUWAI_PACMAN_LOCAL replace /proc, /sys and /var/lib/pa
 import glob
 import os
 import re
+import subprocess
 import sys
+import time
 
 PROC = os.environ.get("KUWAI_PROC", "/proc")
 SYS = os.environ.get("KUWAI_SYS", "/sys")
@@ -27,6 +30,7 @@ VOXTYPE_LIMIT_MB = 800
 SWAP_FREE_MIN = 0.10
 LAG_LIMIT_MS = 1000
 TAIL_BYTES = 4 << 20
+JOURNAL_GAP_S = 600
 
 
 def read(path, limit=None):
@@ -153,6 +157,21 @@ def hyprland_lag(hypr_log):
     return ("ok", "Hyprland keeps up with its events")
 
 
+def journal_reach():
+    try:
+        uptime = float(read(os.path.join(PROC, "uptime")).split()[0])
+        first = subprocess.run(["sh", "-c", "journalctl -b 0 -q -o short-unix --no-pager 2>/dev/null | head -n 1"],
+                               capture_output=True, text=True, timeout=10).stdout.split()
+        start = float(first[0])
+    except (OSError, IndexError, ValueError, subprocess.SubprocessError):
+        return None
+    gap = start - (time.time() - uptime)
+    if gap > JOURNAL_GAP_S:
+        return ("warn", f"the journal starts {gap / 3600:.1f} h after this boot began: the login's logs are gone "
+                        "(something fills it; journalctl --disk-usage)")
+    return ("ok", "the journal still holds this boot's start")
+
+
 def main(argv):
     shell_log = hypr_log = None
     args = iter(argv)
@@ -174,6 +193,7 @@ def main(argv):
         process_memory("Hyprland", HYPRLAND_LIMIT_MB, "log out and back in to give it back"),
         process_memory("voxtype", VOXTYPE_LIMIT_MB, "kuwai-dictation restart gives it back when idle"),
         hyprland_lag(hypr_log),
+        journal_reach(),
     ]
     bad = False
     for result in filter(None, results):

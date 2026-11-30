@@ -9,9 +9,16 @@ QT_WARNING = ("Quickshell was built against Qt 6.12.0 but the system has updated
 
 
 def world(tmp_path, *, module="620.73.04", utils="620.73.04", swap_free_kb=8 << 20, hyprland_mb=600,
-          voxtype_mb=300, shell_log="Configuration Loaded\n", lag_ms=40):
+          voxtype_mb=300, shell_log="Configuration Loaded\n", lag_ms=40, journal_gap_s=5):
     proc, sys_, pacman = tmp_path / "proc", tmp_path / "sys", tmp_path / "pacman"
     proc.mkdir()
+    (proc / "uptime").write_text("900000.00 1.00\n")
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    (tools / "journalctl").write_text(
+        f'#!/bin/sh\nnow=$(date +%s)\necho "$((now - 900000 + {journal_gap_s})).000000 host kernel: Linux version"\n'
+        'echo "$now.000000 host kernel: later"\n')
+    (tools / "journalctl").chmod(0o755)
     (proc / "meminfo").write_text(f"MemTotal: 32000000 kB\nSwapTotal: {16 << 20} kB\nSwapFree: {swap_free_kb} kB\n")
     for pid, (name, mb) in {"100": ("Hyprland", hyprland_mb), "200": ("voxtype", voxtype_mb)}.items():
         (proc / pid).mkdir()
@@ -28,7 +35,7 @@ def world(tmp_path, *, module="620.73.04", utils="620.73.04", swap_free_kb=8 << 
     qslog.write_bytes(b"\x00\x01" + shell_log.encode() + b"\x00")
     hypr = tmp_path / "hyprland.log"
     hypr.write_text(f"DEBUG ]: event processing lagging behind by {lag_ms}ms\n")
-    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "KUWAI_PROC": str(proc), "KUWAI_SYS": str(sys_),
+    env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": str(tmp_path), "KUWAI_PROC": str(proc), "KUWAI_SYS": str(sys_),
            "KUWAI_PACMAN_LOCAL": str(pacman), "XDG_RUNTIME_DIR": str(tmp_path)}
     r = subprocess.run([ROOT / "bin/kuwai-stack-health", "--shell-log", str(qslog), "--hypr-log", str(hypr)],
                        env=env, capture_output=True, text=True, timeout=10)
@@ -66,3 +73,9 @@ def test_memory_pressure_warns_without_failing(tmp_path):
     assert "swap almost full" in text
     assert "Hyprland holds 1600 MB" in text and "voxtype holds 960 MB" in text
     assert "fell 2194 ms behind" in text
+
+
+def test_a_journal_that_lost_the_boot_warns(tmp_path):
+    code, levels, text, _ = world(tmp_path, journal_gap_s=207 * 3600 // 10)
+    assert code == 0 and "warn" in levels
+    assert "the journal starts 20.7 h after this boot began" in text

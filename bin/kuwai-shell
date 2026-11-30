@@ -217,10 +217,12 @@ start_unit() {
         log=$(newest_log)
         if failed_to_load "$log"; then
             echo "kuwai-shell: the shell didn't load (systemd retries it; after five tries Waybar takes over until the next save)" >&2
+            "$KUWAI/bin/kuwai-handoff-log" "${KUWAI_HANDOFF_ID:-unknown}" shell-failed 2>/dev/null
             exit 1
         fi
         if loaded "$log" && systemctl --user -q is-active "$UNIT"; then
             [ "$(owner_pid)" = "$(unit_pid)" ] || echo "kuwai-shell: running; notifications stay with pid $(owner_pid) until it exits" >&2
+            "$KUWAI/bin/kuwai-handoff-log" "${KUWAI_HANDOFF_ID:-unknown}" shell-loaded 2>/dev/null
             exit 0
         fi
         sleep 0.1

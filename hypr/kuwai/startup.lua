@@ -10,6 +10,7 @@ end)
 
 hl.on("hyprland.start", function()
     print("[kuwai-handoff " .. (os.getenv("KUWAI_HANDOFF_ID") or "unknown") .. "] hyprland-start-hook")
+	hl.exec_cmd(K.q(K.bin .. "/kuwai-handoff-log") .. " " .. K.q(os.getenv("KUWAI_HANDOFF_ID") or "unknown") .. " hyprland-start-hook")
 
 	local home = os.getenv("HOME") or ""
 	local xdg = os.getenv("XDG_CONFIG_HOME") or (home ~= "" and (home .. "/.config") or "")
