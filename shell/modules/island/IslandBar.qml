@@ -773,7 +773,7 @@ Scope {
             // every second only when it shows seconds.
             Timer {
                 id: clockTick
-                running: true; repeat: true; triggeredOnStart: true
+                running: !Saver.locked && !Saver.screensOff; repeat: true; triggeredOnStart: true
                 function next() { return Settings.showSeconds ? 1000 - (Date.now() % 1000) + 5 : 60000 - (Date.now() % 60000) + 20; }
                 interval: 1000
                 onTriggered: { win.now = new Date(); interval = next(); }

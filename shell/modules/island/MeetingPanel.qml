@@ -184,16 +184,18 @@ FocusScope {
                 width: parent.width
                 spacing: Theme.s3
                 Repeater {
-                    model: [{ name: "You", level: Meeting.micLevel }, { name: "Call", level: Meeting.callLevel }]
+                    model: ["You", "Call"]
                     Row {
-                        required property var modelData
-                        visible: modelData.level >= 0 || modelData.name === "You"
+                        required property string modelData
+                        required property int index
+                        readonly property real level: index === 0 ? Meeting.micLevel : Meeting.callLevel
+                        visible: level >= 0 || index === 0
                         spacing: Theme.s2
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.name; size: Theme.tFootnote; color: Theme.textTertiary }
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData; size: Theme.tFootnote; color: Theme.textTertiary }
                         Ui.LevelBar {
                             anchors.verticalCenter: parent.verticalCenter
                             width: Theme.sp(72); height: Theme.s1
-                            value: Math.max(0, parent.modelData.level)
+                            value: Math.max(0, parent.level)
                             glide: false
                         }
                     }

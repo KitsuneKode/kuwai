@@ -598,6 +598,7 @@ Singleton {
                     anchors.fill: parent
                     visible: false
                     source: root.mapPath ? "file://" + root.mapPath : ""
+                    sourceSize: Qt.size(width, height)
                     fillMode: Image.PreserveAspectCrop
                     smooth: true
                     asynchronous: true

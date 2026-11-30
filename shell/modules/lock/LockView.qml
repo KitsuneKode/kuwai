@@ -78,6 +78,7 @@ Item {
                 sourceSize: Qt.size(640, 360)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
+                cache: false
                 visible: false
             }
             MultiEffect { anchors.fill: parent; source: wall; blurEnabled: true; blur: 1; blurMax: 48; saturation: 0.55 }
@@ -99,6 +100,7 @@ Item {
                 sourceSize: Qt.size(256, 256)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
+                cache: false
                 visible: false
             }
             MultiEffect { anchors.fill: parent; source: lockArt; blurEnabled: true; blur: 1; blurMax: 64; saturation: 0.55; brightness: -0.18 }

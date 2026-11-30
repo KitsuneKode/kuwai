@@ -9,7 +9,6 @@
 //   └───────┘ └───────┘ └───────┘ └───────┘        Tab switch, F favourite
 //   ● Dracula ★ ● Nord   …
 import QtQuick
-import QtMultimedia
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
@@ -405,6 +404,7 @@ FocusScope {
                 anchors.fill: parent
                 source: preview.it && (preview.it.thumb || (picker.mode !== "themes" && preview.it.path)) ? "file://" + (preview.it.thumb || preview.it.path) : ""
                 sourceSize: Qt.size(620, 349)
+                cache: false
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 // A quick crossfade as the selection moves (not a slide: you're comparing).
@@ -435,20 +435,13 @@ FocusScope {
             // Live: the selected one plays here, muted (the panel's only decoder;
             // the cards are stills). A short wait so arrowing past doesn't decode each.
             Loader {
+                id: previewVideo
                 anchors.fill: parent
                 active: picker.visible && picker.previewPath !== "" && previewDwell.ready && picker.previewPlaying
-                sourceComponent: Item {
-                    VideoOutput { id: pv; anchors.fill: parent; fillMode: VideoOutput.PreserveAspectCrop }
-                    MediaPlayer {
-                        source: "file://" + picker.previewPath
-                        videoOutput: pv
-                        audioOutput: AudioOutput { muted: true }
-                        loops: MediaPlayer.Infinite
-                        Component.onCompleted: play()
-                        Component.onDestruction: stop()
-                    }
-                }
+                source: "../wallpaper/VideoPlayback.qml"
             }
+            Binding { target: previewVideo.item; property: "mediaPath"; value: picker.previewPath; when: !!previewVideo.item }
+            Binding { target: previewVideo.item; property: "playing"; value: true; when: !!previewVideo.item }
             // A drawn screensaver (Dusk, Borealis), running small.
             Loader {
                 anchors.fill: parent
@@ -731,7 +724,7 @@ FocusScope {
                     sourceSize: Qt.size(360, 202)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
-                    cache: true
+                    cache: false
                     opacity: status === Image.Ready ? 1 : 0
                     Behavior on opacity { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 }

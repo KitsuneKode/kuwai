@@ -170,9 +170,12 @@ Scope {
         const c = Qt.createComponent("file://" + dir + "/" + file + (generation > 0 ? "?v=" + generation : ""));
         if (c.status !== Component.Ready) {
             console.warn("voxtype host: " + file + ": " + c.errorString());
+            c.destroy();
             return null;
         }
-        return c.createObject(host, props || {});
+        const object = c.createObject(host, props || {});
+        c.destroy();
+        return object;
     }
     function makeOsd(scr) {
         const sh = shared;

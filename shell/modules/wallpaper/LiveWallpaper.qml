@@ -17,7 +17,6 @@
 // the shell, against ~280 MB and 7 % a screen for mpv with hardware decoding,
 // outside it.
 import QtQuick
-import QtMultimedia
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -88,10 +87,11 @@ Scope {
 
     // mpv plays when mpvpaper (with socat and jq) is there; asked once at start.
     property bool viaMpv: false
+    property bool mpvChecked: false
     Process {
         running: true
         command: [Paths.bin + "/kuwai-livewall", "can-play"]
-        onExited: (code, status) => root.viaMpv = code === 0
+        onExited: (code, status) => { root.viaMpv = code === 0; root.mpvChecked = true; }
     }
 
     // Union of the visible rectangles. Adding each window's area counted
@@ -225,10 +225,9 @@ Scope {
                 Quickshell.execDetached([Paths.bin + "/kuwai-livewall", "out-stop", slot.modelData.name])
 
         LazyLoader {
-            active: !root.viaMpv && root.video !== "" && !slot.slotObscured && !(slot.released && !slot.shouldPlay)
+            active: root.mpvChecked && !root.viaMpv && root.video !== "" && !slot.slotObscured && !(slot.released && !slot.shouldPlay)
 
             PanelWindow {
-                id: bg
                 screen: slot.modelData
                 anchors { top: true; bottom: true; left: true; right: true }
                 exclusionMode: ExclusionMode.Ignore
@@ -241,40 +240,23 @@ Scope {
                 mask: Region {}
                 color: "transparent"
 
-                readonly property bool shouldPlay: slot.want === "play"
-
                 Image {
                     anchors.fill: parent
                     visible: slot.frozenPath !== ""
                     source: slot.frozenPath !== "" ? "file://" + slot.frozenPath : ""
+                    sourceSize: Qt.size(width, height)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: false
                 }
-                VideoOutput {
-                    id: out
+                Loader {
+                    id: playerLoader
                     anchors.fill: parent
-                    fillMode: VideoOutput.PreserveAspectCrop
-                    opacity: root.video !== "" && player.hasVideo && player.playbackState !== MediaPlayer.StoppedState ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: Theme.ambientFadeMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    source: "VideoPlayback.qml"
                 }
-                MediaPlayer {
-                    id: player
-                    source: root.video !== "" ? "file://" + encodeURI(root.video).replace(/#/g, "%23").replace(/\?/g, "%3F") : ""
-                    videoOutput: out
-                    activeAudioTrack: -1
-                    loops: MediaPlayer.Infinite
-                }
-                // Play, pause or stop as conditions change (a fullscreen game,
-                // the lock, unplugging); a pause keeps the frame on screen.
-                function apply() {
-                    if (root.video === "") player.stop();
-                    else if (shouldPlay) player.play();
-                    else if (player.playbackState === MediaPlayer.PlayingState) player.pause();
-                }
-                onShouldPlayChanged: apply()
-                Connections { target: player; function onSourceChanged() { bg.apply(); } }
-                Component.onCompleted: apply()
+                Binding { target: playerLoader.item; property: "mediaPath"; value: root.video; when: !!playerLoader.item }
+                Binding { target: playerLoader.item; property: "playing"; value: slot.want === "play"; when: !!playerLoader.item }
+                Binding { target: playerLoader.item; property: "fadeIn"; value: true; when: !!playerLoader.item }
             }
         }
         LazyLoader {
@@ -292,6 +274,7 @@ Scope {
                 Image {
                     anchors.fill: parent
                     source: slot.frozenPath !== "" ? "file://" + slot.frozenPath : ""
+                    sourceSize: Qt.size(width, height)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: false
