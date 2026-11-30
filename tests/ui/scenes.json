@@ -37338,8 +37338,8 @@
      "kind": "output",
      "id": "bluez_output.41_42_FC_8B_C5_71.1",
      "name": "bluez_output.41_42_FC_8B_C5_71.1",
-     "title": "Play through Sony WF-C510?",
-     "sub": "Sound stays on JA11",
+     "title": "Play on WF-C510?",
+     "sub": "",
      "battery": 0.8,
      "glyph": "󱡏",
      "image": "",
@@ -37374,9 +37374,9 @@
      "kind": "output",
      "id": "bluez_output.41_42_FC_8B_C5_71.1",
      "name": "bluez_output.41_42_FC_8B_C5_71.1",
-     "title": "Play through Sennheiser Momentum True Wireless 4 Special Edition?",
-     "sub": "Sound stays on Universal Audio Volt 476P USB Audio Interface",
-     "battery": -1,
+     "title": "Play on Momentum True Wireless 4 Special Edition Graphite?",
+     "sub": "",
+     "battery": 0.07,
      "glyph": "󱡏",
      "image": "",
      "link": "bluetooth",
@@ -37410,8 +37410,8 @@
      "kind": "output",
      "id": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
      "name": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
-     "title": "Play through Audiocular D07?",
-     "sub": "Sound stays on Built-in Speakers",
+     "title": "Play on Audiocular D07?",
+     "sub": "",
      "battery": -1,
      "glyph": "󱡏",
      "image": "",
@@ -37436,141 +37436,32 @@
    ]
   },
   {
-   "id": "sound/fallback",
+   "id": "sound/ask-long-name",
    "name": "sound",
    "panel": "OutputCard",
    "kind": "typical",
    "props": {
     "item": {
-     "key": "output-fallback",
-     "kind": "fallback",
-     "id": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo|Sony WF-C510",
-     "name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
-     "title": "Playing on JA11",
-     "sub": "WF-C510 disconnected",
+     "key": "output:alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+     "kind": "output",
+     "id": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+     "name": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+     "title": "Play on Kiwi Ears Cadenza via Audiocular D07?",
+     "sub": "",
+     "battery": -1,
      "glyph": "󱡏",
      "image": "",
      "link": "usb",
-     "choices": [
-      {
-       "name": "alsa_output.pci-0000_00_1f.3.analog-stereo",
-       "title": "Built-in Speakers"
-      },
-      {
-       "name": "alsa_output.pci-0000_01_00.1.hdmi-stereo",
-       "title": "XV272U X1"
-      }
-     ]
+     "act": {
+      "secondary": [
+       "Not now"
+      ],
+      "primary": [
+       "Play"
+      ]
+     }
     },
     "bar": {}
-   },
-   "set": [
-    [
-     "Notifs",
-     "shareKnown",
-     true
-    ]
-   ]
-  },
-  {
-   "id": "sound/fallback-choosing",
-   "name": "sound",
-   "panel": "OutputCard",
-   "kind": "typical",
-   "props": {
-    "item": {
-     "key": "output-fallback",
-     "kind": "fallback",
-     "id": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo|Sony WF-C510",
-     "name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
-     "title": "Playing on JA11",
-     "sub": "WF-C510 disconnected",
-     "glyph": "󱡏",
-     "image": "",
-     "link": "usb",
-     "choices": [
-      {
-       "name": "alsa_output.pci-0000_00_1f.3.analog-stereo",
-       "title": "Built-in Speakers"
-      },
-      {
-       "name": "alsa_output.pci-0000_01_00.1.hdmi-stereo",
-       "title": "XV272U X1"
-      }
-     ]
-    },
-    "bar": {},
-    "choosing": true
-   },
-   "set": [
-    [
-     "Notifs",
-     "shareKnown",
-     true
-    ]
-   ]
-  },
-  {
-   "id": "sound/fallback-alone",
-   "name": "sound",
-   "panel": "OutputCard",
-   "kind": "typical",
-   "props": {
-    "item": {
-     "key": "output-fallback",
-     "kind": "fallback",
-     "id": "alsa_output.pci-0000_00_1f.3.analog-stereo|JA11",
-     "name": "alsa_output.pci-0000_00_1f.3.analog-stereo",
-     "title": "Playing on Built-in Speakers",
-     "sub": "JA11 disconnected",
-     "glyph": "󰌢",
-     "image": "",
-     "link": "",
-     "choices": []
-    },
-    "bar": {}
-   },
-   "set": [
-    [
-     "Notifs",
-     "shareKnown",
-     true
-    ]
-   ]
-  },
-  {
-   "id": "sound/fallback-worst",
-   "name": "sound",
-   "panel": "OutputCard",
-   "kind": "worst",
-   "props": {
-    "item": {
-     "key": "output-fallback",
-     "kind": "fallback",
-     "id": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo|Sony WF-C510",
-     "name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
-     "title": "Playing on Universal Audio Volt 476P USB Audio Interface",
-     "sub": "Sennheiser Momentum True Wireless 4 Special Edition disconnected",
-     "glyph": "󱡏",
-     "image": "",
-     "link": "usb",
-     "choices": [
-      {
-       "name": "a",
-       "title": "Built-in Speakers"
-      },
-      {
-       "name": "b",
-       "title": "Living Room Soundbar (HDMI ARC)"
-      },
-      {
-       "name": "c",
-       "title": "Moondrop Dawn Pro"
-      }
-     ]
-    },
-    "bar": {},
-    "choosing": true
    },
    "set": [
     [
@@ -37601,16 +37492,66 @@
       "kind": "output",
       "id": "bluez_output.41_42_FC_8B_C5_71.1",
       "name": "bluez_output.41_42_FC_8B_C5_71.1",
-      "title": "Play through Sony WF-C510?",
-      "sub": "Sound stays on JA11",
+      "title": "Play on WF-C510?",
+      "sub": "",
       "battery": 0.8,
       "glyph": "󱡏",
       "image": "",
       "link": "bluetooth",
-      "act": ""
+      "act": {
+       "secondary": [
+        "Not now"
+       ],
+       "primary": [
+        "Play"
+       ]
+      }
      }
     ]
    ]
+  },
+  {
+   "id": "sound/island-swipe",
+   "name": "sound",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "card",
+     {
+      "key": "output:bluez_output.41_42_FC_8B_C5_71.1",
+      "kind": "output",
+      "id": "bluez_output.41_42_FC_8B_C5_71.1",
+      "name": "bluez_output.41_42_FC_8B_C5_71.1",
+      "title": "Play on WF-C510?",
+      "sub": "",
+      "battery": 0.8,
+      "glyph": "󱡏",
+      "image": "",
+      "link": "bluetooth",
+      "act": {
+       "secondary": [
+        "Not now"
+       ],
+       "primary": [
+        "Play"
+       ]
+      }
+     }
+    ]
+   ],
+   "windows": {
+    "pull": 48
+   },
+   "midway": true
   },
   {
    "id": "settings/appearance",

@@ -344,21 +344,56 @@ export function ago(ms) {
     return d === 1 ? "yesterday" : d + " days ago";
 }
 
-export function askCard(dev, current) {
+export function askCard(dev) {
     return {
         key: "output:" + dev.name, kind: "output", id: dev.name, name: dev.name,
-        title: "Play through " + dev.title + "?",
-        sub: current ? "Sound stays on " + short(current.title) : "",
+        title: "Play on " + short(dev.title) + "?",
+        sub: "",
         glyph: dev.glyph || "", image: dev.image || "", link: dev.kind === "bluetooth" ? "bluetooth" : dev.kind === "usb" ? "usb" : ""
     };
 }
 
-export function fallbackCard(to, goneTitle, others) {
-    return {
-        key: "output-fallback", kind: "fallback", id: to.name + "|" + (goneTitle || ""), name: to.name,
-        title: "Playing on " + short(to.title),
-        sub: goneTitle ? short(goneTitle) + " disconnected" : "",
-        glyph: to.glyph || "", image: to.image || "", link: to.kind === "bluetooth" ? "bluetooth" : to.kind === "usb" ? "usb" : "",
-        choices: (others || []).filter(o => o.name !== to.name).slice(0, 3).map(o => ({ name: o.name, title: short(o.title) }))
-    };
+export function fallbackNote(to) {
+    return { kind: "output", glyph: to.glyph || "", label: "Sound on " + short(to.title), value: "", ring: -1 };
+}
+
+export const ASKS = ["bluetooth", "usb"];
+export const CHURN_MS = 2000;
+export const REAPPEAR_MS = 5000;
+
+export function sameDevice(a, b) {
+    if (!a || !b) return false;
+    if (a.name && a.name === b.name) return true;
+    if (a.address && a.address === b.address) return true;
+    return !!a.title && a.title === b.title && a.kind === b.kind;
+}
+
+export function recentGone(gone, now) {
+    return (gone || []).filter(g => g && now - g.at >= 0 && now - g.at < REAPPEAR_MS);
+}
+
+export function freshConnect(dev, gone, now) {
+    if (!dev || ASKS.indexOf(dev.kind) < 0) return false;
+    for (const g of recentGone(gone, now)) {
+        if (now - g.at < CHURN_MS) return false;
+        if (sameDevice(g, dev)) return false;
+    }
+    return true;
+}
+
+export const RESUME_BEFORE_MS = 1000;
+export const RESUME_AFTER_MS = 3000;
+
+export function resumeArm(players, at, toKind) {
+    if (ASKS.indexOf(toKind) < 0) return null;
+    const names = (players || []).filter(p => p && p.name && (p.playing || (typeof p.stoppedAt === "number" && at - p.stoppedAt >= 0 && at - p.stoppedAt <= RESUME_BEFORE_MS)))
+                                 .map(p => p.name);
+    return names.length ? { at: at, names: names } : null;
+}
+
+export function toResume(arm, players, now) {
+    if (!arm || now - arm.at > RESUME_AFTER_MS || now < arm.at) return [];
+    return (players || []).filter(p => p && arm.names.indexOf(p.name) >= 0 && p.paused && typeof p.stoppedAt === "number"
+                                       && p.stoppedAt >= arm.at - RESUME_BEFORE_MS && p.stoppedAt <= arm.at + RESUME_AFTER_MS)
+                          .map(p => p.name);
 }

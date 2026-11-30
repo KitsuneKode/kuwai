@@ -239,6 +239,7 @@ ShellRoot {
                 hosted = comp.createObject(stage, props);
                 if (!hosted) { fail("scene " + s.id + ": " + s.panel + " did not start: " + comp.errorString()); return; }
                 if (s.workspace) for (const w of windowsOf()) w.screenWs = s.workspace;
+                for (const w of windowsOf()) for (const k in (s.windows || {})) w[k] = stage.resolve(s.windows[k]);
                 for (const c of (s.calls || [])) hosted[c[0]].apply(hosted, stage.resolve(c[1] || []));
                 for (const k in (s.after || {})) hosted[k] = stage.resolve(s.after[k]);
                 settle.interval = s.settle || 900;
@@ -290,7 +291,7 @@ ShellRoot {
                 }
                 const out = { id: s.id, panel: s.panel, kind: s.kind || "typical", scale: Theme.textScale,
                               w: grab.width, h: grab.height, wants: stage.screen && !(stage.cur && stage.cur.size) ? [grab.width, grab.height] : [stage.r1(it.implicitWidth), stage.r1(it.implicitHeight)],
-                              texts: [], targets: [], scrolls: [], covers: [], waiting: 0, wordless: s.wordless === true };
+                              texts: [], targets: [], scrolls: [], covers: [], waiting: 0, wordless: s.wordless === true, midway: s.midway === true };
                 stage.walk(it, { clip: null, op: 1, scroll: false, path: [], layer: 0 }, out);
                 // In pieces: a log line has a length the logger may cut.
                 const json = JSON.stringify(out);

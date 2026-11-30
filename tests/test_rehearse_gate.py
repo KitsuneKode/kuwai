@@ -248,3 +248,13 @@ def test_a_list_must_not_end_on_a_row_cut_at_full_strength():
         return img
     assert "cut-row" not in rules(frame([para]), para_picture(40))
     assert "cut-row" in rules(frame([para]), para_picture(245))
+
+
+def test_a_frame_caught_mid_gesture_is_judged_for_what_it_says_not_where_it_has_got_to():
+    leaving = text("Play on WF-C510?", (90, -20, 160, 18))
+    assert "cut-off" in rules(frame([leaving]))
+    assert "says-nothing" in rules(dict(frame(), texts=[]))
+    assert "cut-off" not in rules(frame([leaving], midway=True))
+    assert "says-nothing" not in rules(dict(frame(), texts=[], midway=True))
+    assert "small-type" in rules(frame([text("Play", (90, 40, 40, 8), size=8)], midway=True))
+    assert "insides" in rules(frame([text("exit status 127", (90, 40, 140, 16))], midway=True))

@@ -503,7 +503,7 @@ Scope {
             // A device connecting or going (Moments.card), below both.
             readonly property bool deviceHere: Moments.card !== null && screenName === (Screens.present(Moments.cardOn) ? Moments.cardOn : Screens.focusedName) && !panelHere && !grown && !bannerHere && !peekHere
             // An alarm, a reminder or a timer done (AlarmCard) rides the device card's place.
-            readonly property bool alarmCard: !!Moments.card && ["alarm", "reminder", "timer", "meeting", "output", "fallback"].indexOf(Moments.card.kind || "") >= 0
+            readonly property bool alarmCard: !!Moments.card && ["alarm", "reminder", "timer", "meeting", "output"].indexOf(Moments.card.kind || "") >= 0
             Spring { id: dv; tier: win.deviceHere ? win.grow : win.shrink; epsilon: 0.001; target: win.deviceHere ? 1 : 0 }
 
             // ── Pushing a card back ──────────────────────────────────────
@@ -878,14 +878,20 @@ Scope {
                     enabled: win.cardHere
                     target: null
                     xAxis.enabled: false
+                    property real from: 0
+                    readonly property Fling fling: Fling {}
                     onCentroidChanged: {
                         if (!active) return;
                         const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                        win.pull = dy < 0 ? win.rubber(-dy, 80) : -win.rubber(dy, 30);
+                        fling.add(0, dy);
+                        const up = pushDrag.from - dy;
+                        win.pull = up > 0 ? Math.min(up, sh.value) : -win.rubber(-up, 30);
                     }
                     onActiveChanged: {
-                        if (active || !win.cardHere) return;
-                        if (win.pull > 18 || centroid.velocity.y < -400) { win.pushBack(centroid.velocity.y); return; }
+                        if (active) { from = Math.max(0, win.pull); fling.reset(); return; }
+                        if (!win.cardHere) return;
+                        const v = fling.vy();
+                        if (v < Theme.swipeFlick && (win.pull >= Theme.swipeThreshold || v < -Theme.swipeFlick)) { win.pushBack(v * 1000); return; }
                         // Pulled down on a notification: open it to read (the
                         // whole message, Reply). This handler owns the card's
                         // drag, so the peek's own pull never saw it.
@@ -1144,17 +1150,21 @@ Scope {
                         active: win.deviceHere || dv.value > 0.01
                         x: Math.round((body.width - (win.alarmCard ? Theme.cardW : Theme.cardWNarrow)) / 2)
                         readonly property real k: win.reveal(dv.value, win.deviceHere)
-                        opacity: k * win.fitIn(win.alarmCard ? Theme.cardW : Theme.cardWNarrow, win.cardH).shown * Math.max(0, 1 - Math.max(m.value, pv.value, bv.value, nv.value) * 3)
+                        readonly property real lift: win.deviceHere ? Math.max(0, win.pull) : 0
+                        opacity: k * win.fitIn(win.alarmCard ? Theme.cardW : Theme.cardWNarrow, win.cardH - lift).shown * Math.max(0, 1 - lift / Math.max(1, win.cardH)) * Math.max(0, 1 - Math.max(m.value, pv.value, bv.value, nv.value) * 3)
+                        scale: 0.92 + 0.08 * Math.min(1, body.width / (win.alarmCard ? Theme.cardW : Theme.cardWNarrow))
+                        transformOrigin: Item.Top
+                        transform: Translate { y: -deviceLoader.lift }
                         // Reduce motion: the shape jumps, the content fades (fades only).
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         visible: opacity > 0.01
                         property var keep: null
-                        readonly property bool alarmKind: { const c = Moments.card || keep; return !!c && ["alarm", "reminder", "timer", "meeting", "output", "fallback"].indexOf(c.kind || "") >= 0; }
-                        readonly property bool outputKind: { const c = Moments.card || keep; return !!c && ["output", "fallback"].indexOf(c.kind || "") >= 0; }
+                        readonly property bool alarmKind: { const c = Moments.card || keep; return !!c && ["alarm", "reminder", "timer", "meeting", "output"].indexOf(c.kind || "") >= 0; }
+                        readonly property bool outputKind: { const c = Moments.card || keep; return !!c && c.kind === "output"; }
                         sourceComponent: outputKind ? outputComp : alarmKind ? alarmComp : deviceComp
                         Component { id: deviceComp; DeviceCard { item: Moments.card || deviceLoader.keep; bar: win } }
                         Component { id: alarmComp; AlarmCard { item: Moments.card || deviceLoader.keep; bar: win } }
-                        Component { id: outputComp; OutputCard { item: Moments.card || deviceLoader.keep; bar: win } }
+                        Component { id: outputComp; OutputCard { item: Moments.card || deviceLoader.keep; bar: win; reveal: deviceLoader.k } }
                         Connections { target: Moments; function onCardChanged() { if (Moments.card) deviceLoader.keep = Moments.card; } }
                     }
 
