@@ -51,8 +51,8 @@ if [ -n "$theme" ]; then
 fi
 conf="$H/.config/kuwai-greeter.conf"
 mkdir -p "$H/.config"
-tmp=$(mktemp "$H/.config/.kuwai-greeter.XXXXXX")
-trap 'rm -f -- "$tmp"' EXIT
+conf_tmp=$(mktemp "$H/.config/.kuwai-greeter.XXXXXX")
+trap 'rm -f -- "$conf_tmp"' EXIT
 hyprctl_() { [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null && timeout 3 hyprctl -j "$@" 2>/dev/null; }
 opt() { hyprctl_ getoption "$1" | jq -r '.str // empty' 2>/dev/null || true; }
 state() { sed -n "s/^$1=//p" "${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/state" 2>/dev/null | head -n 1; }
@@ -94,7 +94,7 @@ fi
     echo "# Written by greeter/sync at your login; read (never run) by greeter/hyprland.lua."
     if [ -n "$keyboard" ]; then printf '%s\n' "$keyboard"; fi
     if [ -n "$monitors" ]; then printf '%s\n' "$monitors"; fi
-} >"$tmp"
-chmod 640 "$tmp"
-mv -f "$tmp" "$conf"
+} >"$conf_tmp"
+chmod 640 "$conf_tmp"
+mv -f "$conf_tmp" "$conf"
 find "$H" -type f -exec chmod u=rw,g=r,o= -- {} +
