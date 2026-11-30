@@ -12081,7 +12081,7 @@
    "id": "notifications/high-contrast",
    "name": "notifications",
    "panel": "CenterPanel",
-   "kind": "high-contrast",
+   "kind": "typical",
    "set": [
     [
      "Notifs",
@@ -12863,7 +12863,7 @@
      true
     ]
    ],
-   "kind": "high-contrast"
+   "kind": "typical"
   },
   {
    "id": "controls/sound",
