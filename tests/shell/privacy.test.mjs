@@ -1,7 +1,3 @@
-// Privacy rules that live in QML, tested from the QML source itself (no
-// copy to drift): verification codes on the lock screen (review 2026-11-10,
-// finding 06) and sharing before urgency (finding 04).
-//   bun test tests/shell/privacy.test.mjs
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import * as Otp from "../../shell/services/otp.mjs";
@@ -9,7 +5,6 @@ import * as Otp from "../../shell/services/otp.mjs";
 const root = new URL("../../shell/", import.meta.url);
 const src = (p) => readFileSync(new URL(p, root), "utf8");
 const notifs = src("services/Notifs.qml"), lock = src("modules/lock/LockNotifs.qml");
-// One QML function, by name, as JS source (brace-matched).
 const grab = (s, name) => {
   const i = s.indexOf("function " + name + "(");
   if (i < 0) throw new Error("no function " + name);
@@ -20,8 +15,6 @@ const grab = (s, name) => {
 };
 const regexProp = (s, name) => eval(s.match(new RegExp("property var " + name + ": (/.*/[a-z]*)"))[1]);
 
-// The code rule itself is services/otp.mjs (tests/shell/otp.test.mjs); the
-// lock's use of it is QML, read from the source.
 const { otpOf, otpLikely, codeShaped } = Otp;
 const Notifs = { otpOf, otpLikely, codeShaped };
 const isCode = eval("(" + grab(lock, "isCode") + ")");

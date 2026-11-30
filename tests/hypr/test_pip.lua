@@ -1,8 +1,3 @@
--- Picture-in-picture (hypr/kuwai/extras.lua): it steps aside for a pointer
--- passing fast, stays for one reaching for it or chasing it, and a drag
--- settles in the corner it was thrown toward, on that screen.
---   lua tests/hypr/test_pip.lua      (from the repo root)
-
 package.path = "hypr/?.lua;hypr/?/init.lua;" .. package.path
 
 local function auto(name)
@@ -131,7 +126,6 @@ local function check(name, got, want)
 end
 local home = 1920 + 2560 - 480 - 16
 
--- 1. Reaching for it slowly (to seek): it stays.
 setup()
 at(3600, 1000)
 at(3700, 1080)
@@ -144,18 +138,15 @@ at(4010, 1240)
 at(4060, 1250)
 check("slow approach: stays", world.pip.at.x, home)
 
--- 2. Passing by fast: it steps aside to the other bottom corner.
 setup()
 at(3000, 1300)
 at(3970, 1300)
 check("fast pass: steps aside", world.pip.at.x, 1920 + 16)
 
--- 3. You chase it there: it stays put.
 at(3000, 1300)
 at(2100, 1300)
 check("chased: stays", world.pip.at.x, 1920 + 16)
 
--- 4. Thrown up (Super+drag toward the top): it settles in a top corner.
 setup()
 at(100, 100)
 world.pip.at = { x = home, y = 900 }
@@ -167,7 +158,6 @@ at(100, 100)
 check("thrown up: top corner y", world.pip.at.y, 16)
 check("thrown up: same side", world.pip.at.x, home)
 
--- 5. Thrown across to the laptop: it lands in the laptop's corner.
 setup()
 at(100, 100)
 world.pip.at = { x = 2200, y = 1150 }
@@ -179,7 +169,6 @@ at(100, 100)
 check("thrown across: on the laptop", world.pip.monitor.name, "eDP-1")
 check("thrown across: a laptop corner x", world.pip.at.x == 16 or world.pip.at.x == 1920 - 480 - 16, true)
 
--- 6. Keys: next corner, then the other screen (same corner there).
 setup()
 binds["SUPER + ALT + W"]()
 check("next corner: bottom-left", world.pip.at.x, 1920 + 16)
@@ -187,19 +176,16 @@ binds["SUPER + ALT + SHIFT + W"]()
 check("other screen: the laptop", world.pip.monitor.name, "eDP-1")
 check("other screen: same corner (bottom-left)", world.pip.at.x .. "," .. world.pip.at.y, 16 .. "," .. (1080 - 270 - 16))
 
--- A music app's compact player (Cider's Mini Player) is one too: passing fast, it steps aside.
 setup("Cider - Mini Player")
 at(3000, 1300)
 at(3970, 1300)
 check("mini player, fast pass: steps aside", world.pip.at.x, 1920 + 16)
 
--- A window that turns compact (its title changes to the mini player) starts the look.
 setup("Cider - Mini Player", "window.title")
 at(3000, 1300)
 at(3970, 1300)
 check("mini player by title change: steps aside", world.pip.at.x, 1920 + 16)
 
--- The app's main window is not one: no look starts for it at all.
 setup("Cider")
 check("the main window: no dodging look runs", tick, nil)
 

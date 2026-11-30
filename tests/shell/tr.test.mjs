@@ -1,6 +1,3 @@
-// shell/config/tr.mjs: the catalogue lookup behind Tr.qml, and the real
-// catalogues under shell/i18n/. tests/shell/test_tr_quickshell.py runs the
-// singleton itself in an offscreen Quickshell under real locales.
 import { expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { t, n, plural, categories, fill, placeholders, candidates, pick, parse, pseudo } from '../../shell/config/tr.mjs';
@@ -45,7 +42,6 @@ test('plural forms: the category for the count, in the language', () => {
   expect(n(cat, 'de', 21, '{n} update', '{n} updates')).toBe('21 Aktualisierungen');
   expect(n(cat, 'de', 1, '{n} file in {folder}', '{n} files in {folder}', { folder: 'Bilder' })).toBe('eine Datei in Bilder');
   expect(n(cat, 'de', 4, '{n} file in {folder}', '{n} files in {folder}', { folder: 'Bilder' })).toBe('4 Dateien in Bilder');
-  // Russian: one / few / many by the last digits.
   const ru = { '{n} file': { one: '{n} файл', few: '{n} файла', many: '{n} файлов', other: '{n} файла' } };
   expect([1, 2, 5, 11, 21, 22, 25, 112].map(c => n(ru, 'ru', c, '{n} file', '{n} files')))
     .toEqual(['1 файл', '2 файла', '5 файлов', '11 файлов', '21 файл', '22 файла', '25 файлов', '112 файлов']);
@@ -54,9 +50,7 @@ test('plural forms: the category for the count, in the language', () => {
   expect([1, 2, 5, 22, 12].map(c => plural('pl', c))).toEqual(['one', 'few', 'many', 'few', 'many']);
   expect(plural('ja', 1)).toBe('other');
   expect(categories('ja')).toEqual(['other']);
-  // A language with one form may give a plain string.
   expect(n({ '{n} file': '{n}個のファイル' }, 'ja', 3, '{n} file', '{n} files')).toBe('3個のファイル');
-  // A missing category falls to other.
   expect(n({ '{n} file': { other: '{n} plików' } }, 'pl', 1, '{n} file', '{n} files')).toBe('1 plików');
 });
 

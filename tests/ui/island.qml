@@ -55,8 +55,6 @@ ShellRoot {
         }
         Rectangle { x: split.leftEdge; y: split.topY; width: 112; height: 34; radius: 17; color: Theme.cutout }
         TestCase { id: driver; name: "IsolatedCapsules"; when: false }
-        // The real alert sampler reads the private namespace asynchronously.
-        // Keep the fixture's external input stable while testing layout/actions.
         Timer {
             interval: 100; repeat: true; running: true
             onTriggered: Alerts.active = [{ id: "fixture", level: "warn", glyph: "!", title: "Fixture warning", detail: "Fixture" }]
@@ -117,8 +115,6 @@ ShellRoot {
                 for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
                     if (Math.min(boxes[i].x + boxes[i].w, boxes[j].x + boxes[j].w) - Math.max(boxes[i].x, boxes[j].x) > 0.5) { scene.fail("capsules overlap"); return; }
                 }
-                // A capsule is its own target (IslandBar asks hitAt before it
-                // takes the pointer for one reaching the island).
                 for (const p of pills) {
                     const mx = p.x + p.width / 2, my = p.y + p.height / 2;
                     if (!split.hitAt(mx, my, 0)) { scene.fail("hitAt missed the middle of a capsule: " + p.name); return; }

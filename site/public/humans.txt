@@ -1,4 +1,4 @@
 Repository: https://github.com/KitsuneKode/kuwai
 Licence: GPL-3.0-or-later
 Language: English
-Typography: Inter (SIL OFL), JetBrains Mono (SIL OFL)
+Typography: Geist (SIL OFL), Geist Mono (SIL OFL)

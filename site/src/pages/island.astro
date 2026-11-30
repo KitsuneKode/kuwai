@@ -1,0 +1,144 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+const schema = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      name: "kuwai Island",
+      url: "https://kuwai.kitsunekode.in/island/",
+      description: "How the top-edge island rests, hovers, grows, and shows capsules.",
+      isPartOf: { "@id": "https://kuwai.kitsunekode.in/#website" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://kuwai.kitsunekode.in/" },
+        { "@type": "ListItem", position: 2, name: "Island", item: "https://kuwai.kitsunekode.in/island/" }
+      ]
+    }
+  ]
+};
+---
+<BaseLayout
+  title="Island and capsules: kuwai"
+  description="Rest, hover, live activity, split agent and failure capsules, and idle project scans on kuwai's top-edge island."
+  canonicalPath="/island/"
+  ogImage="/media/island/capsule-states.png"
+  ogImageWidth={1460}
+  ogImageHeight={584}
+  ogAlt="kuwai island capsule states"
+  solidHeader={true}
+  schemaJson={schema}
+>
+  <main class="subpage-main">
+    <section class="subpage-head">
+      <div class="container">
+        <h1 class="subpage-title">The island</h1>
+        <p class="section-intro">
+          One status surface per monitor at the top edge. It stays small at rest, opens a glance row on hover, and grows into full panels when you click or pull down.
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Bar states</h2>
+        </div>
+        <div class="req-grid">
+          <div class="info-card">
+            <h3>Rest</h3>
+            <p class="card-p">Workspaces, clock, signal, battery, privacy dots, and any live activity (timer, recording, dictation, meeting, or music) share one compact row.</p>
+          </div>
+          <div class="info-card">
+            <h3>Hover</h3>
+            <p class="card-p">After a short delay, the island widens into a glance row: workspace names, date, media card, notification summary, and status.</p>
+          </div>
+          <div class="info-card">
+            <h3>Live activity</h3>
+            <p class="card-p">Timers, recordings, dictation, playback, and agent approvals take priority. A second bubble queues cleanly behind the current activity.</p>
+          </div>
+          <div class="info-card">
+            <h3>Expanded</h3>
+            <p class="card-p">Launcher, settings, calendar, controls, and the Agents/Usage/System/Cleanup strip grow from the same material with matched springs and corners.</p>
+          </div>
+        </div>
+
+        <figure class="media-frame">
+          <img
+            src="/media/clips/island-hover-still.webp"
+            alt="Island glance row with workspaces, clock, and status"
+            width="960"
+            height="252"
+            loading="lazy"
+          >
+          <figcaption>Glance row opened from the top-edge island.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Capsule states</h2>
+          <p class="section-intro">Background work floats beside the notch in separate pills. Active work, waiting approvals, rate limits, and failed sessions each have their own lane and colour so nothing gets buried.</p>
+        </div>
+
+        <figure class="media-frame">
+          <img
+            src="/media/island/capsule-states.png"
+            alt="Capsule states labelled Working, Needs you, Hit a limit, and Error"
+            width="1460"
+            height="584"
+            loading="lazy"
+          >
+          <figcaption>Working, needs you, hit a limit, and error capsules beside the notch.</figcaption>
+        </figure>
+
+        <figure class="media-frame pill-strip">
+          <img
+            src="/media/island/pill-failed-vs-working.png"
+            alt="Working Kiro capsule beside a separate red Failed T3 capsule"
+            width="900"
+            height="70"
+            loading="lazy"
+          >
+          <figcaption>Failed sessions stay separate from working agents, with a T3 corner badge when hosted in T3 Code.</figcaption>
+        </figure>
+
+        <ul class="plain-list">
+          <li><strong>Agents:</strong> kitty panes, T3 Code threads, and desktop agents; orange when approval is waiting (<code>Super+Ctrl+A</code> jumps directly to it), red in its own capsule when a session fails.</li>
+          <li><strong>Usage:</strong> limit bars and reset countdowns when an account approaches or hits a cap.</li>
+          <li><strong>System news:</strong> updates available, thermal or CPU warnings, or idle project reclaimable disk when <code>sweep</code> is installed.</li>
+          <li><strong>Minimised windows:</strong> <code>Super+O</code> tucks windows into a recall capsule beside the notch.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Idle projects with Sweep</h2>
+          <p class="section-intro">When <a href="https://github.com/KitsuneKode/sweep" class="inline-link" target="_blank" rel="noopener noreferrer">Sweep</a> is installed, Cleanup shows reclaimable build folders (<code>node_modules</code>, <code>target</code>, <code>.next</code>, caches) across idle projects alongside disk space. Nothing is deleted from the island: clicking opens Sweep's own interactive review in a terminal.</p>
+        </div>
+
+        <figure class="media-frame narrow-frame">
+          <img
+            src="/media/tour/sweep-typical.png"
+            alt="Sweep Idle projects panel showing Projects and Space tabs, dot bar breakdown by type, and largest idle projects"
+            width="460"
+            height="526"
+            loading="lazy"
+          >
+          <figcaption>Cleanup → Idle projects: proportional dot bar breakdown by rebuild cost and largest idle repositories.</figcaption>
+        </figure>
+
+        <p class="section-footnote">
+          Read the manual: <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/island.md" class="inline-link" target="_blank" rel="noopener noreferrer">docs/manual/island.md</a> and <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/design/SWEEP.md" class="inline-link" target="_blank" rel="noopener noreferrer">docs/design/SWEEP.md</a>.
+        </p>
+      </div>
+    </section>
+  </main>
+</BaseLayout>
