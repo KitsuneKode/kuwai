@@ -581,6 +581,8 @@ Item {
         Keys.onReturnPressed: activate("key")
         Keys.onEnterPressed: activate("key")
         Keys.onSpacePressed: activate("key")
+        Keys.onLeftPressed: e => { e.accepted = carousel; if (carousel) stepped(-1); }
+        Keys.onRightPressed: e => { e.accepted = carousel; if (carousel) stepped(1); }
         // Vertical slop adds a dense-desktop target without increasing the
         // painted capsule. Horizontal targets keep their allocated lanes.
         Item {
