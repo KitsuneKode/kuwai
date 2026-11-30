@@ -1602,6 +1602,55 @@
       "detail": "Whether the NVIDIA GPU is asleep",
       "group": "Graphics",
       "words": "nvidia gpu sleep d3 power down dgpu battery"
+    },
+    {
+      "page": "account",
+      "label": "Your picture",
+      "detail": "On the login screen, the lock screen and in apps that ask",
+      "group": "Picture",
+      "words": "your picture on the login screen, the lock screen and in apps that ask picture profile picture photo avatar face camera take photo crop choose remove"
+    },
+    {
+      "page": "account",
+      "label": "Full name",
+      "detail": "Shown on the login and lock screens, and to apps that ask",
+      "group": "Name",
+      "words": "full name shown on the login and lock screens, and to apps that ask name real name display name rename"
+    },
+    {
+      "page": "account",
+      "label": "Login password",
+      "detail": "For logging in, unlocking and approving changes",
+      "group": "Password",
+      "words": "login password for logging in, unlocking and approving changes password change password new password keyring strength"
+    },
+    {
+      "page": "account",
+      "label": "Fingerprint",
+      "detail": "Unlock and approve changes with a touch",
+      "group": "",
+      "words": "fingerprint unlock and approve changes with a touch fingerprint reader enrol enroll add touch fprint"
+    },
+    {
+      "page": "account",
+      "label": "Automatic login",
+      "detail": "Off: the login screen always asks for your password",
+      "group": "Logging in",
+      "words": "automatic login off: the login screen always asks for your password logging in autologin auto-login log in without password"
+    },
+    {
+      "page": "account",
+      "label": "Home folder",
+      "detail": "Free space on its disk",
+      "group": "This account",
+      "words": "home folder free space on its disk this account home disk space storage"
+    },
+    {
+      "page": "account",
+      "label": "Groups",
+      "detail": "What every app you run is allowed",
+      "group": "Permissions",
+      "words": "groups what every app you run is allowed groups docker wheel sudo admin input libvirt risky permissions"
     }
   ]
 }

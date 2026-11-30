@@ -30,7 +30,10 @@ Scope {
     id: root
 
     property bool locked: false
-    onLockedChanged: Saver.locked = locked
+    onLockedChanged: { Saver.locked = locked; if (locked) Account.load(); }
+    readonly property string face: Account.face
+    readonly property int faceStamp: Account.faceStamp
+    readonly property string name: Account.name
     property string password: ""
     property bool checking: false
     property string error: ""
