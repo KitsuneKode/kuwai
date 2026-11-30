@@ -182,7 +182,9 @@ def test_g5_install_runs_legacy_migration_with_stderr_and_status(tmp_path):
     stub = tmp_path / "kuwai-migrate"
     stub.write_text("#!/usr/bin/env bash\necho 'boom on stderr' >&2\nexit 3\n")
     stub.chmod(0o755)
-    snippet = "\n".join(line for line in src.splitlines()[355:360])
+    lines = src.splitlines()
+    at = next(i for i, line in enumerate(lines) if "local mig_rc=0" in line)
+    snippet = "\n".join(lines[at:at + 3])
     harness = (
         "#!/usr/bin/env bash\n"
         "set -euo pipefail\n"
