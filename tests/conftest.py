@@ -66,6 +66,13 @@ def isolate_from_the_live_session(run_dir):
     os.environ["XDG_RUNTIME_DIR"] = runtime
     os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={runtime}/bus"
     os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = f"unix:path={runtime}/system_bus_socket"
+    for probe in (["systemctl", "--user", "show-environment"], ["busctl", "--user", "status"], ["busctl", "status"]):
+        if not shutil.which(probe[0]):
+            continue
+        reached = subprocess.run(probe, stdin=subprocess.DEVNULL, capture_output=True, timeout=10).returncode == 0
+        if reached:
+            raise pytest.UsageError(f"refusing to run: {' '.join(probe)} reached a live manager or bus from the "
+                                    "test environment (tests/conftest.py isolate_from_the_live_session)")
 
 
 @pytest.hookimpl(tryfirst=True)
