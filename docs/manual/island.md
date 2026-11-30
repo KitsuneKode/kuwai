@@ -47,7 +47,7 @@ To answer T3 permission requests from the notch, issue a separate operate token 
 
 - While media plays, the rest row shows album art and live levels (if enabled in `Settings → Bar & Island`). Paused tracks show art and a still silhouette beside the clock.
 - Click the media card or hover to open **Now Playing** with a seek bar and transport controls (`Space` play/pause, `←`/`→` ±10 s, `Shift+←`/`→` ±30 s, `N`/`P` next/prev, `S` shuffle, `R` repeat).
-- `bin/kuwai-player` provides one player-specific action (`L`): Cider love rating (via Cider's local API, token in keyring via `kuwai-player cider-token`) or copying the current timestamped URL from supported browsers.
+- `bin/kuwai-player` provides one player-specific action (`L`): Cider love rating (via Cider's local API, token in keyring via `kuwai player cider-token`) or copying the current timestamped URL from supported browsers.
 
 ## Privacy dots and cards
 
