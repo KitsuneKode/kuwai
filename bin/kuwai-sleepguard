@@ -8,7 +8,7 @@ TITLE="The screen wasn’t locked before sleep"
 hold() {
     [ -n "$guard" ] && kill -0 "$guard" 2>/dev/null && return
     setpriv --pdeathsig KILL -- systemd-inhibit --what=sleep --mode=delay --who=kuwai \
-        --why="Lock the screen before sleeping" sleep infinity &
+        --why="Lock the screen before sleeping" setpriv --pdeathsig KILL -- sleep infinity &
     guard=$!
 }
 

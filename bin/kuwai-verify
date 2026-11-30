@@ -286,7 +286,8 @@ class Gnupg:
         return fprs
 
     def __exit__(self, *exc):
-        subprocess.run(["gpgconf", "--homedir", self.home, "--kill", "all"], stdin=subprocess.DEVNULL, capture_output=True)
+        for what in (["--kill", "all"], ["--remove-socketdir"]):
+            subprocess.run(["gpgconf", "--homedir", self.home, *what], stdin=subprocess.DEVNULL, capture_output=True)
         shutil.rmtree(self.home, ignore_errors=True)
 
 

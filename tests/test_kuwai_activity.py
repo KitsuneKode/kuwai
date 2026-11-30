@@ -331,7 +331,7 @@ def end_unit_with_reaping(world, unit, children, *flags):
 
 
 def test_stop_reports_an_app_that_ignores_it_and_force_ends_it(world):
-    p = subprocess.Popen(["sh", "-c", 'trap "" TERM; while :; do sleep 1; done'])
+    p = subprocess.Popen(["sh", "-c", 'trap "" TERM; i=0; while [ $i -lt 120 ]; do sleep 1; i=$((i+1)); done'])
     try:
         time.sleep(0.2)
         world.unit("app-stubborn-1.scope", 0, [p.pid])

@@ -13,7 +13,11 @@ import re
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+import kuwai_leftovers as leftovers  # noqa: E402
 
 
 def has_runtime_failure(log):
@@ -45,8 +49,9 @@ def main():
             return 2
     output = args.output.resolve()
     output.mkdir(mode=0o700, parents=True, exist_ok=True)
+    leftovers.reap_dead(tempfile.gettempdir(), 'kuwai-ui-')
     with tempfile.TemporaryDirectory(prefix='kuwai-ui-') as private:
-        private = Path(private)
+        private = leftovers.claim(private)
         app, home = private/'app', private/'home'
         home.mkdir()
         shutil.copytree(root/'shell', app/'shell')
@@ -173,4 +178,8 @@ def main():
         return 0 if ok else 2
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    leftovers.exit_cleanly_on_term()
+    try:
+        raise SystemExit(main())
+    except leftovers.Terminated:
+        raise SystemExit(143)

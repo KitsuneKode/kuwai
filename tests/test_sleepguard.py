@@ -14,7 +14,7 @@ def run(tmp_path, lock_ok, events):
     def stub(name, body):
         (bin_ / name).write_text("#!/bin/bash\n" + body)
         (bin_ / name).chmod(0o755)
-    stub("systemd-inhibit", f'echo hold >> {log}\ntrap "echo release >> {log}; kill $s; exit 0" TERM\nsleep 1000 >/dev/null 2>&1 & s=$!; wait\n')
+    stub("systemd-inhibit", f'echo hold >> {log}\ntrap \'echo release >> {log}; kill $s; exit 0\' TERM\nsleep 120 >/dev/null 2>&1 & s=$!; wait\n')
     stub("busctl", 'echo "t 2000000"\n')
     stub("systemctl", 'echo WAYLAND_DISPLAY=wayland-test\n')
     stub("notify-send", f'echo "tell ${{@: -2:1}} · ${{@: -1}}" >> {log}\n')
