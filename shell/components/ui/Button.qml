@@ -51,7 +51,7 @@ FocusScope {
         implicitWidth: qrow.implicitWidth + 24
         radius: height / 2
         color: qArea.containsMouse && b.enabled ? Theme.pill : "transparent"
-        scale: qArea.pressed && b.enabled ? 0.97 : 1
+        scale: qArea.pressed && b.enabled && !Theme.reduceMotion ? Theme.pressScale : 1
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         Row {

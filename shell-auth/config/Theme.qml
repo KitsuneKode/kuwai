@@ -26,10 +26,27 @@ Singleton {
         function linear(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
         return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
     }
+    function contrastRatio(a, b) {
+        const la = luminance(Qt.color(a)), lb = luminance(Qt.color(b));
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+    function fillFor(c) {
+        c = Qt.color(c);
+        if (contrastRatio("#ffffff", c) >= 4.5) return c;
+        let lo = 0.08, hi = c.hslLightness;
+        const h = c.hslHue < 0 ? 0 : c.hslHue;
+        for (let i = 0; i < 8; i++) {
+            const mid = (lo + hi) * 0.5;
+            if (contrastRatio("#ffffff", Qt.hsla(h, c.hslSaturation, mid, 1)) >= 4.5) lo = mid;
+            else hi = mid;
+        }
+        return Qt.hsla(h, c.hslSaturation, lo, 1);
+    }
     function contrastInk(c) {
         const y = luminance(c);
         return (y + 0.05) / 0.05 >= 1.05 / (y + 0.05) ? "#000000" : "#ffffff";
     }
+    readonly property color accentFill: fillFor(accent)
     readonly property color onAccent: contrastInk(accent)
     readonly property color onDanger: contrastInk(red)
     property int colorMode: 0

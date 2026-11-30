@@ -8,9 +8,7 @@ Every new surface should feel like it came from the same hand. Tokens live in
 
 Hyprland does the blur, the surface draws the material (`components/GlassCard.qml`):
 
-- **Tint:** near-black `#111114` at 58% alpha (`Theme.glassTint`; denser steps
-  `glassTintThick` 68%, `glassTintElevated` 74%, `glassIsland` 84%), so text
-  stays readable while the blur reads through.
+- **Tint:** near-black `#111114` on an ascending 4-step glass ladder: `Theme.glassTint` 74%, `glassTintThick` 78%, `glassTintElevated` 82%, and `glassIsland` 86% (near-black `#050507`), so text stays legible over bright windows while blur reads through. High contrast raises these to `94% / 96% / 97% / 98%`.
 - **Sheen & rim (single-pass SDF):** `GlassCard` draws the base tint, 1px
   outer dark ring, top-down sheen, bottom shade, directional specular rim
   (brightest top-left, softer bounce bottom-right), and optional procedural
@@ -30,7 +28,7 @@ One face, resolved live by `shell/config/Fonts.qml` (`Settings → Appearance` o
 - **Apps use kuwai’s fonts**: When enabled in Settings → Appearance, `bin/kuwai-fonts` applies your font profile consistently across fontconfig (`50-kuwai-fonts.conf`), GTK 3/4 (`gsettings` and `settings.ini`), Qt 5/6 (`qt5ct`/`qt6ct`), and Kitty, backing up originals to a receipt so turning it off restores them cleanly. Skipped when HyDE manages GTK.
 - Changing numbers use tabular figures (`Theme.numeralFeatures(rounded, true)`) and fixed width.
 - Sizes are decimal (1 kB = 1000 B, 1 GB = 1000 MB) from `shell/services/sizes.mjs`.
-- Over glass, text is brighter than on a solid surface: `.96 / .72 / .56`.
+- Over glass, text uses `.96 / .72 / .56` opacity; primary raised buttons use `#0071e3` (`Theme.blueFill`) or `Theme.accentFill` (darkened for >= 4.5:1 white ink on light theme accents), and danger `#d72621` (`Theme.redFill`).
 
 ## Colour and severity
 
@@ -63,7 +61,7 @@ bounce 0.12 (large surfaces, morphs). Exits are tweens one tier quicker.
 
 **Curves** (`Theme.easeOut` 0.23,1,0.32,1 · `easeInOut` 0.77,0,0.175,1 ·
 `easeDrawer` 0.32,0.72,0,1). Never ease-in on UI. UI stays under 300ms:
-press 140, enter 200, exit 150, glide 150, reflow 200, HUD 180/150.
+press 140, enter 200, exit 140, glide 150, reflow 200, HUD 180/150.
 
 **The centre is an island panel** (the phone's model): Notifications is
 pulled down from the island, Controls and Sound from its right side. With the
@@ -91,9 +89,9 @@ as the keyboard ring.
 animations are off. Fades and colour stay; travel, scale, glides and the
 morph go.
 
-**Performance**: transform/opacity where possible; the glass rim (a CPU
-Canvas) shows a plain edge while its size is moving and repaints once at
-rest; surfaces exist only while visible (nothing invisible sits over the screen).
+**Performance**: transform/opacity where possible; `GlassCard` draws the tint, sheen,
+and specular rim in one GPU SDF `ShaderEffect` pass (`shaders/glasscard.frag`) with no
+CPU canvas repaints; surfaces exist only while visible (nothing invisible sits over the screen).
 
 Rules kept from before:
 - Animate from the current value, so a retrigger mid-exit turns around instead of restarting.
