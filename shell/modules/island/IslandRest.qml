@@ -796,6 +796,7 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: { rest.bar.full = true; rest.bar.grown = true; }
+                Accessible.ignored: true
             }
             readonly property alias hovered: moreHit.containsMouse
             Tip { text: rest.miniHeld.length === 1 ? "One more thing to see · click" : rest.miniHeld.length + " more things to see · click"; shown: moreHit.containsMouse; below: true }
