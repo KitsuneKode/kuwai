@@ -49,6 +49,25 @@ def _on_term(signum, frame):
     raise KeyboardInterrupt("SIGTERM")
 
 
+LIVE_SESSION_VARS = ("HYPRLAND_INSTANCE_SIGNATURE", "WAYLAND_DISPLAY", "DISPLAY", "SWAYSOCK", "NIRI_SOCKET",
+                     "YDOTOOL_SOCKET", "KUWAI_HANDOFF_ID", "KUWAI_ENV_STAMP", "NOTIFY_SOCKET", "INVOCATION_ID",
+                     "JOURNAL_STREAM", "SYSTEMD_EXEC_PID", "MANAGERPID")
+
+
+def isolate_from_the_live_session(run_dir):
+    """Every test, and everything it starts, gets a runtime folder of its own and bus addresses that lead
+    nowhere. A helper a test forgot to fake then fails instead of reaching the owner's user manager
+    (systemctl --user, dbus-update-activation-environment), session or system bus (notify-send, busctl,
+    loginctl), compositor (hyprctl) or shell (qs ipc)."""
+    runtime = os.path.join(run_dir, "runtime")
+    os.makedirs(runtime, mode=0o700, exist_ok=True)
+    for name in LIVE_SESSION_VARS:
+        os.environ.pop(name, None)
+    os.environ["XDG_RUNTIME_DIR"] = runtime
+    os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={runtime}/bus"
+    os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = f"unix:path={runtime}/system_bus_socket"
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config):
     if hasattr(config, "workerinput") or _run["dir"]:
@@ -62,6 +81,7 @@ def pytest_configure(config):
     tempfile.tempdir = d
     if not config.option.basetemp:
         config.option.basetemp = os.path.join(d, "t")
+    isolate_from_the_live_session(d)
     atexit.register(_end_run)
     if signal.getsignal(signal.SIGTERM) in (signal.SIG_DFL, None):
         signal.signal(signal.SIGTERM, _on_term)
