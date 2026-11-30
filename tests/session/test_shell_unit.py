@@ -35,6 +35,7 @@ def test_the_unit_restarts_the_shell_and_owns_everything_it_started():
     assert "QS_DISABLE_CRASH_HANDLER=1" in u["Environment"]
     assert "KUWAI_SHELL_UNIT=1" in u["Environment"]
     assert u["OnFailure"] == ["kuwai-shell-broken.service"]
+    assert u.get("RestartMode") == ["direct"]
     assert u["EnvironmentFile"] == ["-%t/kuwai/shell.env"]
     assert all(cmd.endswith("--run'") for cmd in u["ExecStart"])
     assert "WantedBy" not in u, "started by kuwai-shell after Hyprland's environment is in, never on its own"
