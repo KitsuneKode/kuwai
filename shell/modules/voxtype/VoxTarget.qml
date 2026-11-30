@@ -57,6 +57,10 @@ Scope {
     readonly property int gap: 3
     readonly property int stroke: 3
     readonly property color tint: shownKind === "private" ? (light ? Theme.inkOnLight : Theme.textPrimary) : Theme.dictation[VoxRing.RING_TONE[shownKind]]
+    readonly property color tint2: Qt.hsla(VoxRing.companionHue(shownKind, tint.hslHue), tint.hslSaturation, tint.hslLightness, 1)
+    readonly property var mix: VoxRing.variantMix(variant, paint)
+    readonly property var ribbonAt: VoxRing.ribbonPlace(box, seat)
+    property real drift: 0
 
     property var island: null
     FileView {
@@ -172,7 +176,8 @@ Scope {
             const p = root.bridge ? root.held : root.peak;
             root.held = 0;
             root.level = VoxRing.breathe(root.level, p, interval, root.paint.attackMs, root.paint.releaseMs);
-            if (root.variant !== "wave" || ++root.ticks % 3) return;
+            if (root.mix.spectrum) root.drift = VoxRing.drift(root.drift, root.level.glow, interval);
+            if (!(root.mix.wave || root.mix.ribbon) || ++root.ticks % 3) return;
             const h = VoxRing.shift([root.hist0.x, root.hist0.y, root.hist0.z, root.hist0.w], [root.hist1.x, root.hist1.y, root.hist1.z, root.hist1.w], root.level.glow);
             root.hist0 = Qt.vector4d(h.h0[0], h.h0[1], h.h0[2], h.h0[3]);
             root.hist1 = Qt.vector4d(h.h1[0], h.h1[1], h.h1[2], h.h1[3]);
@@ -230,7 +235,11 @@ Scope {
                         property real alpha: root.paint.alpha
                         property real glowMax: root.paint.glowMax
                         property real level: root.paint.breathes ? root.level.glow : 0
-                        property real wave: root.variant === "wave" && root.paint.glowMax > 0 ? 1 : 0
+                        property real wave: root.mix.wave
+                        property real ribbon: root.mix.ribbon
+                        property real spectrum: root.mix.spectrum
+                        property real drift: root.drift
+                        property vector4d ribbonAt: Qt.vector4d(root.ribbonAt.dx, root.ribbonAt.top ? 1 : 0, 0, 0)
                         property real pulse: root.paint.pulse
                         property real sweep: root.paint.sweep ? root.sweep : 1
                         readonly property var seated: root.pillAt && root.pillAt.seated ? root.pillAt : null
@@ -239,6 +248,8 @@ Scope {
                         property vector4d hist1: root.hist1
                         property color tint: root.tint
                         Behavior on tint { ColorAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                        property color tint2: root.tint2
+                        Behavior on tint2 { ColorAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         fragmentShader: Qt.resolvedUrl("../../shaders/voxring.frag.qsb")
                     }
                 }

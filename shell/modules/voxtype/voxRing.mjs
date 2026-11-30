@@ -102,6 +102,33 @@ export function ringLook(kind, seen) {
     return Object.assign(flat, base, { alpha, glowMax: live ? (s.light ? 0.3 : 0.45) : 0, breathes: live, sweep });
 }
 
+export const VARIANTS = ['breathe', 'wave', 'ribbon', 'spectrum'];
+
+export function variantMix(variant, look) {
+    const on = !!look && look.glowMax > 0;
+    return { wave: on && variant === 'wave' ? 1 : 0, ribbon: on && variant === 'ribbon' ? 1 : 0, spectrum: on && variant === 'spectrum' ? 1 : 0 };
+}
+
+export const COMPANION_HUE = { listening: 0.09, command: -0.14, warn: 0.04 };
+
+export function companionHue(kind, hue) {
+    const off = COMPANION_HUE[kind] || 0;
+    return ((Number(hue) || 0) + off + 1) % 1;
+}
+
+export const DRIFT_PER_S = 0.15;
+
+export function drift(d, level, dtMs) {
+    return ((Number(d) || 0) + Math.max(0, level) * DRIFT_PER_S * Math.max(0, dtMs) / 1000) % 1;
+}
+
+export function ribbonPlace(box, seat) {
+    if (!box || !seat || seat.monitor !== box.monitor || !(seat.w > 0)) return { dx: 0, top: false };
+    const cx = seat.x + seat.w / 2, cy = seat.y + seat.h / 2;
+    const half = box.w / 2;
+    return { dx: Math.max(-half, Math.min(half, cx - (box.x + half))), top: cy < box.y + box.h / 2 };
+}
+
 export function notchRect(island, monitor, screen) {
     const n = island && island.screens && island.screens[monitor];
     if (!n || !screen) return null;

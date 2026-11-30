@@ -20470,6 +20470,11 @@
    "kind": "typical",
    "set": [
     [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
      "Activities",
      "voxState",
      "streaming"
@@ -20478,6 +20483,11 @@
      "Activities",
      "voxInField",
      true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
     ]
    ],
    "calls": [
@@ -20554,6 +20564,11 @@
    "kind": "typical",
    "set": [
     [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
      "Activities",
      "voxState",
      "streaming"
@@ -20562,6 +20577,11 @@
      "Activities",
      "voxInField",
      true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
     ]
    ],
    "calls": [
@@ -22282,6 +22302,999 @@
    ],
    "after": {
     "peak": 0.004,
+    "still": false
+   }
+  },
+  {
+   "id": "voxring/ribbon-loud",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "ribbon"
+   }
+  },
+  {
+   "id": "voxring/ribbon-speaking",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.01,
+    "still": false,
+    "variant": "ribbon"
+   }
+  },
+  {
+   "id": "voxring/ribbon-command",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening"
+     }
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "ribbon"
+   }
+  },
+  {
+   "id": "voxring/ribbon-under-pill",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "ribbon",
+    "seat": {
+     "monitor": "@screen",
+     "x": 760,
+     "y": 172,
+     "w": 480,
+     "h": 48
+    }
+   }
+  },
+  {
+   "id": "voxring/spectrum-loud",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "spectrum"
+   }
+  },
+  {
+   "id": "voxring/spectrum-speaking",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.01,
+    "still": false,
+    "variant": "spectrum"
+   }
+  },
+  {
+   "id": "voxring/spectrum-command",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening"
+     }
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "spectrum"
+   }
+  },
+  {
+   "id": "voxring/wave-command",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening"
+     }
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "variant": "wave"
+   }
+  },
+  {
+   "id": "voxring/breathe-command",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "doing",
+     {
+      "state": "listening"
+     }
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false
+   }
+  },
+  {
+   "id": "voxring/breathe-speaking",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "DictationLive",
+     "app",
+     "T3 Code"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.01,
     "still": false
    }
   },

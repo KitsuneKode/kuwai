@@ -315,8 +315,13 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
   down against dictation's 30 and 180). Yellow when the mic is too quiet, a dim
   neutral for a private field (no glow, no words), green flashed once when the
   words land. On the charger a glow breathes outside it with the voice the
-  pill's meter hears (at most 0.45; `variant: "wave"` is the calm waveform
-  instead); on battery there is no glow, the stroke only brightens with the
+  pill's meter hears (at most 0.45). Three calm alternatives on the charger,
+  `VoxTarget.variant`: `wave`, a thin waveform riding outside the stroke;
+  `ribbon`, a level-driven band along the edge under the pill (the bottom
+  middle until the pill writes its seat), the voice entering at its middle;
+  `spectrum`, the stroke and glow shading into a companion hue as the voice
+  rises (pink into peach for dictation, lavender into cyan for a command),
+  drifting only while you speak. On battery there is no glow, the stroke only brightens with the
   voice, sampled at 10 Hz instead of 25 (`Idle.battery`). Silence settles to
   the stroke and draws nothing. Enter is a fade with 0.99 to 1 scale on
   `enterMs`, a colour change crossfades over `durBase`, exit is `exitMs`.

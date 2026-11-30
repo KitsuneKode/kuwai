@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, RELEASE_MS, RING_TONE, breathe, captionWanted, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot } from '../../shell/modules/voxtype/voxRing.mjs';
+import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, RELEASE_MS, RING_TONE, VARIANTS, breathe, companionHue, drift, ribbonPlace, variantMix, captionWanted, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot } from '../../shell/modules/voxtype/voxRing.mjs';
 import { tone } from '../../shell/services/dictationLive.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -333,5 +333,35 @@ describe('the tag is wired as it is drawn', () => {
   });
   test('the power state is kuwai\'s own', () => {
     expect(ring).toContain('property bool battery: Idle.battery');
+  });
+});
+
+describe('the voice variants', () => {
+  test('one at a time, and none where there is no glow (battery, contrast, private, still)', () => {
+    const ac = ringLook('listening', { hearing: true });
+    expect(VARIANTS).toEqual(['breathe', 'wave', 'ribbon', 'spectrum']);
+    expect(variantMix('breathe', ac)).toEqual({ wave: 0, ribbon: 0, spectrum: 0 });
+    expect(variantMix('ribbon', ac)).toEqual({ wave: 0, ribbon: 1, spectrum: 0 });
+    expect(variantMix('spectrum', ac)).toEqual({ wave: 0, ribbon: 0, spectrum: 1 });
+    for (const seen of [{ hearing: true, battery: true }, { hearing: true, contrast: true }, { hearing: true, still: true }])
+      expect(variantMix('ribbon', ringLook('listening', seen)).ribbon).toBe(0);
+    expect(variantMix('spectrum', ringLook('private', { hearing: true })).spectrum).toBe(0);
+  });
+  test('the companion colour turns warm from dictation\'s pink and cool from a command\'s lavender', () => {
+    expect(companionHue('listening', 0.96)).toBeCloseTo(0.05, 5);
+    expect(companionHue('command', 0.68)).toBeCloseTo(0.54, 5);
+    expect(companionHue('done', 0.4)).toBeCloseTo(0.4, 9);
+  });
+  test('the spectrum drifts only while you speak', () => {
+    expect(drift(0.2, 0, 1000)).toBe(0.2);
+    expect(drift(0.2, 1, 1000)).toBeCloseTo(0.2 + DRIFT_PER_S, 5);
+    expect(drift(0.95, 1, 1000)).toBeCloseTo((0.95 + DRIFT_PER_S) % 1, 5);
+  });
+  test('the ribbon runs under the pill: its edge and its centre, the bottom middle until the pill says', () => {
+    const b = { monitor: 'DP-3', x: 100, y: 100, w: 1000, h: 600 };
+    expect(ribbonPlace(b, null)).toEqual({ dx: 0, top: false });
+    expect(ribbonPlace(b, { monitor: 'DP-3', x: 500, y: 60, w: 400, h: 48 })).toEqual({ dx: 100, top: true });
+    expect(ribbonPlace(b, { monitor: 'DP-3', x: 200, y: 680, w: 200, h: 48 })).toEqual({ dx: -300, top: false });
+    expect(ribbonPlace(b, { monitor: 'eDP-1', x: 500, y: 60, w: 400, h: 48 })).toEqual({ dx: 0, top: false });
   });
 });
