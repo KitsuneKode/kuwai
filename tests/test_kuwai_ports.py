@@ -74,7 +74,10 @@ def test_proc_socket_inodes_name_the_owner_without_ss(tmp_path, monkeypatch):
     ])
     net(proc, "tcp6", [tcp_line("00000000000000000000000001000000", 3000, 112, remote="0" * 32 + ":0000")])
 
-    rows = m.scan(str(proc))
+    try:
+        rows = m.scan(str(proc))
+    finally:
+        locked.chmod(0o700)
     assert rows == [
         {"port": 3000, "proc": "node", "what": "next dev", "project": "shop", "pid": 101, "start": 5000,
          "age": 100, "agent": "Codex", "parentApp": "", "memBytes": 0, "host": "127.0.0.1", "local": True, "cpu": 0.0}
