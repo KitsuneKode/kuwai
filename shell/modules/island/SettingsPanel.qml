@@ -1192,7 +1192,7 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "idleAwakeLockMins"
-                    label: "Lock anyway after"
+                    label: "When kept awake, lock after"
                     detail: "With Caffeine, a film or a call holding the screen on, it still locks after this long with no input"
                     Segmented {
                         options: [{ id: "30", label: "30 min" }, { id: "60", label: "1 h" }, { id: "120", label: "2 h" }, { id: "240", label: "4 h" }]

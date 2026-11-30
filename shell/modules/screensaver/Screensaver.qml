@@ -329,7 +329,8 @@ Scope {
                         id: sceneLoader
                         anchors.fill: parent
                         active: !stage.filmHere && !stage.stillHere && !stage.photosHere && !stage.flowHere && !root.longDark
-                        sourceComponent: root.style === "borealis" ? borealisC : duskC
+                        readonly property string scene: root.style === "borealis" ? "borealis" : "dusk"
+                        sourceComponent: scene === "dusk" ? duskC : borealisC
                         onLoaded: sceneFrame.scheduleUpdate()
                         onWidthChanged: sceneFrame.scheduleUpdate()
                         onHeightChanged: sceneFrame.scheduleUpdate()

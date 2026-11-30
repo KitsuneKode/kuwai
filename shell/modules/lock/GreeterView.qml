@@ -164,7 +164,7 @@ Item {
         ClockGround {
             id: topGround
             anchors.fill: parent
-            source: wall.source; ink: view.tint; face: clockFace
+            source: wall.source; ink: view.tint; face: clockFace; want: Theme.lockSmallWant
             base: view.topShade * Math.max(0, 1 - (zone.y + zone.height) / view.topReach)
         }
         ClockGround {

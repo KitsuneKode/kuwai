@@ -43,6 +43,7 @@ ShellRoot {
             id: fakeLock
             property color accent: Theme.accent
             property bool checking: false
+            property bool capsLock: false
             property int failures: 0
             property string desktopWall: ""
             property string error: ""

@@ -15213,6 +15213,77 @@
    }
   },
   {
+   "id": "lock/finger",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "fake": {
+    "fingerReady": true
+   }
+  },
+  {
+   "id": "lock/caps",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "fake": {
+    "password": "hun",
+    "capsLock": true
+   }
+  },
+  {
+   "id": "lock/finger-asking",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "fake": {
+    "password": "hun",
+    "fingerReady": true
+   }
+  },
+  {
+   "id": "lock/locked-out",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "fake": {
+    "error": "Too many tries · try again in 4:52",
+    "failures": 3
+   }
+  },
+  {
    "id": "lock/notifications",
    "name": "lock",
    "panel": "../lock/LockView",
