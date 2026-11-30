@@ -68,6 +68,7 @@ ShellRoot {
             ["s-long", "A long take: one line, the oldest words fade out", {}, { take: "101" }, listening(long)],
             ["f-final", "Live words, then the cleaned text replaces them", {}, { take: "101" }, [[200, () => st("streaming")], [260, () => voice = "loud"], [400, () => words("so the idea is")], [600, () => words("so the idea is so the idea is we cache")], [800, () => { voice = "none"; st("transcribing"); }], [900, () => put("voxtype/pp_final", Date.now() + "\nSo the idea is we cache.")], [1400, null]]],
             ["f-burst", "Twenty new words in one update", {}, { take: "101" }, [[200, () => st("streaming")], [260, () => voice = "loud"], [400, () => words("first words here")], [600, () => words("first words here " + burst)], [1100, null]]],
+            ["x-seat-gone", "After an ending the seat file is gone", {}, { take: "101" }, ending("ok", 1600)],
             ["f-queued", "The next take while the last is written", {}, { take: "101" }, [[200, () => st("streaming")], [260, () => voice = "loud"], [400, () => words("the first take")], [600, () => st("transcribing")], [700, () => put("voxtype/take_id", "102")], [800, () => st("streaming")], [900, () => words("")], [1000, () => words("second")], [1200, () => words("second take")], [1600, null]]]
         ]
         readonly property string long: "okay so for the pill I think the thing that matters most is that it never reads the same words out twice"
@@ -175,7 +176,7 @@ ShellRoot {
             island = s[3].island || [0, 34, 200];
             const before = s[3];
             const mic = before.mic === "unfed" ? JSON.stringify({ ok: false, why: "unfed", say: "Your microphone isn’t reaching dictation", detail: "Easy Effects has no microphone to use" }) : JSON.stringify({ ok: true, why: "ok" });
-            files.command = ["sh", "-c", 'mkdir -p "$1/voxtype" "$1/kuwai"; cd "$1"; rm -f voxtype/sensitive_field voxtype/do.json voxtype/outcome.json voxtype/pid kuwai/vox-press;'
+            files.command = ["sh", "-c", 'mkdir -p "$1/voxtype" "$1/kuwai"; cd "$1"; rm -f voxtype/sensitive_field voxtype/do.json voxtype/outcome.json voxtype/pid kuwai/vox-press kuwai/voxtype-pill-seat.json;'
                              + ' printf %s "$2" > kuwai/voxtype-pill.json; printf %s "$3" > voxtype/take_id; printf %s "$4" > mic.json;'
                              + ' printf %s \'{"address":"0xa","class":"com.t3tools.T3Code","title":"kuwai","pid":7}\' > voxtype/target_window;'
                              + ' [ "$5" = 1 ] && : > voxtype/sensitive_field; [ -n "$6" ] && printf %s "$6" > voxtype/pid; :',
@@ -214,13 +215,21 @@ ShellRoot {
             stepper.restart();
         }
         function rect(item) { const r = item.mapToItem(stage.contentItem, 0, 0, item.width, item.height); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }
+        FileView { id: seatRead; path: stage.rt + "/kuwai/voxtype-pill-seat.json"; blockLoading: true; blockAllReads: true; printErrors: false }
         function capture() {
             const s = states[at];
             const card = cardOf();
+            seatRead.reload();
+            const seat = seatRead.text() || "";
+            if (s[0].indexOf("x-") === 0) {
+                console.log("PILL_SEAT " + JSON.stringify({ id: s[0], seat: seat.trim(), showing: !!card && card.opacity > 0.01 }));
+                stage.next();
+                return;
+            }
             if (!card || card.opacity < 0.5) { fail(s[0] + ": the pill isn't showing"); return; }
             const said = find(card, c => c.text !== undefined && c.visible && c.opacity > 0.3 && String(c.text) !== "" && c.elide !== undefined && c.font && c.font.weight === Font.Medium);
             console.log("PILL_STATE " + JSON.stringify({ id: s[0], label: s[1], pill: rect(card), said: said ? String(said.text) : "", take: pill.takeId, pending: pill.pending, queued: pill.queued,
-                                                         line: [pill.tickOldText || "", pill.tickFreshText || ""].filter(x => x).join(" "), seat: pill.seatTop === true }));
+                                                         line: [pill.tickOldText || "", pill.tickFreshText || ""].filter(x => x).join(" "), seat: pill.seatTop === true, seatFile: seat.trim() }));
             stage.contentItem.grabToImage(result => {
                 if (!result.saveToFile("/out/" + s[0] + ".png")) { stage.fail("capture failed: " + s[0]); return; }
                 stage.next();

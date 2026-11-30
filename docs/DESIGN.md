@@ -235,7 +235,10 @@ Island moves takes back into the notch (the section below).
   anchor: it grows out of it, widens about it on the same spring (never a
   jump; a label wider than the room so far fades at the right edge) and folds
   back into it. The ticker stays one line there. A screen with no island
-  keeps the pill's own place.
+  keeps the pill's own place. While it shows, the pill writes its rect to
+  `kuwai/voxtype-pill-seat.json` (`{monitor, x, y, w, h}`, atomically; where
+  it is and where it is going, so it holds through a glide), which the ring
+  cuts a gap for and keeps its app tag clear of; the file goes with the pill.
 - **Switching windows mid-take:** the words go to the window that had focus at
   the key-down, and only while it has focus when they are written; otherwise
   the take is kept ("Kept · the window changed", **Bring it back**). While the
