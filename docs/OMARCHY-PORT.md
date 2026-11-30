@@ -7,6 +7,13 @@ it. Omarchy read at `quattro` [`189b42eb`](https://github.com/basecamp/omarchy/t
 (2026-11-30). Probes were read-only, taken on 2026-11-30 after 9 days 23 h of uptime.
 Nothing here has been applied to the machine.
 
+**Superseded in part by `docs/POWER-GPU.md` (2026-11-30, the owner's answers):**
+power-profiles-daemon replaces auto-cpufreq (`power`), thermald goes in (`thermald`),
+teo and the NVMe APST cap are adopted (`cpuidle`, `nvme`), zswap replaces zram once
+disk swap holds RAM (`zswap`), `session.slice` is protected (`session`), and NVIDIA
+gets its Linux 7.3 power-down fix (`nvidia-rtd3`). The verdicts below are as written
+before those answers.
+
 `O/` below links into that Omarchy commit: `O/etc/x` is
 `https://github.com/basecamp/omarchy/blob/189b42eb485051948344881d3a8b99737aee165b/etc/x`.
 

@@ -252,6 +252,7 @@ Singleton {
         out.agentTool = out.jump && h["x-kittymux-source"] === "tool";
         if (!out.icon) out.icon = imageOrIcon(n);
         out.severity = severityOf(n, out.severity);
+        if (Platform.omarchy) Omarchy.adaptNotif(h, out);
         return out;
     }
 

@@ -84,7 +84,7 @@ Singleton {
     // Caffeine, or you're dictating: talking to voxtype is no key or pointer
     // input, and the screen dimmed and locked mid-sentence. (voxtype's own
     // systemd-inhibit only spoke to hypridle; these monitors don't read it.)
-    readonly property bool held: Caffeine.on || (Activities.voxBusy && dictationLive) || appHeld
+    readonly property bool held: Caffeine.on || (Activities.voxBusy && dictationLive) || appHeld || (Platform.omarchy && Omarchy.stayAwake)
     property bool dictationLive: true
     Process {
         id: dictationCheck
@@ -198,7 +198,7 @@ Singleton {
     }
     function sleepIfIdle() {
         if (sleepIdle.enabled && sleepIdle.isIdle && !(Settings.idleNoSleepWhilePlaying && Media.playing))
-            Quickshell.execDetached(["sh", "-c", '"$1" lock --wait && exec systemctl suspend', "sh", root.kuwai]);
+            Quickshell.execDetached(["sh", "-c", '"$1" lock --wait && exec "$1" sleep', "sh", root.kuwai]);
     }
     Connections { target: Media; function onPlayingChanged() { if (Media.playing) afterMusic.stop(); else afterMusic.restart(); } }
     Timer { id: afterMusic; interval: 10000; onTriggered: root.sleepIfIdle() }

@@ -235,6 +235,7 @@ ShellRoot {
                 if (comp.status !== Component.Ready) { fail("scene " + s.id + ": " + s.panel + " did not load: " + comp.errorString()); return; }
                 hosted = comp.createObject(stage, props);
                 if (!hosted) { fail("scene " + s.id + ": " + s.panel + " did not start: " + comp.errorString()); return; }
+                if (s.workspace) for (const w of windowsOf()) w.screenWs = s.workspace;
                 for (const c of (s.calls || [])) hosted[c[0]].apply(hosted, stage.resolve(c[1] || []));
                 for (const k in (s.after || {})) hosted[k] = stage.resolve(s.after[k]);
                 settle.interval = s.settle || 900;
@@ -254,6 +255,9 @@ ShellRoot {
                 if (s.window) {
                     const wins = stage.windowsOf().filter(w => w.contentItem.width > 1 && w.contentItem.height > 1);
                     if (!wins.length) { stage.fail("scene " + s.id + ": " + s.panel + " opened no window"); return; }
+                    for (const k in (s.expectWindow || {})) {
+                        if (wins[0][k] !== s.expectWindow[k]) { stage.fail(s.id + ": expected " + k + " = " + s.expectWindow[k] + ", got " + wins[0][k]); return; }
+                    }
                     it = wins[0].contentItem;
                     const all = Array.from(it.children).filter(c => c.visible && c.width > 1 && c.height > 1);
                     const part = all.filter(c => stage.kind(c) !== "Elevation" && c.width * c.height < 0.9 * it.width * it.height);
@@ -283,7 +287,7 @@ ShellRoot {
                 }
                 const out = { id: s.id, panel: s.panel, kind: s.kind || "typical", scale: Theme.textScale,
                               w: grab.width, h: grab.height, wants: stage.screen && !(stage.cur && stage.cur.size) ? [grab.width, grab.height] : [stage.r1(it.implicitWidth), stage.r1(it.implicitHeight)],
-                              texts: [], targets: [], scrolls: [], covers: [], waiting: 0 };
+                              texts: [], targets: [], scrolls: [], covers: [], waiting: 0, wordless: s.wordless === true };
                 stage.walk(it, { clip: null, op: 1, scroll: false, path: [], layer: 0 }, out);
                 // In pieces: a log line has a length the logger may cut.
                 const json = JSON.stringify(out);

@@ -99,6 +99,7 @@ Singleton {
                     const d = JSON.parse(text);
                     if (d.error) { root.checkError = d.error; root.afterCheck(false); return; }
                     root.data = d;
+                    root.channelChoice = "";
                     root.afterCheck(!d.repoError);
                     // Approvals written by an earlier session still count.
                     const a = Object.assign({}, root.approvedSha);
@@ -327,13 +328,47 @@ Singleton {
     }
     function installNew(name) {
         if (running || lowSpace || aurReadOnly) return false;
-        plan = { repo: false, aur: [name], flatpak: [] };
+        plan = { repo: false, aur: [name], flatpak: [], add: [], remove: [] };
         starter.command = [bin, "start", "--aur", name];
         resetRun();
         ownedRun = true;
         running = true;
         starter.running = true;
         return true;
+    }
+    function change(op, name) {
+        const names = Array.isArray(name) ? name.slice() : [name];
+        const flat = op === "flatpak-add" || op === "flatpak-remove";
+        const ok = flat ? n => /^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,39}:)?[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+){2,}$/.test(String(n || ""))
+                        : n => /^[a-z0-9@._+-]{1,100}$/.test(String(n || ""));
+        if (running || !names.length || ["add", "remove", "flatpak-add", "flatpak-remove"].indexOf(op) < 0
+            || ((op === "add" || op === "flatpak-add") && lowSpace) || !names.every(ok)) return false;
+        plan = { repo: false, aur: [], flatpak: [], add: op === "add" ? names : [], remove: op === "remove" ? names : [] };
+        if (op === "flatpak-add") plan.flatpakAdd = names;
+        if (op === "flatpak-remove") plan.flatpakRemove = names;
+        starter.command = [bin, "start", "--" + op, ...names];
+        resetRun();
+        ownedRun = true;
+        running = true;
+        starter.running = true;
+        Island.open("updates", Island.screen, "pointer");
+        return true;
+    }
+    readonly property var orphansLeft: result && result.orphans ? result.orphans : []
+    function removeOrphans() { return change("remove", orphansLeft); }
+    readonly property var channelInfo: data && data.channel ? data.channel : ({ channel: "latest", days: 7, pin: "" })
+    property string channelChoice: ""
+    readonly property bool steady: channelChoice !== "" ? channelChoice === "steady" : channelInfo.channel === "steady"
+    readonly property bool handedOff: !!(data && data.handedOff)
+    function setSteady(on) {
+        if (channelProc.running || running) return;
+        channelChoice = on ? "steady" : "latest";
+        channelProc.command = [bin, "channel", channelChoice];
+        channelProc.running = true;
+    }
+    Process {
+        id: channelProc
+        onExited: (code, status) => { if (code !== 0) root.channelChoice = ""; root.localChanged = true; root.check(); }
     }
     function approve(name, automatic) {
         if (root.aurReadOnly) return;
@@ -373,11 +408,11 @@ Singleton {
     property var log: []
     property var result: null
     property string runError: ""
-    property var plan: ({ repo: false, aur: [], flatpak: [] })
+    property var plan: ({ repo: false, aur: [], flatpak: [], add: [], remove: [] })
 
     function run() {
         if (running || chosenCount === 0 || lowSpace) return;
-        plan = { repo: includeRepo && repoLive.length > 0, aur: chosenAur.slice(), flatpak: chosenFlatpak.slice() };
+        plan = { repo: includeRepo && repoLive.length > 0, aur: chosenAur.slice(), flatpak: chosenFlatpak.slice(), add: [], remove: [] };
         const args = [bin, "start"];
         if (plan.repo) args.push("--repo");
         if (plan.aur.length) args.push("--aur", ...plan.aur);
@@ -395,7 +430,7 @@ Singleton {
     // review (for this run only; you chose it), every Flatpak app.
     function runAll() {
         if (running || runnableCount === 0 || lowSpace) return;
-        plan = { repo: repoLive.length > 0, aur: aurReadOnly ? [] : aurLive.map(p => p.name), flatpak: flatpak.map(p => p.id) };
+        plan = { repo: repoLive.length > 0, aur: aurReadOnly ? [] : aurLive.map(p => p.name), flatpak: flatpak.map(p => p.id), add: [], remove: [] };
         if (!plan.repo && !plan.aur.length && !plan.flatpak.length) return;
         const args = [bin, "start"];
         if (plan.repo) args.push("--repo");
@@ -444,7 +479,7 @@ Singleton {
             onStreamFinished: {
                 let up = false;
                 try { up = JSON.parse(text).running; } catch (e) {}
-                if (up) { root.plan = { repo: true, aur: [], flatpak: [] }; root.resetRun(); root.running = true; root.jobSeen = true; follower.running = true; }
+                if (up) { root.plan = { repo: true, aur: [], flatpak: [], add: [], remove: [] }; root.resetRun(); root.running = true; root.jobSeen = true; follower.running = true; }
                 else missedDone.running = true;
             }
         }
@@ -579,9 +614,10 @@ Singleton {
         if (result && ownedRun) {
             if (result.log) shownFile.setText(result.log + "\n");
             const n = (result.installed || []).length;
+            const later = (result.restartWhy || []).length > 0 || !!result.restart;
             Moments.show(result.unknown || !result.ok
-                ? { kind: "update", glyph: "\u{f0026}", label: result.unknown ? "Update stopped" : result.partial ? "Partly updated" : "Updated, with things to look at", value: "", ring: -1, tone: Theme.orange }
-                : { kind: "update", glyph: "\u{f012c}", label: "Updated", value: n ? n + (n === 1 ? " package" : " packages") : "", ring: -1, tone: Theme.green }, 4000);
+                ? { kind: "update", glyph: "\u{f0026}", label: result.unknown ? "Update stopped" : result.partial ? "Partly updated" : "Updated, with things to look at", value: later ? "restart later" : "", ring: -1, tone: Theme.orange }
+                : { kind: "update", glyph: "\u{f012c}", label: "Updated", value: later ? "restart when ready" : n ? n + (n === 1 ? " package" : " packages") : "", ring: -1, tone: Theme.green }, 4000);
         }
         Qt.callLater(check);
     }
@@ -590,6 +626,7 @@ Singleton {
         const hasAur = plan.aur.length > 0;
         const repoEnd = hasAur ? 0.6 : 0.97;
         if (ev.e === "progress" && ev.phase === "repo") progress = 0.05 + (repoEnd - 0.05) * ev.k / Math.max(1, ev.n);
+        else if (ev.e === "progress" && (ev.phase === "add" || ev.phase === "remove")) progress = Math.max(progress, 0.05 + 0.92 * ev.k / Math.max(1, ev.n));
         else if (ev.e === "phase" && ev.id === "build") progress = Math.max(progress, 0.6 + 0.3 * ((ev.k || 1) - 1) / Math.max(1, ev.n || 1));
         else if (ev.e === "phase" && ev.id === "install") progress = Math.max(progress, 0.9);
         else if (ev.e === "progress" && ev.phase === "install") progress = 0.9 + 0.08 * ev.k / Math.max(1, ev.n);
@@ -619,7 +656,7 @@ Singleton {
                 } else if (ev.e === "plan") {
                     // What this run will do (kuwai-update writes it first), so
                     // the ring is scaled right when joining mid-run.
-                    root.plan = { repo: !!ev.repo, aur: ev.aur || [], flatpak: ev.flatpak || [] };
+                    root.plan = { repo: !!ev.repo, aur: ev.aur || [], flatpak: ev.flatpak || [], add: ev.add || [], remove: ev.remove || [] };
                 } else if (ev.e === "error") {
                     root.runError = ev.msg;
                 } else if (ev.e === "done") {
@@ -636,10 +673,9 @@ Singleton {
         if (result && result.log) Apps.open(result.log);
     }
     function terminal() {
-        // sysup in a terminal, for anything the panel leaves to paru.
-        if (Hyde.hasShell) { Hyde.run(["app", "system.update.sh", "up"], "Updating in a terminal"); return; }
-        Apps.run(["sh", "-c", 'for t in xdg-terminal-exec kitty ghostty foot alacritty wezterm konsole; do command -v "$t" >/dev/null || continue; case $t in xdg-terminal-exec) exec "$t" sh -c "$1" ;; wezterm) exec "$t" start -- sh -c "$1" ;; *) exec "$t" -e sh -c "$1" ;; esac; done',
-                  "sh", 'if command -v paru >/dev/null; then paru -Syu; elif command -v yay >/dev/null; then yay -Syu; else sudo pacman -Syu; printf "\\nAUR packages update once an AUR helper is installed.\\n"; fi; printf "\\nDone. Press Enter to close. "; read _']);
+        const inner = '"$1" upgrade; printf "\\nDone. Press Enter to close. "; read _';
+        Apps.run(["sh", "-c", 'for t in xdg-terminal-exec kitty ghostty foot alacritty wezterm konsole; do command -v "$t" >/dev/null || continue; case $t in xdg-terminal-exec) exec "$t" sh -c "$1" sh "$2" ;; wezterm) exec "$t" start -- sh -c "$1" sh "$2" ;; *) exec "$t" -e sh -c "$1" sh "$2" ;; esac; done',
+                  "sh", inner, Paths.bin + "/kuwai-pkgs"]);
     }
     function restart() { Quickshell.execDetached(["systemctl", "reboot"]); }
 

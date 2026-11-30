@@ -2,6 +2,7 @@
 set -eu
 DEST=${KUWAI_GREETER_DIR:-/var/lib/kuwai-greeter}
 KUWAI="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+if [ -f "$KUWAI/lib/platform.sh" ]; then . "$KUWAI/lib/platform.sh"; platform_is omarchy && exit 0; fi
 H="$DEST/home"
 
 if [ "$(id -u)" -ne 0 ] && [ -O "$DEST" ] && [ -w "$DEST" ]; then

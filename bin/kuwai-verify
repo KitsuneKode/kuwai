@@ -652,6 +652,13 @@ def place(what):
     tree = info["path"]
     if what == "update-helper":
         write_atomic(os.path.join(base, "kuwai-update-root"), read_small(os.path.join(tree, "bin/kuwai-update-root"), 1 << 20), 0o755)
+        guard = os.path.join(tree, "system/pacman/kuwai-pacman-guard")
+        if os.path.isfile(guard):
+            write_atomic(os.path.join(base, "kuwai-pacman-guard"), read_small(guard, 1 << 16), 0o755)
+            hooks = sysroot() + "/etc/pacman.d/hooks"
+            root_folder(hooks, sysroot() or "/")
+            write_atomic(os.path.join(hooks, "kuwai-update-guard.hook"),
+                         read_small(os.path.join(tree, "system/pacman/kuwai-update-guard.hook"), 1 << 16), 0o644)
         return {**info, "placed": os.path.join(base, "kuwai-update-root")}
     share = sysroot() + "/usr/local/share/kuwai"
     root_folder(share, sysroot() or "/")
