@@ -335,6 +335,20 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
   words, the ring around the window (pink while listening, periwinkle
   while writing) and shuush's pill when it shows (sent in `voxtype-pill.json` as
   `palette`) all take it; each colour reads at 4.5:1 or better on the island.
+- **The ring:** says where the words will go. A 2 px stroke round the target
+  window's corners (3 px on a light theme, solid 3 px with no glow in high
+  contrast) in the take's colour: pink listening, periwinkle writing and
+  commands, yellow when the mic is too quiet, a dim neutral for a private field
+  (no glow, no words), green flashed once when the words land. While the mic
+  hears you a glow breathes outside it with your voice (the pill's meter level,
+  30 ms up, 180 ms down, at most 0.45); silence settles to the stroke and draws
+  nothing. Enter is a fade with 0.99 to 1 scale on `enterMs`, a colour change
+  crossfades over `durBase`, exit is `exitMs`. Reduced motion keeps a still
+  ring. It shows on a shared screen (it reveals nothing); its words don't.
+  Nothing on it loops, and it isn't mapped between takes. Every GLSL variant of
+  its shader must compile (`tests/shell/test_shader_portability.py`): on
+  NVIDIA's EGL context Qt picks GLSL ES 1.00, where an integer `min()` failed
+  and the ring drew nothing from 27 Nov to 30 Nov 2026.
 - **Marks:** the dot, the bars and the glyphs grow with Text size; a glyph's
   stroke follows its words (bold beside an ending's semibold words, regular
   beside the live ones); one glyph gives way to the next by a cross-fade

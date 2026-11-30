@@ -40,16 +40,57 @@ export function quiet() {
     return { noise: FLOOR_DB + SPAN_DB, top: FLOOR_DB + SPAN_DB * 2, glow: 0 };
 }
 
-export function listen(s, peak, dtMs) {
+export function loudness(s, peak, dtMs) {
     const was = s || quiet();
     const p = Math.max(0, Number(peak) || 0);
     const db = p > 0 ? Math.max(FLOOR_DB, 20 * Math.log10(p)) : FLOOR_DB;
     const dt = Math.max(0, dtMs) / 1000;
     const noise = p > 0 ? (db < was.noise ? db : Math.min(db, was.noise + 2 * dt)) : was.noise;
     const top = Math.max(db, was.top - 4 * dt, noise + SPAN_DB);
-    const v = Math.max(0, Math.min(1, (db - noise) / (top - noise)));
-    const glow = v > was.glow ? was.glow + (v - was.glow) * 0.6 : was.glow * 0.82 + v * 0.18;
-    return { noise, top, glow };
+    return { noise, top, v: Math.max(0, Math.min(1, (db - noise) / (top - noise))) };
+}
+
+export function listen(s, peak, dtMs) {
+    const was = s || quiet();
+    const l = loudness(was, peak, dtMs);
+    const glow = l.v > was.glow ? was.glow + (l.v - was.glow) * 0.6 : was.glow * 0.82 + l.v * 0.18;
+    return { noise: l.noise, top: l.top, glow };
+}
+
+export const ATTACK_MS = 30;
+export const RELEASE_MS = 180;
+export const REST = 0.004;
+
+export function breathe(s, peak, dtMs) {
+    const was = s || quiet();
+    const l = loudness(was, peak, dtMs);
+    const tau = l.v > was.glow ? ATTACK_MS : RELEASE_MS;
+    const g = was.glow + (l.v - was.glow) * (1 - Math.exp(-Math.max(0, dtMs) / tau));
+    return { noise: l.noise, top: l.top, glow: g < REST ? 0 : Math.min(1, g) };
+}
+
+export const RING_KINDS = ['listening', 'writing', 'done', 'warn', 'private'];
+
+export function ringKind(phase, tone, privateTake) {
+    if (!phase) return '';
+    const live = tone === 'listening' || tone === 'writing' || tone === 'warn';
+    const during = ['listening', 'quiet', 'muted', 'silent-mic', 'writing', 'do-listening', 'do-working'].includes(phase);
+    if (privateTake) return during ? 'private' : '';
+    if (during && live) return tone;
+    return tone === 'done' && (phase === 'delivered' || phase === 'sent' || phase === 'did') ? 'done' : '';
+}
+
+export function ringLook(kind, seen) {
+    const s = seen || {};
+    if (s.contrast) return { stroke: 3, alpha: 1, glowMax: 0, breathes: false };
+    if (kind === 'private') return { stroke: 2, alpha: s.light ? 0.4 : 0.45, glowMax: 0, breathes: false };
+    const live = !!s.hearing && !s.still && (kind === 'listening' || kind === 'writing' || kind === 'warn');
+    return s.light ? { stroke: 3, alpha: 1, glowMax: live ? 0.3 : 0, breathes: live }
+                   : { stroke: 2, alpha: 0.9, glowMax: live ? 0.45 : 0, breathes: live };
+}
+
+export function shift(h0, h1, level) {
+    return { h0: [level, h0[0], h0[1], h0[2]], h1: [h0[3], h1[0], h1[1], h1[2]] };
 }
 
 export const PILL_STYLES = ['island', 'field', 'words', 'ticker', 'status'];
