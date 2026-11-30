@@ -2,6 +2,7 @@
 import importlib.machinery
 import json
 import io
+import os
 import importlib.util
 from pathlib import Path
 
@@ -187,3 +188,32 @@ def test_pacnew_names_the_way_to_the_helper_that_works(monkeypatch, tmp_path, ca
     monkeypatch.setattr(p, 'helper_cmd', lambda: None)
     assert p.apply(json.dumps([{'path': '/etc/x.conf', 'action': 'keep'}])) == 1
     assert 'kuwai update install-helper --trust-clone' in json.loads(capsys.readouterr().out)['log'][0]
+
+
+def test_an_unanswered_password_prompt_ends_the_wait(updater, monkeypatch):
+    m = updater
+    monkeypatch.setattr(m, 'helper_ok', lambda: True)
+    monkeypatch.setattr(m.os.path, 'isfile', lambda p: True)
+    monkeypatch.setattr(m, 'HELLO_WAIT', 0.2)
+    read, write = os.pipe()
+
+    class Silent:
+        def __init__(self, cmd):
+            self.stdout = os.fdopen(read, 'r')
+            self.stdin = io.StringIO()
+    monkeypatch.setattr(m.subprocess, 'Popen', lambda cmd, **kw: Silent(cmd))
+    root = m.Root(FakeRun())
+    assert root.open({'clean-cache': 2}) == m.PROMPT_WAITED and root.p is None
+    assert m.PROMPT_WAITED in m.AUTH_FAIL, "an unanswered prompt changed nothing, like a cancel"
+    assert 'Nobody answered' in m.cancelled_msg(rc=m.PROMPT_WAITED)
+    os.close(write)
+
+
+def test_a_helper_that_vanishes_mid_step_is_an_unknown_not_a_failure(updater, monkeypatch):
+    m = updater
+    monkeypatch.setattr(m, 'helper_ok', lambda: True)
+    monkeypatch.setattr(m.os.path, 'isfile', lambda p: True)
+    monkeypatch.setattr(m.subprocess, 'Popen', lambda cmd, **kw: Hello(cmd))
+    root = m.Root(FakeRun())
+    assert root.open({'clean-cache': 2}) == 0
+    assert root.run('clean-cache', keep=2) == m.HELPER_LOST

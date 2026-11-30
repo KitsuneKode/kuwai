@@ -117,3 +117,73 @@ def test_hold_remembers_the_version_you_had(m, tmp_path, monkeypatch):
     monkeypatch.setattr(m, "sh", lambda cmd, **kw: SimpleNamespace(stdout="linux-lts 6.12.9-1\n", returncode=0))
     assert m.hold("linux-lts", True)["linux-lts"]["version"] == "6.12.9-1"
     assert m.hold("linux-lts", False) == {}
+
+
+def test_installing_and_removing_ride_one_prompt_after_the_update(m, monkeypatch):
+    have = {"nano": "8.0-1"}
+    monkeypatch.setattr(m, "installed_version", lambda name: have.get(name, ""))
+
+    class Doing(m.Root):
+        def __init__(self, R):
+            self.helper, self.p, self.prompts, self.transaction = True, True, 1, []
+
+        def open(self, binding=None):
+            m.opened = dict(binding or {})
+            return 0
+
+        def run(self, op, **kw):
+            m.calls.append((op, kw.get("pkgs")))
+            if op == "add":
+                have.update({p: "1-1" for p in kw["pkgs"]})
+            if op == "remove":
+                [have.pop(p, None) for p in kw["pkgs"]]
+            return 0
+    monkeypatch.setattr(m, "Root", Doing)
+    assert m.run_locked(["--repo", "--add", "ripgrep", "--remove", "nano"]) == 0
+    assert m.opened == {"upgrade": m.plan_token(["linux 7.3-1"]), "hold": [], "add": ["ripgrep"], "remove": ["nano"]}
+    assert m.calls == [("upgrade", None), ("add", ["ripgrep"]), ("remove", ["nano"])], "installs come after the update, never before"
+    done, _ = m.done()
+    assert done["added"] == ["ripgrep"] and done["removed"] == ["nano"] and done["ok"] is True
+
+
+def test_a_package_that_didnt_install_says_so(m, monkeypatch):
+    monkeypatch.setattr(m, "installed_version", lambda name: "")
+    m.answers = {"add": 1}
+    assert m.run_locked(["--add", "ripgrep"]) == 1
+    done, errors = m.done()
+    assert done["added"] == [] and done["ok"] is False and "update first" in errors[-1]["msg"]
+
+
+def test_a_repository_is_added_before_anything_else(m):
+    key = "ab" * 20
+    m.answers = {}
+    assert m.run_locked(["--repo-add", "cider", "https://repo.example.org/$arch", key, "--repo"]) == 0
+    assert m.calls[:2] == ["repo", "upgrade"]
+    assert m.opened["repo"] == {"name": "cider", "server": "https://repo.example.org/$arch", "key": key.upper()}
+    assert m.prompt_args({"repo": m.opened["repo"]}) == ["repo=cider", "server=https://repo.example.org/$arch", f"key={key.upper()}"]
+    with pytest.raises(SystemExit):
+        m.new_repo(["cider", "http://plain.example/", key])
+
+
+def test_both_halves_agree_on_what_a_repository_is(m):
+    loader = importlib.machinery.SourceFileLoader("outcome_root", str(ROOT / "bin/kuwai-update-root"))
+    spec = importlib.util.spec_from_loader("outcome_root", loader)
+    root = importlib.util.module_from_spec(spec)
+    loader.exec_module(root)
+    for name in ("REPO_NAME", "SERVER", "KEY"):
+        assert getattr(m, name).pattern == getattr(root, name).pattern, name
+
+
+def test_a_terminal_follows_the_job_to_its_end(m, capsys, monkeypatch):
+    events = [{"e": "plan", "repo": False}, {"e": "phase", "id": "add", "label": "Installing ripgrep"},
+              {"e": "log", "line": "(1/1) installing ripgrep"},
+              {"e": "done", "ok": True, "added": ["ripgrep"], "skipped": [{"pkg": "x", "why": "not reviewed"}]}]
+    with open(m.EVENTS, "w") as f:
+        f.write("".join(json.dumps(e) + "\n" for e in events))
+    assert m.follow(wait=0) == 0
+    assert capsys.readouterr().out.splitlines() == ["→ Installing ripgrep", "  (1/1) installing ripgrep",
+                                                    "Installed: ripgrep", "· x: not reviewed", "Done."]
+    with open(m.EVENTS, "w") as f:
+        f.write(json.dumps(events[1]) + "\n")
+    monkeypatch.setattr(m, "update_running", lambda: False)
+    assert m.follow(wait=0) == 1, "a job that ended without its done is no success"

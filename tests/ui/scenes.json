@@ -10338,6 +10338,160 @@
    ]
   },
   {
+   "id": "updates/installing",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": false,
+      "aur": [],
+      "flatpak": [],
+      "add": [
+       "ripgrep"
+      ],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "running",
+     true
+    ],
+    [
+     "Updates",
+     "phase",
+     "add"
+    ],
+    [
+     "Updates",
+     "phaseLabel",
+     "Installing ripgrep"
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "add"
+     ]
+    ],
+    [
+     "Updates",
+     "progress",
+     0.45
+    ],
+    [
+     "Updates",
+     "currentLine",
+     "(1/1) installing ripgrep"
+    ]
+   ]
+  },
+  {
+   "id": "updates/installed",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": false,
+      "aur": [],
+      "flatpak": [],
+      "add": [
+       "ripgrep"
+      ],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "add",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": null,
+      "added": [
+       "ripgrep"
+      ],
+      "installed": [],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1
+     }
+    ]
+   ]
+  },
+  {
+   "id": "updates/remove-refused",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "worst",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": false,
+      "aur": [],
+      "flatpak": [],
+      "add": [],
+      "remove": [
+       "python-a-very-long-package-name-for-the-scientific-computing-stack-bindings"
+      ]
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "remove",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "runError",
+     "python-a-very-long-package-name-for-the-scientific-computing-stack-bindings wasn't removed (see the log): something you have may still need it."
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": false,
+      "repo": null,
+      "removed": [],
+      "installed": [],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1
+     }
+    ]
+   ]
+  },
+  {
    "id": "system/typical",
    "name": "system",
    "panel": "SystemPanel"
