@@ -84,7 +84,7 @@ Singleton {
     readonly property var presets: [
         { id: "everyday", label: "Everyday",  about: "Each screen at its configured refresh rate" },
         { id: "accurate", label: "Accurate",  about: "Night Shift held off · strict color pipeline, for judging color" },
-        { id: "movie",    label: "Movie",     about: "Monitor at 120 Hz: 24, 30 and 60 fps play without judder" },
+        { id: "movie",    label: "Movie",     about: "Use 120 Hz on supported external screens for even film cadence" },
         { id: "gaming",   label: "Game",      about: "Game look: no blur, shadows or animation · tearing allowed" },
         { id: "battery",  label: "Battery",   about: "Built-in screen at 60 Hz" }
     ]
@@ -237,17 +237,12 @@ Singleton {
         Process { onExited: destroy() }
     }
 
-    // ── HDR notice ───────────────────────────────────────────────────────
-    // Hyprland switches a screen to HDR by itself when an HDR video or game
-    // goes fullscreen (render.cm_auto_hdr) and says nothing about it. So just
-    // after a fullscreen change, look three times (the switch lands a moment
-    // later): a screen newly in HDR gets a moment in the notch.
     property var hdrOn: ({})                  // screen name → true while in HDR
     property var hdrWire: ({})                // kuwai-hdr's last reading: name → { hdr, eotf, maxNits, colorspace }
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name !== "fullscreen") return;
+            if (!["configreloaded", "monitoraddedv2", "monitorremoved"].includes(event.name)) return;
             root.hdrLooks = 0;
             hdrLook.restart();
         }

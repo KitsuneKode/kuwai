@@ -27,7 +27,7 @@ FocusScope {
 
     readonly property string kuwai: Paths.bin + "/kuwai"
     readonly property var sections: SettingsIndex.sections   // services/SettingsIndex (the launcher searches it too)
-    property int current: 0
+    property int current: Math.max(0, SettingsIndex.sections.findIndex(x => x.id === "bar"))
     property string initialPage: ""
     property alias searchText: search.text       // for the screenshot preview (TestHook)
 
@@ -90,7 +90,7 @@ FocusScope {
         if (page) Island.settingsPage = "";
     }
     onInitialPageChanged: if (initialPage) { goTo(initialPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
-    Component.onCompleted: { goTo(initialPage || Island.settingsPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
+    Component.onCompleted: { Account.load(); goTo(initialPage || Island.settingsPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
     Connections { target: Island; function onSettingsPageChanged() { settings.goTo(Island.settingsPage); } }
 
     // ↑ ↓ sections · Tab / ⇧Tab the page's controls (Tab used to switch
@@ -236,7 +236,10 @@ FocusScope {
           clip: true
           boundsBehavior: Flickable.StopAtBounds
           interactive: contentHeight > height
-          function reveal(i) { revealAt(i * 38, 36); }
+          function reveal(i) {
+              const it = i === 0 ? meRow : sideRep.itemAt(i - 1);
+              if (it) revealAt(it.y, it.height);
+          }
           function revealAt(y, h) {
               if (y < contentY) contentY = y;
               else if (y + h > contentY + height) contentY = y + h - height;
@@ -248,7 +251,7 @@ FocusScope {
             height: sideCol.implicitHeight
             FluidHighlight {
                 z: 0
-                target: !settings.query && settings.current >= 0 && settings.current < sideRep.count ? sideRep.itemAt(settings.current) : null
+                target: settings.query || settings.current < 0 ? null : settings.current === 0 ? meRow : sideRep.itemAt(settings.current - 1)
                 lit: target !== null
                 radius: Theme.r2
                 fill: Theme.wash(2)
@@ -262,14 +265,22 @@ FocusScope {
             Accessible.role: Accessible.PageTabList
             Accessible.name: "Settings"
 
+            AccountRow {
+                id: meRow
+                width: parent.width
+                on: settings.current === 0
+                onPicked: settings.current = 0
+            }
+            Item { width: 1; height: Theme.s2 }
             Repeater {
                 id: sideRep
-                model: settings.sections
+                model: settings.sections.slice(1)
                 Rectangle {
                     id: item
                     required property var modelData
                     required property int index
-                    readonly property bool on: settings.current === index
+                    readonly property int at: index + 1
+                    readonly property bool on: settings.current === at
                     width: parent.width
                     height: Math.max(36, sideLabel.implicitHeight + 10)
                     radius: Theme.r2
@@ -285,11 +296,11 @@ FocusScope {
                     Label { id: sideLabel; anchors { left: chip.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                     wrapMode: Text.Wrap; maximumLineCount: 2
                     text: item.modelData.label; size: Theme.tBody; weight: Theme.wMedium; color: item.on ? Theme.textPrimary : Theme.textSecondary }
-                    MouseArea { id: itemArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: settings.current = item.index }
+                    MouseArea { id: itemArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: settings.current = item.at }
                     Accessible.role: Accessible.PageTab
                     Accessible.name: item.modelData.label
                     Accessible.selected: item.on
-                    Accessible.onPressAction: settings.current = item.index
+                    Accessible.onPressAction: settings.current = item.at
                 }
             }
         }
@@ -393,7 +404,7 @@ FocusScope {
                 width: parent.width
                 opacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, pageSpring.value))
                 transform: Translate { y: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, pageSpring.value))) * Theme.s2 }
-                sourceComponent: [barPage, clockPage, notifPage, assistantPage, appearancePage, motionPage, keyboardPage, shortcutsPage, pointerPage, displaysPage, islandRestPage, dictationPage, soundPage, workspacesPage, powerPage, saverPage, timePage, clipboardPage, updatesPage, aboutPage][settings.current]
+                sourceComponent: [accountPage, barPage, clockPage, notifPage, assistantPage, appearancePage, motionPage, keyboardPage, shortcutsPage, pointerPage, displaysPage, islandRestPage, dictationPage, soundPage, workspacesPage, powerPage, saverPage, timePage, clipboardPage, updatesPage, aboutPage][settings.current]
             }
         }
         ScrollFade { flickable: pageFlick }
@@ -847,6 +858,10 @@ FocusScope {
         }
     }
     Component {
+        id: accountPage
+        AccountPage {}
+    }
+    Component {
         id: shortcutsPage
         ShortcutsPage {}
     }
@@ -1097,6 +1112,7 @@ FocusScope {
         id: powerPage
         Column {
             spacing: 18
+            PowerModeGroups { width: parent.width }
             // Wellbeing (services/Wellbeing): two quiet nudges on the notch.
             SettingsGroup {
                 title: "Wellbeing"

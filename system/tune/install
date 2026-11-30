@@ -2,7 +2,8 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 ROOT=""; DRY=0; TRUST=0; MODE=install; REBUILD=1; ONLY=""; SKIP=""
-ALL="sysctl thp zram oomd logind resolved initramfs wait-online sleep-stats"
+ALL="sysctl thp zram oomd logind resolved initramfs wait-online sleep-stats power thermald nvidia-rtd3 cpuidle nvme session zswap"
+OPTIN="hibernate"
 
 usage() {
     echo "usage: sudo /usr/local/lib/kuwai/current/system/tune/install [--list] [--only a,b] [--skip a,b] [--undo] [--dry-run] [--no-initramfs] [--trust-clone] [--root DIR]
@@ -17,6 +18,15 @@ usage() {
     initramfs    no nouveau and its firmware in the boot image when NVIDIA's driver is early-loaded
     wait-online  boot doesn't wait for the network (masks NetworkManager-wait-online)
     sleep-stats  records the battery used by every sleep in /var/lib/kuwai/sleep-history.tsv
+    power        power-profiles-daemon instead of auto-cpufreq (Fn+Q, Settings and the CPU agree)
+    thermald     Intel's thermal daemon, with the firmware's own limits
+    nvidia-rtd3  the NVIDIA GPU powers off when idle (Linux 7.3 probe fix; next boot)
+    cpuidle      the teo idle governor (snappier wake-ups from short idles)
+    nvme         NVMe drives wake from idle in at most 15 ms
+    session      the shell, dictation and Hyprland keep their memory under pressure
+    zswap        one swap layer: zswap in front of the disk, no zram (next boot; needs disk swap >= RAM)
+  opt-in (only with --only):
+    hibernate    suspend-then-hibernate on battery, plain sleep on the charger (needs swap >= RAM)
   --list          says which parts apply here and which are installed
   --only, --skip  a comma-separated list of the parts above
   --undo          removes what this installed (a file changed since is left, and named)
@@ -44,7 +54,7 @@ while [ $# -gt 0 ]; do
 done
 
 for part in ${ONLY//,/ } ${SKIP//,/ }; do
-    case " $ALL " in *" $part "*) ;; *) echo "no part called $part (see --help)" >&2; exit 2 ;; esac
+    case " $ALL $OPTIN " in *" $part "*) ;; *) echo "no part called $part (see --help)" >&2; exit 2 ;; esac
 done
 
 if [ -z "$ROOT" ] && [ $DRY = 0 ] && [ $LIST = 0 ] && [ "$(id -u)" != 0 ]; then
@@ -81,6 +91,7 @@ live() {
 
 wanted() {
     local p=$1
+    case " $OPTIN " in *" $p "*) [ -n "$ONLY" ] || return 1 ;; esac
     [ -z "$ONLY" ] || case ",$ONLY," in *",$p,"*) ;; *) return 1 ;; esac
     case ",$SKIP," in *",$p,"*) return 1 ;; esac
     return 0
@@ -96,7 +107,29 @@ files_of() {
         resolved) echo etc/systemd/resolved.conf.d/10-kuwai-no-llmnr.conf ;;
         initramfs) echo etc/mkinitcpio.conf.d/90-kuwai-kms.conf ;;
         sleep-stats) echo usr/lib/systemd/system-sleep/kuwai-sleep-stats ;;
+        nvidia-rtd3) echo etc/modprobe.d/90-kuwai-nvidia-rtd3.conf usr/local/lib/kuwai/nvidia-rtd3-rebind etc/systemd/system/kuwai-nvidia-rtd3.service ;;
+        cpuidle) echo etc/tmpfiles.d/kuwai-cpuidle.conf ;;
+        nvme) echo etc/udev/rules.d/60-kuwai-nvme-apst.rules ;;
+        session) echo etc/systemd/user/session.slice.d/10-kuwai.conf etc/systemd/user/voxtype.service.d/10-kuwai-session.conf etc/systemd/system/session-.scope.d/10-kuwai.conf etc/systemd/system/user-.slice.d/10-kuwai.conf etc/systemd/system/user@.service.d/10-kuwai-memory.conf ;;
+        zswap) echo etc/systemd/zram-generator.conf.d/95-kuwai-zswap.conf etc/tmpfiles.d/kuwai-zswap.conf ;;
+        hibernate) echo etc/systemd/sleep.conf.d/20-kuwai-hibernate.conf etc/systemd/logind.conf.d/30-kuwai-sleep.conf ;;
     esac
+}
+
+units_of() {
+    case $1 in
+        power) printf '%s\n' "disable auto-cpufreq.service" "unmask power-profiles-daemon.service" "enable power-profiles-daemon.service" ;;
+        thermald) printf '%s\n' "enable thermald.service" ;;
+        nvidia-rtd3) printf '%s\n' "enable kuwai-nvidia-rtd3.service" ;;
+    esac
+}
+
+kb_of() { awk -v k="$1" '$1 == k":" {print $2; exit}' "$ROOT/proc/meminfo" 2>/dev/null; }
+disk_swap_kb() { awk 'NR > 1 && $1 !~ /zram/ {s += $3} END {print s + 0}' "$ROOT/proc/swaps" 2>/dev/null || echo 0; }
+swap_holds_ram() {
+    local ram swap
+    ram=$(kb_of MemTotal); swap=$(disk_swap_kb)
+    [ -n "$ram" ] && [ "${swap:-0}" -ge "$ram" ]
 }
 
 applies() {
@@ -106,6 +139,13 @@ applies() {
         resolved) [ -e "$ROOT/usr/lib/systemd/systemd-resolved" ] ;;
         initramfs) [ -e "$ROOT/etc/mkinitcpio.conf" ] ;;
         wait-online) [ -e "$ROOT/usr/lib/systemd/system/NetworkManager-wait-online.service" ] ;;
+        power) [ -e "$ROOT/usr/lib/power-profiles-daemon" ] ;;
+        thermald) [ -e "$ROOT/usr/bin/thermald" ] ;;
+        nvidia-rtd3) [ -d "$ROOT/proc/driver/nvidia/gpus" ] ;;
+        cpuidle) grep -qw teo "$ROOT/sys/devices/system/cpu/cpuidle/available_governors" 2>/dev/null ;;
+        nvme) [ -d "$ROOT/sys/class/nvme" ] ;;
+        zswap) [ -d "$ROOT/sys/module/zswap" ] && swap_holds_ram ;;
+        hibernate) [ -e "$ROOT/sys/power/disk" ] && swap_holds_ram ;;
         *) return 0 ;;
     esac
 }
@@ -185,6 +225,7 @@ recover_file() {
 put() {
     local rel=$1 mode=0644 sum old current dest=$ROOT/$1
     [ "${rel#usr/lib/systemd/system-sleep/}" != "$rel" ] && mode=0755
+    [ "${rel#usr/local/lib/kuwai/}" != "$rel" ] && mode=0755
     if [ $DRY = 1 ]; then
         act install -D -m "$mode" "${OWN[@]}" "$HERE/$rel" "$dest"
         return
@@ -228,7 +269,7 @@ take() {
 }
 
 state_of() {
-    local p=$1 rel all=1 any=0
+    local p=$1 rel u all=1 any=0
     if [ "$p" = wait-online ]; then
         recorded "mask NetworkManager-wait-online.service" && echo installed || echo -
         return
@@ -236,16 +277,50 @@ state_of() {
     for rel in $(files_of "$p"); do
         if [ -n "$(file_hash file "$rel")$(file_hash pending "$rel")" ]; then any=1; else all=0; fi
     done
+    while read -r u; do
+        [ -n "$u" ] || continue
+        if recorded "$u"; then any=1; else all=0; fi
+    done < <(units_of "$p")
     if [ $all = 1 ]; then echo installed; elif [ $any = 1 ]; then echo partly; else echo -; fi
 }
 
 if [ $LIST = 1 ]; then
-    for p in $ALL; do
+    for p in $ALL $OPTIN; do
         if applies "$p"; then a=applies; else a="not here"; fi
-        printf '%-12s %-9s %s\n' "$p" "$a" "$(state_of "$p")"
+        case " $OPTIN " in *" $p "*) a="$a,opt-in" ;; esac
+        printf '%-12s %-16s %s\n' "$p" "$a" "$(state_of "$p")"
     done
     exit 0
 fi
+
+svc() {
+    local verb=$1 unit=$2
+    if [ $LIVE = 1 ] && [ $DRY = 0 ]; then
+        case $verb in
+            disable) systemctl -q is-enabled "$unit" 2>/dev/null || return 0 ;;
+            unmask) [ "$(systemctl is-enabled "$unit" 2>/dev/null)" = masked ] || return 0 ;;
+            enable) if systemctl -q is-enabled "$unit" 2>/dev/null; then [ "${3:-}" = later ] || live systemctl start "$unit"; return 0; fi ;;
+        esac
+    fi
+    case $verb in
+        disable) live systemctl disable --now "$unit" ;;
+        unmask) live systemctl unmask "$unit" ;;
+        enable) if [ "${3:-}" = later ]; then live systemctl enable "$unit"; else live systemctl enable --now "$unit"; fi ;;
+    esac
+    record "$verb $unit"
+}
+
+unsvc() {
+    local line=$1 verb unit
+    recorded "$line" || return 0
+    verb=${line%% *}; unit=${line#* }
+    case $verb in
+        enable) live systemctl disable --now "$unit" ;;
+        unmask) live systemctl mask "$unit" ;;
+        disable) live systemctl enable --now "$unit" ;;
+    esac
+    forget "$line"
+}
 
 if [ $DRY = 0 ]; then
     if [ -L "$KEEP" ] || [ -L "$MANIFEST" ] || { [ -e "$MANIFEST" ] && [ ! -f "$MANIFEST" ]; }; then
@@ -284,8 +359,14 @@ rebuild() {
 }
 
 if [ $MODE = undo ]; then
-    for p in $ALL; do
-        wanted "$p" || continue
+    for p in $ALL $OPTIN; do
+        [ -z "$ONLY" ] || case ",$ONLY," in *",$p,"*) ;; *) continue ;; esac
+        case ",$SKIP," in *",$p,"*) continue ;; esac
+        case $p in
+            power) unsvc "enable power-profiles-daemon.service"; unsvc "unmask power-profiles-daemon.service"; unsvc "disable auto-cpufreq.service" ;;
+            thermald) unsvc "enable thermald.service" ;;
+            nvidia-rtd3) unsvc "enable kuwai-nvidia-rtd3.service" ;;
+        esac
         if [ "$p" = wait-online ]; then
             if recorded "mask NetworkManager-wait-online.service"; then
                 live systemctl unmask NetworkManager-wait-online.service
@@ -304,8 +385,10 @@ if [ $MODE = undo ]; then
         done
         [ $had = 1 ] || continue
         case $p in
-            initramfs) rebuild ;;
-            logind) live systemctl reload systemd-logind || say "logind: back to 5 s at the next boot" ;;
+            initramfs|nvidia-rtd3) rebuild ;;
+            logind|hibernate) live systemctl reload systemd-logind || say "logind: back as it was at the next boot" ;;
+            nvme) live udevadm control --reload || true ;;
+            session) live systemctl daemon-reload || true ;;
             resolved) live systemctl try-reload-or-restart systemd-resolved || true ;;
         esac
     done
@@ -314,9 +397,19 @@ if [ $MODE = undo ]; then
 fi
 
 later=()
-for p in $ALL; do
+ZSWAP=0
+wanted zswap && applies zswap && ZSWAP=1
+for p in $ALL $OPTIN; do
     wanted "$p" || continue
-    if ! applies "$p"; then say "skipped $p: not on this machine"; continue; fi
+    if [ "$p" = zram ] && [ $ZSWAP = 1 ]; then say "skipped zram: zswap replaces it"; continue; fi
+    if ! applies "$p"; then
+        case $p in
+            zswap|hibernate) say "skipped $p: the disk swap is smaller than RAM (docs/POWER-GPU.md: make room first)" ;;
+            *) say "skipped $p: not on this machine" ;;
+        esac
+        continue
+    fi
+    [ "$p" = zswap ] && take etc/systemd/zram-generator.conf.d/90-kuwai.conf
     for rel in $(files_of "$p"); do put "$rel"; done
     case $p in
         sysctl) live /usr/lib/systemd/systemd-sysctl "$ROOT/etc/sysctl.d/90-kuwai-power.conf" ;;
@@ -338,6 +431,28 @@ for p in $ALL; do
             record "mask NetworkManager-wait-online.service"
             later+=("wait-online: the next boot reaches the desktop without waiting for the network") ;;
         sleep-stats) later+=("sleep-stats: each sleep from now adds a row to /var/lib/kuwai/sleep-history.tsv") ;;
+        power)
+            svc disable auto-cpufreq.service
+            svc unmask power-profiles-daemon.service
+            svc enable power-profiles-daemon.service
+            later+=("power: Fn+Q, Settings and the CPU now share one profile (powerprofilesctl)") ;;
+        thermald) svc enable thermald.service ;;
+        nvidia-rtd3)
+            live systemctl daemon-reload
+            svc enable kuwai-nvidia-rtd3.service later
+            rebuild
+            later+=("nvidia-rtd3: from the next boot the NVIDIA GPU can power off; cat /run/kuwai/nvidia-rtd3 says whether it did") ;;
+        cpuidle) live systemd-tmpfiles --create "$ROOT/etc/tmpfiles.d/kuwai-cpuidle.conf" ;;
+        nvme)
+            live udevadm control --reload
+            live udevadm trigger --action=change --subsystem-match=nvme ;;
+        session)
+            live systemctl daemon-reload
+            later+=("session: your user manager reads it after 'systemctl --user daemon-reload'; dictation moves at the next login") ;;
+        zswap) later+=("zswap: from the next boot zswap compresses in front of the disk swap and zram is gone") ;;
+        hibernate)
+            live systemctl reload systemd-logind || later+=("hibernate: the lid uses it from the next boot")
+            later+=("hibernate: test it once with work open (systemctl hibernate) before trusting the lid with it") ;;
     esac
 done
 for l in "${later[@]}"; do say "$l"; done

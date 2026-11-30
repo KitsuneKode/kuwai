@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ATTACK_MS, RELEASE_MS, breathe, captionWanted, listen, logical, pillWish, place, quiet, ringKind, ringLook, shift, under } from '../../shell/modules/voxtype/voxRing.mjs';
+import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, RELEASE_MS, RING_TONE, VARIANTS, breathe, companionHue, companionLightness, drift, ribbonPlace, variantMix, captionWanted, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot, under } from '../../shell/modules/voxtype/voxRing.mjs';
 import { tone } from '../../shell/services/dictationLive.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -84,7 +84,7 @@ describe('what the pill is told', () => {
   test('the style, the text size and the target window in its monitor\'s pixels', () => {
     const b = place('0xa', [win()], [dp], look);
     expect(pillWish('ticker', 1.2, b, 3)).toEqual({ style: 'ticker', textScale: 1.2,
-      target: { address: '0xa', monitor: 'DP-3', x: 17, y: 48, w: 2526, h: 1380, seam: 1434.5 }, glide: null, still: false });
+      target: { address: '0xa', monitor: 'DP-3', x: 17, y: 48, w: 2526, h: 1380, seam: 1434.5, top: 41.5 }, glide: null, still: false });
   });
   test('fullscreen: the target is the whole screen', () => {
     const b = place('0xa', [win({ fullscreen: 2, at: [1920, 0], size: [2560, 1440] })], [dp], look);
@@ -131,7 +131,7 @@ describe('one palette for the island, the ring and the pill', () => {
   test('the ring and the island draw from it, not from the system red or the accent', () => {
     const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
     const ring = read('modules/voxtype/VoxTarget.qml');
-    expect(ring).toContain('Theme.dictation[shownKind]');
+    expect(ring).toContain('Theme.dictation[VoxRing.RING_TONE[shownKind]]');
     expect(ring).not.toMatch(/Theme\.(red|orange|green|accent)\b/);
     expect(ring).toContain('Theme.dictation, { hide: Notifs.sharing');
     const mark = read('modules/island/DictationMark.qml');
@@ -147,12 +147,17 @@ describe('one palette for the island, the ring and the pill', () => {
 
 describe('the ring says where the words go, in the take\'s colour', () => {
   const kind = (phase, priv) => ringKind(phase, tone(phase), !!priv);
-  test('listening, writing and commands, a warning while the mic is too quiet', () => {
+  test('dictation and a command are different kinds, a warning while the mic is too quiet', () => {
     expect(kind('listening')).toBe('listening');
     expect(kind('writing')).toBe('writing');
-    expect(kind('do-listening')).toBe('writing');
-    expect(kind('do-working')).toBe('writing');
+    expect(kind('do-listening')).toBe('command');
+    expect(kind('do-working')).toBe('command');
     for (const p of ['quiet', 'muted', 'silent-mic']) expect(kind(p)).toBe('warn');
+  });
+  test('dictation is pink while it listens and writes, a command lavender', () => {
+    expect(RING_TONE.listening).toBe('listening');
+    expect(RING_TONE.writing).toBe('listening');
+    expect(RING_TONE.command).toBe('writing');
   });
   test('typed, sent or done flashes green; every other ending lets it go', () => {
     for (const p of ['delivered', 'sent', 'did']) expect(kind(p)).toBe('done');
@@ -166,8 +171,9 @@ describe('the ring says where the words go, in the take\'s colour', () => {
 
 describe('how strong the ring is', () => {
   test('dark: a 2 px stroke and a glow of at most 0.45 while the mic hears you', () => {
-    expect(ringLook('listening', { hearing: true })).toEqual({ stroke: 2, alpha: 0.9, glowMax: 0.45, breathes: true });
+    expect(ringLook('listening', { hearing: true })).toMatchObject({ stroke: 2, alpha: 0.9, glowMax: 0.45, breathes: true, pulse: 0, sweep: false });
     expect(ringLook('writing', { hearing: false }).glowMax).toBe(0);
+    expect(ringLook('writing', {}).alpha).toBeLessThan(ringLook('listening', {}).alpha);
     expect(ringLook('done', { hearing: true }).breathes).toBe(false);
   });
   test('light: a fuller 3 px stroke, a softer glow', () => {
@@ -177,7 +183,7 @@ describe('how strong the ring is', () => {
     expect(l.glowMax).toBeLessThan(0.45);
   });
   test('high contrast: solid 3 px, no glow; reduced motion: a still ring; private: no glow', () => {
-    expect(ringLook('listening', { contrast: true, hearing: true })).toEqual({ stroke: 3, alpha: 1, glowMax: 0, breathes: false });
+    expect(ringLook('listening', { contrast: true, hearing: true })).toMatchObject({ stroke: 3, alpha: 1, glowMax: 0, breathes: false, pulse: 0 });
     expect(ringLook('listening', { still: true, hearing: true })).toMatchObject({ glowMax: 0, breathes: false });
     expect(ringLook('private', { hearing: true })).toMatchObject({ glowMax: 0, breathes: false });
   });
@@ -224,6 +230,165 @@ describe('the ring is wired as it is drawn', () => {
     expect(ring).toContain('!Notifs.sharing && !DictationLive.privateTake');
   });
 });
+
+describe('on the charger and on battery', () => {
+  test('battery: no glow, the stroke brightens with the voice, sampled less often', () => {
+    const b = ringLook('listening', { hearing: true, battery: true });
+    expect(b).toMatchObject({ glowMax: 0, breathes: true, pulse: 1, tickMs: BATTERY_TICK_MS });
+    expect(ringLook('listening', { hearing: true }).tickMs).toBeLessThan(BATTERY_TICK_MS);
+  });
+  test('battery and silence or reduced motion: nothing moves', () => {
+    expect(ringLook('listening', { hearing: false, battery: true }).pulse).toBe(0);
+    expect(ringLook('listening', { hearing: true, battery: true, still: true })).toMatchObject({ pulse: 0, breathes: false });
+  });
+});
+
+describe('a command looks and moves unlike dictation', () => {
+  test('a slower breath and one sweep as it starts; none with reduced motion', () => {
+    const c = ringLook('command', { hearing: true });
+    expect(c).toMatchObject({ breathes: true, sweep: true, attackMs: COMMAND_MOTION.attackMs, releaseMs: COMMAND_MOTION.releaseMs });
+    expect(c.releaseMs).toBeGreaterThan(ringLook('listening', { hearing: true }).releaseMs * 2);
+    expect(ringLook('listening', { hearing: true }).sweep).toBe(false);
+    expect(ringLook('command', { hearing: true, still: true }).sweep).toBe(false);
+  });
+  test('the slow release holds the glow longer', () => {
+    let fast = { ...quiet(), glow: 1 }, slow = { ...quiet(), glow: 1 };
+    for (let t = 0; t < 200; t += 40) { fast = breathe(fast, 0, 40); slow = breathe(slow, 0, 40, COMMAND_MOTION.attackMs, COMMAND_MOTION.releaseMs); }
+    expect(slow.glow).toBeGreaterThan(fast.glow * 2);
+  });
+});
+
+describe('the app tag on the ring', () => {
+  const scr = { ...dp, x: 0 };
+  const tiled = place('0xa', [win({ at: [17, 48] })], [scr], look);
+  const size = { w: 140, h: 22 };
+  test('above the top edge at the left, its foot on the ring line, never over the window', () => {
+    const t = tagSpot(tiled, 3, size, [], 8);
+    expect(t).toMatchObject({ edge: 'top', x: tiled.x + tiled.radius, w: 140, h: 22 });
+    expect(t.y + t.h).toBeLessThanOrEqual(tiled.win.y);
+  });
+  test('the notch and the pill keep it out; it moves to the right end, then the bottom', () => {
+    const left = tagSpot(tiled, 3, size, [], 8);
+    const t = tagSpot(tiled, 3, size, [{ ...left, x: left.x - 4 }], 8);
+    expect(t.x).toBeGreaterThan(tiled.x + tiled.w / 2);
+    const short = place('0xa', [win({ at: [17, 48], size: [2526, 1000] })], [scr], look);
+    const t2 = tagSpot(short, 3, size, [{ x: 0, y: 0, w: 2560, h: short.y + 10 }], 8);
+    expect(t2.edge).toBe('bottom');
+    expect(t2.y).toBeGreaterThanOrEqual(short.win.y + short.win.h);
+    expect(tagSpot(tiled, 3, size, [{ x: 0, y: 0, w: 2560, h: tiled.y + 10 }], 8)).toBeNull();
+  });
+  test('a window above it in the way: not over that window either', () => {
+    const lower = place('0xa', [win({ at: [17, 760], size: [2526, 660] })], [scr], look);
+    const upper = { x: 17, y: 48, w: 2526, h: 700 };
+    const t = tagSpot(lower, 3, size, [upper], 8);
+    expect(t === null || t.edge === 'bottom').toBe(true);
+  });
+  test('fullscreen has no room outside: no tag; a window too narrow: no tag', () => {
+    const full = place('0xa', [win({ fullscreen: 2, at: [0, 0], size: [2560, 1440] })], [scr], look);
+    expect(tagSpot(full, 3, size, [], 8)).toBeNull();
+    const narrow = place('0xa', [win({ at: [600, 300], size: [120, 300] })], [scr], look);
+    expect(tagSpot(narrow, 3, size, [], 8)).toBeNull();
+  });
+  test('maximised: above the window in the bar\'s band when it fits', () => {
+    const max = place('0xa', [win({ fullscreen: 1, at: [0, 36], size: [2560, 1404] })], [scr], look);
+    const t = tagSpot(max, 3, size, [], 8);
+    expect(t.edge).toBe('top');
+    expect(t.y).toBeGreaterThanOrEqual(0);
+    expect(t.y + t.h).toBeLessThanOrEqual(max.win.y);
+  });
+  test('other windows on the shown workspace are obstacles, in the monitor\'s pixels', () => {
+    const o = others('0xa', [win(), win({ address: '0xb', at: [1937, 900], size: [100, 100] }), win({ address: '0xc', workspace: { id: 3, name: '3' } })], [dp], 'DP-3');
+    expect(o).toEqual([{ x: 17, y: 900, w: 100, h: 100 }]);
+  });
+});
+
+describe('the notch and the pill, from their own files', () => {
+  const screen = { w: 2560, h: 1440 };
+  test('the notch is centred on its screen from island.json', () => {
+    expect(notchRect({ screens: { 'DP-3': { w: 149, h: 34, top: 0, notch: true } } }, 'DP-3', screen)).toEqual({ x: 1206, y: 0, w: 149, h: 34 });
+    expect(notchRect({ screens: {} }, 'DP-3', screen)).toBeNull();
+  });
+  test('the pill where it says it sits; until it says, a guess under the notch that is never cut out of the ring', () => {
+    const notch = { x: 1206, y: 0, w: 149, h: 34 };
+    expect(pillRect({ monitor: 'DP-3', x: 1000, y: 40, w: 560, h: 64 }, 'DP-3', notch, screen)).toEqual({ x: 1000, y: 40, w: 560, h: 64, seated: true });
+    const guess = pillRect(null, 'DP-3', notch, screen);
+    expect(guess.seated).toBe(false);
+    expect(guess.y).toBe(34);
+    expect(pillRect({ monitor: 'eDP-1', x: 0, y: 0, w: 10, h: 10 }, 'DP-3', notch, screen).seated).toBe(false);
+  });
+  test('the pill is told the ring\'s top line and where the tag is', () => {
+    const b = place('0xa', [win()], [dp], look);
+    const w = pillWish('ticker', 1, b, 3, null, null, { tag: { monitor: 'DP-3', x: 35, y: 20, w: 140, h: 22, edge: 'top' } });
+    expect(w.target.top).toBe(41.5);
+    expect(w.tag).toEqual({ monitor: 'DP-3', x: 35, y: 20, w: 140, h: 22 });
+    expect(pillWish('ticker', 1, b, 3).tag).toBeUndefined();
+  });
+});
+
+describe('the tag is wired as it is drawn', () => {
+  const ring = readFileSync(new URL('../../shell/modules/voxtype/VoxTarget.qml', import.meta.url), 'utf8');
+  test('hidden for a private field and a shared screen; the app name is plain text in a Label', () => {
+    expect(ring).toContain('!DictationLive.hidden && DictationLive.app !== "" && shownKind !== "private"');
+    expect(ring).toMatch(/Label \{[^}]*text: DictationLive\.app/);
+  });
+  test('the power state is kuwai\'s own', () => {
+    expect(ring).toContain('property bool battery: Idle.battery');
+  });
+});
+
+describe('the voice variants', () => {
+  test('one at a time, and none where there is no glow (battery, contrast, private, still)', () => {
+    const ac = ringLook('listening', { hearing: true });
+    expect(VARIANTS).toEqual(['aurora', 'breathe', 'wave', 'ribbon', 'spectrum']);
+    expect(variantMix('breathe', ac)).toEqual({ wave: 0, ribbon: 0, spectrum: 0, aurora: 0 });
+    expect(variantMix('ribbon', ac)).toEqual({ wave: 0, ribbon: 1, spectrum: 0, aurora: 0 });
+    expect(variantMix('spectrum', ac)).toEqual({ wave: 0, ribbon: 0, spectrum: 1, aurora: 0 });
+    for (const seen of [{ hearing: true, battery: true }, { hearing: true, contrast: true }, { hearing: true, still: true }]) {
+      expect(variantMix('ribbon', ringLook('listening', seen)).ribbon).toBe(0);
+      expect(variantMix('aurora', ringLook('listening', seen))).toEqual({ wave: 0, ribbon: 0, spectrum: 0, aurora: 0 });
+    }
+    expect(variantMix('aurora', ringLook('writing', { hearing: false }))).toEqual({ wave: 0, ribbon: 0, spectrum: 0, aurora: 0 });
+    expect(variantMix('spectrum', ringLook('private', { hearing: true })).spectrum).toBe(0);
+  });
+  test('the companion colour turns warm from dictation\'s pink and cool from a command\'s lavender', () => {
+    expect(companionHue('listening', 0.96)).toBeCloseTo(0.05, 5);
+    expect(companionHue('command', 0.68)).toBeCloseTo(0.54, 5);
+    expect(companionHue('done', 0.4)).toBeCloseTo(0.4, 9);
+  });
+  test('the spectrum drifts only while you speak', () => {
+    expect(drift(0.2, 0, 1000)).toBe(0.2);
+    expect(drift(0.2, 1, 1000)).toBeCloseTo(0.2 + DRIFT_PER_S, 5);
+    expect(drift(0.95, 1, 1000)).toBeCloseTo((0.95 + DRIFT_PER_S) % 1, 5);
+  });
+  test('the ribbon runs under the pill: its edge and its centre, the bottom middle until the pill says', () => {
+    const b = { monitor: 'DP-3', x: 100, y: 100, w: 1000, h: 600 };
+    expect(ribbonPlace(b, null)).toEqual({ dx: 0, top: false });
+    expect(ribbonPlace(b, { monitor: 'DP-3', x: 500, y: 60, w: 400, h: 48 })).toEqual({ dx: 100, top: true });
+    expect(ribbonPlace(b, { monitor: 'DP-3', x: 200, y: 680, w: 200, h: 48 })).toEqual({ dx: -300, top: false });
+    expect(ribbonPlace(b, { monitor: 'eDP-1', x: 500, y: 60, w: 400, h: 48 })).toEqual({ dx: 0, top: false });
+  });
+});
+
+describe('aurora, the default look', () => {
+  const ring = readFileSync(new URL('../../shell/modules/voxtype/VoxTarget.qml', import.meta.url), 'utf8');
+  test('it is the default: the waveform with the glow under it, shading with the voice, and no drift', () => {
+    expect(ring).toContain('property string variant: "aurora"');
+    const m = variantMix('aurora', ringLook('listening', { hearing: true }));
+    expect(m).toEqual({ wave: 1, ribbon: 0, spectrum: 0, aurora: 1 });
+    expect(ring).toMatch(/if \(root\.mix\.spectrum\) root\.drift/);
+  });
+  test('a command keeps its sweep and its slower breath under aurora', () => {
+    const c = ringLook('command', { hearing: true });
+    expect(c.sweep).toBe(true);
+    expect(variantMix('aurora', c).aurora).toBe(1);
+  });
+  test('on a light theme the companion colour is no lighter than 0.55, so it reads on a pale ground', () => {
+    expect(companionLightness(0.74, true)).toBe(0.55);
+    expect(companionLightness(0.4, true)).toBe(0.4);
+    expect(companionLightness(0.74, false)).toBe(0.74);
+  });
+});
+
 
 describe('the pill sits under the island, on the take\'s screen', () => {
   test('each screen\'s island edge, a gap below it: the notch, the floating island, one grown for a peek', () => {

@@ -19,8 +19,8 @@ Switch presets from `Controls → Display`, the island quick shelf, or the CLI (
 While on **Everyday** (disable with `kuwai feature auto_display off`):
 
 - An open colour-critical app (Krita, GIMP, Inkscape, Darktable, Kdenlive, Blender, Figma; extend `K.colour_apps` in `user.lua`) switches to **Accurate** until the last one closes.
-- A focused, non-fullscreen video player (`mpv`, VLC, Celluloid, Haruna, Clapper) on an external screen switches that screen to **Movie** after a short dwell.
-- Running on battery switches to **Battery** unless a colour app or video player is active.
+- Running on battery switches to **Battery** unless a colour app is open.
+- A film never changes a screen's refresh rate, VRR or HDR: pick **Movie** yourself for 120 Hz ([ADR-013](../decisions/ADR-013-fullscreen-without-modesets.md)).
 - Picking a preset manually overrides automatic switching until you return to **Everyday**.
 
 ## HDR
@@ -30,7 +30,7 @@ Leave your monitor's OSD HDR setting on **Auto** so it accepts HDR signals on de
 Two ways to watch HDR:
 
 - **In a browser (for example YouTube HDR):** toggle **HDR** in `Controls → Display` or run `kuwai display hdr on|off|toggle`. This switches HDR-capable external monitors (`max_luminance` or `hdr = true` in `~/.config/kuwai/hypr/monitors.lua`) to `cm = "hdredid"` while leaving the built-in panel untouched. Reload the page after toggling so the browser detects `dynamic-range: high`.
-- **Automatic HDR (`mpv` and games):** `mpv` (with `target-colorspace-hint-mode=source`) and fullscreen HDR games trigger `render.cm_auto_hdr = 2` automatically under Movie, Gaming, or fullscreen playback. Run `kuwai play [URL]` to send a URL (or clipboard link) directly to `mpv`.
+- **In mpv:** turn HDR on the same way before playing. With it off, mpv tone-maps HDR films to SDR and the screen never switches mode mid-film. Run `kuwai play [URL]` to send a URL (or clipboard link) directly to `mpv`.
 
 The notch shows an `HDR` indicator when `bin/kuwai-hdr` reads live PQ/HLG output on the wire or when an HDR preset is active.
 

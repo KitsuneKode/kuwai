@@ -1,15 +1,15 @@
-// Where a dictation will land: a thin ring round that window in the take's
-// colour (listening, writing and commands, a warning, a private field's dim
-// neutral), flashed green once when the words land. While the mic hears you
-// a glow breathes with your voice (the pill's meter level, via VoxtypeHost;
-// the capture stream's source when this shell isn't hosting); silence
-// settles to the plain stroke and nothing redraws. Overlay layer, click-
-// through, never touching the window (growing its border re-laid kitty's
-// grid every take). Outside the window when there's room, inside its edge
-// when there isn't; voxRing.mjs places it. It also writes the pill's wish
-// ($XDG_RUNTIME_DIR/kuwai/voxtype-pill.json: style, Text size, target box,
-// glide spring) so the pill glides with it; the caption shows the words
-// only where neither the field nor the pill does.
+// Where the words will go: a thin ring round the take's window, pink for
+// dictation, lavender for a command (a slower breath and one sweep as it
+// starts), yellow when the mic is too quiet, a dim neutral for a private
+// field, green once when the words land. On the charger a glow breathes with
+// the voice the pill's meter hears; on battery the stroke only brightens. A
+// tag with the app's name sits on its top or bottom edge, outside the window,
+// clear of other windows, the notch and the pill (voxRing.mjs places both).
+// Overlay layer, click-through, never touching the window (a thicker border
+// re-laid kitty's grid every take). voxtype-pill.json tells the pill the
+// style, Text size, window, ring lines, tag and spring; the pill's
+// voxtype-pill-seat.json, when it writes one, cuts the ring under it. The
+// caption shows words only where neither the field nor the pill does.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -26,8 +26,9 @@ Scope {
     id: root
 
     property var host: null
-    property string variant: "breathe"
+    property string variant: "aurora"
     property bool still: Theme.reduceMotion
+    property bool battery: Idle.battery
     readonly property bool taking: Activities.voxBusy && !Saver.away
     readonly property string kind: VoxRing.ringKind(DictationLive.phase, D.tone(DictationLive.phase), DictationLive.privateTake)
     property string shownKind: "listening"
@@ -43,7 +44,11 @@ Scope {
     Timer { id: tailHold; interval: Theme.durSlow; onTriggered: root.tail = false }
     readonly property bool on: taking || tail
     readonly property bool light: Theme.luminance(Theme.themeBg) > 0.5
-    readonly property var paint: VoxRing.ringLook(shownKind, { contrast: Theme.contrast, light: light, still: still, hearing: Activities.voxListening })
+    readonly property var paint: VoxRing.ringLook(shownKind, { contrast: Theme.contrast, light: light, still: still, hearing: Activities.voxListening, battery: battery })
+    property real sweep: 1
+    readonly property bool commandLive: on && shownKind === "command"
+    onCommandLiveChanged: { if (commandLive && paint.sweep) sweepRun.restart(); else if (!commandLive) { sweepRun.stop(); sweep = 1; } }
+    NumberAnimation { id: sweepRun; target: root; property: "sweep"; from: 0; to: 1; duration: Theme.durGentle; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
     readonly property string runtime: Paths.runtime
     property string address: ""
     property var box: null
@@ -51,7 +56,35 @@ Scope {
     property int rounding: 25
     readonly property int gap: 3
     readonly property int stroke: 3
-    readonly property color tint: shownKind === "private" ? (light ? Theme.inkOnLight : Theme.textPrimary) : Theme.dictation[shownKind]
+    readonly property color tint: shownKind === "private" ? (light ? Theme.inkOnLight : Theme.textPrimary) : Theme.dictation[VoxRing.RING_TONE[shownKind]]
+    readonly property color tint2: Qt.hsla(VoxRing.companionHue(shownKind, tint.hslHue), tint.hslSaturation, VoxRing.companionLightness(tint.hslLightness, light), 1)
+    readonly property var mix: VoxRing.variantMix(variant, paint)
+    readonly property var ribbonAt: VoxRing.ribbonPlace(box, seat)
+    property real drift: 0
+
+    property var island: null
+    FileView {
+        path: root.runtime + "/kuwai/island.json"
+        watchChanges: true; printErrors: false
+        onFileChanged: reload()
+        onLoaded: { try { root.island = JSON.parse(text() || "{}"); } catch (e) { root.island = null; } }
+    }
+    property var seatRead: null
+    property var seat: seatRead
+    FileView {
+        id: seatFile
+        path: root.runtime + "/kuwai/voxtype-pill-seat.json"
+        watchChanges: true; printErrors: false
+        onFileChanged: reload()
+        onLoaded: { try { root.seatRead = JSON.parse(text() || "null"); } catch (e) { root.seatRead = null; } }
+        onLoadFailed: root.seatRead = null
+    }
+    property var obstacles: []
+    property size tagSize: Qt.size(0, 0)
+    readonly property var notch: box ? VoxRing.notchRect(island, box.monitor, box.screen) : null
+    readonly property var pillAt: box ? VoxRing.pillRect(seat, box.monitor, notch, box.screen) : null
+    readonly property bool tagWanted: on && !!box && !DictationLive.hidden && DictationLive.app !== "" && shownKind !== "private"
+    readonly property var tagAt: tagWanted ? VoxRing.tagSpot(box, stroke, { w: tagSize.width, h: tagSize.height }, obstacles.concat([notch, pillAt]), Theme.s2) : null
 
     FileView {
         id: targetFile
@@ -67,7 +100,7 @@ Scope {
     }
 
     FileView { id: wishFile; path: root.runtime + "/kuwai/voxtype-pill.json"; printErrors: false }
-    readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictation, { hide: Notifs.sharing, contrast: Theme.contrast }, { under: VoxRing.under(Island.reaches, Theme.s2), away: on }))
+    readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictation, { hide: Notifs.sharing, contrast: Theme.contrast, tag: tagAt ? Object.assign({ monitor: box.monitor }, tagAt) : null }, { under: VoxRing.under(Island.reaches, Theme.s2), away: on }))
     onWishChanged: wishFile.setText(wish + "\n")
     Timer { interval: 1500; running: true; onTriggered: wishFile.setText(root.wish + "\n") }
 
@@ -75,6 +108,7 @@ Scope {
         if (rnd && rnd.int !== undefined) rounding = rnd.int;
         if (bsz && bsz.int !== undefined) border = bsz.int;
         box = VoxRing.place(address, clients, monitors, { border: border, rounding: rounding, gap: gap, stroke: stroke });
+        obstacles = box ? VoxRing.others(address, clients, monitors, box.monitor) : [];
     }
     property var drawn: null
     property Spring gx: Spring { tier: Theme.springSlow }
@@ -136,13 +170,14 @@ Scope {
     property int ticks: 0
     Timer {
         id: sample
-        interval: 40; repeat: true
+        interval: root.paint.tickMs; repeat: true
         running: root.hearing
         onTriggered: {
             const p = root.bridge ? root.held : root.peak;
             root.held = 0;
-            root.level = VoxRing.breathe(root.level, p, interval);
-            if (root.variant !== "wave" || ++root.ticks % 3) return;
+            root.level = VoxRing.breathe(root.level, p, interval, root.paint.attackMs, root.paint.releaseMs);
+            if (root.mix.spectrum) root.drift = VoxRing.drift(root.drift, root.level.glow, interval);
+            if (!(root.mix.wave || root.mix.ribbon) || ++root.ticks % 3) return;
             const h = VoxRing.shift([root.hist0.x, root.hist0.y, root.hist0.z, root.hist0.w], [root.hist1.x, root.hist1.y, root.hist1.z, root.hist1.w], root.level.glow);
             root.hist0 = Qt.vector4d(h.h0[0], h.h0[1], h.h0[2], h.h0[3]);
             root.hist1 = Qt.vector4d(h.h1[0], h.h1[1], h.h1[2], h.h1[3]);
@@ -200,12 +235,67 @@ Scope {
                         property real alpha: root.paint.alpha
                         property real glowMax: root.paint.glowMax
                         property real level: root.paint.breathes ? root.level.glow : 0
-                        property real wave: root.variant === "wave" && root.paint.breathes ? 1 : 0
+                        property real wave: root.mix.wave
+                        property real ribbon: root.mix.ribbon
+                        property real spectrum: root.mix.spectrum
+                        property real aurora: root.mix.aurora
+                        property real drift: root.drift
+                        property vector4d ribbonAt: Qt.vector4d(root.ribbonAt.dx, root.ribbonAt.top ? 1 : 0, 0, 0)
+                        property real pulse: root.paint.pulse
+                        property real sweep: root.paint.sweep ? root.sweep : 1
+                        readonly property var seated: root.pillAt && root.pillAt.seated ? root.pillAt : null
+                        property vector4d hole: seated ? Qt.vector4d(seated.x - ring.x - Theme.s2, seated.y - ring.y - Theme.s2, seated.w + Theme.s2 * 2, seated.h + Theme.s2 * 2) : Qt.vector4d(-1, -1, 0, 0)
                         property vector4d hist0: root.hist0
                         property vector4d hist1: root.hist1
                         property color tint: root.tint
                         Behavior on tint { ColorAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                        property color tint2: root.tint2
+                        Behavior on tint2 { ColorAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         fragmentShader: Qt.resolvedUrl("../../shaders/voxring.frag.qsb")
+                    }
+                }
+                Rectangle {
+                    id: tag
+                    readonly property var at: root.tagAt
+                    readonly property bool shown: ring.shown && !!at
+                    Binding { target: root; property: "tagSize"; value: Qt.size(tag.implicitWidth, tag.implicitHeight); when: slot.here }
+                    implicitWidth: row.implicitWidth + Theme.s2 * 2
+                    implicitHeight: row.implicitHeight + Theme.s1 * 2
+                    width: implicitWidth; height: implicitHeight
+                    x: at && root.box ? root.gx.value + at.x - root.box.x : 0
+                    y: at && root.box ? root.gy.value + at.y - root.box.y : 0
+                    radius: height / 2
+                    color: Theme.glassTintElevated
+                    border.width: 1; border.color: Theme.edge(1)
+                    opacity: shown ? 1 : 0
+                    visible: opacity > 0.01
+                    Behavior on opacity { NumberAnimation { duration: tag.shown ? Theme.enterMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    Row {
+                        id: row
+                        anchors.centerIn: parent
+                        spacing: Theme.s1
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.s2; height: width; radius: width / 2
+                            color: root.tint
+                            visible: !face.visible
+                        }
+                        Image {
+                            id: face
+                            anchors.verticalCenter: parent.verticalCenter
+                            source: root.tagWanted ? NotifAdapters.iconForApp(DictationLive.app) : ""
+                            width: Theme.sp(Theme.glyphS); height: width
+                            sourceSize: Qt.size(width * 2, height * 2)
+                            visible: status === Image.Ready
+                        }
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, Theme.sp(Theme.tagMaxW))
+                            elide: Text.ElideRight
+                            text: DictationLive.app
+                            size: Theme.tFootnote
+                            color: Theme.textPrimary
+                        }
                     }
                 }
                 Rectangle {

@@ -9,6 +9,7 @@
     kuwai-look mode theme|auto|dark|light [--no-apply]
     kuwai-look install REPO [SLUG]
     kuwai-look import-omarchy PATH-OR-DIR [SLUG] [--dry-run]
+    kuwai-look follow-omarchy [--no-apply]
     kuwai-look sync-fonts [--no-apply] [--dry-run]
     kuwai-look undo [--no-apply]
     kuwai-look init [--no-apply]
@@ -34,7 +35,7 @@ if os.path.join(ROOT, "lib") not in sys.path:
 
 from look.extract import extract_image
 from look.fonts import sync_desktop_fonts
-from look.omarchy import OmarchyParseError, derive_slug as omarchy_slug, load_omarchy, render_theme_toml
+from look.omarchy import OmarchyParseError, derive_slug as omarchy_slug, follow as follow_omarchy, load_omarchy, render_theme_toml
 from look.packs import installed_walls
 from look.render import write_generation
 from look.roles import build_palette
@@ -394,6 +395,7 @@ def run_user_hooks(state):
     env["KUWAI_LOOK_MODE"] = str((state or {}).get("mode") or "dark")
     env["KUWAI_LOOK_THEME"] = str((state or {}).get("theme") or "")
     env["KUWAI_LOOK_WALLPAPER"] = str((state or {}).get("wallpaper") or "")
+    env.setdefault("KUWAI_THEME_ORIGIN", "kuwai")
     for name in sorted(os.listdir(CUSTOM_HOOKS)):
         if name.startswith("."):
             continue
@@ -1059,6 +1061,12 @@ def main(argv):
         ))
         print(json.dumps(res))
         return 0
+    if cmd == "follow-omarchy" and not args:
+        res = with_lock(lambda: follow_omarchy(CONFIG_HOME, LOOK_DIR, os.path.join(ROOT, "lib"), THEME_FILE_MAX,
+                                               lambda src, slug: cmd_import_omarchy(src, slug),
+                                               lambda slug: cmd_theme(slug, mode="theme", apply_live=apply_live, keep_wall=True)))
+        print(json.dumps(res))
+        return 0 if res.get("ok") else 1
     if cmd == "sync-fonts" and not font_args:
         res = sync_desktop_fonts(CONFIG_HOME, STATE_HOME, apply_live=apply_live, dry_run=dry_fonts)
         print(json.dumps(res))

@@ -1,7 +1,7 @@
 # ADR-003: Display Presets, Automatic Colour/HDR Management, and Wire-Level HDR Detection
 
 ## Status
-Accepted
+Accepted; the automatic Movie and automatic HDR parts of §2 are superseded by [ADR-013](ADR-013-fullscreen-without-modesets.md)
 
 ## Date
 2026-11-21

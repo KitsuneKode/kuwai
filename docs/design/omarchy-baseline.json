@@ -1,0 +1,10 @@
+{
+  "bin/kuwai-look": 16,
+  "hypr/kuwai/core.lua": 4,
+  "lib/platform.sh": 3,
+  "shell/modules/assistant/AssistantOverlay.qml": 1,
+  "shell/services/Meeting.qml": 1,
+  "shell/services/Platform.qml": 5,
+  "system/pacman/kuwai-pacman-guard": 1,
+  "system/tune/install": 2
+}

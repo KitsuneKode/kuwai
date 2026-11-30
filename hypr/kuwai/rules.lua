@@ -106,7 +106,6 @@ rule({ name = "no-auto-hdr-browsers", match = { class = BROWSER_CLASS }, no_auto
 
 rule({ name = "vrr-off", match = { class = ".*" }, no_vrr = true })
 rule({ name = "vrr-games", match = { content = "game" }, no_vrr = false })
-rule({ name = "vrr-video", match = { content = "video" }, no_vrr = false })
 
 rule({ name = "games", match = { class = "^(steam_app_.*|gamescope|.*\\.exe|Minecraft.*|cs2|dota2)$" }, immediate = true, content = "game", idle_inhibit = "fullscreen", no_blur = true, no_shadow = true, no_glow = true, no_vrr = false })
 rule({ name = "games-title", match = { title = "^(.*\\.exe|.*[Mm]inecraft.*)$" }, immediate = true, content = "game" })

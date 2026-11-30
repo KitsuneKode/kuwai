@@ -41,6 +41,19 @@ function K.exists(path)
 	return false
 end
 
+K.platform_marker = env("KUWAI_PLATFORM_MARKER") or "/usr/share/omarchy/default/hypr/bootstrap.lua"
+function K.detect_platform(exists, getenv)
+	local forced = getenv("KUWAI_PLATFORM")
+	if forced == "arch" or forced == "omarchy" then
+		return forced
+	end
+	if (getenv("OMARCHY_PATH") or "") ~= "" and exists(K.platform_marker) then
+		return "omarchy"
+	end
+	return "arch"
+end
+K.platform = K.detect_platform(K.exists, env)
+
 K.hyde_lib = K.home .. "/.local/lib/hyde"
 K.hyde = K.exists(K.hyde_lib .. "/globalcontrol.sh")
 
