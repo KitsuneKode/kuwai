@@ -17,28 +17,36 @@ ClockFace {
     readonly property real margin: 0.06
     readonly property var next: Calendar.nextAfter(face.now.getTime(), 12 * 3600000)
     readonly property string named: next ? Privacy.eventTitle(next, Notifs.privacyFor("saver")) : ""
-    readonly property real lineWidth: areaW * 0.4
+    readonly property real lineWidth: Math.min(areaW * (1 - 2 * margin), Theme.sp(areaW * 0.4))
     readonly property color soft: Qt.alpha(ink, 0.72)
+    property bool drifting: false
+    property real driftX: 0.5
+    property real driftY: 0.5
+    readonly property real roomX: Math.max(0, areaW * (1 - 2 * margin) - width)
+    readonly property real roomY: Math.max(0, areaH * (1 - 2 * margin) - height)
 
     running: showing
     longDate: true
     unit: Theme.saverClockScale
     screenH: areaH
     opacity: 1 - level * (1 - Theme.saverLongDim)
-    x: Math.round((areaW - width) / 2)
-    y: Math.max(areaH * margin, Math.round(areaH * 0.42 - height / 2))
-    Behavior on x { NumberAnimation { duration: Theme.saverMoveMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine } }
-    Behavior on y { NumberAnimation { duration: Theme.saverMoveMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine } }
+    x: drifting ? Math.round(areaW * margin + driftX * roomX) : Math.round((areaW - width) / 2)
+    y: drifting ? Math.round(areaH * margin + driftY * roomY) : Math.max(areaH * margin, Math.round(areaH * 0.42 - height / 2))
+    Behavior on x { enabled: face.drifting && !Theme.reduceMotion; NumberAnimation { duration: Theme.saverMoveMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine } }
+    Behavior on y { enabled: face.drifting && !Theme.reduceMotion; NumberAnimation { duration: Theme.saverMoveMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine } }
+    onShowingChanged: if (!showing) drifting = false
 
     Timer {
         interval: 45000 + Math.random() * 30000; repeat: true
         running: face.showing && !Theme.reduceMotion
         onTriggered: {
-            const m = face.margin;
-            const maxX = Math.max(face.areaW * m, face.areaW * (1 - m) - face.width);
-            const maxY = Math.max(face.areaH * m, face.areaH * (1 - m) - face.height);
-            face.x = face.areaW * m + Math.random() * (maxX - face.areaW * m);
-            face.y = face.areaH * m + Math.random() * (maxY - face.areaH * m);
+            if (!face.drifting) {
+                face.driftX = face.roomX > 0 ? (face.x - face.areaW * face.margin) / face.roomX : 0.5;
+                face.driftY = face.roomY > 0 ? (face.y - face.areaH * face.margin) / face.roomY : 0.5;
+                face.drifting = true;
+            }
+            face.driftX = Math.random();
+            face.driftY = Math.random();
             interval = 45000 + Math.random() * 30000;
         }
     }

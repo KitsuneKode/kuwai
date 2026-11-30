@@ -13,6 +13,7 @@ K.config({
 		on_focus_under_fullscreen = 2,
 		initial_workspace_tracking = 0,
 		allow_session_lock_restore = true,
+		lockdead_screen_delay = 5000,
 		session_lock_xray = false,
 		anr_missed_pings = 5,
 		disable_scale_notification = true,

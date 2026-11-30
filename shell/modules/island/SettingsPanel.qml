@@ -1030,7 +1030,7 @@ FocusScope {
             Label {
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: "Where screens sit and which is which stay in ~/.config/kuwai/hypr/monitors.lua."
+                text: "Monitor positions and defaults live in your monitors config."
                 size: Theme.tFootnote; color: Theme.textTertiary
             }
         }
@@ -1050,9 +1050,9 @@ FocusScope {
                     id: styleRow
                     readonly property string style: Settings.islandTucked ? "hidden" : Settings.islandRest === "full" ? "full" : "minimal"
                     label: "Style"
-                    detail: style === "hidden" ? "Out of the way: it appears near the top edge, with Ctrl+Alt+W, or when something needs you. Windows get the whole screen."
-                          : style === "full" ? "Workspaces, time and status, always"
-                          : "Just the time, or what's alive: music, a moment, a password, a recording. Near the top edge for the rest."
+                    detail: style === "hidden" ? "Hidden until you near the top edge, press Ctrl+Alt+W, or something needs you"
+                          : style === "full" ? "Workspaces, time, and status always visible"
+                          : "Time and live activities only; near top edge for full bar"
                     Segmented {
                         options: [{ id: "minimal", label: "Minimal" }, { id: "hidden", label: "Hidden" }, { id: "full", label: "Everything" }]
                         current: styleRow.style
@@ -1064,11 +1064,11 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "islandProximity"
-                    label: "Reveal on approach"; detail: Settings.islandProximity ? "The pointer coming within 30–60 px of the island shows it" : "Only touching the top edge shows it"
+                    label: "Reveal on approach"; detail: Settings.islandProximity ? "Appears as the pointer nears the top edge" : "Appears only when touching the top edge"
                     Toggle { on: Settings.islandProximity; onToggled: Settings.set("islandProximity", !Settings.islandProximity) }
                 }
                 SettingsRow {
-                    label: "Quick switch"; detail: "Shown first in the hover shelf: " + (Settings.quickPrimary || "caffeine") + ". Hold another one in the shelf to make it first."
+                    label: "Quick switch"; detail: "First in hover shelf: " + (Settings.quickPrimary || "caffeine") + " · hold another to swap"
                 }
             }
             SettingsGroup {
@@ -1080,11 +1080,11 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "meetingOffers"
-                    label: "Offer to record calls"; detail: "When a calendar event with a call link starts, or a call takes the microphone, the island asks once; it never records by itself"
+                    label: "Offer to record calls"; detail: "Asks once when a call starts; never records automatically"
                     Toggle { on: Settings.meetingOffers; label: "Offer to record calls"; onToggled: Settings.set("meetingOffers", !Settings.meetingOffers) }
                 }
                 SettingsRow {
-                    label: "Past meetings"; detail: "Their transcripts, summaries and action items, to read, copy, save or delete"
+                    label: "Past meetings"; detail: "Transcripts, summaries, and action items"
                     Button { height: Theme.sp(30); size: Theme.tSub; text: "Open"; onClicked: { Meeting.startView = "past"; Island.open("meeting", Island.screen, "pointer", "island"); } }
                 }
             }
@@ -1092,7 +1092,7 @@ FocusScope {
                 title: "Idle projects"
                 SettingsRow {
                     key: "sweepMark"
-                    label: "Idle projects mark"; detail: "A small mark when sweep finds old projects holding space; rest on it to see which. Needs sweep installed"
+                    label: "Idle projects mark"; detail: "Show a mark when Sweep finds reclaimable build folders"
                     Toggle { on: Settings.sweepMark; label: "Idle projects mark"; onToggled: Settings.set("sweepMark", !Settings.sweepMark) }
                 }
                 SettingsRow {
@@ -1118,7 +1118,7 @@ FocusScope {
                 title: "Wellbeing"
                 SettingsRow {
                     key: "breakReminders"
-                    label: "Break reminders"; detail: "A moment after a long stretch at the screen; five idle minutes or a lock counts as a break"
+                    label: "Break reminders"; detail: "Gentle nudge after long stretches; 5 min idle or lock resets"
                     Toggle { on: Settings.breakReminders; label: "Break reminders"; onToggled: Settings.set("breakReminders", !Settings.breakReminders) }
                 }
                 SettingsRow {
@@ -1133,7 +1133,7 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "sleepReminder"
-                    label: "Bedtime nudge"; detail: "Past this time, a calm reminder to wind down (three at most, 45 min apart)"
+                    label: "Bedtime nudge"; detail: "Wind-down reminder past this hour (up to 3, 45 min apart)"
                     Toggle { on: Settings.sleepReminder; label: "Bedtime nudge"; onToggled: Settings.set("sleepReminder", !Settings.sleepReminder) }
                 }
                 SettingsRow {
@@ -1165,19 +1165,39 @@ FocusScope {
                 SettingsRow {
                     key: "idleScreensWhileWork"
                     label: "Keep screens on while work runs"
-                    detail: "While an agent, a T3 thread or an update is working, on power, the screens dim and lock but don't turn off (an external monitor that sleeps can disconnect, and its windows move)"
+                    detail: "Dims and locks on AC without turning monitors off while agents or updates run"
                     Toggle { on: Settings.idleScreensWhileWork; onToggled: Settings.set("idleScreensWhileWork", !Settings.idleScreensWhileWork) }
                 }
                 SettingsRow {
                     key: "caffeineMode"
                     label: "Keep awake"
-                    detail: Settings.caffeineMode === "login" ? "Caffeine comes on with each login (it still ends with the session)"
-                          : Settings.caffeineMode === "work" ? "No sleep from idle while an agent, a T3 thread or an update is working, on power. Screens still dim and lock."
-                          : "Only when you turn Caffeine on"
+                    detail: Settings.caffeineMode === "login" ? "Caffeine starts automatically at login"
+                          : Settings.caffeineMode === "work" ? "Skip sleep on AC while agents or updates run"
+                          : "Only when Caffeine is toggled on"
                     Segmented {
                         options: [{ id: "manual", label: "Manual" }, { id: "login", label: "At login" }, { id: "work", label: "While work runs" }]
                         current: Settings.caffeineMode
                         onPicked: id => Settings.set("caffeineMode", id)
+                    }
+                }
+                SettingsRow {
+                    key: "caffeineFor"
+                    label: "Caffeine lasts"
+                    detail: Caffeine.on ? "On now, " + Caffeine.endsText : "No screensaver, dim or screens off while it's on"
+                    Segmented {
+                        options: [{ id: "hour", label: "1 hour" }, { id: "until", label: "Until off" }, { id: "charging", label: "While charging" }]
+                        current: Settings.caffeineFor
+                        onPicked: id => Settings.set("caffeineFor", id)
+                    }
+                }
+                SettingsRow {
+                    key: "idleAwakeLockMins"
+                    label: "When kept awake, lock after"
+                    detail: "With Caffeine, a film or a call holding the screen on, it still locks after this long with no input"
+                    Segmented {
+                        options: [{ id: "30", label: "30 min" }, { id: "60", label: "1 h" }, { id: "120", label: "2 h" }, { id: "240", label: "4 h" }]
+                        current: String(Settings.idleAwakeLockMins)
+                        onPicked: id => Settings.set("idleAwakeLockMins", Number(id))
                     }
                 }
             }
@@ -1186,20 +1206,20 @@ FocusScope {
                 opacity: Settings.idleOwner === "shell" ? 1 : 0.45
                 SettingsRow { key: "idleDimAc"; label: "Dim the screen"; SecondsChoice { key: "idleDimAc"; values: [120, 180, 300, 0] } }
                 SettingsRow { key: "idleLockAc"; label: "Lock"; SecondsChoice { key: "idleLockAc"; values: [180, 300, 900, 0] } }
-                SettingsRow { key: "idleOffAc"; label: "Screen off"; SecondsChoice { key: "idleOffAc"; values: [330, 600, 1800, 0] } }
+                SettingsRow { key: "idleOffAc"; label: "Screen off"; SecondsChoice { key: "idleOffAc"; values: [240, 300, 600, 1800, 0] } }
                 SettingsRow { key: "idleSleepAc"; label: "Sleep"; SecondsChoice { key: "idleSleepAc"; values: [1800, 3600, 0] } }
             }
             SettingsGroup {
                 title: "On battery"
                 opacity: Settings.idleOwner === "shell" ? 1 : 0.45
-                SettingsRow { key: "idleDimBattery"; label: "Dim the screen"; SecondsChoice { key: "idleDimBattery"; values: [60, 120, 300, 0] } }
+                SettingsRow { key: "idleDimBattery"; label: "Dim the screen"; SecondsChoice { key: "idleDimBattery"; values: [30, 60, 120, 0] } }
                 SettingsRow { key: "idleLockBattery"; label: "Lock"; SecondsChoice { key: "idleLockBattery"; values: [120, 180, 600, 0] } }
-                SettingsRow { key: "idleOffBattery"; label: "Screen off"; SecondsChoice { key: "idleOffBattery"; values: [210, 300, 900, 0] } }
+                SettingsRow { key: "idleOffBattery"; label: "Screen off"; SecondsChoice { key: "idleOffBattery"; values: [90, 120, 300, 0] } }
                 SettingsRow { key: "idleSleepBattery"; label: "Sleep"; SecondsChoice { key: "idleSleepBattery"; values: [600, 900, 1800, 0] } }
             }
             Label {
                 width: parent.width; wrapMode: Text.WordWrap; size: Theme.tSub; color: Theme.textTertiary
-                text: "Caffeine (the cup in the island) holds all of these off. The screen always locks before the laptop sleeps."
+                text: "Screensaver, dim, screens off, lock, then sleep. Video, calls, fullscreen, dictation and Caffeine hold them; the lock still comes after " + Idle.awakeLockText + " away. The screen locks before sleep."
             }
         }
     }
@@ -1211,7 +1231,7 @@ FocusScope {
                 SettingsRow {
                     key: "screensaverWhen"
                     label: "Show the screensaver"
-                    detail: Settings.screensaverWhen === "caffeine" ? "While Caffeine keeps the screen on, after a while of no input" : Settings.screensaverWhen === "always" ? "Whenever you're away, before the screen fades and locks (after " + Idle.saverAfterText + ")" : "Never"
+                    detail: Settings.screensaverWhen === "caffeine" ? "Only while Caffeine keeps the screen on, after a while of no input" : Settings.screensaverWhen === "always" ? "The first step when you're away, before the dim and the screens going off" : "Never"
                     Segmented {
                         options: [{ id: "always", label: "Always" }, { id: "caffeine", label: "With Caffeine" }, { id: "off", label: "Off" }]
                         current: Settings.screensaverWhen
@@ -1221,9 +1241,9 @@ FocusScope {
                 SettingsRow {
                     key: "screensaverMins"
                     label: "After"
-                    detail: Settings.screensaverWhen === "always" && Idle.saverAfter < Settings.screensaverMins * 60 ? "Comes " + Idle.saverAfterText + " in, before the lock" : ""
+                    detail: Idle.saverAllowed && Idle.saverAfter < Settings.screensaverMins * 60 ? "Comes " + Idle.saverAfterText + " in here, with the dim" : ""
                     Segmented {
-                        options: [1, 3, 5, 10].map(n => ({ id: String(n), label: n + " min" }))
+                        options: [1, 2, 3, 5, 10].map(n => ({ id: String(n), label: n + " min" }))
                         current: String(Settings.screensaverMins)
                         onPicked: id => Settings.set("screensaverMins", Number(id))
                     }
@@ -1239,6 +1259,18 @@ FocusScope {
                         options: [{ id: "30", label: "30 min" }, { id: "60", label: "1 h" }, { id: "120", label: "2 h" }, { id: "0", label: "Never" }]
                         current: String(Settings.screensaverLongMins)
                         onPicked: id => Settings.set("screensaverLongMins", Number(id))
+                    }
+                }
+                SettingsRow {
+                    key: "screensaverBattery"
+                    label: "On battery"
+                    detail: Settings.screensaverBattery === "off" ? "No screensaver on battery: the screens dim, then turn off"
+                        : Settings.screensaverBattery === "same" ? "The same look as on power (a film or a scene costs battery)"
+                        : "Your wallpaper, still: the cheapest look"
+                    Segmented {
+                        options: [{ id: "still", label: "Still" }, { id: "same", label: "As on power" }, { id: "off", label: "Off" }]
+                        current: Settings.screensaverBattery
+                        onPicked: id => Settings.set("screensaverBattery", id)
                     }
                 }
                 SettingsRow {

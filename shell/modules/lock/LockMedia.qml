@@ -110,30 +110,36 @@ Item {
             visible: opacity > 0.01
             Behavior on opacity { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             Repeater {
-                model: [
-                    { g: "\u{f04ae}", on: () => media.player.previous(), ok: media.player && media.player.canGoPrevious },
-                    { g: media.player && media.player.isPlaying ? "\u{f03e4}" : "\u{f040a}", on: () => media.player.togglePlaying(), ok: media.player && media.player.canTogglePlaying, big: true },
-                    { g: "\u{f04ad}", on: () => media.player.next(), ok: media.player && media.player.canGoNext }
-                ]
+                model: ["previous", "toggle", "next"]
                 Rectangle {
                     id: b
-                    required property var modelData
+                    required property string modelData
+                    readonly property bool big: modelData === "toggle"
+                    readonly property string g: modelData === "previous" ? "\u{f04ae}" : modelData === "next" ? "\u{f04ad}" : media.player && media.player.isPlaying ? "\u{f03e4}" : "\u{f040a}"
+                    readonly property bool ok: !!media.player && (modelData === "previous" ? media.player.canGoPrevious : modelData === "next" ? media.player.canGoNext : media.player.canTogglePlaying)
+                    function press() {
+                        const p = media.player;
+                        if (!p || !ok) return;
+                        if (modelData === "previous") p.previous();
+                        else if (modelData === "next") p.next();
+                        else p.togglePlaying();
+                    }
                     width: 34; height: 34; radius: 17
-                    opacity: modelData.ok ? 1 : 0.35
+                    opacity: b.ok ? 1 : 0.35
                     color: bArea.containsMouse ? Theme.wash(4) : "transparent"
                     scale: bArea.pressed ? 0.9 : 1
                     Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: b.modelData.g; font.family: Theme.fontGlyph; font.pixelSize: b.modelData.big ? 22 : 17; color: "white" }
-                    MouseArea { id: bArea; anchors.fill: parent; enabled: b.modelData.ok; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: b.modelData.on() }
-                    activeFocusOnTab: b.modelData.ok
+                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: b.g; font.family: Theme.fontGlyph; font.pixelSize: b.big ? 22 : 17; color: "white" }
+                    MouseArea { id: bArea; anchors.fill: parent; enabled: b.ok; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: b.press() }
+                    activeFocusOnTab: b.ok
                     onActiveFocusChanged: transport.keyed = activeFocus
                     Keys.onPressed: e => {
-                        if (b.modelData.ok && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { b.modelData.on(); e.accepted = true; }
+                        if (b.ok && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { b.press(); e.accepted = true; }
                     }
                     FocusRing {}
                     Accessible.role: Accessible.Button
-                    Accessible.name: b.modelData.big ? (media.player && media.player.isPlaying ? "Pause" : "Play") : b.modelData.g === "\u{f04ae}" ? "Previous track" : "Next track"
-                    Accessible.onPressAction: if (b.modelData.ok) b.modelData.on()
+                    Accessible.name: b.big ? (media.player && media.player.isPlaying ? "Pause" : "Play") : b.modelData === "previous" ? "Previous track" : "Next track"
+                    Accessible.onPressAction: b.press()
                 }
             }
         }

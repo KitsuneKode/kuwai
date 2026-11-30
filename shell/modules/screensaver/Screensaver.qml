@@ -1,15 +1,8 @@
-// The screensaver: a step of the idle ladder (services/Idle: saver → fade →
-// lock, the lock at its usual time), and while Caffeine keeps the machine
-// awake it comes after Settings.screensaverMins alone. It fades in your
-// wallpaper, still (the default) or live, a scene or a film, with a large
-// clock that moves a little every minute (no burn-in), the date and what's
-// playing. Any key, click, scroll or move dismisses it, swallowed.
-//
-//   Settings.screensaverWhen: "always"   (default: before the fade and lock)
-//                             "caffeine" (only while Caffeine is on)
-//                             "off"
-// Never over a fullscreen window (a film with Caffeine on stays a film).
-// `kuwai screensaver` shows it now.
+// The screensaver: the first step of the idle ladder (docs/IDLE.md,
+// services/Idle). Your wallpaper, still or live, a scene or a film, with a
+// large clock that drifts a little every minute, the date and what's playing.
+// On battery it is the still look (Settings.screensaverBattery). Any key,
+// click, scroll or move dismisses it, swallowed. `kuwai screensaver` shows it.
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -29,11 +22,7 @@ Scope {
     readonly property bool allowed: Idle.saverAllowed
     property bool forced: false
     onFullscreenAnywhereChanged: if (fullscreenAnywhere) { forced = false; wakeGrace = false; }
-    // hasFullscreen is live (Hyprland events). lastIpcObject was a snapshot
-    // that only refreshed on request: one fullscreen video earlier kept it
-    // "true", and the screensaver never came again (nor `kuwai screensaver`).
-    readonly property bool fullscreenAnywhere: Hyprland.workspaces.values.some(w => w.hasFullscreen
-        && Hyprland.monitors.values.some(m => m.activeWorkspace === w))
+    readonly property bool fullscreenAnywhere: Idle.fullscreen
     // Put away by hand (`kuwai screensaver stop`, a key or the pointer on it)
     // while the session is still idle: it stays away until you have been back.
     // Without this, stop only ended a saver that start had forced; one that
@@ -44,12 +33,9 @@ Scope {
 
     IdleMonitor {
         id: idle
-        // Not while you're dictating: speaking is no input, and the saver
-        // came up mid-sentence.
         enabled: root.allowed && !Activities.voxBusy
-        timeout: Idle.saverAfter
-        // Caffeine is an inhibitor of our own: idle still counts here.
-        respectInhibitors: false
+        timeout: Math.max(1, Idle.saverAfter)
+        respectInhibitors: true
         onIsIdleChanged: {
             if (isIdle) { root.idleShown = true; return; }
             const up = (root.forced || (root.idleShown && !root.dismissed)) && !root.fullscreenAnywhere && !Saver.locked && !Saver.screensOff;
@@ -82,7 +68,7 @@ Scope {
         onLoadFailed: root.video = ""
     }
     readonly property bool useVideo: video !== "" && (!UPower.onBattery || Settings.liveOnBattery)
-    readonly property string style: Settings.screensaverStyle || "still"   // "still" · "live" · "dusk" · "borealis" · "night" · "photos" · "flow"
+    readonly property string style: Idle.saverLook === "still" ? "still" : Settings.screensaverStyle || "still"
     // Night: a dark film from ~/.local/share/kuwai-data/screensavers (seamless
     // half-speed loops, ~3–7 Mbit/s: cheap to decode, made by kuwai's setup).
     readonly property string clipDir: Quickshell.env("HOME") + "/.local/share/kuwai-data/screensavers"
@@ -106,12 +92,10 @@ Scope {
     onVideoChanged: filmFresh()
     // The screen you were on when it came up: the one Live plays on.
     property string mainScreen: ""
-    property bool dimmedHere: false
     onShowingChanged: {
         if (showing) { mainScreen = Screens.focusedName; filmFresh(); longFade.stop(); longLevel = 0; }
         else longBlack = false;
         Saver.showing = showing;
-        if (!showing && dimmedHere) { dimmedHere = false; if (Dim.wanted) Dim.up(); }
     }
     readonly property string still: Hyde.wallpaper ? "file://" + Hyde.wallpaper : ""   // none: black
     property var photoPaths: []
@@ -272,13 +256,6 @@ Scope {
     }
     onLongBlackChanged: if (longBlack) longFade.restart()
     NumberAnimation { id: longFade; target: root; property: "longLevel"; to: 1; duration: Theme.saverLongFadeMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
-    // ── Dim after a while: "Dim the screen" in, every screen down (services/Dim),
-    // back where it was on wake.
-    Timer {
-        interval: Math.max(60, Idle.dimAfter) * 1000
-        running: root.showing && !Dim.wanted && Idle.dimAfter > 0
-        onTriggered: { root.dimmedHere = true; Dim.down(); }
-    }
 
     // SIGKILL, never SIGTERM: Quickshell can crash on a polite exit and its
     // crash handler would relaunch the film (bin/kuwai-shell has the story).
@@ -352,7 +329,8 @@ Scope {
                         id: sceneLoader
                         anchors.fill: parent
                         active: !stage.filmHere && !stage.stillHere && !stage.photosHere && !stage.flowHere && !root.longDark
-                        sourceComponent: root.style === "borealis" ? borealisC : duskC
+                        readonly property string scene: root.style === "borealis" ? "borealis" : "dusk"
+                        sourceComponent: scene === "dusk" ? duskC : borealisC
                         onLoaded: sceneFrame.scheduleUpdate()
                         onWidthChanged: sceneFrame.scheduleUpdate()
                         onHeightChanged: sceneFrame.scheduleUpdate()
@@ -387,39 +365,13 @@ Scope {
                             holdMs: Photos.holdMs(Settings.screensaverPhotoMins)
                         }
                     }
-                    Image {
-                        visible: stage.stillHere
+                    SaverFace {
                         anchors.fill: parent
-                        source: stage.stillHere && !root.longDark ? root.still : ""
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        // Decoded once at a sensible size (and cached): it was
-                        // full size, uncached, on every appearance.
-                        sourceSize: Qt.size(Math.min(win.width, 1920), Math.min(win.height, 1080))
-                        scale: 1.06
-                        NumberAnimation on scale {
-                            running: stage.stillHere && root.showing && !root.longBlack && !Theme.reduceMotion
-                            from: 1.06; to: 1.12; duration: Theme.saverZoomMs
-                            easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine
-                        }
-                    }
-                    // A soft vignette so the clock reads on any wallpaper.
-                    Rectangle {
-                        anchors.fill: parent
-                        gradient: Gradient {
-                            GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.15) }
-                            GradientStop { position: 0.6; color: Qt.rgba(0, 0, 0, 0.25) }
-                            GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.55) }
-                        }
-                    }
-
-                    Rectangle { anchors.fill: parent; color: "black"; opacity: root.longLevel; visible: opacity > 0.001 }
-
-                    SaverClock {
-                        areaW: win.width; areaH: win.height
+                        still: stage.stillHere ? root.still : ""
+                        zoom: root.showing && !root.longBlack && !UPower.onBattery
                         showing: root.showing
-                        dark: root.longDark
-                        level: root.longLevel
+                        longLevel: root.longLevel
+                        longDark: root.longDark
                     }
 
                     // Any pointer input: dismiss (and keep it from reaching a window).

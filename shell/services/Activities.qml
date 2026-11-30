@@ -134,7 +134,7 @@ Singleton {
     }
 
     // ── Privacy: who is using the microphone ─────────────────────────────
-    readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.audio && !n.isSink)
+    readonly property var streams: PwState.nodes.filter(n => n && n.isStream && n.audio && !n.isSink)
     PwObjectTracker { objects: root.streams }
 
     function cleanMicLabel(n) {
@@ -157,6 +157,7 @@ Singleton {
         const app = (p["application.name"] || "").toLowerCase();
         if (bin === "quickshell" || bin === "qs") return true;
         if ((p["node.name"] || "").startsWith("quickshell")) return true;
+        if (/^kuwai_/.test(p["node.name"] || "") || p["node.passive"] === true || p["node.passive"] === "true") return true;
         if (/^voxtype|voxtype-audio-bridge|^pw-(play|record|cat)|^pipewire$/.test(bin)) return true;
         if (/^alsa plug-in \[voxtype/.test(app)) return true;
         return false;
@@ -211,7 +212,7 @@ Singleton {
     // Who it is gets looked up once, when it turns on.
     property bool camInUse: false
     property var camHolders: []
-    readonly property var camStreams: Pipewire.nodes.values.filter(n => ((n.properties || {})["media.class"] || "") === "Stream/Input/Video")
+    readonly property var camStreams: PwState.nodes.filter(n => n && ((n.properties || {})["media.class"] || "") === "Stream/Input/Video")
         .map(n => (n.properties || {})["application.name"] || n.name || "An app")
     readonly property var camUsers: [...new Set(camHolders.concat(camStreams))]
     property bool camKnown: false

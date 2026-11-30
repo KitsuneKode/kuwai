@@ -95,7 +95,16 @@ install_code() {
     for pair in user:.kuwai-user face:.face; do
         old=$DEST/${pair%%:*}; new=$DEST/home/${pair#*:}
         if [ -f "$old" ] && [ ! -L "$old" ]; then
-            [ -e "$new" ] || install -m644 -o "$USER_NAME" "$old" "$new"
+            if [ ! -e "$new" ] && [ ! -L "$new" ]; then
+                tmp_mig=$(mktemp "$DEST/home/.mig.XXXXXX")
+                if [ -z "$SYS" ]; then
+                    install -m644 -o "$USER_NAME" "$old" "$tmp_mig"
+                else
+                    install -m644 "$old" "$tmp_mig"
+                fi
+                mv -n -- "$tmp_mig" "$new"
+                rm -f -- "$tmp_mig"
+            fi
             rm -f "$old"
         fi
     done
@@ -182,29 +191,45 @@ if [ $MODE = undo ]; then
         echo "Put back /etc/pam.d/greetd and /etc/greetd/config.toml by hand if you changed them; greetd is left as it is." >&2
         exit 1
     fi
-    systemctl disable greetd.service 2>/dev/null || true
     was=""
+    skipped=0
+    failed=0
     while IFS=$'\t' read -r kind target saved sum; do
         case $kind in
             display-manager) [[ $target =~ ^[A-Za-z0-9@._-]+\.service$ ]] && was=$target; continue ;;
             restore|remove) ;;
-            *) echo "skipped a line of the record it doesn't know" >&2; continue ;;
+            *) echo "skipped a line of the record it doesn't know" >&2; skipped=$((skipped + 1)); continue ;;
         esac
-        case " $SAVED " in *":$target "*) ;; *) echo "skipped $target: the install never replaces it" >&2; continue ;; esac
-        if [ "$kind" = remove ]; then rm -f -- "$SYS$target"; echo "removed $target"; continue; fi
-        case " $SAVED " in *" $saved:$target "*) ;; *) echo "skipped $target: not where the install kept it" >&2; continue ;; esac
-        if [ -L "$KEEP/$saved" ] || [ ! -f "$KEEP/$saved" ] || [ "$(sha256sum <"$KEEP/$saved" | cut -c1-64)" != "$sum" ]; then
-            echo "skipped $target: its kept copy isn't the one the install recorded" >&2; continue
+        case " $SAVED " in *":$target "*) ;; *) echo "skipped $target: the install never replaces it" >&2; skipped=$((skipped + 1)); continue ;; esac
+        if [ "$kind" = remove ]; then
+            if rm -f -- "$SYS$target"; then echo "removed $target"; else failed=$((failed + 1)); fi
+            continue
         fi
-        install -D -m644 "${own[@]}" "$KEEP/$saved" "$SYS$target"
-        echo "restored $target"
+        case " $SAVED " in *" $saved:$target "*) ;; *) echo "skipped $target: not where the install kept it" >&2; skipped=$((skipped + 1)); continue ;; esac
+        if [ -L "$KEEP/$saved" ] || [ ! -f "$KEEP/$saved" ] || [ "$(sha256sum <"$KEEP/$saved" | cut -c1-64)" != "$sum" ]; then
+            echo "skipped $target: its kept copy isn't the one the install recorded" >&2; skipped=$((skipped + 1)); continue
+        fi
+        if install -D -m644 "${own[@]}" "$KEEP/$saved" "$SYS$target"; then
+            echo "restored $target"
+        else
+            failed=$((failed + 1))
+        fi
     done <"$RECEIPT"
+    if [ "$failed" -gt 0 ]; then
+        echo "Undo had $failed error(s); keeping $KEEP and leaving display manager units unchanged." >&2
+        exit 1
+    fi
+    systemctl disable greetd.service 2>/dev/null || true
     systemctl daemon-reload
     if [ -n "$was" ] && systemctl cat "$was" >/dev/null 2>&1; then
         systemctl enable "$was"
         echo "${was%.service} is the login again from the next boot."
     else
         echo "greetd is off. No earlier login manager to turn back on: enable one, or log in on a tty."
+    fi
+    if [ "$skipped" -gt 0 ]; then
+        echo "Some receipt entries were skipped (check getty/display-manager state); keeping $KEEP for inspection." >&2
+        exit 0
     fi
     rm -rf -- "$DEST"
     exit 0

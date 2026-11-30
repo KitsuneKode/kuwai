@@ -232,10 +232,10 @@ Item {
                 Tile {
                     glyph: "\u{f0176}"                                   // coffee
                     title: "Caffeine"
-                    subtitle: Caffeine.on ? "Staying awake" : "Off"
+                    subtitle: Caffeine.on ? "On, " + Caffeine.endsText : "Off"
                     on: Caffeine.on
                     tone: Theme.yellow
-                    onToggled: Caffeine.on = !Caffeine.on
+                    onToggled: Caffeine.toggle()
                 }
                 Tile {
                     glyph: view.micMuted ? "\u{f036d}" : "\u{f036c}"

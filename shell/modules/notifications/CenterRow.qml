@@ -322,7 +322,7 @@ Item {
             visible: row.selected && !row.canReply && !!row.it.url && (row.warning || row.critical || row.it.status !== "")
             width: parent.width
             wrapMode: Text.WordWrap
-            text: "Reply needs a live notification — use Open for the thread, or wait for the next alert from feeds."
+            text: "Live reply unavailable. Use Open to view the thread."
             size: Theme.tFootnote
             color: Theme.textTertiary
             topPadding: 2

@@ -85,14 +85,11 @@ Scope {
         function settingsSearch(q: string): void { hook.settingsQuery = q; settingsLoader.active = true; }
         // An alarm / reminder / timer card (AlarmCard), silent; its buttons only close it.
         function card(kind: string, title: string): void {
-            if (kind === "output" || kind === "fallback") {
-                const buds = { name: "test-buds", kind: "bluetooth", title: title || "Sony WF-C510", glyph: "\u{f184f}" };
-                const dac = { name: "test-dac", kind: "usb", title: "FiiO JA11", glyph: "\u{f184f}" };
-                const spk = { name: "test-spk", kind: "builtin", title: "Built-in Speakers", glyph: "\u{f0322}" };
-                const c = kind === "output" ? OutputsLogic.askCard(buds, dac) : OutputsLogic.fallbackCard(dac, buds.title, [spk]);
-                c.key = "test-" + kind;
-                if (kind === "output") c.act = { secondary: ["Not now", () => {}], primary: ["Play", () => {}] };
-                else c.pick = () => {};
+            if (kind === "output") {
+                const c = OutputsLogic.askCard({ name: "test-buds", kind: "bluetooth", title: title || "Sony WF-C510", glyph: "\u{f184f}" });
+                c.key = "test-output";
+                c.battery = 0.8;
+                c.act = { secondary: ["Not now", () => {}], primary: ["Play", () => {}] };
                 Moments.showCard(c, 12000);
                 return;
             }

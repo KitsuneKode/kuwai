@@ -5,12 +5,12 @@ K.home = env("HOME") or ""
 K.config_home = env("XDG_CONFIG_HOME") or (K.home .. "/.config")
 K.state_home = env("XDG_STATE_HOME") or (K.home .. "/.local/state")
 K.data_home = env("XDG_DATA_HOME") or (K.home .. "/.local/share")
-K.runtime = env("XDG_RUNTIME_DIR") or "/tmp"
+K.state_dir = K.state_home .. "/kuwai"
+K.runtime = env("XDG_RUNTIME_DIR") or (K.state_dir .. "/run")
 K.hypr = K.config_home .. "/hypr"
 K.user_dir = KUWAI_USER_DIR or K.hypr
 K.root = KUWAI_ROOT or (K.data_home .. "/kuwai")
 K.bin = K.root .. "/bin"
-K.state_dir = K.state_home .. "/kuwai"
 
 function K.read(path)
 	local f = io.open(path, "r")
