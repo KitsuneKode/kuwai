@@ -194,13 +194,22 @@ Item {
             }
 
             // ── Devices ──────────────────────────────────────────────────
+            Label {
+                x: 4
+                width: parent.width - 8
+                visible: !!AudioRoute.output && AudioRoute.summary.title !== ""
+                wrapMode: Text.Wrap
+                text: "Playing on " + AudioRoute.summary.title + " · " + AudioRoute.summary.line
+                size: Theme.tFootnote
+                color: AudioRoute.summary.eqOn ? Theme.green : Theme.textTertiary
+            }
             DeviceList {
                 view: view
                 title: "Output"
                 glyph: "\u{f04c3}"
-                nodes: view.sinks
+                nodes: { const names = Outputs.rows.map(r => r.name); return view.sinks.slice().sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name)); }
                 current: view.sink
-                onPicked: n => Pipewire.preferredDefaultAudioSink = n
+                onPicked: n => Outputs.play(n.name)
             }
             DeviceList {
                 view: view

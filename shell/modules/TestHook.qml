@@ -21,6 +21,7 @@ import Quickshell
 import Quickshell.Io
 import qs.config
 import qs.services
+import "../services/outputs.mjs" as OutputsLogic
 
 Scope {
     id: hook
@@ -84,6 +85,17 @@ Scope {
         function settingsSearch(q: string): void { hook.settingsQuery = q; settingsLoader.active = true; }
         // An alarm / reminder / timer card (AlarmCard), silent; its buttons only close it.
         function card(kind: string, title: string): void {
+            if (kind === "output" || kind === "fallback") {
+                const buds = { name: "test-buds", kind: "bluetooth", title: title || "Sony WF-C510", glyph: "\u{f184f}" };
+                const dac = { name: "test-dac", kind: "usb", title: "FiiO JA11", glyph: "\u{f184f}" };
+                const spk = { name: "test-spk", kind: "builtin", title: "Built-in Speakers", glyph: "\u{f0322}" };
+                const c = kind === "output" ? OutputsLogic.askCard(buds, dac) : OutputsLogic.fallbackCard(dac, buds.title, [spk]);
+                c.key = "test-" + kind;
+                if (kind === "output") c.act = { secondary: ["Not now", () => {}], primary: ["Play", () => {}] };
+                else c.pick = () => {};
+                Moments.showCard(c, 12000);
+                return;
+            }
             const sub = { alarm: "07:30 · Alarm", reminder: "Reminder · now", timer: "Timer · 10 min done" }[kind] || "";
             const act = kind === "alarm" ? { secondary: ["Snooze", () => {}], primary: ["Stop", () => {}] }
                       : kind === "reminder" ? { secondary: ["Later", () => {}], primary: ["Done", () => {}] }

@@ -502,7 +502,7 @@ Scope {
             // A device connecting or going (Moments.card), below both.
             readonly property bool deviceHere: Moments.card !== null && screenName === (Screens.present(Moments.cardOn) ? Moments.cardOn : Screens.focusedName) && !panelHere && !grown && !bannerHere && !peekHere
             // An alarm, a reminder or a timer done (AlarmCard) rides the device card's place.
-            readonly property bool alarmCard: !!Moments.card && ["alarm", "reminder", "timer", "meeting"].indexOf(Moments.card.kind || "") >= 0
+            readonly property bool alarmCard: !!Moments.card && ["alarm", "reminder", "timer", "meeting", "output", "fallback"].indexOf(Moments.card.kind || "") >= 0
             Spring { id: dv; tier: win.deviceHere ? win.grow : win.shrink; epsilon: 0.001; target: win.deviceHere ? 1 : 0 }
 
             // ── Pushing a card back ──────────────────────────────────────
@@ -1146,10 +1146,12 @@ Scope {
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         visible: opacity > 0.01
                         property var keep: null
-                        readonly property bool alarmKind: { const c = Moments.card || keep; return !!c && ["alarm", "reminder", "timer", "meeting"].indexOf(c.kind || "") >= 0; }
-                        sourceComponent: alarmKind ? alarmComp : deviceComp
+                        readonly property bool alarmKind: { const c = Moments.card || keep; return !!c && ["alarm", "reminder", "timer", "meeting", "output", "fallback"].indexOf(c.kind || "") >= 0; }
+                        readonly property bool outputKind: { const c = Moments.card || keep; return !!c && ["output", "fallback"].indexOf(c.kind || "") >= 0; }
+                        sourceComponent: outputKind ? outputComp : alarmKind ? alarmComp : deviceComp
                         Component { id: deviceComp; DeviceCard { item: Moments.card || deviceLoader.keep; bar: win } }
                         Component { id: alarmComp; AlarmCard { item: Moments.card || deviceLoader.keep; bar: win } }
+                        Component { id: outputComp; OutputCard { item: Moments.card || deviceLoader.keep; bar: win } }
                         Connections { target: Moments; function onCardChanged() { if (Moments.card) deviceLoader.keep = Moments.card; } }
                     }
 

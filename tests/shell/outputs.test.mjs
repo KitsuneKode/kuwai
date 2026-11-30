@@ -1,0 +1,196 @@
+import { expect, test } from "bun:test";
+import * as O from "../../shell/services/outputs.mjs";
+
+const JA11 = "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo";
+const D07 = "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo";
+const SPK = "alsa_output.pci-0000_00_1f.3.analog-stereo";
+const HDMI = "alsa_output.pci-0000_01_00.1.hdmi-stereo";
+const BUDS = "bluez_output.41_42_FC_8B_C5_71.1";
+
+const dev = (name, kind, title, volume) => ({ name, kind, title, volume: volume === undefined ? 0.4 : volume });
+const ja11 = dev(JA11, "usb", "FiiO JA11", 0.36);
+const d07 = dev(D07, "usb", "Audiocular D07", 0.35);
+const spk = dev(SPK, "builtin", "Built-in Speakers", 0.4);
+const hdmi = dev(HDMI, "hdmi", "XV272U X1", 0.55);
+const buds = dev(BUDS, "bluetooth", "Sony WF-C510", 1);
+
+function known(...ds) {
+  let s = O.empty();
+  for (const d of ds) s = O.adopt(s, d, 1000, d.name === JA11 || d.name === D07 ? "cadenza" : undefined);
+  return s;
+}
+
+test("the kind comes from what PipeWire says about the device", () => {
+  expect(O.kindOf({ "device.api": "bluez5" }, BUDS)).toBe("bluetooth");
+  expect(O.kindOf({ "device.bus": "usb", "device.profile.name": "analog-stereo" }, JA11)).toBe("usb");
+  expect(O.kindOf({ "device.bus": "pci", "device.profile.name": "hdmi-stereo" }, HDMI)).toBe("hdmi");
+  expect(O.kindOf({ "device.bus": "pci", "device.profile.name": "analog-stereo" }, SPK)).toBe("builtin");
+  expect(O.kindOf({}, BUDS)).toBe("bluetooth");
+  expect(O.kindOf({}, "something")).toBe("other");
+});
+
+test("a new output takes its place by kind: DACs, then Bluetooth, then the speakers, HDMI last", () => {
+  const rows = O.ordered(O.empty(), [hdmi, spk, buds, ja11]);
+  expect(rows.map(r => r.name)).toEqual([JA11, BUDS, SPK, HDMI]);
+  expect(rows.every(r => r.present)).toBe(true);
+});
+
+test("HDMI never asks by default; everything else asks", () => {
+  expect(O.defaults("hdmi").onConnect).toBe("never");
+  for (const k of ["usb", "bluetooth", "builtin", "other"]) expect(O.defaults(k).onConnect).toBe("ask");
+});
+
+test("a device that has never been seen starts at the safe level, and the cap is remembered", () => {
+  const r = O.appear(O.empty(), buds, 5000, 0.3);
+  expect(r.isNew).toBe(true);
+  expect(r.volume).toBe(0.3);
+  expect(r.action).toBe("ask");
+  expect(r.store.devices[BUDS].started).toBe(0.3);
+  expect(O.appear(O.empty(), dev(BUDS, "bluetooth", "Sony WF-C510", 0.2), 5000, 0.3).volume).toBe(null);
+});
+
+test("a device seen before comes back at the volume it was left at", () => {
+  let s = known(buds);
+  s = O.noteVolume(s, BUDS, 0.42);
+  const r = O.appear(s, buds, 9000, 0.3);
+  expect(r.isNew).toBe(false);
+  expect(r.volume).toBe(0.42);
+  expect(O.appear(s, dev(BUDS, "bluetooth", "Sony WF-C510", 0.42), 9000, 0.3).volume).toBe(null);
+});
+
+test("a limit holds on arrival and above it", () => {
+  let s = O.setField(known(ja11), ja11, "limit", 0.5);
+  s = O.noteVolume(s, JA11, 0.8);
+  expect(O.appear(s, ja11, 2, 0.3).volume).toBe(0.5);
+  expect(O.overLimit(s, JA11, 0.9)).toBe(0.5);
+  expect(O.overLimit(s, JA11, 0.5)).toBe(null);
+  expect(O.overLimit(known(spk), SPK, 1)).toBe(null);
+});
+
+test("connecting asks, unless the owner said play or never for that device", () => {
+  let s = known(buds);
+  expect(O.appear(s, buds, 1, 0.3).action).toBe("ask");
+  s = O.setField(s, buds, "onConnect", "switch");
+  expect(O.appear(s, buds, 1, 0.3).action).toBe("switch");
+  s = O.setField(s, buds, "onConnect", "never");
+  expect(O.appear(s, buds, 1, 0.3).action).toBe("none");
+});
+
+test("a device that just appeared and took the default by itself is put back", () => {
+  const s = known(ja11, buds);
+  const ctx = { prev: JA11, next: BUDS, store: s, now: 10000, freshAt: { [BUDS]: 8000 }, present: [JA11, BUDS] };
+  expect(O.guard(ctx)).toBe("revert");
+  expect(O.guard(Object.assign({}, ctx, { intent: BUDS, intentAt: 9500 }))).toBe("accept");
+  expect(O.guard(Object.assign({}, ctx, { store: O.setField(s, buds, "onConnect", "switch") }))).toBe("accept");
+  expect(O.guard(Object.assign({}, ctx, { now: 8000 + O.FRESH_MS + 1 }))).toBe("accept");
+  expect(O.guard(Object.assign({}, ctx, { present: [BUDS] }))).toBe("accept");
+});
+
+test("HDMI plugged in for a display doesn't take the sound", () => {
+  const s = known(ja11);
+  expect(O.guard({ prev: JA11, next: HDMI, kind: "hdmi", store: s, now: 3, freshAt: { [HDMI]: 1 }, present: [JA11, HDMI] })).toBe("revert");
+});
+
+test("the owner choosing an output that has been there a while is never undone", () => {
+  const s = known(ja11, spk);
+  expect(O.guard({ prev: JA11, next: SPK, store: s, now: 100000, freshAt: { [SPK]: 0 }, present: [JA11, SPK] })).toBe("accept");
+});
+
+test("EasyEffects' own sink as the default is moved to the device behind it", () => {
+  expect(O.guard({ prev: JA11, next: "easyeffects_sink", behind: JA11, store: O.empty(), now: 1, present: [JA11] })).toBe("behind");
+  expect(O.guard({ prev: JA11, next: "easyeffects_sink", behind: "", store: O.empty(), now: 1, present: [JA11] })).toBe("accept");
+});
+
+test("when the output in use goes, the best one left plays, skipping those set to never", () => {
+  let s = known(ja11, d07, buds, spk, hdmi);
+  expect(O.fallback(s, JA11, [d07, spk, hdmi])).toBe(D07);
+  expect(O.fallback(s, JA11, [spk, hdmi])).toBe(SPK);
+  expect(O.fallback(s, JA11, [hdmi])).toBe(HDMI);
+  expect(O.fallback(s, JA11, [])).toBe(null);
+  expect(O.move(s, [spk], SPK, -10)).toBe(s);
+  for (let i = 0; i < 3; i++) s = O.move(s, [spk], SPK, -1);
+  expect(O.ordered(s, [])[0].name).toBe(SPK);
+  expect(O.fallback(s, BUDS, [ja11, spk])).toBe(SPK);
+});
+
+test("moving a device up and down reorders the list and keeps absent ones", () => {
+  let s = known(ja11, d07, buds);
+  s = O.move(s, [ja11, d07], BUDS, -1);
+  expect(O.ordered(s, [ja11, d07]).map(r => r.name)).toEqual([JA11, BUDS, D07]);
+  s = O.move(s, [ja11, d07], JA11, -1);
+  expect(O.ordered(s, []).map(r => r.name)).toEqual([JA11, BUDS, D07]);
+  s = O.move(s, [ja11, d07, spk], SPK, -1);
+  expect(O.ordered(s, [spk]).map(r => r.name)).toEqual([JA11, BUDS, SPK, D07]);
+});
+
+test("the store survives a round trip and refuses what doesn't belong", () => {
+  let s = known(ja11, buds);
+  s = O.setField(s, buds, "eq", "");
+  s = O.setField(s, buds, "onConnect", "never");
+  const back = O.parse(O.serialize(s));
+  expect(back.order).toEqual(s.order);
+  expect(back.devices[BUDS].onConnect).toBe("never");
+  expect(back.devices[JA11].eq).toBe("cadenza");
+  const bad = O.parse(JSON.stringify({ devices: { "../x": {}, easyeffects_sink: {}, [JA11]: { onConnect: "always", eq: "../../etc", limit: 9, kind: "usb" } }, order: [1, JA11, JA11] }));
+  expect(Object.keys(bad.devices)).toEqual([JA11]);
+  expect(bad.devices[JA11].onConnect).toBe("ask");
+  expect(bad.devices[JA11].eq).toBe("");
+  expect(bad.devices[JA11].limit).toBe(0);
+  expect(bad.order).toEqual([JA11]);
+  expect(O.parse("not json")).toEqual(O.empty());
+  expect(O.setField(s, buds, "onConnect", "sometimes")).toBe(s);
+  expect(O.setField(s, buds, "eq", "a/b")).toBe(s);
+});
+
+test("forgetting an absent device drops it from the list", () => {
+  const s = O.forget(known(ja11, buds), BUDS);
+  expect(O.ordered(s, []).map(r => r.name)).toEqual([JA11]);
+});
+
+test("EasyEffects' volume folds into the device's, so the two never stack", () => {
+  const f = O.fold(0.8, 0.5);
+  expect(f.effects).toBe(1);
+  expect(f.device).toBeCloseTo(0.4, 5);
+  expect(O.fold(1, 0.5)).toBe(null);
+  expect(O.fold(undefined, 0.5)).toBe(null);
+  expect(O.fold(0, 0.5)).toBe(null);
+  expect(O.fold(0.01, 0.5)).toBe(null);
+});
+
+test("the route says the device, the EQ and a Bluetooth codec", () => {
+  expect(O.route({ title: "FiiO JA11", effects: true, preset: "cadenza" }).line).toBe("Cadenza EQ");
+  expect(O.route({ title: "Sony WF-C510", effects: true, preset: O.FLAT, codec: "aac" }).line).toBe("EQ off · AAC");
+  expect(O.route({ effects: false, preset: "cadenza" }).eqOn).toBe(false);
+  expect(O.route({ effects: true, bypass: true, preset: "cadenza" }).line).toBe("EQ off");
+  expect(O.codecLabel("sbc_xq")).toBe("SBC XQ");
+  expect(O.codecLabel("weird")).toBe("WEIRD");
+});
+
+test("the EQ choices are None and EasyEffects' presets, without kuwai's flat one", () => {
+  expect(O.presetChoices(["cadenza", O.FLAT, "bad/name"], "").map(c => c.id)).toEqual(["", "cadenza"]);
+  expect(O.presetChoices([], "gone").map(c => c.id)).toEqual(["", "gone"]);
+});
+
+test("the cards say it in the owner's words", () => {
+  const ask = O.askCard(buds, ja11);
+  expect(ask.title).toBe("Play through Sony WF-C510?");
+  expect(ask.sub).toBe("Sound stays on JA11");
+  expect(ask.kind).toBe("output");
+  const fb = O.fallbackCard(ja11, "Sony WF-C510", [ja11, spk, hdmi]);
+  expect(fb.title).toBe("Playing on JA11");
+  expect(fb.sub).toBe("WF-C510 disconnected");
+  expect(fb.choices.map(c => c.name)).toEqual([SPK, HDMI]);
+});
+
+test("the status line says what the device is doing", () => {
+  const rows = O.ordered(known(ja11, buds), [ja11]);
+  expect(O.status(rows[0], JA11, 0)).toBe("Playing");
+  expect(O.status(rows[1], JA11, 1000 + 3 * 86400000)).toBe("Not connected · 3 days ago");
+  expect(O.ago(30 * 60000)).toBe("30 min ago");
+});
+
+test("a device that goes is remembered as seen when it went", () => {
+  const s = O.gone(known(buds), BUDS, 99000);
+  expect(s.devices[BUDS].seen).toBe(99000);
+  expect(O.gone(s, "nobody", 1)).toBe(s);
+});

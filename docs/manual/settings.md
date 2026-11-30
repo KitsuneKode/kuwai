@@ -18,6 +18,8 @@ Changes apply immediately and are stored in `~/.config/kuwai/settings.json`, val
 | Mouse & Trackpad | `pointer` | Pointer speed, acceleration, natural scrolling, tap-to-click |
 | Displays | `displays` | Monitor resolution, refresh rate, scale, and display presets |
 | Island Behaviour | `island` | Minimal vs everything at rest, reveal on approach, limit alerts threshold, idle project threshold |
+| Dictation | `dictation` | Engine status, listening choices, words on screen, cleanup, learning, speed |
+| Sound | `sound` | Outputs, best first: what plays when the one in use goes, what happens when each connects (ask, always, never), its EQ and its volume limit; where new devices start |
 | Workspaces | `workspaces` | Minimum workspaces shown, per-monitor workspace behaviour |
 | Power & Idle | `power` | Idle dim, lock, screen-off, and suspend timeouts on AC and battery |
 | Screensaver | `saver` | Style (`still` by default, `live`, `dusk`, `borealis`, `night`, `photos`, `flow`), when it runs (`always` before the fade and lock by default, `caffeine`, `off`), timeout, Night clip, photo interval and folder, the long-wait black clock |

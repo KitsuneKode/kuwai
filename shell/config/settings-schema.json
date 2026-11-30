@@ -1001,6 +1001,20 @@
       "restartScope": "live"
     },
     {
+      "key": "soundSafeLevel",
+      "type": "integer",
+      "default": 30,
+      "min": 5,
+      "max": 100,
+      "section": "sound",
+      "label": "First volume",
+      "detail": "Where something new starts the first time it appears, so headphones never start loud",
+      "group": "New devices",
+      "searchTerms": "first volume where something new starts the first time it appears, so headphones never start loud new devices start at volume safe level cap loud iem headphones earbuds",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "quickPrimary",
       "type": "string",
       "default": "caffeine",
@@ -1396,6 +1410,55 @@
       "detail": "In Shortcuts, with the rest of the desktop's keys",
       "group": "Shortcuts",
       "words": "change them in shortcuts, with the rest of the desktop's keys shortcuts dictation keys dictate cancel bring back"
+    },
+    {
+      "page": "sound",
+      "label": "Playing now",
+      "detail": "The output sound is on, its EQ and, for Bluetooth, its codec",
+      "group": "Playing now",
+      "words": "playing now the output sound is on, its eq and, for bluetooth, its codec playing now playing now output device current route eq codec aac sbc ldac"
+    },
+    {
+      "page": "sound",
+      "label": "Outputs, best first",
+      "detail": "When the output playing goes away, the next one here that's connected plays",
+      "group": "Outputs, best first",
+      "words": "outputs, best first when the output playing goes away, the next one here that's connected plays outputs, best first outputs best first priority order list fallback speakers headphones iem dac bluetooth earbuds hdmi move up down"
+    },
+    {
+      "page": "sound",
+      "label": "When it connects",
+      "detail": "Ask, always play through it, or never",
+      "group": "Outputs, best first",
+      "words": "when it connects ask, always play through it, or never outputs, best first when it connects ask always never switch automatic bluetooth connect prompt play through"
+    },
+    {
+      "page": "sound",
+      "label": "EQ",
+      "detail": "Which EQ plays on each output",
+      "group": "Outputs, best first",
+      "words": "eq which eq plays on each output outputs, best first eq equalizer preset easyeffects per device autoload none"
+    },
+    {
+      "page": "sound",
+      "label": "Volume limit",
+      "detail": "A volume each output never goes above",
+      "group": "Outputs, best first",
+      "words": "volume limit a volume each output never goes above outputs, best first never louder than cap maximum loud iem hearing"
+    },
+    {
+      "page": "sound",
+      "label": "Forget it",
+      "detail": "An output that isn't here, gone from the list",
+      "group": "Outputs, best first",
+      "words": "forget it an output that isn't here, gone from the list outputs, best first forget remove device output"
+    },
+    {
+      "page": "sound",
+      "label": "Place in the list",
+      "detail": "Move an output up or down; the first one here plays first",
+      "group": "Outputs, best first",
+      "words": "place in the list move an output up or down; the first one here plays first outputs, best first priority order reorder move up down first"
     }
   ]
 }
