@@ -3,10 +3,11 @@
 adapter_install() {
     step "Omarchy overlay"
     local config="$CFG/hypr/hyprland.lua"
-    local sleep_unit="$CFG/systemd/user/omarchy-sleep-lock.service"
-    local hook="$HOME/.config/omarchy/hooks/theme-set.d/40-kuwai"
+    local hook="$HOME/.config/omarchy/hooks/theme-set.d/40-kuwai" unit
     place -s "$STABLE/hypr/templates/follow-system-theme" "$hook" || return 1
-    place -s /dev/null "$sleep_unit" || return 1
+    for unit in omarchy-sleep-lock.service owed.service; do
+        place -s /dev/null "$CFG/systemd/user/$unit" || return 1
+    done
     place "$REPO/hypr/templates/overlay.lua" "$config" || return 1
     [ "$DRY" = 1 ] || ! userbus || systemctl --user daemon-reload
     ok "kuwai will start in your existing login session"

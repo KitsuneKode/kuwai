@@ -123,6 +123,7 @@ def test_overlay_restores_the_stock_session_and_sleep_unit(install_env):
     i.env['KUWAI_PLATFORM'] = 'omarchy'
     entry = i.cfg / 'hypr/hyprland.lua'
     unit = i.cfg / 'systemd/user/omarchy-sleep-lock.service'
+    wallpaper = i.cfg / 'systemd/user/owed.service'
     hook = i.cfg / 'omarchy/hooks/theme-set.d/40-kuwai'
     entry.parent.mkdir(parents=True)
     unit.parent.mkdir(parents=True)
@@ -131,10 +132,12 @@ def test_overlay_restores_the_stock_session_and_sleep_unit(install_env):
     i.run()
     assert i.entry.is_file() and entry.read_text() == (ROOT / 'hypr/templates/overlay.lua').read_text()
     assert unit.readlink() == Path('/dev/null') and hook.is_symlink()
+    assert wallpaper.readlink() == Path('/dev/null')
     i.run()
     i.run('--uninstall')
     assert entry.read_text() == '-- stock session\n'
     assert unit.readlink() == Path('/usr/lib/systemd/user/omarchy-sleep-lock.service')
+    assert not wallpaper.exists() and not wallpaper.is_symlink()
     assert not hook.is_symlink()
 
 
