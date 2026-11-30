@@ -188,9 +188,7 @@ Scope {
     readonly property bool hearing: on && !!box && Activities.voxListening && paint.breathes
     readonly property var heard: {
         if (!hearing || bridge) return null;
-        const s = Activities.voxStreams[0];
-        const g = s ? Pipewire.linkGroups.values.find(l => l.target === s && l.source && !l.source.isStream) : null;
-        return g ? g.source : Pipewire.defaultAudioSource;
+        return DictationLive.heardFrom(Activities.voxStreams[0]);
     }
     PwObjectTracker { objects: root.heard ? [root.heard] : [] }
     PwNodePeakMonitor {

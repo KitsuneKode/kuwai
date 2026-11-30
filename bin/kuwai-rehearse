@@ -300,8 +300,16 @@ def seat_faults(d, want):
         settled = [r for r in track if r[0] >= first[0] + 320]
         steps = [abs(anchor(p)[1] - anchor(q)[1]) for p, q in zip(settled, settled[1:])]
         if d.get("moment") == "long":
-            if steps and max(steps) > 40:
-                faults.append(f"it jumped {max(steps):.0f} px as the take grew")
+            moves, run = [], []
+            for st in steps + [0]:
+                if st > 0.5:
+                    run.append(st)
+                elif run:
+                    moves.append(run)
+                    run = []
+            for m in moves:
+                if sum(m) > 20 and max(m) > 0.6 * sum(m):
+                    faults.append(f"it jumped {max(m):.0f} of {sum(m):.0f} px in one frame as the take grew")
         elif settled:
             drift = max(max(abs(a - b) for a, b in zip(anchor(r), anchor(last))) for r in settled)
             if drift > 6:
