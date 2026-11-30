@@ -198,7 +198,7 @@ FocusScope {
                 }
                 SettingsRow {
                     label: "Switch theme"
-                    detail: "Colours and wallpaper"
+                    detail: "Colors and wallpaper"
                     Ui.Button {
                         kind: "secondary"
                         height: Theme.sp(28); size: Theme.tFootnote

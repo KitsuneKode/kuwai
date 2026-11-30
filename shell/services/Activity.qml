@@ -87,7 +87,7 @@ Singleton {
         return {
             key: key, unit: r.unit, appId: r.id, launcher: r.launcher, label: r.label, main: r.main,
             pid: r.pid, procs: r.procs, cpu: r.cpu, mem: r.mem, locked: r.protected,
-            tone: A.cpuTone(r.cpu, snap.cpus), cpuText: A.cpuText(r.cpu), memText: A.memText(r.mem),
+            tone: A.cpuTone(r.cpu, snap.cpus), cpuText: A.cpuText(r.cpu, snap.cpus), memText: A.memText(r.mem),
             detail: A.detail(r), note: notes[key] || ""
         };
     }

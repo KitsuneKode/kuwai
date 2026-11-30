@@ -285,15 +285,15 @@ FocusScope {
                 visible: Meeting.enabledState === "missing"
                 width: parent.width
                 glyph: "\u{f036d}"
-                title: "Voxtype isn't installed"
-                body: "Meetings are recorded and transcribed by voxtype, the voice-to-text app. Once it's installed, they show here."
+                title: "Shuush isn't installed"
+                body: "Install Shuush to record and transcribe meetings here."
             }
             Ui.EmptyState {
                 visible: Meeting.enabledState === "off"
                 width: parent.width
                 glyph: "\u{f036c}"
-                title: "Meetings are off in voxtype"
-                body: "Turn them on to record calls with their transcript, speakers and a summary. Nothing records until you start it."
+                title: "Meetings aren't on"
+                body: "Turn them on to record calls with transcripts and summaries. Nothing records until you start it."
                 actionLabel: "Turn on"
                 onActionTriggered: Meeting.turnOn()
             }
@@ -301,9 +301,9 @@ FocusScope {
                 visible: Meeting.enabledState === "restart"
                 width: parent.width
                 glyph: "\u{f036c}"
-                title: "Almost on"
-                body: "Voxtype reads it when it starts. Restart it once you're not dictating."
-                actionLabel: "Restart voxtype"
+                title: "Restart dictation to finish"
+                body: "Restart dictation once you're not using it."
+                actionLabel: "Restart dictation"
                 onActionTriggered: Meeting.restartVoxtype()
             }
             Ui.EmptyState {
@@ -311,7 +311,7 @@ FocusScope {
                 width: parent.width
                 glyph: "\u{f036c}"
                 title: "No meeting is recording"
-                body: "Start one here. A call, or a calendar event with a call link, offers it too; nothing records by itself."
+                body: "Start one here. Calls and calendar invites offer it too; nothing records on its own."
                 actionLabel: "Start recording"
                 onActionTriggered: Meeting.start({})
             }
@@ -327,7 +327,7 @@ FocusScope {
                 visible: Meeting.listBusy && !Meeting.listLoaded
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: "Reading your meetings from voxtype…"
+                text: "Loading your meetings…"
                 size: Theme.tFootnote; color: Theme.textTertiary
             }
             Skeleton { visible: Meeting.listBusy && !Meeting.listLoaded; width: parent.width; height: Theme.sp(Theme.rowMin); radius: Theme.r2 }
@@ -338,7 +338,7 @@ FocusScope {
                 tone: Theme.red
                 glyph: "\u{f0026}"
                 title: "Couldn't read your meetings"
-                detail: "Voxtype didn't answer. Try again in a moment."
+                detail: "The meeting service didn't answer. Try again in a moment."
                 detailLines: 3
                 action: "Try again"
                 onActed: Meeting.loadList()
@@ -347,8 +347,8 @@ FocusScope {
                 visible: Meeting.enabledState === "missing" && !Meeting.listLoaded
                 width: parent.width
                 glyph: "\u{f036d}"
-                title: "Voxtype isn't installed"
-                body: "Meetings are recorded and transcribed by voxtype, the voice-to-text app. Once it's installed, they show here."
+                title: "Shuush isn't installed"
+                body: "Install Shuush to record and transcribe meetings here."
             }
             Ui.EmptyState {
                 visible: Meeting.listLoaded && Meeting.meetings.length === 0

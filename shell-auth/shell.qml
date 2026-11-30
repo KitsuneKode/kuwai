@@ -283,8 +283,8 @@ ShellRoot {
 
             Item {
                 id: card
-                readonly property real fullW: 432
-                readonly property real fullH: content.implicitHeight + 44
+                readonly property real fullW: Math.min(win.width - Theme.s6 * 2, Theme.sp(432))
+                readonly property real fullH: content.implicitHeight + Theme.s5 * 2
                 width: win.rest.w + (fullW - win.rest.w) * win.p
                 height: win.rest.h + (fullH - win.rest.h) * win.p
                 x: Math.round((win.width - width) / 2)
@@ -311,11 +311,11 @@ ShellRoot {
 
                 SequentialAnimation {
                     id: shaker
-                    NumberAnimation { target: shake; property: "x"; to: -10; duration: 55; easing.type: Easing.OutQuad }
-                    NumberAnimation { target: shake; property: "x"; to: 9; duration: 75; easing.type: Easing.InOutQuad }
-                    NumberAnimation { target: shake; property: "x"; to: -6; duration: 70; easing.type: Easing.InOutQuad }
-                    NumberAnimation { target: shake; property: "x"; to: 3; duration: 60; easing.type: Easing.InOutQuad }
-                    NumberAnimation { target: shake; property: "x"; to: 0; duration: 60; easing.type: Easing.OutQuad }
+                    NumberAnimation { target: shake; property: "x"; to: -10; duration: Theme.shakeStepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                    NumberAnimation { target: shake; property: "x"; to: 9; duration: Theme.shakeStepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
+                    NumberAnimation { target: shake; property: "x"; to: -6; duration: Theme.shakeStepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
+                    NumberAnimation { target: shake; property: "x"; to: 3; duration: Theme.shakeStepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
+                    NumberAnimation { target: shake; property: "x"; to: 0; duration: Theme.shakeStepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                 }
                 Connections {
                     target: root
@@ -329,8 +329,8 @@ ShellRoot {
 
                 Column {
                     id: content
-                    x: 22; y: 22
-                    width: card.fullW - 44
+                    x: Theme.s5; y: Theme.s5
+                    width: card.fullW - Theme.s5 * 2
                     spacing: 0
                     opacity: win.here ? Math.max(0, Math.min(1, (win.p - 0.55) / 0.4))
                                       : Math.max(0, Math.min(1, (win.p - 0.7) / 0.3))
@@ -338,13 +338,14 @@ ShellRoot {
 
                     Row {
                         width: parent.width
-                        spacing: 14
+                        spacing: Theme.s3 + Theme.s1 / 2
                         Item {
-                            width: 44; height: 44
+                            id: avatarSlot
+                            width: Theme.sp(44); height: width
                             Rectangle {
                                 anchors.fill: parent
-                                radius: 22
-                                color: Qt.rgba(1, 1, 1, 0.1)
+                                radius: width / 2
+                                color: Theme.wash(2)
                                 Image {
                                     id: face
                                     anchors.fill: parent
@@ -358,42 +359,42 @@ ShellRoot {
                                     visible: face.status !== Image.Ready
                                     anchors.centerIn: parent
                                     text: (root.who || "?").charAt(0).toUpperCase()
-                                    font.family: Theme.fontRounded; font.pixelSize: 19; font.weight: Theme.wSemibold
+                                    font.family: Theme.fontRounded; font.pixelSize: Theme.sp(Theme.tTitle3); font.weight: Theme.wSemibold
                                     color: Theme.textPrimary
                                 }
                             }
                             Rectangle {
                                 anchors { right: parent.right; bottom: parent.bottom; rightMargin: -3; bottomMargin: -3 }
-                                width: 20; height: 20; radius: 10
-                                color: "#0b0b0d"
+                                width: Theme.sp(20); height: width; radius: width / 2
+                                color: Theme.surfaceDark
                                 Rectangle {
                                     anchors.centerIn: parent
-                                    width: 16; height: 16; radius: 8
+                                    width: Theme.sp(16); height: width; radius: width / 2
                                     color: root.succeeded ? Theme.green : Theme.accent
-                                    Behavior on color { ColorAnimation { duration: 160 } }
+                                    Behavior on color { ColorAnimation { duration: Theme.uiMs } }
                                     Text {
                                         textFormat: Text.PlainText
                                         anchors.centerIn: parent
                                         text: root.succeeded ? "\u{f012c}" : "\u{f033e}"
-                                        font.family: Theme.fontGlyph; font.pixelSize: 10
-                                        color: root.succeeded ? "#0b0b0d" : root.onAccent(Theme.accent)
+                                        font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.tCaption)
+                                        color: root.succeeded ? Theme.surfaceDark : root.onAccent(Theme.accent)
                                     }
                                 }
                             }
                         }
                         Column {
-                            width: parent.width - 58
+                            width: parent.width - avatarSlot.width - Theme.s3 - Theme.s1 / 2
                             spacing: 3
                             anchors.verticalCenter: parent.verticalCenter
                             Label {
                                 width: parent.width
                                 elide: Text.ElideRight
                                 text: root.succeeded ? "Done" : root.describe(root.actionId)
-                                size: 16; weight: Theme.wSemibold
+                                size: Theme.tHeadline; weight: Theme.wSemibold
                             }
                             Flickable {
                                 width: parent.width
-                                height: Math.min(contentHeight, 120)
+                                height: Math.min(contentHeight, Theme.sp(120))
                                 contentHeight: whole.implicitHeight
                                 clip: true
                                 boundsBehavior: Flickable.StopAtBounds
@@ -402,35 +403,35 @@ ShellRoot {
                                     width: parent.width
                                     wrapMode: Text.WrapAnywhere
                                     text: root.message
-                                    size: 12; color: Theme.textSecondary
+                                    size: Theme.tFootnote; color: Theme.textSecondary
                                 }
                             }
                         }
                     }
 
-                    Item { width: 1; height: 18 }
+                    Item { width: 1; height: Theme.s4 + Theme.s1 / 2 }
 
                     Rectangle {
                         id: box
-                        width: parent.width; height: 44; radius: 22
-                        color: Qt.rgba(1, 1, 1, field.activeFocus ? 0.09 : 0.06)
+                        width: parent.width; height: Theme.sp(44); radius: height / 2
+                        color: field.activeFocus ? Theme.wash(2) : Theme.wash(1)
                         border.width: 1
                         border.color: root.wrong ? Qt.rgba(1, 0.27, 0.23, 0.7)
                                     : field.activeFocus ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.75)
-                                    : Qt.rgba(1, 1, 1, 0.08)
-                        Behavior on border.color { ColorAnimation { duration: 140 } }
+                                    : Theme.edge(1)
+                        Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
                         opacity: root.lockLeft > 0 ? 0.5 : 1
 
                         Text {
                             id: keyGlyph
-                            anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
+                            anchors { left: parent.left; leftMargin: Theme.s4; verticalCenter: parent.verticalCenter }
                             text: "\u{f0306}"
-                            font.family: Theme.fontGlyph; font.pixelSize: 15
+                            font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.tCallout)
                             color: Theme.textTertiary
                         }
                         TextInput {
                             id: field
-                            anchors { left: keyGlyph.right; leftMargin: 10; right: capsTag.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                            anchors { left: keyGlyph.right; leftMargin: Theme.s2 + Theme.s1 / 2; right: capsTag.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                             height: parent.height
                             verticalAlignment: TextInput.AlignVCenter
                             enabled: !root.busy && !root.succeeded && root.lockLeft === 0
@@ -440,7 +441,7 @@ ShellRoot {
                             Accessible.name: root.promptText || "Password"
                             inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhHiddenText | Qt.ImhNoAutoUppercase
                             font.family: Theme.fontText
-                            font.pixelSize: 15
+                            font.pixelSize: Theme.sp(Theme.tCallout)
                             onTextChanged: if (!root.echo && text.length) keyPulse.hit()
                             color: Theme.textPrimary
                             selectByMouse: false
@@ -454,25 +455,25 @@ ShellRoot {
                             Row {
                                 visible: !root.echo && !!field.text
                                 anchors.verticalCenter: parent.verticalCenter
-                                spacing: 6
+                                spacing: Theme.s1 + Theme.s1 / 2
                                 Repeater {
                                     model: 5
                                     Rectangle {
                                         id: dot
                                         required property int index
-                                        width: 7; height: 7; radius: 3.5
+                                        width: Theme.sp(7); height: width; radius: width / 2
                                         color: Theme.textPrimary
                                         opacity: 0.55
                                         SequentialAnimation {
                                             id: wave
-                                            PauseAnimation { duration: dot.index * 28 }
+                                            PauseAnimation { duration: dot.index * Theme.dotWaveMs }
                                             ParallelAnimation {
-                                                NumberAnimation { target: dot; property: "opacity"; to: 1; duration: 90; easing.type: Easing.OutQuad }
-                                                NumberAnimation { target: dot; property: "scale"; to: 1.25; duration: 90; easing.type: Easing.OutQuad }
+                                                NumberAnimation { target: dot; property: "opacity"; to: 1; duration: Theme.pulseFastMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                                                NumberAnimation { target: dot; property: "scale"; to: 1.25; duration: Theme.pulseFastMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                                             }
                                             ParallelAnimation {
-                                                NumberAnimation { target: dot; property: "opacity"; to: 0.55; duration: 220; easing.type: Easing.OutCubic }
-                                                NumberAnimation { target: dot; property: "scale"; to: 1; duration: 220; easing.type: Easing.OutCubic }
+                                                NumberAnimation { target: dot; property: "opacity"; to: 0.55; duration: Theme.pulseFadeMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                                                NumberAnimation { target: dot; property: "scale"; to: 1; duration: Theme.pulseFadeMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                                             }
                                         }
                                         Connections { target: keyPulse; function onHit() { if (!Theme.reduceMotion) wave.restart(); } }
@@ -484,24 +485,24 @@ ShellRoot {
                                 visible: !field.text
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: root.lockLeft > 0 ? "Locked" : (root.promptText && !/^password$/i.test(root.promptText) ? root.promptText : "Password for " + root.who)
-                                size: 14; color: Theme.textTertiary
+                                size: Theme.tBody; color: Theme.textTertiary
                             }
                         }
                         Rectangle {
                             id: capsTag
-                            anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                            width: root.caps ? capsRow.implicitWidth + 16 : 0
-                            height: 28; radius: 14
+                            anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                            width: root.caps ? capsRow.implicitWidth + Theme.s4 : 0
+                            height: Theme.sp(28); radius: height / 2
                             visible: width > 0
-                            color: Qt.rgba(1, 0.62, 0.04, 0.16)
+                            color: Qt.alpha(Theme.orange, 0.16)
                             clip: true
-                            Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                            Behavior on width { NumberAnimation { duration: Theme.uiMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                             Row {
                                 id: capsRow
                                 anchors.centerIn: parent
-                                spacing: 4
-                                Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f0632}"; font.family: Theme.fontGlyph; font.pixelSize: 12; color: Theme.orange }
-                                Label { anchors.verticalCenter: parent.verticalCenter; text: "Caps Lock"; size: 11; weight: Theme.wMedium; color: Theme.orange }
+                                spacing: Theme.s1
+                                Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f0632}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.tFootnote); color: Theme.orange }
+                                Label { anchors.verticalCenter: parent.verticalCenter; text: "Caps Lock"; size: Theme.tCaption; weight: Theme.wMedium; color: Theme.orange }
                             }
                         }
                         Rectangle {
@@ -513,20 +514,20 @@ ShellRoot {
                             SequentialAnimation on x {
                                 running: root.busy && !Theme.reduceMotion
                                 loops: Animation.Infinite
-                                NumberAnimation { from: 22; to: box.width * 0.72 - 22; duration: 620; easing.type: Easing.InOutQuad }
-                                NumberAnimation { from: box.width * 0.72 - 22; to: 22; duration: 620; easing.type: Easing.InOutQuad }
+                                NumberAnimation { from: 22; to: box.width * 0.72 - 22; duration: Theme.sweepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
+                                NumberAnimation { from: box.width * 0.72 - 22; to: 22; duration: Theme.sweepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
                             }
                         }
                     }
 
-                    Item { width: 1; height: 10 }
+                    Item { width: 1; height: Theme.s2 + Theme.s1 / 2 }
 
                     Label {
                         id: note
                         width: parent.width
-                        leftPadding: 16
+                        leftPadding: Theme.s4
                         wrapMode: Text.Wrap
-                        size: 12
+                        size: Theme.tFootnote
                         readonly property string pam: root.flow && root.flow.supplementaryMessage ? root.flow.supplementaryMessage : ""
                         text: {
                             if (root.lockLeft > 0) return `Too many tries. Locked for ${root.mmss(root.lockLeft)}.`;
@@ -540,27 +541,27 @@ ShellRoot {
                         color: root.lockLeft > 0 || root.wrong ? Theme.red
                              : root.left === 1 ? Theme.orange
                              : Theme.textTertiary
-                        Behavior on color { ColorAnimation { duration: 140 } }
+                        Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                     }
 
-                    Item { width: 1; height: 18 }
+                    Item { width: 1; height: Theme.s4 + Theme.s1 / 2 }
 
                     Item {
-                        width: parent.width; height: 36
+                        width: parent.width; height: Theme.sp(36)
                         Label {
-                            anchors { left: parent.left; leftMargin: 2; verticalCenter: parent.verticalCenter; right: buttons.left; rightMargin: 12 }
+                            anchors { left: parent.left; leftMargin: 2; verticalCenter: parent.verticalCenter; right: buttons.left; rightMargin: Theme.s3 }
                             elide: Text.ElideMiddle
                             text: root.actionId
                             font.family: Theme.fontMono
-                            size: 10; color: Qt.rgba(1, 1, 1, 0.32)
+                            size: Theme.tCaption; color: Theme.textTertiary
                         }
                         Row {
                             id: buttons
                             anchors.right: parent.right
-                            spacing: 8
-                            RaisedButton { width: 96; height: 36; kind: "secondary"; text: "Cancel"; onClicked: root.cancel() }
+                            spacing: Theme.s2
+                            RaisedButton { width: Theme.sp(96); height: Theme.sp(36); kind: "secondary"; text: "Cancel"; onClicked: root.cancel() }
                             RaisedButton {
-                                width: 128; height: 36
+                                width: Theme.sp(128); height: Theme.sp(36)
                                 enabled: !!field.text && !root.busy && root.lockLeft === 0
                                 text: root.busy ? "Checking…" : "Authenticate"
                                 onClicked: win.submit()

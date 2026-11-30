@@ -66,7 +66,6 @@ Item {
     }
     function selectRow() {
         if (!center) return;
-        if (!Settings.seenNotifC1Hint) Settings.set("seenNotifC1Hint", true);
         center.setExpanded(row.it.app, true);
         center.selected = row.item;
         center.keyboard = false;
@@ -132,7 +131,6 @@ Item {
         acceptedButtons: Qt.LeftButton
         onTapped: {
             if (row.folded) { row.unfold(); return; }
-            if (!Settings.seenNotifC1Hint) Settings.set("seenNotifC1Hint", true);
             if (row.canOpen && !row.replying) Notifs.openItem(row.item);
             else row.selectRow();
         }

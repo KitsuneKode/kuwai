@@ -55,7 +55,7 @@ bind("SUPER + CTRL + ALT + D", "Bring back the cancelled dictation",
 		.. K.q(K.bin .. "/kuwai-notify"))
 bind("SUPER + CTRL + SHIFT + D", "Teach a dictation fix", K.q(SCRIPTS .. "voxtype_learn.py") .. " fix")
 if K.exists(SCRIPTS .. "voxtype-studio.py") then
-	bind("SUPER + ALT + D", "Voxtype Studio (history, corrections, vocabulary, snippets)", K.q(SCRIPTS .. "voxtype-studio.py"))
+	bind("SUPER + ALT + D", "Shuush Studio (history, corrections, vocabulary, snippets)", K.q(SCRIPTS .. "voxtype-studio.py"))
 end
 K.bind_hold("F9", "Dictate while held (tap: hands-free)", pressed("hold", QTOGGLE .. " hold"), pressed("release", QTOGGLE .. " release"))
 local DO = SCRIPTS .. "shuush_do.py"

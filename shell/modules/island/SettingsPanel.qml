@@ -481,7 +481,7 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "restWeather"
-                    label: "Weather"; detail: "In the island, for " + (Settings.weatherLocation || ((Weather.place ? Weather.place : "where you are") + ", found from your connection")) + "  ·  kuwai set weatherLocation \"City\""
+                    label: "Weather"; detail: "In the island, for " + (Settings.weatherLocation || ((Weather.place ? Weather.place : "where you are") + ", found from your connection"))
                     Toggle { on: Settings.restWeather; onToggled: Settings.set("restWeather", !Settings.restWeather) }
                 }
                 SettingsRow {
@@ -540,7 +540,7 @@ FocusScope {
                 SettingsRow {
                     key: "notifSurface"
                     label: "Where they appear"
-                    detail: Settings.notifSurface === "both" ? "In the island and as a toast" : "One place each: urgent, warnings and replies in the island; the rest as a toast; low ones only in the centre"
+                    detail: Settings.notifSurface === "both" ? "In the island and as a toast" : "One place each: urgent, warnings and replies in the island; the rest as a toast; low ones only in the center"
                     Segmented {
                         options: [{ id: "one", label: "One place" }, { id: "both", label: "Both" }]
                         current: Settings.notifSurface
@@ -550,7 +550,7 @@ FocusScope {
                 SettingsRow {
                     key: "notifFullscreen"
                     label: "In fullscreen"
-                    detail: Settings.notifFullscreen === "off" ? "Nothing interrupts a fullscreen app; it all waits in the centre"
+                    detail: Settings.notifFullscreen === "off" ? "Nothing interrupts a fullscreen app; it all waits in the center"
                           : Settings.notifFullscreen === "critical" ? "Only critical ones grow the notch over the game or film"
                           : "The notch grows for critical ones, warnings and people you can reply to; the rest wait"
                     Segmented {
@@ -575,7 +575,7 @@ FocusScope {
                 SettingsRow {
                     key: "notifToastInstantOpen"
                     label: "Toast opens on first click"
-                    detail: Settings.notifToastInstantOpen ? "Tap a toast to open or run its default action" : "Tap to preview, then Open (centre and island peek stay explicit)"
+                    detail: Settings.notifToastInstantOpen ? "Tap a toast to open or run its default action" : "Tap to preview, then Open (center and island peek stay explicit)"
                     Toggle {
                         on: Settings.notifToastInstantOpen
                         onToggled: Settings.set("notifToastInstantOpen", !Settings.notifToastInstantOpen)
@@ -593,7 +593,7 @@ FocusScope {
                 SettingsRow {
                     key: "notifKeepSeenHours"
                     label: "Keep seen notifications"
-                    detail: "How long dismissed-but-unread rows stay in the centre"
+                    detail: "How long dismissed-but-unread rows stay in the center"
                     Segmented {
                         options: [{ id: "6", label: "6 h" }, { id: "24", label: "1 day" }, { id: "72", label: "3 days" }, { id: "0", label: "Never" }]
                         current: String(Settings.notifKeepSeenHours)
@@ -604,7 +604,7 @@ FocusScope {
             Label {
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: "A notification you click, answer or open from the centre leaves the list, and so does one the app withdraws (you read it there)."
+                text: "A notification you click, answer or open from the center leaves the list, and so does one the app withdraws (you read it there)."
                 size: Theme.tSub
                 color: Theme.textTertiary
             }
@@ -1060,7 +1060,7 @@ FocusScope {
                 title: "Meetings"
                 SettingsRow {
                     key: "meetingsInIsland"
-                    label: "Meetings in the island"; detail: Settings.meetingsInIsland ? "A meeting voxtype records shows in the island: its time, its level and its latest line; click it for the transcript, speakers and notes" : "Voxtype's own meeting window shows meetings; the island keeps only the live activity"
+                    label: "Meetings in the island"; detail: Settings.meetingsInIsland ? "Active meetings show in the island with time, audio level and live captions; click for transcript, speakers and notes" : "Meetings stay in their own window while the island shows only live activity"
                     Toggle { on: Settings.meetingsInIsland; label: "Meetings in the island"; onToggled: Settings.set("meetingsInIsland", !Settings.meetingsInIsland) }
                 }
                 SettingsRow {
@@ -1134,9 +1134,9 @@ FocusScope {
             SettingsGroup {
                 SettingsRow {
                     key: "idleOwner"
-                    label: "Who handles idle"; detail: Idle.ownerError || (Idle.confirmedOwner === "shell" ? "Active: shell — dims, locks and sleeps. A requested handoff waits for readiness." : "Active: hypridle (~/.config/hypr/hypridle.conf); the rows below don't apply")
+                    label: "Who handles idle"; detail: Idle.ownerError || (Idle.confirmedOwner === "shell" ? "Kuwai dims, locks and sleeps on its own schedule." : "Managed externally by your custom idle config; the timers below don't apply.")
                     Segmented {
-                        options: [{ id: "shell", label: "Shell" }, { id: "hypridle", label: "hypridle" }]
+                        options: [{ id: "shell", label: "Kuwai" }, { id: "hypridle", label: "External" }]
                         current: Settings.idleOwner
                         onPicked: id => Settings.set("idleOwner", id)
                     }
@@ -1228,10 +1228,10 @@ FocusScope {
                 SettingsRow {
                     key: "screensaverStyle"
                     label: "Look"; detail: Settings.screensaverStyle === "dusk" ? "A slow dusk sky with drifting petals"
-                        : Settings.screensaverStyle === "borealis" ? "Northern lights in your theme's colour over a night sky"
+                        : Settings.screensaverStyle === "borealis" ? "Northern lights in your theme's color over a night sky"
                         : Settings.screensaverStyle === "night" ? "A dark film on the screen you were using; black on the others"
                         : Settings.screensaverStyle === "live" ? "Your live wallpaper, full screen"
-                        : Settings.screensaverStyle === "flow" ? "A slow drift of your accent colour on near-black, drawn at 15 frames a second"
+                        : Settings.screensaverStyle === "flow" ? "A slow drift of your accent color on near-black, drawn at 15 frames a second"
                         : Settings.screensaverStyle === "photos" ? "Your theme's wallpapers, or a folder of pictures, one at a time"
                         : "Your wallpaper, still, with the time"
                     Segmented {
@@ -1260,7 +1260,7 @@ FocusScope {
                 SettingsRow {
                     key: "screensaverClip"
                     visible: Settings.screensaverStyle === "night"
-                    label: "Film"; detail: "Files in ~/.local/share/kuwai-data/screensavers"
+                    label: "Film"; detail: "Ambient clips stored in your screensavers folder"
                     Segmented {
                         options: [{ id: "smoke-soft", label: "Smoke" }, { id: "aurora", label: "Aurora" }, { id: "stars-lake", label: "Stars" }]
                         current: Settings.screensaverClip
@@ -1346,7 +1346,7 @@ FocusScope {
                 }
                 SettingsRow {
                     label: "Wake from sleep"
-                    detail: Alarms.canWake ? "On: the laptop wakes a minute before an alarm" : "Off: alarms ring when the laptop is next awake. Turn on once with: sudo /usr/local/lib/kuwai/current/system/install (root's copy of kuwai, which kuwai setup puts in place)"
+                    detail: Alarms.canWake ? "On: the laptop wakes a minute before an alarm" : "Off: alarms ring when the laptop is next awake. Run kuwai setup to enable wake alarms."
                 }
             }
             SettingsGroup {
@@ -1465,9 +1465,8 @@ FocusScope {
             spacing: 18
             SettingsGroup {
                 SettingsRow { label: "Shell"; Label { text: "Quickshell " + (Quickshell.version || ""); size: Theme.tBody; color: Theme.textSecondary } }
-                SettingsRow { label: "Settings file"; Label { text: "~/.config/kuwai/settings.json"; size: Theme.tBody; color: Theme.textSecondary; font.family: Theme.fontMono } }
                 SettingsRow {
-                    label: "Backups"; detail: "Your settings, Hyprland files, reminders, alarms, notes and pins: daily and before every update of the desktop, the newest 30. Put one back: kuwai backup restore NAME"
+                    label: "Backups"; detail: "Settings, shortcuts, reminders, alarms, notes and pins are saved daily and before every update (newest 30 kept)."
                     Button { height: Theme.sp(30); size: Theme.tSub; text: "Back up now"; onClicked: Quickshell.execDetached([settings.kuwai, "backup"]) }
                 }
                 SettingsRow {

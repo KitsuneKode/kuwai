@@ -1,5 +1,5 @@
 [Unit]
-Description=Rice alarms: set the RTC wake time
+Description=Kuwai alarms: set the RTC wake time
 
 [Service]
 Type=oneshot
