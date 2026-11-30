@@ -19,13 +19,26 @@ drop() {
     guard=""
 }
 
-now_ms() { echo $(( $(date +%s%N) / 1000000 )); }
+UPTIME=${KUWAI_UPTIME_FILE:-/proc/uptime}
+CAP_MS=${KUWAI_SLEEPGUARD_CAP_MS:-30000}
+
+now_ms() {
+    local up rest
+    read -r up rest <"$UPTIME" || { echo 0; return; }
+    case $up in *.*) ;; *) up=$up.00 ;; esac
+    rest=${up#*.}00
+    echo $(( 10#${up%%.*} * 1000 + 10#${rest:0:3} ))
+}
 
 budget_ms() {
-    local us
-    us=$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager InhibitDelayMaxUSec 2>/dev/null | awk '{print $2}')
-    case $us in ''|*[!0-9]*) us=5000000 ;; esac
-    echo $(( us / 1000 > 500 ? us / 1000 : 500 ))
+    local us ms
+    us=$(timeout 1 busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager InhibitDelayMaxUSec 2>/dev/null | awk '{print $2}')
+    case $us in ''|*[!0-9]*|0) us=5000000 ;; esac
+    ms=$(( us / 1000 ))
+    ms=$(( ms - (ms / 5 > 1000 ? ms / 5 : 1000) ))
+    [ "$ms" -lt 500 ] && ms=500
+    [ "$ms" -gt "$CAP_MS" ] && ms=$CAP_MS
+    echo "$ms"
 }
 
 fresh_env() {
@@ -37,23 +50,26 @@ fresh_env() {
     done < <(systemctl --user show-environment 2>/dev/null)
 }
 
-locked() { "$KUWAI" lock --wait >/dev/null 2>&1; }
+locked() { timeout --kill-after=0.2 "$1" "$KUWAI" lock --wait >/dev/null 2>&1; }
 
 tell() {
     notify-send -u critical -a kuwai -i system-lock-screen "$TITLE" "$1" >/dev/null 2>&1 || true
 }
 
 try_until() {
-    local end=$(( $(now_ms) + $1 ))
-    until locked; do
-        [ "$(now_ms)" -ge "$end" ] && return 1
+    local end=$1 left
+    while :; do
+        left=$(( end - $(now_ms) ))
+        [ "$left" -gt 0 ] || return 1
+        locked "$(( left / 1000 )).$(printf '%03d' $(( left % 1000 )))" && return 0
         sleep 0.2
     done
 }
 
 before_sleep() {
+    local end=$(( $(now_ms) + budget ))
     fresh_env
-    if try_until "$(budget_ms)"; then
+    if try_until "$end"; then
         missed=0
         drop
     else
@@ -63,10 +79,11 @@ before_sleep() {
 
 after_wake() {
     hold
+    budget=$(budget_ms)
     [ "$missed" = 1 ] || return 0
     missed=0
     fresh_env
-    if try_until "$(budget_ms)"; then
+    if try_until "$(( $(now_ms) + budget ))"; then
         tell "It’s locked now."
     else
         tell "It still isn’t. Lock it with Super+L."
@@ -75,6 +92,7 @@ after_wake() {
 
 trap 'drop; exit 0' TERM INT HUP
 hold
+budget=$(budget_ms)
 while read -r line; do
     case $line in
         *PrepareForSleep*true*) before_sleep ;;

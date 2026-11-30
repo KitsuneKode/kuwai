@@ -37,7 +37,9 @@ hl.on("hyprland.start", function()
 		hl.exec_cmd(K.bin .. "/kuwai-wall restore")
 		hl.exec_cmd(K.q(K.bin .. "/kuwai-fonts") .. " apply --if-changed")
 	end
-	hl.exec_cmd(KUWAI_ROOT .. "/greeter/sync")
+	if K.platform ~= "omarchy" then
+		hl.exec_cmd(KUWAI_ROOT .. "/greeter/sync")
+	end
 
 	if K.has("wl-clip-persist") then
 		hl.exec_cmd("wl-clip-persist --clipboard regular")

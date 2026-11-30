@@ -35,8 +35,9 @@ Singleton {
         if (!cmd || !cmd.length) return;
         lastLaunchAt = Date.now();
         const argv = Array.from(cmd, String);
-        if (unit || !dir) Quickshell.execDetached(command(argv, dir));
-        else Quickshell.execDetached({ command: argv, workingDirectory: safeDir(dir) });
+        const scrub = { MALLOC_CONF: null };
+        if (unit || !dir) Quickshell.execDetached({ command: command(argv, dir), environment: scrub });
+        else Quickshell.execDetached({ command: argv, workingDirectory: safeDir(dir), environment: scrub });
     }
 
     function open(target) {

@@ -9,6 +9,7 @@ K.F = K.load("kuwai.features")
 K.load_user("features.lua")
 
 K.gpu = K.load("kuwai.gpu")
+K.load("kuwai.omarchy")
 K.load("kuwai.env")
 K.load("kuwai.system")
 K.load("kuwai.input")
