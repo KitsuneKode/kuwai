@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -131,3 +132,59 @@ def test_your_packages_with_details_and_holds(monkeypatch, tmp_path):
     assert z["size"] == 8 * 1024 * 1024 and z["depends"] == ["pcre2", "libcap", "gdbm"] and z["requiredBy"] == []
     assert z["held"] is True and z["heldAt"] == "5.9.1-1" and z["aur"] is False and z["url"] == "https://www.zsh.org/"
     assert p["aur"] is True and p["held"] is False and p["url"] == "" and p["requiredBy"] == ["kuwai-meta"]
+
+
+def test_one_search_answers_source_by_source(monkeypatch, capsys):
+    m = module()
+    out = {("pacman", "-Qq"): "ripgrep\n",
+           ("pacman", "-Ss", "--", "rip"): "extra/ripgrep 14.1-1 [installed]\n    Fast grep\n",
+           ("pacman", "-Si", "--", "ripgrep"): "Name            : ripgrep\nInstalled Size  : 4.50 MiB\n",
+           ("flatpak", "list", "--app", "--columns=application"): "org.example.Ripper\n",
+           ("flatpak", "search", "--columns=application,name,description,version,remotes", "--", "rip"):
+               "org.example.Ripper\tRipper\tRips things\t2.0\tflathub\nnot an id\tx\ty\tz\tflathub\n"}
+    monkeypatch.setattr(m, "run", lambda cmd, timeout=6: out.get(tuple(cmd), ""))
+    monkeypatch.setattr(m.shutil, "which", lambda n: "/usr/bin/" + n)
+    monkeypatch.setattr(m, "aur_search", lambda q, have: [{"name": "ripgrep-git", "repo": "aur", "version": "1", "desc": "", "installed": False,
+                                                           "aur": True, "source": "aur", "votes": 12}])
+    assert m.main(["search", "--stream", "rip"]) == 0
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines()]
+    assert lines[-1] == {"done": True, "count": 3}
+    by = {x["source"]: x["rows"] for x in lines[:-1]}
+    assert set(by) == {"repo", "aur", "flatpak"}, "each source arrives on its own line"
+    assert by["repo"][0]["size"] == int(4.5 * 1024 ** 2) and by["repo"][0]["installed"] is True
+    assert by["aur"][0]["votes"] == 12
+    assert by["flatpak"] == [{"name": "Ripper", "id": "org.example.Ripper", "repo": "flathub", "version": "2.0", "desc": "Rips things",
+                              "installed": True, "aur": False, "flatpak": True, "source": "flatpak"}]
+
+
+def test_a_flatpak_app_installs_and_goes_through_the_update_job(job, capsys):
+    assert job.main(["install", "org.example.App", "--flatpak"]) == 0
+    assert job.main(["install", "org.example.App", "--flatpak", "--from", "kde"]) == 0
+    assert job.main(["remove", "org.example.App", "--flatpak"]) == 0
+    assert job.started() == [["start", "--flatpak-add", "flathub:org.example.App"], ["start", "--flatpak-add", "kde:org.example.App"],
+                             ["start", "--flatpak-remove", "org.example.App"]]
+    assert job.main(["install", "not-an-app-id", "--flatpak"]) == 2
+    assert job.main(["install", "org.example.App", "--flatpak", "--from", "../x"]) == 2
+
+
+def test_the_terminal_reads_each_aur_dependency_before_the_package(job, monkeypatch, capsys):
+    reviews = {"app": {"head": "a" * 40, "files": [], "flags": [], "aurDeps": [{"dep": "aur-lib", "pkg": "aur-lib", "trusted": False}]},
+               "aur-lib": {"head": "b" * 40, "files": [], "flags": [], "aurDeps": []}}
+    asked, approved = [], []
+
+    def run(cmd, **kw):
+        if cmd[1] == "review":
+            asked.append(cmd[2])
+            return SimpleNamespace(returncode=0, stdout=json.dumps(reviews[cmd[2]]), stderr="")
+        if cmd[1] == "approve":
+            approved.append(cmd[2:])
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        return SimpleNamespace(returncode=0, stdout=json.dumps({"started": True}), stderr="")
+    monkeypatch.setattr(job.subprocess, "run", run)
+    monkeypatch.setattr(job, "ask", lambda q: "y")
+    assert job.review_here("app") is True
+    assert asked == ["app", "aur-lib"] and approved == [["aur-lib", "b" * 40], ["app", "a" * 40]], "the dependency is read and approved first"
+    monkeypatch.setattr(job, "ask", lambda q: "n")
+    asked.clear()
+    approved.clear()
+    assert job.review_here("app") is False and approved == []

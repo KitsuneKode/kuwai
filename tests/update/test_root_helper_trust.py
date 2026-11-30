@@ -57,7 +57,8 @@ def test_stale_or_missing_helper_falls_back_to_plain_pkexec(updater, monkeypatch
     root = m.Root(R)
     assert root.run('upgrade') == 0
     assert popened == [], 'no helper may be started when the installed one is not verified'
-    assert R.streamed and R.streamed[0][:2] == ['pkexec', 'pacman']
+    assert R.streamed and R.streamed[0][0] == 'pkexec' and '/usr/bin/pacman -Sy --noconfirm --needed archlinux-keyring' in ' '.join(R.streamed[0]), \
+        'plain pkexec, archlinux-keyring first'
     for cmd in R.streamed:
         assert m.HELPER_SRC not in cmd and '/usr/bin/install' not in ' '.join(cmd)
     assert any('install-helper' in str(e.get('line', '')) for e in R.events), 'tell the user how to set the helper up'
@@ -79,7 +80,7 @@ def test_a_held_package_is_ignored_even_without_the_helper(updater, monkeypatch)
     monkeypatch.setattr(m, 'helper_ok', lambda: False)
     R = FakeRun()
     assert m.Root(R).run('upgrade', hold=['nvidia-dkms', 'linux-lts']) == 0
-    assert R.streamed[0] == ['pkexec', 'pacman', '-Syu', '--noconfirm', '--needed', '--ignore', 'nvidia-dkms,linux-lts']
+    assert 'KUWAI_HOLD=nvidia-dkms,linux-lts' in R.streamed[0] and '--ignore "$KUWAI_HOLD"' in ' '.join(R.streamed[0])
     R = FakeRun()
     assert m.Root(R).run('upgrade', deps=['meson'], hold=['linux-lts']) == 0
     assert 'KUWAI_HOLD=linux-lts' in R.streamed[0] and '--ignore "$KUWAI_HOLD"' in ' '.join(R.streamed[0])

@@ -99,6 +99,7 @@ Singleton {
                     const d = JSON.parse(text);
                     if (d.error) { root.checkError = d.error; root.afterCheck(false); return; }
                     root.data = d;
+                    root.channelChoice = "";
                     root.afterCheck(!d.repoError);
                     // Approvals written by an earlier session still count.
                     const a = Object.assign({}, root.approvedSha);
@@ -336,15 +337,38 @@ Singleton {
         return true;
     }
     function change(op, name) {
-        if (running || (op === "add" && lowSpace) || !/^[a-z0-9@._+-]{1,100}$/.test(String(name || ""))) return false;
-        plan = { repo: false, aur: [], flatpak: [], add: op === "add" ? [name] : [], remove: op === "remove" ? [name] : [] };
-        starter.command = [bin, "start", op === "add" ? "--add" : "--remove", name];
+        const names = Array.isArray(name) ? name.slice() : [name];
+        const flat = op === "flatpak-add" || op === "flatpak-remove";
+        const ok = flat ? n => /^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,39}:)?[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+){2,}$/.test(String(n || ""))
+                        : n => /^[a-z0-9@._+-]{1,100}$/.test(String(n || ""));
+        if (running || !names.length || ["add", "remove", "flatpak-add", "flatpak-remove"].indexOf(op) < 0
+            || ((op === "add" || op === "flatpak-add") && lowSpace) || !names.every(ok)) return false;
+        plan = { repo: false, aur: [], flatpak: [], add: op === "add" ? names : [], remove: op === "remove" ? names : [] };
+        if (op === "flatpak-add") plan.flatpakAdd = names;
+        if (op === "flatpak-remove") plan.flatpakRemove = names;
+        starter.command = [bin, "start", "--" + op, ...names];
         resetRun();
         ownedRun = true;
         running = true;
         starter.running = true;
         Island.open("updates", Island.screen, "pointer");
         return true;
+    }
+    readonly property var orphansLeft: result && result.orphans ? result.orphans : []
+    function removeOrphans() { return change("remove", orphansLeft); }
+    readonly property var channelInfo: data && data.channel ? data.channel : ({ channel: "latest", days: 7, pin: "" })
+    property string channelChoice: ""
+    readonly property bool steady: channelChoice !== "" ? channelChoice === "steady" : channelInfo.channel === "steady"
+    readonly property bool onOmarchy: !!(data && data.omarchy)
+    function setSteady(on) {
+        if (channelProc.running || running) return;
+        channelChoice = on ? "steady" : "latest";
+        channelProc.command = [bin, "channel", channelChoice];
+        channelProc.running = true;
+    }
+    Process {
+        id: channelProc
+        onExited: (code, status) => { if (code !== 0) root.channelChoice = ""; root.localChanged = true; root.check(); }
     }
     function approve(name, automatic) {
         if (root.aurReadOnly) return;
@@ -590,9 +614,10 @@ Singleton {
         if (result && ownedRun) {
             if (result.log) shownFile.setText(result.log + "\n");
             const n = (result.installed || []).length;
+            const later = (result.restartWhy || []).length > 0 || !!result.restart;
             Moments.show(result.unknown || !result.ok
-                ? { kind: "update", glyph: "\u{f0026}", label: result.unknown ? "Update stopped" : result.partial ? "Partly updated" : "Updated, with things to look at", value: "", ring: -1, tone: Theme.orange }
-                : { kind: "update", glyph: "\u{f012c}", label: "Updated", value: n ? n + (n === 1 ? " package" : " packages") : "", ring: -1, tone: Theme.green }, 4000);
+                ? { kind: "update", glyph: "\u{f0026}", label: result.unknown ? "Update stopped" : result.partial ? "Partly updated" : "Updated, with things to look at", value: later ? "restart later" : "", ring: -1, tone: Theme.orange }
+                : { kind: "update", glyph: "\u{f012c}", label: "Updated", value: later ? "restart when ready" : n ? n + (n === 1 ? " package" : " packages") : "", ring: -1, tone: Theme.green }, 4000);
         }
         Qt.callLater(check);
     }
@@ -648,10 +673,9 @@ Singleton {
         if (result && result.log) Apps.open(result.log);
     }
     function terminal() {
-        // sysup in a terminal, for anything the panel leaves to paru.
-        if (Hyde.hasShell) { Hyde.run(["app", "system.update.sh", "up"], "Updating in a terminal"); return; }
-        Apps.run(["sh", "-c", 'for t in xdg-terminal-exec kitty ghostty foot alacritty wezterm konsole; do command -v "$t" >/dev/null || continue; case $t in xdg-terminal-exec) exec "$t" sh -c "$1" ;; wezterm) exec "$t" start -- sh -c "$1" ;; *) exec "$t" -e sh -c "$1" ;; esac; done',
-                  "sh", 'if command -v paru >/dev/null; then paru -Syu; elif command -v yay >/dev/null; then yay -Syu; else sudo pacman -Syu; printf "\\nAUR packages update once an AUR helper is installed.\\n"; fi; printf "\\nDone. Press Enter to close. "; read _']);
+        const inner = (onOmarchy ? "omarchy update; " : "") + '"$1" upgrade; printf "\\nDone. Press Enter to close. "; read _';
+        Apps.run(["sh", "-c", 'for t in xdg-terminal-exec kitty ghostty foot alacritty wezterm konsole; do command -v "$t" >/dev/null || continue; case $t in xdg-terminal-exec) exec "$t" sh -c "$1" sh "$2" ;; wezterm) exec "$t" start -- sh -c "$1" sh "$2" ;; *) exec "$t" -e sh -c "$1" sh "$2" ;; esac; done',
+                  "sh", inner, Paths.bin + "/kuwai-pkgs"]);
     }
     function restart() { Quickshell.execDetached(["systemctl", "reboot"]); }
 

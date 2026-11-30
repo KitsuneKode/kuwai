@@ -1,12 +1,22 @@
 #!/usr/bin/env -S python3 -I
 """kuwai pkg: one way to find, install and remove software, from the launcher or a terminal.
 
-  kuwai pkg search QUERY                  Arch's repositories, then the AUR
+  kuwai pkg search QUERY [--stream]       Arch's repositories, the AUR and Flatpak at once: each row
+                                          says where it comes from, whether you have it, its size
+                                          (Arch) or votes (AUR); --stream: one JSON line per source
+                                          as each answers
   kuwai pkg info NAME                     what it is, where it comes from, what kuwai knows of it
   kuwai pkg install NAME [--aur]          from Arch: one password, the prompt names it; from the AUR:
                                           read its build files first (here, or on the review card),
-                                          then it's built as you and installed the same way
-  kuwai pkg remove NAME                   pacman -Rs (your edited configs kept as .pacsave)
+                                          and those of every AUR package it needs, then paru builds
+                                          them as you and they're installed the same way
+  kuwai pkg install APP --flatpak [--from REMOTE]
+                                          a Flatpak app (flathub unless named), no password
+  kuwai pkg remove NAME [--flatpak]       pacman -Rs (your edited configs kept as .pacsave), or the app
+  kuwai pkg upgrade                       everything: Arch, your reviewed AUR packages (the others
+                                          read here first), Flatpak; on Omarchy Arch's part is
+                                          `omarchy update`'s
+  kuwai pkg orphans                       packages nothing needs any more; removed if you say so
   kuwai pkg installed                     what you installed yourself, with its details
   kuwai pkg repo list                     pacman's repositories and your Flatpak remotes
   kuwai pkg repo add NAME SERVER FINGERPRINT
@@ -24,6 +34,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import urllib.parse
 import urllib.request
 
@@ -31,6 +42,8 @@ NAME = re.compile(r"^[a-z0-9@._+-]{1,100}$")
 UPDATE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "kuwai-update")
 FLATPAK_URL = re.compile(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/[A-Za-z0-9._~%/+-]*\.flatpakrepo")
 REMOTE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,39}")
+APP_ID = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+){2,}$")
+UNITS_SHORT = (("GiB", 1024 ** 3), ("MiB", 1024 ** 2), ("KiB", 1024))
 
 
 def run(cmd, timeout=6):
@@ -50,8 +63,20 @@ def repo_search(q, have):
         m = re.match(r"^(\S+)/(\S+) (\S+)", lines[i])
         if m:
             out.append({"name": m.group(2), "repo": m.group(1), "version": m.group(3), "desc": lines[i + 1].strip()[:160],
-                        "installed": m.group(2) in have, "aur": False})
+                        "installed": m.group(2) in have, "aur": False, "source": "repo"})
     return out
+
+
+def repo_sizes(rows):
+    """Each row's installed size, from one pacman -Si (the local package lists: no network)."""
+    names = [r["name"] for r in rows][:30]
+    if not names:
+        return rows
+    sizes = {b.get("Name", ""): size_of(b.get("Installed Size", "")) for b in blocks(run(["pacman", "-Si", "--", *names], timeout=10))}
+    for r in rows:
+        if sizes.get(r["name"]):
+            r["size"] = sizes[r["name"]]
+    return rows
 
 
 def aur_search(q, have):
@@ -63,18 +88,70 @@ def aur_search(q, have):
         return []
     rows = sorted(data.get("results") or [], key=lambda p: -(p.get("Popularity") or 0))[:15]
     return [{"name": p["Name"], "repo": "aur", "version": p.get("Version", ""), "desc": (p.get("Description") or "")[:160],
-             "installed": p["Name"] in have, "aur": True} for p in rows if NAME.match(p.get("Name", ""))]
+             "installed": p["Name"] in have, "aur": True, "source": "aur", "votes": p.get("NumVotes") or 0,
+             **({"outOfDate": True} if p.get("OutOfDate") else {})} for p in rows if NAME.match(p.get("Name", ""))]
 
 
-def search(q):
+def flatpak_search(q):
+    """Flatpak apps from the remotes' own catalogues (already on disk: no network)."""
+    if not shutil.which("flatpak"):
+        return []
+    have = set(run(["flatpak", "list", "--app", "--columns=application"], timeout=10).split())
+    out = []
+    for line in run(["flatpak", "search", "--columns=application,name,description,version,remotes", "--", q], timeout=10).splitlines():
+        p = line.split("\t")
+        if len(p) < 5 or not APP_ID.match(p[0]):
+            continue
+        remote = p[4].split(",")[0].strip()
+        out.append({"name": p[1].strip()[:80] or p[0], "id": p[0], "repo": remote if REMOTE.fullmatch(remote) else "flathub",
+                    "version": p[3].strip()[:40], "desc": p[2].strip()[:160], "installed": p[0] in have,
+                    "aur": False, "flatpak": True, "source": "flatpak"})
+        if len(out) >= 10:
+            break
+    return out
+
+
+def valid_query(q):
+    return len(q) >= 2 and bool(re.match(r"^[\w@.+-][\w@.+ -]*$", q))
+
+
+def rank(q):
+    return lambda p: (p["name"].lower() != q.lower(), not p["name"].lower().startswith(q.lower()), p.get("source", "repo") != "repo", p["name"].lower())
+
+
+def search(q, each=None):
+    """Every source at once. each(source, rows), when given, hears each source as soon as it answers;
+    the result is all of them, Arch's first and nothing twice."""
     q = q.strip()
-    if len(q) < 2 or not re.match(r"^[\w@.+-][\w@.+ -]*$", q):
+    if not valid_query(q):
         return []
     have = installed()
-    repo = repo_search(q, have)
-    names = {p["name"] for p in repo}
-    rank = lambda p: (p["name"] != q, not p["name"].startswith(q), p["aur"], p["name"])
-    return sorted(repo + [p for p in aur_search(q, have) if p["name"] not in names], key=rank)[:30]
+    found = {}
+    lock = threading.Lock()
+
+    def ask(source, fn):
+        try:
+            rows = fn()
+        except Exception:
+            rows = []
+        with lock:
+            found[source] = rows
+            if each:
+                each(source, rows)
+
+    jobs = [threading.Thread(target=ask, args=(name, fn), daemon=True) for name, fn in (
+        ("repo", lambda: repo_sizes(sorted(repo_search(q, have), key=rank(q))[:20])),
+        ("aur", lambda: aur_search(q, have)),
+        ("flatpak", lambda: flatpak_search(q)))]
+    for t in jobs:
+        t.start()
+    for t in jobs:
+        t.join(15)
+    with lock:
+        repo = found.get("repo", [])
+        names = {p["name"] for p in repo}
+        aur = [p for p in found.get("aur", []) if p["name"] not in names]
+        return sorted(repo + aur, key=rank(q))[:30] + found.get("flatpak", [])
 
 
 UNITS = {"B": 1, "KiB": 1024, "MiB": 1024 ** 2, "GiB": 1024 ** 3, "TiB": 1024 ** 4}
@@ -209,8 +286,13 @@ def ask(question):
         return ""
 
 
-def review_here(name):
-    """An AUR package's build files, read in the terminal: what changed, what is worth a look, then yes or no."""
+def review_here(name, seen=None):
+    """An AUR package's build files, read in the terminal: first those of every AUR package it
+    needs (each the same way), then its own: what changed, what is worth a look, then yes or no."""
+    seen = set() if seen is None else seen
+    if name in seen:
+        return True
+    seen.add(name)
     r = subprocess.run([UPDATE, "review", name], capture_output=True, text=True, timeout=180)
     try:
         rev = json.loads(r.stdout)
@@ -219,6 +301,14 @@ def review_here(name):
     if rev.get("error") or not rev.get("head"):
         print(f"{name}: {rev.get('error', 'not in the AUR')}")
         return False
+    for dep in rev.get("aurDeps") or []:
+        if not dep.get("pkg"):
+            print(f"{name} needs {dep.get('dep')}, which neither Arch nor the AUR has. Nothing was changed.")
+            return False
+        if not dep.get("trusted"):
+            print(f"{name} needs {dep['pkg']} from the AUR: its build files first.")
+            if not review_here(dep["pkg"], seen):
+                return False
     if rev.get("approved") or rev.get("trusted"):
         return True
     c = rev.get("community") or {}
@@ -260,6 +350,69 @@ def install(name, aur, tty):
     return update(["--aur", name], tty)
 
 
+def flatpak_change(op, args, tty):
+    """--flatpak: install APP [--from REMOTE] or remove APP, through the same job (no root)."""
+    app, rest = args[0], args[1:]
+    remote = "flathub"
+    if rest[:1] == ["--from"] and len(rest) == 2:
+        remote, rest = rest[1], []
+    if rest or not APP_ID.match(app) or not REMOTE.fullmatch(remote):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    return update(["--flatpak-add", f"{remote}:{app}"] if op == "install" else ["--flatpak-remove", app], tty)
+
+
+def orphans(tty):
+    r = subprocess.run([UPDATE, "orphans"], capture_output=True, text=True, timeout=120)
+    try:
+        names = [n for n in json.loads(r.stdout) if NAME.match(n)]
+    except (ValueError, TypeError):
+        names = []
+    if not tty:
+        print(json.dumps(names))
+        return 0
+    if not names:
+        print("Nothing to remove: every package installed as a dependency is still needed.")
+        return 0
+    print("Installed as dependencies, and nothing needs them now:")
+    for n in names:
+        print("  " + n)
+    if ask(f"Remove {'it' if len(names) == 1 else 'these ' + str(len(names))} (y/N)? ") != "y":
+        print("Nothing was changed.")
+        return 0
+    return update(["--remove", *names], tty)
+
+
+def upgrade(tty):
+    """Everything at once, as Software Update's button: Arch, the AUR packages you've reviewed or
+    trust (the rest read here first, in a terminal), Flatpak."""
+    r = subprocess.run([UPDATE, "check"], capture_output=True, text=True, timeout=600)
+    try:
+        data = json.loads(r.stdout)
+    except ValueError:
+        data = {}
+    if data.get("error") or not data:
+        print(data.get("error") or "The check didn't finish." if tty else json.dumps({"ok": False, "why": data.get("error", "")}))
+        return 1
+    held = held_names()
+    aur = []
+    for p in data.get("aur") or []:
+        if p["name"] in held or data.get("aurReadOnly"):
+            continue
+        if p.get("trusted") or (tty and review_here(p["name"])):
+            aur.append(p["name"])
+        elif not tty:
+            approved = state("aur-approved.json", {})
+            if approved.get(p["name"]):
+                aur.append(p["name"])
+    args = (["--repo"] if any(p["name"] not in held for p in data.get("repo") or []) else []) \
+        + (["--aur", *aur] if aur else []) + (["--flatpak", *[p["id"] for p in data.get("flatpak") or []]] if data.get("flatpak") else [])
+    if not args:
+        print("Up to date." if tty else json.dumps({"ok": True, "started": False}))
+        return 0
+    return update(args, tty)
+
+
 def repo_list():
     pac = [r for r in run(["pacman-conf", "--repo-list"]).split() if REMOTE.fullmatch(r)]
     flat = []
@@ -286,22 +439,42 @@ def repo_add(args, tty):
     return 2
 
 
+def human_size(n):
+    for unit, size in UNITS_SHORT:
+        if n >= size:
+            return f"{n / size:.1f} {unit}"
+    return f"{n} B"
+
+
 def table(rows):
     for p in rows:
         mark = "  installed" if p.get("installed") else ""
-        print(f"{p['name']:<32} {p['version']:<20} {p['repo']:<10}{mark}  {p.get('desc', '')[:70]}")
+        extra = human_size(p["size"]) if p.get("size") else f"{p['votes']} votes" if p.get("source") == "aur" else ""
+        where = "flatpak" if p.get("flatpak") else p["repo"]
+        print(f"{(p.get('id') or p['name']):<32} {p['version']:<18} {where:<10} {extra:>10}{mark}  {p.get('desc', '')[:60]}")
 
 
 def main(args):
     as_json = "--json" in args
-    args = [a for a in args if a != "--json"]
-    tty = sys.stdout.isatty() and not as_json
+    stream = "--stream" in args
+    args = [a for a in args if a not in ("--json", "--stream")]
+    tty = sys.stdout.isatty() and not as_json and not stream
     if args == ["installed"]:
         print(json.dumps(installed_list()))
         return 0
     if len(args) >= 2 and args[0] == "search":
-        rows = search(" ".join(args[1:]))
-        table(rows) if tty else print(json.dumps(rows))
+        q = " ".join(args[1:])
+        if stream:
+            out = lambda source, rows: print(json.dumps({"source": source, "rows": rows}), flush=True)
+        elif tty:
+            out = lambda source, rows: table(rows)
+        else:
+            out = None
+        rows = search(q, out)
+        if stream:
+            print(json.dumps({"done": True, "count": len(rows)}), flush=True)
+        elif not tty:
+            print(json.dumps(rows))
         return 0
     if len(args) == 2 and args[0] == "info" and NAME.match(args[1]):
         i = info(args[1])
@@ -315,10 +488,16 @@ def main(args):
                 if v not in (None, "", [], False):
                     print(f"{k:<11} {', '.join(v) if isinstance(v, list) else v}")
         return 0 if i.get("found") is not False else 1
+    if len(args) >= 2 and args[0] in ("install", "remove") and "--flatpak" in args[2:]:
+        return flatpak_change(args[0], [a for a in args[1:] if a != "--flatpak"], tty)
     if len(args) >= 2 and args[0] in ("install", "remove") and NAME.match(args[1]) and set(args[2:]) <= {"--aur"}:
         if args[0] == "remove":
             return update(["--remove", args[1]], tty)
         return install(args[1], "--aur" in args[2:], tty)
+    if args == ["orphans"]:
+        return orphans(tty)
+    if args == ["upgrade"]:
+        return upgrade(tty)
     if args[:2] == ["repo", "list"] or args == ["repo"]:
         r = repo_list()
         if tty:

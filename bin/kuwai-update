@@ -14,10 +14,12 @@
                                        and optionally pacman cache (via paccache)
     kuwai-update check [--no-flatpak]
     kuwai-update start [--repo] [--aur PKG ...] [--flatpak APP ...] [--add PKG ...] [--remove PKG ...]
+                       [--flatpak-add REMOTE:APP ...] [--flatpak-remove APP ...]
                        [--repo-add NAME SERVER FINGERPRINT] [--unreviewed] [--prune-cache]
                                        (--add/--remove: packages from Arch's repositories, against the
                                        package lists as they are; --repo-add: a signed repository, last
-                                       in pacman.conf; both through kuwai-update-root and its one prompt)
+                                       in pacman.conf; both through kuwai-update-root and its one prompt;
+                                       --flatpak-add/--flatpak-remove: Flatpak apps, no root)
                                        (--unreviewed: build the AUR packages' newest commits without a
                                        review, for this run only; you chose it explicitly)
                                        run the update as its own background job (systemd user unit
@@ -29,9 +31,16 @@
     kuwai-update hold NAME | unhold NAME
                                        keep a package at the version you have (pacman --ignore on every
                                        update, Arch and AUR) until you let it go; `state` lists them
+    kuwai-update channel [latest | steady [DAYS]]
+                                       JSON: where Arch's packages come from. latest: the mirrors.
+                                       steady: the Arch Linux Archive as it was DAYS ago (7), the pin
+                                       moving forward with each update; a package with an Arch security
+                                       advisory comes from the mirrors at once
+    kuwai-update orphans                JSON: packages installed as dependencies that nothing needs now
     kuwai update install-helper [--trust-clone]
                                        install kuwai-update-root (one password, once) from root's checked
-                                       copy of a signed release: from then on a whole update asks for your
+                                       copy of a signed release, and the pacman hook that warns about a
+                                       `pacman -Syu` run by hand: from then on a whole update asks for your
                                        password once, not once per step (--trust-clone: this checkout's
                                        helper as it is, for developing kuwai)
     kuwai-update run [--repo] [--aur PKG ...]
@@ -40,24 +49,29 @@
                                        the whole log in ~/.local/state/kuwai/updates/
 
 How it updates (no terminal, no stored passwords, no sudo rules):
+  · Space first: less than 3 GB free and nothing starts.
   · One password for the whole update: root's part is kuwai-update-root, started once with pkexec
-    (installed root-owned by `install-helper`; it only runs pacman). The password prompt names the
-    whole transaction: how many Arch packages and the digest of exactly which versions (resolved
-    without root just before it asks), the held packages, the build dependencies and the AUR
-    packages by name. Root runs that and nothing else: if pacman resolves anything different
-    after it syncs, nothing is installed. Without it, each root step asks on its own
-    (`pkexec pacman …`), as before.
-  · Arch's packages update together: `pacman -Syu --noconfirm` (pacman's defaults answer its
-    questions, and the risky ones default to "no", so a conflict stops it instead of guessing).
-    Never per-package: Arch doesn't support partial upgrades. Build dependencies the AUR packages
-    need come after, marked as dependencies (`--asdeps`), so they can be cleaned up as orphans.
-  · AUR packages are built as you with makepkg, from the exact commit you approved (or the newest
-    one for packages you trust), in a recipe checkout under ~/.local/share/kuwai-data/aur/PKG, never as root; then all of them install
-    with one `pacman -U`. A package that changed after you reviewed it is not built.
-  · Tests (checkdepends) run when their dependencies come from Arch's repos; when one is only in
-    the AUR, the build skips the tests (`--nocheck`) instead of the whole package.
-  · A package that needs another AUR package to build or run, or a PGP key, is left for the
-    terminal (an AUR helper) and says so; nothing is half-done silently.
+    (installed root-owned by `install-helper`; it only runs pacman and pacman-key). The password
+    prompt names the whole transaction: how many Arch packages and the digest of exactly which
+    versions (resolved without root just before it asks), the held packages, the steady date, the
+    build dependencies and the AUR packages by name. Root runs that and nothing else: if pacman
+    resolves anything different after it syncs, nothing is installed. Without it, each root step
+    asks on its own (`pkexec pacman …`), as before.
+  · Arch's packages update together, archlinux-keyring first: `pacman -Su --noconfirm` (pacman's
+    defaults answer its questions, and the risky ones default to "no", so a conflict stops it
+    instead of guessing). Never per-package: Arch doesn't support partial upgrades. Build
+    dependencies the AUR packages need come after, marked as dependencies (`--asdeps`).
+  · AUR packages are built as you by paru (`paru -B`), from the exact commit you approved (or the
+    newest one for packages you trust), checked out in a worktree of paru's own clone of the
+    recipe (so a terminal paru shares it). paru is given no way to fetch a recipe (its AUR address
+    goes nowhere) or to become root (its sudo is /usr/bin/false): it builds what you read and
+    nothing else, and the checkout is checked against the reviewed commit before and after. An
+    AUR package another one needs is reviewed, built and installed (`--asdeps`) first, the same way.
+    Then all of them install with `pacman -U` through the root helper.
+  · On Omarchy, Arch's packages update with `omarchy update` (its pacman guard stops anything
+    else); kuwai keeps the AUR review and the builds.
+  · After: what to restart, warnings from the log (.pacnew files, failed hooks), and packages
+    nothing needs any more (removed only when you say so).
 """
 import fcntl
 import select
@@ -78,7 +92,42 @@ HOME = os.path.expanduser("~")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.join(HOME, ".local/state")), "kuwai")
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.join(HOME, ".cache")), "kuwai")
 DATA = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.join(HOME, ".local/share")), "kuwai-data")
-AUR_DIR = os.path.join(DATA, "aur")
+
+
+def paru_clone_dir():
+    """Where paru keeps its recipe clones (AURDEST, else CloneDir in paru.conf, else its default):
+    kuwai's reviewed clones live there too, so a terminal paru sees the same history."""
+    if os.environ.get("AURDEST"):
+        return os.path.expanduser(os.environ["AURDEST"])
+    config = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+    for conf in (os.environ.get("PARU_CONF") or "", os.path.join(config, "paru/paru.conf"), "/etc/paru.conf"):
+        try:
+            with open(conf) as f:
+                m = re.search(r"^\s*CloneDir\s*=\s*(\S.*?)\s*$", f.read(), re.M)
+        except OSError:
+            continue
+        if m:
+            return os.path.expanduser(m[1])
+    return os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.join(HOME, ".cache")), "paru", "clone")
+
+
+AUR_DIR = paru_clone_dir()
+KUWAI_RECIPES = os.path.join(DATA, "aur")
+CHANNEL = os.path.join(STATE, "channel.json")
+ARCHIVE = "https://archive.archlinux.org/repos/{}/$repo/os/$arch"
+ARCH_REPOS = ("core", "extra", "multilib")
+SECURITY_URL = "https://security.archlinux.org/all.json"
+STEADY_DAYS = 7
+PARU_NOWHERE = "https://127.0.0.1:9"
+PARU_NO_ROOT = "/usr/bin/false"
+RESTART_FOR = (
+    (re.compile(r"^linux(-[a-z0-9]+)?$"), "the kernel"),
+    (re.compile(r"^systemd(-libs)?$"), "systemd"),
+    (re.compile(r"^glibc$"), "glibc"),
+    (re.compile(r"^(mesa|vulkan-radeon|vulkan-intel|nvidia(-[a-z0-9]+)?|lib32-nvidia-utils|nvidia-utils)$"), "graphics drivers"),
+    (re.compile(r"^hyprland(-git)?$"), "Hyprland"),
+    (re.compile(r"^quickshell(-git)?$"), "Quickshell"),
+)
 INSTALLED = os.path.join(STATE, "aur-installed.json")
 APPROVED = os.path.join(STATE, "aur-approved.json")
 TRUSTED = os.path.join(STATE, "aur-trusted.json")
@@ -129,6 +178,9 @@ def hand_off_repo(R):
     return rc
 
 
+GUARD = "/usr/local/lib/kuwai/kuwai-pacman-guard"
+GUARD_HOOK = "/etc/pacman.d/hooks/kuwai-update-guard.hook"
+GUARD_SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "system", "pacman")
 FLATPAK_TARGET = re.compile(r"^(?:(user|system):)?([A-Za-z0-9][A-Za-z0-9._/-]*)$")
 NAME_OK = re.compile(r"^[a-z0-9@._+-]+$")
 REPO_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
@@ -335,6 +387,7 @@ def checkup_db():
 
 
 PLAN_LINE = re.compile(r"^\S+ \S+$")
+PIN = re.compile(r"\d{4}/\d{2}/\d{2}")
 
 
 def plan_lines(text):
@@ -348,18 +401,161 @@ def plan_token(plan):
     return f"{len(lines)}:{hashlib.sha256(chr(10).join(lines).encode()).hexdigest()}"
 
 
+def channel():
+    """Where Arch's packages come from: {"channel": "latest"|"steady", "days": N, "pin": "YYYY/MM/DD"}."""
+    c = load(CHANNEL, {})
+    c = c if isinstance(c, dict) else {}
+    days = c.get("days")
+    days = days if isinstance(days, int) and not isinstance(days, bool) and 1 <= days <= 60 else STEADY_DAYS
+    pin = c.get("pin") if isinstance(c.get("pin"), str) and PIN.fullmatch(c.get("pin")) else ""
+    return {"channel": "steady" if c.get("channel") == "steady" else "latest", "days": days, "pin": pin}
+
+
+def set_channel(name, days=None):
+    c = channel()
+    c["channel"] = name
+    if days is not None:
+        c["days"] = days
+    save(CHANNEL, c)
+    return channel()
+
+
+def steady_pin(c=None, now=None):
+    """The Archive date this run takes Arch's packages from: DAYS before now, never older than the
+    last one used (the pin only moves forward). "" on the latest channel."""
+    c = c or channel()
+    if c["channel"] != "steady":
+        return ""
+    pin = time.strftime("%Y/%m/%d", time.gmtime((now if now is not None else time.time()) - c["days"] * 86400))
+    return max(pin, c["pin"]) if c["pin"] else pin
+
+
+def steady_conf(text, pin):
+    """pacman.conf with Arch's own repositories served by the Archive as it was on pin; everything
+    else as it is. kuwai-update-root builds the same from root's /etc/pacman.conf."""
+    out, section = [], ""
+    for line in text.splitlines():
+        m = re.match(r"^\s*\[([^\]]+)\]\s*$", line)
+        if m:
+            section = m[1].strip()
+            out.append(line)
+            if section in ARCH_REPOS:
+                out.append("Server = " + ARCHIVE.format(pin))
+            continue
+        if section in ARCH_REPOS and re.match(r"^\s*(Server|Include)\s*=", line):
+            continue
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def omarchy():
+    """Omarchy runs the system upgrade itself (its pacman guard stops anyone else's)."""
+    return platform() == "omarchy"
+
+
+def synced(pin=""):
+    """A fresh copy of Arch's package lists, without root: (db, conf, ok, updates text, why).
+    Latest: checkupdates' own copy. Steady: the same, synced from the Archive at pin."""
+    db = checkup_db()
+    if not pin:
+        r = sh(["checkupdates", "--nocolor"], env={**os.environ, "CHECKUPDATES_DB": db}, timeout=300)
+        return db, None, r.returncode in (0, 2), r.stdout, r.stderr.strip()
+    db += "-steady"
+    try:
+        with open("/etc/pacman.conf") as f:
+            text = f.read()
+        os.makedirs(CACHE, exist_ok=True)
+        conf = os.path.join(CACHE, "pacman-steady.conf")
+        with open(conf, "w") as f:
+            f.write(steady_conf(text, pin))
+        os.makedirs(db, exist_ok=True)
+        if not os.path.lexists(os.path.join(db, "local")):
+            os.symlink("/var/lib/pacman/local", os.path.join(db, "local"))
+    except OSError as ex:
+        return db, None, False, "", str(ex)
+    r = sh(["fakeroot", "--", "pacman", "-Sy", "--config", conf, "--dbpath", db, "--logfile", "/dev/null"], timeout=300)
+    if r.returncode != 0:
+        return db, conf, False, "", r.stderr.strip() or "the Archive couldn't be read"
+    q = sh(["pacman", "-Qu", "--config", conf, "--dbpath", db], timeout=120)
+    return db, conf, q.returncode in (0, 1), q.stdout, ""
+
+
+def resolve(db, conf, hold=(), extra=()):
+    """What `pacman -Su` would install against that copy, as "NAME VERSION" lines; None if pacman can't say."""
+    ignore = ["--ignore", ",".join(hold)] if hold else []
+    cfg = ["--config", conf] if conf else []
+    p = sh(["pacman", "-Su", *ignore, *cfg, "--print", "--print-format", "%n %v", "--dbpath", db, "--logfile", "/dev/null"], timeout=120)
+    return plan_lines(p.stdout) if p.returncode == 0 else None
+
+
+def advisories():
+    """{package: the version that fixes it}, from Arch's security tracker: advisories with a fix."""
+    try:
+        req = urllib.request.Request(SECURITY_URL, headers={"User-Agent": "kuwai-update"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            data = json.load(r)
+    except Exception:
+        return {}
+    out = {}
+    for avg in data if isinstance(data, list) else []:
+        fixed = avg.get("fixed") if isinstance(avg, dict) else None
+        if avg.get("status") != "Fixed" or not isinstance(fixed, str) or not fixed:
+            continue
+        for p in avg.get("packages") or []:
+            if isinstance(p, str) and NAME_OK.match(p) and (p not in out or version_newer(fixed, out[p])):
+                out[p] = fixed
+    return out
+
+
+def security_targets(steady_plan, fixes, hold=()):
+    """Installed packages with a fix the pinned Archive doesn't have yet: taken from the mirrors now."""
+    if not fixes:
+        return []
+    names = [n for n in sorted(fixes) if n not in hold]
+    have = {}
+    for line in sh(["pacman", "-Q", "--", *names]).stdout.splitlines() if names else []:
+        parts = line.split()
+        if len(parts) == 2:
+            have[parts[0]] = parts[1]
+    planned = dict(l.split(" ", 1) for l in steady_plan)
+    return [n for n in names if n in have and version_newer(fixes[n], have[n])
+            and not (n in planned and not version_newer(fixes[n], planned[n]))]
+
+
+def live_lines(db, names):
+    """The mirrors' versions of names, as "NAME VERSION", from the latest copy of the lists."""
+    if not names:
+        return []
+    p = sh(["pacman", "-S", "-dd", "--print", "--print-format", "%n %v", "--dbpath", db, "--logfile", "/dev/null", "--", *names], timeout=120)
+    return plan_lines(p.stdout) if p.returncode == 0 else []
+
+
 def expected_plan(hold=()):
     """What `pacman -Su` will install, resolved now without root against a fresh copy of the
     databases (checkupdates syncs it): the package set the password prompt binds to."""
-    db = checkup_db()
-    r = sh(["checkupdates", "--nocolor"], env={**os.environ, "CHECKUPDATES_DB": db}, timeout=300)
-    if r.returncode not in (0, 2):
-        raise RuntimeError("Arch's package lists couldn't be read (offline?). Nothing was changed.")
-    ignore = ["--ignore", ",".join(hold)] if hold else []
-    p = sh(["pacman", "-Su", *ignore, "--print", "--print-format", "%n %v", "--dbpath", db, "--logfile", "/dev/null"], timeout=120)
-    if p.returncode != 0:
+    return expected_steady(hold, "")[0]
+
+
+def expected_steady(hold=(), pin="", fixes=None):
+    """expected_plan for the steady channel: the Archive at pin, and the mirrors' build of each
+    package with a security fix the Archive doesn't have yet. Returns (plan, security names)."""
+    db, conf, ok, _, why = synced(pin)
+    if not ok:
+        raise RuntimeError(("The Archive's package lists couldn't be read" if pin else "Arch's package lists couldn't be read")
+                           + " (offline?). Nothing was changed.")
+    plan = resolve(db, conf, hold)
+    if plan is None:
         raise RuntimeError("pacman couldn't work out the update (see the log). Nothing was changed.")
-    return plan_lines(p.stdout)
+    if not pin:
+        return plan, []
+    security = security_targets(plan, advisories() if fixes is None else fixes, hold)
+    if security:
+        live_db, _, live_ok, _, _ = synced("")
+        fresh = live_lines(live_db, security) if live_ok else []
+        if len(fresh) != len(security):
+            raise RuntimeError("The mirrors' package lists couldn't be read for a security fix (offline?). Nothing was changed.")
+        plan = [l for l in plan if l.split(" ", 1)[0] not in security] + fresh
+    return plan, security
 
 
 def prompt_args(binding):
@@ -367,7 +563,9 @@ def prompt_args(binding):
     out = []
     if "upgrade" in binding:
         out.append(f"upgrade={binding['upgrade']}")
-    for key in ("hold", "deps", "install", "add", "remove"):
+    if binding.get("steady"):
+        out.append(f"steady={binding['steady']}")
+    for key in ("hold", "security", "deps", "install", "aurdeps", "add", "remove"):
         if binding.get(key):
             out.append(f"{key}=" + ",".join(sorted(binding[key])))
     if binding.get("repo"):
@@ -379,28 +577,27 @@ def prompt_args(binding):
     return out
 
 
-def resolved_extra(listed):
+def resolved_extra(listed, db=None, conf=None):
     """What pacman's own resolution adds to the listed upgrades (new dependencies, replacements),
-    from the copy of the databases checkupdates just synced: no root, nothing changed."""
-    db = checkup_db()
+    from the copy of the databases just synced: no root, nothing changed."""
+    db = db or checkup_db()
     if not os.path.isdir(os.path.join(db, "sync")):
         return []
-    r = sh(["pacman", "-Su", "--print", "--print-format", "%n %v", "--dbpath", db, "--logfile", "/dev/null"], timeout=60)
-    if r.returncode != 0:
-        return []
     out = []
-    for line in r.stdout.splitlines():
-        parts = line.split()
-        if len(parts) == 2 and parts[0] not in listed:
-            out.append({"name": parts[0], "new": parts[1]})
+    for line in resolve(db, conf) or []:
+        name, new = line.split(" ", 1)
+        if name not in listed:
+            out.append({"name": name, "new": new})
     return out[:200]
 
 
 def check(flatpak_on=True):
-    repo_run = sh(["checkupdates", "--nocolor"])
-    repo = parse_updates(repo_run.stdout, "")
+    c = channel()
+    pin = steady_pin(c)
+    db, conf, repo_ok, repo_text, repo_why = synced(pin)
+    repo = parse_updates(repo_text, "")
     repos = repo_of([p["name"] for p in repo])
-    extra = resolved_extra({p["name"] for p in repo}) if repo else []
+    extra = resolved_extra({p["name"] for p in repo}, db, conf) if repo else []
     holds = held()
     for p in repo:
         p["repo"] = repos.get(p["name"], "")
@@ -437,13 +634,15 @@ def check(flatpak_on=True):
         "aur": aur,
         "aurHelper": aur_helper_name,
         "aurReadOnly": aur_read_only,
-        "repoError": repo_run.returncode not in (0, 2) and (repo_run.stderr.strip() or "checkupdates failed"),
+        "repoError": not repo_ok and (repo_why or "checkupdates failed"),
         "lastUpgrade": since,
         "news": news(since),
         "freeBytes": free,
         "power": power,
         "kernel": kernel,
         "flatpak": flatpak,
+        "channel": {**c, "pin": pin or c["pin"]},
+        "omarchy": omarchy(),
     }
 
 
@@ -514,15 +713,34 @@ def aur_info(names):
     return out
 
 
+def adopt_kuwai_recipe(base, d):
+    """A recipe kuwai cloned before its clones moved into paru's folder: moved there once (its
+    reviewed history and receipts' commits with it), its stale build worktrees released first."""
+    old = os.path.join(KUWAI_RECIPES, base)
+    if os.path.lexists(d) or os.path.islink(old) or not os.path.isdir(os.path.join(old, ".git")):
+        return
+    for stage in subdirs(os.path.join(CACHE, "builds")):
+        meta = load(os.path.join(stage, ".kuwai-workspace.json"), {})
+        if isinstance(meta, dict) and os.path.realpath(meta.get("repository", "")) == os.path.realpath(old):
+            git(old, "worktree", "remove", "--force", stage)
+            if os.path.isdir(stage):
+                shutil.rmtree(stage, ignore_errors=True)
+    git(old, "worktree", "prune")
+    os.makedirs(os.path.dirname(d), exist_ok=True)
+    shutil.move(old, d)
+    git(d, "reset", "-q", "--hard")
+
+
 def clone(pkg):
     info = aur_info([pkg]).get(pkg, {})
     base = info.get("packageBase")
     if not isinstance(base, str) or not NAME_OK.fullmatch(base):
         raise RuntimeError(f"{pkg}: AUR recipe base unavailable; retry when metadata is available")
     d = os.path.join(AUR_DIR, base)
+    adopt_kuwai_recipe(base, d)
     if not os.path.isdir(os.path.join(d, ".git")):
         os.makedirs(AUR_DIR, exist_ok=True)
-        r = sh(["git", "clone", "-q", "--no-checkout", AUR_GIT.format(base), d], timeout=90)
+        r = sh(["git", "clone", "-q", AUR_GIT.format(base), d], timeout=90)
         if r.returncode != 0:
             raise RuntimeError(r.stderr.strip() or "clone failed")
     else:
@@ -764,6 +982,7 @@ def review(pkg):
                         flags.append({"path": f["path"], "line": r["n"], "text": r["s"].strip()[:160], "why": why})
                         break
     log = git(d, "log", "--format=%h%x09%an%x09%ar%x09%s", f"{base}..{head}" if base else head, "-n", "12").stdout
+    approved_now, trusted_now = load(APPROVED, {}), set(load(TRUSTED, []))
     commits = [dict(zip(("sha", "author", "when", "subject"), c.split("\t", 3))) for c in log.splitlines() if c.count("\t") >= 3]
     return {
         "pkg": pkg,
@@ -781,12 +1000,15 @@ def review(pkg):
         "approved": load(APPROVED, {}).get(pkg, "") == head,
         "community": aur_info([pkg]).get(pkg),
         "trusted": pkg in load(TRUSTED, []),
+        "aurDeps": [{**x, "approved": bool(x["pkg"]) and approved_now.get(x["pkg"]) is not None, "trusted": x["pkg"] in trusted_now}
+                    for x in aur_deps_of(d, head)],
         **({} if diff_ok else {"error": "The changes couldn't be shown, so this can't be approved. Try again."}),
     }
 
 
 class Run:
     def __init__(self):
+        self.touched = set()
         os.makedirs(LOG_DIR, exist_ok=True)
         os.makedirs(RUNTIME, exist_ok=True)
         self.events = open(EVENTS, "w", buffering=1)
@@ -818,7 +1040,7 @@ class Run:
         elif ev.get("e") in ("phase", "error", "done"):
             self.log.write(f"## {ev.get('label') or ev.get('msg') or ev.get('e')}\n")
 
-    def stream(self, cmd, cwd=None, progress=None):
+    def stream(self, cmd, cwd=None, progress=None, env=None):
         """Run cmd, forward each output line, report pacman's (k/n) as progress.
 
         The command writes to a file, not a pipe: if this process dies, pacman
@@ -828,7 +1050,7 @@ class Run:
         out = os.path.join(RUNTIME, "update-step.out")
         with open(out, "w") as w:
             p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=w, stderr=subprocess.STDOUT,
-                                 env={**os.environ, "LC_ALL": "C", "PACMAN_COLOR": "never"}, start_new_session=True)
+                                 env={**os.environ, **(env or {}), "LC_ALL": "C", "PACMAN_COLOR": "never"}, start_new_session=True)
         pending = ""
         shown = ""
         with open(out, newline="") as r:
@@ -858,6 +1080,8 @@ class Run:
             return
         self.emit(e="log", line=line)
         m = re.match(r"^\(\s*(\d+)/(\d+)\)\s+(\S+)\s+(\S+)", line)
+        if m and m[3] in ("upgrading", "installing", "reinstalling", "downgrading") and NAME_OK.match(m[4].rstrip(".")):
+            self.touched.add(m[4].rstrip("."))
         if m and progress:
             self.emit(e="progress", phase=progress, k=int(m[1]), n=int(m[2]), what=f"{m[3]} {m[4]}")
 
@@ -868,6 +1092,7 @@ HELPER_LOST = 93
 HELLO_WAIT = 600
 DEPS_FAILED = 90
 PLAN_CHANGED = 92
+SECURITY_LATER = 94
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07")
 
 
@@ -880,6 +1105,20 @@ def helper_ok():
                 return False
         with open(HELPER, "rb") as a, open(HELPER_SRC, "rb") as b:
             return a.read() == b.read()
+    except OSError:
+        return False
+
+
+def guard_ok():
+    """The pacman hook that warns about a full upgrade run by hand is in place, root's, and this version."""
+    try:
+        for installed, src in ((GUARD, "kuwai-pacman-guard"), (GUARD_HOOK, "kuwai-update-guard.hook")):
+            if os.stat(installed).st_uid != 0:
+                return False
+            with open(installed, "rb") as a, open(os.path.join(GUARD_SRC, src), "rb") as b:
+                if a.read() != b.read():
+                    return False
+        return True
     except OSError:
         return False
 
@@ -978,7 +1217,7 @@ class Root:
             return rc or 127
         return 0
 
-    def run(self, op, progress=None, deps=(), files=(), keep=2, hold=(), pkgs=(), repo=None):
+    def run(self, op, progress=None, deps=(), files=(), keep=2, hold=(), pkgs=(), repo=None, asdeps=False, pin=""):
         ignore = ["--ignore", ",".join(hold)] if hold else []
         if self.stale:
             self.stale = False
@@ -992,6 +1231,10 @@ class Root:
             self.R.emit(e="log", line="Built packages are installed only through kuwai-update-root, which copies and checks "
                                       "each file first. " + helper_how() + " Then update again.")
             return 1
+        if not self.helper and pin:
+            self.R.emit(e="log", line="The steady channel updates only through kuwai-update-root, which writes the Archive's "
+                                      "pacman.conf where only root can change it. " + helper_how())
+            return 1
         if not self.helper:
             self.prompts += 1
             if op == "clean-cache":
@@ -999,25 +1242,26 @@ class Root:
                     return 0
                 script = f'/usr/bin/paccache -rk{int(keep)} && /usr/bin/paccache -ruk0'
                 return self.R.stream(["pkexec", "/bin/sh", "-c", script], progress=progress)
-            if op == "upgrade" and deps:
-                script = ('/usr/bin/pacman -Syu --noconfirm --needed ${KUWAI_HOLD:+--ignore "$KUWAI_HOLD"} || exit $?; '
-                          f'/usr/bin/pacman -S --noconfirm --needed --asdeps -- "$@" || exit {DEPS_FAILED}')
-                return self.R.stream(["pkexec", "/usr/bin/env", "KUWAI_HOLD=" + ",".join(hold), "/bin/sh", "-c", script, "sh", *deps],
-                                     progress=progress)
-            cmd = {"upgrade": ["-Syu", "--noconfirm", "--needed", *ignore],
-                   "deps": ["-S", "--noconfirm", "--needed", "--asdeps", "--", *deps],
+            if op == "upgrade":
+                script = ('/usr/bin/pacman -Sy --noconfirm --needed archlinux-keyring || exit $?; '
+                          '/usr/bin/pacman -Su --noconfirm --needed ${KUWAI_HOLD:+--ignore "$KUWAI_HOLD"} || exit $?; '
+                          f'[ $# -eq 0 ] || /usr/bin/pacman -S --noconfirm --needed --asdeps -- "$@" || exit {DEPS_FAILED}')
+                return self.R.stream(["pkexec", "/usr/bin/env", "KUWAI_UPDATE=1", "KUWAI_HOLD=" + ",".join(hold), "/bin/sh", "-c", script,
+                                      "sh", *deps], progress=progress)
+            cmd = {"deps": ["-S", "--noconfirm", "--needed", "--asdeps", "--", *deps],
                    "add": ["-S", "--noconfirm", "--needed", "--", *pkgs],
-                   "remove": ["-Rs", "--noconfirm", "--", *pkgs],
-                   "install": ["-U", "--noconfirm", "--needed", "--", *files]}[op]
+                   "remove": ["-Rs", "--noconfirm", "--", *pkgs]}[op]
             return self.R.stream(["pkexec", "pacman", *cmd], progress=progress)
         if not self.binding:
             if op == "install":
                 self.R.emit(e="log", line="Built packages are installed only when the password prompt names them.")
                 return 1
             try:
-                one = {"upgrade": lambda: {"upgrade": plan_token(expected_plan(hold)), "hold": list(hold)},
-                       "deps": lambda: {"deps": list(deps)},
-                       "add": lambda: {"add": list(pkgs)},
+                if op == "upgrade":
+                    expected, security = expected_steady(hold, pin) if pin else (expected_plan(hold), [])
+                one = {"upgrade": lambda: {"upgrade": plan_token(expected), "hold": list(hold), "steady": pin, "security": security},
+                       "deps": lambda: {"deps": list(deps), "steady": pin},
+                       "add": lambda: {"add": list(pkgs), "steady": pin},
                        "remove": lambda: {"remove": list(pkgs)},
                        "repo": lambda: {"repo": dict(repo)},
                        "clean-cache": lambda: {"clean-cache": int(keep)}}[op]()
@@ -1036,6 +1280,10 @@ class Root:
                 payload = {"op": "clean-cache", "keep": int(keep)}
             elif op in ("add", "remove"):
                 payload = {"op": op, "pkgs": list(pkgs)}
+            elif op == "install":
+                payload = {"op": "install", "files": list(files), "asdeps": bool(asdeps)}
+            elif op == "upgrade":
+                payload["security"] = list(self.binding.get("security") or [])
             elif op == "repo":
                 payload = {"op": "repo", **repo}
             self.p.stdin.write(json.dumps(payload) + "\n")
@@ -1098,7 +1346,7 @@ def workspace_repository(stage):
         raise RuntimeError("not an owned build workspace")
     meta = load(os.path.join(real, ".kuwai-workspace.json"), {})
     repository = os.path.realpath(meta.get("repository", ""))
-    if meta.get("schema") != 1 or os.path.dirname(repository) != os.path.realpath(AUR_DIR):
+    if meta.get("schema") != 1 or os.path.dirname(repository) not in (os.path.realpath(AUR_DIR), os.path.realpath(KUWAI_RECIPES)):
         raise RuntimeError("unknown workspace ownership")
     return repository
 
@@ -1673,6 +1921,149 @@ def run(args):
         lock.close()
 
 
+def paru_conf():
+    """paru's settings for kuwai's builds: none of yours (a chroot, a local repository or another
+    sudo would change what runs); the command line says everything."""
+    path = os.path.join(CACHE, "paru.conf")
+    try:
+        with open(path) as f:
+            if f.read() == "[options]\n":
+                return path
+    except OSError:
+        pass
+    os.makedirs(CACHE, exist_ok=True)
+    with open(path, "w") as f:
+        f.write("[options]\n")
+    return path
+
+
+def pinned(stage, head):
+    """The checkout is exactly the reviewed commit: HEAD is it, and no tracked file differs from it."""
+    return (git(stage, "rev-parse", "HEAD").stdout.strip() == head
+            and git(stage, "status", "--porcelain", "--untracked-files=no").returncode == 0
+            and not git(stage, "status", "--porcelain", "--untracked-files=no").stdout.strip())
+
+
+def paru_command(stage, tests):
+    """paru builds the PKGBUILD in stage and nothing else: its AUR address goes nowhere (no recipe
+    can be fetched, so no unreviewed dependency either), its sudo is /usr/bin/false (no root
+    step at all: kuwai-update-root installs), and it never installs (-B without -i)."""
+    return ["paru", "-B", "--noconfirm", "--skipreview", "--pgpfetch", "--rebuild", "--noremovemake",
+            "--nosudoloop", "--sudo", PARU_NO_ROOT, "--clonedir", os.path.join(CACHE, "paru-nothing"),
+            "--aururl", PARU_NOWHERE, "--aurrpcurl", PARU_NOWHERE + "/rpc",
+            "--mflags", "--noprogressbar", *([] if tests else ["--nocheck"]), stage]
+
+
+def paru_build(R, stage, head, tests):
+    """Build the reviewed checkout with paru: "" when it built, else why not."""
+    if not shutil.which("paru"):
+        return "paru isn't installed: install it, then update again"
+    if not pinned(stage, head):
+        return "its checkout isn't the commit you reviewed: nothing was built"
+    cfg = makepkg_config(stage)
+    rc = R.stream(paru_command(stage, tests), cwd=stage, env={"MAKEPKG_CONF": cfg, "PARU_CONF": paru_conf()})
+    if not pinned(stage, head):
+        return "its build files changed during the build, so nothing from it is installed"
+    return "" if rc == 0 else "build failed (see the log)"
+
+
+AUR_SEARCH = "https://aur.archlinux.org/rpc/v5/search/{}?by=provides"
+
+
+def aur_provider(dep):
+    """The AUR package that gives dep (a name, maybe with a version bound): the package of that
+    name, else the most voted one that provides it; "" when the AUR has none."""
+    name = re.split(r"[<>=]", dep)[0]
+    if not NAME_OK.match(name):
+        return ""
+    if name in aur_info([name]):
+        return name
+    try:
+        req = urllib.request.Request(AUR_SEARCH.format(urllib.request.quote(name)), headers={"User-Agent": "kuwai-update"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            rows = json.load(r).get("results") or []
+    except Exception:
+        return ""
+    rows = [p for p in rows if NAME_OK.match(p.get("Name") or "")]
+    return max(rows, key=lambda p: p.get("NumVotes") or 0)["Name"] if rows else ""
+
+
+def aur_deps_of(d, head):
+    """What the recipe at head needs that neither the system nor Arch's repositories have, read
+    from its .SRCINFO (nothing of the recipe runs): [{"dep", "pkg"}], pkg the AUR package for it."""
+    si = git(d, "show", f"{head}:.SRCINFO").stdout
+    own = set(re.findall(r"^pkgname = (\S+)$", si, re.M))
+    deps = [x for x in re.findall(r"^\s*(?:depends|makedepends|checkdepends)(?:_\w+)? = (.+)$", si, re.M)
+            if re.split(r"[<>=]", x)[0] not in own]
+    if not deps:
+        return []
+    missing = [x for x in sh(["pacman", "-T", "--", *sorted(set(deps))]).stdout.split() if x]
+    out = []
+    for dep in missing:
+        name = re.split(r"[<>=]", dep)[0]
+        if sh(["pacman", "-Sp", "--print-format", "%n", "--", name]).returncode == 0:
+            continue
+        out.append({"dep": dep, "pkg": aur_provider(dep)})
+    return out
+
+
+RESTART_NOTE = "restart when you're ready"
+
+
+def restart_why(names):
+    """What changed that a running session still uses the old copy of, as words."""
+    out = []
+    for rx, what in RESTART_FOR:
+        if any(rx.match(n) for n in names) and what not in out:
+            out.append(what)
+    return out
+
+
+def log_warnings(path):
+    """One line for the warnings in this run's log: config files saved as .pacnew, hooks that
+    failed, an initramfs that didn't build."""
+    try:
+        with open(path, errors="replace") as f:
+            text = f.read()
+    except OSError:
+        return ""
+    pacnew = len(re.findall(r"^warning: \S+ installed as \S+\.pacnew", text, re.M))
+    hooks = len(re.findall(r"^error: command failed to execute correctly", text, re.M))
+    initramfs = len(re.findall(r"==> ERROR:", text))
+    words = []
+    if pacnew:
+        words.append(f"{pacnew} new config file{'s' if pacnew > 1 else ''} beside yours (.pacnew)")
+    if hooks:
+        words.append(f"{hooks} pacman hook{'s' if hooks > 1 else ''} failed")
+    if initramfs:
+        words.append("the initramfs may not have built: check the log before you restart")
+    return " · ".join(words)
+
+
+def orphans():
+    """Packages installed as dependencies that nothing needs any more."""
+    r = sh(["pacman", "-Qtdq"], timeout=60)
+    return [n for n in r.stdout.split() if NAME_OK.match(n)][:60]
+
+
+FLATPAK_REF = re.compile(r"^(?:(user|system):)?(?:([A-Za-z0-9][A-Za-z0-9_.-]{0,39}):)?([A-Za-z0-9][A-Za-z0-9_.-]{2,254})$")
+
+
+def flatpak_installation(app):
+    for inst in ("user", "system"):
+        if sh(["flatpak", "info", f"--{inst}", "--", app], timeout=30).returncode == 0:
+            return inst
+    return ""
+
+
+def flatpak_remote_installation(remote):
+    for inst in ("user", "system"):
+        names = [l.split("\t")[0] for l in sh(["flatpak", "remotes", f"--{inst}", "--columns=name"], timeout=30).stdout.splitlines()]
+        if remote in names:
+            return inst
+    return ""
+
+
 def run_locked(args):
     want_repo = "--repo" in args
     unreviewed = "--unreviewed" in args
@@ -1689,20 +2080,36 @@ def run_locked(args):
     holds = sorted(held())
     aur = [valid_name(a) for a in after("--aur") if a not in holds]
     flatpaks = [a for a in after("--flatpak") if FLATPAK_TARGET.match(a)]
+    fp_add = [a for a in after("--flatpak-add") if FLATPAK_REF.match(a)]
+    fp_remove = [a for a in after("--flatpak-remove") if FLATPAK_REF.match(a)]
     adds = sorted({valid_name(a) for a in after("--add")})
     removes = sorted({valid_name(a) for a in after("--remove")})
     repo_new = new_repo(after("--repo-add"))
     R = Run()
     approved = load(APPROVED, {})
     trusted = set(load(TRUSTED, []))
-    result = {"ok": True, "repo": None, "deps": None, "built": [], "skipped": [], "installed": [], "phases": [], "log": R.path}
+    chan = channel()
+    on_omarchy = omarchy()
+    deferred = want_repo and on_omarchy
+    if deferred:
+        want_repo = False
+    if on_omarchy or chan["channel"] != "steady":
+        pin = ""
+    else:
+        pin = steady_pin(chan) if want_repo else chan["pin"] or steady_pin(chan)
+    result = {"ok": True, "repo": None, "deps": None, "built": [], "skipped": [], "installed": [], "phases": [], "log": R.path,
+              "channel": chan["channel"], **({"pin": pin} if pin else {}), **({"deferred": "omarchy"} if deferred else {})}
 
     def phase_done(pid, ok, **more):
         result["phases"].append({"id": pid, "ok": bool(ok), **more})
 
-    R.emit(e="plan", repo=want_repo, aur=aur, flatpak=flatpaks, add=adds, remove=removes, repoAdd=(repo_new or {}).get("name", ""))
+    def skip(pkg, why, **more):
+        result["skipped"].append({"pkg": pkg, "why": why, **more})
+
+    R.emit(e="plan", repo=want_repo, aur=aur, flatpak=flatpaks, add=adds, remove=removes, repoAdd=(repo_new or {}).get("name", ""),
+           flatpakAdd=fp_add, flatpakRemove=fp_remove, deferred=bool(deferred))
     R.emit(e="phase", id="check", label="Checking space and power")
-    for destination in ("/", CACHE, AUR_DIR) if (want_repo or aur or adds or flatpaks or repo_new) else ():
+    for destination in ("/", CACHE, AUR_DIR) if (want_repo or aur or adds or flatpaks or fp_add or repo_new) else ():
         probe = os.path.abspath(destination)
         while not os.path.exists(probe):
             probe = os.path.dirname(probe)
@@ -1711,79 +2118,118 @@ def run_locked(args):
             R.emit(e="error", msg=f"Less than 3 GB free at {destination}. Free some space first.")
             R.emit(e="done", **{**result, "ok": False})
             return 1
+    if deferred:
+        rc = hand_off_repo(R)
+        result["repo"] = rc == 0
+        phase_done("repo", rc == 0, by="system")
+        if rc != 0:
+            R.emit(e="error", msg="The Arch update in the terminal didn't finish, so nothing was built or installed after it.")
+            R.emit(e="done", **{**result, "ok": False})
+            return 1
 
     plan = []
     prepared = {}
+    placed = {}
     extra_repo_deps = []
-    for pkg in aur:
+
+    def plan_one(pkg, asdep, chain):
+        if pkg in placed:
+            return placed[pkg]
+        if pkg in chain:
+            skip(pkg, "its AUR dependencies need it back (a loop): update it in a terminal")
+            return False
+        placed[pkg] = False
         try:
             d, head = clone(pkg)
         except Exception as ex:
-            result["skipped"].append({"pkg": pkg, "why": f"couldn't fetch it: {ex}"})
-            continue
+            skip(pkg, f"couldn't fetch it: {ex}")
+            return False
         have = installed_version(pkg)
         ver = recipe_version(d, pkg, head)
         if have and same_version(ver, have):
-            result["skipped"].append({"pkg": pkg, "why": f"{ver} is installed already: nothing to build", "benign": True})
-            continue
+            skip(pkg, f"{ver} is installed already: nothing to build", benign=True)
+            placed[pkg] = True
+            return True
         want = head if (pkg in trusted or unreviewed) else approved.get(pkg, "")
         if want != head:
-            result["skipped"].append({"pkg": pkg, "why": "it changed after you reviewed it: review it again" if want else "not reviewed"})
-            continue
+            why = "it changed after you reviewed it: review it again" if want else "not reviewed"
+            skip(pkg, why + (f" (the AUR package {chain[-1]} needs)" if asdep and chain else ""), **({"needs": True} if asdep else {}))
+            return False
         recipe = (d, head)
         if recipe in prepared:
-            if pkg not in prepared[recipe]: prepared[recipe].append(pkg)
-            continue
+            if pkg not in prepared[recipe]["outputs"]:
+                prepared[recipe]["outputs"].append(pkg)
+            placed[pkg] = True
+            return True
         ready = finished_build(d, pkg, head, [pkg])
         if ready:
-            prepared[recipe] = [pkg]
-            plan.append((pkg, ready[0], head, True, [pkg], ready[1]))
-            continue
-        try:
-            d = prepare_recipe(d, pkg, head)
-            in_repo, aur_only, tests = missing_deps(d)
-        except Exception as ex:
-            result["skipped"].append({"pkg": pkg, "why": f"recipe preparation failed: {ex}"})
-            continue
-        if aur_only:
-            result["skipped"].append({"pkg": pkg, "why": "needs AUR packages first (" + ", ".join(aur_only) + "): update it in the terminal with an AUR helper"})
-            continue
-        extra_repo_deps += in_repo
-        outputs = [pkg]
-        prepared[recipe] = outputs
-        plan.append((pkg, d, head, tests, outputs, None))
+            entry = {"pkg": pkg, "dir": ready[0], "head": head, "tests": True, "outputs": [pkg], "ready": ready[1], "asdep": asdep, "needs": []}
+        else:
+            try:
+                stage = prepare_recipe(d, pkg, head)
+                in_repo, aur_only, tests = missing_deps(stage)
+            except Exception as ex:
+                skip(pkg, f"recipe preparation failed: {ex}")
+                return False
+            providers = {dep: aur_provider(dep) for dep in aur_only}
+            for dep, name in providers.items():
+                if not name or not plan_one(name, True, chain + [pkg]):
+                    skip(pkg, f"needs {dep} from the AUR" + (", which isn't there" if not name else f": review {name} first"),
+                         **({"needs": name} if name else {}))
+                    return False
+            extra_repo_deps.extend(in_repo)
+            entry = {"pkg": pkg, "dir": stage, "head": head, "tests": tests, "outputs": [pkg], "ready": None, "asdep": asdep,
+                     "needs": sorted(set(providers.values()))}
+        prepared[recipe] = entry
+        plan.append(entry)
+        placed[pkg] = True
+        return True
+
+    for pkg in aur:
+        plan_one(pkg, False, [])
+    for entry in plan:
+        if entry["pkg"] in aur:
+            entry["asdep"] = False
     extra_repo_deps = sorted(set(extra_repo_deps))
 
     root = Root(R)
+    security = []
+    if pin and not root.helper and (want_repo or adds or extra_repo_deps):
+        R.emit(e="error", msg="The steady channel installs only through kuwai's update helper, which keeps the Archive's settings "
+                              "where only root can change them. " + helper_how())
+        R.emit(e="done", **{**result, "ok": False})
+        return 1
     try:
-        if want_repo and platform() == "omarchy":
-            want_repo = False
-            rc = hand_off_repo(R)
-            result["repo"] = rc == 0
-            phase_done("repo", rc == 0, by="system")
-            if rc != 0:
-                R.emit(e="error", msg="The Arch update in the terminal didn't finish, so nothing was built or installed after it.")
-                R.emit(e="done", **{**result, "ok": False})
-                return 1
         result["oneprompt"] = root.helper
         if root.helper and (want_repo or extra_repo_deps or plan or adds or removes or repo_new):
             binding = {k: v for k, v in (("add", adds), ("remove", removes), ("repo", repo_new)) if v}
+            if pin and (want_repo or adds or extra_repo_deps):
+                binding["steady"] = pin
             if want_repo:
                 try:
-                    expected = expected_plan(holds)
+                    expected, security = expected_steady(holds, pin) if pin else (expected_plan(holds), [])
                 except RuntimeError as ex:
                     R.emit(e="error", msg=str(ex))
                     R.emit(e="done", **{**result, "ok": False})
                     return 1
                 binding["upgrade"] = plan_token(expected)
                 binding["hold"] = holds
-                R.emit(e="log", line=f"The password prompt names this update: {len(expected)} Arch package(s), "
-                                     f"{binding['upgrade'].split(':')[1][:12]}… for exactly these versions: "
+                if security:
+                    binding["security"] = security
+                    result["security"] = security
+                R.emit(e="log", line=f"The password prompt names this update: {len(expected)} Arch package(s)"
+                                     + (f" from the Archive as it was on {pin}" if pin else "")
+                                     + f", {binding['upgrade'].split(':')[1][:12]}… for exactly these versions: "
                                      + ", ".join(expected[:40]) + (" …" if len(expected) > 40 else ""))
+                if security:
+                    R.emit(e="log", line="Security fixes from the mirrors now: " + ", ".join(security))
             if extra_repo_deps:
                 binding["deps"] = extra_repo_deps
             if plan:
-                binding["install"] = sorted({name for (_, _, _, _, outputs, _) in plan for name in outputs})
+                binding["install"] = sorted({name for e in plan for name in e["outputs"]})
+                needed = sorted({name for e in plan if e["asdep"] for name in e["outputs"]})
+                if needed:
+                    binding["aurdeps"] = needed
             if prune:
                 binding["clean-cache"] = 2
             rc = root.open(binding)
@@ -1804,10 +2250,11 @@ def run_locked(args):
                 return 1
 
         if want_repo or extra_repo_deps:
-            R.emit(e="phase", id="repo", label="Updating Arch packages" if want_repo else "Installing build dependencies")
+            R.emit(e="phase", id="repo", label=("Updating Arch packages" + (f" (steady, {pin})" if pin else "")) if want_repo
+                   else "Installing build dependencies")
             together = want_repo and extra_repo_deps and not root.helper
             rc = root.run("upgrade" if want_repo else "deps", progress="repo", deps=extra_repo_deps if together or not want_repo else (),
-                          hold=holds if want_repo else ())
+                          hold=holds if want_repo else (), pin=pin)
             if rc in AUTH_FAIL:
                 R.emit(e="error", msg=cancelled_msg(rc=rc))
                 R.emit(e="done", **{**result, "ok": False, "cancelled": True})
@@ -1825,10 +2272,18 @@ def run_locked(args):
                                       "were. Check for updates again and update in full.")
                 R.emit(e="done", **{**result, "repo": False, "ok": False})
                 return 1
+            if rc == SECURITY_LATER:
+                result["securityLater"] = security
+                R.emit(e="error", msg="Arch packages are updated from the steady date, but the security fixes for "
+                                      + ", ".join(security) + " need newer packages than that date has: they come with a later update.")
+                result["ok"] = False
+                rc = 0
             upgraded = want_repo and rc in (0, DEPS_FAILED)
             if want_repo:
                 result["repo"] = upgraded
                 phase_done("repo", upgraded, transaction=root.transaction)
+                if upgraded and pin:
+                    save(CHANNEL, {**channel(), "pin": pin})
             if want_repo and not upgraded:
                 R.emit(e="error", msg="pacman stopped before the Arch update finished (see the log). "
                                       "pacman usually refuses before it changes anything; the log says whether it got that far. "
@@ -1837,7 +2292,7 @@ def run_locked(args):
                 return 1
             if extra_repo_deps:
                 if not together and want_repo:
-                    rc = root.run("deps", progress="repo", deps=extra_repo_deps)
+                    rc = root.run("deps", progress="repo", deps=extra_repo_deps, pin=pin)
                 deps_ok = rc == 0
                 result["deps"] = deps_ok
                 phase_done("deps", deps_ok, pkgs=extra_repo_deps)
@@ -1845,83 +2300,104 @@ def run_locked(args):
                     why = "its build dependencies couldn't be installed (see the log)"
                     R.emit(e="error", msg=("Arch packages are updated, but " if upgraded else "")
                            + "the build dependencies (" + ", ".join(extra_repo_deps[:6]) + ") couldn't be installed, so the AUR builds were skipped.")
-                    result["skipped"].extend({"pkg": name, "why": why} for (_, _, _, _, outputs, _) in plan for name in outputs)
+                    result["skipped"].extend({"pkg": name, "why": why} for e in plan for name in e["outputs"])
                     plan = []
 
-        built = []
         digests = {}
-        for i, (pkg, d, head, tests, outputs, ready) in enumerate(plan, 1):
-            if ready:
-                R.emit(e="phase", id="build", label=f"Using the finished build of {pkg}", k=i, n=len(plan))
-                R.emit(e="log", line=f"{pkg}: built earlier from this same reviewed commit and never installed; installing that build")
-                digests.update({f: file_sha256(f) for f in ready})
-                built.append((outputs, d, head, ready))
-                result["built"].extend(outputs)
-                continue
-            R.emit(e="phase", id="build", label=f"Building {pkg}", k=i, n=len(plan))
-            if not tests:
-                R.emit(e="log", line=f"{pkg}: its tests need AUR packages; building without them (--nocheck)")
-            cfg = makepkg_config(d)
-            rc = R.stream(["makepkg", "-f", "-c", "--noconfirm", "--noprogressbar", "--config", cfg, *([] if tests else ["--nocheck"])], cwd=d)
-            if rc != 0:
-                why = "build failed (see the log)"
-                if rc == 13:
-                    why = "already built"
-                result["skipped"].append({"pkg": pkg, "why": why})
-                continue
-            try:
-                files = package_files(d, outputs)
-            except RuntimeError as ex:
-                result["skipped"].extend({"pkg": name, "why": str(ex)} for name in outputs)
-                continue
-            digests.update({f: file_sha256(f) for f in files})
-            mark_built(d, head, outputs, files, digests)
-            built.append((outputs, d, head, files))
-            result["built"].extend(outputs)
+        failed = set()
 
-        if built:
-            R.emit(e="phase", id="install", label=f"Installing {len(built)} AUR package" + ("s" if len(built) > 1 else ""))
-            files = [{"path": f, "sha256": digests[f]} for b in built for f in b[3]]
-            before = {pkg: installed_fingerprint(pkg) for b in built for pkg in b[0]}
-            rc = root.run("install", progress="install", files=files)
-            phase_done("install", rc == 0, **({"unknown": True} if rc == HELPER_LOST else {}))
+        def install(batch, asdeps):
+            label = (f"Installing {', '.join(n for e in batch for n in e['outputs'])}, which the next build needs" if asdeps
+                     else f"Installing {len(batch)} AUR package" + ("s" if len(batch) > 1 else ""))
+            R.emit(e="phase", id="install", label=label)
+            files = [{"path": f, "sha256": digests[f]} for e in batch for f in e["files"]]
+            before = {pkg: installed_fingerprint(pkg) for e in batch for pkg in e["outputs"]}
+            rc = root.run("install", progress="install", files=files, asdeps=asdeps)
+            phase_done("install", rc == 0, **({"unknown": True} if rc == HELPER_LOST else {}), **({"asdeps": True} if asdeps else {}))
             if rc in AUTH_FAIL:
                 R.emit(e="error", msg=cancelled_msg("The AUR packages are built but not installed.", rc=rc))
                 result["ok"] = False
-            elif rc not in (0, HELPER_LOST):
+                failed.update(n for e in batch for n in e["outputs"])
+                return False
+            if rc not in (0, HELPER_LOST):
                 R.emit(e="error", msg="Installing the AUR packages failed (see the log).")
                 result["ok"] = False
-            else:
-                for outputs, d, head, files in built:
-                    lost = False
-                    for pkg in outputs:
-                        if not newly_installed(before.get(pkg), installed_fingerprint(pkg)):
-                            lost = lost or rc == HELPER_LOST
-                            if rc == HELPER_LOST:
-                                result["skipped"].append({"pkg": pkg, "why": "the install stopped before it said how it went, and pacman doesn't have it"})
-                                result["ok"] = False
-                            else:
-                                result["skipped"].append({"pkg": pkg, "why": "pacman kept the copy already installed (same version); nothing recorded", "benign": True})
-                            continue
-                        result["installed"].append(pkg)
-                        try:
-                            record_install(pkg, head, files, digests)
-                            git(d, "update-ref", "refs/kuwai/installed", head, check=True)
-                            approved.pop(pkg, None)
-                        except Exception as ex:
-                            R.emit(e="error", msg=f"{pkg}: installed, but provenance could not be recorded: {ex}")
+                failed.update(n for e in batch for n in e["outputs"])
+                return False
+            for e in batch:
+                lost = False
+                for pkg in e["outputs"]:
+                    if not newly_installed(before.get(pkg), installed_fingerprint(pkg)):
+                        lost = lost or rc == HELPER_LOST
+                        if rc == HELPER_LOST:
+                            skip(pkg, "the install stopped before it said how it went, and pacman doesn't have it")
                             result["ok"] = False
+                            failed.add(pkg)
+                        else:
+                            skip(pkg, "pacman kept the copy already installed (same version); nothing recorded", benign=True)
+                        continue
+                    result["installed"].append(pkg)
                     try:
-                        if not lost:
-                            finish_workspace(d, files)
+                        record_install(pkg, e["head"], e["files"], digests)
+                        git(clone_of(e["dir"]), "update-ref", "refs/kuwai/installed", e["head"], check=True)
+                        git(clone_of(e["dir"]), "update-ref", "AUR_SEEN", e["head"])
+                        approved.pop(pkg, None)
                     except Exception as ex:
-                        R.emit(e="log", line=f"Build files retained for diagnosis: {ex}")
-                save(APPROVED, approved)
+                        R.emit(e="error", msg=f"{pkg}: installed, but provenance could not be recorded: {ex}")
+                        result["ok"] = False
+                try:
+                    if not lost:
+                        finish_workspace(e["dir"], e["files"])
+                except Exception as ex:
+                    R.emit(e="log", line=f"Build files retained for diagnosis: {ex}")
+            save(APPROVED, approved)
+            return True
+
+        built = []
+        for i, e in enumerate(plan, 1):
+            pkg = e["pkg"]
+            blocked = sorted(set(e["needs"]) & failed)
+            if blocked:
+                skip(pkg, "needs " + ", ".join(blocked) + ", which wasn't installed")
+                failed.add(pkg)
+                continue
+            if e["ready"]:
+                R.emit(e="phase", id="build", label=f"Using the finished build of {pkg}", k=i, n=len(plan))
+                R.emit(e="log", line=f"{pkg}: built earlier from this same reviewed commit and never installed; installing that build")
+                e["files"] = e["ready"]
+            else:
+                R.emit(e="phase", id="build", label=f"Building {pkg}", k=i, n=len(plan))
+                if not e["tests"]:
+                    R.emit(e="log", line=f"{pkg}: its tests need AUR packages; building without them (--nocheck)")
+                why = paru_build(R, e["dir"], e["head"], e["tests"])
+                if why:
+                    skip(pkg, why)
+                    failed.add(pkg)
+                    continue
+                try:
+                    e["files"] = package_files(e["dir"], e["outputs"])
+                except RuntimeError as ex:
+                    for name in e["outputs"]:
+                        skip(name, str(ex))
+                    failed.add(pkg)
+                    continue
+            digests.update({f: file_sha256(f) for f in e["files"]})
+            if not e["ready"]:
+                mark_built(e["dir"], e["head"], e["outputs"], e["files"], digests)
+            result["built"].extend(e["outputs"])
+            if e["asdep"]:
+                if not install([e], True):
+                    failed.add(pkg)
+            else:
+                built.append(e)
+        if built:
+            install(built, False)
+
         for op, names, label in (("add", adds, "Installing"), ("remove", removes, "Removing")):
             if not names:
                 continue
             R.emit(e="phase", id=op, label=f"{label} " + ", ".join(names))
-            rc = root.run(op, progress=op, pkgs=names)
+            rc = root.run(op, progress=op, pkgs=names, pin=pin if op == "add" else "")
             done_now = [n for n in names if bool(installed_version(n)) == (op == "add")]
             result["added" if op == "add" else "removed"] = done_now
             phase_done(op, rc == 0 and len(done_now) == len(names))
@@ -1961,14 +2437,43 @@ def run_locked(args):
         if rc != 0:
             R.emit(e="error", msg="Some Flatpak updates didn't install (see the log).")
             result["ok"] = False
+    for ref in fp_add:
+        m = FLATPAK_REF.match(ref)
+        inst, remote, app = m[1] or "", m[2] or "flathub", m[3]
+        inst = inst or flatpak_remote_installation(remote) or "user"
+        R.emit(e="phase", id="flatpak-add", label=f"Installing {app}")
+        rc = R.stream(["flatpak", "install", f"--{inst}", "-y", "--noninteractive", "--", remote, app], progress="flatpak")
+        phase_done("flatpak-add", rc == 0)
+        if rc == 0:
+            result.setdefault("added", []).append(app)
+        else:
+            result["ok"] = False
+            R.emit(e="error", msg=f"{app} wasn't installed (see the log).")
+    for ref in fp_remove:
+        app = FLATPAK_REF.match(ref)[3]
+        inst = FLATPAK_REF.match(ref)[1] or flatpak_installation(app)
+        R.emit(e="phase", id="flatpak-remove", label=f"Removing {app}")
+        rc = R.stream(["flatpak", "uninstall", *([f"--{inst}"] if inst else []), "-y", "--noninteractive", "--", app], progress="flatpak") \
+            if inst else 1
+        phase_done("flatpak-remove", rc == 0)
+        if rc == 0:
+            result.setdefault("removed", []).append(app)
+        else:
+            result["ok"] = False
+            R.emit(e="error", msg=f"{app} wasn't removed (see the log).")
 
     R.emit(e="phase", id="after", label="Finishing")
     running = os.uname().release
     result["restart"] = not os.path.isdir(f"/usr/lib/modules/{running}")
+    changed = set(getattr(R, "touched", ())) | {l.split(" ", 1)[0] for l in getattr(root, "transaction", None) or []} | set(result["installed"]) | set(result.get("added") or [])
+    result["restartWhy"] = restart_why(changed)
     pac = sh(["pacdiff", "-o"]).stdout.split() if shutil.which("pacdiff") else []
     result["pacnew"] = pac[:20]
-    failed = sh(["systemctl", "--failed", "--no-legend", "--plain"]).stdout
-    result["failedUnits"] = [l.split()[0] for l in failed.splitlines() if l.strip()][:10]
+    failed_units = sh(["systemctl", "--failed", "--no-legend", "--plain"]).stdout
+    result["failedUnits"] = [l.split()[0] for l in failed_units.splitlines() if l.strip()][:10]
+    result["warnings"] = log_warnings(R.path)
+    if result["repo"] or result["installed"] or result.get("removed"):
+        result["orphans"] = orphans()
     missed = [x for x in result["skipped"] if not x.get("benign")]
     done_any = bool(result["repo"] or result["deps"] or result["installed"] or result.get("flatpak")
                     or result.get("added") or result.get("removed") or result.get("repoAdded"))
@@ -1977,6 +2482,14 @@ def run_locked(args):
     result["partial"] = done_any and not result["ok"]
     R.emit(e="done", **result)
     return 0 if result["ok"] else 1
+
+
+def clone_of(stage):
+    """The recipe clone a build worktree belongs to (or the folder itself for a clone)."""
+    try:
+        return workspace_repository(stage)
+    except (RuntimeError, OSError):
+        return stage
 
 
 def human(ev):
@@ -2063,6 +2576,18 @@ def main(argv):
             print(json.dumps({"approved": load(APPROVED, {}), "trusted": load(TRUSTED, []), "held": held()}))
         elif cmd in ("hold", "unhold") and len(argv) == 2 and not argv[1].startswith("-"):
             print(json.dumps({"held": hold(valid_name(argv[1]), cmd == "hold")}))
+        elif cmd == "channel" and (argv[1:] in ([], ["latest"]) or (argv[1:2] == ["steady"] and len(argv) <= 3)):
+            if argv[1:] == ["latest"]:
+                print(json.dumps(set_channel("latest")))
+            elif argv[1:2] == ["steady"]:
+                days = int(argv[2]) if len(argv) == 3 and argv[2].isdigit() and 1 <= int(argv[2]) <= 60 else None
+                if len(argv) == 3 and days is None:
+                    raise SystemExit("kuwai-update: channel steady DAYS (1 to 60)")
+                print(json.dumps(set_channel("steady", days)))
+            else:
+                print(json.dumps({**channel(), "omarchy": omarchy()}))
+        elif cmd == "orphans" and len(argv) == 1:
+            print(json.dumps(orphans()))
         elif cmd == "storage" and len(argv) == 1:
             print(json.dumps(storage_report()))
         elif cmd == "clean":
@@ -2072,7 +2597,7 @@ def main(argv):
         elif cmd == "run":
             return run(argv[1:])
         elif cmd == "install-helper" and argv[1:] in ([], ["--trust-clone"]):
-            if helper_ok():
+            if helper_ok() and guard_ok():
                 print(json.dumps({"installed": True, "already": True}))
                 return 0
             if argv[1:] != ["--trust-clone"]:
@@ -2096,12 +2621,16 @@ def main(argv):
                     print(json.dumps({"error": (r.stderr.strip().splitlines() or ["Not installed."])[-1].removeprefix("kuwai: ")}))
                 return 1
             print("--trust-clone: installing this checkout's helper as it is; nothing checks it against a release.", file=sys.stderr)
-            with open(HELPER_SRC, "rb") as f:
-                digest = hashlib.sha256(f.read()).hexdigest()
-            print(f"installing kuwai-update-root, sha256 {digest}", file=sys.stderr)
-            script = ('t=$(mktemp) && cp -- "$1" "$t" && echo "$2  $t" | sha256sum -c --status '
-                      '&& install -D -o root -g root -m 0755 "$t" "$3"; rc=$?; rm -f "$t"; exit $rc')
-            r = subprocess.run(["pkexec", "/bin/sh", "-c", script, "sh", HELPER_SRC, digest, HELPER])
+            pieces = []
+            for src, dest, mode in ((HELPER_SRC, HELPER, "0755"), (os.path.join(GUARD_SRC, "kuwai-pacman-guard"), GUARD, "0755"),
+                                    (os.path.join(GUARD_SRC, "kuwai-update-guard.hook"), GUARD_HOOK, "0644")):
+                with open(src, "rb") as f:
+                    digest = hashlib.sha256(f.read()).hexdigest()
+                print(f"installing {dest}, sha256 {digest}", file=sys.stderr)
+                pieces += [src, digest, dest, mode]
+            script = ('while [ $# -ge 4 ]; do t=$(mktemp) || exit 1; cp -- "$1" "$t" && echo "$2  $t" | sha256sum -c --status '
+                      '&& install -D -o root -g root -m "$4" "$t" "$3"; rc=$?; rm -f "$t"; [ $rc -eq 0 ] || exit $rc; shift 4; done')
+            r = subprocess.run(["pkexec", "/bin/sh", "-c", script, "sh", *pieces])
             ok = r.returncode == 0 and helper_ok()
             print(json.dumps({"installed": ok} if ok else {"error": "not installed (cancelled at the password prompt?)"}))
             return 0 if ok else 1
@@ -2116,7 +2645,7 @@ def main(argv):
             for i, a in enumerate(args):
                 if at <= i < at + 3:
                     continue
-                if not a.startswith("--") and not (re.match(r"^[A-Za-z0-9@._+-]+$", a) or FLATPAK_TARGET.match(a)):
+                if not a.startswith("--") and not (re.match(r"^[A-Za-z0-9@._+-]+$", a) or FLATPAK_TARGET.match(a) or FLATPAK_REF.match(a)):
                     raise SystemExit(f"kuwai-update: not a package or app id: {a!r}")
             if sh(["systemctl", "--user", "is-active", "--quiet", UNIT + ".service"]).returncode == 0:
                 print(json.dumps({"error": "An update is already running."}))
