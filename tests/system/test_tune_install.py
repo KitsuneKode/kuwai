@@ -12,7 +12,9 @@ TUNE = ROOT / "system/tune"
 INSTALL = TUNE / "install"
 KMS = TUNE / "etc/mkinitcpio.conf.d/90-kuwai-kms.conf"
 STATS = TUNE / "usr/lib/systemd/system-sleep/kuwai-sleep-stats"
-PARTS = ["sysctl", "thp", "zram", "oomd", "logind", "resolved", "initramfs", "wait-online", "sleep-stats"]
+REBIND = TUNE / "usr/local/lib/kuwai/nvidia-rtd3-rebind"
+PARTS = ["sysctl", "thp", "zram", "oomd", "logind", "resolved", "initramfs", "wait-online", "sleep-stats",
+         "power", "thermald", "nvidia-rtd3", "cpuidle", "nvme", "session", "zswap", "hibernate"]
 FILES = {
     "sysctl": ["etc/sysctl.d/90-kuwai-power.conf"],
     "thp": ["etc/tmpfiles.d/kuwai-thp.conf"],
@@ -22,14 +24,33 @@ FILES = {
     "resolved": ["etc/systemd/resolved.conf.d/10-kuwai-no-llmnr.conf"],
     "initramfs": ["etc/mkinitcpio.conf.d/90-kuwai-kms.conf"],
     "sleep-stats": ["usr/lib/systemd/system-sleep/kuwai-sleep-stats"],
+    "nvidia-rtd3": ["etc/modprobe.d/90-kuwai-nvidia-rtd3.conf", "usr/local/lib/kuwai/nvidia-rtd3-rebind", "etc/systemd/system/kuwai-nvidia-rtd3.service"],
+    "cpuidle": ["etc/tmpfiles.d/kuwai-cpuidle.conf"],
+    "nvme": ["etc/udev/rules.d/60-kuwai-nvme-apst.rules"],
+    "session": ["etc/systemd/user/session.slice.d/10-kuwai.conf", "etc/systemd/user/voxtype.service.d/10-kuwai-session.conf",
+                "etc/systemd/system/session-.scope.d/10-kuwai.conf", "etc/systemd/system/user-.slice.d/10-kuwai.conf",
+                "etc/systemd/system/user@.service.d/10-kuwai-memory.conf"],
 }
+OPTIONAL = {
+    "zswap": ["etc/systemd/zram-generator.conf.d/95-kuwai-zswap.conf", "etc/tmpfiles.d/kuwai-zswap.conf"],
+    "hibernate": ["etc/systemd/sleep.conf.d/20-kuwai-hibernate.conf", "etc/systemd/logind.conf.d/30-kuwai-sleep.conf"],
+}
+RAM_KB = 24296148
 
 
-def machine(tmp_path, *, zram=True, oomd=True, nm=True):
+def machine(tmp_path, *, zram=True, oomd=True, nm=True, swap_kb=14884860):
     fake = tmp_path / "root"
     (fake / "etc").mkdir(parents=True)
+    (fake / "proc").mkdir()
+    (fake / "proc/meminfo").write_text(f"MemTotal:       {RAM_KB} kB\nMemFree:         1000 kB\n")
+    (fake / "proc/swaps").write_text("Filename\tType\tSize\tUsed\tPriority\n/dev/zram0 partition\t12148220\t0\t100\n"
+                                     f"/dev/nvme1n1p7 partition\t{swap_kb}\t0\t-1\n")
+    for d in ("proc/driver/nvidia/gpus/0000:01:00.0", "sys/class/nvme/nvme0", "sys/module/zswap", "sys/devices/system/cpu/cpuidle", "sys/power"):
+        (fake / d).mkdir(parents=True)
+    (fake / "sys/devices/system/cpu/cpuidle/available_governors").write_text("ladder menu teo\n")
+    (fake / "sys/power/disk").write_text("[platform] shutdown reboot suspend\n")
     (fake / "etc/mkinitcpio.conf").write_text("MODULES=(i915 nvidia nvidia_modeset nvidia_uvm nvidia_drm)\nHOOKS=(base systemd autodetect kms block)\n")
-    present = ["usr/lib/systemd/systemd-resolved"]
+    present = ["usr/lib/systemd/systemd-resolved", "usr/lib/power-profiles-daemon", "usr/bin/thermald"]
     if zram:
         present.append("usr/lib/systemd/system-generators/zram-generator")
     if oomd:
@@ -60,7 +81,7 @@ def test_installs_every_part_into_the_fake_root_and_runs_nothing_there(tmp_path)
         for rel in rels:
             dest = fake / rel
             assert dest.read_bytes() == (TUNE / rel).read_bytes(), rel
-            want = "0o755" if "system-sleep" in rel else "0o644"
+            want = "0o755" if "system-sleep" in rel or "usr/local/lib" in rel else "0o644"
             assert oct(dest.stat().st_mode & 0o777) == want, rel
     for line in ("not run under --root: mkinitcpio -P", "not run under --root: systemctl mask NetworkManager-wait-online.service"):
         assert line in done.stdout
@@ -70,6 +91,13 @@ def test_installs_every_part_into_the_fake_root_and_runs_nothing_there(tmp_path)
             digest = hashlib.sha256((TUNE / rel).read_bytes()).hexdigest()
             assert f"file {rel} {digest}" in rows
     assert "mask NetworkManager-wait-online.service" in rows
+    for line in ("disable auto-cpufreq.service", "unmask power-profiles-daemon.service", "enable power-profiles-daemon.service",
+                 "enable thermald.service", "enable kuwai-nvidia-rtd3.service"):
+        assert line in rows, line
+    assert "skipped zswap: the disk swap is smaller than RAM" in done.stdout, "this laptop: 14.2 GiB of swap for 23 GiB of RAM"
+    for rels in OPTIONAL.values():
+        for rel in rels:
+            assert not (fake / rel).exists(), "zswap needs room and hibernate is only ever asked for"
     again = run(fake)
     assert again.returncode == 0 and manifest(fake) == rows, "a second run records nothing twice"
 
@@ -81,10 +109,13 @@ def test_list_names_each_part_whether_it_applies_and_whether_it_is_installed(tmp
     table = {line.split()[0]: line for line in before.stdout.splitlines()}
     assert list(table) == PARTS
     assert "not here" in table["zram"] and "applies" in table["sysctl"]
+    assert "opt-in" in table["hibernate"] and "not here" in table["zswap"]
     run(fake, "--only", "sysctl,wait-online")
     after = {line.split()[0]: line for line in run(fake, "--list").stdout.splitlines()}
     assert after["sysctl"].endswith("installed") and after["wait-online"].endswith("installed")
     assert after["thp"].endswith("-")
+    run(fake, "--only", "power")
+    assert {l.split()[0]: l for l in run(fake, "--list").stdout.splitlines()}["power"].endswith("installed")
 
 
 def test_a_part_whose_software_is_missing_is_skipped_and_says_so(tmp_path):
@@ -131,6 +162,9 @@ def test_undo_removes_what_it_installed_and_leaves_a_file_changed_since(tmp_path
             for rel in rels:
                 assert not (fake / rel).exists(), rel
     assert "not run under --root: systemctl unmask NetworkManager-wait-online.service" in done.stdout
+    for line in ("systemctl disable --now power-profiles-daemon.service", "systemctl mask power-profiles-daemon.service",
+                 "systemctl enable --now auto-cpufreq.service", "systemctl disable --now kuwai-nvidia-rtd3.service"):
+        assert "not run under --root: " + line in done.stdout, line
     assert manifest(fake) == [m for m in manifest(fake) if m.startswith(f"file {FILES['logind'][0]} ")]
     assert len(manifest(fake)) == 1
 
@@ -349,3 +383,129 @@ def test_the_apps_kuwai_opens_land_in_the_slice_oomd_may_act_on():
 
 def test_sleepguard_still_reads_the_window_from_logind():
     assert "InhibitDelayMaxUSec" in (ROOT / "bin/kuwai-sleepguard").read_text()
+
+
+def test_zswap_replaces_zram_once_the_disk_swap_holds_ram(tmp_path):
+    fake = machine(tmp_path, swap_kb=RAM_KB + 1024)
+    assert run(fake, "--only", "zram").returncode == 0
+    assert (fake / FILES["zram"][0]).exists()
+    done = run(fake)
+    assert done.returncode == 0, done.stderr
+    assert "skipped zram: zswap replaces it" in done.stdout
+    assert not (fake / FILES["zram"][0]).exists(), "kuwai's larger zram goes: one swap layer"
+    for rel in OPTIONAL["zswap"]:
+        assert (fake / rel).exists(), rel
+    zg = configparser.ConfigParser(interpolation=None)
+    zg.read_string((TUNE / OPTIONAL["zswap"][0]).read_text())
+    assert zg["zram0"]["zram-size"] == "0"
+    assert not any(l.startswith("file " + FILES["zram"][0]) for l in manifest(fake))
+
+
+def test_hibernate_is_opt_in_and_needs_room(tmp_path):
+    small = machine(tmp_path / "small")
+    done = run(small, "--only", "hibernate")
+    assert "skipped hibernate: the disk swap is smaller than RAM" in done.stdout
+    roomy = machine(tmp_path / "roomy", swap_kb=RAM_KB * 2)
+    assert run(roomy).returncode == 0
+    assert not (roomy / OPTIONAL["hibernate"][0]).exists(), "never part of a plain install"
+    assert run(roomy, "--only", "hibernate").returncode == 0
+    sleep = configparser.ConfigParser(interpolation=None)
+    sleep.optionxform = str
+    sleep.read_string((roomy / OPTIONAL["hibernate"][0]).read_text())
+    assert dict(sleep["Sleep"]) == {"HibernateDelaySec": "60min", "HibernateOnACPower": "no"}
+    login = configparser.ConfigParser(interpolation=None)
+    login.optionxform = str
+    login.read_string((roomy / OPTIONAL["hibernate"][1]).read_text())
+    assert login["Login"]["SleepOperation"].split() == ["suspend-then-hibernate", "suspend"], "a refused hibernation still sleeps"
+    assert login["Login"]["HandleLidSwitch"] == "sleep"
+    assert run(roomy, "--undo", "--only", "hibernate").returncode == 0
+    assert not (roomy / OPTIONAL["hibernate"][0]).exists()
+
+
+def test_the_session_drop_ins_protect_hyprland_the_shell_and_dictation():
+    def ini(rel):
+        c = configparser.ConfigParser(interpolation=None)
+        c.optionxform = str
+        c.read_string((TUNE / rel).read_text())
+        return c
+    assert dict(ini("etc/systemd/user/session.slice.d/10-kuwai.conf")["Slice"]) == {"MemoryLow": "768M", "CPUWeight": "500"}
+    assert ini("etc/systemd/user/voxtype.service.d/10-kuwai-session.conf")["Service"]["Slice"] == "session.slice"
+    assert ini("etc/systemd/system/session-.scope.d/10-kuwai.conf")["Scope"]["MemoryLow"] == "768M"
+    assert ini("etc/systemd/system/user-.slice.d/10-kuwai.conf")["Slice"]["MemoryLow"] == "1536M"
+    assert ini("etc/systemd/system/user@.service.d/10-kuwai-memory.conf")["Service"]["MemoryLow"] == "768M"
+    for rel in FILES["session"]:
+        assert "MemorySwapMax" not in (TUNE / rel).read_text().split("[")[-1], "a leak in the session would pin RAM"
+    unit = ini("etc/systemd/system/kuwai-nvidia-rtd3.service")
+    before = unit["Unit"]["Before"].split()
+    for u in ("greetd.service", "display-manager.service", "nvidia-powerd.service", "supergfxd.service"):
+        assert u in before, u
+    assert unit["Service"]["ExecStart"] == "/usr/local/lib/kuwai/nvidia-rtd3-rebind"
+    assert "NVreg_DynamicPowerManagement=0x02" in (TUNE / "etc/modprobe.d/90-kuwai-nvidia-rtd3.conf").read_text()
+
+
+def rtd3(tmp_path, status, *, holder=False, rmmod_fails=False, after="Enabled (fine-grained)"):
+    proc, sysd, run_dir, bin_dir = tmp_path / "proc", tmp_path / "sys", tmp_path / "run", tmp_path / "bin"
+    gpu = proc / "driver/nvidia/gpus/0000:01:00.0"
+    gpu.mkdir(parents=True)
+    (gpu / "power").write_text(f"Runtime D3 status:          {status}\nVideo Memory:               Active\n")
+    for m in ("nvidia_drm", "nvidia_modeset", "nvidia_uvm"):
+        (sysd / "module" / m).mkdir(parents=True)
+    drv = sysd / "bus/pci/drivers/nvidia"
+    drv.mkdir(parents=True)
+    fd = proc / "4242/fd"
+    fd.mkdir(parents=True)
+    if holder:
+        (fd / "7").symlink_to("/dev/nvidiactl")
+    bin_dir.mkdir()
+    log = tmp_path / "calls"
+    (bin_dir / "modprobe").write_text(f"""#!/bin/sh
+echo "modprobe $*" >> {log}
+[ "$1" = -r ] && [ {1 if rmmod_fails else 0} = 1 ] && exit 1
+[ "$1" = nvidia_drm ] && printf 'Runtime D3 status:          {after}\\n' > {gpu / "power"}
+exit 0
+""")
+    (bin_dir / "systemctl").write_text(f'#!/bin/sh\necho "systemctl $*" >> {log}\n')
+    for b in ("modprobe", "systemctl"):
+        (bin_dir / b).chmod(0o755)
+    (drv / "bind").write_text("")
+    env = {"PATH": os.environ["PATH"], "KUWAI_RTD3_PATH": f"{bin_dir}:{os.environ['PATH']}", "KUWAI_RTD3_PROC": str(proc),
+           "KUWAI_RTD3_SYS": str(sysd), "KUWAI_RTD3_RUN": str(run_dir), "KUWAI_RTD3_TIMEOUT": "5"}
+    out = subprocess.run([str(REBIND)], env=env, capture_output=True, text=True, timeout=30)
+    calls = log.read_text().splitlines() if log.exists() else []
+    state = (run_dir / "nvidia-rtd3").read_text().strip() if (run_dir / "nvidia-rtd3").exists() else ""
+    return out, calls, state, drv
+
+
+def test_rtd3_already_on_touches_nothing(tmp_path):
+    out, calls, state, drv = rtd3(tmp_path, "Enabled (fine-grained)")
+    assert out.returncode == 0 and state == "on"
+    assert not any(c.startswith("modprobe") for c in calls)
+    assert (drv / "bind").read_text() == ""
+
+
+def test_rtd3_off_is_reprobed_from_a_process_and_its_modules_come_back(tmp_path):
+    out, calls, state, drv = rtd3(tmp_path, "Disabled by default")
+    assert out.returncode == 0, out.stderr
+    assert state == "on", out.stdout
+    assert calls[0] == "modprobe -r nvidia_drm nvidia_modeset nvidia_uvm"
+    assert "modprobe nvidia_uvm" in calls and "modprobe nvidia_drm" in calls
+    assert (drv / "unbind").read_text() == "0000:01:00.0" and (drv / "bind").read_text() == "0000:01:00.0"
+    assert "systemctl try-restart nvidia-powerd.service" in calls
+
+
+def test_rtd3_leaves_a_gpu_in_use_alone(tmp_path):
+    out, calls, state, drv = rtd3(tmp_path, "Disabled by default", holder=True)
+    assert out.returncode == 0 and state == "busy"
+    assert not any(c.startswith("modprobe") for c in calls)
+    assert not (drv / "unbind").exists()
+
+
+def test_rtd3_puts_the_modules_back_when_they_will_not_unload(tmp_path):
+    out, calls, state, drv = rtd3(tmp_path, "Not supported", rmmod_fails=True)
+    assert out.returncode == 0 and state == "busy"
+    assert not (drv / "unbind").exists(), "never unbind a GPU whose display driver is still loaded"
+
+
+def test_rtd3_says_so_when_the_reprobe_does_not_help(tmp_path):
+    out, calls, state, drv = rtd3(tmp_path, "Not supported", after="Not supported")
+    assert out.returncode == 0 and state == "failed"

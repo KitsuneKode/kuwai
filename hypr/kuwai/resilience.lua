@@ -19,15 +19,59 @@ end
 
 local LOCK = K.bin .. "/kuwai lock"
 
+function R.lid_closed()
+	for _, name in ipairs({ "LID0", "LID", "LID1" }) do
+		local s = K.read("/proc/acpi/button/lid/" .. name .. "/state")
+		if s then
+			return s:match("closed") ~= nil
+		end
+	end
+	return false
+end
+
+local function wired_externals()
+	local n = 0
+	for _, c in ipairs((K.gpu or {}).cards or {}) do
+		for _, o in ipairs(c.outputs or {}) do
+			if not o:match("^eDP") then
+				n = n + 1
+			end
+		end
+	end
+	return n
+end
+
+local function panel_off()
+	local spec = {}
+	for k, v in pairs(K.panel) do
+		spec[k] = v
+	end
+	spec.disabled = true
+	pcall(hl.monitor, spec)
+end
+
+function R.clamshell_at_load()
+	if K.feature("clamshell") and K.panel and R.lid_closed() and wired_externals() > 0 then
+		panel_off()
+		return true
+	end
+	return false
+end
+
 if K.feature("clamshell") then
+	hl.on("monitor.removed", function()
+		if not K.panel or not R.lid_closed() then
+			return
+		end
+		hl.timer(function()
+			if not K.shutting_down and R.lid_closed() and externals() == 0 then
+				pcall(hl.monitor, K.panel)
+			end
+		end, { timeout = 300, type = "oneshot" })
+	end)
 	K.bind("switch:on:Lid Switch", "", function()
 		if externals() > 0 and K.panel then
-			local spec = {}
-			for k, v in pairs(K.panel) do
-				spec[k] = v
-			end
-			spec.disabled = true
-			pcall(hl.monitor, spec)
+			panel_off()
 		else
 			hl.exec_cmd(LOCK)
 		end

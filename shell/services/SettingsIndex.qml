@@ -28,7 +28,7 @@ Singleton {
         { id: "dictation", keys: "dictation voice speech dictate microphone mic warm listen queue takes live words field preedit cleanup tidy offline studio learning corrections vocabulary speed delivered restart voxtype shuush", label: "Dictation", glyph: "\u{f036c}", tint: Theme.pink },
         { id: "sound", keys: "sound audio output outputs speakers headphones iem dac bluetooth earbuds hdmi priority order best first eq equalizer preset volume limit loud safe connect ask always never codec", label: "Sound", glyph: "\u{f057e}", tint: Theme.red },
         { id: "workspaces", keys: "workspaces screens monitors desktops pills keys", label: "Workspaces", glyph: "\u{f0570}", tint: Theme.indigo },
-        { id: "power", keys: "power idle dim lock screen off sleep battery hypridle suspend caffeine music", label: "Power & Idle", glyph: "\u{f0425}", tint: Theme.green },
+        { id: "power", keys: "power idle dim lock screen off sleep battery hypridle suspend caffeine music performance mode profile balanced saver fn+q docked gpu graphics nvidia intel", label: "Power & Idle", glyph: "\u{f0425}", tint: Theme.green },
         { id: "saver", keys: "screensaver dusk live wallpaper still battery", label: "Screensaver", glyph: "\u{f1104}", tint: Theme.indigo },
         { id: "time", keys: "reminders alarms wake notes pomodoro focus timer", label: "Reminders & Alarms", glyph: "\u{f0020}", tint: Theme.orange },
         { id: "clipboard", keys: "clipboard pins history secrets", label: "Clipboard", glyph: "\u{f014c}", tint: Theme.cyan },

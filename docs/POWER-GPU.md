@@ -1,0 +1,401 @@
+# Power, GPUs and memory on the Lenovo 83DV
+
+What kuwai does with the CPU, the two GPUs and memory in each situation, why,
+and what the owner applies. Builds on `docs/OMARCHY-PORT.md` (the port already
+applied on 2026-11-30) and the research note `~/.cache/kw/research/power-gpu-omarchy.md`.
+Probes for this note were read-only, on 2026-11-30, docked to DP-3 on AC.
+
+## The three situations
+
+| Situation | When | CPU mode (default) | Who draws the screens | NVIDIA |
+| --- | --- | --- | --- | --- |
+| **Docked** | an external screen at login (or NVIDIA forced) | Performance | NVIDIA; the laptop panel gets a copy | on (DP-3 is wired to it) |
+| **Balanced** | on power, laptop screen only | Balanced | Intel | sleeps (D3cold) until an app asks for it |
+| **Battery** | unplugged | Power Saver; panel at 60 Hz | Intel | sleeps |
+
+- The **CPU mode** follows the situation live. `shell/services/PowerMode.qml` and
+  `power.mjs` handle it, and power-profiles-daemon drives `platform_profile` and EPP.
+  Each situation remembers the mode it last had there: Fn+Q, Settings and
+  `powerprofilesctl` all count.
+- The **GPU** is chosen once, when Hyprland starts. Aquamarine picks one render
+  GPU per session (`AQ_DRM_DEVICES`), and a running compositor can't move. A change
+  waits for the next login and never ends the session. Settings → Power & Idle shows
+  "This session" and, when it differs, "Next login".
+- `hypr/kuwai/gpu.lua` pins its decision to the Hyprland instance, in
+  `$XDG_RUNTIME_DIR/kuwai-gpu`, so a config reload can't misreport which GPU draws.
+
+## 1. Can DP-3 run from the Intel GPU? No, in any firmware mode
+
+**Evidence on this machine:**
+
+- **Where the screens are wired.** `/sys/class/drm` with the monitor plugged into USB-C:
+  - `card0-DP-3 connected` on card0, which is 01:00.0, the RTX 4050.
+  - Every Intel connector (`card1-DP-1`, `DP-2`, `HDMI-A-1…4`) reads `disconnected`.
+  - card0 also owns `eDP-2` and `HDMI-A-5`. `eDP-2` is the panel's second path:
+    the MUX can hand the *panel* to NVIDIA.
+- **The Type-C port.** It is managed by the firmware's UCSI controller
+  (`/sys/class/typec/port0` → `USBC000:00`). The partner (the monitor) exposes no
+  alternate modes to Linux, so the DP lanes are routed in hardware, and they go to
+  NVIDIA.
+- **supergfxd.** `supergfxctl -s` offers only `[Integrated, Hybrid]`. The MUX mode
+  supergfxd knows is ASUS-only. "Integrated" powers NVIDIA off, which turns DP-3 off.
+- **Lenovo's firmware switches.** They are exposed by the installed `legion_laptop`
+  module (LenovoLegionLinux 0.1.9 DKMS, `/sys/bus/platform/devices/legion/`):
+  - `gsync=1`, `issupportgsync=2`: the "Hybrid mode" switch, so a MUX exists.
+    The module's source calls it "a Hybrid Mode boolean" and, after a change,
+    says "verify PCI and **eDP** routing after reboot". It moves the panel only.
+  - `igpumode=0`, `issupportigpumode=3`: Vantage's "GPU working mode". The modes are
+    default, iGPU-only and auto (`IGPUState_*` in the source). The last two cut the
+    dGPU off, always or on battery, and DP-3 goes dark with it.
+- **Lenovo PSREF, LOQ 15IRX9.** It lists "Advanced Optimus" against the panel (the
+  MUX), "USB-C … DisplayPort 1.4" and "up to 3 independent displays (native display
+  and 2 external monitors via HDMI, USB-C)". It doesn't say which GPU drives the
+  ports; the sysfs reading above does.
+
+**What the Intel UHD can carry.**
+- Measured: the GT's top clock is 1450 MHz (`gt_RP0_freq_mhz`). Today it idles at
+  0 MHz actual: it scans out eDP-1 but composites nothing, because NVIDIA draws.
+- Docked, Intel would composite 2560×1440 at 200 Hz plus 2560×1440 at 165 Hz,
+  about 1.3 Gpx/s before blur passes.
+- The closest public report is Hyprland discussion
+  [#12421](https://github.com/hyprwm/Hyprland/discussions/12421): an i915 iGPU
+  rendering with a 4K monitor on NVIDIA. There, "hyprland is usually able to take up
+  60%-70% of the GPU, and even 90%+ when dragging windows quickly", and the external
+  screen "becomes quite laggy".
+- [aquamarine#318](https://github.com/hyprwm/aquamarine/issues/318) reports "~20–40fps
+  … instead of the full 120fps" on 4K@120. That is a user report, AI-assisted, which
+  the author says may be wrong.
+- No measurement exists for this GPU at these rates. The A/B below gives one.
+
+**What the cross-GPU copy costs.** From aquamarine 0.16.0's source (the installed
+version):
+- For a screen on the non-render GPU, every frame is a full copy:
+  - The render GPU draws into a buffer the other GPU can import, a linear (untiled)
+    one (`src/allocator/GBM.cpp`, "multigpu, forcing linear").
+  - The scan-out GPU imports it, waits on its fence and draws it into its own
+    scan-out buffer (`CDRMRenderer::blit`, `src/backend/drm/Renderer.cpp`;
+    `CDRMOutput::commitState`, `src/backend/drm/DRM.cpp`).
+  - If the import fails, it falls back to a CPU read-back and `memcpy` per frame.
+- At 2560×1440, 4 bytes a pixel, that is 14.7 MB a frame: 2.9 GB/s over PCIe at
+  200 Hz, and a GPU wait in every commit.
+
+**Verdict:**
+- Docked stays on NVIDIA. That is what `auto` did, and it is now named.
+  - NVIDIA must stay awake for DP-3 anyway, so drawing on Intel docked saves no
+    battery.
+  - It would put all composition on the weakest GPU and the copy on the fastest,
+    largest screen.
+  - On NVIDIA, the copy lands on the 165 Hz panel instead, with the RTX 4050 drawing.
+- The A/B below measures the difference; `kuwai gpu intel` stays one command away
+  if it surprises.
+- **Zero copies** need Lenovo's dGPU mode (Hybrid off: BIOS, Vantage or `gsync=0`,
+  then a reboot). The panel then also runs on NVIDIA via `eDP-2`, with G-SYNC.
+  - The cost: NVIDIA is never off, including on battery. kuwai doesn't flip it,
+    because it is a firmware write plus a reboot.
+  - It is an owner choice for long docked stretches only.
+
+**The leak.** When NVIDIA draws, `gpu.lua` sets `__GL_4718a5=0`. Per the NVIDIA
+forum threads in the research note, it stops the explicit-sync profiler leak while
+keeping explicit sync. `kuwai gpu leakfix off` reverts it. The A/B below checks it
+(Hyprland's resident and swapped memory per hour).
+
+## 2. NVIDIA power-down (part `nvidia-rtd3`)
+
+On Linux 7.3 the driver's probe kthread can't open the PCI `config` file, so
+runtime D3 is "Disabled by default", or "Not supported" with `0x02`
+([NVIDIA/open-gpu-kernel-modules#1507](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1507),
+NVIDIA bug 7039712, unfixed in 620.73.04). Re-probing from a normal process fixes it,
+confirmed on several laptops in that issue. The part does three things:
+
+- **`options nvidia NVreg_DynamicPowerManagement=0x02`**
+  (`/etc/modprobe.d/90-kuwai-nvidia-rtd3.conf`). The initramfs loads nvidia, so the
+  part rebuilds it.
+- **`kuwai-nvidia-rtd3.service`.** It runs once at boot, before greetd,
+  nvidia-powerd, nvidia-persistenced and supergfxd, and starts
+  `/usr/local/lib/kuwai/nvidia-rtd3-rebind`, which:
+  - does nothing if D3 is already on;
+  - leaves the GPU alone if any process has it open;
+  - unloads `nvidia_drm`, `nvidia_modeset` and `nvidia_uvm`. If they won't unload it
+    loads them back, says `busy`, and never unbinds a GPU with its display driver
+    loaded;
+  - unbinds and binds under `flock`, with 20 s timeouts, reloads the modules and
+    restarts nvidia-powerd (the issue's trap: an unbind kills it).
+- **A status file**, `/run/kuwai/nvidia-rtd3`: `on`, `busy` or `failed`. Settings
+  shows the GPU as Off, On or Always on.
+
+The NVIDIA HDMI audio function already suspends: `snd_hda_intel power_save=1
+power_save_controller=Y`, applied on 2026-11-30, from the next boot.
+
+**If it fails:**
+- `busy` most likely means `nvidia_drm.fbdev=1` keeps `nvidia_drm` loaded.
+- Fall back to a linux-lts boot entry. Keep linux-zen as the default. See the owner
+  steps.
+
+## 3. Power profiles (parts `power`, `thermald`; Settings; the notch)
+
+**The `power` part** (`system/tune/install`):
+- disables auto-cpufreq;
+- unmasks and starts power-profiles-daemon 0.30. It writes `platform_profile`
+  (`lenovo-legion`: low-power, balanced, performance) and EPP. Fn+Q changes are read
+  back.
+
+**Lenovo's extra modes.**
+- Lenovo's own **Extreme** (`max-power`) and **Custom** aren't daemon profiles;
+  ppd maps them to "unset", per its docs. kuwai reads `platform_profile` itself and
+  shows "Extreme, chosen with Fn+Q".
+- legiond keeps its fan curves per mode; its CPU and GPU control are off, so it
+  doesn't fight.
+
+**The `thermald` part** enables thermald. Arch's unit runs `--adaptive`, which reads
+the DPTF tables (`INTC1041:00`).
+
+**Settings → Power & Idle → Performance.**
+- The mode now, as Power Saver, Balanced or Performance.
+- Switch by itself.
+- The mode for each situation, with the current situation marked "now".
+- Without ppd, it shows the firmware's mode read-only and says modes aren't set up.
+
+**The notch: one quiet notice, never two.**
+- **Fn+Q or another program:** a moment, "Performance" (1.8 s).
+- **Plug or unplug:** the existing charger card carries the mode, as
+  "2 h 10 min left · Power Saver". There is no second notice.
+- **Screen plugged in or out:** the display card carries it the same way.
+- **Picked in Settings:** nothing; you're looking at it.
+- Within the ambient-only rule: no resting notch item is added.
+
+**Timing:**
+- The situation settles 0.6 s after a charger change and 1.5 s after a screen
+  change, so a loose plug or a re-enumerating DP-3 doesn't flap.
+- A login in a different situation than the last one applies that situation's mode.
+  A shell restart in the same place leaves Fn+Q's choice alone.
+
+## 4. Hibernation (opt-in part `hibernate`), and the space it needs
+
+- **The part.** It installs:
+  - `HibernateDelaySec=60min` and `HibernateOnACPower=no`, so on battery a sleep
+    longer than an hour becomes hibernation, and on the charger it stays a sleep;
+  - `SleepOperation=suspend-then-hibernate suspend` with `HandleLidSwitch=sleep`, so
+    a refused hibernation still sleeps.
+- **kuwai's own sleep** (idle and the Power menu) goes through `kuwai sleep`. That is
+  `systemctl sleep` with the part installed, and `systemctl suspend` otherwise.
+- **The guard.** The part refuses to install unless disk swap is at least the size of
+  RAM.
+
+**Space today:** RAM 23 GiB; disk swap `nvme1n1p7` 14.2 GiB (5.6 GiB in use); `/` has
+29 GB free.
+
+**Options. Not taken; the owner picks:**
+
+| Option | Effect | Risk |
+| --- | --- | --- |
+| **A. 24 GiB swapfile on Depot** (`nvme0n1p6`, ext4, 88 GB free, the other NVMe) | swap 38 GiB; hibernation and zswap both possible; no repartitioning | Depot mounts `nofail`: if it ever fails to mount, that boot has no hibernation image to resume (the session is lost, the disk isn't) |
+| B. 24 GiB swapfile on `/` | 5 GB left on `/` | `/` full under updates and NVIDIA's VRAM save to `/var/tmp`: no |
+| C. Grow `nvme1n1p7` | one swap partition, the cleanest | p7 sits between `/` and Storage: shrinking Windows or Storage and moving partitions offline (live USB, a backup first) |
+| D. Swapfile on Projects (53 GB free) | as A | Projects is a bind of an automounted disk: ordering at boot is fragile |
+
+**Recommendation: A.**
+
+**NVIDIA and hibernation.**
+- The driver saves VRAM through kernel suspend notifiers to `/var/tmp`, on `/`, so `/`
+  needs room for the VRAM in use (1.5 GB now).
+- `nvidia` is early-loaded in the initramfs, which the ArchWiki flags for hibernation.
+- Test one hibernate with a GPU app open before trusting the lid with it.
+
+## 5. Memory: one swap layer (parts `zswap`, `session`)
+
+**The conflict.**
+- Today zram (priority 100, 6.6 of 11.6 GiB used) and the disk partition (5.6 GiB
+  used) are both active. That is the LRU inversion
+  [Chris Down describes](https://chrisdown.name/2026/03/24/zswap-vs-zram-when-to-use-what.html):
+  zram filled first with the oldest pages, and everything evicted since went to disk.
+- The port's larger zram (applied, next boot) makes the inversion rarer, not gone.
+
+**Decision: zswap in front of the disk swap, and no zram.**
+- zswap keeps recent pages compressed in RAM (zstd, at most 25 % of RAM) and writes
+  the coldest to disk first.
+- It also suits hibernation, which needs the disk swap anyway.
+
+**The `zswap` part:**
+- a zram-generator drop-in with `zram-size = 0` (checked: the generator says "No
+  devices configured");
+- removes kuwai's larger-zram drop-in;
+- turns zswap on at boot through tmpfiles, overriding `zswap.enabled=0` on the GRUB
+  line.
+
+**When it can go in.**
+- Removing zram cuts swap from 25.7 to 14.2 GiB while 12 GiB is in use. So the part
+  only installs once disk swap is at least RAM: option A above.
+- Until then, the enlarged zram stays: one fast layer that rarely spills.
+
+**The `session` part: protecting the desktop.**
+- `MemoryLow=768M` on `session.slice` (the shell) and on `session-N.scope`
+  (Hyprland). The user slice gets 1536M, so the parents grant it; cgroup2 is mounted
+  with `memory_recursiveprot`.
+- `CPUWeight=500` on `session.slice`.
+- voxtype moves from `app.slice` into `session.slice`. It was in `app.slice`, which
+  systemd-oomd may empty.
+
+**What it leaves out:**
+- No `MemorySwapMax=0`: a leak there would pin RAM.
+- **The OOM guard stays systemd-oomd alone**, on `app.slice` only (already on). An
+  earlyoom beside it would be a second guard fighting the first, the same mistake as
+  zram plus zswap.
+
+## 6. teo and NVMe APST (parts `cpuidle`, `nvme`)
+
+- **cpuidle.** The `teo` idle governor, from Omarchy
+  [#20730](https://github.com/omacom/omarchy/pull/20730). It is set through sysfs at
+  boot (`/sys/devices/system/cpu/cpuidle/current_governor`), so GRUB is untouched.
+  `teo` is built into linux-zen 7.3.5 (`available_governors: ladder menu teo`).
+- **nvme.** The NVMe APST tolerance is capped at 15 ms instead of 100 ms. This is
+  Omarchy's rule; only the kernel default is overridden.
+
+## 7. Laptop panel at 60 Hz on battery
+
+Already in kuwai, and checked here:
+- `hypr/kuwai/automation.lua` polls the charger every 15 s.
+- `display.lua` then applies the `battery` preset (eDP-1 at 60 Hz, `mode_for`) after
+  2.5 s, or puts it back to 165 Hz on AC.
+- It is one mode set per change. A movie or a colour app keeps its own preset.
+- `tests/hypr/test_display_presets_and_workspaces.lua` covers 60 → 165.
+- The 15 s poll is the debounce: a flickering plug can't cause a storm.
+
+## 8. Clamshell
+
+- The lid closed with an external screen turns the panel off (`clamshell`, `K.panel`
+  from `monitors.lua`). logind ignores the lid while docked, so the laptop keeps
+  running on DP-3 alone.
+- **Added: logging in with the lid already shut.** The panel is off from the first
+  frame. This went into `init.lua`, after the display presets, so a config reload
+  never turns the closed panel on and off again.
+- **Added: the last external screen going while the lid is shut.** The panel comes
+  back, so the session always has a screen, and logind sleeps the laptop as for any
+  undocked closed lid.
+- Tests: `tests/hypr/test_clamshell.lua`.
+
+## 9. GPU apps on Intel sessions
+
+- `prime-run` (installed) sets the offload variables. `__GL_4718a5=0` is in the
+  session environment whenever NVIDIA exists, so offloaded GL apps get the leak fix
+  too.
+- kuwai's own terminal and agent helpers already use `prime-run`.
+- For an app that should always use NVIDIA, copy its `.desktop` file to
+  `~/.local/share/applications/` and prefix `Exec=` with `prime-run`.
+- Don't set `__GLX_VENDOR_LIBRARY_NAME=nvidia` or `LIBVA_DRIVER_NAME=nvidia`
+  session-wide on an Intel session: it wakes NVIDIA (Omarchy #8989).
+
+## Owner steps, in order
+
+Everything is from root's checked release copy after `kuwai promote`:
+`T=/usr/local/lib/kuwai/current/system/tune/install`. `$T --list` and
+`$T --dry-run …` change nothing.
+
+**Root, no reboot:**
+1. `sudo $T --only power,thermald,cpuidle,nvme,session`
+   - auto-cpufreq → power-profiles-daemon, now.
+   - thermald, teo and APST, now.
+2. `systemctl --user daemon-reload` (session protection). Dictation moves at the next
+   login.
+3. Check:
+   - `powerprofilesctl`;
+   - `cat /sys/firmware/acpi/platform_profile`;
+   - press Fn+Q: the notch says the new mode;
+   - `cat /sys/devices/system/cpu/cpuidle/current_governor` → `teo`.
+
+**Log out and in once.** The session gets its GPU profile and the leak fix
+(`kuwai gpu` says which).
+
+**Root + reboot:**
+
+4. `sudo $T --only nvidia-rtd3` (rebuilds the initramfs), then reboot. Check:
+   - `cat /run/kuwai/nvidia-rtd3` → `on`;
+   - `grep 'Runtime D3' /proc/driver/nvidia/gpus/*/power` → `Enabled (fine-grained)`;
+   - undocked, after a minute:
+     `cat /sys/bus/pci/devices/0000:01:00.{0,1}/power/runtime_status` → `suspended suspended`.
+5. If step 4 says `busy` or `failed`, add a linux-lts fallback. linux-zen stays the
+   default:
+   ```sh
+   sudo pacman -S linux-lts linux-lts-headers   # nvidia-open-dkms builds for it
+   sudo grub-mkconfig -o /boot/grub/grub.cfg     # "Advanced options" lists linux-lts
+   ```
+   Undo with `sudo $T --undo --only nvidia-rtd3` (rebuilds the initramfs).
+
+**Root + space decision + reboot (option A):**
+
+6. Make the swapfile:
+   ```sh
+   sudo mkswap --file -s 24G /home/kitsunekode/Depot/swapfile    # 0600 root, no holes
+   echo '/home/kitsunekode/Depot/swapfile none swap defaults,nofail,pri=-2 0 0' | sudo tee -a /etc/fstab
+   sudo swapon /home/kitsunekode/Depot/swapfile && cat /proc/swaps
+   ```
+7. `sudo $T --only zswap`, then reboot. Check: `cat /proc/swaps` (no zram) and
+   `grep -r . /sys/module/zswap/parameters/enabled` → `Y`.
+8. `sudo $T --only hibernate`. With work open, run `systemctl hibernate` once and
+   check it comes back, docked and undocked, with a GPU app open.
+
+**Optional, GRUB (root, reboot):**
+- Remove `zswap.enabled=0` (tmpfiles overrides it anyway).
+- Remove `nvidia.NVreg_PreserveVideoMemoryAllocations=1` (redundant on 620 with kernel
+  suspend notifiers).
+
+**BIOS / Vantage:**
+- Keep GPU working mode on **Hybrid**, igpumode default.
+- Optional: dGPU mode (Hybrid off) for long docked stretches. It means zero copies and
+  G-SYNC on the panel, NVIDIA always on and a reboot each way. Not for battery days.
+
+## Measurement plan: docked and battery
+
+Write each run to `~/power-runs/<date>-<case>.txt`. All reads are unprivileged except
+`intel_gpu_top`.
+
+**Docked A/B: who draws.** Each case is a working day, same apps.
+- (a) `kuwai gpu auto`: NVIDIA draws.
+- (b) `kuwai gpu intel`, then log out and in.
+- (c) Optional: BIOS dGPU mode.
+
+```sh
+pid=$(pgrep -x Hyprland)
+while :; do echo "$(date +%s) $(awk '/RssAnon|VmSwap/{s+=$2} END{print s}' /proc/$pid/status)"; sleep 600; done >> ~/power-runs/hypr-mem-$(kuwai gpu | head -1 | cut -d' ' -f3).log &
+nvidia-smi --query-gpu=pstate,power.draw,utilization.gpu --format=csv -l 30 > ~/power-runs/nvidia.csv &
+sudo intel_gpu_top -J -s 1000 -o ~/power-runs/intel.json &     # Render/3D busy % on Intel
+hyprctl keyword debug:overlay true                               # per-monitor frame times on screen
+```
+
+During each case, check four things:
+- Scroll a long page and drag a window across DP-3 for 30 s, and watch the overlay's
+  frame time for DP-3 (it should hold 5 ms, 200 Hz).
+- `hyprctl monitors -j` still says 200 and 165.
+- The Intel busy % (from `intel_gpu_top`).
+- The Hyprland kB/h slope: the leak, with and without `__GL_4718a5=0`
+  (`kuwai gpu leakfix off` for one day).
+
+Keep (a) unless (b) holds 200 Hz with Intel render under ~60 % and no felt lag.
+
+**Battery idle.** Undocked, fixed brightness, nothing running, 10 min to settle, then
+5 min of samples:
+```sh
+for i in $(seq 30); do cat /sys/class/power_supply/BAT1/power_now; sleep 10; done | awk '{s+=$1} END {printf "%.2f W\n", s/NR/1e6}'
+cat /sys/bus/pci/devices/0000:01:00.{0,1}/power/runtime_status
+cat /sys/bus/pci/devices/0000:01:00.0/power/runtime_suspended_time
+cat /sys/firmware/acpi/platform_profile; cat /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference
+```
+
+Cases:
+- before step 4 (NVIDIA awake);
+- after step 4 (D3cold);
+- each of Power Saver, Balanced and Performance;
+- 60 Hz vs 165 Hz (`kuwai display everyday` to force 165).
+
+Expect several watts from D3cold; the research note estimates 8–12 W.
+
+**Sleep.** `sleep-stats` already logs each sleep to
+`/var/lib/kuwai/sleep-history.tsv`: deep vs suspend-then-hibernate overnight, drain
+in W.
+
+**Memory under a build** (a week):
+- `cat /proc/pressure/memory`;
+- `cat /proc/swaps`;
+- `oomctl`;
+- `journalctl -u systemd-oomd --since -7d`;
+- the shell's and Hyprland's `memory.events` `low` counters
+  (`/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/session.slice/memory.events`).
