@@ -1,0 +1,160 @@
+# kuwai on Omarchy
+
+kuwai can run on stock Omarchy 4 as its desktop. In that setup Omarchy's own
+shell never runs: kuwai keeps the island, notifications, lock, sleep, idle and
+the polkit prompt, all with kuwai's own UI. Omarchy keeps the packages,
+updates, boot, login screen and system tuning. This page covers stage 0: the
+work that needs no Omarchy machine and changes nothing on Arch.
+
+## The seam
+
+There is one question, "which platform is this?", and it is answered in three
+places that agree:
+
+| Where | What | Answer |
+|---|---|---|
+| Hyprland (Lua) | `K.platform` in `hypr/kuwai/core.lua` | `"omarchy"` or `"arch"` |
+| Shell (QML) | `Platform.name` / `Platform.omarchy` in `shell/services/Platform.qml` | the same |
+| Helpers (sh) | `kuwai_platform` / `platform_is NAME` in `lib/platform.sh` | the same |
+
+The answer is `omarchy` only when **both** `/usr/share/omarchy/default/hypr/bootstrap.lua`
+exists **and** `OMARCHY_PATH` is set. Otherwise it is `arch`. The check reads
+one file and one variable: it starts no process, and the shell reads the file
+once at load. `KUWAI_PLATFORM=arch|omarchy` forces the answer (for the VM and
+the tests), and `KUWAI_PLATFORM_MARKER` moves the file the check looks for (tests).
+Python helpers ask `lib/platform.sh` (`platform()` in `bin/kuwai-update`,
+`look.omarchy.here()`).
+
+## The adapter
+
+All Omarchy-specific code lives in the adapter:
+
+- `hypr/kuwai/omarchy.lua`: Hyprland. On Omarchy it sets `omarchy_default_bindings`
+  and `omarchy_default_gestures` to `false`, so Omarchy's own binds and its 3/4-finger
+  gestures never load on top of kuwai's (Hyprland rejects a second gesture on the same
+  fingers). It also sets `GSK_RENDERER=gl` on NVIDIA machines unless you set it yourself.
+  `hypr/kuwai/gpu.lua` stays in charge of `AQ_DRM_DEVICES`, VA-API and GLX: Omarchy's
+  `nvidia.lua` decides by `boot_vga`, which is wrong on a hybrid laptop whose external
+  monitor is wired to the NVIDIA card.
+- `shell/services/Omarchy.qml` with `omarchy.mjs` (pure, tested with bun): the shell.
+  - **Stay awake.** It watches `~/.local/state/omarchy/indicators/stay-awake` (written by
+    `omarchy-toggle-idle` and by `omarchy update`). `Idle.held` includes it, so the
+    screen never dims, locks or sleeps in the middle of an update. Nothing is polled: one
+    file and its folder are watched.
+  - **Notification hints.** `omarchy-exec-argv` is what a click runs. `omarchy-actions`
+    gives up to three buttons, and the first one is also the click. `omarchy-glyph` is the
+    status glyph. A command is a JSON argv: at most 32 words, no NUL, no leading dash,
+    and the program is an `omarchy-*` command or `xdg-open`. It runs as words through
+    `Apps.run` and never through a shell. kuwai is stricter than Omarchy here: any program
+    on the session bus can set these hints (a Flatpak app that may send notifications
+    included), so a click can only start Omarchy's own commands.
+  - **Lock PAM.** When `/etc/pam.d/omarchy-lock-password` exists, the lock checks
+    passwords with it, and fingerprints with `omarchy-lock-fingerprint` when that file
+    exists. Omarchy's fingerprint setup writes those files and never touches
+    `/etc/pam.d/login`. A password typed during a fingerprint scan stops the scan
+    and checks the password. On Arch both stay `login`, as before.
+- `lib/omarchy.sh`: helpers. `omarchy.sh update STATUS` runs `omarchy update` in a
+  terminal in its own unit in `app.slice`, waits for it to finish and returns its exit status.
+- `lib/look/omarchy.py`: reads `colors.toml` (the existing `kuwai-look import-omarchy`) and
+  `follow()`, which brings Omarchy's current theme into kuwai (see below).
+
+The branches outside the adapter are each one line behind the seam:
+
+| Branch | On Arch | On Omarchy |
+|---|---|---|
+| `hypr/kuwai/startup.lua`, `greeter/sync` | the login screen is kept in sync | skipped: Omarchy's greetd and splash own the login |
+| `kuwai-look follow-omarchy` | does nothing (`skipped: platform`, exit 1) | brings in `~/.config/omarchy/current/theme/colors.toml` as the `omarchy-current` theme and applies it; the wallpaper stays kuwai's |
+| `Idle.qml` | unchanged | also holds for Omarchy's stay-awake |
+| `NotifAdapters` / `Notifs` | unchanged | understands the hints above |
+| `kuwai-update run --repo` | `pacman -Syu` through `kuwai-update-root`, as before | Arch packages go through `omarchy update` (snapshot, migrations, its pacman guard); kuwai still reviews the AUR diffs and installs the builds with `pacman -U` |
+| `Lock.qml` | `login` | Omarchy's lock PAM files |
+
+**The theme only goes one way.** `follow-omarchy` sets `KUWAI_THEME_ORIGIN=omarchy`
+before it applies the theme, and kuwai's `look-changed.d` hooks inherit that value.
+A change started in kuwai runs its hooks with `KUWAI_THEME_ORIGIN=kuwai`, and
+`follow-omarchy` does nothing when it sees that. A hook that pushes kuwai's look to
+Omarchy (stage 1) must do nothing when it sees `omarchy`, and it must never call
+`omarchy-theme-set`. That script reloads Hyprland and about twenty apps, and it
+releases its lock before it runs hooks. A digest of the last colours followed makes
+a repeated call free.
+
+## The fence
+
+`bin/kuwai-omarchy-ratchet --check` (in the test suite, in `kuwai-check` and in
+AGENTS.md's checks) fails when a line of code outside the adapter names Omarchy,
+unless it goes through the seam:
+
+- Lua: `K.platform == "omarchy"`
+- QML: `Platform.omarchy`, `Omarchy.<member>`
+- sh: `platform_is omarchy`, `omarchy.sh`
+- Python: `platform() == "omarchy"`, `look.omarchy`
+
+The three platform files and the few files older than the seam have a line budget in
+`docs/design/omarchy-baseline.json`: `bin/kuwai-look` (the colours import),
+the copy in `AssistantOverlay.qml`, a sample sentence in `Meeting.qml`, and
+`system/tune/install`, whose usage text credits Omarchy. A budget can only go
+down (`--update` never raises one). Every other file has a budget of 0.
+Comments and docs are not counted.
+
+## Hardening that also helps Arch
+
+- **Memory allocator.** Quickshell is linked with jemalloc, which ignores the
+  `GLIBC_TUNABLES` that `bin/kuwai-shell` used to set. Both launches in `bin/kuwai-shell`
+  and `systemd/kuwai-auth.service` now set Omarchy's
+  `MALLOC_CONF=narenas:2,tcache_max:4096,background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0,thp:never`
+  (a value already in your environment wins). `Apps.run` removes `MALLOC_CONF` from
+  everything the shell opens, so apps never inherit it. A test checks that this
+  Quickshell accepts every key.
+
+  **Measured** (2026-11-30, Quickshell 0.3.2, 16 cores, the rehearsal sandbox: bwrap, Xvfb,
+  Mesa llvmpipe, the full `tests/ui/scenes.json`; A without, B with, run side by side, sampled every 5 s):
+
+  | Run | Without | With | Difference |
+  |---|---|---|---|
+  | Panel churn, 4 passes over 338 scenes (20 min): mean RSS | 493 MB | 478 MB | −15 MB |
+  | the same: peak RSS | 670 MB | 645 MB | −25 MB |
+  | the same: mean PSS | 301 MB | 285 MB | −16 MB |
+  | One pass, anonymous + swapped: peak | 403 MB | 355 MB | −48 MB (−12 %) |
+  | the same: mean | 305 MB | 283 MB | −22 MB |
+  | 8 min idle afterwards, anonymous + swapped | 315 MB | 309 MB | −6 MB, flat in both |
+
+  It lowers the peaks under churn and is neutral at idle. That is smaller than the
+  ~110 MiB Omarchy reports for its shell: in this sandbox one software-rendered process
+  runs, and the machine was swapping, which is why anonymous + swapped memory is the
+  idle figure rather than RSS. The live GPU shell (NVIDIA driver allocations included)
+  is measured in stage 1.
+- **`kuwai-sleepguard`.** Deadlines are measured on `/proc/uptime` (CLOCK_BOOTTIME), so an
+  NTP step can neither cut the wait short nor stretch it past logind's window. The
+  budget leaves logind a fifth of `InhibitDelayMaxUSec`, and never less than a second
+  (4 s of the default 5 s, 12 s of the 15 s that `system/tune` and Omarchy ship). It is
+  capped at 30 s. The deadline starts when `PrepareForSleep` arrives, the window is read
+  before sleep rather than during it, and each `kuwai lock --wait` is cut to the time left.
+- **`lock status`.** `qs ipc … call lock status` returns `{"secure": bool, "requested": bool}`,
+  next to `lock state`. This is the contract `omarchy-restart-shell` expects from a shell
+  provider.
+
+## Stage 1: what the VM will prove
+
+Stage 1 runs in a QEMU/KVM VM on `~/Depot/vms/omarchy/` with a thin overlay repo
+(`omarchy dev link`), never on this laptop. It must show:
+
+1. One GPU Quickshell (`kuwai-shell`), the software `kuwai-auth`, and no `omarchy-shell`,
+   including during and after `omarchy update` (which restarts the shell twice).
+2. No unlocked-suspend window: `systemctl suspend` and a QMP wake leave kuwai's lock up,
+   and hyprlock takes over when `kuwai-shell` is killed before the sleep.
+3. `omarchy update` end to end: a snapshot, migrations, kuwai restarted rather than
+   Omarchy's shell, the AUR handled only by `kuwai-update`, and the stay-awake respected.
+4. A theme change in Omarchy recolours kuwai once, with no loop.
+5. Notifications from `omarchy-notification-send --exec/--action/-g` behave as in the table above.
+6. The lock with `omarchy-lock-password` and `omarchy-lock-fingerprint` (a virtual fprint
+   device, or the password path only).
+7. Snapper rollback across a kuwai upgrade is caught by `kuwai doctor`, and undoing the
+   overlay restores stock Omarchy.
+
+## Stop point
+
+Stage 0 stops here. Arch behaves exactly as before. Each branch runs on both platforms
+in tests with fakes, nothing has been installed, enabled or changed on this
+machine, and no upstream change has been proposed. Upstream patches (a shell-provider
+dispatch, lock/sleep providers, `omarchy-notification-wait` for any notification daemon,
+`omarchy update --no-aur`) come only after stage 1's VM proof, with tests and evidence.

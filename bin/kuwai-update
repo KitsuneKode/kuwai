@@ -98,6 +98,30 @@ HELPER = "/usr/local/lib/kuwai/kuwai-update-root"
 RELEASE = "/usr/local/lib/kuwai/current"
 RELEASE_VERIFY = RELEASE + "/bin/kuwai-verify"
 HELPER_SRC = os.path.join(os.path.dirname(os.path.realpath(__file__)), "kuwai-update-root")
+LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib")
+
+
+def platform():
+    try:
+        r = subprocess.run(["sh", "-c", '. "$1"; kuwai_platform', "sh", os.path.join(LIB, "platform.sh")],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return "arch"
+    return r.stdout.strip() or "arch"
+
+
+def hand_off_repo(R):
+    status = os.path.join(RUNTIME, "repo-handoff.status")
+    R.emit(e="phase", id="repo", label="Updating Arch packages in a terminal")
+    R.emit(e="log", line="This system's own updater upgrades the Arch packages, in the terminal that opened. "
+                         "kuwai still reviews and builds the AUR packages afterwards.")
+    try:
+        rc = subprocess.run(["bash", os.path.join(LIB, "omarchy.sh"), "update", status], stdin=subprocess.DEVNULL).returncode
+    except OSError:
+        rc = 126
+    return rc
+
+
 FLATPAK_TARGET = re.compile(r"^(?:(user|system):)?([A-Za-z0-9][A-Za-z0-9._/-]*)$")
 NAME_OK = re.compile(r"^[a-z0-9@._+-]+$")
 SHA_OK = re.compile(r"^[0-9a-f]{40}$")
@@ -1574,6 +1598,15 @@ def run_locked(args):
 
     root = Root(R)
     try:
+        if want_repo and platform() == "omarchy":
+            want_repo = False
+            rc = hand_off_repo(R)
+            result["repo"] = rc == 0
+            phase_done("repo", rc == 0, by="system")
+            if rc != 0:
+                R.emit(e="error", msg="The Arch update in the terminal didn't finish, so nothing was built or installed after it.")
+                R.emit(e="done", **{**result, "ok": False})
+                return 1
         result["oneprompt"] = root.helper
         if root.helper and (want_repo or extra_repo_deps or plan):
             binding = {}

@@ -84,7 +84,7 @@ Singleton {
     // Caffeine, or you're dictating: talking to voxtype is no key or pointer
     // input, and the screen dimmed and locked mid-sentence. (voxtype's own
     // systemd-inhibit only spoke to hypridle; these monitors don't read it.)
-    readonly property bool held: Caffeine.on || (Activities.voxBusy && dictationLive) || appHeld
+    readonly property bool held: Caffeine.on || (Activities.voxBusy && dictationLive) || appHeld || (Platform.omarchy && Omarchy.stayAwake)
     property bool dictationLive: true
     Process {
         id: dictationCheck

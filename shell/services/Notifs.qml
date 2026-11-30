@@ -545,6 +545,8 @@ Singleton {
             if (rd) rd.invoke();
             return false;          // → openUrl
         }
+        const argv = Platform.omarchy && n ? Omarchy.clickArgv(n.hints) : null;
+        if (argv) { Apps.run(argv); return true; }
         const act = n ? (n.actions.find(x => x.identifier === "default") || (n.actions.length === 1 ? n.actions[0] : null)) : null;
         if (act) act.invoke();
         return !!act;
@@ -590,6 +592,8 @@ Singleton {
         item.discard = true;
         if (item.popup) item.leaving = true;
         else forget.later(item);
+        const argv = Platform.omarchy && n ? Omarchy.actionArgv(n.hints, id) : null;
+        if (argv) { Apps.run(argv); return; }
         const act = n ? n.actions.find(x => x.identifier === id) : null;
         if (act) act.invoke();
     }

@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Omarchy fence (docs/OMARCHY.md).
+
+Omarchy-specific code lives in the adapter: hypr/kuwai/omarchy.lua,
+shell/services/Omarchy.qml with its omarchy.mjs, lib/omarchy.sh and the
+colours reader lib/look/omarchy.py. Everywhere else a line may name Omarchy
+only through the seam: K.platform == "omarchy" (Lua), Platform.omarchy and
+Omarchy.<member> (QML), platform_is omarchy and omarchy.sh (sh),
+platform() == "omarchy" (Python), require of kuwai.omarchy, look.omarchy.
+The platform files themselves and the few files older than the seam have a
+line budget in docs/design/omarchy-baseline.json that can only go down; any
+other file has none.
+
+Usage:
+  kuwai-omarchy-ratchet            counts against the budget
+  kuwai-omarchy-ratchet --check    exit 1 when a file is over its budget
+  kuwai-omarchy-ratchet --update   lower the budgets to today's counts (never raises)
+  kuwai-omarchy-ratchet --list     every counted line
+"""
+import json
+import os
+import re
+import sys
+
+ROOT = os.environ.get("KUWAI_RATCHET_ROOT") or os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+BASE = os.path.join(ROOT, "docs", "design", "omarchy-baseline.json")
+
+SCAN_DIRS = ("shell", "hypr", "bin", "lib", "greeter", "systemd", "system", "packaging")
+SCAN_FILES = ("install.sh",)
+SKIP_FILES = {"bin/kuwai-omarchy-ratchet"}
+ADAPTER_FILES = {
+    "hypr/kuwai/omarchy.lua",
+    "shell/services/Omarchy.qml",
+    "shell/services/omarchy.mjs",
+    "lib/omarchy.sh",
+    "lib/look/omarchy.py",
+}
+NAME_RE = re.compile(r"omarchy", re.I)
+SEAM_USE = re.compile(
+    r'\bK\.platform\s*[=~]=\s*"omarchy"'
+    r"|\bPlatform\.omarchy\b"
+    r"|\bOmarchy\.[A-Za-z_]\w*"
+    r"|\bplatform_is\s+omarchy\b"
+    r'|\bplatform\(\)\s*[=!]=\s*"omarchy"'
+    r'|"kuwai\.omarchy"'
+    r"|\blook\.omarchy\b"
+    r"|\bomarchy\.sh\b"
+    r"|\bkuwai-omarchy-ratchet\b"
+)
+
+
+def code_of(rel, text):
+    ext = os.path.splitext(rel)[1]
+    if ext in (".md", ".txt", ".json", ".png", ".svg"):
+        return ""
+    first = text.split("\n", 1)[0]
+    if ext in (".qml", ".js", ".mjs", ".ts"):
+        text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+        return "\n".join(re.sub(r"(^|\s)//.*$", "", l) for l in text.split("\n"))
+    if ext == ".lua":
+        text = re.sub(r"--\[\[.*?\]\]", "", text, flags=re.S)
+        return "\n".join(re.sub(r"(^|\s)--.*$", "", l) for l in text.split("\n"))
+    if ext in (".sh", ".py", ".conf", ".toml", ".service", ".rules", "") or first.startswith("#!"):
+        text = re.sub(r'(?s)^(#![^\n]*\n)?\s*"""(.*?)"""', lambda m: (m.group(1) or "") + "\n" * m.group(2).count("\n"), text, count=1)
+        return "\n".join(re.sub(r"(^|\s)#.*$", "", l) for l in text.split("\n"))
+    return text
+
+
+def iter_files():
+    for rel in SCAN_FILES:
+        p = os.path.join(ROOT, rel)
+        if os.path.isfile(p):
+            yield rel, p
+    for area in SCAN_DIRS:
+        base = os.path.join(ROOT, area)
+        if not os.path.isdir(base):
+            continue
+        for d, dirs, files in os.walk(base):
+            dirs[:] = sorted(x for x in dirs if x not in ("__pycache__", "node_modules"))
+            for f in sorted(files):
+                p = os.path.join(d, f)
+                if os.path.islink(p) or not os.path.isfile(p):
+                    continue
+                rel = os.path.relpath(p, ROOT)
+                if rel not in SKIP_FILES:
+                    yield rel, p
+
+
+def counted():
+    out = {}
+    for rel, p in iter_files():
+        if rel in ADAPTER_FILES:
+            continue
+        try:
+            data = open(p, "rb").read()
+        except OSError:
+            continue
+        if b"\x00" in data:
+            continue
+        lines = [
+            (n, l.strip())
+            for n, l in enumerate(code_of(rel, data.decode("utf-8", errors="replace")).split("\n"), 1)
+            if NAME_RE.search(SEAM_USE.sub("", l))
+        ]
+        if lines:
+            out[rel] = lines
+    return out
+
+
+def main():
+    now = counted()
+    try:
+        base = json.load(open(BASE))
+    except (OSError, ValueError):
+        base = None
+    arg = sys.argv[1] if len(sys.argv) > 1 else ""
+    if arg == "--list":
+        for rel, lines in sorted(now.items()):
+            for n, l in lines:
+                print(f"{rel}:{n}: {l[:120]}")
+        return 0
+    counts = {rel: len(lines) for rel, lines in now.items()}
+    if arg == "--update" or base is None:
+        new = counts if base is None else {k: min(v, base.get(k, 0)) for k, v in counts.items() if min(v, base.get(k, 0)) > 0}
+        os.makedirs(os.path.dirname(BASE), exist_ok=True)
+        with open(BASE, "w") as f:
+            json.dump(dict(sorted(new.items())), f, indent=2)
+            f.write("\n")
+        print("budgets:", new)
+        return 0
+    over = {k: (base.get(k, 0), v) for k, v in counts.items() if v > base.get(k, 0)}
+    if arg == "--check":
+        if over:
+            for k, (a, b) in sorted(over.items()):
+                print(f"{k}: names Omarchy on {b} line(s), budget {a}; move it into the adapter (docs/OMARCHY.md)")
+            return 1
+        lower = [k for k in base if counts.get(k, 0) < base[k]]
+        print(f"omarchy: {sum(counts.values())} line(s) outside the adapter in {len(counts)} file(s)"
+              + (" (under budget: kuwai-omarchy-ratchet --update)" if lower else ""))
+        return 0
+    for k in sorted(set(base) | set(counts)):
+        print(f"{counts.get(k, 0):4} / {base.get(k, 0):4}  {k}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

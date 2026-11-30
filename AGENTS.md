@@ -37,6 +37,7 @@ bun test                                           # shell logic (bunfig.toml sc
 for t in tests/hypr/test_*.lua; do lua "$t"; done  # Hyprland config logic
 bin/kuwai-tokens --check                            # literals never go up
 bin/kuwai-comments --check                          # comments never go up (docs/decisions/ADR-010-comment-ban-and-ratchet.md)
+bin/kuwai-omarchy-ratchet --check                   # Omarchy is named only in its adapter (docs/OMARCHY.md)
 bin/kuwai-check                                     # the running shell: load, orphans, idle, memory, CPU, compile
 bin/kuwai-rehearse --gate                           # every panel in every state, pictured and judged (a minute; then open the sheet)
 ```
