@@ -15,20 +15,11 @@ Column {
     width: parent ? parent.width : Theme.sp(260)
 
     Icon {
-        visible: empty.icon !== ""
+        visible: empty.icon !== "" || empty.glyph !== ""
         anchors.horizontalCenter: parent.horizontalCenter
         name: empty.icon
+        nerd: empty.glyph
         size: Theme.sp(Theme.glyphXL)
-        color: Theme.textTertiary
-    }
-
-    Text {
-        visible: empty.icon === "" && empty.glyph !== ""
-        anchors.horizontalCenter: parent.horizontalCenter
-        textFormat: Text.PlainText
-        text: empty.glyph
-        font.family: Theme.fontGlyph
-        font.pixelSize: Theme.sp(Theme.tTitle1)
         color: Theme.textTertiary
     }
 

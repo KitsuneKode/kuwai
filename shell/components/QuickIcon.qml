@@ -43,14 +43,13 @@ Item {
         color: area.containsMouse ? Theme.ghostHover : q.on && !Qt.colorEqual(q.tone, Theme.textPrimary) ? Qt.alpha(q.tone, 0.14) : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
     }
-    Text {
-        textFormat: Text.PlainText
+    Icon {
         anchors.centerIn: parent
-        text: !q.on && q.glyphOff !== "" ? q.glyphOff : q.glyph
-        font.family: Theme.fontGlyph
-        font.pixelSize: q.glyphSize
+        nerd: !q.on && q.glyphOff !== "" ? q.glyphOff : q.glyph
+        size: Math.round(q.glyphSize)
+        active: q.on
         color: q.on ? q.tone : (area.containsMouse ? Theme.textSecondary : q.offTone)
-        scale: area.pressed ? 0.88 : 1
+        scale: area.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     }

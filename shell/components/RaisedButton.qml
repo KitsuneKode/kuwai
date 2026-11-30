@@ -14,6 +14,8 @@ Item {
     property bool elideText: false
     property string text
     property string glyph: ""
+    property string icon: ""
+    property string iconStyle: "bold"
     property string kind: "primary"      // primary · secondary · danger
     property bool enabled: true
     property int size: Theme.tBody
@@ -68,19 +70,20 @@ Item {
         id: row
         anchors.centerIn: parent
         spacing: 6
-        Text {
-            id: icon
-            textFormat: Text.PlainText
-            visible: b.glyph !== ""
+        Icon {
+            id: glyphIcon
+            visible: b.icon !== "" || b.glyph !== ""
             anchors.verticalCenter: parent.verticalCenter
-            text: b.glyph
-            font.family: Theme.fontGlyph; font.pixelSize: b.size
+            name: b.icon
+            nerd: b.glyph
+            style: b.iconStyle
+            size: Theme.sp(b.size)
             color: b.ink
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter
             text: b.text
-            width: b.elideText ? Math.min(implicitWidth, Math.max(0, b.width - 2 * Theme.s3 - (icon.visible ? icon.width + row.spacing : 0))) : implicitWidth
+            width: b.elideText ? Math.min(implicitWidth, Math.max(0, b.width - 2 * Theme.s3 - (glyphIcon.visible ? glyphIcon.width + row.spacing : 0))) : implicitWidth
             elide: b.elideText ? Text.ElideRight : Text.ElideNone
             size: b.size
             weight: b.kind === "secondary" ? Theme.wMedium : Theme.wSemibold

@@ -23,7 +23,7 @@ Rectangle {
     radius: Theme.r3 - 2
     color: Qt.alpha(tone, Theme.tintNotice)
 
-    Text { textFormat: Text.PlainText; x: 14; y: n.stacked ? 10 : (n.height - height) / 2; text: n.glyph; font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphM); color: n.tone }
+    Icon { x: 14; y: n.stacked ? 10 : (n.height - height) / 2; nerd: n.glyph; size: Theme.sp(Theme.glyphM); color: n.tone }
     Column {
         id: col
         x: Theme.sp(42); y: n.stacked ? 10 : (n.height - implicitHeight) / 2

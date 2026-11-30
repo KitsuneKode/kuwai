@@ -931,7 +931,7 @@ Scope {
                     spacing: 10
                     opacity: root.saved && !root.toasting ? Math.max(0, 1 - win.m * 4) : 0
                     visible: opacity > 0.01
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f012c}"; font.family: Theme.fontGlyph; font.pixelSize: 15; color: Theme.green }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "check"; style: "bold"; size: Theme.sp(Theme.glyphS); color: Theme.green }
                     Label { anchors.verticalCenter: parent.verticalCenter; text: root.saved ? root.elapsed(Clipboard.recSaved.duration) : ""; size: Theme.tBody; rounded: true; weight: Theme.wSemibold; tabular: true }
                     Label { anchors.verticalCenter: parent.verticalCenter; text: "Recording saved · click to open"; size: Theme.tBody; color: Theme.textSecondary }
                     ClippingRectangle {
@@ -1001,13 +1001,12 @@ Scope {
                 id: head
                 anchors { left: parent.left; right: parent.right; top: parent.top }
                 height: 58
-                Text {
+                Icon {
                     id: glyph
                     x: 22
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "\u{f0349}"
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: 18
+                    name: "magnifying-glass"
+                    size: Theme.glyphM
                     color: Theme.textTertiary
                 }
                 Rectangle {
@@ -1024,7 +1023,7 @@ Scope {
                         anchors.centerIn: parent
                         spacing: 6
                         Label { anchors.verticalCenter: parent.verticalCenter; text: root.filterLabel(root.filter); size: Theme.tSub; weight: Theme.wSemibold }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f0156}"; font.family: Theme.fontGlyph; font.pixelSize: 10; color: Theme.textSecondary }
+                        Icon { anchors.verticalCenter: parent.verticalCenter; name: "x"; style: "bold"; size: Theme.sp(Theme.tCaption); color: Theme.textSecondary }
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -1050,9 +1049,9 @@ Scope {
                         id: whenRow
                         anchors.centerIn: parent
                         spacing: 6
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f00ed}"; font.family: Theme.fontGlyph; font.pixelSize: 11; color: Theme.orange }
+                        Icon { anchors.verticalCenter: parent.verticalCenter; name: "calendar"; size: Theme.sp(Theme.tCaption); color: Theme.orange }
                         Label { anchors.verticalCenter: parent.verticalCenter; text: root.whenLabel; size: Theme.tSub; weight: Theme.wSemibold }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f0156}"; font.family: Theme.fontGlyph; font.pixelSize: 10; color: Theme.textSecondary }
+                        Icon { anchors.verticalCenter: parent.verticalCenter; name: "x"; style: "bold"; size: Theme.sp(Theme.tCaption); color: Theme.textSecondary }
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -1100,7 +1099,7 @@ Scope {
                         id: dateRow
                         anchors.centerIn: parent
                         spacing: 6
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f00ed}"; font.family: Theme.fontGlyph; font.pixelSize: 13; color: Theme.textSecondary }
+                        Icon { anchors.verticalCenter: parent.verticalCenter; name: "calendar"; size: Theme.sp(Theme.tSub); color: Theme.textSecondary }
                         Label { anchors.verticalCenter: parent.verticalCenter; text: root.whenLabel || "Any time"; size: Theme.tSub; weight: Theme.wMedium }
                     }
                     MouseArea {
@@ -1127,7 +1126,7 @@ Scope {
                     scale: closeArea.pressed ? 0.92 : 1
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                     Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                    Text { anchors.centerIn: parent; text: "\u{f0156}"; font.family: Theme.fontGlyph; font.pixelSize: 13; color: closeArea.containsMouse ? "white" : Theme.textSecondary }
+                    Icon { anchors.centerIn: parent; name: "x"; style: "bold"; size: Theme.sp(Theme.glyphS); color: closeArea.containsMouse ? Theme.textPrimary : Theme.textSecondary }
                     MouseArea {
                         id: closeArea
                         anchors.fill: parent
@@ -1152,7 +1151,7 @@ Scope {
                         anchors.centerIn: parent
                         spacing: 6
                         Label { anchors.verticalCenter: parent.verticalCenter; text: root.filterLabel(root.filter); size: Theme.tSub; weight: Theme.wMedium }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f0140}"; font.family: Theme.fontGlyph; font.pixelSize: 14; color: Theme.textSecondary }
+                        Icon { anchors.verticalCenter: parent.verticalCenter; name: "caret-down"; size: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
                     }
                     MouseArea {
                         id: typeArea
@@ -1351,7 +1350,7 @@ Scope {
                 color: Qt.rgba(0.11, 0.11, 0.13, 0.98)
                 border.width: 1
                 border.color: Qt.alpha(Theme.blue, 0.6)
-                Text { id: saveGlyph; x: 12; anchors.verticalCenter: parent.verticalCenter; text: "\u{f0193}"; font.family: Theme.fontGlyph; font.pixelSize: 14; color: Theme.textSecondary }
+                Icon { id: saveGlyph; x: 12; anchors.verticalCenter: parent.verticalCenter; name: "floppy-disk"; size: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
                 TextInput {
                     id: nameInput
                     Component.onCompleted: root.nameField = nameInput
@@ -1424,7 +1423,7 @@ Scope {
                     FootHint {
                         act: "paste"
                         spacing: 7
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f0192}"; font.family: Theme.fontGlyph; font.pixelSize: 14; color: Theme.textSecondary }
+                        Icon { anchors.verticalCenter: parent.verticalCenter; name: "clipboard-text"; size: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
                         Label { anchors.verticalCenter: parent.verticalCenter; text: Clipboard.targetName() ? "Paste to " + Clipboard.targetName() : "Paste"; size: Theme.tBody; weight: Theme.wMedium }
                         KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "↵" }
                     }
