@@ -27,6 +27,7 @@ import qs.components.ui
 import qs.services
 import "../../services/t3.mjs" as T3
 import "../../services/agents.mjs" as Ag
+import "../../services/approvals.mjs" as Ap
 
 FocusScope {
     id: ap
@@ -78,6 +79,12 @@ FocusScope {
     Timer { interval: 30000; repeat: true; running: ap.visible; onTriggered: ap.askModels() }
     property real now: Date.now()
     Timer { interval: 30000; repeat: true; running: ap.visible; triggeredOnStart: true; onTriggered: ap.now = Date.now() }
+    readonly property real nextExpiry: Object.values(Kittymux.asks || {}).map(a => Number(a.until || 0) * 1000).filter(u => u > ap.now).reduce((m, u) => Math.min(m, u), Infinity)
+    Timer {
+        running: ap.visible && Number.isFinite(ap.nextExpiry)
+        interval: Number.isFinite(ap.nextExpiry) ? Math.max(Theme.durInstant, ap.nextExpiry - Date.now()) : Theme.panelPollMs
+        onTriggered: ap.now = Date.now()
+    }
     readonly property var t3Answers: T3Code.answers
     function answerT3(r, decision) { if (r && r.request) T3Code.answer(r.thread, r.request.id, decision); }
     property bool inStrip: false
@@ -236,7 +243,29 @@ FocusScope {
     }
     function dotOf(r) { return r.state === "working" ? brandOf(r.agent) : tone(r.state); }
 
+    function letGoHold() { for (let i = 0; i < rows.length; i++) { const it = list.itemAtIndex(i); if (it) it.answerBox.holdEnd(); } }
+    onActiveFocusChanged: if (!activeFocus) letGoHold()
+    onSelChanged: letGoHold()
+    function askKey(e, release) {
+        const ctrl = !!(e.modifiers & Qt.ControlModifier);
+        const enter = e.key === Qt.Key_Return || e.key === Qt.Key_Enter;
+        const back = e.key === Qt.Key_Backspace || e.key === Qt.Key_Delete;
+        if (release && !e.isAutoRepeat && (enter || e.key === Qt.Key_Control)) letGoHold();
+        if (!ctrl || !(enter || back)) return false;
+        const it = list.itemAtIndex(sel);
+        if (!it || !it.answerBox.visible) return false;
+        const box = it.answerBox;
+        const intent = Ap.keyIntent({ key: enter ? "Enter" : "Backspace", ctrl: true, repeat: e.isAutoRepeat, kind: release ? "release" : "press" }, box.risky);
+        if (intent === "allow") box.keyAllow();
+        else if (intent === "hold") box.holdBegin();
+        else if (intent === "release") box.holdEnd();
+        else if (intent === "deny") box.keyDeny();
+        keyboard = true;
+        return true;
+    }
+    Keys.onReleased: e => { if (askKey(e, true)) e.accepted = true; }
     Keys.onPressed: e => {
+        if (askKey(e, false)) { e.accepted = true; return; }
         if ([Qt.Key_Down, Qt.Key_Up, Qt.Key_Return, Qt.Key_Enter].indexOf(e.key) >= 0) keyboard = true;
         // Menu / Shift+F10: the chosen row's menu (what a right-click shows).
         if (e.key === Qt.Key_Menu || (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier))) {
@@ -390,9 +419,11 @@ FocusScope {
                     width: parent.width
                     height: parent.height - row.headH
                     radius: Theme.r3
-                    color: Theme.card
+                    color: row.tinted ? Qt.alpha(Theme.orange, Theme.tintAsk) : Theme.card
                     border.width: 1
-                    border.color: Theme.cardEdge
+                    border.color: row.tinted ? Qt.alpha(Theme.orange, Theme.edgeAsk) : Theme.cardEdge
+                    Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                    Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
                     AmbientGlow {
                         visible: row.modelData.state === "working" && Settings.agentGlow
                         tint: ap.brandOf(row.modelData.agent)
@@ -406,6 +437,19 @@ FocusScope {
                 readonly property bool dismissable: ap.canDismiss(modelData)
                 readonly property var menu: rowMenu
                 readonly property var askRaw: modelData.src === "kitty" ? modelData.raw : null
+                readonly property bool kittyAsks: !!askRaw && Kittymux.canAnswer(askRaw)
+                readonly property var hookAsk: kittyAsks ? Kittymux.askFor(askRaw) : null
+                readonly property var t3Req: modelData.src === "t3" && needs && modelData.request ? modelData.request : null
+                property string t3ReqId: ""
+                onT3ReqChanged: if (t3Req && t3Req.id) t3ReqId = String(t3Req.id)
+                Component.onCompleted: if (t3Req && t3Req.id) t3ReqId = String(t3Req.id)
+                readonly property alias answerBox: answer
+                readonly property bool asking: answer.visible && answer.asking
+                readonly property bool tinted: answer.visible && (answer.answering || answer.phase === "failed")
+                function answerWith(choice) {
+                    if (kittyAsks) Kittymux.answer(askRaw, choice);
+                    else if (t3Req) ap.answerT3(modelData, choice === "allow" ? "accept" : "decline");
+                }
                 ContextMenu {
                     id: rowMenu
                     target: row
@@ -418,8 +462,8 @@ FocusScope {
                         onTriggered: ap.go(row.modelData)
                     }
                     // A kitty agent asking permission: answer it from here too.
-                    ContextMenuItem { text: "Allow"; glyph: "\u{f012c}"; visible: !!row.askRaw && Kittymux.canAnswer(row.askRaw); onTriggered: Kittymux.answer(row.askRaw, "allow") }
-                    ContextMenuItem { text: "Deny"; variant: "destructive"; visible: !!row.askRaw && Kittymux.canAnswer(row.askRaw); onTriggered: Kittymux.answer(row.askRaw, "deny") }
+                    ContextMenuItem { text: "Allow"; glyph: "\u{f012c}"; shortcut: "⌃↵"; visible: row.asking && answer.canAllow && !answer.risky; onTriggered: answer.keyAllow() }
+                    ContextMenuItem { text: "Deny"; shortcut: "⌃⌫"; visible: row.asking; onTriggered: answer.keyDeny() }
                     ContextMenuItem { text: "Copy title"; glyph: "\u{f018f}"; onTriggered: Clipboard.copyText(row.modelData.title || "") }
                     ContextMenuSeparator {}
                     ContextMenuItem { text: "Mark read"; visible: !!row.modelData.event && !row.dismissable; onTriggered: Kittymux.ack(row.modelData.event) }
@@ -463,15 +507,12 @@ FocusScope {
                         + (row.modelData.room ? " · " + ap.esc(row.modelData.room) + " has room" : "")
                     subColor: Theme.textSecondary
                     Label {
-                        readonly property var ask: row.modelData.src === "kitty" ? Kittymux.askFor(row.modelData.raw)
-                            : row.modelData.src === "t3" && row.modelData.request && row.modelData.request.prompt ? { what: row.modelData.request.prompt } : null
-                        visible: row.needs && text !== ""
+                        visible: row.needs && !answer.visible && text !== ""
                         width: parent.width
-                        textFormat: Text.PlainText
-                        wrapMode: ask ? Text.WrapAnywhere : Text.Wrap
-                        maximumLineCount: ask ? 40 : 3
-                        elide: ask ? Text.ElideNone : Text.ElideRight
-                        text: ask ? String(ask.what || "") : row.modelData.question
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                        text: row.modelData.question
                         size: Theme.tSub; lineHeight: 1.3; color: Theme.textPrimary
                     }
                     Column {
@@ -511,94 +552,24 @@ FocusScope {
                         text: row.modelData.reply ? T3.excerpt(row.modelData.reply) : ""
                         size: Theme.tSub; lineHeight: 1.3; color: Theme.textTertiary
                     }
-                        Item {
-                            id: t3AnswerRow
-                            readonly property var req: row.modelData.request
-                            readonly property var st: req ? (ap.t3Answers[req.id] || null) : null
-                            visible: row.modelData.src === "t3" && row.needs && !!req
-                            width: parent.width
-                            height: visible ? t3Btns.height + 6 + (t3Why.visible ? t3Why.implicitHeight + 4 : 0) : 0
-                            Row {
-                                id: t3Btns
-                                y: 6
-                                spacing: 8
-                                enabled: !(t3AnswerRow.st && (t3AnswerRow.st.busy || t3AnswerRow.st.done))
-                                opacity: enabled ? 1 : 0.6
-                                Button {
-                                    height: Theme.sp(30); size: Theme.tSub
-                                    text: t3AnswerRow.st && t3AnswerRow.st.done === "decline" ? "Denied" : "Deny"
-                                    onClicked: ap.answerT3(row.modelData, "decline")
-                                    Accessible.name: "Deny " + row.modelData.title + ": " + row.modelData.question
-                                }
-                                Button {
-                                    visible: !t3Allow.visible
-                                    height: Theme.sp(30); size: Theme.tSub
-                                    text: "Open in T3 Code"
-                                    onClicked: ap.go(row.modelData)
-                                }
-                                Button {
-                                    id: t3Allow
-                                    readonly property string prompt: t3AnswerRow.req ? String(t3AnswerRow.req.prompt || "") : ""
-                                    visible: prompt.trim() !== "" && prompt.length < 2000
-                                    height: Theme.sp(30); size: Theme.tSub
-                                    text: t3AnswerRow.st && t3AnswerRow.st.done === "accept" ? "Allowed" : "Allow"
-                                    kind: "primary"
-                                    onClicked: ap.answerT3(row.modelData, "accept")
-                                    Accessible.name: "Allow " + row.modelData.title + ": " + row.modelData.question
-                                }
-                            }
-                            Label {
-                                id: t3Why
-                                visible: !!t3AnswerRow.st && !t3AnswerRow.st.busy && t3AnswerRow.st.why !== ""
-                                anchors { top: t3Btns.bottom; topMargin: 4 }
-                                width: parent.width
-                                wrapMode: Text.Wrap
-                                text: t3AnswerRow.st ? t3AnswerRow.st.why : ""
-                                size: Theme.tFootnote; color: Theme.orange
-                            }
-                        }
-                        // Answer it from here (Claude Code, Codex): kittymux types the
-                        // key only if this exact question is still on screen. Deny
-                        // first, Allow last; Enter on the row goes there, never Allow.
-                        Item {
-                            id: answerRow
-                            readonly property var r: row.modelData.raw
-                            readonly property var st: r ? (Kittymux.answers[r.key] || null) : null
-                            visible: row.modelData.src === "kitty" && Kittymux.canAnswer(r)
-                            width: parent.width
-                            height: visible ? answerBtns.height + 6 + (answerWhy.visible ? answerWhy.implicitHeight + 4 : 0) : 0
-                            HoverHandler { id: answerHover }
-                            Row {
-                                id: answerBtns
-                                y: 6
-                                spacing: 8
-                                enabled: !(answerRow.st && answerRow.st.busy)
-                                opacity: enabled ? 1 : 0.6
-                                Button {
-                                    height: Theme.sp(30); size: Theme.tSub
-                                    text: answerRow.st && answerRow.st.done === "deny" ? "Denied" : "Deny"
-                                    onClicked: Kittymux.answer(answerRow.r, "deny")
-                                    Accessible.name: "Deny " + row.modelData.title + ": " + (Kittymux.askFor(answerRow.r) ? Kittymux.askFor(answerRow.r).what : row.modelData.question)
-                                }
-                                Button {
-                                    height: Theme.sp(30); size: Theme.tSub
-                                    text: answerRow.st && answerRow.st.done === "allow" ? "Allowed" : "Allow"
-                                    kind: "primary"
-                                    onClicked: Kittymux.answer(answerRow.r, "allow")
-                                    Accessible.name: "Allow " + row.modelData.title + ": " + (Kittymux.askFor(answerRow.r) ? Kittymux.askFor(answerRow.r).what : row.modelData.question)
-                                }
-                            }
-                            // Refused (the prompt changed, or it's gone): why, and the row still jumps there.
-                            Label {
-                                id: answerWhy
-                                visible: !!answerRow.st && !answerRow.st.busy && answerRow.st.why !== ""
-                                anchors { top: answerBtns.bottom; topMargin: 4 }
-                                width: parent.width
-                                wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
-                                text: answerRow.st ? answerRow.st.why + (answerRow.st.done ? "" : " · open it to answer") : ""
-                                size: Theme.tFootnote; color: answerRow.st && answerRow.st.done ? Theme.textTertiary : Theme.orange
-                            }
-                        }
+                    AskAnswer {
+                        id: answer
+                        readonly property var st: row.askRaw ? Kittymux.answers[row.askRaw.key] || null
+                            : row.t3ReqId ? ap.t3Answers[row.t3ReqId] || null : null
+                        visible: (row.kittyAsks || !!row.t3Req || (!!st && !!st.done)) && showing && (what !== "" || kept !== "" || !canAllow)
+                        what: row.hookAsk ? String(row.hookAsk.what || "") : row.kittyAsks ? String(row.modelData.raw.question || "")
+                            : row.t3Req ? String(row.t3Req.prompt || "") : ""
+                        tool: row.hookAsk ? String(row.hookAsk.tool || "") : ""
+                        kind: row.t3Req ? String(row.t3Req.kind || "") : ""
+                        canAllow: !row.t3Req || (what.trim() !== "" && what.length < 2000)
+                        answer: st
+                        until: row.hookAsk && row.hookAsk.until ? row.hookAsk.until * 1000 : 0
+                        now: ap.now
+                        onAllow: row.answerWith("allow")
+                        onDeny: row.answerWith("deny")
+                        onOpen: ap.go(row.modelData)
+                        HoverHandler { id: answerHover }
+                    }
                 }
                 HoverHandler {
                     id: rowHover
@@ -746,7 +717,8 @@ FocusScope {
         KeyHints {
             id: keyHints
             visible: Island.via === "key"
-            hints: [["↑↓", "Choose"], ["↵", "Go"], ["⌫", "Mark read / forget"], ["A", "All read"], ["U", "Usage"], ["esc", "Back"]]
+            hints: ap.needN ? [["↑↓", "Choose"], ["↵", "Go"], ["⌃↵", "Allow"], ["⌃⌫", "Deny"], ["esc", "Leave it"]]
+                : [["↑↓", "Choose"], ["↵", "Go"], ["⌫", "Mark read / forget"], ["A", "All read"], ["U", "Usage"], ["esc", "Back"]]
         }
         // The way on: how much they've got left, or the full list with recent ones to resume.
         Label {

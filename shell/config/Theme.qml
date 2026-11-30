@@ -47,6 +47,8 @@ Singleton {
     readonly property color loginAccent: "#fc2e64"
     readonly property real tintChip: 0.16
     readonly property real tintNotice: 0.12
+    readonly property real tintAsk: 0.05
+    readonly property real edgeAsk: 0.32
 
     readonly property int tCaption: 11
     readonly property int tFootnote: 12

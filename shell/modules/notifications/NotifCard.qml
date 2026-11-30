@@ -37,6 +37,8 @@ import Quickshell
 import Quickshell.Widgets
 import qs.config
 import qs.components
+import qs.components.ui
+import "../../services/approvals.mjs" as Ap
 import qs.services
 
 Item {
@@ -517,70 +519,25 @@ Item {
                 visible: card.engaged && (card.canOpen || card.canReply || card.item.actions.length > 0)
                 spacing: 6
                 topPadding: 8
-                Rectangle {
+                ActionPill {
                     visible: card.canOpen
-                    height: 28; radius: 14
-                    width: openAct.implicitWidth + 26
-                    color: openArea.containsMouse ? Qt.rgba(1, 1, 1, 0.92) : Qt.rgba(1, 1, 1, 0.88)
-                    Label { id: openAct; anchors.centerIn: parent; text: "Open"; size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.inkOnLight }
-                    MouseArea {
-                        id: openArea
-                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: { card.stack.engaged = null; Notifs.activate(card.item) }
-                    }
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Open"
-                    Accessible.onPressAction: { card.stack.engaged = null; Notifs.activate(card.item) }
+                    text: "Open"
+                    light: true
+                    onClicked: { card.stack.engaged = null; Notifs.activate(card.item) }
                 }
-                Rectangle {
+                ActionPill {
                     visible: card.canReply && !card.replying
-                    height: 28; radius: 14
-                    width: replyChip.implicitWidth + 26
-                    color: replyBtn.containsMouse ? Theme.pillHover : Theme.pill
-                    Label { id: replyChip; anchors.centerIn: parent; text: "Reply"; size: Theme.tFootnote; weight: Theme.wSemibold }
-                    MouseArea {
-                        id: replyBtn
-                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: { card.replying = true; card.stack.interacting = true; }
-                    }
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Reply"
-                    Accessible.onPressAction: { card.replying = true; card.stack.interacting = true; }
+                    text: "Reply"
+                    onClicked: { card.replying = true; card.stack.interacting = true; }
                 }
                 Repeater {
                     model: card.item.actions
-                    delegate: Rectangle {
-                        id: pillRect
+                    delegate: ActionPill {
                         required property var modelData
                         required property int index
-                        // Critical: the first action is the way out, so it carries the colour.
-                        readonly property bool primary: card.critical && index === 0
-                        height: 28
-                        width: actionLabel.implicitWidth + 26
-                        radius: 14
-                        color: primary ? Qt.alpha(Theme.red, actionArea.containsMouse ? 0.85 : 0.7)
-                             : actionArea.containsMouse ? Theme.pillHover : Theme.pill
-                        scale: actionArea.pressed ? 0.97 : 1
-                        Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                        Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                        Label {
-                            id: actionLabel
-                            anchors.centerIn: parent
-                            text: pillRect.modelData.text
-                            size: Theme.tFootnote
-                            weight: Theme.wSemibold
-                            color: Theme.textPrimary
-                        }
-                        MouseArea {
-                            id: actionArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: Notifs.invokeAction(card.item, pillRect.modelData.id)
-                        }
-                        Accessible.role: Accessible.Button
-                        Accessible.name: pillRect.modelData.text
-                        Accessible.onPressAction: Notifs.invokeAction(card.item, pillRect.modelData.id)
+                        text: modelData.text
+                        tone: Ap.actionTone(modelData.text, index, card.critical)
+                        onClicked: Notifs.invokeAction(card.item, modelData.id)
                     }
                 }
             }

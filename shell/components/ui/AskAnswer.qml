@@ -1,0 +1,138 @@
+import QtQuick
+import qs.config
+import qs.components
+import "../../services/approvals.mjs" as Ap
+
+Column {
+    id: aa
+    property string what
+    property string tool
+    property string kind
+    property var answer: null
+    property real until: 0
+    property real now: 0
+    property bool canAllow: true
+    property bool showChip: true
+    property int size: Theme.tSub
+    signal allow()
+    signal deny()
+    signal open()
+
+    property string kept: ""
+    onWhatChanged: if (what !== "") kept = what
+    Component.onCompleted: if (what !== "") kept = what
+    readonly property var ask: Ap.parse({ what: kept || what, tool: tool, kind: kind })
+    readonly property string phase: Ap.stateOf({ answer: answer, until: until, now: now })
+    readonly property bool asking: phase === "asking"
+    readonly property bool answering: phase === "asking" || phase === "busy"
+    readonly property bool resolved: phase === "approved" || phase === "denied"
+    readonly property bool risky: ask.risky
+    readonly property color tone: ({ needs: Theme.orange, done: Theme.green, denied: Theme.redText, dim: Theme.textTertiary })[Ap.toneOf(phase)]
+    readonly property string word: phase === "failed" ? String((answer && answer.why) || Ap.failure("")) : Ap.outcome(phase)
+    property bool spent: false
+    readonly property bool showing: !(resolved && spent)
+    onResolvedChanged: { spent = false; if (resolved) linger.restart(); else linger.stop(); }
+    Timer { id: linger; interval: Theme.copiedMs; onTriggered: aa.spent = true }
+
+    function keyAllow() { if (asking && canAllow && !risky) aa.allow(); }
+    function holdBegin() { if (asking && canAllow && risky) hold.begin(); }
+    function holdEnd() { hold.end(); }
+    function keyDeny() { if (asking) aa.deny(); }
+
+    width: parent ? parent.width : 0
+    spacing: Theme.s2
+
+    AskChip {
+        visible: aa.showChip && aa.ask.target !== ""
+        icon: aa.ask.icon
+        text: aa.ask.target
+        dim: !aa.answering && aa.phase !== "failed"
+    }
+    Item {
+        width: aa.width
+        height: outcome.shown ? Math.max(Theme.sp(30), said.height) : Theme.sp(30)
+        Row {
+            id: buttons
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            spacing: Theme.s2
+            opacity: aa.answering ? 1 : 0
+            visible: opacity > 0
+            enabled: aa.asking
+            Behavior on opacity { NumberAnimation { duration: Theme.colorMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            Button {
+                height: Theme.sp(30); size: aa.size
+                text: "Deny"
+                enabled: aa.asking
+                onClicked: aa.deny()
+            }
+            Button {
+                visible: aa.canAllow && !aa.risky
+                height: Theme.sp(30); size: aa.size
+                text: "Allow"
+                kind: "primary"
+                enabled: aa.asking
+                onClicked: aa.allow()
+            }
+            HoldPill {
+                id: hold
+                visible: aa.canAllow && aa.risky
+                height: Theme.sp(30); size: aa.size
+                enabled: aa.asking
+                onConfirmed: aa.allow()
+            }
+            Button {
+                visible: !aa.canAllow
+                height: Theme.sp(30); size: aa.size
+                text: "Open"
+                enabled: aa.asking
+                onClicked: aa.open()
+            }
+        }
+        Item {
+            id: outcome
+            anchors.fill: parent
+            readonly property bool shown: !aa.answering
+            opacity: shown ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: Theme.colorMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            TextMetrics { id: wordWidth; font: wordLabel.font; text: aa.word }
+            Row {
+                id: said
+                anchors.verticalCenter: parent.verticalCenter
+                x: aa.resolved ? parent.width - width : 0
+                spacing: Theme.s1 + Theme.s1 / 2
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: Ap.outcomeIcon(aa.phase) || "check"
+                    size: Theme.sp(Theme.glyphS)
+                    color: aa.tone
+                    scale: outcome.shown || Theme.reduceMotion ? 1 : 0.9
+                    Behavior on scale { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                }
+                Label {
+                    id: wordLabel
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(Math.ceil(wordWidth.advanceWidth) + 1, aa.width - (more.visible ? more.width + Theme.s2 : 0) - Theme.sp(Theme.glyphS) - said.spacing)
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    text: aa.word
+                    size: aa.size
+                    weight: Theme.wMedium
+                    color: aa.phase === "expired" ? Theme.textTertiary : Theme.textSecondary
+                }
+            }
+            Button {
+                id: more
+                visible: aa.phase === "expired" || aa.phase === "failed"
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                height: Theme.sp(30); size: aa.size
+                kind: "quiet"
+                text: "Open"
+                onClicked: aa.open()
+            }
+        }
+    }
+    Accessible.role: Accessible.Grouping
+    Accessible.name: (aa.ask.target ? aa.ask.verb + " " + aa.ask.target : "") + (aa.word ? ", " + aa.word : "")
+}

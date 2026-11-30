@@ -26,6 +26,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import qs.config
+import "approvals.mjs" as Ap
 
 Singleton {
     id: root
@@ -426,7 +427,7 @@ Singleton {
             property string key
             property string choice
             onExited: code => {
-                root.setAnswer(key, code === 0 ? { busy: false, done: choice, why: "" } : { busy: false, done: "", why: "Couldn't hand the answer to the hook" });
+                root.setAnswer(key, code === 0 ? { busy: false, done: choice, why: "" } : { busy: false, done: "", why: Ap.failure("hook") });
                 answerClear.restart();
                 destroy();
                 refresh.restart();
@@ -444,7 +445,7 @@ Singleton {
                 const why = (aErr.text || "").trim().split("\n").pop();
                 // 0 typed (or would have, dry run) · 3 refused · 1 pane gone · 2 bad args
                 if (code === 0) root.setAnswer(key, { busy: false, done: choice, why: root.answerDry ? (aOut.text || "").trim() : "" });
-                else root.setAnswer(key, { busy: false, done: "", why: code === 1 ? "That pane is gone" : why || "kittymux didn't answer (exit " + code + ")" });
+                else root.setAnswer(key, { busy: false, done: "", why: Ap.failure(code === 1 ? "closed" : code === 3 ? "changed" : "") });
                 if (code !== 0) console.warn("kittymux answer " + key + " " + choice + ": exit " + code + " " + why);
                 answerClear.restart();
                 destroy();
