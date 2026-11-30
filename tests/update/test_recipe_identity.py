@@ -123,7 +123,7 @@ def test_only_selected_split_artifacts_are_installed(updater, monkeypatch, tmp_p
     with pytest.raises(RuntimeError): updater.package_files(str(tmp_path),['missing-output'])
 
 
-def test_successful_workspace_keeps_artifacts_but_releases_sources(updater, tmp_path, monkeypatch):
+def test_an_installed_workspace_releases_its_sources_and_its_package(updater, tmp_path, monkeypatch):
     m=updater
     repo=Path(m.AUR_DIR)/'fixture';repo.mkdir(parents=True)
     def git(*args):
@@ -133,9 +133,10 @@ def test_successful_workspace_keeps_artifacts_but_releases_sources(updater, tmp_
     stage=m.prepare_recipe(str(repo),'fixture',git('rev-parse','HEAD'))
     archive=Path(stage)/'fixture-1.0-1-any.pkg.tar.zst';archive.write_bytes(b'archive')
     (Path(stage)/'src').mkdir();(Path(stage)/'src/large').write_bytes(b'source')
-    kept=m.finish_workspace(stage,[str(archive)])
+    monkeypatch.setattr(m,'foreign_versions',lambda:{'fixture':'1.0-1'})
+    assert m.finish_workspace(stage,[str(archive)])==[]
     assert not Path(stage).exists()
-    assert len(kept)==1 and Path(kept[0]).read_bytes()==b'archive'
+    assert not (Path(m.CACHE)/'artifacts').exists()
 
 
 def test_withdrawal_is_persisted(updater):

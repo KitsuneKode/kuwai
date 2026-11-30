@@ -325,6 +325,16 @@ Singleton {
     }
 
     IpcHandler {
+        target: "apps"
+        function open(desktopId: string): bool {
+            const entry = DesktopEntries.byId(desktopId);
+            if (!entry || entry.id !== desktopId || entry.noDisplay || !entry.command.length) return false;
+            Apps.launch(entry);
+            return true;
+        }
+    }
+
+    IpcHandler {
         target: "island"
         function toggle(panel: string): void { root.toggle(panel, "", "key"); }
         function open(panel: string): void { root.open(panel, "", "key"); }

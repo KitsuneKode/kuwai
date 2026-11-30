@@ -2,6 +2,7 @@
 import importlib.machinery
 import json
 import io
+import os
 import importlib.util
 from pathlib import Path
 
@@ -56,7 +57,8 @@ def test_stale_or_missing_helper_falls_back_to_plain_pkexec(updater, monkeypatch
     root = m.Root(R)
     assert root.run('upgrade') == 0
     assert popened == [], 'no helper may be started when the installed one is not verified'
-    assert R.streamed and R.streamed[0][:2] == ['pkexec', 'pacman']
+    assert R.streamed and R.streamed[0][0] == 'pkexec' and '/usr/bin/pacman -Sy --noconfirm --needed archlinux-keyring' in ' '.join(R.streamed[0]), \
+        'plain pkexec, archlinux-keyring first'
     for cmd in R.streamed:
         assert m.HELPER_SRC not in cmd and '/usr/bin/install' not in ' '.join(cmd)
     assert any('install-helper' in str(e.get('line', '')) for e in R.events), 'tell the user how to set the helper up'
@@ -78,7 +80,7 @@ def test_a_held_package_is_ignored_even_without_the_helper(updater, monkeypatch)
     monkeypatch.setattr(m, 'helper_ok', lambda: False)
     R = FakeRun()
     assert m.Root(R).run('upgrade', hold=['nvidia-dkms', 'linux-lts']) == 0
-    assert R.streamed[0] == ['pkexec', 'pacman', '-Syu', '--noconfirm', '--needed', '--ignore', 'nvidia-dkms,linux-lts']
+    assert 'KUWAI_HOLD=nvidia-dkms,linux-lts' in R.streamed[0] and '--ignore "$KUWAI_HOLD"' in ' '.join(R.streamed[0])
     R = FakeRun()
     assert m.Root(R).run('upgrade', deps=['meson'], hold=['linux-lts']) == 0
     assert 'KUWAI_HOLD=linux-lts' in R.streamed[0] and '--ignore "$KUWAI_HOLD"' in ' '.join(R.streamed[0])
@@ -187,3 +189,32 @@ def test_pacnew_names_the_way_to_the_helper_that_works(monkeypatch, tmp_path, ca
     monkeypatch.setattr(p, 'helper_cmd', lambda: None)
     assert p.apply(json.dumps([{'path': '/etc/x.conf', 'action': 'keep'}])) == 1
     assert 'kuwai update install-helper --trust-clone' in json.loads(capsys.readouterr().out)['log'][0]
+
+
+def test_an_unanswered_password_prompt_ends_the_wait(updater, monkeypatch):
+    m = updater
+    monkeypatch.setattr(m, 'helper_ok', lambda: True)
+    monkeypatch.setattr(m.os.path, 'isfile', lambda p: True)
+    monkeypatch.setattr(m, 'HELLO_WAIT', 0.2)
+    read, write = os.pipe()
+
+    class Silent:
+        def __init__(self, cmd):
+            self.stdout = os.fdopen(read, 'r')
+            self.stdin = io.StringIO()
+    monkeypatch.setattr(m.subprocess, 'Popen', lambda cmd, **kw: Silent(cmd))
+    root = m.Root(FakeRun())
+    assert root.open({'clean-cache': 2}) == m.PROMPT_WAITED and root.p is None
+    assert m.PROMPT_WAITED in m.AUTH_FAIL, "an unanswered prompt changed nothing, like a cancel"
+    assert 'Nobody answered' in m.cancelled_msg(rc=m.PROMPT_WAITED)
+    os.close(write)
+
+
+def test_a_helper_that_vanishes_mid_step_is_an_unknown_not_a_failure(updater, monkeypatch):
+    m = updater
+    monkeypatch.setattr(m, 'helper_ok', lambda: True)
+    monkeypatch.setattr(m.os.path, 'isfile', lambda p: True)
+    monkeypatch.setattr(m.subprocess, 'Popen', lambda cmd, **kw: Hello(cmd))
+    root = m.Root(FakeRun())
+    assert root.open({'clean-cache': 2}) == 0
+    assert root.run('clean-cache', keep=2) == m.HELPER_LOST

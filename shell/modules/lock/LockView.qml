@@ -245,6 +245,20 @@ Item {
                 onActivity: view.ask()
                 onDismissed: view.asking = false
             }
+            Avatar {
+                x: entry.x + (entry.width - entry.pillWidth) / 2 - width - Theme.s2
+                y: entry.y
+                width: entry.pillHeight; height: width
+                opacity: entry.opacity
+                transform: Translate { y: (1 - Math.min(1, ask.value)) * 14 }
+                visible: opacity > 0.01
+                path: view.lock.face || ""
+                stamp: view.lock.faceStamp || 0
+                name: view.lock.name || ""
+                user: view.lock.name || ""
+                tint: view.tint
+                textSize: Theme.tCallout
+            }
         }
     }
 

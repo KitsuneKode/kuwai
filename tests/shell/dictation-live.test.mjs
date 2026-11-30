@@ -169,7 +169,7 @@ describe('wiring', () => {
     expect(host).toContain('const take = DictationLive.onStage || Activities.voxActive ? DictationLive.screen : "";');
     expect(host).toContain('path: host.runtime + "/kuwai/voxtype-pill-ask"');
     expect(host).toContain('if (a.open !== "sound" || !(Math.abs(Date.now() - Number(a.at)) < 5000)');
-    expect(read('modules/voxtype/VoxTarget.qml')).toContain('{ hide: Notifs.sharing, contrast: Theme.contrast }');
+    expect(read('modules/voxtype/VoxTarget.qml')).toContain('{ hide: Notifs.sharing, contrast: Theme.contrast, tag: tagAt ? Object.assign({ monitor: box.monitor }, tagAt) : null }');
   });
   test('the dictation panel never takes the keyboard from the window the words go to', () => {
     expect(read('services/Island.qml')).toContain('readonly property bool keyless: previewing || panel === "dictation"');

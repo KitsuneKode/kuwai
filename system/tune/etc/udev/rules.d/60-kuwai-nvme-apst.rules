@@ -1,0 +1,7 @@
+# kuwai (system/tune/install, part nvme). From Omarchy's
+# 60-omarchy-nvme-tuning.rules (MIT, omacom/omarchy#20730). Caps the NVMe
+# drives' autonomous power-state exit latency at 15 ms instead of the kernel's
+# 100 ms, so a disk idle for 2 s no longer stalls 50-100 ms on the next read
+# (about 20-45 mW more while awake; sleep power is unchanged: nvme_suspend()
+# still enters the deepest state). A tolerance set by hand is left alone.
+ACTION=="add|change", SUBSYSTEM=="nvme", KERNEL=="nvme[0-9]*", TEST=="power/pm_qos_latency_tolerance_us", ATTR{power/pm_qos_latency_tolerance_us}=="100000", ATTR{power/pm_qos_latency_tolerance_us}="15000"

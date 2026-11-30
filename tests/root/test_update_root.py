@@ -202,7 +202,7 @@ def test_held_names_are_package_names_only(ur, hold):
 
 def test_held_packages_stay_out_of_the_plan_and_the_upgrade(ur, monkeypatch):
     ran, printed = [], []
-    monkeypatch.setattr(ur, "pacman", lambda args: ran.append(args) or 0)
+    monkeypatch.setattr(ur, "pacman", lambda args, conf=None: ran.append(args) or 0)
     monkeypatch.setattr(ur.subprocess, "run", lambda cmd, **kw: printed.append(cmd) or type("R", (), {"returncode": 0, "stdout": "linux 7.3-1\n"})())
     monkeypatch.setattr(ur, "say", lambda **kw: None)
     ignore = ["--ignore", ",".join(ur.names({"hold": ["nvidia-dkms", "linux"]}, "hold"))]
@@ -252,8 +252,11 @@ def run_main(ur, monkeypatch, argv, requests, plan=PLAN, names=("foo",), resolve
     monkeypatch.setenv("PKEXEC_UID", str(os.getuid()))
     monkeypatch.setattr(ur.signal, "alarm", lambda n: None)
     monkeypatch.setattr(ur.signal, "signal", lambda *a: None)
-    monkeypatch.setattr(ur, "pacman", lambda args: ran.append(args) or 0)
-    monkeypatch.setattr(ur, "resolved", resolve or (lambda ignore=(): list(plan)))
+    monkeypatch.setattr(ur, "pacman", lambda args, conf=None: ran.append(args) or 0)
+    monkeypatch.setattr(ur, "staged_sync", lambda conf=None: ran.append(["-Sy", "staged"]) or ("/staged", 0))
+    monkeypatch.setattr(ur, "adopt", lambda d: ran.append(["adopt", d]))
+    monkeypatch.setattr(ur, "discard", lambda d: None)
+    monkeypatch.setattr(ur, "resolved", resolve or (lambda ignore=(), dbpath=None, conf=None: list(plan)))
     monkeypatch.setattr(ur, "files", lambda req, home, uid: [("/home/x/foo-1-1-any.pkg.tar.zst", "0" * 64)])
     monkeypatch.setattr(ur, "taken", lambda wanted, d, uid: [os.path.join(d, "foo-1-1-any.pkg.tar.zst")])
     monkeypatch.setattr(ur, "package_names", lambda paths: list(names))
@@ -268,7 +271,8 @@ def test_the_approved_upgrade_runs_as_resolved(ur, monkeypatch):
     ran, rcs, _ = run_main(ur, monkeypatch, [f"upgrade={ur.plan_token(PLAN)}", "hold=linux-lts"],
                            [{"op": "upgrade", "hold": ["linux-lts"]}])
     assert rcs == [0]
-    assert ran == [["-Sy"], ["-Su", "--noconfirm", "--needed", "--ignore", "linux-lts"]], "-Su against the databases it just checked"
+    assert ran == [["-Sy", "staged"], ["adopt", "/staged"], ["-Su", "--noconfirm", "--needed", "--ignore", "linux-lts"]], \
+        "-Su against the databases it just checked"
 
 
 def test_a_change_between_the_prompt_and_the_run_is_refused(ur, monkeypatch):
@@ -276,7 +280,7 @@ def test_a_change_between_the_prompt_and_the_run_is_refused(ur, monkeypatch):
     ran, rcs, log = run_main(ur, monkeypatch, [f"upgrade={approved}"], [{"op": "upgrade"}],
                              plan=PLAN + ["evil-backdoor 1-1"])
     assert rcs == [ur.PLAN_CHANGED]
-    assert ran == [["-Sy"]], "nothing installed once pacman resolves something the prompt didn't name"
+    assert ran == [["-Sy", "staged"]], "nothing synced or installed once pacman resolves something the prompt didn't name"
     assert "changed after the password prompt" in log
 
 
@@ -292,14 +296,66 @@ def test_a_plan_pacman_couldnt_resolve_is_never_an_empty_one(ur, monkeypatch, fa
     monkeypatch.setattr(ur.subprocess, "run", run)
     assert real() is None
     ran, rcs, log = run_main(ur, monkeypatch, [f"upgrade={ur.plan_token([])}"], [{"op": "upgrade"}], resolve=real)
-    assert rcs == [ur.PLAN_CHANGED] and ran == [["-Sy"]], "an approved '0 packages' never runs -Su on a failed resolution"
+    assert rcs == [ur.PLAN_CHANGED] and ran == [["-Sy", "staged"]], "an approved '0 packages' never runs -Su on a failed resolution"
     assert "nothing was installed" in log
 
 
-def test_a_refused_upgrade_says_the_databases_are_synced_now(ur, monkeypatch):
+def test_a_refused_upgrade_leaves_the_live_databases_as_they_were(ur, monkeypatch):
     ran, rcs, log = run_main(ur, monkeypatch, [f"upgrade={ur.plan_token(PLAN)}"], [{"op": "upgrade"}], plan=PLAN[:1])
-    assert rcs == [ur.PLAN_CHANGED]
-    assert "already synced" in log and "partial upgrade" in log
+    assert rcs == [ur.PLAN_CHANGED] and ["adopt", "/staged"] not in ran
+    assert "left as they were" in log
+
+
+def test_databases_that_move_while_put_in_place_are_refused(ur, monkeypatch):
+    answers = iter([list(PLAN), PLAN[:1]])
+    ran, rcs, log = run_main(ur, monkeypatch, [f"upgrade={ur.plan_token(PLAN)}"], [{"op": "upgrade"}],
+                             resolve=lambda ignore=(), dbpath=None, conf=None: next(answers))
+    assert rcs == [ur.PLAN_CHANGED] and ran == [["-Sy", "staged"], ["adopt", "/staged"]]
+
+
+@pytest.fixture
+def dbs(ur, tmp_path, monkeypatch):
+    live = tmp_path / "pacman"
+    (live / "sync").mkdir(parents=True)
+    (live / "local").mkdir()
+    (live / "sync" / "core.db").write_text("old core")
+    (live / "sync" / "extra.db").write_text("old extra")
+    monkeypatch.setattr(ur, "DBPATH", str(live))
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    monkeypatch.setattr(ur, "staging_dir", lambda: str(stage))
+    return live, stage
+
+
+def test_the_sync_writes_only_a_copy(ur, dbs, monkeypatch):
+    live, stage = dbs
+    synced = []
+
+    def pacman(args, conf=None):
+        db = args[args.index("--dbpath") + 1]
+        synced.append(args)
+        (Path(db) / "sync" / "core.db").write_text("new core")
+        return 0
+    monkeypatch.setattr(ur, "pacman", pacman)
+    d, rc = ur.staged_sync()
+    assert rc == 0 and synced[0][:3] == ["-Sy", "--dbpath", str(stage)]
+    assert (live / "sync" / "core.db").read_text() == "old core", "the live databases are untouched until the plan matches"
+    assert (stage / "sync" / "extra.db").read_text() == "old extra"
+    assert os.path.realpath(stage / "local") == str(live / "local")
+    ur.adopt(d)
+    assert (live / "sync" / "core.db").read_text() == "new core" and not (live / "db.lck").exists()
+    ur.discard(d)
+    assert not stage.exists() and (live / "local").is_dir(), "discarding the copy never follows its link to the live local database"
+
+
+def test_nothing_is_put_in_place_while_another_pacman_runs(ur, dbs):
+    live, stage = dbs
+    (stage / "sync").mkdir()
+    (stage / "sync" / "core.db").write_text("new core")
+    (live / "db.lck").write_text("")
+    with pytest.raises(ValueError, match="another pacman"):
+        ur.adopt(str(stage))
+    assert (live / "sync" / "core.db").read_text() == "old core" and (live / "db.lck").exists()
 
 
 @pytest.mark.parametrize("argv, requests", [
@@ -333,3 +389,73 @@ def test_each_root_run_has_its_own_output_file(ur, tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == [], "the output file goes when the run ends"
     src = (ROOT / "bin" / "kuwai-update-root").read_text()
     assert "/run/kuwai-update-root.out" not in src, "no file two users' runs would share"
+
+
+def test_installs_and_removals_are_only_the_named_ones(ur, monkeypatch):
+    ran, rcs, _ = run_main(ur, monkeypatch, ["add=ripgrep", "remove=nano"],
+                           [{"op": "add", "pkgs": ["ripgrep"]}, {"op": "remove", "pkgs": ["nano"]}])
+    assert rcs == [0, 0]
+    assert ran == [["-S", "--noconfirm", "--needed", "--", "ripgrep"], ["-Rs", "--noconfirm", "--", "nano"]]
+    ran, rcs, log = run_main(ur, monkeypatch, ["add=ripgrep"], [{"op": "add", "pkgs": ["ripgrep", "evil"]}])
+    assert rcs == [2] and ran == [] and "password prompt" in log
+    ran, rcs, log = run_main(ur, monkeypatch, ["remove=nano"], [{"op": "add", "pkgs": ["nano"]}])
+    assert rcs == [2] and ran == []
+
+
+@pytest.mark.parametrize("pkg", ["base", "pacman", "systemd", "glibc"])
+def test_what_the_system_needs_to_start_is_never_removed(ur, monkeypatch, pkg):
+    ran, rcs, log = run_main(ur, monkeypatch, [f"remove={pkg}"], [{"op": "remove", "pkgs": [pkg]}])
+    assert rcs == [2] and ran == [] and "it stays" in log
+
+
+def test_the_running_kernel_is_never_removed(ur, monkeypatch):
+    monkeypatch.setattr(ur, "running_kernel", lambda: "linux-zen")
+    with pytest.raises(ValueError, match="linux-zen"):
+        ur.removable(["linux-zen", "nano"])
+    assert ur.removable(["linux-lts"]) == ["linux-lts"]
+
+
+KEY = "A" * 40
+
+
+def test_a_repository_needs_its_name_server_and_key_named(ur):
+    good = ["repo=chaotic-aur", "server=https://cdn-mirror.chaotic.cx/$repo/$arch", f"key={KEY}"]
+    assert ur.prompt_terms(good)["server"] == "https://cdn-mirror.chaotic.cx/$repo/$arch"
+    for bad in (good[:1], good[:2], good[1:], ["repo=x", "server=http://plain.example/$repo", f"key={KEY}"],
+                ["repo=x", "server=https://a.example/x\nServer = https://evil", f"key={KEY}"],
+                ["repo=x", "server=https://a.example/$(id)", f"key={KEY}"],
+                ["repo=x", "server=https://a.example/", "key=ABCD"], ["repo=Op tions", "server=https://a.example/", f"key={KEY}"]):
+        assert ur.prompt_terms(bad) is None, bad
+
+
+@pytest.fixture
+def conf(ur, tmp_path, monkeypatch):
+    c = tmp_path / "pacman.conf"
+    c.write_text("[options]\nHoldPkg = pacman glibc\n\n[core]\nInclude = /etc/pacman.d/mirrorlist\n")
+    c.chmod(0o644)
+    monkeypatch.setattr(ur, "PACMAN_CONF", str(c))
+    real_fstat = os.fstat
+    monkeypatch.setattr(ur.os, "fstat", lambda fd: _as_root(real_fstat(fd)))
+    keys = []
+    monkeypatch.setattr(ur, "run_tool", lambda cmd: keys.append(cmd[1:]) or 0)
+    monkeypatch.setattr(ur, "backup", lambda path: str(tmp_path / "saved"))
+    monkeypatch.setattr(ur, "say", lambda **m: None)
+    return c, keys
+
+
+def test_a_repository_goes_last_with_its_key_trusted_first(ur, conf):
+    c, keys = conf
+    assert ur.add_repo("cider", "https://repo.example.org/$arch", KEY) == 0
+    assert keys == [["--recv-keys", KEY], ["--lsign-key", KEY]]
+    text = c.read_text()
+    assert text.endswith("\n\n[cider]\nSigLevel = Required DatabaseOptional\nServer = https://repo.example.org/$arch\n")
+    assert text.index("[core]") < text.index("[cider]") and c.stat().st_mode & 0o777 == 0o644
+
+
+def test_a_repository_already_there_or_unsigned_is_refused(ur, conf):
+    c, keys = conf
+    before = c.read_text()
+    for args in (("core", "https://a.example/", KEY), ("options", "https://a.example/", KEY), ("x", "https://a.example/", "")):
+        with pytest.raises(ValueError):
+            ur.add_repo(*args)
+    assert c.read_text() == before and keys == []

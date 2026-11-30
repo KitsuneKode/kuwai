@@ -585,6 +585,72 @@
       "restartScope": "live"
     },
     {
+      "key": "powerAuto",
+      "type": "boolean",
+      "default": true,
+      "section": "power",
+      "label": "Switch by itself",
+      "detail": "Docked, plugged in or on battery, each gets the mode it last had there",
+      "group": "Performance",
+      "searchTerms": "switch by itself automatic power mode profile follow situation docked battery plugged in fn+q",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "powerDocked",
+      "type": "string",
+      "default": "performance",
+      "enum": [
+        "power-saver",
+        "balanced",
+        "performance"
+      ],
+      "maxLength": 512,
+      "section": "power",
+      "label": "Docked",
+      "detail": "On power with the external screen",
+      "group": "Performance",
+      "searchTerms": "docked external monitor screen power mode performance balanced power saver",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "powerBalanced",
+      "type": "string",
+      "default": "balanced",
+      "enum": [
+        "power-saver",
+        "balanced",
+        "performance"
+      ],
+      "maxLength": 512,
+      "section": "power",
+      "label": "Plugged in",
+      "detail": "On power, laptop screen only",
+      "group": "Performance",
+      "searchTerms": "plugged in charger ac power mode balanced performance power saver",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "powerBattery",
+      "type": "string",
+      "default": "power-saver",
+      "enum": [
+        "power-saver",
+        "balanced",
+        "performance"
+      ],
+      "maxLength": 512,
+      "section": "power",
+      "label": "On battery",
+      "detail": "Unplugged",
+      "group": "Performance",
+      "searchTerms": "battery unplugged power saver mode quiet",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "idleNoSleepWhilePlaying",
       "type": "boolean",
       "default": true,
@@ -1515,6 +1581,76 @@
       "detail": "Move an output up or down; the first one here plays first",
       "group": "Outputs, best first",
       "words": "place in the list move an output up or down; the first one here plays first outputs, best first priority order reorder move up down first"
+    },
+    {
+      "page": "power",
+      "label": "Power mode",
+      "detail": "Power Saver, Balanced or Performance; Fn+Q changes it too",
+      "group": "Performance",
+      "words": "power mode profile power saver balanced performance fn+q extreme quiet fan"
+    },
+    {
+      "page": "power",
+      "label": "Drawn by",
+      "detail": "Which GPU draws the screens: Automatic, Intel or NVIDIA, from the next login",
+      "group": "Graphics",
+      "words": "gpu graphics card drawn by nvidia intel hybrid docked renderer render prime"
+    },
+    {
+      "page": "power",
+      "label": "NVIDIA GPU",
+      "detail": "Whether the NVIDIA GPU is asleep",
+      "group": "Graphics",
+      "words": "nvidia gpu sleep d3 power down dgpu battery"
+    },
+    {
+      "page": "account",
+      "label": "Your picture",
+      "detail": "On the login screen, the lock screen and in apps that ask",
+      "group": "Picture",
+      "words": "your picture on the login screen, the lock screen and in apps that ask picture profile picture photo avatar face camera take photo crop choose remove"
+    },
+    {
+      "page": "account",
+      "label": "Full name",
+      "detail": "Shown on the login and lock screens, and to apps that ask",
+      "group": "Name",
+      "words": "full name shown on the login and lock screens, and to apps that ask name real name display name rename"
+    },
+    {
+      "page": "account",
+      "label": "Login password",
+      "detail": "For logging in, unlocking and approving changes",
+      "group": "Password",
+      "words": "login password for logging in, unlocking and approving changes password change password new password keyring strength"
+    },
+    {
+      "page": "account",
+      "label": "Fingerprint",
+      "detail": "Unlock and approve changes with a touch",
+      "group": "",
+      "words": "fingerprint unlock and approve changes with a touch fingerprint reader enrol enroll add touch fprint"
+    },
+    {
+      "page": "account",
+      "label": "Automatic login",
+      "detail": "Off: the login screen always asks for your password",
+      "group": "Logging in",
+      "words": "automatic login off: the login screen always asks for your password logging in autologin auto-login log in without password"
+    },
+    {
+      "page": "account",
+      "label": "Home folder",
+      "detail": "Free space on its disk",
+      "group": "This account",
+      "words": "home folder free space on its disk this account home disk space storage"
+    },
+    {
+      "page": "account",
+      "label": "Groups",
+      "detail": "What every app you run is allowed",
+      "group": "Permissions",
+      "words": "groups what every app you run is allowed groups docker wheel sudo admin input libvirt risky permissions"
     }
   ]
 }

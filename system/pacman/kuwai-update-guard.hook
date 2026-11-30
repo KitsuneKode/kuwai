@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = *
+
+[Action]
+Description = Checking whether kuwai started this upgrade...
+When = PreTransaction
+Exec = /usr/local/lib/kuwai/kuwai-pacman-guard

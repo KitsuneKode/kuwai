@@ -1,0 +1,27 @@
+#!/bin/sh
+[ "${KUWAI_UPDATE:-}" = 1 ] && exit 0
+[ "${OMARCHY_UPDATE_PACMAN:-}" = 1 ] && exit 0
+if [ $# -gt 0 ]; then
+    words=$(printf '%s\n' "$@")
+else
+    words=$(tr '\0' '\n' < "/proc/$PPID/cmdline" 2>/dev/null)
+fi
+sync=0
+upgrade=0
+for word in $words; do
+    case $word in
+        --sync) sync=1 ;;
+        --sysupgrade) upgrade=1 ;;
+        --*) ;;
+        -*)
+            case $word in *S*) sync=1 ;; esac
+            case $word in *u*) upgrade=1 ;; esac
+            ;;
+    esac
+done
+if [ "$sync" = 1 ] && [ "$upgrade" = 1 ]; then
+    printf '%s\n' \
+        "kuwai: this full upgrade wasn't started by kuwai. It goes ahead." \
+        "Software Update (or kuwai pkg upgrade) reviews AUR changes, keeps what you hold and says what needs a restart." >&2
+fi
+exit 0
