@@ -663,7 +663,7 @@ FocusScope {
         visible: !picker.showPacks
         x: 16; y: picker.galleryTop
         width: parent.width - 32 - 330
-        height: parent.height - y - 40
+        height: parent.height - y - (themeHints.visible ? themeHints.height + Theme.s5 : Theme.s4)
         cellWidth: Math.floor(width / picker.cols)
         cellHeight: Math.round(cellWidth * 0.5625) + Theme.sp(40)
         opacity: picker.loading && picker.listed ? 0 : 1
@@ -832,7 +832,7 @@ FocusScope {
     Row {
         id: themeHints
         anchors { left: parent.left; leftMargin: 22; bottom: parent.bottom; bottomMargin: 14 }
-        visible: !picker.showPacks && picker.items.length > 0 && x + width <= preview.x - Theme.s2
+        visible: !picker.showPacks && picker.items.length > 0 && Theme.textScale <= 1.5 && x + width <= preview.x - Theme.s2
         spacing: 14
         Repeater {
             // The keys that work on this tab. (It said "⇥ Themes" on Live, where
