@@ -38069,6 +38069,379 @@
    ]
   },
   {
+   "id": "island/agents-hover-contrast",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "h1",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "devin",
+       "title": "Approve PR merge",
+       "at": "@now-240iso"
+      },
+      {
+       "thread": "h2",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      },
+      {
+       "thread": "h3",
+       "status": "running",
+       "provider": "antigravity",
+       "title": "Audit tokens"
+      },
+      {
+       "thread": "h4",
+       "status": "completed",
+       "provider": "codex",
+       "title": "Run pytest suite"
+      }
+     ]
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "agents"
+    ],
+    [
+     "@setting",
+     "highContrast",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "island/notch-menu-contrast",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "notchMenu",
+     true
+    ],
+    [
+     "@setting",
+     "highContrast",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "island/needs-floating",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "waiting",
+     3
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "t1",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "devin",
+       "title": "Execute the PR Program",
+       "at": "@now-360iso"
+      },
+      {
+       "thread": "t2",
+       "status": "waiting",
+       "ask": "question",
+       "provider": "claudeAgent",
+       "title": "Review shell gestures",
+       "at": "@now-180iso"
+      },
+      {
+       "thread": "t3",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "antigravity",
+       "title": "Update CI runner",
+       "at": "@now-60iso"
+      }
+     ]
+    ],
+    [
+     "@setting",
+     "islandStyle",
+     "floating"
+    ]
+   ],
+   "wordless": true
+  },
+  {
    "id": "settings/sound",
    "name": "settings",
    "panel": "SettingsPanel",
