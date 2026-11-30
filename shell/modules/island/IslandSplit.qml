@@ -853,7 +853,8 @@ Item {
                 readonly property var list: split.agentsSummary.avatars
                 readonly property int count: list.length
                 readonly property real avSize: Theme.sp(20)
-                readonly property real restStep: Math.round(avSize * 0.62)
+                readonly property real tileRadius: Math.round(avSize * 0.3)
+                readonly property real restStep: Math.round(avSize * 0.66)
                 readonly property real fanStep: avSize + Theme.s1
                 readonly property real step: restStep + (fanStep - restStep) * fanSpring.value
                 anchors.verticalCenter: parent.verticalCenter
@@ -869,14 +870,32 @@ Item {
                         height: avatarStack.avSize
                         x: Math.round(index * avatarStack.step)
                         z: avatarStack.count - index
+                        readonly property real tilt: [-6, 5, -3][index % 3]
+                        rotation: tilt * (1 - fanSpring.value)
+                        antialiasing: true
+                        Rectangle {
+                            anchors { fill: parent; topMargin: 1; leftMargin: 0.5; rightMargin: -0.5; bottomMargin: -1 }
+                            radius: avatarStack.tileRadius
+                            color: Qt.rgba(0, 0, 0, 0.32)
+                            antialiasing: true
+                        }
                         Rectangle {
                             anchors.fill: parent
-                            radius: width / 2
-                            color: Theme.wash(2)
-                            border.width: 1.5
+                            radius: avatarStack.tileRadius
+                            color: Qt.tint(Theme.glassIsland, Theme.wash(3))
+                            antialiasing: true
+                            border.width: 2
                             border.color: av.modelData.state === "needs" ? Theme.orange
                                 : av.modelData.state === "error" ? Theme.red
                                 : Theme.glassIsland
+                            Rectangle {
+                                anchors { fill: parent; margins: 2 }
+                                radius: Math.max(0, avatarStack.tileRadius - 2)
+                                color: "transparent"
+                                border.width: 1
+                                border.color: Theme.wash(2)
+                                antialiasing: true
+                            }
                             Image {
                                 id: avImg
                                 anchors.centerIn: parent
@@ -899,8 +918,14 @@ Item {
                 }
             }
             Label {
+                id: agentCount
                 visible: split.agentsSummary.total > 1
                 anchors.verticalCenter: parent.verticalCenter
+                property int was: split.agentsSummary.total
+                readonly property int now: split.agentsSummary.total
+                onNowChanged: { if (now > was && !Theme.reduceMotion) countPop.value = 1.3; was = now; }
+                Spring { id: countPop; tier: Theme.springFast; target: 1; epsilon: 0.004; Component.onCompleted: settle() }
+                scale: countPop.value
                 text: String(split.agentsSummary.total)
                 size: Theme.tSub
                 weight: Theme.wSemibold
