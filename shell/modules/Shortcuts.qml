@@ -27,15 +27,16 @@ Scope {
     GlobalShortcut {
         appid: "kuwai"
         name: "island-card"
-        description: "Island: answer the card it shows (a notification, an alarm) from the keyboard"
+        description: "Island: keyboard control for active card"
         onPressed: Island.cardKeys = !Island.cardKeys && (Notifs.peek !== null || Moments.card !== null)
     }
     GlobalShortcut {
         appid: "kuwai"
         name: "dismiss"
-        description: "Close what holds the keyboard (a panel, the center, the shelf, the assistant), as Esc does"
+        description: "Close what holds the keyboard (a panel, the notch menu, the center, the shelf, the assistant), as Esc does"
         onPressed: {
             if (Island.panel !== "" && !Island.keyless) Island.close();
+            Island.closeNotchMenu();
             if (Notifs.centerOpen) Notifs.setCenter(false, "key");
             if (Clipboard.open || Clipboard.recordSetup) { Clipboard.open = false; Clipboard.recordSetup = false; }
             if (Assistant.open && !Assistant.yielded) Assistant.hide();
@@ -52,13 +53,13 @@ Scope {
     GlobalShortcut {
         appid: "kuwai"
         name: "agents"
-        description: "Agents: every kitty pane and T3 thread, grown out of the island (the one place agents live)"
+        description: "Agents: open kitty panes and T3 threads"
         onPressed: Island.toggle("agents", "", "key")
     }
     GlobalShortcut {
         appid: "kuwai"
         name: "agents-go"
-        description: "Agents: go to the one that needs you (its kitty pane, its T3 thread); none: the list"
+        description: "Agents: jump to waiting session"
         onPressed: Agents.goNeeds()
     }
     GlobalShortcut {

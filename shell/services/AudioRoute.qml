@@ -11,10 +11,10 @@ Singleton {
 
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property bool eeDefault: !!sink && sink.name === "easyeffects_sink"
-    readonly property var eeSink: Pipewire.nodes.values.find(n => n.name === "easyeffects_sink") || null
+    readonly property var eeSink: PwState.nodes.find(n => n && n.name === "easyeffects_sink") || null
     readonly property var behind: {
         if (!eeSink) return null;
-        for (const g of Pipewire.linkGroups.values) {
+        for (const g of PwState.linkGroups) {
             const s = g.source, t = g.target;
             if (!s || !t || !/^ee_soe_/.test(s.name || "")) continue;
             if (t.type === PwNodeType.AudioSink && !O.isEffects(t.name)) return t;
@@ -40,7 +40,7 @@ Singleton {
         onLoadFailed: { root.configured = ""; root.lastPreset = ""; root.bypass = false; }
     }
     readonly property var idleBehind: eeSink && !behind && configured
-        ? Pipewire.nodes.values.find(n => n.name === configured && n.type === PwNodeType.AudioSink) || null : null
+        ? PwState.nodes.find(n => n && n.name === configured && n.type === PwNodeType.AudioSink) || null : null
     readonly property var target: behind || idleBehind
     readonly property var output: eeDefault ? (target || sink) : sink
     readonly property bool running: !!eeSink

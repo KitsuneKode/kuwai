@@ -35,5 +35,7 @@ test('every surface that holds the keyboard yields to such a window, not only wi
   const island = read('shell/services/Island.qml');
   expect(island).toMatch(/function yieldsTo\(data\)/);
   expect(island).toMatch(/NewWindow\.takesKeyboard\(/);
+  expect(island).toMatch(/if \(to\) \{ root\.closeNotchMenu\(\); root\.giveFocus\(to\); \}/);
+  expect(read('shell/modules/Shortcuts.qml')).toMatch(/Island\.closeNotchMenu\(\);/);
   expect(read('shell/modules/overview/Overview.qml')).toMatch(/Island\.yieldsTo\(event\.data\)/);
 });

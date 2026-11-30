@@ -25,7 +25,7 @@ Singleton {
     property string openRow: ""
     readonly property var route: pinned && stagedRoute ? stagedRoute : AudioRoute.summary
 
-    readonly property var sinkNodes: Pipewire.nodes.values.filter(n => n.type === PwNodeType.AudioSink && !n.isStream && !O.isEffects(n.name))
+    readonly property var sinkNodes: PwState.nodes.filter(n => n && n.type === PwNodeType.AudioSink && !n.isStream && !O.isEffects(n.name))
     PwObjectTracker { objects: root.sinkNodes.concat([Pipewire.defaultAudioSink, Pipewire.preferredDefaultAudioSink]).filter(n => n) }
 
     readonly property var live: sinkNodes.filter(n => n.ready).map(n => describe(n))

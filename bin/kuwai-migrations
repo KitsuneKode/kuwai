@@ -124,8 +124,14 @@ restore_one() {
 }
 
 put_back() {
-    local i p
-    while IFS=$'\t' read -r i p; do restore_one "$1" "$i" "$p"; done <"$1/paths"
+    local i p failed=0
+    while IFS=$'\t' read -r i p; do
+        if ! restore_one "$1" "$i" "$p"; then
+            say "could not restore $p (backup kept in $1)"
+            failed=$((failed + 1))
+        fi
+    done <"$1/paths"
+    [ "$failed" -eq 0 ]
 }
 what()    { sed -n 's/^# what: *//p' "$DIR/$1" | head -1; }
 pending=()
@@ -147,15 +153,24 @@ if [ "$mode" = undo ]; then
             continue
         fi
         kept=0
+        failed=0
         while IFS=$'\t' read -r i p; do
             want=$(awk -F'\t' -v i="$i" '$1 == i { print $2 }' "$u/post")
             if [ "$(print_of "$p")" = "$want" ]; then
-                restore_one "$u" "$i" "$p"
+                if ! restore_one "$u" "$i" "$p"; then
+                    say "could not restore $p (backup kept in $u)"
+                    failed=$((failed + 1))
+                fi
             else
                 say "kept $p: it changed after ${n%.sh} ran"
                 kept=$((kept + 1))
             fi
         done <"$u/paths"
+        if [ "$failed" -gt 0 ]; then
+            rc=1
+            say "undo of ${n%.sh} had $failed restore error(s); backup and receipt kept"
+            continue
+        fi
         rm -rf -- "$u" "$REC/done/$n"
         printf '%s undo %s\n' "$(date -Is)" "$n" >>"$REC/log"
         if [ "$kept" = 0 ]; then say "undid ${n%.sh}"; else say "undid ${n%.sh}, keeping $kept path(s) changed since"; fi
@@ -204,6 +219,9 @@ for i in "${!pending[@]}"; do
     n=${pending[$i]}
     out="$tmp/${n%.sh}.out"
     u=$REC/undo/${n%.sh}
+    if [ -f "$u/restore-failed" ]; then
+        refuse "previous failed restore backup exists in $u; inspect and remove $u/restore-failed before retrying ${n%.sh}"
+    fi
     rm -rf -- "$u"
     if grep -q '^# touches:' "$DIR/$n"; then
         paths=$(touched "$DIR/$n") || { printf 'kuwai-migrations: %s names a path outside your four XDG folders in # touches:; it and the ones after it are still pending\n' "${n%.sh}" >&2; exit 1; }
@@ -229,8 +247,17 @@ for i in "${!pending[@]}"; do
         printf 'kuwai-migrations: %s failed (%s); it and the %d after it are still pending:\n' "${n%.sh}" "$why" "$left" >&2
         tail -n 15 "$out" | sed 's/^/  | /' >&2
         printf '  (full output: %s)\n' "$REC/log" >&2
-        if [ -f "$u/paths" ]; then put_back "$u"; printf '  what it changed is put back\n' >&2; fi
-        rm -rf -- "$u"
+        if [ -f "$u/paths" ]; then
+            if put_back "$u"; then
+                printf '  what it changed is put back\n' >&2
+                rm -rf -- "$u"
+            else
+                : >"$u/restore-failed"
+                printf '  some paths could not be put back; backup kept in %s\n' "$u" >&2
+            fi
+        else
+            rm -rf -- "$u"
+        fi
         exit 1
     fi
     if [ -f "$u/paths" ]; then

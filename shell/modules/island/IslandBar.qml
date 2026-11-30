@@ -116,6 +116,7 @@ Scope {
                 panelGhost.pending = "";
                 swapLater.stop();
                 if (!win.panelHere) return;
+                ghostOut.stop();
                 panelGhost.show = 1;
                 ghostOut.restart();
                 win.shownPanel = Island.panel;
@@ -167,7 +168,8 @@ Scope {
             readonly property real maxWinW: Math.min(1120, Theme.screenSize(modelData, "width", 1120))
             readonly property real maxWinH: Math.min(640, Theme.screenSize(modelData, "height", 664) - 24)
             readonly property bool splitActive: Object.keys(split.demand).some(k => split.demand[k]) || split.pills.some(p => p.visible)
-            readonly property bool islandExpanded: panelHere || bannerHere || peekHere || deviceHere || grown
+            readonly property bool notchMenuOpen: Island.notchMenu && (Island.notchMenuScreen === "" || Island.notchMenuScreen === screenName) && !Saver.showing && !Saver.locked && !Saver.screensOff
+            readonly property bool islandExpanded: panelHere || bannerHere || peekHere || deviceHere || grown || notchMenuOpen || split.hoverCardOut
                 || m.value > 0.005 || pv.value > 0.005 || bv.value > 0.005 || nv.value > 0.005 || dv.value > 0.005 || wv.value > 0.005 || voxWords
                 || clockFlying || glanceDragging
             readonly property real restWinW: Math.min(maxWinW, Math.max(520, Math.ceil((Math.max(restW, nearStrip.visible ? nearStrip.width : 0) + 96) / 64) * 64))
@@ -192,13 +194,15 @@ Scope {
             // resting the pointer on the notch stole typing from the window,
             // and a window that opened then (Satty) came up without focus.
             // (And for its card while you asked for it: Super+Ctrl+↵, Island.cardKeys.)
-            WlrLayershell.keyboardFocus: (panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere))
+            WlrLayershell.keyboardFocus: (panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere)) || notchMenuOpen
                 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             mask: Region {
                 item: frame.visible && frame.opacity > 0.01 ? frame : null
                 // Minimal island: the strip along the top edge beside it counts too.
                 Region { item: nearStrip.visible ? nearStrip : null }
                 Region { item: frame.visible && win.hovered ? slop : null }
+                Region { item: notchMenuLoader.item ? notchMenuLoader.item : null }
+                Region { item: split.hoverCardItem }
                 // The split island's pills (IslandSplit), while out.
                 Region { item: split.pills.length > 0 && split.pills[0].visible && split.pills[0].enabled ? split.pills[0].inputTarget : null }
                 Region { item: split.pills.length > 1 && split.pills[1].visible && split.pills[1].enabled ? split.pills[1].inputTarget : null }
@@ -319,6 +323,14 @@ Scope {
                 windows: [win]
                 active: win.panelHere && win.armed && !Island.keyless
                 onCleared: if (win.panelHere) Island.close()
+            }
+            HyprlandFocusGrab {
+                windows: [win]
+                active: win.notchMenuOpen && !win.panelHere
+                onCleared: {
+                    if (notchMenuLoader.item) notchMenuLoader.item.shown = false;
+                    else Island.closeNotchMenu();
+                }
             }
 
             // ── Hover, with intent ───────────────────────────────────────
@@ -520,7 +532,8 @@ Scope {
             // warning, a device — and an agent asking you (Moments.allowed), unless
             // Settings → fullscreen notifications is off.
             readonly property bool askingMoment: agentMoment && !!Moments.now && (!!Moments.now.sticky || !!Moments.now.asks) && (Settings.notifFullscreen || "important") === "important"
-            readonly property bool voxHere: DictationLive.inIsland && (DictationLive.screen === "" || DictationLive.screen === screenName)
+            readonly property string voxScreen: DictationLive.screen === "" ? "" : (Screens.present(DictationLive.screen) ? DictationLive.screen : Screens.focusedName)
+            readonly property bool voxHere: DictationLive.inIsland && (voxScreen === "" || voxScreen === screenName)
             readonly property bool voxWords: voxHere && DictationLive.wordsHere(screenName) && restRow.activity === "vox" && !panelHere && !grown && !cardHere
             Spring { id: wv; tier: win.voxWords ? win.grow : win.shrink; epsilon: 0.001; target: win.voxWords ? 1 : 0 }
             readonly property real voxWordsH: voxWords && voxWordsLoader.item ? voxWordsLoader.item.implicitHeight : 0
@@ -798,6 +811,19 @@ Scope {
             // One player for every part (services/Media: it stays the one you
             // used until another starts playing; pausing no longer swaps it).
             readonly property var player: Media.active
+            property bool mediaDetached: false
+            onPlayerChanged: if (!player) mediaDetached = false
+            onMediaDetachedChanged: if (mediaDetached) split.musicHiddenKey = ""
+            onMediaPauseStaleChanged: if (mediaPauseStale) mediaDetached = false
+            Connections { target: Settings; function onIslandSplitChanged() { if (!Settings.islandSplit) win.mediaDetached = false; } }
+            readonly property bool mediaPauseStale: restRow.pauseStale
+            readonly property bool splitHasHidden: split.hasHidden
+            readonly property bool askCarousel: split.askCarousel
+            readonly property bool usageCarousel: split.usageCarousel
+            function restoreSplit() { return split.restoreHidden(); }
+            function stepAsk(delta) { return split.stepAsk(delta); }
+            function stepLimit(delta) { return split.stepLimit(delta); }
+            function toggleNotchMenu() { Island.toggleNotchMenu(win.screenName); }
             readonly property bool showMedia: Settings.hoverMedia && player !== null
             property date now: new Date()
             // Once a minute, on the minute (the clock shows hours:minutes);
@@ -1168,11 +1194,11 @@ Scope {
                         x: Math.round((body.width - Theme.cardW) / 2)
                         readonly property real k: win.reveal(bv.value, win.bannerHere)
                         opacity: k * win.fitIn(Theme.cardW, win.bannerH).shown * Math.max(0, 1 - Math.max(m.value, pv.value) * 3)
-                        // Reduce motion: the shape jumps, the content fades (fades only).
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                        scale: Theme.reduceMotion ? 1 : 0.94 + 0.06 * win.fitIn(Theme.cardW, win.bannerH).w
+                        transformOrigin: Item.Top
                         visible: opacity > 0.01
                         property var keep: null
-                        // Keeps the last alert on screen while the island folds back.
                         sourceComponent: AlertBanner { alert: Alerts.banner || alertLoader.keep; bar: win }
                         Connections { target: Alerts; function onBannerChanged() { if (Alerts.banner) alertLoader.keep = Alerts.banner; } }
                     }
@@ -1201,15 +1227,16 @@ Scope {
                     Loader {
                         id: deviceLoader
                         active: win.deviceHere || dv.value > 0.01
-                        x: Math.round((body.width - (win.alarmCard ? Theme.cardW : Theme.cardWNarrow)) / 2)
+                        readonly property real cardW: win.alarmCard ? Theme.cardW : Theme.cardWNarrow
+                        x: Math.round((body.width - cardW) / 2)
                         readonly property real k: win.reveal(dv.value, win.deviceHere)
                         readonly property real lift: win.deviceHere ? Math.max(0, win.pull) : 0
-                        opacity: k * win.fitIn(win.alarmCard ? Theme.cardW : Theme.cardWNarrow, win.cardH - lift).shown * Math.max(0, 1 - lift / Math.max(1, win.cardH)) * Math.max(0, 1 - Math.max(m.value, pv.value, bv.value, nv.value) * 3)
-                        scale: 0.92 + 0.08 * Math.min(1, body.width / (win.alarmCard ? Theme.cardW : Theme.cardWNarrow))
-                        transformOrigin: Item.Top
+                        opacity: k * win.fitIn(cardW, win.cardH - lift).shown * Math.max(0, 1 - lift / Math.max(1, win.cardH)) * Math.max(0, 1 - Math.max(m.value, pv.value, bv.value, nv.value) * 3)
                         transform: Translate { y: -deviceLoader.lift }
                         // Reduce motion: the shape jumps, the content fades (fades only).
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                        scale: Theme.reduceMotion ? 1 : 0.94 + 0.06 * win.fitIn(cardW, win.cardH).w
+                        transformOrigin: Item.Top
                         visible: opacity > 0.01
                         property var keep: null
                         readonly property bool alarmKind: { const c = Moments.card || keep; return !!c && ["alarm", "reminder", "timer", "meeting", "output"].indexOf(c.kind || "") >= 0; }
@@ -1382,6 +1409,8 @@ Scope {
                             id: panelLoader
                             property real swapIn: 1
                             opacity: swapIn
+                            scale: Theme.reduceMotion ? 1 : 0.985 + 0.015 * swapIn
+                            transformOrigin: Item.Top
                             SequentialAnimation {
                                 id: panelIn
                                 PropertyAction { target: panelLoader; property: "swapIn"; value: 0 }
@@ -1418,6 +1447,20 @@ Scope {
                             onTapped: Island.back()
                         }
                     }
+                }
+            }
+            Loader {
+                id: notchMenuLoader
+                anchors.fill: parent
+                z: 900
+                active: win.notchMenuOpen
+                sourceComponent: NotchMenu {
+                    screenName: win.screenName
+                    anchorX: frame.x + frame.width / 2
+                    anchorY: frame.y + frame.height
+                    hiddenCount: Math.max(split.hiddenCount, Island.rehearseHiddenMarks.length)
+                    onShowHidden: win.restoreSplit()
+                    onClosed: Island.closeNotchMenu()
                 }
             }
         }

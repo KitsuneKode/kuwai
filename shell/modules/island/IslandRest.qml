@@ -14,6 +14,7 @@ import Quickshell.Services.Pipewire
 import qs.config
 import qs.components
 import qs.services
+import "islandGestures.mjs" as IslandGestures
 
 Item {
     id: rest
@@ -56,7 +57,8 @@ Item {
     // the time (plus a privacy dot when one is lit). Anything alive (music,
     // a moment, a password, dictation, a recording) takes its place.
     readonly property bool mini: compact && activity === ""
-    readonly property int markBudget: 2
+    readonly property bool marksOpen: !!bar && (bar.near || bar.hovered)
+    readonly property int markBudget: marksOpen ? 6 : 2
     readonly property bool privacyOn: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse)
     readonly property var miniMarks: {
         if (!mini || helloFocus) return [];
@@ -70,7 +72,7 @@ Item {
         if (soonText !== "") want.push("soon");
         if (Notifs.missed.length > 0) want.push("missed");
         if (!!Display.hdrOn[bar.screenName]) want.push("hdr");
-        if (Caffeine.on) want.push("caffeine");
+        if (Caffeine.on && !Settings.islandSplit) want.push("caffeine");
         return want;
     }
     readonly property var miniShown: miniMarks.slice(0, markBudget)
@@ -146,7 +148,8 @@ Item {
     readonly property bool joined: !compact && ["update", "meet", "auth", "rec", "timer"].indexOf(activity) >= 0
     // Paused a while (10 min): the music leaves the notch until it plays
     // again (a dim cover and a still waveform sat there all afternoon).
-    readonly property bool restMusic: bar.player && Settings.restMedia && !!Media.active && (Media.playing || !pauseStale)
+    readonly property bool musicInPill: Settings.islandSplit && (bar.mediaDetached || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
+    readonly property bool restMusic: bar.player && Settings.restMedia && !!Media.active && !musicInPill && (Media.playing || !pauseStale)
     property bool pauseStale: false
     Timer { id: pauseStaleT; interval: 600000; onTriggered: rest.pauseStale = true }
     Connections {
@@ -228,7 +231,7 @@ Item {
         : Timers.next ? "timer"
         : Updates.running ? "update"
         : (Activities.shazamListening || Activities.shazamFound) ? "shazam"
-        : bar.player && bar.player.isPlaying && Settings.restMedia ? "media"
+        : bar.player && bar.player.isPlaying && Settings.restMedia && !(bar.mediaDetached && Settings.islandSplit) ? "media"
         // A warning never takes the stage: it's a mark with its value
         // (SysMarks, e.g. 🌡 96°) beside the time or the music. Alone on the
         // stage it left an icon at one end and a number at the other with
@@ -242,14 +245,15 @@ Item {
     property string lastActivity: ""
     onActivityChanged: {
         if (activity !== "moment" && chromeReveal < 0.99) { chromeRevealAnim.from = chromeReveal; chromeRevealAnim.restart(); }
-        if (activity !== "" && activity !== "moment" && !Theme.reduceMotion) { actReveal = 0; actIn.restart(); }
-        if (activity === "" && lastActivity !== "" && lastActivity !== "moment" && !Theme.reduceMotion && actGhost.width > 0) {
+        if (lastActivity !== "" && lastActivity !== "moment" && activity !== lastActivity && !Theme.reduceMotion && actGhost.width > 0) {
             const at = actChip.mapToItem(rest, 0, 0);
+            actOut.stop();
             actGhost.x = at.x;
             actGhost.y = at.y;
             actGhost.show = 1;
             actOut.restart();
         }
+        if (activity !== "" && activity !== "moment" && !Theme.reduceMotion) { actReveal = 0; actIn.restart(); }
         lastActivity = activity;
     }
     ShaderEffectSource {
@@ -726,12 +730,18 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 6; height: 6; radius: 3
             color: Notifs.missed.some(i => i.severity === "critical") ? Theme.critical : Theme.textPrimary
-            HoverHandler { id: missedHover; margin: 6 }
+            HoverHandler { id: missedHover; margin: Theme.s2; cursorShape: Qt.PointingHandCursor }
+            TapHandler { acceptedButtons: Qt.LeftButton; margin: Theme.s2; onTapped: Notifs.toggleCenter("notifications", "pointer", rest.bar.screenName) }
             Tip {
-                text: Notifs.missed.length === 1 ? "You missed: " + (Notifs.missed[0].title || Notifs.missed[0].app)
-                    : Notifs.missed.length + " you missed · " + Notifs.missed.slice(0, 2).map(i => i.title || i.app).join(", ")
+                text: (Notifs.missed.length === 1 ? "Missed: " + (Notifs.missed[0].title || Notifs.missed[0].app)
+                    : Notifs.missed.length + " missed · " + Notifs.missed.slice(0, 2).map(i => i.title || i.app).join(", "))
+                    + " · click for notifications"
                 shown: missedHover.hovered; below: true
             }
+            Accessible.role: Accessible.Button
+            Accessible.name: Notifs.missed.length === 1 ? "Missed notification: " + (Notifs.missed[0].title || Notifs.missed[0].app) : Notifs.missed.length + " missed notifications"
+            Accessible.description: "Opens notifications"
+            Accessible.onPressAction: Notifs.toggleCenter("notifications", "pointer", rest.bar.screenName)
         }
         // Agents at work (kittymux): their marks, stacked (AgentStack).
         AgentStack {
@@ -742,7 +752,7 @@ Item {
         }
         // System news (updates, a warning): trailing here, leading in the
         // mini notch (leadSys) so the two sides balance.
-        SysMarks { id: trailSys; bar: rest.bar; quiet: rest.stageTaken; updateOffStage: Updates.running && rest.activity !== "update"; visible: !rest.mini && any && !Settings.islandSplit; anchors.verticalCenter: parent.verticalCenter }
+        SysMarks { id: trailSys; bar: rest.bar; quiet: rest.stageTaken; updateOffStage: Updates.running && rest.activity !== "update"; visible: !rest.mini && any && !Settings.islandSplit && !(rest.compact && rest.activity === "moment"); anchors.verticalCenter: parent.verticalCenter }
         // This screen is in HDR right now (an HDR film or game switched it):
         // a small label, so you can see it engaged; gone when it switches back.
         Label {
@@ -760,7 +770,7 @@ Item {
             }
         }
         Icon {
-            visible: Caffeine.on && rest.shows("caffeine")
+            visible: Caffeine.on && !Settings.islandSplit && rest.shows("caffeine")
             anchors.verticalCenter: parent.verticalCenter
             name: "coffee"; size: Theme.sp(Theme.tSub)
             active: true
@@ -770,23 +780,33 @@ Item {
             Accessible.role: Accessible.StaticText
             Accessible.name: "Caffeine on, " + Caffeine.endsText
         }
-        Label {
+        Item {
             visible: rest.miniHeld.length > 0
             anchors.verticalCenter: parent.verticalCenter
-            text: "+" + rest.miniHeld.length
-            size: Theme.tCaption; weight: Theme.wSemibold; rounded: true
-            tabular: true
-            color: Theme.textSecondary
-            HoverHandler { id: moreHover; margin: Theme.s2 }
-            TapHandler { margin: Theme.s2; onTapped: { rest.bar.full = true; rest.bar.grown = true; } }
-            Tip { text: rest.miniHeld.length === 1 ? "One more thing to see · click" : rest.miniHeld.length + " more things to see · click"; shown: moreHover.hovered; below: true }
+            width: Theme.s3; height: Theme.s5
+            Rectangle {
+                anchors.centerIn: parent
+                width: Theme.sp(4); height: width; radius: width / 2
+                color: Qt.alpha(Theme.textSecondary, 0.75)
+            }
+            MouseArea {
+                id: moreHit
+                anchors.centerIn: parent
+                width: Theme.s5; height: Theme.s5
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { rest.bar.full = true; rest.bar.grown = true; }
+                Accessible.ignored: true
+            }
+            readonly property alias hovered: moreHit.containsMouse
+            Tip { text: rest.miniHeld.length === 1 ? "One more thing to see · click" : rest.miniHeld.length + " more things to see · click"; shown: moreHit.containsMouse; below: true }
             Accessible.role: Accessible.Button
             Accessible.name: rest.miniHeld.length + " more"
             Accessible.onPressAction: { rest.bar.full = true; rest.bar.grown = true; }
         }
         IslandStatus { visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; bar: rest.bar }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
-        TapHandler { enabled: parent.width > 0; margin: Math.max(Theme.s1, Math.ceil((Theme.s5 - Math.min(parent.width, parent.height)) / 2)); onTapped: if (!agents.hovered && !moreHover.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
+        HoverHandler { enabled: !rest.compact; cursorShape: Qt.PointingHandCursor }
+        TapHandler { enabled: parent.width > 0 && !rest.compact; margin: Math.max(Theme.s1, Math.ceil((Theme.s5 - Math.min(parent.width, parent.height)) / 2)); onTapped: if (!agents.hovered && !moreHit.containsMouse && !missedHover.hovered && !t3mark.hovered && !trailSys.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
         Accessible.role: Accessible.Button
         Accessible.name: "Status, open Control Center"
         Accessible.onPressAction: Notifs.toggleCenter("controls", "pointer", rest.bar.screenName)
@@ -1022,38 +1042,78 @@ Item {
     // (components/Fling). IslandBar holds it under the pointer.
     readonly property bool agentMoment: activity === "moment" && !!Moments.now && !!Moments.now.go
     Spring { id: pull; tier: Theme.springFast; epsilon: 0.3 }
+    Spring { id: nudgeX; tier: Theme.springFast; epsilon: 0.3 }
     Fling { id: pullFling }
-    transform: Translate { y: pull.value }
+    transform: Translate { x: nudgeX.value; y: pull.value }
     HoverHandler { enabled: rest.agentMoment; cursorShape: Qt.PointingHandCursor }
     TapHandler {
         enabled: rest.agentMoment
         onTapped: { const m = Moments.now; Moments.dismissNow(); if (m && m.go) m.go(); }
     }
-    // Pulled down with nothing to act on, the notch opens your notifications
-    // (the phone's pull from the top): the same gesture, the center instead.
     DragHandler {
         target: null
-        xAxis.enabled: false
         dragThreshold: 4
+        property string axis: ""
         onActiveChanged: {
-            if (active) { pullFling.reset(); pull.snap(pull.value); return; }
-            const m = rest.agentMoment ? Moments.now : null, d = translation.y, v = pullFling.vy();
-            const down = d > 28 || v > Theme.swipeFlick, up = d < -22 || v < -Theme.swipeFlick;
+            if (active) {
+                axis = "";
+                pullFling.reset();
+                pull.snap(pull.value);
+                nudgeX.snap(nudgeX.value);
+                return;
+            }
+            const usedAxis = axis || IslandGestures.lockAxis(translation.x, translation.y, "", 4);
+            const vx = pullFling.vx() * 1000, vy = pullFling.vy();
+            if (usedAxis === "x") {
+                const act = IslandGestures.notchSwipeOutcome({
+                    axis: "x",
+                    rawX: translation.x,
+                    vx: vx,
+                    hasHidden: rest.bar.splitHasHidden,
+                    askCarousel: rest.bar.askCarousel,
+                    usageCarousel: rest.bar.usageCarousel,
+                    mediaOnStage: rest.musicSides,
+                    mediaDetached: rest.bar.mediaDetached,
+                    splitOn: Settings.islandSplit,
+                    swipeThreshold: Theme.swipeThreshold,
+                    swipeFlick: Theme.swipeFlick
+                });
+                if (act === "restoreHidden") rest.bar.restoreSplit();
+                else if (act === "nextAsk") rest.bar.stepAsk(1);
+                else if (act === "prevAsk") rest.bar.stepAsk(-1);
+                else if (act === "nextUsage") rest.bar.stepLimit(1);
+                else if (act === "prevUsage") rest.bar.stepLimit(-1);
+                else if (act === "detachMedia") rest.bar.mediaDetached = true;
+                else if (act === "attachMedia") rest.bar.mediaDetached = false;
+                nudgeX.velocity = Theme.reduceMotion ? 0 : vx;
+                nudgeX.target = 0;
+                pull.target = 0;
+                return;
+            }
+            const m = rest.agentMoment ? Moments.now : null, d = translation.y;
+            const down = d > 28 || vy > Theme.swipeFlick, up = d < -22 || vy < -Theme.swipeFlick;
             if (m && down) { Moments.dismissNow(); if (m.list) m.list(rest.bar.screenName); }
             else if (m && up) { if (m.dismiss) m.dismiss(); Moments.dismissNow(); }
-            // Nothing to act on: the notification center (one place for them).
+            else if (!m && down && rest.bar.splitHasHidden) rest.bar.restoreSplit();
             else if (!m && down && !Notifs.centerOpen)
                 Notifs.toggleCenter(centroid.pressPosition.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
-            pull.velocity = v * 1000;
+            pull.velocity = Theme.reduceMotion ? 0 : vy * 1000;
             pull.target = 0;
+            nudgeX.target = 0;
         }
-        onTranslationChanged: { pullFling.add(0, translation.y); pull.snap(Theme.swipeDamp(translation.y)); }
+        onTranslationChanged: {
+            if (!active) return;
+            pullFling.add(translation.x, translation.y);
+            axis = IslandGestures.lockAxis(translation.x, translation.y, axis, 6);
+            if (axis === "x") nudgeX.snap(Theme.swipeDamp(translation.x) * 0.65);
+            else if (axis === "y") pull.snap(Theme.swipeDamp(translation.y));
+        }
     }
 
     TapHandler {
         enabled: rest.activity === "" && !rest.agentMoment
         acceptedButtons: Qt.RightButton
-        onTapped: Notifs.toggleCenter("controls", "pointer", rest.bar.screenName)
+        onTapped: rest.bar.toggleNotchMenu()
     }
     WheelHandler {
         enabled: !rest.agentMoment

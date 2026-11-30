@@ -270,7 +270,7 @@ Scope {
                     Label { width: parent.width; wrapMode: Text.WordWrap; text: "Local assistant"; size: Theme.tTitle2; weight: Theme.wSemibold; horizontalAlignment: Text.AlignHCenter }
                     Label {
                         width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
-                        text: "Chat with Ollama on this machine. Off until you opt in — like Omarchy Quattro, nothing runs in the background without your choice."
+                        text: "Local Ollama chat. Stays off until you turn it on."
                         size: Theme.tBody; color: Theme.textSecondary
                     }
                     Row {
