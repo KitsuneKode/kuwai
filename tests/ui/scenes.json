@@ -213,7 +213,8 @@
   },
   "cover-sample.png": "copy:tests/ui/fixtures/cover-sample.png",
   "walls/bright.jpg": "copy:tests/ui/fixtures/wall-bright.jpg",
-  "face.png": "copy:tests/ui/fixtures/face-sample.png"
+  "face.png": "copy:tests/ui/fixtures/face-sample.png",
+  "walls/night.jpg": "copy:tests/ui/fixtures/wall-night.jpg"
  },
  "scenes": [
   {
@@ -15342,6 +15343,77 @@
    "fake": {
     "password": "hunter2",
     "checking": true
+   }
+  },
+  {
+   "id": "lock/finger",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "fake": {
+    "fingerReady": true
+   }
+  },
+  {
+   "id": "lock/caps",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "fake": {
+    "password": "hun",
+    "capsLock": true
+   }
+  },
+  {
+   "id": "lock/finger-asking",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "fake": {
+    "password": "hun",
+    "fingerReady": true
+   }
+  },
+  {
+   "id": "lock/locked-out",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "fake": {
+    "error": "Too many tries · try again in 4:52",
+    "failures": 3
    }
   },
   {
@@ -35963,6 +36035,245 @@
    "id": "island/budget",
    "set": [
     [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "a",
+       "status": "running",
+       "title": "Refactor the notch"
+      },
+      {
+       "thread": "b",
+       "status": "running",
+       "title": "Pill states"
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "temp",
+       "level": "warn",
+       "glyph": "\udb81\udd0f",
+       "title": "CPU at 96\u00b0",
+       "detail": "cooling"
+      }
+     ]
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+1200000ms",
+       "end": "@now+3000000ms",
+       "title": "Standup",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/budget-two",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "a",
+       "status": "running",
+       "title": "Refactor the notch"
+      },
+      {
+       "thread": "b",
+       "status": "running",
+       "title": "Pill states"
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/caffeine",
+   "set": [
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/budget-caffeine",
+   "set": [
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
      "@setting",
      "islandRest",
      "minimal"
@@ -36034,6 +36345,16 @@
        "private": false
       }
      ]
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
     ]
    ]
   },
@@ -36043,8 +36364,18 @@
    "window": true,
    "kind": "typical",
    "settle": 1600,
-   "id": "island/budget-two",
+   "id": "island/moment-over-warning",
    "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
     [
      "@setting",
      "islandRest",
@@ -36056,40 +36387,94 @@
      false
     ],
     [
-     "@setting",
-     "dictationPill",
-     "ticker"
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "temp",
+       "level": "warn",
+       "glyph": "\udb81\udd0f",
+       "title": "CPU at 96\u00b0",
+       "detail": "cooling"
+      }
+     ]
     ],
     [
-     "T3Code",
-     "alive",
-     true
+     "Calendar",
+     "events",
+     []
     ],
     [
      "T3Code",
      "running",
-     2
-    ],
-    [
-     "T3Code",
-     "waiting",
      0
     ],
     [
      "T3Code",
      "rawItems",
-     [
-      {
-       "thread": "a",
-       "status": "running",
-       "title": "Refactor the notch"
-      },
-      {
-       "thread": "b",
-       "status": "running",
-       "title": "Pill states"
-      }
-     ]
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     {
+      "kind": "focus",
+      "glyph": "\udb81\udd94",
+      "label": "Do Not Disturb",
+      "value": "On",
+      "ring": -1,
+      "tone": "#bf5af2"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "island/agents-one",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
     ],
     [
      "Alerts",
@@ -36100,8 +36485,2314 @@
      "Calendar",
      "events",
      []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/agents-three",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     3
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      },
+      {
+       "thread": "w2",
+       "status": "running",
+       "provider": "devin",
+       "title": "Execute PR checks"
+      },
+      {
+       "thread": "w3",
+       "status": "running",
+       "provider": "antigravity",
+       "title": "Audit tokens"
+      }
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/agents-six",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     6
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      },
+      {
+       "thread": "w2",
+       "status": "running",
+       "provider": "devin",
+       "title": "Execute PR checks"
+      },
+      {
+       "thread": "w3",
+       "status": "running",
+       "provider": "antigravity",
+       "title": "Audit tokens"
+      },
+      {
+       "thread": "w4",
+       "status": "running",
+       "provider": "codex",
+       "title": "Update tests"
+      },
+      {
+       "thread": "w5",
+       "status": "running",
+       "provider": "cursor",
+       "title": "Fix layout"
+      },
+      {
+       "thread": "w6",
+       "status": "running",
+       "provider": "gemini",
+       "title": "Review copy"
+      }
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/agents-mixed",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "m1",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "devin",
+       "title": "Approve PR merge",
+       "at": "@now-240iso"
+      },
+      {
+       "thread": "m2",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      },
+      {
+       "thread": "m3",
+       "status": "running",
+       "provider": "antigravity",
+       "title": "Audit tokens"
+      },
+      {
+       "thread": "m4",
+       "status": "completed",
+       "provider": "codex",
+       "title": "Run pytest suite"
+      }
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/needs-one",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "t1",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "devin",
+       "title": "Execute the PR Program",
+       "at": "@now-240iso"
+      }
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/needs-three",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "waiting",
+     3
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "t1",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "devin",
+       "title": "Execute the PR Program",
+       "at": "@now-360iso"
+      },
+      {
+       "thread": "t2",
+       "status": "waiting",
+       "ask": "question",
+       "provider": "claudeAgent",
+       "title": "Review shell gestures",
+       "at": "@now-180iso"
+      },
+      {
+       "thread": "t3",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "antigravity",
+       "title": "Update CI runner",
+       "at": "@now-60iso"
+      }
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/needs-reminder",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "t1",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "devin",
+       "title": "Execute the PR Program",
+       "at": "@now-600iso"
+      }
+     ]
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     true
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/agents-hover",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "h1",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "devin",
+       "title": "Approve PR merge",
+       "at": "@now-240iso"
+      },
+      {
+       "thread": "h2",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      },
+      {
+       "thread": "h3",
+       "status": "running",
+       "provider": "antigravity",
+       "title": "Audit tokens"
+      },
+      {
+       "thread": "h4",
+       "status": "completed",
+       "provider": "codex",
+       "title": "Run pytest suite"
+      }
+     ]
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "agents"
     ]
    ]
+  },
+  {
+   "id": "island/usage-carousel",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/usage-hover",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "limits"
+    ]
+   ]
+  },
+  {
+   "id": "island/notch-menu",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "notchMenu",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "island/hidden-marks",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "t1",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "devin",
+       "title": "Execute the PR Program",
+       "at": "@now-240iso"
+      }
+     ]
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     [
+      "agents",
+      "limits"
+     ]
+    ],
+    [
+     "Island",
+     "notchMenu",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "island/media-pill",
+   "name": "island",
+   "wordless": true,
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "restMedia",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "trackArtUrl": "file:///home/test/cover-sample.png",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "lengthSupported": true,
+       "length": 243,
+       "positionSupported": true,
+       "position": 81,
+       "canSeek": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true,
+       "canControl": true,
+       "canRaise": true,
+       "loopSupported": true,
+       "loopState": 0,
+       "shuffleSupported": true,
+       "shuffle": false
+      }
+     ]
+    ],
+    [
+     "Clipboard",
+     "recTarget",
+     "the screen"
+    ],
+    [
+     "Clipboard",
+     "recSince",
+     "@now-42000ms"
+    ]
+   ]
+  },
+  {
+   "id": "island/media-pill-paused",
+   "name": "island",
+   "wordless": true,
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "restMedia",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "trackArtUrl": "file:///home/test/cover-sample.png",
+       "metadata": {},
+       "playbackState": 2,
+       "isPlaying": false,
+       "lengthSupported": true,
+       "length": 243,
+       "positionSupported": true,
+       "position": 81,
+       "canSeek": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true,
+       "canControl": true,
+       "canRaise": true,
+       "loopSupported": true,
+       "loopState": 0,
+       "shuffleSupported": true,
+       "shuffle": false
+      }
+     ]
+    ],
+    [
+     "Clipboard",
+     "recTarget",
+     "the screen"
+    ],
+    [
+     "Clipboard",
+     "recSince",
+     "@now-42000ms"
+    ]
+   ]
+  },
+  {
+   "id": "island/agents-hover-contrast",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "h1",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "devin",
+       "title": "Approve PR merge",
+       "at": "@now-240iso"
+      },
+      {
+       "thread": "h2",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      },
+      {
+       "thread": "h3",
+       "status": "running",
+       "provider": "antigravity",
+       "title": "Audit tokens"
+      },
+      {
+       "thread": "h4",
+       "status": "completed",
+       "provider": "codex",
+       "title": "Run pytest suite"
+      }
+     ]
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "agents"
+    ],
+    [
+     "@setting",
+     "highContrast",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "island/notch-menu-contrast",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "notchMenu",
+     true
+    ],
+    [
+     "@setting",
+     "highContrast",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "island/needs-floating",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "waiting",
+     3
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "t1",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "devin",
+       "title": "Execute the PR Program",
+       "at": "@now-360iso"
+      },
+      {
+       "thread": "t2",
+       "status": "waiting",
+       "ask": "question",
+       "provider": "claudeAgent",
+       "title": "Review shell gestures",
+       "at": "@now-180iso"
+      },
+      {
+       "thread": "t3",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "antigravity",
+       "title": "Update CI runner",
+       "at": "@now-60iso"
+      }
+     ]
+    ],
+    [
+     "@setting",
+     "islandStyle",
+     "floating"
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/caffeine-pill",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     3
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      },
+      {
+       "thread": "w2",
+       "status": "running",
+       "provider": "devin",
+       "title": "Execute PR checks"
+      },
+      {
+       "thread": "w3",
+       "status": "running",
+       "provider": "antigravity",
+       "title": "Audit tokens"
+      }
+     ]
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ]
+   ],
+   "wordless": true
   },
   {
    "id": "settings/sound",
@@ -37246,8 +39937,8 @@
      "kind": "output",
      "id": "bluez_output.41_42_FC_8B_C5_71.1",
      "name": "bluez_output.41_42_FC_8B_C5_71.1",
-     "title": "Play through Sony WF-C510?",
-     "sub": "Sound stays on JA11",
+     "title": "Play on WF-C510?",
+     "sub": "",
      "battery": 0.8,
      "glyph": "󱡏",
      "image": "",
@@ -37282,9 +39973,9 @@
      "kind": "output",
      "id": "bluez_output.41_42_FC_8B_C5_71.1",
      "name": "bluez_output.41_42_FC_8B_C5_71.1",
-     "title": "Play through Sennheiser Momentum True Wireless 4 Special Edition?",
-     "sub": "Sound stays on Universal Audio Volt 476P USB Audio Interface",
-     "battery": -1,
+     "title": "Play on Momentum True Wireless 4 Special Edition Graphite?",
+     "sub": "",
+     "battery": 0.07,
      "glyph": "󱡏",
      "image": "",
      "link": "bluetooth",
@@ -37318,8 +40009,8 @@
      "kind": "output",
      "id": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
      "name": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
-     "title": "Play through Audiocular D07?",
-     "sub": "Sound stays on Built-in Speakers",
+     "title": "Play on Audiocular D07?",
+     "sub": "",
      "battery": -1,
      "glyph": "󱡏",
      "image": "",
@@ -37344,141 +40035,32 @@
    ]
   },
   {
-   "id": "sound/fallback",
+   "id": "sound/ask-long-name",
    "name": "sound",
    "panel": "OutputCard",
    "kind": "typical",
    "props": {
     "item": {
-     "key": "output-fallback",
-     "kind": "fallback",
-     "id": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo|Sony WF-C510",
-     "name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
-     "title": "Playing on JA11",
-     "sub": "WF-C510 disconnected",
+     "key": "output:alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+     "kind": "output",
+     "id": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+     "name": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo",
+     "title": "Play on Kiwi Ears Cadenza via Audiocular D07?",
+     "sub": "",
+     "battery": -1,
      "glyph": "󱡏",
      "image": "",
      "link": "usb",
-     "choices": [
-      {
-       "name": "alsa_output.pci-0000_00_1f.3.analog-stereo",
-       "title": "Built-in Speakers"
-      },
-      {
-       "name": "alsa_output.pci-0000_01_00.1.hdmi-stereo",
-       "title": "XV272U X1"
-      }
-     ]
+     "act": {
+      "secondary": [
+       "Not now"
+      ],
+      "primary": [
+       "Play"
+      ]
+     }
     },
     "bar": {}
-   },
-   "set": [
-    [
-     "Notifs",
-     "shareKnown",
-     true
-    ]
-   ]
-  },
-  {
-   "id": "sound/fallback-choosing",
-   "name": "sound",
-   "panel": "OutputCard",
-   "kind": "typical",
-   "props": {
-    "item": {
-     "key": "output-fallback",
-     "kind": "fallback",
-     "id": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo|Sony WF-C510",
-     "name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
-     "title": "Playing on JA11",
-     "sub": "WF-C510 disconnected",
-     "glyph": "󱡏",
-     "image": "",
-     "link": "usb",
-     "choices": [
-      {
-       "name": "alsa_output.pci-0000_00_1f.3.analog-stereo",
-       "title": "Built-in Speakers"
-      },
-      {
-       "name": "alsa_output.pci-0000_01_00.1.hdmi-stereo",
-       "title": "XV272U X1"
-      }
-     ]
-    },
-    "bar": {},
-    "choosing": true
-   },
-   "set": [
-    [
-     "Notifs",
-     "shareKnown",
-     true
-    ]
-   ]
-  },
-  {
-   "id": "sound/fallback-alone",
-   "name": "sound",
-   "panel": "OutputCard",
-   "kind": "typical",
-   "props": {
-    "item": {
-     "key": "output-fallback",
-     "kind": "fallback",
-     "id": "alsa_output.pci-0000_00_1f.3.analog-stereo|JA11",
-     "name": "alsa_output.pci-0000_00_1f.3.analog-stereo",
-     "title": "Playing on Built-in Speakers",
-     "sub": "JA11 disconnected",
-     "glyph": "󰌢",
-     "image": "",
-     "link": "",
-     "choices": []
-    },
-    "bar": {}
-   },
-   "set": [
-    [
-     "Notifs",
-     "shareKnown",
-     true
-    ]
-   ]
-  },
-  {
-   "id": "sound/fallback-worst",
-   "name": "sound",
-   "panel": "OutputCard",
-   "kind": "worst",
-   "props": {
-    "item": {
-     "key": "output-fallback",
-     "kind": "fallback",
-     "id": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo|Sony WF-C510",
-     "name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
-     "title": "Playing on Universal Audio Volt 476P USB Audio Interface",
-     "sub": "Sennheiser Momentum True Wireless 4 Special Edition disconnected",
-     "glyph": "󱡏",
-     "image": "",
-     "link": "usb",
-     "choices": [
-      {
-       "name": "a",
-       "title": "Built-in Speakers"
-      },
-      {
-       "name": "b",
-       "title": "Living Room Soundbar (HDMI ARC)"
-      },
-      {
-       "name": "c",
-       "title": "Moondrop Dawn Pro"
-      }
-     ]
-    },
-    "bar": {},
-    "choosing": true
    },
    "set": [
     [
@@ -37509,16 +40091,66 @@
       "kind": "output",
       "id": "bluez_output.41_42_FC_8B_C5_71.1",
       "name": "bluez_output.41_42_FC_8B_C5_71.1",
-      "title": "Play through Sony WF-C510?",
-      "sub": "Sound stays on JA11",
+      "title": "Play on WF-C510?",
+      "sub": "",
       "battery": 0.8,
       "glyph": "󱡏",
       "image": "",
       "link": "bluetooth",
-      "act": ""
+      "act": {
+       "secondary": [
+        "Not now"
+       ],
+       "primary": [
+        "Play"
+       ]
+      }
      }
     ]
    ]
+  },
+  {
+   "id": "sound/island-swipe",
+   "name": "sound",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "card",
+     {
+      "key": "output:bluez_output.41_42_FC_8B_C5_71.1",
+      "kind": "output",
+      "id": "bluez_output.41_42_FC_8B_C5_71.1",
+      "name": "bluez_output.41_42_FC_8B_C5_71.1",
+      "title": "Play on WF-C510?",
+      "sub": "",
+      "battery": 0.8,
+      "glyph": "󱡏",
+      "image": "",
+      "link": "bluetooth",
+      "act": {
+       "secondary": [
+        "Not now"
+       ],
+       "primary": [
+        "Play"
+       ]
+      }
+     }
+    ]
+   ],
+   "windows": {
+    "pull": 48
+   },
+   "midway": true
   },
   {
    "id": "settings/appearance",
@@ -41020,6 +43652,287 @@
      "Account",
      "failed",
      true
+    ]
+   ]
+  },
+  {
+   "id": "saver/qhd",
+   "name": "saver",
+   "panel": "../screensaver/SaverFace",
+   "size": [
+    2560,
+    1440
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1500,
+   "props": {
+    "still": "file:///home/test/walls/bright.jpg",
+    "showing": true
+   },
+   "set": [
+    [
+     "@setting",
+     "notifPrivacy",
+     "never"
+    ],
+    [
+     "Weather",
+     "ok",
+     true
+    ],
+    [
+     "Weather",
+     "temp",
+     14
+    ],
+    [
+     "Weather",
+     "desc",
+     "Light rain"
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+900000ms",
+       "end": "@now+4500000ms",
+       "title": "Design review with the platform team",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "saver/laptop",
+   "name": "saver",
+   "panel": "../screensaver/SaverFace",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1500,
+   "props": {
+    "still": "file:///home/test/walls/bright.jpg",
+    "showing": true
+   },
+   "set": [
+    [
+     "@setting",
+     "notifPrivacy",
+     "never"
+    ],
+    [
+     "Weather",
+     "ok",
+     true
+    ],
+    [
+     "Weather",
+     "temp",
+     14
+    ],
+    [
+     "Weather",
+     "desc",
+     "Light rain"
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+900000ms",
+       "end": "@now+4500000ms",
+       "title": "Design review with the platform team",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "saver/night",
+   "name": "saver",
+   "panel": "../screensaver/SaverFace",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1500,
+   "props": {
+    "still": "file:///home/test/walls/night.jpg",
+    "showing": true
+   },
+   "set": [
+    [
+     "Weather",
+     "ok",
+     false
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "saver/long-dark",
+   "name": "saver",
+   "panel": "../screensaver/SaverFace",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1500,
+   "props": {
+    "still": "file:///home/test/walls/night.jpg",
+    "showing": true,
+    "longLevel": 1,
+    "longDark": true
+   },
+   "set": [
+    [
+     "@setting",
+     "notifPrivacy",
+     "never"
+    ],
+    [
+     "Weather",
+     "ok",
+     true
+    ],
+    [
+     "Weather",
+     "temp",
+     14
+    ],
+    [
+     "Weather",
+     "desc",
+     "Light rain"
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+900000ms",
+       "end": "@now+4500000ms",
+       "title": "Design review with the platform team",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true
+      }
+     ]
     ]
    ]
   }

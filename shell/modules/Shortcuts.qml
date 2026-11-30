@@ -27,7 +27,7 @@ Scope {
     GlobalShortcut {
         appid: "kuwai"
         name: "island-card"
-        description: "Island: answer the card it shows (a notification, an alarm) from the keyboard"
+        description: "Island: keyboard control for active card"
         onPressed: Island.cardKeys = !Island.cardKeys && (Notifs.peek !== null || Moments.card !== null)
     }
     GlobalShortcut {
@@ -39,13 +39,13 @@ Scope {
     GlobalShortcut {
         appid: "kuwai"
         name: "agents"
-        description: "Agents: every kitty pane and T3 thread, grown out of the island (the one place agents live)"
+        description: "Agents: open kitty panes and T3 threads"
         onPressed: Island.toggle("agents", "", "key")
     }
     GlobalShortcut {
         appid: "kuwai"
         name: "agents-go"
-        description: "Agents: go to the one that needs you (its kitty pane, its T3 thread); none: the list"
+        description: "Agents: jump to waiting session"
         onPressed: Agents.goNeeds()
     }
     GlobalShortcut {
@@ -153,7 +153,7 @@ Scope {
             else Quickshell.execDetached(["sh", "-c", "pkill -x waybar || exec " + (Hyde.hasShell ? "hyde-shell waybar" : "waybar")]);   // Waybar users: on/off (HyDE's, else plain)
         }
     }
-    GlobalShortcut { appid: "kuwai"; name: "caffeine"; description: "Caffeine: keep awake (no dim, lock or sleep)"; onPressed: Caffeine.toggle() }
+    GlobalShortcut { appid: "kuwai"; name: "caffeine"; description: "Caffeine: keep the screen on"; onPressed: Caffeine.toggle() }
     GlobalShortcut {
         appid: "kuwai"
         name: "updates"

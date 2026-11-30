@@ -8,7 +8,7 @@ const schema = {
       "@type": "WebPage",
       name: "kuwai Island",
       url: "https://kuwai.kitsunekode.in/island/",
-      description: "How the top-edge island rests, hovers, grows, and shows capsules.",
+      description: "States, gestures, split media orb/waveform, and capsules on kuwai's top-edge island.",
       isPartOf: { "@id": "https://kuwai.kitsunekode.in/#website" }
     },
     {
@@ -22,8 +22,8 @@ const schema = {
 };
 ---
 <BaseLayout
-  title="Island and capsules: kuwai"
-  description="Rest, hover, live activity, split agent and failure capsules, and idle project scans on kuwai's top-edge island."
+  title="Island & capsules: kuwai"
+  description="Swipe gestures, split media orb/waveform, hideable Agents, and balanced capsules on kuwai's top-edge island."
   canonicalPath="/island/"
   ogImage="/media/island/capsule-states.png"
   ogImageWidth={1460}
@@ -37,7 +37,7 @@ const schema = {
       <div class="container">
         <h1 class="subpage-title">The island</h1>
         <p class="section-intro">
-          One status surface per monitor at the top edge. It stays small at rest, opens a glance row on hover, and grows into full panels when you click or pull down.
+          One top-edge surface per monitor. Compact at rest, glance on hover, full panels on click or pull-down.
         </p>
       </div>
     </section>
@@ -45,24 +45,24 @@ const schema = {
     <section class="section">
       <div class="container">
         <div class="section-head">
-          <h2>Bar states</h2>
+          <h2>States &amp; gestures</h2>
         </div>
         <div class="req-grid">
           <div class="info-card">
-            <h3>Rest</h3>
-            <p class="card-p">Workspaces, clock, signal, battery, privacy dots, and any live activity (timer, recording, dictation, meeting, or music) share one compact row.</p>
+            <h3>Rest &amp; dot clicks</h3>
+            <p class="card-p">Workspaces, clock, privacy dots, and live activities. Click the white/red notification dot for Notifications; right-click for Controls.</p>
           </div>
           <div class="info-card">
-            <h3>Hover</h3>
-            <p class="card-p">After a short delay, the island widens into a glance row: workspace names, date, media card, notification summary, and status.</p>
+            <h3>Swipe left &amp; right</h3>
+            <p class="card-p">Swipe left on any capsule (Limits, Agents, System, Media) to hide it. Swipe right on the main notch to bring hidden capsules back.</p>
           </div>
           <div class="info-card">
-            <h3>Live activity</h3>
-            <p class="card-p">Timers, recordings, dictation, playback, and agent approvals take priority. A second bubble queues cleanly behind the current activity.</p>
+            <h3>Split media pill</h3>
+            <p class="card-p">Swipe left on playing media—or start a timer—to detach media into a compact orb/waveform pill. Glowing bars when playing; calm pause scrim when paused.</p>
           </div>
           <div class="info-card">
-            <h3>Expanded</h3>
-            <p class="card-p">Launcher, settings, calendar, controls, and the Agents/Usage/System/Cleanup strip grow from the same material with matched springs and corners.</p>
+            <h3>Dictation &amp; panels</h3>
+            <p class="card-p">The dictation pill sits top-center below the island during takes. Pull down or press hotkeys for Launcher, Agents, Usage, System, and Cleanup.</p>
           </div>
         </div>
 
@@ -82,19 +82,19 @@ const schema = {
     <section class="section section-alt">
       <div class="container">
         <div class="section-head">
-          <h2>Capsule states</h2>
-          <p class="section-intro">Background work floats beside the notch in separate pills. Active work, waiting approvals, rate limits, and failed sessions each have their own lane and colour so nothing gets buried.</p>
+          <h2>Capsules</h2>
+          <p class="section-intro">One main activity plus up to two balanced pills; overflow gathers behind <code>+N</code>.</p>
         </div>
 
         <figure class="media-frame">
           <img
             src="/media/island/capsule-states.png"
-            alt="Capsule states labelled Working, Needs you, Hit a limit, and Error"
+            alt="Capsule states labeled Working, Needs you, Hit a limit, and Error"
             width="1460"
             height="584"
             loading="lazy"
           >
-          <figcaption>Working, needs you, hit a limit, and error capsules beside the notch.</figcaption>
+          <figcaption>Working, needs you, hit a limit, and error states.</figcaption>
         </figure>
 
         <figure class="media-frame pill-strip">
@@ -105,14 +105,14 @@ const schema = {
             height="70"
             loading="lazy"
           >
-          <figcaption>Failed sessions stay separate from working agents, with a T3 corner badge when hosted in T3 Code.</figcaption>
+          <figcaption>Failed runs stay separate with a T3 badge.</figcaption>
         </figure>
 
         <ul class="plain-list">
-          <li><strong>Agents:</strong> kitty panes, T3 Code threads, and desktop agents; orange when approval is waiting (<code>Super+Ctrl+A</code> jumps directly to it), red in its own capsule when a session fails.</li>
-          <li><strong>Usage:</strong> limit bars and reset countdowns when an account approaches or hits a cap.</li>
-          <li><strong>System news:</strong> updates available, thermal or CPU warnings, or idle project reclaimable disk when <code>sweep</code> is installed.</li>
-          <li><strong>Minimised windows:</strong> <code>Super+O</code> tucks windows into a recall capsule beside the notch.</li>
+          <li><strong>Agents:</strong> Kitty panes, T3 threads, desktop agents. Orange on approval (<code>Super+Ctrl+A</code>), red on failure, hideable via swipe left.</li>
+          <li><strong>Usage:</strong> Account quota bars and reset countdowns.</li>
+          <li><strong>System news:</strong> Updates, thermal/CPU alerts, and Sweep space marks.</li>
+          <li><strong>Minimized windows:</strong> <code>Super+O</code> tucks windows into a recall pill.</li>
         </ul>
       </div>
     </section>
@@ -120,23 +120,23 @@ const schema = {
     <section class="section">
       <div class="container">
         <div class="section-head">
-          <h2>Idle projects with Sweep</h2>
-          <p class="section-intro">When <a href="https://github.com/KitsuneKode/sweep" class="inline-link" target="_blank" rel="noopener noreferrer">Sweep</a> is installed, Cleanup shows reclaimable build folders (<code>node_modules</code>, <code>target</code>, <code>.next</code>, caches) across idle projects alongside disk space. Nothing is deleted from the island: clicking opens Sweep's own interactive review in a terminal.</p>
+          <h2>Idle projects (Sweep)</h2>
+          <p class="section-intro">Read-only breakdown of reclaimable build folders via <a href="https://github.com/KitsuneKode/sweep" class="inline-link" target="_blank" rel="noopener noreferrer">Sweep</a>. Clicking opens interactive review in a terminal.</p>
         </div>
 
         <figure class="media-frame narrow-frame">
           <img
             src="/media/tour/sweep-typical.png"
-            alt="Sweep Idle projects panel showing Projects and Space tabs, dot bar breakdown by type, and largest idle projects"
+            alt="Sweep Idle projects panel showing dot bar breakdown and largest idle projects"
             width="460"
             height="526"
             loading="lazy"
           >
-          <figcaption>Cleanup → Idle projects: proportional dot bar breakdown by rebuild cost and largest idle repositories.</figcaption>
+          <figcaption>Cleanup → Idle projects.</figcaption>
         </figure>
 
         <p class="section-footnote">
-          Read the manual: <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/island.md" class="inline-link" target="_blank" rel="noopener noreferrer">docs/manual/island.md</a> and <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/design/SWEEP.md" class="inline-link" target="_blank" rel="noopener noreferrer">docs/design/SWEEP.md</a>.
+          Manual: <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/island.md" class="inline-link" target="_blank" rel="noopener noreferrer">island.md</a> · <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/design/SWEEP.md" class="inline-link" target="_blank" rel="noopener noreferrer">SWEEP.md</a>.
         </p>
       </div>
     </section>

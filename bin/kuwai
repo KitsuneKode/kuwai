@@ -32,6 +32,8 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai sandbox [start|list|status|input|capture|ipc|hypr|logs|stop|doctor]  ephemeral headless Hyprland + shell sandbox
   kuwai update install-helper     one password per update from then on (see kuwai update --help)
   kuwai pkg search|info|install|remove|installed|repo   software from Arch, the AUR and Flatpak (kuwai pkg help)
+  kuwai player cider love|library|alive · cider-token · link URL   what the playing app can do beyond play and pause
+  kuwai fonts apply|restore|status   the interface font for GTK, Qt and Electron apps (kuwai fonts --help)
   kuwai reload
 KUWAI_USAGE
 }
@@ -542,6 +544,8 @@ case ${1:-info} in
     sandbox) shift; exec "$HERE/kuwai-sandbox-session" "$@" ;;
     secrets) shift; exec "$HERE/kuwai-secrets" "$@" ;;
     update|updates) shift; exec "$HERE/kuwai-update" "$@" ;;
+    player) shift; exec "$HERE/kuwai-player" "$@" ;;
+    fonts) shift; exec "$HERE/kuwai-fonts" "$@" ;;
     pkg|pkgs|package|packages) shift; exec "$HERE/kuwai-pkgs" "$@" ;;
     feature|features) shift; cmd_feature "$@" ;;
     keyboard|kb) shift; cmd_keyboard "$@" ;;

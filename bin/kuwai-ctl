@@ -21,6 +21,7 @@ Control the running kuwai.
   kuwai bar [island|waybar]  which top bar: kuwai's island or HyDE's Waybar
   kuwai lock [--wait]        lock with kuwai's lock screen (--wait: until it is locked; hyprlock if the shell is down)
   kuwai fade [start|stop]    darken the screens before the idle lock
+  kuwai caffeine [on [1h|until|charging]|off|toggle|status]   keep the screen as it is (the lock still comes after an hour away)
   kuwai timer 10m [label]    a timer in the island (cancel · list)
   kuwai pomodoro             start/stop 25/5 focus cycles
   kuwai remind in 20m tea    a reminder ("at 5 call mum", "tomorrow 9am x"; list · clear)
@@ -432,7 +433,7 @@ case ${1:-} in
             target=$(git -C "$STABLE" rev-parse --verify -q "$ref^{commit}") || { echo "kuwai: $ref is not a commit" >&2; exit 1; }
         else
             remote=$(git -C "$STABLE" ls-remote --tags --refs origin 'refs/tags/v[0-9]*') || { echo "kuwai: can't list origin's release tags" >&2; exit 1; }
-            ref=$(printf '%s\n' "$remote" | awk 'NF == 2 { sub("^refs/tags/", "", $2); print $2 }' | sort -V | tail -n1)
+            ref=$(printf '%s\n' "$remote" | awk 'NF == 2 { sub("^refs/tags/", "", $2); if ($2 ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/) print $2 }' | sort -V | tail -n1)
             [ -n "$ref" ] || { echo "kuwai: origin has no release tag (v*); to follow a branch on purpose: kuwai update-self --ref origin/main" >&2; exit 1; }
             want=$(printf '%s\n' "$remote" | awk -v t="refs/tags/$ref" '$2 == t { print $1 }')
             git -C "$STABLE" fetch --quiet --no-tags origin "+refs/tags/$ref:refs/kuwai/release/$ref" || { echo "kuwai: git fetch of $ref failed" >&2; exit 1; }
@@ -519,7 +520,14 @@ case ${1:-} in
                    esac ;;
     bar)           shift; bar "$@" ;;
     lock)
-        if ! ipc lock lock 2>/dev/null; then
+        flag="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/kuwai/locked-${HYPRLAND_INSTANCE_SIGNATURE:-session}"
+        if ipc lock lock 2>/dev/null; then
+            :
+        elif [ -e "$flag" ] && [ -n "$(qs list -p "$SHELL_DIR" --json 2>/dev/null | jq -r '.[].pid' 2>/dev/null)" ]; then
+            [ "${2:-}" = --wait ] || exit 0
+            for _ in $(seq 60); do [ "$(ipc lock state)" = locked ] && exit 0; sleep 0.05; done
+            exit 1
+        else
             # shellcheck source=lib/fallback-lock.sh
             . "$KUWAI/lib/fallback-lock.sh"
             fallback_lock_confirmed && exit 0
@@ -536,6 +544,11 @@ case ${1:-} in
             exit 1
         fi ;;
     fade)          ipc fade "${2:-start}" >/dev/null 2>&1 ;;
+    caffeine)      case ${2:-toggle} in
+                       on) ipc caffeine on "${3:-}" ;;
+                       off|toggle|status) ipc caffeine "${2:-toggle}" ;;
+                       *) echo "usage: kuwai caffeine [on [1h|until|charging]|off|toggle|status]" >&2; exit 2 ;;
+                   esac ;;
     screensaver)   ipc screensaver "${2:-start}" ;;
     saver)
         dir="${XDG_DATA_HOME:-$HOME/.local/share}/kuwai-data/screensavers"

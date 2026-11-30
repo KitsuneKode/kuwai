@@ -10,7 +10,7 @@ const BUDS = "bluez_output.E4_98_E0_03_C9_C4.1";
 const BUDS_ADDR = "E4:98:E0:03:C9:C4";
 
 const NAMES = ["take", "choose", "play", "anchor", "defaultMoved", "quiet", "speaking", "changed", "arrived", "ask", "expect",
-               "left", "sayFellBack", "setVolume", "noteVolume", "setEq", "dev", "node", "eqFor", "knows", "start"];
+               "left", "sayFellBack", "playerKey", "notePlayer", "playerStates", "armResume", "resume", "setVolume", "noteVolume", "setEq", "dev", "node", "eqFor", "knows", "start"];
 
 function world(opts) {
   const o = opts || {};
@@ -18,7 +18,7 @@ function world(opts) {
   const nodes = {};
   const wp = { configured: o.configured || "", history: (o.history || []).slice() };
   const sim = {
-    cards: [], helpers: [], moves: [], configures: [], files: Object.assign({}, o.files || {}), running: o.running !== false,
+    cards: [], notes: [], played: [], helpers: [], moves: [], configures: [], files: Object.assign({}, o.files || {}), running: o.running !== false,
     advance(ms) { t += ms; },
     plug(name, kind, title, volume) {
       nodes[name] = { name, kind, title, address: kind === "bluetooth" ? BUDS_ADDR : "", audio: { volume, muted: false } };
@@ -78,10 +78,16 @@ function world(opts) {
     AudioRoute: { target: null },
     Saver: { away: false },
     Apps: { run() {} },
-    Moments: { showCard(c) { sim.cards.push(c); }, dropCard() {} },
+    Moments: { showCard(c) { sim.cards.push(c); }, dropCard() {}, show(m) { sim.notes.push(m); } },
+    Theme: { textSecondary: "grey" },
+    console: { info() {} },
+    MprisPlaybackState: { Stopped: 0, Playing: 1, Paused: 2 },
+    Mpris: { players: { values: [] } },
+    stoppedAt: {}, resumeWatch: null, lastPresent: [], goneList: [],
+    resumeCheck: { restart() { s.resume(); } },
     askLater: { restart() { s.ask(); } },
     expectFor: { restart() {}, stop() {} },
-    fellBack: { gone: "", to: "", restart() { s.sayFellBack(this.gone, this.to); } },
+    fellBack: { to: "", restart() { s.sayFellBack(this.to); } },
     settle: { restart() { pending = true; } },
     helper(args, then) {
       sim.helpers.push(args);
@@ -103,6 +109,12 @@ function world(opts) {
     sim.configures = [];
     t += 10_000;
   };
+  sim.player = (name, state) => {
+    const p = { dbusName: name, playbackState: state === "playing" ? 1 : 2, canPlay: true, play() { sim.played.push(name); p.playbackState = 1; s.notePlayer(p, true); } };
+    s.Mpris.players.values.push(p);
+    return p;
+  };
+  sim.pause = p => { p.playbackState = 2; s.notePlayer(p, false); };
   sim.eqWrites = () => sim.helpers.filter(h => h[0] === "eq" || h[0] === "migrate");
   return sim;
 }
@@ -131,8 +143,7 @@ test("WirePlumber still pointing at earbuds that left is re-pointed at the outpu
   expect(w.s.liveDefault).toBe(JA11);
   const ask = w.cards.filter(c => c.kind === "output");
   expect(ask.length).toBe(1);
-  expect(ask[0].title).toBe("Play through Sony WF-C510?");
-  expect(ask[0].sub).toBe("Sound stays on JA11");
+  expect(ask[0].title).toBe("Play on WF-C510?");
 });
 
 test("Play moves the sound once and writes no EQ: EasyEffects' own autoload follows the device", () => {
@@ -166,11 +177,8 @@ test("the earbuds in use go: WirePlumber's pick is kept, anchored, and they come
   expect(w.s.liveDefault).toBe(JA11);
   expect(w.moves).toEqual([BUDS, JA11]);
   expect(w.wp.configured).toBe(JA11);
-  const fb = w.cards.filter(c => c.kind === "fallback");
-  expect(fb.length).toBe(1);
-  expect(fb[0].title).toBe("Playing on JA11");
-  expect(fb[0].sub).toBe("WF-C510 disconnected");
-  expect(fb[0].choices.map(c => c.name)).toEqual([SPK]);
+  expect(w.cards.filter(c => c.kind !== "output")).toEqual([]);
+  expect(w.notes.map(n => n.label)).toEqual(["Sound on JA11"]);
   w.advance(60_000);
   w.cards = [];
   w.plug(BUDS, "bluetooth", "Sony WF-C510", 0.4);
@@ -192,7 +200,8 @@ test("the owner's order beats WirePlumber's memory: JA11 above D07 plays when th
   expect(w.s.liveDefault).toBe(JA11);
   expect(w.s.inUse).toBe(JA11);
   expect(w.wp.configured).toBe(JA11);
-  expect(w.cards.find(c => c.kind === "fallback").title).toBe("Playing on JA11");
+  expect(w.notes.map(n => n.label)).toEqual(["Sound on JA11"]);
+  expect(w.cards).toEqual([]);
 });
 
 test("a device set to always plays at once; one set to never says nothing and moves nothing", () => {
@@ -228,7 +237,7 @@ test("the JA11 unplugged with HDMI present: the speakers play, not the display W
   w.advance(60_000);
   w.unplug(JA11);
   expect(w.s.liveDefault).toBe(SPK);
-  expect(w.cards.find(c => c.kind === "fallback").title).toBe("Playing on Built-in Speakers");
+  expect(w.notes.map(n => n.label)).toEqual(["Sound on Built-in Speakers"]);
 });
 
 test("HDMI plugged in for a display never takes the sound or asks", () => {
@@ -306,19 +315,96 @@ test("locked, nothing asks; the sound still stays put", () => {
   expect(w.cards).toEqual([]);
 });
 
-test("earbuds connecting and dropping 100 times while music plays on the JA11: the sound never moves and EasyEffects is never touched", () => {
+test("earbuds connecting and dropping 100 times while music plays on the JA11: the sound never moves, EasyEffects is never touched, and only a real reconnect asks", () => {
   const w = world({ configured: BUDS, history: [JA11], files: FILES });
   w.boot(BOOT);
+  let asks = 0, since = Infinity;
   for (let i = 0; i < 100; i++) {
+    if (since >= O.REAPPEAR_MS) asks++;
     w.plug(BUDS, "bluetooth", "Sony WF-C510", 0.4);
     w.advance(i % 3 === 0 ? 200 : 9000);
     w.unplug(BUDS);
-    w.advance(i % 5 === 0 ? 50 : 4000);
+    since = i % 5 === 0 ? 50 : i % 2 ? 4000 : 7000;
+    w.advance(since);
   }
   expect(w.moves).toEqual([]);
   expect(w.s.liveDefault).toBe(JA11);
   expect(w.s.inUse).toBe(JA11);
   expect(w.eqWrites()).toEqual([]);
-  expect(w.cards.filter(c => c.kind === "fallback")).toEqual([]);
-  expect(w.cards.filter(c => c.kind === "output").length).toBe(100);
+  expect(w.notes).toEqual([]);
+  expect(asks).toBeGreaterThan(10);
+  expect(asks).toBeLessThan(100);
+  expect(w.cards.filter(c => c.kind === "output").length).toBe(asks);
+});
+
+test("the speakers re-appearing as the earbuds drop ask nothing, and nothing is asked on a disconnect", () => {
+  const w = world({ configured: JA11, files: FILES });
+  w.boot(BOOT);
+  w.plug(BUDS, "bluetooth", "Sony WF-C510", 0.4);
+  w.advance(3000);
+  w.run(() => w.cards.find(c => c.kind === "output").act.primary[1]());
+  w.unplug(SPK);
+  w.advance(60_000);
+  w.cards = [];
+  w.unplug(BUDS);
+  w.plug(SPK, "builtin", "Built-in Speakers", 0.4);
+  w.plug(D07, "usb", "Audiocular D07", 0.35);
+  expect(w.cards).toEqual([]);
+  expect(w.s.liveDefault).toBe(JA11);
+  expect(w.notes.map(n => n.label)).toEqual(["Sound on JA11"]);
+});
+
+test("a DAC re-applied by ACP or renamed comes back without a question; plugged in later, it asks", () => {
+  const w = world({ configured: JA11, files: FILES });
+  w.boot(BOOT.concat([[D07, "usb", "Audiocular D07", 0.35]]));
+  w.unplug(D07);
+  w.advance(800);
+  w.plug(D07, "usb", "Audiocular D07", 0.35);
+  expect(w.cards).toEqual([]);
+  w.unplug(D07);
+  w.advance(60_000);
+  w.plug(D07, "usb", "Audiocular D07", 0.35);
+  expect(w.cards.filter(c => c.kind === "output").map(c => c.title)).toEqual(["Play on Audiocular D07?"]);
+});
+
+test("music paused by the app as the earbuds drop plays on through the JA11; to the speakers, or paused long before, it stays paused", () => {
+  let w = world({ configured: JA11, files: FILES });
+  w.boot(BOOT);
+  const cider = w.player("cider", "playing");
+  const vlc = w.player("vlc", "paused");
+  w.plug(BUDS, "bluetooth", "Sony WF-C510", 0.4);
+  w.advance(3000);
+  w.run(() => w.cards.find(c => c.kind === "output").act.primary[1]());
+  w.advance(60_000);
+  w.unplug(BUDS);
+  w.advance(250);
+  w.pause(cider);
+  expect(w.played).toEqual(["cider"]);
+  w.advance(500);
+  w.pause(cider);
+  expect(w.played).toEqual(["cider"]);
+
+  w = world({ configured: SPK, files: FILES });
+  w.boot([[SPK, "builtin", "Built-in Speakers", 0.4]]);
+  const c2 = w.player("cider", "playing");
+  w.plug(BUDS, "bluetooth", "Sony WF-C510", 0.4);
+  w.advance(3000);
+  w.run(() => w.cards.find(c => c.kind === "output").act.primary[1]());
+  w.advance(60_000);
+  w.unplug(BUDS);
+  w.advance(250);
+  w.pause(c2);
+  expect(w.played).toEqual([]);
+
+  w = world({ configured: JA11, files: FILES });
+  w.boot(BOOT);
+  const c3 = w.player("cider", "playing");
+  w.plug(BUDS, "bluetooth", "Sony WF-C510", 0.4);
+  w.advance(3000);
+  w.run(() => w.cards.find(c => c.kind === "output").act.primary[1]());
+  w.advance(60_000);
+  w.unplug(BUDS);
+  w.advance(O.RESUME_AFTER_MS + 500);
+  w.pause(c3);
+  expect(w.played).toEqual([]);
 });

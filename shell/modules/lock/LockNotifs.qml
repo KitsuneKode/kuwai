@@ -86,7 +86,8 @@ Column {
     // Kept as a model of keys, so only what changed animates (a fresh array
     // would replay every card).
     ListModel { id: model }
-    onShownGroupsChanged: {
+    onShownGroupsChanged: Qt.callLater(stack.syncModel)
+    function syncModel() {
         const want = shownGroups.map(g => g.k);
         for (let i = model.count - 1; i >= 0; i--)
             if (want.indexOf(model.get(i).k) < 0) model.remove(i);

@@ -147,11 +147,19 @@ def test_sun_path_length_guard(tmp_path):
 
 
 def test_missing_render_node_returns_unqualified_fast(tmp_path):
+    if not Path("/usr/share/glvnd/egl_vendor.d/50_mesa.json").is_file():
+        pytest.skip("needs Mesa's EGL vendor file, checked before the render node")
     wt = make_fake_worktree(tmp_path / "wt")
     empty_dri = tmp_path / "empty-dri"
     empty_dri.mkdir()
     base = tmp_path / "k"
-    env = {**os.environ, "KUWAI_SBX_BASE": str(base), "KUWAI_SBX_DRI_DIR": str(empty_dri)}
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    for name in ("bwrap", "Hyprland", "hyprctl", "grim", "wtype", "dbus-daemon", "setpriv", "qs"):
+        (tools / name).write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        (tools / name).chmod(0o755)
+    env = {**os.environ, "KUWAI_SBX_BASE": str(base), "KUWAI_SBX_DRI_DIR": str(empty_dri),
+           "PATH": str(tools) + os.pathsep + os.environ.get("PATH", "")}
     t0 = time.monotonic()
     r = subprocess.run([str(BIN), "start", "--worktree", str(wt)], env=env, capture_output=True, text=True, timeout=5)
     elapsed = time.monotonic() - t0

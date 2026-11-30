@@ -46,12 +46,19 @@ Item {
     function ask() { asking = true; settle.restart(); entry.focusField(); stir(); }
     Timer { id: settle; interval: 12000; onTriggered: if (view.lock.password === "" && !view.lock.checking) view.asking = false }
     Connections { target: view.lock; function onPasswordChanged() { view.stir(); if (view.lock.password !== "") { view.asking = true; settle.restart(); } } }
+    Component.onCompleted: if (view.lock.password !== "") { asking = true; settle.restart(); }
 
     // Unlocking: the blur clears and the wallpaper settles to the desktop's
     // own size while everything on it lifts away; then the lock goes, onto
     // that same wallpaper (Lock.qml waits for this).
     readonly property real move: Theme.reduceMotion ? 0 : 1
     property real u: 0
+    property real reveal: preview ? 1 : 0
+    NumberAnimation on reveal {
+        running: !view.preview
+        from: 0; to: 1; duration: Theme.pulseMs
+        easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
+    }
     SequentialAnimation {
         id: unlockAnim
         PauseAnimation { duration: Theme.reduceMotion ? 0 : Theme.unlockLeadMs }
@@ -77,7 +84,7 @@ Item {
                 source: Hyde.wallpaper ? "file://" + Hyde.wallpaper : ""      // none: the desktop's ground below (Theme.desktop)
                 sourceSize: Qt.size(640, 360)
                 fillMode: Image.PreserveAspectCrop
-                asynchronous: true
+                asynchronous: false
                 visible: false
             }
             MultiEffect { anchors.fill: parent; source: wall; blurEnabled: true; blur: 1; blurMax: 48; saturation: 0.55 }
@@ -108,7 +115,7 @@ Item {
             id: sharp
             anchors.fill: parent
             visible: false
-            source: view.asking || view.lock.checking || view.lock.leaving || view.u > 0 ? wall.source : ""
+            source: view.asking || view.lock.checking || view.lock.leaving || view.lock.fingerReady || view.u > 0 ? wall.source : ""
             sourceSize: Qt.size(view.width, view.height)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
@@ -155,19 +162,14 @@ Item {
     Item {
         id: content
         anchors.fill: parent
-        opacity: 1 - view.u
-        transform: Translate { y: -view.u * 40 * view.move }
+        opacity: view.reveal * (1 - view.u)
+        transform: Translate { y: ((1 - view.reveal) * Theme.s2 - view.u * 40) * view.move }
         scale: 1 + view.u * 0.03 * view.move
 
         // ── Status in the corner, a timer in the island ──────────────────────
         LockCorner {
             id: corner
-            shown: view.preview ? 1 : 0
-            NumberAnimation on shown {
-                running: !view.preview
-                from: 0; to: 1; duration: Theme.pulseMs
-                easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
-            }
+            shown: view.reveal
         }
 
         // ── Date, time, glance ───────────────────────────────────────────────
@@ -228,7 +230,7 @@ Item {
                 anchors.bottom: parent.bottom
                 opacity: Math.max(0, 1 - ask.value * 2)
                 visible: opacity > 0.01
-                text: "Press any key to unlock"
+                text: view.lock.fingerReady ? "Touch the sensor or press any key" : "Press any key to unlock"
                 size: Theme.tLockBody; weight: Theme.wMedium
                 color: Qt.alpha(view.tint, Theme.lockHintAlpha)
             }

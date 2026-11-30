@@ -61,6 +61,9 @@ Singleton {
         root.shareSyncTries++;
         Hyprland.dispatch("kuwai.privacy_resync()");
     }
+    function clearSharing() {
+        Hyprland.dispatch("kuwai.privacy_clear()");
+    }
     Timer {
         interval: [1000, 2000, 4000, 8000, 15000, 30000][Math.min(5, root.shareSyncTries)]
         repeat: true

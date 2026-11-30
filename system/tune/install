@@ -191,6 +191,19 @@ take() {
     fi
 }
 
+unit_as_wanted() {
+    [ $LIVE = 1 ] || return 1
+    local verb=${1%% *} unit=${1#* } now
+    now=$(systemctl is-enabled "$unit" 2>/dev/null || true)
+    case $verb in
+        enable) [ "$now" = enabled ] ;;
+        disable) [ "$now" != enabled ] ;;
+        unmask) [ "$now" != masked ] ;;
+        mask) [ "$now" = masked ] ;;
+        *) return 1 ;;
+    esac
+}
+
 state_of() {
     local p=$1 rel u all=1 any=0
     if [ "$p" = wait-online ]; then
@@ -202,7 +215,7 @@ state_of() {
     done
     while read -r u; do
         [ -n "$u" ] || continue
-        if recorded "$u"; then any=1; else all=0; fi
+        if recorded "$u" || unit_as_wanted "$u"; then any=1; else all=0; fi
     done < <(units_of "$p")
     if [ $all = 1 ]; then echo installed; elif [ $any = 1 ]; then echo partly; else echo -; fi
 }

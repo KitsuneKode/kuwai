@@ -180,17 +180,32 @@ moves. A device connecting never pushes one aside. Locked, the lock island
 has the same answers.
 
 Sound outputs ask the same way (`modules/island/OutputCard.qml`, decided by
-`services/Outputs.qml` with its logic in `services/outputs.mjs`): an output
-connecting asks "Play through Sony WF-C510?" with Not now · Play under the
-words, the device's photo or kind on the left with its link badge, and nothing
-switches until Play. The output in use going says "Playing on JA11" once, in
-green, with what went under it; a tap opens the other outputs that are here
-as buttons. Either takes the place of the plain Connected / Disconnected card
-for that moment, never adds a second one: a Bluetooth link's card is handed to
-Outputs and waits for the device's sound (`Outputs.expect`), and a Disconnected
-card waits a beat for the fallback. Both enter as the alarm cards do; the ask
-turning into "Playing on" in the same card is an in-place update, a 1.02 pulse
-of the mark, never a second entrance.
+`services/Outputs.qml` with its logic in `services/outputs.mjs`). Only a
+Bluetooth or USB output really connecting asks: "Play on WF-C510?", its
+battery under the words, the device's photo or kind on the left with its link
+badge, and Not now · Play as two equal buttons on the card's grid (16 px in on
+every side). Nothing switches until Play. Nothing asks for HDMI or the
+built-in card, for a device back within 5 s (ACP or WirePlumber re-applying
+it, a node renamed, a Bluetooth profile change: `freshConnect`), or for
+anything appearing within 2 s of another output going. Nothing ever asks on a
+disconnect.
+
+The output in use going is silent: the sound moves to the highest output in
+the owner's order still here (JA11 above D07), and the notch says "Sound on
+JA11" once as a plain moment, inside its budget. If that output is
+headphone-class (USB or Bluetooth) and a player that was playing in the second
+before pauses itself within 3 s of the move, it is resumed once
+(`resumeArm`/`toResume`); never to speakers, never a player paused before,
+never later. Music stopped when the earbuds dropped although kuwai pauses
+nothing (`docs/research/2026-11-30-earbuds-disconnect.md`).
+
+The card enters on the island's own reveal (the content's fade, a 0.92 → 1
+scale from the top and an 8 px rise, all from the shape's spring) and leaves
+the same way. Swiped up, it is the shape: the island's bottom edge and the
+card follow the pointer 1:1, the card fading with the distance; let go past
+45 px or flicked up and it goes as Not now does, at the pointer's speed; short
+of that it springs home. Esc (with the card's keys) and a click outside are
+Not now too.
 
 ![Alarm, reminder and timer cards](media/island-alarm-cards.gif)
 

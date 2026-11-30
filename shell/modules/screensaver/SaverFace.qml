@@ -1,0 +1,56 @@
+import QtQuick
+import qs.config
+import qs.modules.lock
+
+Item {
+    id: face
+
+    property string still: ""
+    property bool zoom: false
+    property bool showing: true
+    property real longLevel: 0
+    property bool longDark: false
+
+    Image {
+        visible: face.still !== ""
+        anchors.fill: parent
+        source: face.still !== "" && !face.longDark ? face.still : ""
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        sourceSize: Qt.size(Math.min(face.width, 1920), Math.min(face.height, 1080))
+        scale: 1.06
+        NumberAnimation on scale {
+            running: face.zoom && face.still !== "" && !Theme.reduceMotion
+            from: 1.06; to: 1.12; duration: Theme.saverZoomMs
+            easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.15) }
+            GradientStop { position: 0.6; color: Qt.rgba(0, 0, 0, 0.25) }
+            GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.55) }
+        }
+    }
+    ClockGround {
+        id: ground
+        anchors.fill: parent
+        opacity: 0
+        source: face.still
+        ink: clock.ink
+        base: 0.15
+        want: 4.5
+        area: Qt.rect(face.width * clock.margin, face.height * clock.margin, face.width * (1 - 2 * clock.margin), face.height * (1 - 2 * clock.margin))
+    }
+    Rectangle { anchors.fill: parent; color: "black"; opacity: face.still !== "" ? ground.shade : 0; visible: opacity > 0.005 }
+    Rectangle { anchors.fill: parent; color: "black"; opacity: face.longLevel; visible: opacity > 0.001 }
+
+    SaverClock {
+        id: clock
+        areaW: face.width; areaH: face.height
+        showing: face.showing
+        dark: face.longDark
+        level: face.longLevel
+    }
+}

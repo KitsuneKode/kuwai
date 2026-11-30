@@ -543,12 +543,13 @@ def gpgv(raw, name, digest, keyring, trusted, work):
     check_fields(fields, name)
     if tree_digest(message) != digest:
         raise Refused(f"the digest asked for isn't the one {name}'s tag names")
-    home = os.path.join(work, "gnupg")
+    sub = tempfile.mkdtemp(prefix="gpgv-", dir=work)
+    home = os.path.join(sub, "gnupg")
     os.mkdir(home, 0o700)
-    write_new(os.path.join(work, "payload"), payload, 0o600)
-    write_new(os.path.join(work, "payload.sig"), sig, 0o600)
+    write_new(os.path.join(sub, "payload"), payload, 0o600)
+    write_new(os.path.join(sub, "payload.sig"), sig, 0o600)
     r = subprocess.run([GPGV, "--homedir", home, "--status-fd", "1", "--keyring", keyring,
-                        os.path.join(work, "payload.sig"), os.path.join(work, "payload")],
+                        os.path.join(sub, "payload.sig"), os.path.join(sub, "payload")],
                        env=ROOT_ENV, stdin=subprocess.DEVNULL, capture_output=True)
     signer = signer_of(r.stdout.decode("utf-8", "replace"), trusted)
     if r.returncode != 0:
@@ -564,6 +565,36 @@ def current_name(base):
     name = target[len("releases/"):] if target.startswith("releases/") else ""
     version(name)
     return name
+
+
+def trusted_keyring(signers, current_dir, work):
+    keys_dir = os.path.join(signers, "keys")
+    if os.path.isdir(keys_dir) and any(f.endswith(".asc") for f in os.listdir(keys_dir)):
+        src_dir = keys_dir
+    elif current_dir and os.path.isdir(os.path.join(current_dir, "release-signers")):
+        src_dir = os.path.join(current_dir, "release-signers")
+    else:
+        return None
+    data = dearmor(asc_files([src_dir]))
+    keyring = os.path.join(work, "trusted-keyring.gpg")
+    write_new(keyring, data, 0o644)
+    return keyring
+
+
+def store_signer_keys(signers, src_dir, top):
+    keys_dir = os.path.join(signers, "keys")
+    root_folder(keys_dir, top)
+    keep = set()
+    for p in asc_files([src_dir]):
+        fn = os.path.basename(p)
+        keep.add(fn)
+        write_atomic(os.path.join(keys_dir, fn), read_small(p), 0o644)
+    for fn in os.listdir(keys_dir):
+        if fn.endswith(".asc") and fn not in keep:
+            try:
+                os.unlink(os.path.join(keys_dir, fn))
+            except OSError:
+                pass
 
 
 def install(src, tag_file, name, digest, asked, allow_older):
@@ -585,16 +616,24 @@ def install(src, tag_file, name, digest, asked, allow_older):
         raise Refused("root takes a new release key only from a release signed by one it already trusts "
                       "(release-signers/README, Changing keys)")
     trusted = asked if first else trusted
+    current = current_name(base)
+    current_dir = os.path.join(base, "releases", current) if current else None
     work = tempfile.mkdtemp(prefix=".incoming-", dir=base)
     try:
         tree = os.path.join(work, "tree")
         copy_tree(src, tree)
         raw = read_small(tag_file)
-        keyring, listed = release_keyring(tree, work)
-        signer = gpgv(raw, name, digest, keyring, trusted, work)
+        incoming_keyring, listed = release_keyring(tree, work)
+        stored_ring = None if first else trusted_keyring(signers, current_dir, work)
+        if stored_ring:
+            try:
+                signer = gpgv(raw, name, digest, stored_ring, trusted, work)
+            except Refused:
+                signer = gpgv(raw, name, digest, incoming_keyring, trusted, work)
+        else:
+            signer = gpgv(raw, name, digest, incoming_keyring, trusted, work)
         if manifest_dir(tree) != digest:
             raise Refused(f"root's copy isn't the tree {name}'s signature names")
-        current = current_name(base)
         older = bool(current) and version(name) < version(current)
         if older and not allow_older:
             raise Refused(f"{name} is older than root's {current}; nothing changed")
@@ -607,6 +646,8 @@ def install(src, tag_file, name, digest, asked, allow_older):
         os.rename(tree, dest)
         write_atomic(dest + ".tag", raw, 0o644)
         root_folder(signers, top)
+        if not older:
+            store_signer_keys(signers, os.path.join(dest, "release-signers"), top)
         write_atomic(os.path.join(signers, "fingerprints"), ("\n".join(sorted(adopted)) + "\n").encode(), 0o644)
         link = os.path.join(base, f".current-{secrets.token_hex(6)}")
         os.symlink(f"releases/{name}", link)

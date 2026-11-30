@@ -1,5 +1,5 @@
 {
-  "total_comment_lines": 6935,
+  "total_comment_lines": 6932,
   "files_with_comments": 251,
   "files": {
     "shell/components/ActionMenu.qml": 23,
@@ -117,7 +117,7 @@
     "shell/modules/lock/GoodbyeOverlay.qml": 3,
     "shell/modules/lock/GreeterView.qml": 46,
     "shell/modules/lock/HoldButton.qml": 7,
-    "shell/modules/lock/Lock.qml": 50,
+    "shell/modules/lock/Lock.qml": 48,
     "shell/modules/lock/LockCorner.qml": 9,
     "shell/modules/lock/LockIsland.qml": 22,
     "shell/modules/lock/LockMedia.qml": 16,
@@ -184,7 +184,7 @@
     "shell/services/SystemStats.qml": 29,
     "shell/services/T3Code.qml": 40,
     "shell/services/Timers.qml": 14,
-    "shell/services/Updates.qml": 104,
+    "shell/services/Updates.qml": 103,
     "shell/services/WallFx.qml": 52,
     "shell/services/Weather.qml": 16,
     "shell/services/Wellbeing.qml": 17,

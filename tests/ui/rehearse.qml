@@ -43,6 +43,7 @@ ShellRoot {
             id: fakeLock
             property color accent: Theme.accent
             property bool checking: false
+            property bool capsLock: false
             property int failures: 0
             property string desktopWall: ""
             property string error: ""
@@ -120,8 +121,10 @@ ShellRoot {
                 const cx = item.leftPadding + (ha === Text.AlignHCenter ? freeW / 2 : ha === Text.AlignRight ? freeW : 0);
                 const cy = item.topPadding + (va === Text.AlignVCenter ? freeH / 2 : va === Text.AlignBottom ? freeH : 0);
                 const morphed = item.parent && item.parent.capH !== undefined;
+                const inked = morphed && item.parent.inkBox !== undefined;
+                const ink = inked ? item.parent.inkBox : null;
                 out.texts.push({
-                    t: item.text.slice(0, 60), box: morphed ? box(item.parent, 0, 0, item.parent.width, item.parent.height) : box(item, cx, cy, cw, ch), own: morphed ? box(item.parent, 0, 0, item.parent.width, item.parent.height) : box(item, 0, 0, item.width, item.height),
+                    t: item.text.slice(0, 60), box: inked ? box(item.parent, ink.x, ink.y, ink.width, ink.height) : morphed ? box(item.parent, 0, 0, item.parent.width, item.parent.height) : box(item, cx, cy, cw, ch), own: morphed ? box(item.parent, 0, 0, item.parent.width, item.parent.height) : box(item, 0, 0, item.width, item.height),
                     size: item.font.pixelSize, weight: item.font.weight, family: item.font.family, drawn: item.fontInfo.family,
                     color: String(item.color), op: r1(here.op), on: item.enabled,
                     cut: item.truncated, elides: item.elide !== Text.ElideNone, wraps: item.wrapMode !== Text.NoWrap,
@@ -236,6 +239,7 @@ ShellRoot {
                 hosted = comp.createObject(stage, props);
                 if (!hosted) { fail("scene " + s.id + ": " + s.panel + " did not start: " + comp.errorString()); return; }
                 if (s.workspace) for (const w of windowsOf()) w.screenWs = s.workspace;
+                for (const w of windowsOf()) for (const k in (s.windows || {})) w[k] = stage.resolve(s.windows[k]);
                 for (const c of (s.calls || [])) hosted[c[0]].apply(hosted, stage.resolve(c[1] || []));
                 for (const k in (s.after || {})) hosted[k] = stage.resolve(s.after[k]);
                 settle.interval = s.settle || 900;
@@ -260,13 +264,23 @@ ShellRoot {
                     }
                     it = wins[0].contentItem;
                     const all = Array.from(it.children).filter(c => c.visible && c.width > 1 && c.height > 1);
-                    const part = all.filter(c => stage.kind(c) !== "Elevation" && c.width * c.height < 0.9 * it.width * it.height);
-                    const seen = part.length ? part : all;
-                    const x0 = Math.min(...seen.map(c => c.x)), y0 = Math.min(...seen.map(c => c.y));
-                    const x1 = Math.max(...seen.map(c => c.x + c.width)), y1 = Math.max(...seen.map(c => c.y + c.height));
+                    const limit = 0.9 * it.width * it.height;
+                    const boxes = [];
+                    function collectBoxes(node, ox, oy) {
+                        for (const c of Array.from(node.children || [])) {
+                            if (!c.visible || c.opacity < 0.02 || c.width <= 1 || c.height <= 1) continue;
+                            if (stage.kind(c) === "Elevation") continue;
+                            if (c.width * c.height < limit) boxes.push([ox + c.x, oy + c.y, ox + c.x + c.width, oy + c.y + c.height]);
+                            else collectBoxes(c, ox + c.x, oy + c.y);
+                        }
+                    }
+                    collectBoxes(it, 0, 0);
+                    const seen = boxes.length ? boxes : all.map(c => [c.x, c.y, c.x + c.width, c.y + c.height]);
+                    const x0 = Math.max(0, Math.min(...seen.map(b => b[0]))), y0 = Math.max(0, Math.min(...seen.map(b => b[1])));
+                    const x1 = Math.min(it.width, Math.max(...seen.map(b => b[2]))), y1 = Math.min(it.height, Math.max(...seen.map(b => b[3])));
                     holder.width = it.width; holder.height = it.height;
                     holder.x = -x0; holder.y = -y0;
-                    clipper.width = x1 - x0; clipper.height = y1 - y0;
+                    clipper.width = Math.max(1, x1 - x0); clipper.height = Math.max(1, y1 - y0);
                     for (const c of all) c.parent = holder;
                     it = holder; grab = clipper; stage.ref = clipper;
                 }
@@ -287,7 +301,7 @@ ShellRoot {
                 }
                 const out = { id: s.id, panel: s.panel, kind: s.kind || "typical", scale: Theme.textScale,
                               w: grab.width, h: grab.height, wants: stage.screen && !(stage.cur && stage.cur.size) ? [grab.width, grab.height] : [stage.r1(it.implicitWidth), stage.r1(it.implicitHeight)],
-                              texts: [], targets: [], scrolls: [], covers: [], waiting: 0, wordless: s.wordless === true };
+                              texts: [], targets: [], scrolls: [], covers: [], waiting: 0, wordless: s.wordless === true, midway: s.midway === true };
                 stage.walk(it, { clip: null, op: 1, scroll: false, path: [], layer: 0 }, out);
                 // In pieces: a log line has a length the logger may cut.
                 const json = JSON.stringify(out);
