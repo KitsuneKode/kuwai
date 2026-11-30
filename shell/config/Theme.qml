@@ -486,6 +486,7 @@ Singleton {
     readonly property int cardUnlinkMs: 420
     readonly property int unlockLeadMs: 60
     readonly property int unlockMs: 320
+    readonly property int lockEnterMs: 460
     readonly property int unlockReleaseMs: (reduceMotion ? 0 : unlockLeadMs) + unlockMs + 20
     readonly property int shackleWaitMs: 380
     readonly property int shackleShutMs: 260
