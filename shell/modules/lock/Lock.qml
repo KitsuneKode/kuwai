@@ -60,8 +60,7 @@ Scope {
         missed = false;
         recount();
         enrolled.running = true;
-        mark.command = ["sh", "-c", 'mkdir -p "$(dirname "$1")" && : > "$1"', "sh", flag];
-        mark.running = true;
+        lockMarker.request(true);
         locked = true;
         fading = false;
         // Type the password in your first layout, not whatever was last on.
@@ -69,11 +68,10 @@ Scope {
     }
     function unlocked() {
         fingerAgain.stop();
-        mark.command = ["rm", "-f", flag];
-        mark.running = true;
+        lockMarker.request(false);
         locked = false;
     }
-    Process { id: mark }
+    LockMarker { id: lockMarker; path: root.flag }
     // Started (or restarted after a crash) while the flag says locked: lock again.
     FileView {
         path: root.flag
