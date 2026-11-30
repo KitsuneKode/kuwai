@@ -127,6 +127,7 @@ Scope {
     Timer { id: fingerAgain; interval: 1500; onTriggered: root.listen() }
     readonly property string pamPassword: Omarchy.lockPam.password
     readonly property string pamFinger: Omarchy.lockPam.finger
+    onPamFingerChanged: if (locked && !leaving && !talking) { enrolled.running = false; enrolled.running = true; }
     property bool fingerTurn: false
     property bool switching: false
     function listen() {

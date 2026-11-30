@@ -191,6 +191,8 @@ hypr_version() {
 
 # shellcheck source=lib/hyde.sh
 . "$REPO/lib/hyde.sh" 2>/dev/null || hyde_here() { return 1; }
+. "$REPO/lib/platform.sh"
+. "$REPO/lib/omarchy.sh"
 hyde_report() {
     step "HyDE (optional)"
     if hyde_here; then
@@ -254,6 +256,7 @@ KDIR=$CFG/kuwai/hypr
 
 kuwai_dir() {
     local old=$CFG/hypr/hyprland.lua
+    if platform_is omarchy; then printf '%s\n' "$KDIR"; return; fi
     if [ ! -f "$KDIR/hyprland.lua" ] && { ORIG manages "$old" 2>/dev/null || grep -qs KUWAI_ROOT "$old"; }; then
         printf '%s\n' "$CFG/hypr"
     else
@@ -453,7 +456,11 @@ install_all() {
         fi
     fi
 
-    login_session
+    if platform_is omarchy && [ $NO_SERVICES = 0 ]; then
+        adapter_install
+    else
+        login_session
+    fi
     pin_prompt
 
     [ $DRY = 1 ] || { step "Original state"; ok "kept in $STATE/original (./install.sh --uninstall puts it back)"; }
@@ -463,9 +470,13 @@ install_all() {
     say "  sudo $LIB/current/system/install     alarms that wake the laptop from sleep"
     say "  kuwai feeds gmail-setup        Gmail notifications (the app password goes to your keyring)"
 
-    [ $DRY = 1 ] || doctor
     say ""
-    say "Done. Log out and pick kuwai on the login screen (from a console: kuwai-session)."
+    if platform_is omarchy && [ $NO_SERVICES = 0 ]; then
+        say "Done. Log out and back in to start the overlay."
+    else
+        [ $DRY = 1 ] || doctor
+        say "Done. Log out and pick kuwai on the login screen (from a console: kuwai-session)."
+    fi
 }
 
 uninstall_all() {
