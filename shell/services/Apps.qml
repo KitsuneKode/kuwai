@@ -23,7 +23,7 @@ Singleton {
         if (!unit) return cmd;
         return ["systemd-run", "--user", "--collect", "--quiet", "--slice=app.slice",
                 "--description=kuwai: opened from the shell",
-                "--property=ExitType=cgroup",
+                "--property=ExitType=cgroup", "--property=OOMScoreAdjust=500",
                 "--property=StandardOutput=null", "--property=StandardError=null",
                 "--working-directory=" + safeDir(dir), "--"].concat(cmd);
     }

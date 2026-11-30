@@ -207,3 +207,9 @@ def test_the_fallback_always_says_why():
     body = source.split("fall_back() {", 1)[1].split("\n}", 1)[0]
     assert "why=${why:-" in body
     assert body.index("why=${why:-") < body.index("notify_critical")
+
+
+def test_what_the_shell_opens_goes_before_the_session_under_memory_pressure():
+    for path in ("shell/services/Apps.qml", "bin/kuwai-feeds"):
+        assert '"--property=OOMScoreAdjust=500"' in (REPO / path).read_text(), path
+    assert "OOMScoreAdjust" not in "".join(unit("kuwai-shell.service")), "the shell keeps the manager's default"
