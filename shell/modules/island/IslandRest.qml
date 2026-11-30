@@ -57,7 +57,8 @@ Item {
     // the time (plus a privacy dot when one is lit). Anything alive (music,
     // a moment, a password, dictation, a recording) takes its place.
     readonly property bool mini: compact && activity === ""
-    readonly property int markBudget: 2
+    readonly property bool marksOpen: !!bar && (bar.near || bar.hovered)
+    readonly property int markBudget: marksOpen ? 6 : 2
     readonly property bool privacyOn: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse)
     readonly property var miniMarks: {
         if (!mini || helloFocus) return [];
@@ -779,23 +780,32 @@ Item {
             Accessible.role: Accessible.StaticText
             Accessible.name: "Caffeine on, " + Caffeine.endsText
         }
-        Label {
+        Item {
             visible: rest.miniHeld.length > 0
             anchors.verticalCenter: parent.verticalCenter
-            text: "+" + rest.miniHeld.length
-            size: Theme.tCaption; weight: Theme.wSemibold; rounded: true
-            tabular: true
-            color: Theme.textSecondary
-            HoverHandler { id: moreHover; margin: Theme.s2 }
-            TapHandler { margin: Theme.s2; onTapped: { rest.bar.full = true; rest.bar.grown = true; } }
-            Tip { text: rest.miniHeld.length === 1 ? "One more thing to see · click" : rest.miniHeld.length + " more things to see · click"; shown: moreHover.hovered; below: true }
+            width: Theme.s3; height: Theme.s5
+            Rectangle {
+                anchors.centerIn: parent
+                width: Theme.sp(4); height: width; radius: width / 2
+                color: Qt.alpha(Theme.textSecondary, 0.75)
+            }
+            MouseArea {
+                id: moreHit
+                anchors.centerIn: parent
+                width: Theme.s5; height: Theme.s5
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { rest.bar.full = true; rest.bar.grown = true; }
+            }
+            readonly property alias hovered: moreHit.containsMouse
+            Tip { text: rest.miniHeld.length === 1 ? "One more thing to see · click" : rest.miniHeld.length + " more things to see · click"; shown: moreHit.containsMouse; below: true }
             Accessible.role: Accessible.Button
             Accessible.name: rest.miniHeld.length + " more"
             Accessible.onPressAction: { rest.bar.full = true; rest.bar.grown = true; }
         }
         IslandStatus { visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; bar: rest.bar }
         HoverHandler { enabled: !rest.compact; cursorShape: Qt.PointingHandCursor }
-        TapHandler { enabled: parent.width > 0 && !rest.compact; margin: Math.max(Theme.s1, Math.ceil((Theme.s5 - Math.min(parent.width, parent.height)) / 2)); onTapped: if (!agents.hovered && !moreHover.hovered && !missedHover.hovered && !t3mark.hovered && !trailSys.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
+        TapHandler { enabled: parent.width > 0 && !rest.compact; margin: Math.max(Theme.s1, Math.ceil((Theme.s5 - Math.min(parent.width, parent.height)) / 2)); onTapped: if (!agents.hovered && !moreHit.containsMouse && !missedHover.hovered && !t3mark.hovered && !trailSys.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
         Accessible.role: Accessible.Button
         Accessible.name: "Status, open Control Center"
         Accessible.onPressAction: Notifs.toggleCenter("controls", "pointer", rest.bar.screenName)
