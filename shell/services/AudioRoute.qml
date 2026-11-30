@@ -43,11 +43,16 @@ Singleton {
         ? Pipewire.nodes.values.find(n => n.name === configured && n.type === PwNodeType.AudioSink) || null : null
     readonly property var target: behind || idleBehind
     readonly property var output: eeDefault ? (target || sink) : sink
-    readonly property bool effects: !!eeSink && !!output && !!target && target.name === output.name
-    readonly property string preset: output && Outputs.knows(output.name) ? (Outputs.eqFor(output.name) || O.FLAT) : lastPreset
+    readonly property bool running: !!eeSink
+    readonly property bool effects: running && !!output && !!target && target.name === output.name
+    readonly property string preset: {
+        if (!output) return "";
+        const auto = O.autoloadEq(Outputs.report, output.name);
+        return auto !== null ? (auto || O.FLAT) : lastPreset;
+    }
     readonly property string codec: output ? String((output.properties || {})["api.bluez5.codec"] || "") : ""
     readonly property var device: output ? Outputs.dev(output.name) : null
-    readonly property var summary: O.route({ title: device ? device.title : output ? (output.nickname || output.description || "") : "",
-                                            effects: effects, bypass: bypass, preset: preset, codec: codec })
+    readonly property var summary: O.route({ name: output ? output.name || "" : "", title: device ? device.title : output ? (output.nickname || output.description || "") : "",
+                                            detail: device ? device.detail : "", running: running, effects: effects, bypass: bypass, preset: preset, codec: codec })
     PwObjectTracker { objects: [root.sink, root.output, root.eeSink].filter(n => n) }
 }

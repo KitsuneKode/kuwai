@@ -4,10 +4,14 @@
   kuwai-sound status            one JSON object: EasyEffects' output presets, and for every output
                                 PipeWire has now its routes, the active one, the preset EasyEffects
                                 will load for it and any autoload file it no longer reads
-  kuwai-sound eq NODE PRESET    makes EasyEffects load PRESET on NODE, for each of its output routes;
-                                an empty PRESET loads "No effects" (an empty chain kuwai writes once)
-  kuwai-sound migrate           rewrites the old one-file-per-device autoload files as EasyEffects 8
-                                reads them, for the outputs that are here
+  kuwai-sound eq NODE PRESET [--now]
+                                makes EasyEffects load PRESET on NODE, for each of its output routes;
+                                an empty PRESET loads "No effects" (an empty chain kuwai writes once).
+                                --now also loads it into a running EasyEffects (for the output in use)
+  kuwai-sound start             starts EasyEffects through its user unit (easyeffects.service), the one
+                                way kuwai starts it; never runs it itself
+  kuwai-sound migrate           writes the autoload files EasyEffects 8 reads for the old
+                                one-file-per-device ones, for the outputs that are here
 
 EasyEffects 8.3 matches an autoload file by name: <node name>:<route description>.json, with "/" in
 either written "_" (presets_autoload_manager.cpp, getFilePath). The route is the device's active
@@ -15,12 +19,19 @@ output route as PipeWire describes it ("Analog Output", "Headphones", "HDMI / Di
 same text `pactl list sinks` prints for each port. A file named <node name>.json, or one whose route
 is a card profile ("analog-stereo"), is never read: EasyEffects then keeps whatever preset it had.
 
+EasyEffects re-reads every autoload file it lists each time that folder changes, and a file that
+went away between its listing and its read aborts it (8.3.3, presets_list_model.cpp). So nothing in
+a folder EasyEffects watches is ever deleted or half-written here: a file is written whole in a
+staging folder beside them and renamed into place, only when its content changes; old files stay.
+
 Nothing here changes a default output, a volume, a stream or a running service.
 """
+import errno
 import json
 import os
 import subprocess
 import sys
+import tempfile
 
 FLAT = "No effects"
 FLAT_PRESET = {"output": {"blocklist": [], "plugins_order": []}}
@@ -43,6 +54,10 @@ def autoload_dir():
     return os.path.join(ee_dir(), "autoload", "output")
 
 
+def staging_dir():
+    return os.path.join(ee_dir(), ".kuwai-staging")
+
+
 def safe(text):
     return str(text).replace("/", "_")
 
@@ -56,8 +71,7 @@ def valid_preset(name):
     return isinstance(name, str) and len(name) <= 128 and not any(c in name for c in "/\\\0\n") and not name.startswith(".")
 
 
-def sinks():
-    """Every output sink PipeWire has now: {name: {"routes": [...], "route": str, "description": str}}."""
+def list_sinks():
     try:
         out = subprocess.run(["pactl", "-f", "json", "list", "sinks"], capture_output=True, text=True,
                              timeout=6, stdin=subprocess.DEVNULL)
@@ -69,8 +83,20 @@ def sinks():
         doc = json.loads(out.stdout)
     except ValueError:
         return None
+    return doc if isinstance(doc, list) else []
+
+
+def effects_running(doc):
+    return any(isinstance(s, dict) and s.get("name") == "easyeffects_sink" for s in doc or [])
+
+
+def sinks(doc=None):
+    """Every output sink PipeWire has now: {name: {"routes": [...], "route": str, "description": str}}."""
+    doc = list_sinks() if doc is None else doc
+    if doc is None:
+        return None
     found = {}
-    for s in doc if isinstance(doc, list) else []:
+    for s in doc:
         name = s.get("name") if isinstance(s, dict) else None
         if not valid_node(name):
             continue
@@ -101,12 +127,28 @@ def read_json(path):
 
 
 def write_json(path, doc):
+    """Writes doc whole in the staging folder beside EasyEffects' folders, syncs it, then renames it
+    into place: a reader sees the old file or the new one, never a missing or partial one. Nothing is
+    ever created, truncated or removed inside a folder EasyEffects watches; if the rename can't be
+    atomic (another filesystem), nothing is written."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".kuwai-tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(doc, f, indent=4)
-        f.write("\n")
-    os.replace(tmp, path)
+    os.makedirs(staging_dir(), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=staging_dir(), prefix="write-", suffix=".part")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(doc, f, indent=4)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise
+        return False
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    return True
 
 
 def autoload_path(node, route):
@@ -135,15 +177,16 @@ def autoload_files():
 
 def ensure_flat():
     path = os.path.join(presets_dir(), FLAT + ".json")
-    if not os.path.exists(path):
-        write_json(path, FLAT_PRESET)
+    return os.path.exists(path) or write_json(path, FLAT_PRESET)
 
 
 def status():
-    here = sinks()
+    doc = list_sinks()
+    here = sinks(doc)
     files = autoload_files()
     by_name = {n: d for n, d in files}
-    report = {"presets": presets(), "flat": FLAT, "readable": here is not None, "sinks": {}, "stale": []}
+    report = {"presets": presets(), "flat": FLAT, "readable": here is not None, "running": effects_running(doc),
+              "unit": unit_loaded(), "sinks": {}, "stale": []}
     for name, s in (here or {}).items():
         current = by_name.get(safe(name) + ":" + safe(s["route"]) + ".json")
         legacy = by_name.get(safe(name) + ".json")
@@ -160,35 +203,65 @@ def status():
     return report
 
 
-def set_eq(node, preset):
+UNIT = "easyeffects.service"
+
+
+def unit_loaded():
+    try:
+        out = subprocess.run(["systemctl", "--user", "show", "-p", "LoadState", "--value", UNIT], capture_output=True,
+                             text=True, timeout=6, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.returncode == 0 and out.stdout.strip() == "loaded"
+
+
+def start_effects():
+    if not unit_loaded():
+        return {"ok": False, "reason": "no-unit"}
+    try:
+        out = subprocess.run(["systemctl", "--user", "start", "--no-block", UNIT], capture_output=True, text=True,
+                             timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return {"ok": False, "reason": "systemctl"}
+    return {"ok": out.returncode == 0}
+
+
+def load_now(name):
+    """Loads a preset into the EasyEffects that's running (its own -l, a second instance that hands
+    the name over and exits); never starts one."""
+    try:
+        out = subprocess.run(["easyeffects", "-l", name], capture_output=True, text=True, timeout=10,
+                             stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.returncode == 0
+
+
+def set_eq(node, preset, now=False):
     if not valid_node(node):
         return {"ok": False, "reason": "name"}
     if preset and (not valid_preset(preset) or preset not in presets()):
         return {"ok": False, "reason": "preset"}
-    here = sinks()
+    listed = list_sinks()
+    here = sinks(listed)
     if here is None:
         return {"ok": False, "reason": "unreadable"}
     if node not in here:
         return {"ok": False, "reason": "absent"}
     name = preset or FLAT
-    if not preset:
-        ensure_flat()
+    if not preset and not ensure_flat():
+        return {"ok": False, "reason": "staging"}
     s = here[node]
     written = 0
     for route in s["routes"]:
         path = autoload_path(node, route)
         doc = {"device": node, "device-description": s["description"], "device-profile": route, "preset-name": name}
         if read_json(path) != doc:
-            write_json(path, doc)
+            if not write_json(path, doc):
+                return {"ok": False, "reason": "staging"}
             written += 1
-    legacy = legacy_path(node)
-    if os.path.exists(legacy):
-        os.remove(legacy)
-    for n, d in autoload_files():
-        if d.get("device") == node and n not in {os.path.basename(autoload_path(node, r)) for r in s["routes"]} \
-                and str(d.get("device-profile") or "") not in s["routes"]:
-            os.remove(os.path.join(autoload_dir(), n))
-    return {"ok": True, "written": written, "preset": name}
+    loaded = bool(now) and effects_running(listed) and load_now(name)
+    return {"ok": True, "written": written, "preset": name, "loaded": loaded}
 
 
 def migrate():
@@ -196,7 +269,9 @@ def migrate():
     if here is None:
         return {"ok": False, "reason": "unreadable", "moved": []}
     moved = []
-    for n, d in autoload_files():
+    files = autoload_files()
+    by_name = {n: d for n, d in files}
+    for n, d in files:
         device = str(d.get("device") or "")
         if device not in here:
             continue
@@ -207,11 +282,10 @@ def migrate():
         preset = str(d.get("preset-name") or "")
         if preset and preset != FLAT and preset not in presets():
             continue
+        if any(by_name.get(os.path.basename(autoload_path(device, r))) for r in here[device]["routes"]):
+            continue
         res = set_eq(device, "" if preset == FLAT else preset)
         if res.get("ok"):
-            path = os.path.join(autoload_dir(), n)
-            if os.path.exists(path) and n not in {os.path.basename(autoload_path(device, r)) for r in here[device]["routes"]}:
-                os.remove(path)
             moved.append({"device": device, "preset": preset})
     return {"ok": True, "moved": moved}
 
@@ -220,15 +294,19 @@ def main(argv):
     if len(argv) == 2 and argv[1] == "status":
         print(json.dumps(status()))
         return 0
-    if len(argv) == 4 and argv[1] == "eq":
-        res = set_eq(argv[2], argv[3])
+    if len(argv) in (4, 5) and argv[1] == "eq" and (len(argv) == 4 or argv[4] == "--now"):
+        res = set_eq(argv[2], argv[3], len(argv) == 5)
+        print(json.dumps(res))
+        return 0 if res["ok"] else 1
+    if len(argv) == 2 and argv[1] == "start":
+        res = start_effects()
         print(json.dumps(res))
         return 0 if res["ok"] else 1
     if len(argv) == 2 and argv[1] == "migrate":
         res = migrate()
         print(json.dumps(res))
         return 0 if res["ok"] else 1
-    sys.stderr.write("usage: kuwai-sound status | eq NODE PRESET | migrate\n")
+    sys.stderr.write("usage: kuwai-sound status | eq NODE PRESET [--now] | start | migrate\n")
     return 2
 
 

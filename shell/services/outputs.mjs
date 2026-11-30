@@ -148,11 +148,7 @@ export function appear(store, dev, now, safe, eqFound) {
     const rec = s.devices[dev.name];
     const level = typeof safe === "number" && safe > 0 ? safe : SAFE_DEFAULT;
     let volume = null;
-    if (!known) {
-        if (typeof dev.volume === "number" && dev.volume > level + 0.005) { volume = round2(level); rec.started = volume; }
-    } else if (typeof rec.volume === "number" && typeof dev.volume === "number" && Math.abs(rec.volume - dev.volume) > 0.005) {
-        volume = rec.volume;
-    }
+    if (!known && typeof dev.volume === "number" && dev.volume > level + 0.005) { volume = round2(level); rec.started = volume; }
     if (rec.limit > 0) {
         const v = volume === null ? dev.volume : volume;
         if (typeof v === "number" && v > rec.limit + 0.005) volume = rec.limit;
@@ -173,6 +169,19 @@ export function guard(ctx) {
     return "revert";
 }
 
+export function anchor(ctx) {
+    const c = ctx || {};
+    if (!c.armed || !c.inUse || isEffects(c.inUse)) return "";
+    if (c.liveDefault !== c.inUse || c.configured === c.inUse) return "";
+    if ((c.present || []).indexOf(c.inUse) < 0) return "";
+    return c.inUse;
+}
+
+export function needsFlat(report, name, isNew) {
+    const st = ((report || {}).sinks || {})[name];
+    return !!isNew && !!(report && report.readable) && !!st && st.eq === null && st.legacy === null;
+}
+
 export function fallback(store, gone, present) {
     const here = (present || []).filter(p => p && p.name !== gone && !isEffects(p.name));
     if (!here.length) return null;
@@ -182,7 +191,13 @@ export function fallback(store, gone, present) {
     return pick ? pick.name : null;
 }
 
-export function ordered(store, present) {
+export function autoloadEq(report, name) {
+    const st = ((report || {}).sinks || {})[name];
+    if (!st || typeof st.eq !== "string") return null;
+    return st.eq === FLAT ? "" : st.eq;
+}
+
+export function ordered(store, present, report) {
     const live = {};
     for (const p of present || []) if (p && validName(p.name)) live[p.name] = p;
     let order = (store.order || []).filter(n => store.devices[n]);
@@ -199,7 +214,7 @@ export function ordered(store, present) {
             title: (p && p.title) || (r && r.title) || n,
             detail: (p && p.detail) || (r && r.detail) || "",
             onConnect: r ? r.onConnect : d.onConnect,
-            eq: r ? r.eq : d.eq,
+            eq: p && autoloadEq(report, n) !== null ? autoloadEq(report, n) : r ? r.eq : d.eq,
             limit: r ? r.limit : 0,
             volume: p && typeof p.volume === "number" ? round2(p.volume) : r ? r.volume : null,
             started: r && typeof r.started === "number" ? r.started : null,
@@ -265,12 +280,6 @@ export function overLimit(store, name, vol) {
     return vol > r.limit + 0.005 ? r.limit : null;
 }
 
-export function fold(eeVol, devVol) {
-    if (typeof eeVol !== "number" || typeof devVol !== "number") return null;
-    if (Math.abs(eeVol - 1) < 0.005 || eeVol < 0.05 || eeVol > 1.5) return null;
-    return { device: Math.max(0, Math.min(1, devVol * eeVol)), effects: 1 };
-}
-
 export function eqLabel(preset) {
     if (!preset || preset === FLAT) return "";
     return preset.charAt(0).toUpperCase() + preset.slice(1);
@@ -278,12 +287,30 @@ export function eqLabel(preset) {
 
 export function route(r) {
     const o = r || {};
-    const eq = o.effects && !o.bypass ? eqLabel(o.preset) : "";
-    const parts = [];
-    parts.push(eq ? eq + " EQ" : "EQ off");
+    const running = o.running !== false;
+    const eq = running && o.effects && !o.bypass ? eqLabel(o.preset) : "";
+    const eqLine = eq ? eq + " EQ" : "EQ off";
     const codec = codecLabel(o.codec);
-    if (codec) parts.push(codec);
-    return { title: o.title || "", eq: eq, eqOn: eq !== "", codec: codec, line: parts.join(" · ") };
+    const detail = o.detail ? "With " + o.detail : "";
+    return {
+        name: o.name || "", title: o.title || "", detail: detail, eq: eq, eqOn: eq !== "", eqLine: eqLine,
+        stopped: !running, bypassed: running && !!o.effects && !!o.bypass, codec: codec,
+        line: [eqLine, codec].filter(x => x).join(" · ")
+    };
+}
+
+export function rowLine(row, playing, now, rt) {
+    const here = row.name === playing;
+    const parts = [status(row, playing, now)];
+    if (here && rt && rt.eqLine) parts.push(rt.eqLine);
+    if (row.codec) parts.push(row.codec);
+    if (row.detail) parts.push("with " + row.detail);
+    return parts.join(" · ");
+}
+
+export function playingDetail(rt) {
+    const o = rt || {};
+    return [o.detail || "", o.codec || ""].filter(x => x).join(" · ");
 }
 
 export function presetChoices(presets, current) {
