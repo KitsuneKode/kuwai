@@ -377,14 +377,12 @@ Singleton {
         onLoadFailed: root.app = ""
     }
 
-    property var pwLinks: []
     property var pwSource: null
-    function takeLinks() { root.pwLinks = Pipewire.linkGroups.values.slice(); root.pwSource = Pipewire.defaultAudioSource; }
-    Connections { target: Pipewire.linkGroups; function onValuesChanged() { Qt.callLater(root.takeLinks); } }
-    Connections { target: Pipewire; function onDefaultAudioSourceChanged() { Qt.callLater(root.takeLinks); } }
-    Timer { running: true; interval: 0; onTriggered: root.takeLinks() }
+    function takeSource() { root.pwSource = Pipewire.defaultAudioSource; }
+    Connections { target: Pipewire; function onDefaultAudioSourceChanged() { Qt.callLater(root.takeSource); } }
+    Timer { running: true; interval: 0; onTriggered: root.takeSource() }
     function heardFrom(s) {
-        const g = s ? pwLinks.find(l => l && l.target === s && l.source && !l.source.isStream) : null;
+        const g = s ? PwState.linkGroups.find(l => l && l.target === s && l.source && !l.source.isStream) : null;
         return g ? g.source : pwSource;
     }
     readonly property var heard: listening ? heardFrom(Activities.voxStreams[0]) : null
