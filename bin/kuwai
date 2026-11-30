@@ -28,6 +28,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai binds [WORD]              every bind, grouped as in the Shortcuts panel
   kuwai keys [set ACTION KEYS NAME|reset ACTION|reset-all]   your own chords for kuwai's shortcuts
   kuwai update install-helper     one password per update from then on (see kuwai update --help)
+  kuwai pkg search|info|install|remove|installed|repo   software from Arch, the AUR and Flatpak (kuwai pkg help)
   kuwai reload
 KUWAI_USAGE
 }
@@ -517,6 +518,7 @@ case ${1:-info} in
     keys) shift; exec "$HERE/kuwai-keys" "$@" ;;
     secrets) shift; exec "$HERE/kuwai-secrets" "$@" ;;
     update|updates) shift; exec "$HERE/kuwai-update" "$@" ;;
+    pkg|pkgs|package|packages) shift; exec "$HERE/kuwai-pkgs" "$@" ;;
     feature|features) shift; cmd_feature "$@" ;;
     keyboard|kb) shift; cmd_keyboard "$@" ;;
     pointer|mouse|trackpad) shift; cmd_pointer "$@" ;;

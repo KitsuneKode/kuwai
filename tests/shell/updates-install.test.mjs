@@ -14,7 +14,7 @@ function updates(over = {}) {
     Island: { screen: "DP-3", open: (...a) => calls.push("open " + a.join(" ")) }
   }, over);
   s.calls = calls;
-  return functions("shell/services/Updates.qml", ["requestInstall", "approveAndInstall", "installNew", "review", "approve", "unapprove", "setTrusted", "finishMutation", "runAll"], s);
+  return functions("shell/services/Updates.qml", ["requestInstall", "approveAndInstall", "installNew", "review", "approve", "unapprove", "setTrusted", "finishMutation", "runAll", "change"], s);
 }
 
 test("a new AUR package is approved at the commit you read, then built and installed alone", () => {
@@ -25,7 +25,7 @@ test("a new AUR package is approved at the commit you read, then built and insta
   u.finishMutation(0);
   expect(u.approvedSha["localsend-bin"]).toBe("abc123");
   expect(u.starter.command).toEqual(["kuwai-update", "start", "--aur", "localsend-bin"]);
-  expect(u.plan).toEqual({ repo: false, aur: ["localsend-bin"], flatpak: [] });
+  expect(u.plan).toEqual({ repo: false, aur: ["localsend-bin"], flatpak: [], add: [], remove: [] });
   expect(u.starter.running).toBe(true);
   expect(u.installPending).toBe("");
 });
@@ -78,4 +78,20 @@ test("update-everything leaves read-only AUR packages out", () => {
   const helped = updates();
   helped.runAll();
   expect(helped.starter.command).toEqual(["kuwai-update", "start", "--aur", "localsend-bin", "--unreviewed"]);
+});
+
+test("an Arch package from the launcher installs or goes through the update job, by name only", () => {
+  const u = updates({ repoLive: [], aurLive: [] });
+  expect(u.change("add", "ripgrep; rm -rf ~")).toBe(false);
+  expect(u.starter.running).toBe(false);
+  expect(u.change("add", "ripgrep")).toBe(true);
+  expect(u.starter.command).toEqual(["kuwai-update", "start", "--add", "ripgrep"]);
+  expect(u.plan).toEqual({ repo: false, aur: [], flatpak: [], add: ["ripgrep"], remove: [] });
+  expect(u.calls).toEqual(["reset", "open updates DP-3 pointer"]);
+  expect(updates({ running: true }).change("remove", "nano")).toBe(false);
+  const r = updates();
+  r.change("remove", "nano");
+  expect(r.starter.command).toEqual(["kuwai-update", "start", "--remove", "nano"]);
+  expect(updates({ lowSpace: true }).change("add", "ripgrep")).toBe(false);
+  expect(updates({ lowSpace: true }).change("remove", "nano")).toBe(true);
 });

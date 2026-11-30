@@ -13,13 +13,19 @@
                                        reclaim legacy AUR trees, stale artifacts, failed builds,
                                        and optionally pacman cache (via paccache)
     kuwai-update check [--no-flatpak]
-    kuwai-update start [--repo] [--aur PKG ...] [--flatpak APP ...] [--unreviewed] [--prune-cache]
+    kuwai-update start [--repo] [--aur PKG ...] [--flatpak APP ...] [--add PKG ...] [--remove PKG ...]
+                       [--repo-add NAME SERVER FINGERPRINT] [--unreviewed] [--prune-cache]
+                                       (--add/--remove: packages from Arch's repositories, against the
+                                       package lists as they are; --repo-add: a signed repository, last
+                                       in pacman.conf; both through kuwai-update-root and its one prompt)
                                        (--unreviewed: build the AUR packages' newest commits without a
                                        review, for this run only; you chose it explicitly)
                                        run the update as its own background job (systemd user unit
                                        kuwai-update, sleep/shutdown held off): it keeps going whatever
                                        happens to the shell; follow it in $XDG_RUNTIME_DIR/kuwai/update.jsonl
     kuwai-update status                 JSON: {"running": bool}
+    kuwai-update follow [--json]        the running job's events until it's done, as lines for a
+                                       terminal (or as they are)
     kuwai-update hold NAME | unhold NAME
                                        keep a package at the version you have (pacman --ignore on every
                                        update, Arch and AUR) until you let it go; `state` lists them
@@ -54,6 +60,7 @@ How it updates (no terminal, no stored passwords, no sudo rules):
     terminal (an AUR helper) and says so; nothing is half-done silently.
 """
 import fcntl
+import select
 import hashlib
 import tempfile
 import json
@@ -100,11 +107,17 @@ RELEASE_VERIFY = RELEASE + "/bin/kuwai-verify"
 HELPER_SRC = os.path.join(os.path.dirname(os.path.realpath(__file__)), "kuwai-update-root")
 FLATPAK_TARGET = re.compile(r"^(?:(user|system):)?([A-Za-z0-9][A-Za-z0-9._/-]*)$")
 NAME_OK = re.compile(r"^[a-z0-9@._+-]+$")
+REPO_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
+SERVER = re.compile(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/(?:[A-Za-z0-9._~%+-]|\$repo|\$arch)*)*")
+KEY = re.compile(r"[0-9A-F]{40}")
 SHA_OK = re.compile(r"^[0-9a-f]{40}$")
 ARTIFACT_KEEP = 1
 ARTIFACT_CAP_BYTES = 1024 ** 3
 FAILED_KEEP = 1
 PACMAN_CACHE = "/var/cache/pacman/pkg"
+BUILT = ".kuwai-built.json"
+PKG_FILE = re.compile(r"\.pkg\.tar(\.[a-z0-9]+)?$")
+DEVEL = re.compile(r"-(git|cvs|svn|bzr|darcs|always|hg|fossil)$")
 SIZE_UNITS = {"B": 1, "KiB": 1024, "MiB": 1024 ** 2, "GiB": 1024 ** 3, "TiB": 1024 ** 4}
 
 
@@ -330,9 +343,11 @@ def prompt_args(binding):
     out = []
     if "upgrade" in binding:
         out.append(f"upgrade={binding['upgrade']}")
-    for key in ("hold", "deps", "install"):
+    for key in ("hold", "deps", "install", "add", "remove"):
         if binding.get(key):
             out.append(f"{key}=" + ",".join(sorted(binding[key])))
+    if binding.get("repo"):
+        out += [f"repo={binding['repo']['name']}", f"server={binding['repo']['server']}", f"key={binding['repo']['key']}"]
     if "clean-cache" in binding:
         out.append(f"clean-cache={int(binding['clean-cache'])}")
     if binding.get("pacnew"):
@@ -497,6 +512,32 @@ def clone(pkg):
 def installed_version(pkg):
     r = sh(["pacman", "-Q", "--", pkg])
     return r.stdout.split()[1] if r.returncode == 0 and len(r.stdout.split()) == 2 else ""
+
+
+def recipe_version(d, pkg, head):
+    """The version the recipe at head builds, from its .SRCINFO; "" when only a build can
+    tell (a development package, or a pkgver() that asks the sources)."""
+    if DEVEL.search(pkg):
+        return ""
+    pkgbuild = git(d, "show", f"{head}:PKGBUILD").stdout
+    if not pkgbuild or re.search(r"^\s*(function\s+)?pkgver\s*\(\s*\)", pkgbuild, re.M):
+        return ""
+    si = git(d, "show", f"{head}:.SRCINFO").stdout
+    ver = re.search(r"^\s*pkgver = (\S+)\s*$", si, re.M)
+    rel = re.search(r"^\s*pkgrel = (\S+)\s*$", si, re.M)
+    epoch = re.search(r"^\s*epoch = (\d+)\s*$", si, re.M)
+    if not ver or not rel:
+        return ""
+    return (f"{epoch[1]}:" if epoch and epoch[1] != "0" else "") + f"{ver[1]}-{rel[1]}"
+
+
+def same_version(a, b):
+    if not a or not b:
+        return False
+    try:
+        return int(sh(["vercmp", a, b], timeout=5).stdout.strip()) == 0
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return a == b
 
 
 def installed_fingerprint(pkg):
@@ -797,7 +838,10 @@ class Run:
             self.emit(e="progress", phase=progress, k=int(m[1]), n=int(m[2]), what=f"{m[3]} {m[4]}")
 
 
-AUTH_FAIL = (126, 127)
+PROMPT_WAITED = 124
+AUTH_FAIL = (PROMPT_WAITED, 126, 127)
+HELPER_LOST = 93
+HELLO_WAIT = 600
 DEPS_FAILED = 90
 PLAN_CHANGED = 92
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07")
@@ -853,7 +897,19 @@ def agent_missing():
     return True
 
 
-def cancelled_msg(tail="Nothing was changed."):
+def first_line(stream, seconds):
+    """The helper's first line, or None when nothing came within seconds (an unanswered prompt)."""
+    try:
+        fd = stream.fileno()
+    except (AttributeError, OSError, ValueError):
+        return stream.readline()
+    ready, _, _ = select.select([fd], [], [], seconds)
+    return stream.readline() if ready else None
+
+
+def cancelled_msg(tail="Nothing was changed.", rc=None):
+    if rc == PROMPT_WAITED:
+        return f"Nobody answered the password prompt for {HELLO_WAIT // 60} minutes. " + tail
     if agent_missing():
         return "No password prompt was running (started it now). Try again. " + tail
     return "Cancelled at the password prompt. " + tail
@@ -883,19 +939,31 @@ class Root:
         self.binding = dict(binding or self.binding or {})
         cmd = ["pkexec", HELPER, *prompt_args(self.binding)]
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
-        hello = self.p.stdout.readline()
+        hello = first_line(self.p.stdout, HELLO_WAIT)
+        if hello is None:
+            for f in (self.p.stdin, self.p.stdout):
+                try:
+                    f.close()
+                except OSError:
+                    pass
+            self.p = None
+            return PROMPT_WAITED
         if '"ready"' not in hello:
             rc = self.p.wait()
             self.p = None
             return rc or 127
         return 0
 
-    def run(self, op, progress=None, deps=(), files=(), keep=2, hold=()):
+    def run(self, op, progress=None, deps=(), files=(), keep=2, hold=(), pkgs=(), repo=None):
         ignore = ["--ignore", ",".join(hold)] if hold else []
         if self.stale:
             self.stale = False
             self.R.emit(e="log", line="kuwai-update-root is missing or out of date, so each step asks for the password. "
                                       + helper_how())
+        if not self.helper and op == "repo":
+            self.R.emit(e="log", line="A repository is added only through kuwai-update-root, which checks it and "
+                                      "saves pacman.conf first. " + helper_how())
+            return 1
         if not self.helper and op == "install":
             self.R.emit(e="log", line="Built packages are installed only through kuwai-update-root, which copies and checks "
                                       "each file first. " + helper_how() + " Then update again.")
@@ -914,6 +982,8 @@ class Root:
                                      progress=progress)
             cmd = {"upgrade": ["-Syu", "--noconfirm", "--needed", *ignore],
                    "deps": ["-S", "--noconfirm", "--needed", "--asdeps", "--", *deps],
+                   "add": ["-S", "--noconfirm", "--needed", "--", *pkgs],
+                   "remove": ["-Rs", "--noconfirm", "--", *pkgs],
                    "install": ["-U", "--noconfirm", "--needed", "--", *files]}[op]
             return self.R.stream(["pkexec", "pacman", *cmd], progress=progress)
         if not self.binding:
@@ -923,6 +993,9 @@ class Root:
             try:
                 one = {"upgrade": lambda: {"upgrade": plan_token(expected_plan(hold)), "hold": list(hold)},
                        "deps": lambda: {"deps": list(deps)},
+                       "add": lambda: {"add": list(pkgs)},
+                       "remove": lambda: {"remove": list(pkgs)},
+                       "repo": lambda: {"repo": dict(repo)},
                        "clean-cache": lambda: {"clean-cache": int(keep)}}[op]()
             except RuntimeError as ex:
                 self.R.emit(e="log", line=str(ex))
@@ -937,6 +1010,10 @@ class Root:
             payload = {"op": op, "deps": list(deps), "files": list(files), "hold": list(hold)}
             if op == "clean-cache":
                 payload = {"op": "clean-cache", "keep": int(keep)}
+            elif op in ("add", "remove"):
+                payload = {"op": op, "pkgs": list(pkgs)}
+            elif op == "repo":
+                payload = {"op": "repo", **repo}
             self.p.stdin.write(json.dumps(payload) + "\n")
             self.p.stdin.flush()
             for raw in self.p.stdout:
@@ -955,9 +1032,9 @@ class Root:
                     return msg["rc"]
         except (BrokenPipeError, OSError):
             pass
-        self.R.emit(e="log", line="kuwai-update-root stopped unexpectedly")
+        self.R.emit(e="log", line="kuwai-update-root stopped before it said how this step went")
         self.p = None
-        return 1
+        return HELPER_LOST
 
     def close(self):
         if self.p:
@@ -1045,27 +1122,76 @@ def enforce_artifact_cap(keep_batch=None):
 
 
 def finish_workspace(stage, files):
-    """Retain bounded rollback artifact sets per recipe; release build sources immediately."""
+    """Release an installed build: its sources and its package files go, because pacman has
+    the package now and a copy of the installed version is no rollback."""
     repository = workspace_repository(stage)
-    archives = os.path.join(CACHE, "artifacts", os.path.basename(repository))
-    os.makedirs(archives, mode=0o700, exist_ok=True)
-    batch = tempfile.mkdtemp(prefix="installed-", dir=archives)
-    kept = []
     for source in files:
         if os.path.dirname(os.path.realpath(source)) != os.path.realpath(stage) or os.path.islink(source):
             raise RuntimeError("artifact not inside its build workspace")
-        target = os.path.join(batch, os.path.basename(source))
-        shutil.move(source, target)
-        kept.append(target)
     git(repository, "worktree", "remove", "--force", stage, check=True)
-    batches = sorted((os.path.join(archives, n) for n in os.listdir(archives) if n.startswith("installed-")
-                      and os.path.isdir(os.path.join(archives, n)) and not os.path.islink(os.path.join(archives, n))),
-                     key=os.path.getmtime)
-    drop = batches if ARTIFACT_KEEP <= 0 else batches[:-ARTIFACT_KEEP]
-    for old in drop:
-        shutil.rmtree(old)
-    enforce_artifact_cap(keep_batch=batch)
-    return kept
+    drop_installed_artifacts()
+    return []
+
+
+def drop_installed_artifacts():
+    """Remove kept package batches whose every package is installed at exactly that version:
+    pacman has them, so the copy rebuilds nothing and rolls nothing back. Older versions stay."""
+    archives = os.path.join(CACHE, "artifacts")
+    have = foreign_versions() or {}
+    if not have:
+        return 0
+    freed = 0
+    for recipe in subdirs(archives):
+        for b in subdirs(recipe):
+            if not os.path.basename(b).startswith("installed-"):
+                continue
+            pkgs = [artifact_identity(f) for f in os.listdir(b)]
+            pkgs = [x for x in pkgs if x]
+            if pkgs and all(have.get(name) == ver for name, ver in pkgs):
+                freed += tree_bytes(b)
+                shutil.rmtree(b, ignore_errors=True)
+        try:
+            if not os.listdir(recipe):
+                os.rmdir(recipe)
+        except OSError:
+            pass
+    return freed
+
+
+def mark_built(stage, head, outputs, files, digests):
+    save(os.path.join(stage, BUILT), {"schema": 1, "head": head, "outputs": list(outputs),
+                                      "files": [{"file": os.path.basename(f), "sha256": digests[f]} for f in files]})
+
+
+def finished_build(repository, pkg, head, outputs):
+    """An earlier build of exactly this reviewed commit that finished and was never installed
+    (cancelled at the password prompt, a failed install): (stage, files), or None to build."""
+    for stage in subdirs(os.path.join(CACHE, "builds")):
+        if not os.path.basename(stage).startswith(f"{pkg}-{head[:12]}-"):
+            continue
+        try:
+            if workspace_repository(stage) != os.path.realpath(repository):
+                continue
+        except (RuntimeError, OSError):
+            continue
+        mark = load(os.path.join(stage, BUILT), {})
+        if not isinstance(mark, dict) or mark.get("schema") != 1 or mark.get("head") != head \
+                or mark.get("outputs") != list(outputs) or not isinstance(mark.get("files"), list) or not mark["files"]:
+            continue
+        if git(stage, "rev-parse", "HEAD").stdout.strip() != head \
+                or git(stage, "status", "--porcelain", "--untracked-files=no").stdout.strip():
+            continue
+        files = []
+        for f in mark["files"]:
+            name = os.path.basename(str((f or {}).get("file", "")))
+            path = os.path.join(stage, name)
+            if not PKG_FILE.search(name) or os.path.islink(path) or not os.path.isfile(path) \
+                    or file_sha256(path) != (f or {}).get("sha256"):
+                break
+            files.append(path)
+        else:
+            return stage, files
+    return None
 
 
 def prune_failed_workspaces():
@@ -1232,6 +1358,15 @@ def installed_sizes(names):
     return out
 
 
+def artifact_identity(filename):
+    """(name, version) from name-ver-rel-arch.pkg.tar.*, or None."""
+    stem = re.sub(r"\.pkg\.tar(\.[a-z0-9]+)?$", "", filename)
+    parts = stem.rsplit("-", 3)
+    if stem == filename or len(parts) != 4 or not parts[0]:
+        return None
+    return parts[0], f"{parts[1]}-{parts[2]}"
+
+
 def artifact_package_name(filename):
     """Extract package name from name-ver-rel-arch.pkg.tar.*."""
     stem = re.sub(r"\.pkg\.tar(\.[a-z0-9]+)?$", "", filename)
@@ -1311,7 +1446,7 @@ def storage_report():
             kept_total -= sz
             artifact_reclaim += sz
     items.append({"id": "artifacts", "path": archives, "owner": "kuwai-update", "keep": False,
-                  "purpose": f"Built packages for rollback, {ARTIFACT_KEEP} set per recipe (cap {ARTIFACT_CAP_BYTES // (1024 ** 2)} MiB)",
+                  "purpose": f"Older builds kept from before installs released them: versions you no longer have, {ARTIFACT_KEEP} set per recipe (cap {ARTIFACT_CAP_BYTES // (1024 ** 2)} MiB)",
                   "bytes": artifact_total, "reclaimable": artifact_reclaim,
                   "capBytes": ARTIFACT_CAP_BYTES, "entries": entries})
 
@@ -1484,6 +1619,15 @@ def clean_storage(args):
     return {"ok": all(a.get("rc", 0) == 0 for a in actions), "dryRun": dry, "freedBytes": freed, "actions": actions}
 
 
+def new_repo(args):
+    """--repo-add NAME SERVER KEY: one signed repository, or None."""
+    if not args:
+        return None
+    if len(args) != 3 or not REPO_NAME.fullmatch(args[0]) or not SERVER.fullmatch(args[1]) or not KEY.fullmatch(args[2].upper()):
+        raise SystemExit("kuwai-update: --repo-add NAME https://SERVER/$repo/$arch FINGERPRINT (40 hex digits)")
+    return {"name": args[0], "server": args[1], "key": args[2].upper()}
+
+
 def run(args):
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
     signal.signal(signal.SIGPIPE, signal.SIG_IGN)
@@ -1499,6 +1643,7 @@ def run(args):
     finally:
         try:
             prune_failed_workspaces()
+            drop_installed_artifacts()
         except Exception:
             print("kuwai-update: inactive build workspace cleanup failed", file=sys.stderr)
         lock.close()
@@ -1520,6 +1665,9 @@ def run_locked(args):
     holds = sorted(held())
     aur = [valid_name(a) for a in after("--aur") if a not in holds]
     flatpaks = [a for a in after("--flatpak") if FLATPAK_TARGET.match(a)]
+    adds = sorted({valid_name(a) for a in after("--add")})
+    removes = sorted({valid_name(a) for a in after("--remove")})
+    repo_new = new_repo(after("--repo-add"))
     R = Run()
     approved = load(APPROVED, {})
     trusted = set(load(TRUSTED, []))
@@ -1528,9 +1676,9 @@ def run_locked(args):
     def phase_done(pid, ok, **more):
         result["phases"].append({"id": pid, "ok": bool(ok), **more})
 
-    R.emit(e="plan", repo=want_repo, aur=aur, flatpak=flatpaks)
+    R.emit(e="plan", repo=want_repo, aur=aur, flatpak=flatpaks, add=adds, remove=removes, repoAdd=(repo_new or {}).get("name", ""))
     R.emit(e="phase", id="check", label="Checking space and power")
-    for destination in ("/", CACHE, AUR_DIR):
+    for destination in ("/", CACHE, AUR_DIR) if (want_repo or aur or adds or flatpaks or repo_new) else ():
         probe = os.path.abspath(destination)
         while not os.path.exists(probe):
             probe = os.path.dirname(probe)
@@ -1549,6 +1697,11 @@ def run_locked(args):
         except Exception as ex:
             result["skipped"].append({"pkg": pkg, "why": f"couldn't fetch it: {ex}"})
             continue
+        have = installed_version(pkg)
+        ver = recipe_version(d, pkg, head)
+        if have and same_version(ver, have):
+            result["skipped"].append({"pkg": pkg, "why": f"{ver} is installed already: nothing to build", "benign": True})
+            continue
         want = head if (pkg in trusted or unreviewed) else approved.get(pkg, "")
         if want != head:
             result["skipped"].append({"pkg": pkg, "why": "it changed after you reviewed it: review it again" if want else "not reviewed"})
@@ -1556,6 +1709,11 @@ def run_locked(args):
         recipe = (d, head)
         if recipe in prepared:
             if pkg not in prepared[recipe]: prepared[recipe].append(pkg)
+            continue
+        ready = finished_build(d, pkg, head, [pkg])
+        if ready:
+            prepared[recipe] = [pkg]
+            plan.append((pkg, ready[0], head, True, [pkg], ready[1]))
             continue
         try:
             d = prepare_recipe(d, pkg, head)
@@ -1569,14 +1727,14 @@ def run_locked(args):
         extra_repo_deps += in_repo
         outputs = [pkg]
         prepared[recipe] = outputs
-        plan.append((pkg, d, head, tests, outputs))
+        plan.append((pkg, d, head, tests, outputs, None))
     extra_repo_deps = sorted(set(extra_repo_deps))
 
     root = Root(R)
     try:
         result["oneprompt"] = root.helper
-        if root.helper and (want_repo or extra_repo_deps or plan):
-            binding = {}
+        if root.helper and (want_repo or extra_repo_deps or plan or adds or removes or repo_new):
+            binding = {k: v for k, v in (("add", adds), ("remove", removes), ("repo", repo_new)) if v}
             if want_repo:
                 try:
                     expected = expected_plan(holds)
@@ -1592,13 +1750,24 @@ def run_locked(args):
             if extra_repo_deps:
                 binding["deps"] = extra_repo_deps
             if plan:
-                binding["install"] = sorted({name for (_, _, _, _, outputs) in plan for name in outputs})
+                binding["install"] = sorted({name for (_, _, _, _, outputs, _) in plan for name in outputs})
             if prune:
                 binding["clean-cache"] = 2
             rc = root.open(binding)
             if rc:
-                R.emit(e="error", msg=cancelled_msg())
+                R.emit(e="error", msg=cancelled_msg(rc=rc))
                 R.emit(e="done", **{**result, "ok": False, "cancelled": True})
+                return 1
+
+        if repo_new:
+            R.emit(e="phase", id="repo-add", label=f"Adding the {repo_new['name']} repository")
+            rc = root.run("repo", repo=repo_new)
+            result["repoAdded"] = rc == 0
+            phase_done("repo-add", rc == 0)
+            if rc:
+                R.emit(e="error", msg=cancelled_msg(rc=rc) if rc in AUTH_FAIL else
+                       f"The {repo_new['name']} repository wasn't added (see the log). Nothing else was changed.")
+                R.emit(e="done", **{**result, "ok": False, **({"cancelled": True} if rc in AUTH_FAIL else {})})
                 return 1
 
         if want_repo or extra_repo_deps:
@@ -1607,15 +1776,20 @@ def run_locked(args):
             rc = root.run("upgrade" if want_repo else "deps", progress="repo", deps=extra_repo_deps if together or not want_repo else (),
                           hold=holds if want_repo else ())
             if rc in AUTH_FAIL:
-                R.emit(e="error", msg=cancelled_msg())
+                R.emit(e="error", msg=cancelled_msg(rc=rc))
                 R.emit(e="done", **{**result, "ok": False, "cancelled": True})
+                return 1
+            if rc == HELPER_LOST:
+                phase_done("repo", False, transaction=root.transaction)
+                R.emit(e="error", msg="The update's root half stopped before it said how the Arch update went. "
+                                      "pacman may still be finishing: check for updates again in a minute.")
+                R.emit(e="done", **{**result, "ok": False, "unknown": True})
                 return 1
             if rc == PLAN_CHANGED:
                 phase_done("repo", False, transaction=root.transaction)
                 R.emit(e="error", msg="Arch's packages changed between the password prompt and the update, so nothing was "
-                                      "installed: what you approved is what runs, or nothing does. Check for updates again and update in full: "
-                                      "the package databases are synced now, so installing one package on its own first "
-                                      "would be a partial upgrade.")
+                                      "installed: what you approved is what runs, or nothing does. Your package databases were left as they "
+                                      "were. Check for updates again and update in full.")
                 R.emit(e="done", **{**result, "repo": False, "ok": False})
                 return 1
             upgraded = want_repo and rc in (0, DEPS_FAILED)
@@ -1638,12 +1812,19 @@ def run_locked(args):
                     why = "its build dependencies couldn't be installed (see the log)"
                     R.emit(e="error", msg=("Arch packages are updated, but " if upgraded else "")
                            + "the build dependencies (" + ", ".join(extra_repo_deps[:6]) + ") couldn't be installed, so the AUR builds were skipped.")
-                    result["skipped"].extend({"pkg": name, "why": why} for (_, _, _, _, outputs) in plan for name in outputs)
+                    result["skipped"].extend({"pkg": name, "why": why} for (_, _, _, _, outputs, _) in plan for name in outputs)
                     plan = []
 
         built = []
         digests = {}
-        for i, (pkg, d, head, tests, outputs) in enumerate(plan, 1):
+        for i, (pkg, d, head, tests, outputs, ready) in enumerate(plan, 1):
+            if ready:
+                R.emit(e="phase", id="build", label=f"Using the finished build of {pkg}", k=i, n=len(plan))
+                R.emit(e="log", line=f"{pkg}: built earlier from this same reviewed commit and never installed; installing that build")
+                digests.update({f: file_sha256(f) for f in ready})
+                built.append((outputs, d, head, ready))
+                result["built"].extend(outputs)
+                continue
             R.emit(e="phase", id="build", label=f"Building {pkg}", k=i, n=len(plan))
             if not tests:
                 R.emit(e="log", line=f"{pkg}: its tests need AUR packages; building without them (--nocheck)")
@@ -1661,6 +1842,7 @@ def run_locked(args):
                 result["skipped"].extend({"pkg": name, "why": str(ex)} for name in outputs)
                 continue
             digests.update({f: file_sha256(f) for f in files})
+            mark_built(d, head, outputs, files, digests)
             built.append((outputs, d, head, files))
             result["built"].extend(outputs)
 
@@ -1669,18 +1851,24 @@ def run_locked(args):
             files = [{"path": f, "sha256": digests[f]} for b in built for f in b[3]]
             before = {pkg: installed_fingerprint(pkg) for b in built for pkg in b[0]}
             rc = root.run("install", progress="install", files=files)
-            phase_done("install", rc == 0)
+            phase_done("install", rc == 0, **({"unknown": True} if rc == HELPER_LOST else {}))
             if rc in AUTH_FAIL:
-                R.emit(e="error", msg=cancelled_msg("The AUR packages are built but not installed."))
+                R.emit(e="error", msg=cancelled_msg("The AUR packages are built but not installed.", rc=rc))
                 result["ok"] = False
-            elif rc != 0:
+            elif rc not in (0, HELPER_LOST):
                 R.emit(e="error", msg="Installing the AUR packages failed (see the log).")
                 result["ok"] = False
             else:
                 for outputs, d, head, files in built:
+                    lost = False
                     for pkg in outputs:
                         if not newly_installed(before.get(pkg), installed_fingerprint(pkg)):
-                            result["skipped"].append({"pkg": pkg, "why": "pacman kept the copy already installed (same version); nothing recorded", "benign": True})
+                            lost = lost or rc == HELPER_LOST
+                            if rc == HELPER_LOST:
+                                result["skipped"].append({"pkg": pkg, "why": "the install stopped before it said how it went, and pacman doesn't have it"})
+                                result["ok"] = False
+                            else:
+                                result["skipped"].append({"pkg": pkg, "why": "pacman kept the copy already installed (same version); nothing recorded", "benign": True})
                             continue
                         result["installed"].append(pkg)
                         try:
@@ -1691,10 +1879,30 @@ def run_locked(args):
                             R.emit(e="error", msg=f"{pkg}: installed, but provenance could not be recorded: {ex}")
                             result["ok"] = False
                     try:
-                        finish_workspace(d, files)
+                        if not lost:
+                            finish_workspace(d, files)
                     except Exception as ex:
                         R.emit(e="log", line=f"Build files retained for diagnosis: {ex}")
                 save(APPROVED, approved)
+        for op, names, label in (("add", adds, "Installing"), ("remove", removes, "Removing")):
+            if not names:
+                continue
+            R.emit(e="phase", id=op, label=f"{label} " + ", ".join(names))
+            rc = root.run(op, progress=op, pkgs=names)
+            done_now = [n for n in names if bool(installed_version(n)) == (op == "add")]
+            result["added" if op == "add" else "removed"] = done_now
+            phase_done(op, rc == 0 and len(done_now) == len(names))
+            if rc in AUTH_FAIL:
+                R.emit(e="error", msg=cancelled_msg(rc=rc))
+                result["ok"] = False
+                break
+            if rc != 0 or len(done_now) != len(names):
+                result["ok"] = False
+                R.emit(e="error", msg=(f"{', '.join(n for n in names if n not in done_now)} wasn't installed (see the log). "
+                                       "If it couldn't be downloaded, Arch's package lists here are older than the "
+                                       "mirrors: update first, then install it.") if op == "add"
+                       else f"{', '.join(n for n in names if n not in done_now)} wasn't removed (see the log): "
+                            "something you have may still need it.")
         if prune and (result["repo"] or result["installed"]):
             R.emit(e="phase", id="clean", label="Pruning package cache")
             rc = root.run("clean-cache", keep=2)
@@ -1729,12 +1937,72 @@ def run_locked(args):
     failed = sh(["systemctl", "--failed", "--no-legend", "--plain"]).stdout
     result["failedUnits"] = [l.split()[0] for l in failed.splitlines() if l.strip()][:10]
     missed = [x for x in result["skipped"] if not x.get("benign")]
-    done_any = bool(result["repo"] or result["deps"] or result["installed"] or result.get("flatpak"))
+    done_any = bool(result["repo"] or result["deps"] or result["installed"] or result.get("flatpak")
+                    or result.get("added") or result.get("removed") or result.get("repoAdded"))
     if missed:
         result["ok"] = False
     result["partial"] = done_any and not result["ok"]
     R.emit(e="done", **result)
     return 0 if result["ok"] else 1
+
+
+def human(ev):
+    """One event of a run as a line for a terminal, or None for those only the panel draws."""
+    e = ev.get("e")
+    if e == "phase":
+        return f"→ {ev.get('label', '')}"
+    if e == "log":
+        return f"  {ev.get('line', '')}"
+    if e == "error":
+        return f"! {ev.get('msg', '')}"
+    if e != "done":
+        return None
+    out = []
+    for key, label in (("installed", "Installed from the AUR"), ("added", "Installed"), ("removed", "Removed")):
+        if ev.get(key):
+            out.append(f"{label}: " + ", ".join(ev[key]))
+    out += [f"· {x.get('pkg')}: {x.get('why')}" for x in ev.get("skipped") or []]
+    if ev.get("cancelled"):
+        out.append("Nothing was changed.")
+    elif ev.get("unknown"):
+        out.append("Stopped before it said how it went: check again in a minute.")
+    else:
+        out.append("Done." if ev.get("ok") else "Finished, with things to look at" + (f" (log: {ev['log']})" if ev.get("log") else "."))
+    return "\n".join(out)
+
+
+def follow(as_json=False, wait=0.3):
+    """Print the running job's events until its "done" (a terminal sees what the panel sees)."""
+    pos, pending, quiet = 0, "", 0
+    while True:
+        try:
+            with open(EVENTS) as f:
+                f.seek(pos)
+                chunk = f.read()
+                pos = f.tell()
+        except FileNotFoundError:
+            chunk = ""
+        pending += chunk
+        *lines, pending = pending.split("\n")
+        for line in lines:
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            text = line if as_json else human(ev)
+            if text is not None:
+                print(text, flush=True)
+            if ev.get("e") == "done":
+                return 0 if ev.get("ok") else 1
+        if chunk:
+            quiet = 0
+            continue
+        quiet = quiet + 1 if not update_running() else 0
+        if quiet > 10:
+            print(json.dumps({"e": "done", "ok": False, "unknown": True}) if as_json
+                  else f"The update job ended without saying how it went (log: {os.path.join(LOG_DIR, 'last.log')}).")
+            return 1
+        time.sleep(wait)
 
 
 def main(argv):
@@ -1804,11 +2072,17 @@ def main(argv):
             ok = r.returncode == 0 and helper_ok()
             print(json.dumps({"installed": ok} if ok else {"error": "not installed (cancelled at the password prompt?)"}))
             return 0 if ok else 1
+        elif cmd == "follow" and argv[1:] in ([], ["--json"]):
+            return follow(as_json=argv[1:] == ["--json"])
         elif cmd == "status":
             print(json.dumps({"running": sh(["systemctl", "--user", "is-active", "--quiet", UNIT + ".service"]).returncode == 0}))
         elif cmd == "start":
             args = argv[1:]
-            for a in args:
+            at = args.index("--repo-add") + 1 if "--repo-add" in args else len(args)
+            new_repo(args[at:at + 3])
+            for i, a in enumerate(args):
+                if at <= i < at + 3:
+                    continue
                 if not a.startswith("--") and not (re.match(r"^[A-Za-z0-9@._+-]+$", a) or FLATPAK_TARGET.match(a)):
                     raise SystemExit(f"kuwai-update: not a package or app id: {a!r}")
             if sh(["systemctl", "--user", "is-active", "--quiet", UNIT + ".service"]).returncode == 0:

@@ -219,26 +219,13 @@ FocusScope {
             }
         }
     }
-    Process {
-        id: pkgRun
-        property string who: ""
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let r = {};
-                try { r = JSON.parse(text); } catch (e) {}
-                launcher.pkgNote = r.ok ? "" : "Couldn't open a terminal for " + pkgRun.who + ": " + (r.why || "unknown");
-                if (r.ok) Island.close();
-            }
-        }
-    }
     function runPkg(r) {
         const p = r.pkg;
         if (p.aur && !p.installed) { armedPkg = ""; Updates.requestInstall(p.name); return; }
         if (armedPkg !== p.name) { armedPkg = p.name; return; }
         armedPkg = "";
-        pkgRun.who = p.name;
-        pkgRun.command = [Paths.bin + "/kuwai-pkgs", p.installed ? "remove" : "install", p.name];
-        pkgRun.running = true;
+        if (!Updates.change(p.installed ? "remove" : "add", p.name))
+            pkgNote = Updates.running ? "An update is running: " + (p.installed ? "remove " : "install ") + p.name + " when it's done" : "Not enough free space to install " + p.name;
     }
     property var providers: []
     Process {
@@ -432,7 +419,7 @@ FocusScope {
             else if (!pkgHits.length) out.push({ kind: "tips", name: "", sub: "No package matches “" + n + "”", tips: [] });
             else section("Packages", pkgHits.map(p => ({
                 kind: "pkg", pkg: p, name: p.name,
-                sub: (armedPkg === p.name ? "↵ again to " + (p.installed ? "remove it" : "install it") + " in a terminal · " : "")
+                sub: (armedPkg === p.name ? "↵ again to " + (p.installed ? "remove it" : "install it") + " · " : "")
                      + (p.aur ? (p.installed ? "AUR" : "AUR · ↵ reads its build files first") : p.repo) + " · " + p.version + (p.installed ? " · installed" : "") + (p.desc ? " · " + p.desc : ""),
                 glyph: p.installed ? "\u{f012c}" : "\u{f03d7}" })));
             return out;
