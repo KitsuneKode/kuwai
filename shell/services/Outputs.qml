@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
+import Quickshell.Services.Mpris
 import qs.config
 import "outputs.mjs" as O
 
@@ -141,13 +142,18 @@ Singleton {
     function speaking() { return quiet() || Date.now() - spokeAt < 4000; }
 
     property var known: []
+    property var lastPresent: []
+    property var goneList: []
     function changed() {
         if (!armed || !storeLoaded) return;
         const names = present.map(p => p.name);
         const added = names.filter(n => known.indexOf(n) < 0);
         const gone = known.filter(n => names.indexOf(n) < 0);
         known = names;
-        for (const g of gone) { left(g); store = O.gone(store, g, Date.now()); save(); }
+        const t = Date.now();
+        if (gone.length) goneList = O.recentGone(goneList, t).concat(gone.map(g => Object.assign({ name: g }, store.devices[g] || {}, lastPresent.find(p => p.name === g) || {}, { at: t })));
+        lastPresent = present.slice();
+        for (const g of gone) { left(g); store = O.gone(store, g, t); save(); }
         for (const a of added) arrived(dev(a));
         noteVolume();
     }
@@ -163,7 +169,7 @@ Singleton {
         if (waiting) { expecting = null; expectFor.stop(); }
         if (d.name === inUse) return;
         if (r.action === "switch") { spokeAt = Date.now(); play(d.name); return; }
-        if (r.action === "ask") { asking = d.name; askBattery = waiting ? waiting.battery : -1; spokeAt = Date.now(); askLater.restart(); return; }
+        if (r.action === "ask" && O.freshConnect(d, goneList, Date.now())) { asking = d.name; askBattery = waiting ? waiting.battery : -1; spokeAt = Date.now(); askLater.restart(); return; }
         if (waiting && waiting.card) { spokeAt = Date.now(); Moments.showCard(Object.assign({}, waiting.card, { detail: "Sound stays on " + O.short((dev(inUse) || {}).title || "") }), 3400); }
     }
     property string asking: ""
@@ -173,7 +179,7 @@ Singleton {
         const d = dev(asking);
         if (!d || d.name === inUse || Saver.away) return;
         spokeAt = Date.now();
-        const c = O.askCard(d, dev(inUse));
+        const c = O.askCard(d);
         const b = d.battery >= 0 ? d.battery : askBattery;
         if (b >= 0) c.battery = b;
         c.act = { secondary: ["Not now", () => {}], primary: ["Play", () => root.play(c.name)] };
@@ -207,25 +213,62 @@ Singleton {
     function left(name) {
         const used = name === inUse || (name === wasInUse && Date.now() - inUseAt < 3000);
         if (!used) return;
-        const was = store.devices[name];
         const fb = O.fallback(store, name, present);
         if (!fb) return;
         spokeAt = Date.now();
         quietUntil = Date.now() + 2500;
         if (liveDefault !== fb) play(fb);
-        fellBack.gone = was ? was.title : "";
+        armResume((dev(fb) || {}).kind || "");
         fellBack.to = fb;
         fellBack.restart();
     }
-    Timer { id: fellBack; property string gone: ""; property string to: ""; interval: 400; onTriggered: root.sayFellBack(gone, to) }
-    function sayFellBack(goneTitle, to) {
+    Timer { id: fellBack; property string to: ""; interval: 400; onTriggered: root.sayFellBack(to) }
+    function sayFellBack(to) {
         const d = dev(to);
         if (!d || Saver.away) return;
         spokeAt = Date.now();
-        const others = O.ordered(store, present).filter(r => r.present && r.name !== to).map(r => dev(r.name)).filter(x => x);
-        const c = O.fallbackCard(d, goneTitle, others);
-        c.pick = name => { root.play(name); Moments.dropCard(); };
-        Moments.showCard(c, 6000);
+        Moments.show(Object.assign(O.fallbackNote(d), { tone: Theme.textSecondary }), 2400);
+    }
+
+    property var stoppedAt: ({})
+    property var resumeWatch: null
+    Variants {
+        model: Mpris.players.values
+        QtObject {
+            required property var modelData
+            readonly property bool playingNow: modelData.playbackState === MprisPlaybackState.Playing
+            onPlayingNowChanged: root.notePlayer(modelData, playingNow)
+        }
+    }
+    function playerKey(p) { return String(p.dbusName || p.identity || ""); }
+    function notePlayer(p, on) {
+        if (on) return;
+        const s = Object.assign({}, stoppedAt);
+        s[playerKey(p)] = Date.now();
+        stoppedAt = s;
+        if (!resumeWatch) return;
+        console.info("[outputs] player stopped", playerKey(p), Date.now() - resumeWatch.at, "ms after the fallback");
+        resumeCheck.restart();
+    }
+    function playerStates() {
+        return Mpris.players.values.map(p => ({ name: playerKey(p), playing: p.playbackState === MprisPlaybackState.Playing,
+                                                paused: p.playbackState === MprisPlaybackState.Paused, stoppedAt: stoppedAt[playerKey(p)] }));
+    }
+    function armResume(kind) {
+        resumeWatch = O.resumeArm(playerStates(), Date.now(), kind);
+        if (resumeWatch) resumeCheck.restart();
+    }
+    Timer { id: resumeCheck; interval: 300; onTriggered: root.resume() }
+    function resume() {
+        const w = resumeWatch;
+        const names = O.toResume(w, playerStates(), Date.now());
+        if (!names.length) return;
+        resumeWatch = Object.assign({}, w, { names: w.names.filter(n => names.indexOf(n) < 0) });
+        for (const p of Mpris.players.values) {
+            if (names.indexOf(playerKey(p)) < 0 || !p.canPlay) continue;
+            console.info("[outputs] resumed", playerKey(p), "after the fallback");
+            p.play();
+        }
     }
 
     function setVolume(name, v) {
@@ -324,6 +367,7 @@ Singleton {
             for (const d of root.present) f[d.name] = 0;
             root.firstSeen = f;
             root.known = root.present.map(p => p.name);
+            root.lastPresent = root.present.slice();
             root.inUse = root.liveDefault;
             root.playing = root.liveDefault;
             root.armed = true;
