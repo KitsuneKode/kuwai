@@ -165,3 +165,49 @@ def test_a_bun_run_leaves_nothing(tmp_path, stop):
     made = json.loads(ready.read_text())
     assert not Path(made["scratch"]).exists()
     assert [x.name for x in base.iterdir()] == []
+
+
+CONCURRENT_RUN = """
+import sys, tempfile, time
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import kuwai_leftovers as k
+base, name = sys.argv[2], sys.argv[3]
+k.keep_runs(base, "kuwai-rehearsal-", passed_keep=1)
+mine = k.claim(tempfile.mkdtemp(prefix="kuwai-rehearsal-", dir=base))
+k.write_verdict(mine, passed=True)
+Path(base, name + ".ready").write_text(str(mine))
+while not Path(base, "go").exists():
+    time.sleep(0.01)
+for _ in range(30):
+    k.keep_runs(base, "kuwai-rehearsal-", passed_keep=1)
+    k.reap_dead(base, "kuwai-rehearsal-")
+    if not mine.is_dir():
+        print("lost"); sys.exit(1)
+    time.sleep(0.01)
+print("kept")
+"""
+
+
+def test_two_runs_sharing_a_base_never_reap_each_other(tmp_path):
+    base = tmp_path / "base"
+    base.mkdir()
+    for i in range(3):
+        d = dead_claim(base / f"kuwai-rehearsal-old{i}")
+        kuwai_leftovers.write_verdict(d, passed=True)
+        os.utime(d, (1000 + i, 1000 + i))
+    runs = [subprocess.Popen([sys.executable, "-c", CONCURRENT_RUN, str(ROOT / "lib"), str(base), name],
+                             stdout=subprocess.PIPE, text=True) for name in ("a", "b")]
+    deadline = time.time() + 20
+    while not all((base / f"{n}.ready").exists() for n in "ab") and time.time() < deadline:
+        time.sleep(0.01)
+    live = [Path((base / f"{n}.ready").read_text()) for n in "ab"]
+    (base / "go").touch()
+    assert [r.communicate(timeout=30)[0].strip() for r in runs] == ["kept", "kept"]
+    assert all(d.is_dir() for d in live), "a passing run is kept while its process lives"
+    assert not any((base / f"kuwai-rehearsal-old{i}").exists() for i in range(3)), "finished runs past the limit go"
+    for d in live:
+        os.utime(d, (2000, 2000))
+    os.utime(live[1], (2001, 2001))
+    kuwai_leftovers.keep_runs(str(base), "kuwai-rehearsal-", passed_keep=1)
+    assert [d.is_dir() for d in live] == [False, True], "once finished, they count toward the limit like any run"
