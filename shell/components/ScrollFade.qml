@@ -63,6 +63,8 @@ QtObject {
                 GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 1 - fade.head) }
                 GradientStop { position: Math.max(0.001, ramp.edge); color: "black" }
                 GradientStop { position: Math.min(0.999, 1 - ramp.edge); color: "black" }
+                GradientStop { position: 1 - ramp.edge * 2 / 3; color: Qt.rgba(0, 0, 0, 1 - fade.foot * 0.6) }
+                GradientStop { position: 1 - ramp.edge / 3; color: Qt.rgba(0, 0, 0, 1 - fade.foot * 0.9) }
                 GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 1 - fade.foot) }
             }
         }
