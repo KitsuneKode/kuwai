@@ -1180,26 +1180,46 @@ FocusScope {
                         onPicked: id => Settings.set("caffeineMode", id)
                     }
                 }
+                SettingsRow {
+                    key: "caffeineFor"
+                    label: "Caffeine lasts"
+                    detail: Caffeine.on ? "On now, " + Caffeine.endsText : "No screensaver, dim or screens off while it's on"
+                    Segmented {
+                        options: [{ id: "hour", label: "1 hour" }, { id: "until", label: "Until off" }, { id: "charging", label: "While charging" }]
+                        current: Settings.caffeineFor
+                        onPicked: id => Settings.set("caffeineFor", id)
+                    }
+                }
+                SettingsRow {
+                    key: "idleAwakeLockMins"
+                    label: "When kept awake, lock after"
+                    detail: "With Caffeine, a film or a call holding the screen on, it still locks after this long with no input"
+                    Segmented {
+                        options: [{ id: "30", label: "30 min" }, { id: "60", label: "1 h" }, { id: "120", label: "2 h" }, { id: "240", label: "4 h" }]
+                        current: String(Settings.idleAwakeLockMins)
+                        onPicked: id => Settings.set("idleAwakeLockMins", Number(id))
+                    }
+                }
             }
             SettingsGroup {
                 title: "On power"
                 opacity: Settings.idleOwner === "shell" ? 1 : 0.45
                 SettingsRow { key: "idleDimAc"; label: "Dim the screen"; SecondsChoice { key: "idleDimAc"; values: [120, 180, 300, 0] } }
                 SettingsRow { key: "idleLockAc"; label: "Lock"; SecondsChoice { key: "idleLockAc"; values: [180, 300, 900, 0] } }
-                SettingsRow { key: "idleOffAc"; label: "Screen off"; SecondsChoice { key: "idleOffAc"; values: [330, 600, 1800, 0] } }
+                SettingsRow { key: "idleOffAc"; label: "Screen off"; SecondsChoice { key: "idleOffAc"; values: [240, 300, 600, 1800, 0] } }
                 SettingsRow { key: "idleSleepAc"; label: "Sleep"; SecondsChoice { key: "idleSleepAc"; values: [1800, 3600, 0] } }
             }
             SettingsGroup {
                 title: "On battery"
                 opacity: Settings.idleOwner === "shell" ? 1 : 0.45
-                SettingsRow { key: "idleDimBattery"; label: "Dim the screen"; SecondsChoice { key: "idleDimBattery"; values: [60, 120, 300, 0] } }
+                SettingsRow { key: "idleDimBattery"; label: "Dim the screen"; SecondsChoice { key: "idleDimBattery"; values: [30, 60, 120, 0] } }
                 SettingsRow { key: "idleLockBattery"; label: "Lock"; SecondsChoice { key: "idleLockBattery"; values: [120, 180, 600, 0] } }
-                SettingsRow { key: "idleOffBattery"; label: "Screen off"; SecondsChoice { key: "idleOffBattery"; values: [210, 300, 900, 0] } }
+                SettingsRow { key: "idleOffBattery"; label: "Screen off"; SecondsChoice { key: "idleOffBattery"; values: [90, 120, 300, 0] } }
                 SettingsRow { key: "idleSleepBattery"; label: "Sleep"; SecondsChoice { key: "idleSleepBattery"; values: [600, 900, 1800, 0] } }
             }
             Label {
                 width: parent.width; wrapMode: Text.WordWrap; size: Theme.tSub; color: Theme.textTertiary
-                text: "Caffeine (the cup in the island) holds all of these off. The screen always locks before the laptop sleeps."
+                text: "In order: screensaver, dim, screens off, lock, sleep. A video, a call, a fullscreen window, a dictation or Caffeine holds them; the lock still comes after " + Idle.awakeLockText + " away. The screen always locks before the laptop sleeps."
             }
         }
     }
@@ -1211,7 +1231,7 @@ FocusScope {
                 SettingsRow {
                     key: "screensaverWhen"
                     label: "Show the screensaver"
-                    detail: Settings.screensaverWhen === "caffeine" ? "While Caffeine keeps the screen on, after a while of no input" : Settings.screensaverWhen === "always" ? "Whenever you're away, before the screen fades and locks (after " + Idle.saverAfterText + ")" : "Never"
+                    detail: Settings.screensaverWhen === "caffeine" ? "Only while Caffeine keeps the screen on, after a while of no input" : Settings.screensaverWhen === "always" ? "The first step when you're away, before the dim and the screens going off" : "Never"
                     Segmented {
                         options: [{ id: "always", label: "Always" }, { id: "caffeine", label: "With Caffeine" }, { id: "off", label: "Off" }]
                         current: Settings.screensaverWhen
@@ -1221,9 +1241,9 @@ FocusScope {
                 SettingsRow {
                     key: "screensaverMins"
                     label: "After"
-                    detail: Settings.screensaverWhen === "always" && Idle.saverAfter < Settings.screensaverMins * 60 ? "Comes " + Idle.saverAfterText + " in, before the lock" : ""
+                    detail: Idle.saverAllowed && Idle.saverAfter < Settings.screensaverMins * 60 ? "Comes " + Idle.saverAfterText + " in here, with the dim" : ""
                     Segmented {
-                        options: [1, 3, 5, 10].map(n => ({ id: String(n), label: n + " min" }))
+                        options: [1, 2, 3, 5, 10].map(n => ({ id: String(n), label: n + " min" }))
                         current: String(Settings.screensaverMins)
                         onPicked: id => Settings.set("screensaverMins", Number(id))
                     }
@@ -1239,6 +1259,18 @@ FocusScope {
                         options: [{ id: "30", label: "30 min" }, { id: "60", label: "1 h" }, { id: "120", label: "2 h" }, { id: "0", label: "Never" }]
                         current: String(Settings.screensaverLongMins)
                         onPicked: id => Settings.set("screensaverLongMins", Number(id))
+                    }
+                }
+                SettingsRow {
+                    key: "screensaverBattery"
+                    label: "On battery"
+                    detail: Settings.screensaverBattery === "off" ? "No screensaver on battery: the screens dim, then turn off"
+                        : Settings.screensaverBattery === "same" ? "The same look as on power (a film or a scene costs battery)"
+                        : "Your wallpaper, still: the cheapest look"
+                    Segmented {
+                        options: [{ id: "still", label: "Still" }, { id: "same", label: "As on power" }, { id: "off", label: "Off" }]
+                        current: Settings.screensaverBattery
+                        onPicked: id => Settings.set("screensaverBattery", id)
                     }
                 }
                 SettingsRow {

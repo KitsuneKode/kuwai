@@ -1,31 +1,43 @@
-// Caffeine: keep the machine awake (no dim, lock, screen-off or suspend) while on.
-//
-// Hyprland 0.57 only counts a Wayland idle inhibitor after the surface is
-// mapped, accepts input, and its alpha is above zero, and it does not look
-// again when a layer maps or when that layer's fade (alpha 0 → 1) ends.
-// The carrier below is created before it maps, so the cup can read On while
-// hypridle still dims, locks and blanks. hypridle does watch logind's idle
-// inhibit, so while On we hold one with systemd-inhibit. The process dies
-// with the switch or the shell. A leftover user unit used to stay on for
-// days, which is why this is not caffeine-mode.service.
+// Caffeine: the screen stays as it is (docs/IDLE.md): no screensaver unless
+// you chose it for Caffeine, no dim, no screens off, no sleep. The lock still
+// comes after Settings.idleAwakeLockMins away. It lasts an hour, until turned
+// off, or while charging (Settings.caffeineFor), survives a shell restart (a
+// file in $XDG_RUNTIME_DIR) and ends with the session.
 pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
 import Quickshell.Io
 import Quickshell.Services.UPower
 import qs.config
+import "idleLadder.mjs" as Ladder
 
 Singleton {
     id: root
-    // Survives a shell restart (a file in $XDG_RUNTIME_DIR), not a logout or
-    // a reboot: Caffeine left on by mistake ends with the session. (An
-    // always-on systemd-inhibit unit did exactly that: no dim, lock or sleep
-    // for days.) Toggle: Controls, the System panel, Super+Shift+C.
     property bool on: false
+    property real until: 0
     property bool loaded: false
-    function toggle() { on = !on; }
+    function toggle() { if (on) stop(); else start(Settings.caffeineFor); }
+    function start(span) {
+        until = Ladder.caffeineUntil(span || Settings.caffeineFor, Date.now());
+        if (until === -1 && UPower.onBattery) until = 0;
+        on = true;
+        save();
+    }
+    function stop() { on = false; until = 0; save(); }
+    function save() { if (loaded) state.setText(JSON.stringify({ on: on, until: until }) + "\n"); }
+    function expire() {
+        if (on && Ladder.caffeineOver(until, Date.now(), UPower.onBattery)) stop();
+    }
+    readonly property string endsText: !on ? "" : until === -1 ? "while charging" : until > 0 ? "until " + Dates.time(new Date(until)) : "until you turn it off"
+    Timer {
+        running: root.on && root.until > 0
+        repeat: true
+        triggeredOnStart: true
+        interval: 15000
+        onTriggered: root.expire()
+    }
+    Connections { target: UPower; function onOnBatteryChanged() { root.expire(); } }
 
     // Settings → Idle → Keep awake (caffeineMode):
     //   manual   the cup only (default)
@@ -53,17 +65,21 @@ Singleton {
     readonly property bool working: reasons.length > 0
     readonly property string why: working ? "Staying up: " + reasons.join(", ") : ""
     property bool fresh: false            // no state file: a new session
-    function startOn() { if (fresh && Settings.caffeineMode === "login") on = true; fresh = false; }
+    function startOn() { if (fresh && Settings.caffeineMode === "login") start("until"); fresh = false; }
     Connections {
         target: Settings
         function onLoadedChanged() { if (Settings.loaded) root.startOn(); }
     }
-    onOnChanged: if (loaded) state.setText(on ? "on\n" : "off\n")
     FileView {
         id: state
         path: Paths.runtime + "/kuwai/caffeine"
         printErrors: false
-        onLoaded: { root.on = text().trim() === "on"; root.loaded = true; adopt.running = true; }
+        onLoaded: {
+            const got = Ladder.caffeineRead(text(), Date.now(), UPower.onBattery);
+            root.on = got.on; root.until = got.until; root.loaded = true;
+            if (!got.on) root.save();
+            adopt.running = true;
+        }
         onLoadFailed: { root.loaded = true; adopt.running = true; root.fresh = true; if (Settings.loaded) root.startOn(); }
     }
 
@@ -75,7 +91,7 @@ Singleton {
         id: adopt
         command: ["sh", "-c", "systemctl --user is-active --quiet caffeine-mode.service && systemctl --user stop caffeine-mode.service && echo adopted"]
         stdout: StdioCollector {
-            onStreamFinished: if (text.trim() === "adopted") root.on = true
+            onStreamFinished: if (text.trim() === "adopted") root.start("until")
         }
     }
 
@@ -98,24 +114,11 @@ Singleton {
         onExited: root.swept = true
     }
 
-    LazyLoader {
-        active: root.on
-        PanelWindow {
-            id: carrier
-            anchors.top: true
-            anchors.left: true
-            implicitWidth: 1
-            implicitHeight: 1
-            color: "transparent"
-            exclusionMode: ExclusionMode.Ignore
-            mask: Region {}
-            WlrLayershell.namespace: "kuwai-caffeine"
-            WlrLayershell.layer: WlrLayer.Background
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            IdleInhibitor {
-                window: carrier
-                enabled: true
-            }
-        }
+    IpcHandler {
+        target: "caffeine"
+        function on(span: string): void { root.start(span === "1h" || span === "hour" ? "hour" : span === "charging" ? "charging" : span === "until" ? "until" : Settings.caffeineFor); }
+        function off(): void { root.stop(); }
+        function toggle(): void { root.toggle(); }
+        function status(): string { return JSON.stringify({ on: root.on, until: root.until, ends: root.endsText }); }
     }
 }

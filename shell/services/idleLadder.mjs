@@ -1,64 +1,141 @@
 export const fadeLead = 15;
+export const lockedOffAfter = 30;
+export const awakeLockDefault = 3600;
+
+const secs = v => Math.max(0, Math.round(Number(v) || 0));
 
 /**
- * When the screensaver comes up, in seconds of idleness. As a step of the
- * idle ladder it comes before the fade (which starts fadeLead before the
- * lock) and leaves the lock where it was; under Caffeine, or with no lock,
- * it keeps its own minutes.
- * @param {number} mins  Settings.screensaverMins
- * @param {number} lockAfter  seconds; 0 never locks
- * @param {boolean} held  Caffeine (or another owner of the idle ladder)
- * @returns {number}
+ * The idle ladder (docs/IDLE.md): screensaver → dim → fade → screens off →
+ * lock → sleep, each in seconds of no input; 0 is not a step now.
+ *
+ * `awake` is anything that keeps the screen as it is (Caffeine, a fullscreen
+ * window, a call, a dictation): no saver unless it is Caffeine's own, no dim,
+ * no screens off, no sleep, and the lock waits until `lockAnyway`.
+ * `lockAnyway` comes after `awakeLock` of no input whatever holds the screen.
+ *
+ * @param {object} o
+ * @param {boolean} o.battery
+ * @param {number} o.dim
+ * @param {number} o.off
+ * @param {number} o.lock
+ * @param {number} o.sleep
+ * @param {number} o.saverMins  Settings.screensaverMins
+ * @param {string} o.saverWhen  "always" | "caffeine" | "off"
+ * @param {string} o.saverBattery  "still" | "same" | "off"
+ * @param {boolean} o.caffeine
+ * @param {boolean} o.awake
+ * @param {number} o.awakeLock  seconds
+ * @returns {{saver: number, dim: number, fade: number, off: number, lock: number, lockAnyway: number, sleep: number, lockedOff: number, look: "still"|"same"}}
  */
-export function saverAfter(mins, lockAfter, held) {
-    const own = Math.max(1, Number(mins) || 3) * 60;
-    if (held || !(lockAfter > 0)) return own;
-    const fadeAt = lockAfter > 20 ? lockAfter - fadeLead : lockAfter;
-    return Math.max(1, Math.min(own, fadeAt - fadeLead));
+export function ladder(o) {
+    const dim = secs(o.dim), off = secs(o.off), lock = secs(o.lock), sleep = secs(o.sleep);
+    const awakeLock = secs(o.awakeLock) || awakeLockDefault;
+    const when = o.saverWhen || "always";
+    const onBattery = !!o.battery;
+    const batteryLook = o.saverBattery || "still";
+    const own = Math.max(1, secs(o.saverMins) || 2) * 60;
+    const lockAnyway = lock > 0 ? Math.max(lock, awakeLock) : 0;
+    const look = onBattery && batteryLook === "still" ? "still" : "same";
+    const saverOff = when === "off" || (onBattery && batteryLook === "off");
+    const awake = !!o.awake || !!o.caffeine;
+
+    if (awake) {
+        const mine = !saverOff && when === "caffeine" && !!o.caffeine;
+        const cap = lockAnyway > 0 ? lockAnyway - 2 * fadeLead : Infinity;
+        return { saver: mine ? Math.max(1, Math.min(own, cap)) : 0, dim: 0, fade: 0, off: 0, lock: 0, lockAnyway, sleep: 0, lockedOff: lockedOffAfter, look };
+    }
+
+    const ends = [off, lock].filter(v => v > 0);
+    const first = ends.length ? Math.min(...ends) : 0;
+    const fade = first > 20 ? first - fadeLead : 0;
+    let saver = 0;
+    if (!saverOff && when === "always") {
+        const caps = [own];
+        if (dim > 0) caps.push(dim);
+        if (first > 0) caps.push((fade || first) - fadeLead);
+        saver = Math.max(1, Math.min(...caps));
+    }
+    return { saver, dim, fade, off, lock, lockAnyway, sleep, lockedOff: lockedOffAfter, look };
 }
 
 /**
- * Whether the screensaver is one of the idle ladder's steps right now.
- * @param {string} when  Settings.screensaverWhen
- * @param {boolean} caffeine
- * @returns {boolean}
- */
-export function saverAllowed(when, caffeine) {
-    const w = when || "always";
-    return w === "always" || (w === "caffeine" && !!caffeine);
-}
-
-/**
- * "3 min", "4 min 30 s", "45 s".
+ * "3 min", "4 min 30 s", "45 s", "1 h", "1 h 30 min".
  * @param {number} seconds
  * @returns {string}
  */
 export function afterText(seconds) {
-    const s = Math.max(0, Math.round(Number(seconds) || 0));
+    const s = secs(seconds);
     if (s < 60) return s + " s";
+    if (s >= 3600 && s % 60 === 0) {
+        const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+        return h + " h" + (m ? " " + m + " min" : "");
+    }
     return Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " s" : "");
 }
 
 /**
  * What the saver does once it has been up a long time. The clock on black
- * saves the panel and the power when nothing else will: if the idle ladder's
- * own steps end the saver first (the lock, which ends it, or the screens
- * turning off) it has no step of its own; if the screens turn off before the
- * hour is out, those are the long step and the saver leaves them be.
+ * saves the panel and the power when nothing else will: if the ladder's own
+ * steps end the saver first (the lock, which ends it, or the screens turning
+ * off) it has no step of its own; if the screens turn off before the hour is
+ * out, those are the long step and the saver leaves them be.
  * @param {number} mins  Settings.screensaverLongMins; 0 never
  * @param {number} saverAfter  seconds of idleness when the saver comes up
  * @param {number} lockAfter  seconds; 0 never locks
  * @param {number} offAfter  seconds; 0 never turns the screens off
- * @param {boolean} held  Caffeine, a dictation, or another owner of the ladder
  * @returns {{at: number, action: "none"|"clock"|"screens"}}  at: seconds on the saver
  */
-export function longIdle(mins, saverAfter, lockAfter, offAfter, held) {
-    const at = Math.max(0, Math.round(Number(mins) || 0)) * 60;
+export function longIdle(mins, saverAfter, lockAfter, offAfter) {
+    const at = secs(mins) * 60;
     if (!(at > 0)) return { at: 0, action: "none" };
     const up = Math.max(0, Number(saverAfter) || 0);
-    const lockIn = !held && lockAfter > 0 ? lockAfter - up : Infinity;
-    const offIn = !held && offAfter > 0 ? offAfter - up : Infinity;
+    const lockIn = lockAfter > 0 ? lockAfter - up : Infinity;
+    const offIn = offAfter > 0 ? offAfter - up : Infinity;
     if (offIn <= at && offIn <= lockIn) return { at: Math.max(0, offIn), action: "screens" };
     if (lockIn <= at) return { at: Math.max(0, lockIn), action: "none" };
     return { at, action: "clock" };
+}
+
+/**
+ * When a Caffeine turned on now ends: epoch ms, 0 never, -1 while charging.
+ * @param {string} span  "hour" | "until" | "charging"
+ * @param {number} now  epoch ms
+ * @returns {number}
+ */
+export function caffeineUntil(span, now) {
+    if (span === "hour") return now + 3600 * 1000;
+    if (span === "charging") return -1;
+    return 0;
+}
+
+/**
+ * Caffeine's state as it was saved ("on", "off", or JSON), read back after a
+ * restart: whether it is still on, and until when.
+ * @param {string} text
+ * @param {number} now  epoch ms
+ * @param {boolean} battery
+ * @returns {{on: boolean, until: number}}
+ */
+export function caffeineRead(text, now, battery) {
+    const t = String(text || "").trim();
+    if (t === "on") return { on: true, until: 0 };
+    let v = null;
+    try { v = JSON.parse(t); } catch (e) { return { on: false, until: 0 }; }
+    if (!v || v.on !== true) return { on: false, until: 0 };
+    const until = Number(v.until) || 0;
+    if (until > 0 && until <= now) return { on: false, until: 0 };
+    if (until === -1 && battery) return { on: false, until: 0 };
+    return { on: true, until };
+}
+
+/**
+ * Whether a Caffeine with this end has run out.
+ * @param {number} until  epoch ms, 0 never, -1 while charging
+ * @param {number} now
+ * @param {boolean} battery
+ * @returns {boolean}
+ */
+export function caffeineOver(until, now, battery) {
+    if (until === -1) return battery;
+    return until > 0 && now >= until;
 }

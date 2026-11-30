@@ -266,6 +266,22 @@ Scope {
         Quickshell.execDetached([Paths.bin + "/kuwai-shell"]);
     }
     Timer { id: relockWait; interval: 2000; onTriggered: root.resurface() }
+    Timer {
+        interval: Theme.lockClaimMs
+        running: root.locked && !root.secure && !root.leaving
+        onTriggered: otherLocker.running = true
+    }
+    Process {
+        id: otherLocker
+        command: ["pidof", "-q", "hyprlock"]
+        onExited: code => {
+            if (code !== 0 || !root.locked || root.secure) return;
+            console.warn("lock: hyprlock holds the session lock; this shell stands down so the next lock is its own");
+            release.stop();
+            root.leaving = false;
+            root.unlocked();
+        }
+    }
     Connections {
         target: typeof Hyprland !== "undefined" ? Hyprland : null
         function onRawEvent(event) {
