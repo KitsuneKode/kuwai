@@ -14,6 +14,9 @@ def test_wait_completes_child_and_propagates_status(tmp_path,monkeypatch,exit_co
     script=lib/'theme.switch.sh'
     script.write_text('#!/bin/sh\nsleep 0.05\nprintf done > '+str(marker)+'\nexit '+str(exit_code)+'\n');script.chmod(0o755)
     monkeypatch.setattr(m,'THEMES',str(themes));monkeypatch.setattr(m,'LIB',str(lib))
+    bars=[]
+    monkeypatch.setattr(m,'bar_after',lambda code,waited:bars.append((code,waited)) or code)
     status=m.main(['theme','fixture','--wait'])
     assert marker.read_text()=='done'
     assert status==exit_code
+    assert bars==[(exit_code,True)], "the bar is put back through kuwai bar apply, never run against the session from a test"
