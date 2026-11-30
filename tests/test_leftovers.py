@@ -19,6 +19,7 @@ import kuwai_leftovers  # noqa: E402
 import leftovers  # noqa: E402
 
 INNER = ROOT / "tests/helpers/inner_keys_case.py"
+MESS = ROOT / "tests/helpers/inner_mess_case.py"
 needs_gpg = pytest.mark.skipif(not shutil.which("gpg") or not shutil.which("gpgconf"), reason="no gpg")
 
 
@@ -211,3 +212,28 @@ def test_two_runs_sharing_a_base_never_reap_each_other(tmp_path):
     os.utime(live[1], (2001, 2001))
     kuwai_leftovers.keep_runs(str(base), "kuwai-rehearsal-", passed_keep=1)
     assert [d.is_dir() for d in live] == [False, True], "once finished, they count toward the limit like any run"
+
+
+
+@pytest.mark.parametrize("fail", [False, True], ids=["passes", "fails"])
+def test_a_run_leaves_no_kuwai_pytest_folder_even_failed_or_with_an_unreadable_fixture(tmp_path, fail):
+    base = tmp_path / "base"
+    base.mkdir()
+    env = {**os.environ, "TMPDIR": str(base)}
+    env.pop("KUWAI_TEST_KEEP_FAILED", None)
+    env.pop("KUWAI_INNER_FAIL", None)
+    if fail:
+        env["KUWAI_INNER_FAIL"] = "1"
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(MESS)],
+                       cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+    assert (r.returncode != 0) == fail, r.stdout + r.stderr
+    assert [p.name for p in base.iterdir()] == [], "a run removes its kuwai-pytest-* folder at the end"
+
+
+def test_the_reaper_removes_a_left_folder_with_an_unreadable_directory(tmp_path):
+    left = dead_claim(tmp_path / "kuwai-pytest-left")
+    locked = left / "t" / "proc" / "404" / "fd"
+    locked.mkdir(parents=True)
+    locked.chmod(0)
+    gone = leftovers.reap(str(tmp_path), "kuwai-pytest-", "kuwai-test-gnupg-", failed_keep_s=86400)
+    assert gone["folders"] == [str(left)] and not left.exists()
