@@ -1,14 +1,15 @@
 import QtQuick
 import QtQuick.Shapes
+import qs.config
 
 Shape {
     id: notch
     property real w: 200
     property real h: 32
-    property real radius: 14
+    property real radius: Theme.r2
     property real ear: 9
     property color fill: "black"
-    property color edge: Qt.rgba(1, 1, 1, 0.06)
+    property color edge: Theme.wash(1)
 
     width: w + ear * 2
     height: h

@@ -32,6 +32,12 @@ with no scene data shows what it shows on a machine that has nothing yet.
 `/proc/meminfo` there is a calm, fixed one: the machine's own memory never
 raises a warning into a frame.
 
+Rehearsal is the fast, deterministic static gate (Xvfb, no `WlrLayershell`, no
+Hyprland Lua). For interactive and compositor-coupled checks — real layer-shell,
+multi-monitor layouts, real pointer/keyboard input, and `hypr/` Lua reloads —
+use `bin/kuwai-sandbox-session` (`docs/AGENT-OS.md`). The two tools stay
+separate by design.
+
 ## What a scene is
 
 `tests/ui/scenes.json`. One panel, one state:

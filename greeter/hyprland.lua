@@ -203,7 +203,6 @@ for _, k in ipairs({
 	{ "XF86AudioMute", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" },
 	{ "F8", ROOT .. "/keys brightness up" },
 	{ "F7", ROOT .. "/keys brightness down" },
-	{ "F10", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" },
 }) do
 	pcall(hl.bind, k[1], hl.dsp.exec_cmd(k[2]), { locked = true, repeating = true })
 end

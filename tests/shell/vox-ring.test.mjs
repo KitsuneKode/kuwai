@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ATTACK_MS, RELEASE_MS, breathe, captionWanted, listen, logical, pillWish, place, quiet, ringKind, ringLook, shift } from '../../shell/modules/voxtype/voxRing.mjs';
+import { ATTACK_MS, RELEASE_MS, breathe, captionWanted, listen, logical, pillWish, place, quiet, ringKind, ringLook, shift, under } from '../../shell/modules/voxtype/voxRing.mjs';
 import { tone } from '../../shell/services/dictationLive.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -222,5 +222,42 @@ describe('the ring is wired as it is drawn', () => {
   });
   test('a private take and a shared screen never show the words', () => {
     expect(ring).toContain('!Notifs.sharing && !DictationLive.privateTake');
+  });
+});
+
+describe('the pill sits under the island, on the take\'s screen', () => {
+  test('each screen\'s island edge, a gap below it: the notch, the floating island, one grown for a peek', () => {
+    expect(under({ 'eDP-1': 34, 'DP-3': 40 }, 8)).toEqual({ 'eDP-1': 42, 'DP-3': 48 });
+    expect(under({ 'DP-3': 196.4 }, 8)).toEqual({ 'DP-3': 204 });
+    expect(under({ 'DP-3': 0 }, 8)).toEqual({ 'DP-3': 8 });
+    expect(under({ '': 34, 'DP-3': -1, 'eDP-1': NaN }, 8)).toEqual({});
+    expect(under(null, 8)).toEqual({});
+  });
+  test('the wish carries it; with no island anywhere the pill keeps its own place', () => {
+    expect(pillWish('ticker', 1, null, 3, null, null, null, { under: { 'DP-3': 48 } }).under).toEqual({ 'DP-3': 48 });
+    expect('under' in pillWish('ticker', 1, null, 3, null, null, null, { under: {} })).toBe(false);
+    expect('under' in pillWish('ticker', 1, null, 3)).toBe(false);
+  });
+  test('the take\'s window not focused any more, while a take is on: away', () => {
+    const there = place('0xa', [win({ focusHistoryID: 0 })], [dp], look);
+    const gone = place('0xa', [win({ focusHistoryID: 2 })], [dp], look);
+    expect(there.focused).toBe(true);
+    expect(gone.focused).toBe(false);
+    expect(pillWish('ticker', 1, gone, 3, null, null, null, { away: true }).away).toBe(true);
+    expect('away' in pillWish('ticker', 1, there, 3, null, null, null, { away: true })).toBe(false);
+    expect('away' in pillWish('ticker', 1, gone, 3, null, null, null, { away: false })).toBe(false);
+  });
+});
+
+describe('the island says where it ends', () => {
+  const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
+  const target = readFileSync(new URL('../../shell/modules/voxtype/VoxTarget.qml', import.meta.url), 'utf8');
+  test('its target height (grown, peeking, a panel) while it shows, published per screen', () => {
+    expect(bar).toContain('readonly property real reach: (showBar ? outNow : panelHere || grown || bannerHere || peekHere || deviceHere) ? Math.round(top + targetH) : 0');
+    expect(bar).toContain('onReachChanged: Island.setReach(screenName, reach)');
+  });
+  test('VoxTarget hands it to the pill, and looks again when focus moves mid-take', () => {
+    expect(target).toContain('{ under: VoxRing.under(Island.reaches, Theme.s2), away: on }');
+    expect(target).toMatch(/monitorremoved\|activewindowv2\)\//);
   });
 });

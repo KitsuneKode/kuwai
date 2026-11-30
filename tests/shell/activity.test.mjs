@@ -28,6 +28,16 @@ describe("parseFrame", () => {
     expect(f.units.map(u => u.unit)).toEqual(["app-b-1.scope"]);
     expect(f.units[0]).toMatchObject({ cpu: 0, procs: 1, label: "app-b-1.scope" });
   });
+  test("reverse-DNS app IDs are humanized into readable labels", () => {
+    expect(A.humanName("org.gnome.Nautilus")).toBe("Nautilus");
+    expect(A.humanName("com.mitchellh.ghostty")).toBe("Ghostty");
+    expect(A.humanName("org.telegram.desktop")).toBe("Telegram");
+    expect(A.humanName("com.obsproject.Studio")).toBe("Obsproject");
+    expect(A.humanName("org.gnome.TextEditor")).toBe("Text Editor");
+    expect(A.humanName("io.github.foo_bar")).toBe("Foo bar");
+    expect(A.humanName("Firefox")).toBe("Firefox");
+    expect(A.humanName("app-b-1.scope")).toBe("app-b-1.scope");
+  });
   test("a name is whatever the helper said: text, never markup to be parsed", () => {
     const f = A.parseFrame(JSON.stringify({ cpus: 1, units: [{ unit: "app-x-1.scope", label: "<img src=https://example.com/a.png>" }] }));
     expect(f.units[0].label).toBe("<img src=https://example.com/a.png>");
@@ -97,11 +107,13 @@ describe("diff", () => {
 });
 
 describe("what a row says", () => {
-  test("CPU is a whole percent of one thread", () => {
+  test("CPU is a whole percent, normalized to the whole machine when cpus > 1", () => {
     expect(A.cpuText(0)).toBe("0%");
     expect(A.cpuText(0.4)).toBe("0%");
     expect(A.cpuText(37.5)).toBe("38%");
     expect(A.cpuText(1234)).toBe("1234%");
+    expect(A.cpuText(1280, 16)).toBe("80%");
+    expect(A.cpuText(1600, 16)).toBe("100%");
   });
   test("memory in the unit a person reads", () => {
     expect(A.memText(-1)).toBe("");
@@ -189,9 +201,9 @@ describe("the service's model", () => {
   const f = (units) => ({ t: 1, cpus: 16, units: units.map(u => ({ id: "x", label: "X", procs: 1, mem: 10, ...u })) });
   test("frames fill a list model in place: a row keeps its index entry as numbers change", () => {
     const s = service();
-    s.show(f([{ unit: "app-a-1.scope", cpu: 50 }, { unit: "app-b-1.scope", cpu: 10 }]));
+    s.show(f([{ unit: "app-a-1.scope", cpu: 800 }, { unit: "app-b-1.scope", cpu: 160 }]));
     expect(s.model.map(r => r.key)).toEqual(["app-a-1.scope", "app-b-1.scope"]);
-    s.show(f([{ unit: "app-a-1.scope", cpu: 12 }, { unit: "app-b-1.scope", cpu: 70 }]));
+    s.show(f([{ unit: "app-a-1.scope", cpu: 192 }, { unit: "app-b-1.scope", cpu: 1120 }]));
     expect(s.model.map(r => [r.key, r.cpuText])).toEqual([["app-a-1.scope", "12%"], ["app-b-1.scope", "70%"]]);
     expect(s.ready).toBe(true);
   });

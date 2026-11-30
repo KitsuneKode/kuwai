@@ -6,6 +6,9 @@ end
 
 hl.on("hyprland.start", function()
     print("[kuwai-handoff " .. (os.getenv("KUWAI_HANDOFF_ID") or "unknown") .. "] hyprland-start-hook")
+	if (os.getenv("KUWAI_SANDBOX_SESSION") or "") ~= "" then
+		return
+	end
 
 	local home = os.getenv("HOME") or ""
 	local xdg = os.getenv("XDG_CONFIG_HOME") or (home ~= "" and (home .. "/.config") or "")

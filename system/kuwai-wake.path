@@ -1,5 +1,5 @@
 [Unit]
-Description=Rice alarms: watch the next wake time
+Description=Kuwai alarms: watch the next wake time
 
 [Path]
 PathChanged=/var/lib/kuwai-wake/at

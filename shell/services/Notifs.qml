@@ -116,7 +116,7 @@ Singleton {
         : dnd ? "Do Not Disturb · notifications held"
         : dndMute ? "Held while sharing"
         : inbox === 0 ? "Notifications"
-        : (inbox > 9 ? "9+ in centre" : inbox === 1 ? "1 in centre" : inbox + " in centre")
+        : (inbox > 9 ? "9+ in center" : inbox === 1 ? "1 in center" : inbox + " in center")
 
     readonly property string stateDir: Paths.stateHome + "/kuwai"
     property bool loaded: false
