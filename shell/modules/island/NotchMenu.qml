@@ -28,7 +28,7 @@ FocusScope {
         ];
         if (root.hiddenCount > 0) {
             list.push({ kind: "separator", id: "sep-hidden" });
-            list.push({ kind: "item", id: "show-hidden", text: root.hiddenCount > 1 ? "Show hidden (" + root.hiddenCount + ")" : "Show hidden", icon: "eye", enabled: true });
+            list.push({ kind: "item", id: "show-hidden", text: "Show hidden (" + root.hiddenCount + ")", icon: "eye", enabled: true });
         }
         list.push({ kind: "separator", id: "sep" });
         list.push({ kind: "checkbox", id: "dnd", text: "Do Not Disturb", icon: "moon-stars", checked: Notifs.dnd, enabled: true });

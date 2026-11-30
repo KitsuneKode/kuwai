@@ -164,6 +164,11 @@ Singleton {
         notchMenu = false;
         notchMenuScreen = "";
     }
+    Connections {
+        target: Saver
+        function onLockedChanged() { if (Saver.locked) root.closeNotchMenu(); }
+        function onShowingChanged() { if (Saver.showing) root.closeNotchMenu(); }
+    }
     function toggleNotchMenu(screenName) {
         const scr = screenName || Screens.focusedName;
         if (notchMenu && (notchMenuScreen === "" || notchMenuScreen === scr)) closeNotchMenu();

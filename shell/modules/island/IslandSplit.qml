@@ -227,6 +227,15 @@ Item {
         : limitsPill.shown && limitsPill.hovered && limitActive ? "limits"
         : ""
     readonly property bool hoverCardShown: activeHoverKind !== ""
+    property string heldHoverKind: ""
+    onActiveHoverKindChanged: if (activeHoverKind !== "") heldHoverKind = activeHoverKind
+    property real hoverFade: 0
+    onHoverCardShownChanged: {
+        if (hoverCardShown) { hoverOut.stop(); hoverFade = 1; }
+        else hoverOut.restart();
+    }
+    NumberAnimation { id: hoverOut; target: split; property: "hoverFade"; to: 0; duration: Theme.menuOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    readonly property bool hoverCardOut: hoverCardShown || hoverFade > 0.01
     // A capsule folds only after its work has been gone a few seconds, and
     // shows its last value meanwhile.
     onAgentsLiveChanged: if (!agentsLive && !agentsMasked) agentsLinger.restart(); else if (agentsMasked) agentsLinger.stop()
@@ -330,7 +339,13 @@ Item {
             const count = arrangement.overflow.length;
             return count === 1 ? "1 more activity" : count + " more activities";
         }
-        return ({ask: "Needs you", fail: "Failed agent", music: "Now Playing", agents: "Agents", sys: "System status", limits: "Usage limits", min: "Restore minimized window"})[k] || k;
+        if (k === "agents") {
+            const a = agentsSummary;
+            const state = a.status === "needs" ? (a.needs > 1 ? a.needs + " need you" : "one needs you")
+                : a.status === "error" ? "one failed" : a.status === "working" ? "working" : a.status === "done" ? "done" : "";
+            return "Agents, " + a.total + (state ? ", " + state : "");
+        }
+        return ({ask: "Needs you", fail: "Failed agent", music: "Now Playing", sys: "System status", limits: "Usage limits", min: "Restore minimized window"})[k] || k;
     }
     property var overflowSelection: []
     function openOverflow(how) {
@@ -342,7 +357,7 @@ Item {
         return ({ask: "\u{f0026}", fail: "\u{f0029}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f06b0}", limits: "\u{f0873}", min: "\u{f05b6}"})[k] || "";
     }
     readonly property bool hovered: pills.some(p => p.enabled && p.hovered)
-    Component.onCompleted: { t3FinishedWas = T3Code.finished; agentsDoneWas = agentsDone.length; if (limitsNow.items.length) limits = limitsNow; }
+    Component.onCompleted: { hoverFade = hoverCardShown ? 1 : 0; t3FinishedWas = T3Code.finished; agentsDoneWas = agentsDone.length; if (limitsNow.items.length) limits = limitsNow; }
 
     // What waits on you, by capsule: the light goes on what's asking
     // (IslandBar keeps its own rim for what's still in the island).
@@ -1099,13 +1114,14 @@ Item {
         id: hoverDetailLoader
         anchors.fill: parent
         z: 20
-        active: split.hoverCardShown
+        active: split.hoverCardOut
         sourceComponent: Item {
             anchors.fill: parent
+            opacity: split.hoverFade
             Item {
                 id: hoverCard
                 readonly property bool floats: true
-                readonly property bool isAgents: split.activeHoverKind === "agents"
+                readonly property bool isAgents: split.heldHoverKind === "agents"
                 readonly property Item anchorPill: isAgents ? agentsPill : limitsPill
                 readonly property var fanData: isAgents ? IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 6) : ({ rows: [], more: 0 })
                 readonly property string fullText: !isAgents
