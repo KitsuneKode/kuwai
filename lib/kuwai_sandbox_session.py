@@ -1071,6 +1071,45 @@ def _read_qs_log_lines(qs_pid):
         return []
 
 
+def _pid_descends_from(pid, ancestor_pid, proc_root=Path("/proc")):
+    if not pid or not ancestor_pid:
+        return False
+    cur = int(pid)
+    target = int(ancestor_pid)
+    for _ in range(32):
+        if cur == target:
+            return True
+        if cur <= 1:
+            return False
+        try:
+            parts = (proc_root / str(cur) / "stat").read_text(encoding="utf-8", errors="replace").rsplit(")", 1)[1].split()
+            nxt = int(parts[1])
+        except (OSError, ValueError, IndexError):
+            return False
+        if nxt == cur:
+            return False
+        cur = nxt
+    return False
+
+
+def _match_launched_client(clients, before_addrs, app_pid, app_exited_zero, want_class=None, descends_fn=_pid_descends_from):
+    new_clients = [c for c in clients if isinstance(c, dict) and c.get("address") not in before_addrs]
+    if want_class:
+        for c in new_clients:
+            if c.get("class") == want_class or c.get("initialClass") == want_class:
+                return c
+        return None
+    for c in new_clients:
+        if c.get("pid") == app_pid or descends_fn(c.get("pid"), app_pid):
+            return c
+    for c in clients:
+        if isinstance(c, dict) and (c.get("pid") == app_pid or descends_fn(c.get("pid"), app_pid)):
+            return c
+    if app_exited_zero and new_clients:
+        return new_clients[0]
+    return None
+
+
 def _read_proc_mem_mb(pids):
     rss_kb = 0
     pss_kb = 0
@@ -1643,20 +1682,18 @@ def _inner_main(sid, worktree_str):
                         clients = json.loads(cr.stdout) if cr.returncode == 0 else []
                     except (ValueError, subprocess.TimeoutExpired):
                         clients = []
-                    for c in clients:
-                        if not isinstance(c, dict):
-                            continue
-                        if want_class and (c.get("class") == want_class or c.get("initialClass") == want_class):
-                            if c.get("address") not in before_addrs:
-                                matched = c
-                                break
-                        elif c.get("pid") == app.pid or c.get("address") not in before_addrs:
-                            matched = c
-                            break
+                    exited = app.poll()
+                    matched = _match_launched_client(
+                        clients,
+                        before_addrs,
+                        app.pid,
+                        app_exited_zero=(exited == 0),
+                        want_class=want_class,
+                    )
                     if matched is not None:
                         break
-                    if app.poll() is not None and app.returncode != 0:
-                        return {"ok": False, "code": "launch_failed", "message": f"launched process exited with {app.returncode}"}
+                    if exited is not None and exited != 0:
+                        return {"ok": False, "code": "launch_failed", "message": f"launched process exited with {exited}"}
                     time.sleep(0.08)
                 if matched is None:
                     return {"ok": False, "code": "timeout", "message": f"window did not map within {timeout_s:g}s"}

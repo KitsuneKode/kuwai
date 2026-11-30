@@ -460,3 +460,18 @@ def test_poll_until_settled_waits_for_stable_geometry():
         always_moving, settle_ms=160, timeout_s=2.0, stop_check=lambda: stop[0], poll_s=0.04, clock=fake_clock, sleeper=fake_sleep
     )
     assert ok2 is False
+
+
+def test_launch_matching_prefers_pid_descendant_or_class():
+    unrelated = {"address": "0x2", "pid": 999, "class": "other"}
+    child = {"address": "0x3", "pid": 502, "class": "kitty"}
+    parents = {502: 500}
+
+    def fake_descends(pid, anc):
+        return pid == anc or parents.get(pid) == anc
+
+    assert sbx._match_launched_client([unrelated], {"0x1"}, 500, False, None, descends_fn=fake_descends) is None
+    assert sbx._match_launched_client([unrelated, child], {"0x1"}, 500, False, None, descends_fn=fake_descends) == child
+    assert sbx._match_launched_client([unrelated, child], {"0x1"}, 500, False, "kitty", descends_fn=fake_descends) == child
+    assert sbx._match_launched_client([unrelated], {"0x1"}, 500, False, "kitty", descends_fn=fake_descends) is None
+    assert sbx._match_launched_client([unrelated], {"0x1"}, 500, True, None, descends_fn=fake_descends) == unrelated
