@@ -28,6 +28,7 @@ FocusScope {
     readonly property string kuwai: Paths.bin + "/kuwai"
     readonly property var sections: SettingsIndex.sections   // services/SettingsIndex (the launcher searches it too)
     property int current: 0
+    property string initialPage: ""
     property alias searchText: search.text       // for the screenshot preview (TestHook)
 
     // ── Search ── every row of every page (SettingsIndex.find): the sidebar
@@ -88,7 +89,8 @@ FocusScope {
         if (i >= 0) current = i;
         if (page) Island.settingsPage = "";
     }
-    Component.onCompleted: goTo(Island.settingsPage)
+    onInitialPageChanged: if (initialPage) { goTo(initialPage); Qt.callLater(() => sideFlick.reveal(current)); }
+    Component.onCompleted: { goTo(initialPage || Island.settingsPage); Qt.callLater(() => sideFlick.reveal(current)); }
     Connections { target: Island; function onSettingsPageChanged() { settings.goTo(Island.settingsPage); } }
 
     // ↑ ↓ sections · Tab / ⇧Tab the page's controls (Tab used to switch
@@ -363,7 +365,7 @@ FocusScope {
             Loader {
                 id: page
                 width: parent.width
-                sourceComponent: [barPage, clockPage, notifPage, assistantPage, motionPage, keyboardPage, shortcutsPage, pointerPage, displaysPage, islandRestPage, dictationPage, workspacesPage, powerPage, saverPage, timePage, clipboardPage, updatesPage, aboutPage][settings.current]
+                sourceComponent: [barPage, clockPage, notifPage, assistantPage, appearancePage, motionPage, keyboardPage, shortcutsPage, pointerPage, displaysPage, islandRestPage, dictationPage, workspacesPage, powerPage, saverPage, timePage, clipboardPage, updatesPage, aboutPage][settings.current]
             }
         }
         ScrollFade { flickable: pageFlick }
@@ -635,6 +637,73 @@ FocusScope {
                         options: [{ id: "1", label: "100 %" }, { id: "1.1", label: "110 %" }, { id: "1.2", label: "120 %" }, { id: "1.5", label: "150 %" }, { id: "2", label: "200 %" }]
                         current: String(Settings.textScale)
                         onPicked: id => Settings.set("textScale", Number(id))
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: appearancePage
+        Column {
+            id: appCol
+            spacing: 18
+            SettingsGroup {
+                title: "Typography"
+                SettingsRow {
+                    key: "fontProfile"
+                    label: "Font"
+                    detail: Settings.fontProfile === "auto" ? "Auto · using " + Fonts.profileLabel : "Interface typeface"
+                    Segmented {
+                        options: [
+                            { id: "auto", label: "Auto" },
+                            { id: "sf-rounded", label: "SF Rounded", disabled: !Fonts.hasSfRoundedProfile },
+                            { id: "sf", label: "SF", disabled: !Fonts.hasSf },
+                            { id: "geist", label: "Geist" },
+                            { id: "inter", label: "Inter", disabled: Fonts.interFamily === "" },
+                            { id: "system", label: "System" }]
+                        current: Settings.fontProfile
+                        onPicked: id => Settings.set("fontProfile", id)
+                    }
+                }
+                SettingsRow {
+                    key: "clockFont"
+                    label: "Clock"
+                    detail: Settings.clockFont === "auto" ? "Auto · using " + Fonts.clockLabel : "Island and lock screen numerals"
+                    Segmented {
+                        options: [
+                            { id: "auto", label: "Auto" },
+                            { id: "sf-rounded", label: "Rounded", disabled: !Fonts.hasSfRounded },
+                            { id: "geist", label: "Geist" },
+                            { id: "sf-display", label: "Display", disabled: !Fonts.hasSfDisplay }]
+                        current: Settings.clockFont
+                        onPicked: id => Settings.set("clockFont", id)
+                    }
+                }
+                SettingsRow {
+                    key: "monoFont"
+                    label: "Monospace"
+                    detail: Settings.monoFont === "auto" ? "Auto · using " + Fonts.monoLabel : "Code, paths and terminals"
+                    Segmented {
+                        options: [
+                            { id: "auto", label: "Auto" },
+                            { id: "sf-mono", label: "SF Mono", disabled: !Fonts.hasMono("sf-mono") },
+                            { id: "geist-mono", label: "Geist" },
+                            { id: "monolisa", label: "MonoLisa", disabled: !Fonts.hasMono("monolisa") },
+                            { id: "dank-mono", label: "Dank Mono", disabled: !Fonts.hasMono("dank-mono") },
+                            { id: "jetbrains", label: "JetBrains", disabled: !Fonts.hasMono("jetbrains") },
+                            { id: "maple", label: "Maple", disabled: !Fonts.hasMono("maple") },
+                            { id: "iosevka", label: "Iosevka", disabled: !Fonts.hasMono("iosevka") }]
+                        current: Settings.monoFont
+                        onPicked: id => Settings.set("monoFont", id)
+                    }
+                }
+                SettingsRow {
+                    key: "appsUseKuwaiFonts"
+                    label: "Apps use kuwai’s fonts"
+                    detail: "Match desktop apps and browsers to your font choices"
+                    Toggle {
+                        on: Settings.appsUseKuwaiFonts
+                        onToggled: Settings.set("appsUseKuwaiFonts", !on)
                     }
                 }
             }
