@@ -853,8 +853,8 @@ Item {
                 id: avatarStack
                 readonly property var list: split.agentsSummary.avatars
                 readonly property int count: list.length
-                readonly property real avSize: Theme.sp(18)
-                readonly property real restStep: Math.round(avSize * 0.56)
+                readonly property real avSize: Theme.sp(20)
+                readonly property real restStep: Math.round(avSize * 0.62)
                 readonly property real fanStep: avSize + Theme.s1
                 readonly property real step: restStep + (fanStep - restStep) * fanSpring.value
                 anchors.verticalCenter: parent.verticalCenter
@@ -881,9 +881,9 @@ Item {
                             Image {
                                 id: avImg
                                 anchors.centerIn: parent
-                                width: Math.round(parent.width * 0.62)
+                                width: Math.round(parent.width * 0.7)
                                 height: width
-                                sourceSize: Qt.size(28, 28)
+                                sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(width * 2))
                                 source: Kittymux.brand(av.modelData.agent)
                                 visible: status === Image.Ready
                                 smooth: true; mipmap: true
