@@ -70,7 +70,7 @@ Item {
         if (soonText !== "") want.push("soon");
         if (Notifs.missed.length > 0) want.push("missed");
         if (!!Display.hdrOn[bar.screenName]) want.push("hdr");
-        if (Caffeine.on) want.push("caffeine");
+        if (Caffeine.on && Caffeine.news) want.push("caffeine");
         return want;
     }
     readonly property var miniShown: miniMarks.slice(0, markBudget)
@@ -760,7 +760,7 @@ Item {
             }
         }
         Icon {
-            visible: Caffeine.on && rest.shows("caffeine")
+            visible: Caffeine.on && (rest.mini ? rest.shows("caffeine") : !rest.compact || Caffeine.news)
             anchors.verticalCenter: parent.verticalCenter
             name: "coffee"; size: Theme.sp(Theme.tSub)
             active: true

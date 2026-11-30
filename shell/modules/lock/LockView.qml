@@ -46,7 +46,6 @@ Item {
     function ask() { asking = true; settle.restart(); entry.focusField(); stir(); }
     Timer { id: settle; interval: 12000; onTriggered: if (view.lock.password === "" && !view.lock.checking) view.asking = false }
     Connections { target: view.lock; function onPasswordChanged() { view.stir(); if (view.lock.password !== "") { view.asking = true; settle.restart(); } } }
-    Component.onCompleted: if (view.lock.password !== "") { asking = true; settle.restart(); }
 
     // Unlocking: the blur clears and the wallpaper settles to the desktop's
     // own size while everything on it lifts away; then the lock goes, onto
@@ -62,7 +61,10 @@ Item {
     }
     Connections { target: view.lock; ignoreUnknownSignals: true; function onSecureChanged() { if (view.lock.secure) view.enter(); } }
     Timer { id: enterWait; interval: Theme.lockClaimMs / 4; running: !view.preview; onTriggered: view.enter() }
-    Component.onCompleted: if (!preview && view.lock.secure === true) Qt.callLater(view.enter)
+    Component.onCompleted: {
+        if (view.lock.password !== "") { asking = true; settle.restart(); }
+        if (!preview && view.lock.secure === true) Qt.callLater(view.enter);
+    }
     NumberAnimation {
         id: enterAnim
         target: view; property: "u"; to: 0

@@ -215,6 +215,13 @@ def judge(frame: dict, image=None) -> list[Fault]:
         if min(box[2], box[3]) < MIN_TARGET - 0.5:
             add("small-target", "fail", f"a click target is {box[2]:.0f} x {box[3]:.0f} px (the smallest is {MIN_TARGET})", box)
 
+    shaders = frame.get("shaders", [])
+    for sh in shaders:
+        if sh.get("status") == "error":
+            add("shader", "fail", f"a shader did not compile ({sh.get('path', '')}): {sh.get('log', '')[:120]}")
+    if frame.get("needsShader") and not shaders:
+        add("shader", "fail", "the scene's shader is not on the frame: nothing showed it")
+
     words = [t for t in texts if not is_glyph(t)]
     said = sum(len(t["t"].split()) for t in words)
     if said < 3 and not frame.get("wordless") and not midway:

@@ -57,5 +57,30 @@ class SaverClockIsMeasuredByItsInk(unittest.TestCase):
             self.assertIn(f'"id": "{sid}"', scenes)
 
 
+class LockEntrance(unittest.TestCase):
+    def test_the_entrance_waits_for_the_lock_to_show(self):
+        view = read("shell/modules/lock/LockView.qml")
+        self.assertIn("property real u: preview ? 0 : 1", view)
+        self.assertRegex(view, r"function onSecureChanged\(\) \{ if \(view\.lock\.secure\) view\.enter\(\); \}")
+        self.assertRegex(view, r"id: enterAnim\n\s+target: view; property: \"u\"; to: 0\n\s+duration: Theme\.reduceMotion \? Theme\.enterMs : Theme\.lockEnterMs")
+        self.assertRegex(view, r"Timer \{ id: enterWait;[^}]*onTriggered: view\.enter\(\) \}")
+        self.assertNotRegex(view, r"NumberAnimation on (reveal|u) \{", "no clock that starts when the view is made")
+        self.assertRegex(view, r"source: !view\.preview \|\| view\.u > 0 \? wall\.source : \"\"\n[^\n]*\n[^\n]*\n\s+asynchronous: false")
+        island = read("shell/modules/lock/LockIsland.qml")
+        self.assertIn("onEnteredChanged: lockMoment()", island)
+        self.assertIn("LockIsland { lock: view.lock; preview: view.preview; entered: view.entered }", view)
+
+
+class CaffeineIsQuiet(unittest.TestCase):
+    def test_the_cup_is_news_for_a_moment_then_lives_in_the_hover(self):
+        rest = read("shell/modules/island/IslandRest.qml")
+        self.assertIn('if (Caffeine.on && Caffeine.news) want.push("caffeine");', rest)
+        caf = read("shell/services/Caffeine.qml")
+        self.assertIn("onOnChanged: { news = on && loaded;", caf)
+        self.assertIn("interval: Theme.markNewsMs", caf)
+        hover = read("shell/modules/island/IslandHover.qml")
+        self.assertIn('"until " + Dates.time(new Date(Caffeine.until))', hover)
+
+
 if __name__ == "__main__":
     unittest.main()
