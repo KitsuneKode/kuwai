@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""What the session depends on, checked before it fails: the stack and memory pressure.
+
+Prints one line per check, `ok|warn|bad<TAB>message`, and exits 1 when any is bad.
+
+  bad   Quickshell was built against another Qt than the one installed (its log says so on start)
+  bad   the loaded NVIDIA kernel module isn't the installed nvidia-utils (a reboot is pending)
+  warn  less than 10 % of swap is free
+  warn  Hyprland holds more than 1.5 GB (PSS + swap); voxtype more than 800 MB
+  warn  Hyprland's event loop fell more than a second behind (its log, last 4 MB)
+
+  kuwai-stack-health [--shell-log PATH] [--hypr-log PATH]
+
+KUWAI_PROC, KUWAI_SYS and KUWAI_PACMAN_LOCAL replace /proc, /sys and /var/lib/pacman/local (for tests).
+"""
+import glob
+import os
+import re
+import sys
+
+PROC = os.environ.get("KUWAI_PROC", "/proc")
+SYS = os.environ.get("KUWAI_SYS", "/sys")
+PACMAN_LOCAL = os.environ.get("KUWAI_PACMAN_LOCAL", "/var/lib/pacman/local")
+MB = 1024
+HYPRLAND_LIMIT_MB = 1536
+VOXTYPE_LIMIT_MB = 800
+SWAP_FREE_MIN = 0.10
+LAG_LIMIT_MS = 1000
+TAIL_BYTES = 4 << 20
+
+
+def read(path, limit=None):
+    try:
+        with open(path, "rb") as f:
+            return f.read(limit) if limit else f.read()
+    except OSError:
+        return b""
+
+
+def tail(path, size=TAIL_BYTES):
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - size))
+            return f.read()
+    except OSError:
+        return b""
+
+
+def newest(pattern):
+    paths = glob.glob(pattern)
+    return max(paths, key=lambda p: os.stat(p).st_mtime, default=None)
+
+
+def qt_mismatch(shell_log):
+    path = shell_log or newest(os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), "quickshell/by-id/*/log.qslog"))
+    if not path:
+        return None
+    m = re.search(rb"built against Qt ([0-9.]+)[^\n]*?(?:Qt|version) ([0-9.]+)", read(path, 1 << 20))
+    if m:
+        built, running = (v.decode().rstrip(".") for v in m.groups())
+        return ("bad", f"Quickshell was built against Qt {built} but Qt {running} is installed: "
+                       "rebuild or update quickshell, then kuwai restart")
+    if b"was built against Qt" in read(path, 1 << 20):
+        return ("bad", "Quickshell was built against another Qt than the one installed: rebuild or update quickshell")
+    return ("ok", "Quickshell matches the installed Qt")
+
+
+def installed(package):
+    for path in glob.glob(os.path.join(PACMAN_LOCAL, package + "-*")):
+        m = re.fullmatch(re.escape(package) + r"-([^-]+)-[^-]+", os.path.basename(path))
+        if m:
+            return m.group(1)
+    return None
+
+
+def nvidia_mismatch():
+    loaded = read(os.path.join(SYS, "module/nvidia/version")).decode(errors="replace").strip()
+    if not loaded:
+        return None
+    userland = installed("nvidia-utils")
+    if not userland:
+        return None
+    if userland.split(":")[-1] != loaded:
+        return ("bad", f"NVIDIA {loaded} is loaded but {userland} is installed: restart the computer before logging in again")
+    return ("ok", f"NVIDIA driver {loaded} matches what's installed")
+
+
+def meminfo():
+    out = {}
+    for line in read(os.path.join(PROC, "meminfo")).decode(errors="replace").splitlines():
+        name, _, rest = line.partition(":")
+        if rest.split():
+            out[name] = int(rest.split()[0])
+    return out
+
+
+def swap_pressure():
+    info = meminfo()
+    total, free = info.get("SwapTotal", 0), info.get("SwapFree", 0)
+    if total <= 0:
+        return None
+    if free < total * SWAP_FREE_MIN:
+        return ("warn", f"swap almost full: {free // MB} of {total // MB} MB free; the next big build can wake the OOM killer")
+    return ("ok", f"swap: {free // MB} of {total // MB} MB free")
+
+
+def held_mb(pid):
+    total = 0
+    for line in read(os.path.join(PROC, pid, "smaps_rollup")).decode(errors="replace").splitlines():
+        name, _, rest = line.partition(":")
+        if name in ("Pss", "Swap") and rest.split():
+            total += int(rest.split()[0])
+    return total // MB
+
+
+def mine(name):
+    uid = os.getuid()
+    for pid in os.listdir(PROC):
+        if not pid.isdigit():
+            continue
+        try:
+            if os.stat(os.path.join(PROC, pid)).st_uid != uid:
+                continue
+        except OSError:
+            continue
+        if read(os.path.join(PROC, pid, "comm")).decode(errors="replace").strip() == name:
+            yield pid
+
+
+def process_memory(name, limit, advice):
+    sizes = [held_mb(pid) for pid in mine(name)]
+    if not sizes:
+        return None
+    worst = max(sizes)
+    if worst > limit:
+        return ("warn", f"{name} holds {worst} MB (PSS + swap, over {limit}): {advice}")
+    return ("ok", f"{name}: {worst} MB (PSS + swap)")
+
+
+def hyprland_lag(hypr_log):
+    path = hypr_log
+    if not path:
+        sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+        runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+        path = os.path.join(runtime, "hypr", sig, "hyprland.log") if sig and runtime else None
+    if not path or not os.path.exists(path):
+        return None
+    lags = [int(m) for m in re.findall(rb"lagging behind by (\d+) ?ms", tail(path))]
+    if lags and max(lags) > LAG_LIMIT_MS:
+        return ("warn", f"Hyprland's event loop fell {max(lags)} ms behind ({len(lags)} times recently); "
+                        "input can be lost: log out and back in to reset its memory")
+    return ("ok", "Hyprland keeps up with its events")
+
+
+def main(argv):
+    shell_log = hypr_log = None
+    args = iter(argv)
+    for a in args:
+        if a == "--shell-log":
+            shell_log = next(args, None)
+        elif a == "--hypr-log":
+            hypr_log = next(args, None)
+        elif a in ("-h", "--help"):
+            print(__doc__.strip())
+            return 0
+        else:
+            print(f"kuwai-stack-health: unknown argument {a}", file=sys.stderr)
+            return 2
+    results = [
+        qt_mismatch(shell_log),
+        nvidia_mismatch(),
+        swap_pressure(),
+        process_memory("Hyprland", HYPRLAND_LIMIT_MB, "log out and back in to give it back"),
+        process_memory("voxtype", VOXTYPE_LIMIT_MB, "kuwai-dictation restart gives it back when idle"),
+        hyprland_lag(hypr_log),
+    ]
+    bad = False
+    for result in filter(None, results):
+        level, message = result
+        bad = bad or level == "bad"
+        print(f"{level}\t{message}")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

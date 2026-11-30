@@ -119,6 +119,12 @@ elif command -v zapzap >/dev/null 2>&1 || flatpak info com.rtosta.zapzap >/dev/n
     note "ZapZap installed but not running (WhatsApp notifications need it)"
 fi
 
+[ "$QUIET" = 1 ] || echo "Stack and memory"
+while IFS=$'\t' read -r level message; do
+    case $level in ok) ok "$message" ;; warn) note "$message" ;; bad) bad "$message" ;; esac
+done < <("$KUWAI/bin/kuwai-stack-health")
+[ "$QUIET" = 1 ] || echo
+
 CH="${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/channel"
 [ "$QUIET" = 1 ] || echo "Channel"
 if [ -f "$CH" ]; then
