@@ -41,7 +41,7 @@ FocusScope {
     property string target: ""            // the row the search points at
     property string targetGroup: ""       // and its group (Lock is in On power and On battery)
     onResultsChanged: { pick = 0; if (results.length) show(0, false); else target = ""; }
-    onQueryChanged: if (!query) { target = ""; markLater.restart(); }
+    onQueryChanged: { sideFlick.contentY = 0; if (!query) { target = ""; markLater.restart(); } }
     property bool goPending: false
     function show(i, go) {
         const r = results[i];
@@ -89,8 +89,8 @@ FocusScope {
         if (i >= 0) current = i;
         if (page) Island.settingsPage = "";
     }
-    onInitialPageChanged: if (initialPage) { goTo(initialPage); Qt.callLater(() => sideFlick.reveal(current)); }
-    Component.onCompleted: { goTo(initialPage || Island.settingsPage); Qt.callLater(() => sideFlick.reveal(current)); }
+    onInitialPageChanged: if (initialPage) { goTo(initialPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
+    Component.onCompleted: { goTo(initialPage || Island.settingsPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
     Connections { target: Island; function onSettingsPageChanged() { settings.goTo(Island.settingsPage); } }
 
     // ↑ ↓ sections · Tab / ⇧Tab the page's controls (Tab used to switch
