@@ -22,15 +22,23 @@ Item {
     property real line1: 1
     property real line2: 1
     property real actsIn: 1
+    property real pulse: 1
     property string shownKey: ""
     onItemChanged: {
         if (!item || item.key + item.id === shownKey) return;
+        const first = shownKey === "";
         shownKey = item.key + item.id;
         choosing = false;
+        if (calm) { entering.stop(); enter = 1; line1 = 1; line2 = 1; actsIn = 1; return; }
+        if (!first) { pulsing.restart(); return; }
         entering.stop();
-        if (calm) { enter = 1; line1 = 1; line2 = 1; actsIn = 1; return; }
         enter = 0; line1 = 0; line2 = 0; actsIn = 0;
         entering.restart();
+    }
+    SequentialAnimation {
+        id: pulsing
+        NumberAnimation { target: card; property: "pulse"; to: 1.02; duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
+        NumberAnimation { target: card; property: "pulse"; to: 1; duration: Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
     }
     readonly property var ease: Theme.easeOut
     ParallelAnimation {
@@ -44,11 +52,11 @@ Item {
             NumberAnimation { target: card; property: "line1"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
         }
         SequentialAnimation {
-            PauseAnimation { duration: Theme.handoffMs * 5 }
+            PauseAnimation { duration: Theme.handoffMs * 4 }
             NumberAnimation { target: card; property: "line2"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
         }
         SequentialAnimation {
-            PauseAnimation { duration: Theme.handoffMs * 6 }
+            PauseAnimation { duration: Theme.handoffMs * 4 }
             NumberAnimation { target: card; property: "actsIn"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
         }
     }
@@ -95,7 +103,7 @@ Item {
         x: Theme.s4; y: Math.max(Theme.s4, (Math.min(card.height, 84) - height) / 2)
         width: 52; height: 52
         opacity: card.enter
-        scale: 0.9 + 0.1 * card.enter
+        scale: (0.9 + 0.1 * card.enter) * card.pulse
         Image {
             id: photo
             anchors.fill: parent

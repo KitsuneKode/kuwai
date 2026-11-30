@@ -186,7 +186,11 @@ words, the device's photo or kind on the left with its link badge, and nothing
 switches until Play. The output in use going says "Playing on JA11" once, in
 green, with what went under it; a tap opens the other outputs that are here
 as buttons. Either takes the place of the plain Connected / Disconnected card
-for that moment, never adds a second one.
+for that moment, never adds a second one: a Bluetooth link's card is handed to
+Outputs and waits for the device's sound (`Outputs.expect`), and a Disconnected
+card waits a beat for the fallback. Both enter as the alarm cards do; the ask
+turning into "Playing on" in the same card is an in-place update, a 1.02 pulse
+of the mark, never a second entrance.
 
 ![Alarm, reminder and timer cards](media/island-alarm-cards.gif)
 

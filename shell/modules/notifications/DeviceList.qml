@@ -33,7 +33,7 @@ Column {
             x: 4; y: 4
             width: parent.width - 8
             Repeater {
-                model: devList.nodes
+                model: SettledModel { source: devList.nodes; comparisonMode: ObjectComparison.Identity }
                 Item {
                     id: dev
                     required property var modelData

@@ -11,6 +11,7 @@ Column {
     required property int count
     property bool open: false
     property string playing: ""
+    property var route: ({})
     property var presets: []
     property real now: Date.now()
     signal toggled()
@@ -19,7 +20,7 @@ Column {
     readonly property bool isPlaying: item.name === playing
     readonly property var look: Outputs.dev(item.name)
     readonly property string glyph: look ? look.glyph : (Outputs.glyphs[item.kind] || Outputs.glyphs.other)
-    readonly property string line: [O.status(item, playing, now), item.detail, item.codec].filter(x => x).join(" · ")
+    readonly property string line: O.rowLine(item, playing, now, route)
     readonly property string volumeLine: item.limit > 0 && item.volume !== null ? "At " + Math.round(item.volume * 100) + " %, never above " + Math.round(item.limit * 100) + " %"
                                        : item.volume !== null ? (item.present ? "At " : "Left at ") + Math.round(item.volume * 100) + " %" : "Not played yet"
     readonly property string startedLine: item.started !== null ? "Started at " + Math.round(item.started * 100) + " % the first time it appeared" : ""
@@ -105,8 +106,9 @@ Column {
         }
         SettingsRow {
             label: "EQ"
-            detail: row.presets.length ? (row.item.present ? "Changes the moment you choose" : "Applies when it next connects") : "No EQ presets yet"
+            detail: !row.presets.length ? "No EQ presets yet" : !row.item.present ? "Connect it to choose its EQ" : row.isPlaying ? "Changes the moment you choose" : "Plays the next time it's chosen"
             Segmented {
+                enabled: row.item.present
                 options: O.presetChoices(row.presets, row.item.eq)
                 current: row.item.eq
                 onPicked: id => Outputs.setEq(row.item, id)

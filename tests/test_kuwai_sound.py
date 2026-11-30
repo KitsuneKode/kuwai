@@ -1,6 +1,7 @@
 """bin/kuwai-sound against a fake pactl: EasyEffects 8.3's autoload files are named and filled the way
-it reads them (<node>:<route description>.json), "none" is a real empty preset, the old files are
-moved, and nothing outside EasyEffects' own folder is written."""
+it reads them (<node>:<route description>.json), "none" is a real empty preset, nothing in a folder
+EasyEffects watches is ever deleted or half-written (a file going away under its listing aborts
+EasyEffects 8.3.3), and nothing outside EasyEffects' own folder is written."""
 import json
 import os
 import subprocess
@@ -46,6 +47,9 @@ def env(tmp_path):
     p.write_text(f'#!/bin/sh\necho "$*" >> "{tmp_path}/pactl.calls"\n'
                  f'[ "$*" = "-f json list sinks" ] || exit 3\ncat "{answer}"\n')
     p.chmod(0o755)
+    ee = bin_ / "easyeffects"
+    ee.write_text(f'#!/bin/sh\necho "$*" >> "{tmp_path}/easyeffects.calls"\n')
+    ee.chmod(0o755)
     e = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", XDG_DATA_HOME=str(data), HOME=str(tmp_path))
     return {"env": e, "data": data, "auto": data / "easyeffects" / "autoload" / "output", "tmp": tmp_path, "answer": answer}
 
@@ -93,17 +97,18 @@ def test_an_owners_own_no_effects_preset_is_left_alone(env):
     assert own.read_text() == '{"output": {"plugins_order": ["limiter#0"]}}'
 
 
-def test_the_old_files_are_moved_to_the_name_easyeffects_reads(env):
+def test_the_old_files_get_the_name_easyeffects_reads_and_stay(env):
     legacy(env, JA11, "JadeAudio JA11", "cadenza")
     legacy(env, D07, "Audiocular D07", "cadenza")
     code, before = run(env, "status")
     assert before["sinks"][JA11]["eq"] is None and before["sinks"][JA11]["legacy"] == "cadenza"
     code, res = run(env, "migrate")
     assert code == 0 and sorted(m["device"] for m in res["moved"]) == sorted([JA11, D07])
-    assert sorted(p.name for p in env["auto"].iterdir()) == sorted([JA11 + ":Analog Output.json", D07 + ":Analog Output.json"])
+    assert sorted(p.name for p in env["auto"].iterdir()) == sorted([JA11 + ":Analog Output.json", D07 + ":Analog Output.json",
+                                                                    JA11 + ".json", D07 + ".json"])
     code, after = run(env, "status")
-    assert after["sinks"][JA11]["eq"] == "cadenza" and after["sinks"][JA11]["legacy"] is None
-    assert after["stale"] == []
+    assert after["sinks"][JA11]["eq"] == "cadenza"
+    assert run(env, "migrate")[1]["moved"] == []
 
 
 def test_an_absent_devices_old_file_waits_for_it(env):
@@ -113,13 +118,55 @@ def test_an_absent_devices_old_file_waits_for_it(env):
     assert (env["auto"] / (bt + ".json")).exists()
 
 
-def test_a_file_for_a_card_profile_instead_of_a_route_is_reported_and_fixed(env):
+def test_a_file_for_a_card_profile_instead_of_a_route_is_reported_and_a_right_one_written(env):
     (env["auto"] / (JA11 + ":analog-stereo.json")).write_text(json.dumps(
         {"device": JA11, "device-description": "JadeAudio JA11", "device-profile": "analog-stereo", "preset-name": "cadenza"}))
     code, st = run(env, "status")
     assert [s["file"] for s in st["stale"]] == [JA11 + ":analog-stereo.json"]
     run(env, "migrate")
-    assert sorted(p.name for p in env["auto"].iterdir()) == [JA11 + ":Analog Output.json"]
+    assert sorted(p.name for p in env["auto"].iterdir()) == [JA11 + ":Analog Output.json", JA11 + ":analog-stereo.json"]
+
+
+def test_nothing_easyeffects_lists_is_ever_deleted_or_half_written(env):
+    other = env["auto"] / (JA11 + ":Line Out.json")
+    other.write_text(json.dumps({"device": JA11, "device-profile": "Line Out", "preset-name": "cadenza"}))
+    legacy(env, JA11, "JadeAudio JA11", "cadenza")
+    before = {p.name for p in env["auto"].iterdir()}
+    for preset in ("cadenza", "", "cadenza"):
+        assert run(env, "eq", JA11, preset)[1]["ok"]
+    run(env, "migrate")
+    after = {p.name for p in env["auto"].iterdir()}
+    assert before <= after
+    assert all(p.suffix == ".json" for p in env["auto"].iterdir())
+    assert all(p.suffix == ".json" for p in (env["data"] / "easyeffects" / "output").iterdir())
+    assert list((env["data"] / "easyeffects" / ".kuwai-staging").iterdir()) == []
+
+
+def test_an_unchanged_eq_writes_nothing(env):
+    run(env, "eq", JA11, "cadenza")
+    f = env["auto"] / (JA11 + ":Analog Output.json")
+    stamp = f.stat().st_mtime_ns
+    code, res = run(env, "eq", JA11, "cadenza")
+    assert res["written"] == 0 and f.stat().st_mtime_ns == stamp
+
+
+def test_now_loads_into_a_running_easyeffects_only(env):
+    code, res = run(env, "eq", JA11, "cadenza", "--now")
+    assert res["loaded"] is True
+    assert (env["tmp"] / "easyeffects.calls").read_text().split("\n")[0] == "-l cadenza"
+    env["answer"].write_text(json.dumps([s for s in SINKS if s["name"] != "easyeffects_sink"]))
+    (env["tmp"] / "easyeffects.calls").unlink()
+    code, res = run(env, "eq", JA11, "", "--now")
+    assert res["ok"] and res["loaded"] is False
+    assert not (env["tmp"] / "easyeffects.calls").exists()
+    code, res = run(env, "eq", JA11, "cadenza")
+    assert res["loaded"] is False and not (env["tmp"] / "easyeffects.calls").exists()
+
+
+def test_status_says_whether_easyeffects_runs(env):
+    assert run(env, "status")[1]["running"] is True
+    env["answer"].write_text(json.dumps([s for s in SINKS if s["name"] != "easyeffects_sink"]))
+    assert run(env, "status")[1]["running"] is False
 
 
 def test_status_lists_presets_and_routes(env):
@@ -157,3 +204,5 @@ def test_it_only_ever_asks_pactl_for_the_list(env):
 def test_a_bad_command_is_a_usage_error(env):
     out = subprocess.run([str(HELPER), "eq", JA11], env=env["env"], capture_output=True, text=True)
     assert out.returncode == 2 and "usage" in out.stderr
+    out = subprocess.run([str(HELPER), "eq", JA11, "cadenza", "--later"], env=env["env"], capture_output=True, text=True)
+    assert out.returncode == 2
