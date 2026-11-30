@@ -14,6 +14,8 @@ import ipaddress
 import json
 import os
 import re
+import tempfile
+import time
 
 HOME = os.path.realpath(os.path.expanduser("~"))
 PROC = os.environ.get("KUWAI_PROC", "/proc")
@@ -263,6 +265,19 @@ def state_path(proc=None):
     return os.path.join(base, "cpu-" + key + ".json")
 
 
+def prune_cpu_snapshots(path):
+    cutoff = time.time() - 3600
+    with os.scandir(os.path.dirname(path)) as entries:
+        for entry in entries:
+            if entry.path == path or not re.fullmatch(r"cpu-[0-9a-f]{12}\.json", entry.name):
+                continue
+            try:
+                if entry.is_file(follow_symlinks=False) and entry.stat(follow_symlinks=False).st_mtime < cutoff:
+                    os.unlink(entry.path)
+            except FileNotFoundError:
+                continue
+
+
 def cpu_percents(samples, proc=None, up=None):
     up = uptime(proc) if up is None else up
     path = state_path(proc)
@@ -285,14 +300,25 @@ def cpu_percents(samples, proc=None, up=None):
         else:
             lived = max(0.1, up - s["start"] / TICK)
             out[pid] = round(max(0.0, s["ticks"] * 100 / (lived * TICK)), 1)
+    tmp = None
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = f"{path}.{os.getpid()}.tmp"
-        with open(tmp, "w") as f:
-            json.dump(now, f, separators=(",", ":"))
+        directory = os.path.dirname(path)
+        os.makedirs(directory, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", dir=directory, prefix=".cpu-", delete=False) as output:
+            tmp = output.name
+            json.dump(now, output, separators=(",", ":"))
         os.replace(tmp, path)
+        tmp = None
+        if not os.environ.get("KUWAI_PORTS_STATE"):
+            prune_cpu_snapshots(path)
     except OSError:
         pass
+    finally:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
     return out
 
 
