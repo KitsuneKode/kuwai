@@ -1,19 +1,15 @@
 // Where a dictation will land: a thin ring round that window in the take's
 // colour (listening, writing and commands, a warning, a private field's dim
-// neutral), flashed green once when the words land, then gone. While the mic
-// hears you a glow breathes outside it with your voice, the level the pill's
-// meter reads (voxtype's audio.sock through VoxtypeHost's bridge; the source
-// linked into voxtype's capture stream when this shell isn't hosting); silence
-// settles to the plain stroke and nothing redraws. Drawn over the screen on
-// the overlay layer, click-through, never touching the window: the border
-// used to grow 3 px instead, which re-laid kitty's grid every take. Outside
-// the window when there's room, inside its edge when there isn't (maximised,
-// fullscreen, against the screen's edge); voxRing.mjs places it.
-// It also tells the pill (shuush's KitsuneHud, drawn by VoxtypeHost) how to
-// show a take (Settings → Dictation words), the Text size, where the target
-// window is and the spring the ring glides on when it moves, in
-// $XDG_RUNTIME_DIR/kuwai/voxtype-pill.json, so the pill glides with it; the
-// caption shows the words only where neither the field nor the pill does.
+// neutral), flashed green once when the words land. While the mic hears you
+// a glow breathes with your voice (the pill's meter level, via VoxtypeHost;
+// the capture stream's source when this shell isn't hosting); silence
+// settles to the plain stroke and nothing redraws. Overlay layer, click-
+// through, never touching the window (growing its border re-laid kitty's
+// grid every take). Outside the window when there's room, inside its edge
+// when there isn't; voxRing.mjs places it. It also writes the pill's wish
+// ($XDG_RUNTIME_DIR/kuwai/voxtype-pill.json: style, Text size, target box,
+// glide spring) so the pill glides with it; the caption shows the words
+// only where neither the field nor the pill does.
 import QtQuick
 import Quickshell
 import Quickshell.Io
