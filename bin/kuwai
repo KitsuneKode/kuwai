@@ -13,7 +13,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai display hdr [on|off|toggle] explicit HDR (hdredid) on external HDR screens (for browser HDR)
   kuwai display calibrate [SCREEN] adjust a screen by eye with test patterns (→ next, q done)
   kuwai display profile           measured (colorimeter) profiles: where they go, which are loaded
-  kuwai play [URL]                open a URL (or clipboard link) in mpv (auto 120 Hz + auto HDR)
+  kuwai play [URL]                open a URL (or clipboard link) in mpv
   kuwai motion [full|reduced|off]
   kuwai gpu [auto|nvidia|intel]   renderer for the next login (Docked · Balanced · Battery)
   kuwai sleep                     sleep (suspend-then-hibernate on battery when set up)

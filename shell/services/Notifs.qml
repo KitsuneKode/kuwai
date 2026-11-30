@@ -237,8 +237,8 @@ Singleton {
     // Fullscreen keeps the resting notch under the window. An important
     // message still grows it: IslandBar lifts onto the overlay for that
     // peek only. Settings.notifFullscreen: important · critical · off.
-    function fullscreenRankOk(i) {
-        if (!fullscreenNow) return true;
+    function fullscreenRankOk(i, fullscreen = fullscreenNow) {
+        if (!fullscreen) return true;
         const mode = Settings.notifFullscreen || "important", r = rank(i);
         if (mode === "off") return false;
         if (r === 0) return true;

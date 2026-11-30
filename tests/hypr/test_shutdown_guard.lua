@@ -120,20 +120,17 @@ assert(C.big['0xc'] == true, 'chat destroy is a shutdown no-op')
 
 clear_modules()
 K = base_core({ auto_game = true })
-local dispatched
-handlers, timers, dispatched = reset(K)
-package.loaded['kuwai.core'] = K
+local game_rule
+local timers, dispatched
+handlers, timers, dispatched = reset(K, {
+    window_rule = function(spec)
+        if spec.name == "fullscreen-game-effects" then game_rule = spec end
+    end,
+})
 dofile('hypr/kuwai/automation.lua')
-local game = { address = '0xg', class = 'cs2', fullscreen = 1 }
-handlers['window.fullscreen'](game)
-local before = #dispatched
-hl.get_windows = function() error('windows touched during shutdown') end
-local armed_game = #timers
-handlers['window.destroy'](game)
-assert(#timers == armed_game + 1 and #dispatched == before, 'a destroy while gaming defers the window walk to a timer')
-K.shutting_down = true
-handlers['window.destroy'](game)
-assert(#timers == armed_game + 1 and #dispatched == before, 'automation destroy is a shutdown no-op')
+assert(game_rule and game_rule.match.content == "game" and game_rule.match.fullscreen == true)
+assert(game_rule.no_anim and game_rule.no_glow and game_rule.no_shadow and game_rule.no_blur)
+assert(not handlers['window.fullscreen'] and not handlers['window.destroy'], 'game effects restore with the window rule')
 
 clear_modules()
 K = base_core({ remember_place = true })
@@ -161,7 +158,7 @@ dofile('hypr/kuwai/browsers.lua')
 local browser = { address = '0xb', class = 'firefox', floating = true, title = 'Mozilla Firefox' }
 handlers['window.open'](browser)
 assert(#timers == 1, 'browser popup timer armed')
-before = #dispatched
+local before = #dispatched
 K.shutting_down = true
 hl.get_window = function() error('window touched during shutdown') end
 timers[1].fn()

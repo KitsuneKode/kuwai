@@ -23864,6 +23864,143 @@
    }
   },
   {
+   "id": "fullscreen/critical-notification",
+   "name": "",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "workspace": {
+    "hasFullscreen": true
+   },
+   "expectWindow": {
+    "screenFullscreen": true,
+    "peekHere": true,
+    "overFilm": true,
+    "exclusiveZone": 0
+   },
+   "set": [
+    [
+     "@setting",
+     "notifFullscreen",
+     "critical"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peek",
+     {
+      "nid": 91,
+      "time": "@now-1000ms",
+      "app": "Power",
+      "title": "Battery critically low",
+      "body": "Connect a charger to keep watching.",
+      "status": "",
+      "statusGlyph": "",
+      "statusTone": "",
+      "icon": "",
+      "groupKey": "Power",
+      "focusClass": "",
+      "jump": "",
+      "event": "",
+      "agentState": "",
+      "url": "",
+      "full": "",
+      "thread": "",
+      "quiet": false,
+      "urgency": 2,
+      "severity": "critical",
+      "count": 1,
+      "snoozedUntil": 0,
+      "replyable": false,
+      "actions": [],
+      "discard": false,
+      "leaving": false,
+      "popup": false,
+      "hovered": false
+     }
+    ]
+   ],
+   "settle": 1000
+  },
+  {
+   "id": "fullscreen/ordinary-notification-waits",
+   "name": "",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "wordless": true,
+   "workspace": {
+    "hasFullscreen": true
+   },
+   "expectWindow": {
+    "screenFullscreen": true,
+    "peekHere": false,
+    "overFilm": false,
+    "exclusiveZone": 0
+   },
+   "set": [
+    [
+     "@setting",
+     "notifFullscreen",
+     "critical"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peek",
+     {
+      "nid": 92,
+      "time": "@now-1000ms",
+      "app": "Mail",
+      "title": "New message",
+      "body": "Lunch on Friday?",
+      "status": "",
+      "statusGlyph": "",
+      "statusTone": "",
+      "icon": "",
+      "groupKey": "Mail",
+      "focusClass": "",
+      "jump": "",
+      "event": "",
+      "agentState": "",
+      "url": "",
+      "full": "",
+      "thread": "",
+      "quiet": false,
+      "urgency": 1,
+      "severity": "",
+      "count": 1,
+      "snoozedUntil": 0,
+      "replyable": false,
+      "actions": [],
+      "discard": false,
+      "leaving": false,
+      "popup": false,
+      "hovered": false
+     }
+    ]
+   ],
+   "settle": 1000
+  },
+  {
    "id": "dictation/listening-terminal",
    "name": "dictation",
    "panel": "IslandBar",
