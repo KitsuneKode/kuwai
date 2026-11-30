@@ -615,9 +615,12 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 6; height: 6; radius: 3
             color: Theme.red
-            HoverHandler { id: recAsideHover; margin: 6 }
-            TapHandler { onTapped: Clipboard.recordKey() }
+            HoverHandler { id: recAsideHover; margin: 6; cursorShape: Qt.PointingHandCursor }
+            TapHandler { margin: 6; onTapped: Clipboard.recordKey() }
             Tip { text: "Recording " + (Clipboard.recTarget || "the screen") + " · click to stop"; shown: recAsideHover.hovered; below: true }
+            Accessible.role: Accessible.Button
+            Accessible.name: "Stop recording " + (Clipboard.recTarget || "the screen")
+            Accessible.onPressAction: Clipboard.recordKey()
         }
         Rectangle {
             visible: Activities.micInUse

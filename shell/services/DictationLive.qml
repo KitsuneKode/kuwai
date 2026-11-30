@@ -155,7 +155,6 @@ Singleton {
         takeFile.reload();
         privateTake = privateTake || sensitiveFile.here;
         targetFile.reload();
-        pending = D.started(pending, takeId, Date.now());
     }
     function pressed(kind) {
         if (staged || !kind) return;
@@ -176,11 +175,12 @@ Singleton {
     }
     Timer { id: pressEnd; interval: D.PRESS_MS; onTriggered: root.pressGuess = "" }
     FileView {
+        property bool fresh: false
         path: Paths.runtime + "/kuwai/vox-press"
         watchChanges: true
         printErrors: false
-        onFileChanged: reload()
-        onLoaded: root.pressed(D.press(text()))
+        onFileChanged: { fresh = true; reload(); }
+        onLoaded: if (fresh) { fresh = false; root.pressed(D.press(text())); }
     }
     function checkAlive() { if (!alive.running) alive.running = true; }
     Process {

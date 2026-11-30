@@ -46,7 +46,14 @@ test("F10: Shazam music:// URL validates id format", () => {
   expect(src).toContain("/^[A-Za-z0-9_-]{1,64}$/.test(id)");
 });
 
-test("F11: DictationLive has no synchronous blockLoading FileViews", () => {
+test("F11: DictationLive has no synchronous blockLoading FileViews and guards vox-press replay", () => {
   const src = read("shell/services/DictationLive.qml");
   expect(src).not.toContain("blockLoading: true");
+  expect(src).toContain("property bool fresh: false");
+  expect(src).toContain("if (fresh) { fresh = false; root.pressed(D.press(text())); }");
+});
+
+test("Island closes on Apps.run as well as Apps.open/launch", () => {
+  const src = read("shell/services/Island.qml");
+  expect(src).toContain("Math.max(Apps.lastLaunchAt, Apps.lastUserLaunchAt)");
 });

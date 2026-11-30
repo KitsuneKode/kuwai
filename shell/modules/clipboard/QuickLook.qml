@@ -121,7 +121,6 @@ Item {
             visible: !!(first && first.preview)
             anchors.fill: parent
             anchors.margins: 10
-            sourceSize: Qt.size(Math.round(ql.to.width * 2), Math.round(ql.to.height * 2))
             source: visible ? "file://" + first.preview : ""
             sourceSize: Qt.size(Math.round(ql.to.width * 2), Math.round(ql.to.height * 2))
             fillMode: Image.PreserveAspectFit

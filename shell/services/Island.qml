@@ -223,7 +223,7 @@ Singleton {
         target: Hyprland
         function onRawEvent(event) {
             if (event.name !== "openwindow" || !root.panel || root.panel === "switcher") return;
-            if (Date.now() - Apps.lastUserLaunchAt > 5000) return;
+            if (Date.now() - Math.max(Apps.lastLaunchAt, Apps.lastUserLaunchAt) > 5000) return;
             root.close();
             // Give the new window the keyboard (the panel held it): Super+Q
             // and typing then go to the window you're looking at.
