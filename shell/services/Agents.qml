@@ -65,10 +65,11 @@ Singleton {
         const events = Kittymux.attention || [];
         return Kittymux.running.map(r => {
             const ev = events.find(e => e.severity === "needs-you" && String(e.pid) === String(r.pid) && String(e.w) === r.w);
+            const blocked = r.state === "error" || r.state === "limited";
             return {
                 key: r.key, agent: r.agent, title: r.title, account: r.account || "",
-                state: ev && r.state !== "error" && r.state !== "limited" ? "waiting" : r.state || (r.working ? "working" : ""),
-                needs: r.needs || !!ev, working: r.working, ask: !!Kittymux.askFor(r),
+                state: ev && !blocked ? "waiting" : r.state || (r.working ? "working" : ""),
+                needs: !blocked && (r.needs || !!ev), working: r.working, ask: !blocked && !!Kittymux.askFor(r),
                 since: r.since || 0, limitReset: r.limitReset || 0, event: ev ? ev.id : "", action: r.action,
                 pid: r.pid || "", w: r.w || "", where: r.where || "", question: r.question || "", raw: r
             };
@@ -96,9 +97,10 @@ Singleton {
             root.lookedOn = Island.panel;
         }
     }
-    readonly property var t3DoneTimes: T3Code.alive ? T3Code.items.filter(i => i.status === "completed" || i.status === "failed").map(i => Date.parse(i.at) || 0) : []
+    readonly property var t3DoneTimes: T3Code.alive ? T3Code.items.filter(i => i.status === "completed").map(i => Date.parse(i.at) || 0) : []
+    readonly property int t3FailedCount: T3Code.alive ? T3Code.items.filter(i => i.status === "failed").length : 0
     readonly property int doneT3: {
-        const extra = Math.max(0, T3Code.liveFinished - t3DoneTimes.length);
+        const extra = Math.max(0, T3Code.liveFinished - t3FailedCount - t3DoneTimes.length);
         const oldest = Math.min(...t3DoneTimes.filter(t => t > 0), Infinity);
         return A.doneSince(t3DoneTimes, lookedAt) + (lookedAt < oldest ? extra : 0);
     }
@@ -106,6 +108,8 @@ Singleton {
     readonly property int doneDesktop: A.doneSince(sessions.filter(s => s.src === "desktop" && s.state === "done").map(s => s.t || 0), lookedAt)
     readonly property var head: A.headlineOf(sessions, doneKitty, doneT3, doneDesktop)
     readonly property var next: A.targetOf(sessions)
+    readonly property var failedList: A.failedOf(sessions)
+    readonly property var nextError: failedList.length ? failedList[0] : null
     readonly property var items: A.ranked(sessions)
     readonly property int needN: tally.needs
     readonly property int workN: tally.working
@@ -162,6 +166,11 @@ Singleton {
     function goNeeds() {
         if (Island.panel !== "") Island.close();
         if (!go(next)) Island.open("agents", "", "key");
+    }
+
+    function goError() {
+        if (Island.panel !== "") Island.close();
+        if (!go(nextError)) Island.open("agents", "", "key");
     }
 
     IpcHandler {

@@ -167,8 +167,8 @@ print(json.dumps(out))
         tmp=$(mktemp "$dir/.raw.XXXXXX")
         emit "$2" > "$tmp"
         ext=$(ext_of "$tmp"); [ "$ext" = txt ] && head -c 4096 "$tmp" | grep -qE '^#{1,6} |^```|^\s*[-*] \S' && ext=md
-        f="$dir/clip-$(date +%Y%m%d-%H%M%S).$ext"
-        mv -- "$tmp" "$f"
+        f=$(mktemp "$dir/clip-$(date +%Y%m%d-%H%M%S)-XXXXXX.$ext")
+        mv -f -- "$tmp" "$f"
         before=$(sha1sum < "$f")
         editor="${KUWAI_EDITOR:-${EDITOR:-nvim}}"
         term="${KUWAI_TERMINAL:-kitty}"
@@ -184,8 +184,11 @@ print(json.dumps(out))
         dir="$HOME/Pictures/Clipboard"; mkdir -p "$dir"
         tmp=$(mktemp "$cache/open/.save.XXXXXX")
         emit "$2" > "$tmp"
-        out="$dir/clip-$(date +%Y%m%d-%H%M%S).$(ext_of "$tmp")"
-        mv -- "$tmp" "$out"
+        ext=$(ext_of "$tmp")
+        stem="clip-$(date +%Y%m%d-%H%M%S)"
+        out="$dir/$stem.$ext"; n=2
+        while ! (set -C; : > "$out") 2>/dev/null; do out="$dir/$stem-$n.$ext"; n=$((n + 1)); done
+        mv -f -- "$tmp" "$out"
         printf '%s\n' "$out" ;;
     save-as)
         dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"; mkdir -p "$dir"
@@ -195,8 +198,8 @@ print(json.dumps(out))
         name=$(printf '%s' "${3:-Screenshot_$(date +%Y%m%d_%H%M%S)}" | tr '/\0' '__' | sed 's/^[.-]*//')
         name="${name%.$ext}"; [ -n "$name" ] || name="Screenshot_$(date +%Y%m%d_%H%M%S)"
         out="$dir/$name.$ext"; n=2
-        while [ -e "$out" ]; do out="$dir/$name-$n.$ext"; n=$((n + 1)); done
-        mv -- "$tmp" "$out"
+        while ! (set -C; : > "$out") 2>/dev/null; do out="$dir/$name-$n.$ext"; n=$((n + 1)); done
+        mv -f -- "$tmp" "$out"
         printf '%s\n' "$out" ;;
     delete)
         printf '%s\t\n' "$2" | cliphist delete

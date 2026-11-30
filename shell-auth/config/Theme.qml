@@ -17,6 +17,8 @@ Singleton {
     readonly property color orange: "#ff9f0a"
     readonly property color green: "#30d158"
     readonly property color blue: "#0a84ff"
+    readonly property color blueFill: "#0071e3"
+    readonly property color redFill: "#d72621"
 
     property color accent: blue
     Behavior on accent { ColorAnimation { duration: 400; easing.type: Easing.OutCubic } }
@@ -24,10 +26,27 @@ Singleton {
         function linear(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
         return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
     }
+    function contrastRatio(a, b) {
+        const la = luminance(Qt.color(a)), lb = luminance(Qt.color(b));
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+    function fillFor(c) {
+        c = Qt.color(c);
+        if (contrastRatio("#ffffff", c) >= 4.5) return c;
+        let lo = 0.08, hi = c.hslLightness;
+        const h = c.hslHue < 0 ? 0 : c.hslHue;
+        for (let i = 0; i < 8; i++) {
+            const mid = (lo + hi) * 0.5;
+            if (contrastRatio("#ffffff", Qt.hsla(h, c.hslSaturation, mid, 1)) >= 4.5) lo = mid;
+            else hi = mid;
+        }
+        return Qt.hsla(h, c.hslSaturation, lo, 1);
+    }
     function contrastInk(c) {
         const y = luminance(c);
         return (y + 0.05) / 0.05 >= 1.05 / (y + 0.05) ? "#000000" : "#ffffff";
     }
+    readonly property color accentFill: fillFor(accent)
     readonly property color onAccent: contrastInk(accent)
     readonly property color onDanger: contrastInk(red)
     property int colorMode: 0
@@ -119,11 +138,38 @@ Singleton {
         onLoaded: { ok = true; root.recolor(); }
     }
 
-    readonly property string fontText: "SF Pro Text"
-    readonly property string fontDisplay: "SF Pro Display"
-    readonly property string fontRounded: "SF Pro Rounded"
+    FontLoader { id: geist400; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-Regular.ttf") }
+    FontLoader { id: geist500; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-Medium.ttf") }
+    FontLoader { id: geist600; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-SemiBold.ttf") }
+    FontLoader { id: geist700; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-Bold.ttf") }
+    readonly property bool geistReady: geist400.status === FontLoader.Ready
+    readonly property var installedFonts: Qt.fontFamilies()
+    function hasFont(name) { return installedFonts.indexOf(name) >= 0; }
+    readonly property bool hasSf: hasFont("SF Pro Text") && hasFont("SF Pro Display")
+    readonly property string interFamily: hasFont("Inter") && hasFont("Inter Display") ? "Inter"
+                                        : hasFont("Inter Variable") ? "Inter Variable"
+                                        : hasFont("Inter") ? "Inter"
+                                        : hasFont("Inter 28pt") ? "Inter 28pt" : ""
+    readonly property string fontKind: {
+        const want = (Quickshell.env("KUWAI_FONT") || "").toLowerCase();
+        if (want === "system") return "system";
+        if (want === "geist" && geistReady) return "geist";
+        if (want === "inter" && interFamily) return "inter";
+        if (want === "sf" && hasSf) return "sf";
+        return hasSf ? "sf" : geistReady ? "geist" : interFamily ? "inter" : "system";
+    }
+    readonly property string systemFamily: Qt.application.font.family || "sans-serif"
+    readonly property string fontText: fontKind === "sf" ? "SF Pro Text" : fontKind === "geist" ? "Kuwai Geist 400" : fontKind === "inter" ? interFamily : systemFamily
+    readonly property string fontDisplay: fontKind === "sf" ? "SF Pro Display"
+                                        : fontKind === "geist" ? "Kuwai Geist 600"
+                                        : fontKind === "inter" && interFamily === "Inter" && hasFont("Inter Display") ? "Inter Display"
+                                        : fontKind === "inter" && interFamily === "Inter" && hasFont("Inter 28pt") ? "Inter 28pt"
+                                        : fontText
+    readonly property bool roundedFace: fontKind === "sf" && hasFont("SF Pro Rounded")
+    readonly property string fontRounded: roundedFace ? "SF Pro Rounded" : fontText
     readonly property string fontGlyph: "Symbols Nerd Font"
-    readonly property string fontMono: "SF Mono"
+    readonly property string fontMono: hasFont("SF Mono") ? "SF Mono" : hasFont("Geist Mono") ? "Geist Mono" : hasFont("JetBrains Mono") ? "JetBrains Mono" : "monospace"
+    readonly property bool fontOpszAxis: fontKind === "inter" && interFamily === "Inter Variable"
     readonly property int wRegular: 400
     readonly property int wMedium: 510
     readonly property int wSemibold: 590
@@ -132,7 +178,8 @@ Singleton {
     readonly property var trakPro:     [82, 38, 24, 12, 0, -12, -22, -32, -40, -52, -46, -24, 6, 28, 26, 21, 14, 7, 0]
     readonly property var trakRounded: [174, 130, 116, 104, 92, 80, 70, 60, 52, 45, 37, 32, 29, 26, 24, 22, 14, 6, 0]
     function tracking(px, rounded) {
-        const xs = trakSizes, ys = rounded ? trakRounded : trakPro;
+        if (fontKind !== "sf") return 0;
+        const xs = trakSizes, ys = rounded && roundedFace ? trakRounded : trakPro;
         let v = ys[ys.length - 1];
         if (px <= xs[0]) v = ys[0];
         else for (let k = 1; k < xs.length; k++) {
@@ -144,7 +191,16 @@ Singleton {
         }
         return v / 2048 * px;
     }
-    function opszFor(px) { return px < 20 ? 17 : px < 25 ? 22 : 28; }
+    function opszFor(px) {
+        if (fontKind === "inter") return px < 20 ? 14 : px < 25 ? 22 : 32;
+        return px < 20 ? 17 : px < 25 ? 22 : 28;
+    }
+    readonly property var noAxes: ({})
+    function axesFor(px) { return fontOpszAxis ? { "opsz": opszFor(px) } : noAxes; }
+
+    readonly property real textScale: Math.max(0.85, Math.min(2, prefsTextScale || 1))
+    property real prefsTextScale: 1
+    function sp(n) { return Math.round(n * textScale); }
 
     readonly property var easeOut: [0.23, 1, 0.32, 1, 1, 1]
     readonly property int pressMs: 140
@@ -159,6 +215,13 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: { try { root.prefsReduce = !!JSON.parse(text()).reduceMotion; } catch (e) {} }
+        onLoaded: {
+            try {
+                const d = JSON.parse(text());
+                root.prefsReduce = !!d.reduceMotion;
+                const s = Number(d.textScale);
+                root.prefsTextScale = Number.isFinite(s) ? s : 1;
+            } catch (e) {}
+        }
     }
 }

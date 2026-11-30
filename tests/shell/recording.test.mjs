@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-// Execute the actual FileView load handler; the file reader and clock are boundaries.
 function load(path, value) {
   const source = readFileSync(new URL("../../shell/services/Clipboard.qml", import.meta.url), "utf8");
   const start = source.indexOf("onLoaded:", source.indexOf(path));

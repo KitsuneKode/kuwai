@@ -1,4 +1,3 @@
-// The offscreen fixture has no Wayland idle-inhibit surface.
 pragma Singleton
 import QtQml
 QtObject {

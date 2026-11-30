@@ -8,9 +8,7 @@ Every new surface should feel like it came from the same hand. Tokens live in
 
 Hyprland does the blur, the surface draws the material (`components/GlassCard.qml`):
 
-- **Tint:** near-black `#111114` at 58% alpha (`Theme.glassTint`; denser steps
-  `glassTintThick` 68%, `glassTintElevated` 74%, `glassIsland` 84%), so text
-  stays readable while the blur reads through.
+- **Tint:** near-black `#111114` on an ascending 4-step glass ladder: `Theme.glassTint` 74%, `glassTintThick` 78%, `glassTintElevated` 82%, and `glassIsland` 86% (near-black `#050507`), so text stays legible over bright windows while blur reads through. High contrast raises these to `94% / 96% / 97% / 98%`.
 - **Sheen & rim (single-pass SDF):** `GlassCard` draws the base tint, 1px
   outer dark ring, top-down sheen, bottom shade, directional specular rim
   (brightest top-left, softer bounce bottom-right), and optional procedural
@@ -22,42 +20,16 @@ Hyprland does the blur, the surface draws the material (`components/GlassCard.qm
 
 ## Type
 
-One face, resolved once when the shell starts (`Theme.fontKind`, from
-`Qt.fontFamilies()`), always through `components/Label.qml`:
+One face, resolved live by `shell/config/Fonts.qml` (`Settings → Appearance` or `KUWAI_FONT`), always through `components/Label.qml`:
 
-- **Inter** is the default: OFL, `inter-font` in Arch's official repos, so
-  anyone can install it (`install.sh --deps` does). It has optical sizes like
-  SF Pro: the static `Inter` + `Inter Display` pair (Text below 20 px,
-  Display from 20 px), or the variable font's `opsz` axis (14–32), which
-  `Theme.axesFor(px)` sets at three steps (14 · 22 · 32) when there is no
-  Display cut. Its spacing is designed into each optical size, so **no
-  tracking table** is applied. It has no rounded cut: numerals that SF Pro
-  sets in Rounded take Inter's open digits (`ss01`) instead.
-- **SF Pro**, when installed, is used instead (an upgrade, never shipped:
-  Apple's licence limits it to Apple platforms). Static Text below 20 px,
-  Display from 20 px. Weights are Apple's: 400 / 510 / 590 / 700 (Inter
-  takes its nearest instances).
-- **Tracking is Apple's, for SF Pro only**, read from its `trak` tables
-  (`Theme.tracking(px, rounded)`): e.g. 11px +0.06, 13px −0.08, 14px −0.15,
-  15px −0.23, 20px −0.45, 28px +0.38. macOS applies it automatically; Qt
-  doesn't, so we do. Measured for SF Pro, so never applied to another face.
-- **SF Pro Rounded** for numerals beside SF Pro (`Label { rounded: true }`):
-  count badges, the HUD's level and battery. Apple's widget / Control
-  Center habit.
-- Neither installed: fontconfig's sans-serif, with no tracking and no
-  features. `KUWAI_FONT=inter|sf|system` picks one of the installed three.
-- Changing numbers use tabular figures (`Theme.numeralFeatures(rounded,
-  true)` keeps Inter's open digits too) and a fixed width.
-- Not used: SF Compact (watchOS), New York (serif).
-- Sizes are decimal, as GNOME and macOS print them (1 kB is 1000 B, 1 GB is
-  1000 MB), from one formatter, `shell/services/sizes.mjs`. A file that
-  divides a size by 1024 or 1e9 fails `tests/shell/sizes.test.mjs`.
-- No uppercase or letter-spaced labels; hierarchy from size and weight.
-- Over glass, text is brighter than on a solid surface: .96 / .72 / .50.
-- Hyprland's own text (group bars, its error bar) asks Pango for
-  "SF Pro Text, Inter, sans-serif" (`hypr/kuwai/look.lua`).
-- The voxtype HUD style (`~/.config/voxtype/osd/kitsune-hud`) is the
-  author's own and is set in SF Pro.
+- **Font profiles (`auto`, `sf-rounded`, `sf`, `geist`, `inter`, `system`)**: Under `fontProfile: auto`, the shell prefers installed **SF Pro** (`SF Pro Text`, `SF Pro Display`, `SF Pro Rounded`, `SF Compact Text/Rounded`, `SF Mono` — strictly opportunistic, never shipped: Apple's licence limits it to Apple platforms; uses Apple's `trak` tables and weights `400 / 510 / 590 / 700`), then installed **Inter** (OFL, static or variable `opsz` 14–32 with open digits `ss01`), falling back to bundled static **Geist** when neither is installed.
+- **Geist** (bundled static 400/500/600/700 + **Geist Mono** 400/500, SIL OFL) is the typeface for the kuwai website and an optional shell profile (`fontProfile: geist`) with each weight separated into its own family (`Kuwai Geist 400–700`) so Qt never maps a variable font per weight × size. Its tracking curve is defined in `Fonts.qml`.
+- **Monospace**: `auto`, `SF Mono`, `Geist Mono`, `MonoLisa`, `Dank Mono`, `JetBrains Mono`, `Maple Mono`, `Iosevka`.
+- **Apps use kuwai’s fonts**: When enabled in Settings → Appearance, `bin/kuwai-fonts` applies your font profile consistently across fontconfig (`50-kuwai-fonts.conf`), GTK 3/4 (`gsettings` and `settings.ini`), Qt 5/6 (`qt5ct`/`qt6ct`), and Kitty, backing up originals to a receipt so turning it off restores them cleanly. Skipped when HyDE manages GTK.
+- **Icons**: 4-weight **Phosphor** (`Regular`, `Bold`, `Fill`, `Duotone`, MIT, resolved synchronously via `shell/config/icons.mjs`), rendered via `Icon { name: ... }` or auto-mapped via `Icon { nerd: ... }` across primitives (`RaisedButton`, `ui/Button`, `ControlTile`, `EmptyState`, `Notice`, `Segmented`, `QuickIcon`) with graceful Nerd Font fallback for unmapped glyphs.
+- Changing numbers use tabular figures (`Theme.numeralFeatures(rounded, true)`) and fixed width.
+- Sizes are decimal (1 kB = 1000 B, 1 GB = 1000 MB) from `shell/services/sizes.mjs`.
+- Over glass, text uses `.96 / .72 / .56` opacity; primary raised buttons use `#0071e3` (`Theme.blueFill`) or `Theme.accentFill` (darkened for >= 4.5:1 white ink on light theme accents), and danger `#d72621` (`Theme.redFill`).
 
 ## Colour and severity
 
@@ -90,7 +62,7 @@ bounce 0.12 (large surfaces, morphs). Exits are tweens one tier quicker.
 
 **Curves** (`Theme.easeOut` 0.23,1,0.32,1 · `easeInOut` 0.77,0,0.175,1 ·
 `easeDrawer` 0.32,0.72,0,1). Never ease-in on UI. UI stays under 300ms:
-press 140, enter 200, exit 150, glide 150, reflow 200, HUD 180/150.
+press 140, enter 200, exit 140, glide 150, reflow 200, HUD 180/150.
 
 **The centre is an island panel** (the phone's model): Notifications is
 pulled down from the island, Controls and Sound from its right side. With the
@@ -118,9 +90,9 @@ as the keyboard ring.
 animations are off. Fades and colour stay; travel, scale, glides and the
 morph go.
 
-**Performance**: transform/opacity where possible; the glass rim (a CPU
-Canvas) shows a plain edge while its size is moving and repaints once at
-rest; surfaces exist only while visible (nothing invisible sits over the screen).
+**Performance**: transform/opacity where possible; `GlassCard` draws the tint, sheen,
+and specular rim in one GPU SDF `ShaderEffect` pass (`shaders/glasscard.frag`) with no
+CPU canvas repaints; surfaces exist only while visible (nothing invisible sits over the screen).
 
 Rules kept from before:
 - Animate from the current value, so a retrigger mid-exit turns around instead of restarting.

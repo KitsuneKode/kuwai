@@ -26,8 +26,6 @@ def test_compaction_summarises_older_and_keeps_recent(run_agent):
 
     msgs = turn_req["messages"]
     assert msgs[0]["role"] == "system"
-    # The summary is an opening exchange, not a second system message: with tools
-    # offered, hermes3 ignores everything after a second system message (measured 0/5 vs 5/5).
     assert msgs[1]["role"] == "user" and "- user likes Lua" in msgs[1]["content"]
     assert msgs[2] == {"role": "assistant", "content": "Got it."}
     assert [m["content"] for m in msgs[3:]] == ["q3", "a3", "now?"]

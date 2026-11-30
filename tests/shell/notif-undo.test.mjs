@@ -1,5 +1,3 @@
-// Undo for clearing notifications: what is held, where it goes back, what is
-// never written. `bun test tests/shell/notif-undo.test.mjs`
 import { describe, expect, test } from "bun:test";
 import { place, take, forget, restore, isHeld, persisted, label } from "../../shell/services/notifUndo.mjs";
 
@@ -48,14 +46,12 @@ describe("one clear, then Undo", () => {
   test("a neighbour that left meanwhile doesn't lose the place", () => {
     const [a, b, c, d] = ["a", "b", "c", "d"].map(n => mk(n));
     const r = take(null, "center", [a, b, c, d], [c], all);
-    // b went (acted on) during the window: c goes after a, its nearest one left.
     expect(names(restore(r.batch, [a, d]))).toEqual(["a", "c", "d"]);
   });
 
   test("a toast still leaving is not doubled", () => {
     const [a, b, c] = ["a", "b", "c"].map(n => mk(n));
     const r = take(null, "center", [a, b, c], [b], all);
-    // b is a popup: still in the list during its exit when Undo comes.
     expect(names(restore(r.batch, [a, b, c]))).toEqual(["a", "b", "c"]);
   });
 });
@@ -98,7 +94,6 @@ describe("never held", () => {
     expect(names(r.end)).toEqual(["otp"]);
     expect(names(r.batch.held)).toEqual(["a", "b"]);
     expect(label(r.batch)).toBe("Cleared 2 · Undo");
-    // Undo never brings the code back.
     expect(names(restore(r.batch, []))).toEqual(["a", "b"]);
   });
 

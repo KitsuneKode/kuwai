@@ -1,6 +1,3 @@
-// The island's panels are listed once (Island.titles); IslandBar maps each
-// name to its component. A panel added to one and not the other opened
-// nothing, or had no name to go back to.
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 

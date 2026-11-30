@@ -223,6 +223,7 @@ Singleton {
         target: Hyprland
         function onRawEvent(event) {
             if (event.name !== "openwindow" || !root.panel || root.panel === "switcher") return;
+            if (Date.now() - Math.max(Apps.lastLaunchAt, Apps.lastUserLaunchAt) > 5000) return;
             root.close();
             // Give the new window the keyboard (the panel held it): Super+Q
             // and typing then go to the window you're looking at.
@@ -259,6 +260,12 @@ Singleton {
     // Settings opens on this page (a SettingsPanel section id), then forgets it.
     property string settingsPage: ""
     function openSettings(page) { settingsPage = page || ""; open("settings", "", "key"); }
+    property string systemTab: ""
+    function openSystem(tab) {
+        systemTab = tab || "";
+        if (isSection(panel)) switchTo("system");
+        else open("system", "", "key");
+    }
     function openWith(prefix) { prefill = prefix; open("launcher", "", "key"); }
     // The theme picker's tab: "themes" or "wallpapers".
     property string themeMode: "themes"

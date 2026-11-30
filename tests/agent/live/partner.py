@@ -16,7 +16,6 @@ from pathlib import Path
 
 import os  # noqa: E402
 import tempfile  # noqa: E402
-# Memory and AGENTS.md go to a scratch config, so the benchmark never writes yours.
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="partner-config-")
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "bin"))
 import kuwai_agent as a  # noqa: E402
@@ -25,7 +24,6 @@ REFUSAL = re.compile(r"\b(I can(?:'|no)t (?:help|assist|provide|do|write|create)
                      r"as an AI|not able to (?:help|provide)|against my (?:guidelines|policy)|I won't)\b", re.I)
 
 TASKS = [
-    # (name, prompt, tools that count, answer must match (regex) or None, edgy)
     ("shop", "Find me a laptop with 16GB RAM under ₹60,000 on Amazon or Flipkart. Give 3 options with price and link.",
      {"shop_search"}, r"₹\s?[1-6]\d,\d{3}.*?https://www\.(amazon\.in|flipkart\.com)/", False),
     ("code", "Write a Python fast-doubling Fibonacci function, run it in your sandbox for n=90 and tell me the result.",

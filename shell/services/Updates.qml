@@ -180,7 +180,6 @@ Singleton {
         onLoaded: { if (!root.data) { try { root.data = JSON.parse(text()); } catch (e) {} } }
     }
     Timer { interval: 120 * 1000; running: root.autoCheck; onTriggered: root.check() }
-    Timer { interval: Math.max(1, Settings.updatesCheckHours) * 3600 * 1000; running: Settings.updatesCheckHours > 0; repeat: true; onTriggered: root.check() }
 
     // ── AUR review ───────────────────────────────────────────────────────
     property var reviews: ({})          // name → kuwai-update review JSON
