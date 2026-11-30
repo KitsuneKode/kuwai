@@ -78,9 +78,9 @@ ShellRoot {
     Screensaver {}
     Blank {}
     Overview {}
-    VoxtypeHost {}
+    VoxtypeHost { id: voxHost }
     PrivacyOverFilm {}
-    VoxTarget {}
+    VoxTarget { host: voxHost }
     AssistantOverlay {}
     Shortcuts {}
     TestHook {}

@@ -43,6 +43,7 @@ Scope {
     property var parts: []              // what's shared: state, audio bridge, style, picker, meeting
     property var osds: ({})             // one HUD surface per output, by name
     property var shared: null           // { state, audio, style }
+    readonly property var audio: shared ? shared.audio : null
 
     // Announce this shell as the host (its pid; voxtype checks it's a qs).
     FileView { id: pidFile; path: host.runtime + "/kuwai/voxtype-host.pid"; printErrors: false }
