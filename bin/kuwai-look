@@ -8,6 +8,7 @@
     kuwai-look theme NAME [--mode theme|auto|dark|light] [--no-apply]
     kuwai-look mode theme|auto|dark|light [--no-apply]
     kuwai-look install REPO [SLUG]
+    kuwai-look sync-fonts [--no-apply] [--dry-run]
     kuwai-look undo [--no-apply]
     kuwai-look init [--no-apply]
     kuwai-look status [--json]
@@ -31,6 +32,7 @@ if os.path.join(ROOT, "lib") not in sys.path:
     sys.path.insert(0, os.path.join(ROOT, "lib"))
 
 from look.extract import extract_image
+from look.fonts import sync_desktop_fonts
 from look.packs import installed_walls
 from look.render import write_generation
 from look.roles import build_palette
@@ -975,6 +977,12 @@ def main(argv):
         return 0
     if cmd == "install" and len(args) in (1, 2):
         res = with_lock(lambda: cmd_install(args[0], args[1] if len(args) == 2 else None))
+        print(json.dumps(res))
+        return 0
+    dry_fonts = "--dry-run" in args
+    font_args = [a for a in args if a != "--dry-run"]
+    if cmd == "sync-fonts" and not font_args:
+        res = sync_desktop_fonts(CONFIG_HOME, STATE_HOME, apply_live=apply_live, dry_run=dry_fonts)
         print(json.dumps(res))
         return 0
     if cmd == "undo" and not args:

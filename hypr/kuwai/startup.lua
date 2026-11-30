@@ -32,6 +32,7 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd(K.bin .. "/kuwai-shell")
 	if not K.hyde then
 		hl.exec_cmd(K.bin .. "/kuwai-wall restore")
+		hl.exec_cmd(K.q(K.bin .. "/kuwai-fonts") .. " apply --if-changed")
 	end
 	hl.exec_cmd(KUWAI_ROOT .. "/greeter/sync")
 

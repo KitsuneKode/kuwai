@@ -2494,6 +2494,15 @@
    "panel": "SettingsPanel"
   },
   {
+   "id": "settings/appearance",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "appearance"
+   }
+  },
+  {
    "id": "theme/new-machine",
    "name": "theme",
    "panel": "ThemePanel"
@@ -12505,7 +12514,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 7
+    "initialPage": "pointer"
    }
   },
   {
@@ -12514,7 +12523,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 8
+    "initialPage": "displays"
    }
   },
   {
@@ -12523,7 +12532,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 5
+    "initialPage": "keyboard"
    }
   },
   {
@@ -12541,7 +12550,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 6
+    "initialPage": "shortcuts"
    },
    "set": [
     [
@@ -12996,7 +13005,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 6
+    "initialPage": "shortcuts"
    },
    "set": [
     [
@@ -13460,7 +13469,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 6
+    "initialPage": "shortcuts"
    },
    "set": [
     [
@@ -15964,8 +15973,8 @@
    "name": "settings",
    "panel": "SettingsPanel",
    "props": {
-    "current": 13,
-    "searchText": "sunrise"
+    "searchText": "sunrise",
+    "initialPage": "saver"
    },
    "set": [
     [
@@ -15985,7 +15994,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 13
+    "initialPage": "saver"
    }
   },
   {
@@ -15994,7 +16003,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 13
+    "initialPage": "saver"
    },
    "set": [
     [
@@ -16023,7 +16032,7 @@
    "panel": "SettingsPanel",
    "kind": "worst",
    "props": {
-    "current": 13
+    "initialPage": "saver"
    },
    "set": [
     [
@@ -16043,7 +16052,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -16268,7 +16277,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -16473,7 +16482,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -16668,8 +16677,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "restart dictation"
+    "searchText": "restart dictation",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -16894,8 +16903,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "restart dictation"
+    "searchText": "restart dictation",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17120,7 +17129,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17332,7 +17341,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17498,7 +17507,7 @@
    "panel": "SettingsPanel",
    "kind": "worst",
    "props": {
-    "current": 10
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17726,8 +17735,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "tidied by"
+    "searchText": "tidied by",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17952,8 +17961,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "key up to text"
+    "searchText": "key up to text",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -18178,8 +18187,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "say a command"
+    "searchText": "say a command",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -18240,8 +18249,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "change them"
+    "searchText": "change them",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -18466,8 +18475,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "tidied by"
+    "searchText": "tidied by",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -18662,8 +18671,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "key up to text"
+    "searchText": "key up to text",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -18875,8 +18884,8 @@
    "panel": "SettingsPanel",
    "kind": "worst",
    "props": {
-    "current": 10,
-    "searchText": "tidied by"
+    "searchText": "tidied by",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -19104,8 +19113,8 @@
    "panel": "SettingsPanel",
    "kind": "worst",
    "props": {
-    "current": 10,
-    "searchText": "key up to text"
+    "searchText": "key up to text",
+    "initialPage": "dictation"
    },
    "set": [
     [

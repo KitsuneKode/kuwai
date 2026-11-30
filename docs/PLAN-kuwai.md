@@ -241,7 +241,7 @@ Next, in order (both reviews agree):
 - [ ] Wallpaper: a zero-model contour reveal (Sobel edges sketch in, then fill).
 - [ ] README clips: record from the rehearsal (Xvfb) or on the live session while
       the owner is away (they agreed to recording; not while they type).
-Not taken: Clove's dotted canvas behind cards, Geist Sans, continuous Orbit/Ripple
+Not taken: Clove's dotted canvas behind cards, forcing Geist Sans on every shell surface (Geist is used on the website and offered as an optional shell profile / zero-dependency fallback alongside SF Pro and Inter), continuous Orbit/Ripple
 indicators on the resting notch, pocket-dots' pixel colonies and opaque bar.
 Clove is a paid product: ideas only, never its code, images or words; pocket-dots
 is GPL-3.0 with separately licensed assets: ideas only (AGENTS.md).
