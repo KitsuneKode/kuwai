@@ -94,7 +94,7 @@ FocusScope {
                 width: av.cpuW; horizontalAlignment: Text.AlignRight; text: "CPU"
                 size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textTertiary
                 HoverHandler { id: cpuHover }
-                Tip { text: "100% is one thread fully busy · this machine has " + Activity.cpus + " threads"; shown: cpuHover.hovered; below: true }
+                Tip { text: "100% is the whole machine busy · " + Activity.cpus + " threads"; shown: cpuHover.hovered; below: true }
             }
             Label { width: av.memW; horizontalAlignment: Text.AlignRight; text: "Memory"; size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textTertiary }
         }

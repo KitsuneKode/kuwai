@@ -155,9 +155,17 @@ FocusScope {
         e.accepted = true;
     }
 
+    Item {
+        id: head
+        visible: !cp.inStrip
+        x: Theme.s5; y: Theme.s5
+        width: cp.width - Theme.s5 * 2
+        height: visible ? Theme.sp(26) : 0
+        Label { anchors.verticalCenter: parent.verticalCenter; text: "Cleanup"; size: Theme.tTitle3; weight: Theme.wSemibold }
+    }
     Segmented {
         id: viewSwitch
-        x: 20; y: cp.inStrip ? Theme.s2 : 20
+        x: Theme.s5; y: cp.inStrip ? Theme.s2 : head.y + head.height + Theme.s3
         options: [{ id: "skills", label: "Skills" }, { id: "projects", label: "Idle projects" }, { id: "caches", label: "Caches" }]
             .concat(cp.report && cp.report.leftovers && cp.report.leftovers.length ? [{ id: "leftovers", label: "Leftovers" }] : [])
         current: cp.view
@@ -259,7 +267,7 @@ FocusScope {
             visible: cp.view === "skills" && cp.phase === "content" && cp.rows.length > 0
             width: parent.width
             // Room for the leftovers and the action under it (the island has a ceiling).
-            height: Math.min(contentHeight, Math.max(2 * (Theme.sp(44) + 2), Theme.panelMaxH - (cp.inStrip ? Theme.sp(34) : 0) - col.y - 20
+            height: Math.min(contentHeight, Math.max(Theme.sp(44) + 2, Theme.panelMaxH - (cp.inStrip ? Theme.sp(34) : 0) - col.y - Theme.s5
                                 - theNumber.height - (leftovers.visible ? leftovers.height + col.spacing : 0) - action.height - 2 * col.spacing))
             clip: true
             spacing: 2
@@ -285,17 +293,16 @@ FocusScope {
                 Rectangle {
                     id: box
                     x: 10; anchors.verticalCenter: parent.verticalCenter
-                    width: 16; height: 16; radius: 4
-                    color: row.on ? Theme.accent : "transparent"
+                    width: Theme.sp(18); height: width; radius: Theme.r1 / 2
+                    color: row.on ? Theme.accentFill : "transparent"
                     border.width: row.on ? 0 : 1.5
                     border.color: Theme.edge(4)
                     Behavior on color { ColorAnimation { duration: Theme.microMs } }
-                    Text {
+                    Icon {
                         anchors.centerIn: parent
                         visible: row.on
-                        text: "\u{f012c}"
-                        font.family: Theme.fontGlyph; font.pixelSize: 11
-                        color: Theme.onAccent
+                        name: "check"; style: "bold"; size: Theme.sp(Theme.tCaption)
+                        color: Theme.contrastInk(Theme.accentFill)
                     }
                 }
                 Column {
@@ -362,12 +369,11 @@ FocusScope {
             }
         }
 
-        // ── The action ──────────────────────────────────────────────────
         Item {
             id: action
             visible: cp.view === "skills" && cp.phase === "content"
             width: parent.width
-            height: 34
+            height: Theme.sp(34)
             Ui.Button {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 visible: cp.markedCount > 0
@@ -376,14 +382,16 @@ FocusScope {
                 onClicked: cp.trashMarked()
             }
             Label {
-                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; right: actionRight.left; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                elide: Text.ElideRight
                 visible: cp.markedCount === 0
                 text: cp.status || (cp.rows.length ? "Click a skill (or Space) to mark it" : "")
-                size: Theme.tSub; color: Theme.textSecondary
+                size: Theme.tFootnote; color: Theme.textTertiary
             }
             Row {
+                id: actionRight
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                spacing: Theme.s1
+                spacing: Theme.s2
                 Ui.Button {
                     visible: cp.rows.length > 1
                     kind: "quiet"

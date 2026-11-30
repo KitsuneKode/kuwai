@@ -154,7 +154,7 @@ Scope {
         { id: "text", label: "Text", glyph: "\u{f09ed}" }, { id: "image", label: "Images", glyph: "\u{f02e9}" },
         { id: "files", label: "Files", glyph: "\u{f0214}" },
         { id: "link", label: "Links", glyph: "\u{f0339}" }, { id: "code", label: "Code", glyph: "\u{f0169}" },
-        { id: "color", label: "Colours", glyph: "\u{f03d8}" }
+        { id: "color", label: "Colors", glyph: "\u{f03d8}" }
     ]
     function filterLabel(id) { return (filters.find(f => f.id === id) || filters[0]).label; }
 
@@ -583,7 +583,7 @@ Scope {
         return m < 1 ? "now" : m < 60 ? m + "m" : m < 1440 ? Math.floor(m / 60) + "h" : Math.floor(m / 1440) + "d";
     }
     function kindOf(e) {
-        return e.secret ? "Secret" : ({ image: "Image", link: "Link", path: "Path", email: "Email", code: "Code", color: "Colour", file: "File" })[e.kind] || "Text";
+        return e.secret ? "Secret" : ({ image: "Image", link: "Link", path: "Path", email: "Email", code: "Code", color: "Color", file: "File" })[e.kind] || "Text";
     }
     function metaOf(e) {
         const parts = [kindOf(e)];
