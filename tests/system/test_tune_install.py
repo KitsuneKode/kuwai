@@ -328,7 +328,7 @@ def test_the_drop_ins_parse_and_name_only_keys_their_programs_read():
     sections = {
         "etc/systemd/zram-generator.conf.d/90-kuwai.conf": ("zram0", {"zram-size", "compression-algorithm", "swap-priority"}),
         "etc/systemd/oomd.conf.d/10-kuwai.conf": ("OOM", {"DefaultMemoryPressureLimit", "DefaultMemoryPressureDurationSec"}),
-        "etc/systemd/user/app.slice.d/10-kuwai-oomd.conf": ("Slice", {"ManagedOOMMemoryPressure", "ManagedOOMSwap"}),
+        "etc/systemd/user/app.slice.d/10-kuwai-oomd.conf": ("Slice", {"ManagedOOMMemoryPressure"}),
         "etc/systemd/logind.conf.d/20-kuwai-inhibit-delay.conf": ("Login", {"InhibitDelayMaxSec"}),
         "etc/systemd/resolved.conf.d/10-kuwai-no-llmnr.conf": ("Resolve", {"LLMNR", "MulticastDNS"}),
     }
@@ -349,3 +349,54 @@ def test_the_apps_kuwai_opens_land_in_the_slice_oomd_may_act_on():
 
 def test_sleepguard_still_reads_the_window_from_logind():
     assert "InhibitDelayMaxUSec" in (ROOT / "bin/kuwai-sleepguard").read_text()
+
+
+def test_updated_tuning_replaces_its_receipt_and_remains_undoable(tmp_path, monkeypatch):
+    import shutil
+
+    copy = tmp_path / "tune"
+    shutil.copytree(TUNE, copy)
+    monkeypatch.setitem(globals(), "INSTALL", copy / "install")
+    fake = machine(tmp_path)
+    rel = FILES["sysctl"][0]
+    assert run(fake, "--only", "sysctl").returncode == 0
+    source = copy / rel
+    source.write_text(source.read_text() + "\n# revision two\n")
+    assert run(fake, "--only", "sysctl").returncode == 0
+    assert manifest(fake) == [f"file {rel} {hashlib.sha256(source.read_bytes()).hexdigest()}"]
+    assert run(fake, "--only", "sysctl", "--undo").returncode == 0
+    assert not (fake / rel).exists()
+    assert not manifest(fake)
+
+
+@pytest.mark.parametrize("admin_edit", [False, True])
+def test_undo_migrates_legacy_duplicates_using_the_latest_record(tmp_path, admin_edit):
+    fake = machine(tmp_path)
+    rel = FILES["sysctl"][0]
+    assert run(fake, "--only", "sysctl").returncode == 0
+    previous = (fake / rel).read_bytes()
+    latest = previous + b"\n# revision two\n"
+    digest = hashlib.sha256(latest).hexdigest()
+    receipt = fake / "var/lib/kuwai/tune/installed"
+    with receipt.open("a") as stream:
+        stream.write(f"file {rel} {digest}\n")
+    (fake / rel).write_bytes(previous if admin_edit else latest)
+    assert run(fake, "--only", "sysctl", "--undo").returncode == 0
+    assert (fake / rel).exists() == admin_edit
+    assert manifest(fake) == ([f"file {rel} {digest}"] if admin_edit else [])
+
+
+@pytest.mark.parametrize("published", [False, True])
+def test_undo_recovers_an_interrupted_file_publication(tmp_path, published):
+    fake = machine(tmp_path)
+    rel = FILES["sysctl"][0]
+    assert run(fake, "--only", "sysctl").returncode == 0
+    updated = (fake / rel).read_bytes() + b"\n# next version\n"
+    digest = hashlib.sha256(updated).hexdigest()
+    with (fake / "var/lib/kuwai/tune/installed").open("a") as stream:
+        stream.write(f"pending {rel} {digest}\n")
+    if published:
+        (fake / rel).write_bytes(updated)
+    assert run(fake, "--only", "sysctl", "--undo").returncode == 0
+    assert not (fake / rel).exists()
+    assert not manifest(fake)
