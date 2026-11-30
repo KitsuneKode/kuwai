@@ -13,6 +13,7 @@ function kuwai.privacy_resync()
 	hl.exec_cmd(K.bin .. "/kuwai notifs mute-off")
 	return hl.dsp.no_op()
 end
+kuwai.privacy_clear = kuwai.privacy_resync
 
 if K.feature("screenshare_privacy") then
 	local _, wr = pcall(hl.window_rule, { name = "privacy-windows", match = { class = K.privacy.windows }, no_screen_share = true, enabled = false })
@@ -53,7 +54,7 @@ if K.feature("screenshare_privacy") then
 		if shares == 0 or run ~= mine or engaged then
 			return
 		end
-		if held > 0 or os.time() < grace then
+		if shares <= held or (held == 0 and os.time() < grace) then
 			hl.timer(function()
 				check(mine)
 			end, { timeout = 1000, type = "oneshot" })
@@ -70,11 +71,21 @@ if K.feature("screenshare_privacy") then
 		hl.exec_cmd(K.bin .. "/kuwai notifs " .. (engaged and "mute-on" or "mute-off"))
 		return hl.dsp.no_op()
 	end
+	function kuwai.privacy_clear()
+		shares = 0
+		engaged = false
+		run = run + 1
+		keep_count()
+		privacy(false)
+		K.set_state("sharing", "0")
+		hl.exec_cmd(K.bin .. "/kuwai notifs mute-off")
+		return hl.dsp.no_op()
+	end
 	hl.on("screenshare.state", function(active)
 		if active then
 			shares = shares + 1
 			keep_count()
-			if held == 0 and os.time() >= grace then
+			if shares > held and not (held == 0 and os.time() < grace) then
 				privacy(true)
 			end
 			local mine = run
