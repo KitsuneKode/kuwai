@@ -19,6 +19,7 @@ import stat
 import struct
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -41,6 +42,11 @@ DEFAULT_HARD_TTL_S = 2 * 3600
 UNTRUSTED_CAP = 120
 CAPTURE_NAME_RE = re.compile(r"\.cap-[0-9a-f]{12}\.png")
 CAPTURE_MAX_BYTES = 256 * 1024 * 1024
+MAX_WAIT_TIMEOUT_S = 120.0
+DEFAULT_SETTLE_MS = 250
+MIN_SETTLE_MS = 50
+MAX_SETTLE_MS = 5000
+MAX_CONCURRENT_CTL = 16
 
 ERROR_PATTERNS = re.compile(
     r"TypeError:|ReferenceError:|SyntaxError:|Failed to load|caused by|Unable to assign|Binding loop detected"
@@ -217,6 +223,76 @@ def parse_duration_s(spec, default_s):
     unit = m.group(2).lower() or "s"
     mult = {"s": 1, "m": 60, "h": 3600}[unit]
     return max(1, int(round(val * mult)))
+
+
+def validate_timeout(value, max_s=MAX_WAIT_TIMEOUT_S):
+    t = float(value)
+    if not (0.0 < t <= max_s):
+        raise SandboxError(
+            "bad_timeout",
+            f"timeout must be > 0 and <= {max_s:g}s (got {value})",
+            f"pass --timeout between 0.1 and {int(max_s)}",
+            exit_code=64,
+        )
+    return t
+
+
+def validate_settle_ms(value):
+    ms = int(value)
+    if ms < MIN_SETTLE_MS or ms > MAX_SETTLE_MS:
+        raise SandboxError(
+            "bad_settle_ms",
+            f"--settle-ms must be between {MIN_SETTLE_MS} and {MAX_SETTLE_MS} (got {value})",
+            f"pass --settle-ms between {MIN_SETTLE_MS} and {MAX_SETTLE_MS}",
+            exit_code=64,
+        )
+    return ms
+
+
+def _wait_geometry_signature(layers, clients, layer_ns=None, cls_name=None):
+    if layer_ns:
+        matched = [l for l in layers if l.get("namespace") == layer_ns and (l.get("w", 0) > 1 or l.get("h", 0) > 1)]
+        return tuple(sorted((l.get("output", ""), l.get("namespace", ""), l.get("x", 0), l.get("y", 0), l.get("w", 0), l.get("h", 0)) for l in matched))
+    if cls_name:
+        matched = [
+            c for c in clients
+            if isinstance(c, dict) and (c.get("class") == cls_name or c.get("initialClass") == cls_name)
+        ]
+        return tuple(sorted((str(c.get("address", "")), tuple(c.get("at", ())), tuple(c.get("size", ()))) for c in matched))
+    matched = [
+        l for l in layers
+        if str(l.get("namespace", "")).startswith("kuwai-") and (l.get("w", 0) > 1 or l.get("h", 0) > 1)
+    ]
+    return tuple(sorted((l.get("output", ""), l.get("namespace", ""), l.get("x", 0), l.get("y", 0), l.get("w", 0), l.get("h", 0)) for l in matched))
+
+
+def _poll_until_settled(sample_fn, settle_ms, timeout_s, stop_check=None, poll_s=0.04, clock=time.monotonic, sleeper=time.sleep):
+    t0 = clock()
+    deadline = t0 + timeout_s
+    settle_s = settle_ms / 1000.0
+    last_sig = None
+    stable_since = None
+    while clock() < deadline:
+        if stop_check and stop_check():
+            return False, 0, round((clock() - t0) * 1000)
+        sig = sample_fn()
+        now = clock()
+        if sig:
+            if sig == last_sig and stable_since is not None:
+                elapsed_stable = now - stable_since
+                if elapsed_stable >= settle_s:
+                    return True, round(elapsed_stable * 1000), round((now - t0) * 1000)
+            else:
+                last_sig = sig
+                stable_since = now
+        else:
+            last_sig = None
+            stable_since = None
+        rem = deadline - clock()
+        if rem <= 0:
+            break
+        sleeper(min(poll_s, rem))
+    return False, 0, round((clock() - t0) * 1000)
 
 
 def parse_monitors_spec(spec):
@@ -1060,6 +1136,7 @@ def _inner_main(sid, worktree_str):
     ctl_path = rt / "ctl.sock"
 
     children = []
+    state_lock = threading.Lock()
     stop_flag = [False]
 
     def _on_term(_sig, _frame):
@@ -1077,7 +1154,8 @@ def _inner_main(sid, worktree_str):
             stdout=fp,
             stderr=subprocess.STDOUT if log_path else subprocess.DEVNULL,
         )
-        children.append((p, fp if log_path else None))
+        with state_lock:
+            children.append((p, fp if log_path else None))
         return p
 
     def write_ready(payload):
@@ -1085,8 +1163,12 @@ def _inner_main(sid, worktree_str):
         tmp.write_text(json.dumps(payload), encoding="utf-8")
         os.replace(tmp, ready_file)
 
+    last_act_box = [time.time()]
+
     def touch_activity():
         now_s = time.time()
+        with state_lock:
+            last_act_box[0] = now_s
         try:
             activity_file.write_text(f"{now_s:.3f}\n", encoding="utf-8")
         except OSError:
@@ -1094,14 +1176,16 @@ def _inner_main(sid, worktree_str):
         return now_s
 
     def cleanup_children():
-        for p, fp in reversed(children):
+        with state_lock:
+            snap = list(children)
+        for p, _ in reversed(snap):
             try:
                 if p.poll() is None:
                     p.terminate()
             except OSError:
                 pass
         deadline = time.monotonic() + 1.2
-        for p, _ in reversed(children):
+        for p, _ in reversed(snap):
             rem = max(0.0, deadline - time.monotonic())
             try:
                 if p.poll() is None:
@@ -1111,7 +1195,7 @@ def _inner_main(sid, worktree_str):
                     p.kill()
                 except OSError:
                     pass
-        for _, fp in children:
+        for _, fp in snap:
             if fp is not None:
                 try:
                     fp.close()
@@ -1306,12 +1390,11 @@ def _inner_main(sid, worktree_str):
         })
 
         def handle_req(req):
-            nonlocal last_act
             op = req.get("op")
             if op == "shutdown":
                 stop_flag[0] = True
                 return {"ok": True}
-            last_act = touch_activity()
+            touch_activity()
             v_ok, v_info = _verify_inner_compositor(c_env, sig)
             if not v_ok:
                 return {"ok": False, "code": "not_a_sandbox_socket", "message": v_info}
@@ -1542,7 +1625,7 @@ def _inner_main(sid, worktree_str):
                 if not argv:
                     return {"ok": False, "code": "bad_launch", "message": "launch requires a command after --"}
                 want_class = req.get("class")
-                timeout_s = float(req.get("timeout", 5.0))
+                timeout_s = min(MAX_WAIT_TIMEOUT_S, max(0.1, float(req.get("timeout", 5.0))))
                 try:
                     before = json.loads(_run_hyprctl(c_env, ["clients"], json_mode=True, timeout=2.0).stdout)
                     before_addrs = {c.get("address") for c in before if isinstance(c, dict)}
@@ -1554,7 +1637,7 @@ def _inner_main(sid, worktree_str):
                     return {"ok": False, "code": "launch_failed", "message": str(exc)}
                 deadline = time.monotonic() + timeout_s
                 matched = None
-                while time.monotonic() < deadline:
+                while time.monotonic() < deadline and not stop_flag[0]:
                     try:
                         cr = _run_hyprctl(c_env, ["clients"], json_mode=True, timeout=2.0)
                         clients = json.loads(cr.stdout) if cr.returncode == 0 else []
@@ -1594,10 +1677,39 @@ def _inner_main(sid, worktree_str):
                 cls_name = req.get("class")
                 log_pat = req.get("log")
                 gone = bool(req.get("gone", False))
-                timeout_s = float(req.get("timeout", 5.0))
+                settled = bool(req.get("settled", False))
+                settle_ms = max(MIN_SETTLE_MS, min(MAX_SETTLE_MS, int(req.get("settle_ms") or DEFAULT_SETTLE_MS)))
+                timeout_s = min(MAX_WAIT_TIMEOUT_S, max(0.1, float(req.get("timeout", 5.0))))
+                if settled:
+                    def sample_geom():
+                        layers_now = []
+                        clients_now = []
+                        if not cls_name:
+                            try:
+                                lr = _run_hyprctl(c_env, ["layers"], json_mode=True, timeout=2.0)
+                                layers_now = _extract_layers(json.loads(lr.stdout)) if lr.returncode == 0 else []
+                            except (ValueError, subprocess.TimeoutExpired):
+                                layers_now = []
+                        else:
+                            try:
+                                cr = _run_hyprctl(c_env, ["clients"], json_mode=True, timeout=2.0)
+                                clients_now = json.loads(cr.stdout) if cr.returncode == 0 else []
+                            except (ValueError, subprocess.TimeoutExpired):
+                                clients_now = []
+                        return _wait_geometry_signature(layers_now, clients_now, layer_ns=layer_ns, cls_name=cls_name)
+
+                    ok, settled_for, total_ms = _poll_until_settled(
+                        sample_geom,
+                        settle_ms=settle_ms,
+                        timeout_s=timeout_s,
+                        stop_check=lambda: stop_flag[0],
+                    )
+                    if ok:
+                        return {"ok": True, "matched": True, "settled": True, "settled_ms": settled_for, "ms": total_ms}
+                    return {"ok": False, "code": "timeout", "message": f"wait --settled timed out after {timeout_s:g}s"}
                 regex = re.compile(log_pat) if log_pat else None
                 deadline = time.monotonic() + timeout_s
-                while time.monotonic() < deadline:
+                while time.monotonic() < deadline and not stop_flag[0]:
                     found = False
                     if layer_ns:
                         try:
@@ -1664,35 +1776,54 @@ def _inner_main(sid, worktree_str):
 
             return {"ok": False, "code": "bad_request", "message": f"unknown ctl op: {op}"}
 
+        req_sem = threading.Semaphore(MAX_CONCURRENT_CTL)
+
+        def serve_conn(conn):
+            acquired = req_sem.acquire(blocking=False)
+            try:
+                if not acquired:
+                    try:
+                        conn.sendall((json.dumps({"ok": False, "code": "too_many_requests", "message": "too many concurrent sandbox control requests"}) + "\n").encode("utf-8"))
+                    except OSError:
+                        pass
+                    return
+                conn.settimeout(5.0)
+                raw = b""
+                while not raw.endswith(b"\n"):
+                    chunk = conn.recv(65536)
+                    if not chunk:
+                        break
+                    raw += chunk
+                req = json.loads(raw.decode("utf-8", errors="replace")) if raw.strip() else {}
+                reply = handle_req(req)
+                conn.sendall((json.dumps(reply) + "\n").encode("utf-8"))
+            except Exception as exc:
+                try:
+                    conn.sendall((json.dumps({"ok": False, "code": "internal_error", "message": str(exc)}) + "\n").encode("utf-8"))
+                except OSError:
+                    pass
+            finally:
+                if acquired:
+                    req_sem.release()
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+
         try:
             while not stop_flag[0]:
                 if hypr_proc.poll() is not None:
                     break
                 now = time.time()
-                if now >= hard_deadline or (now - last_act) >= idle_ttl_s:
+                with state_lock:
+                    idle_since = last_act_box[0]
+                if now >= hard_deadline or (now - idle_since) >= idle_ttl_s:
                     break
                 readable, _, _ = select.select([srv], [], [], 0.5)
                 if not readable:
                     continue
                 conn, _ = srv.accept()
-                try:
-                    conn.settimeout(5.0)
-                    raw = b""
-                    while not raw.endswith(b"\n"):
-                        chunk = conn.recv(65536)
-                        if not chunk:
-                            break
-                        raw += chunk
-                    req = json.loads(raw.decode("utf-8", errors="replace")) if raw.strip() else {}
-                    reply = handle_req(req)
-                    conn.sendall((json.dumps(reply) + "\n").encode("utf-8"))
-                except Exception as exc:
-                    try:
-                        conn.sendall((json.dumps({"ok": False, "code": "internal_error", "message": str(exc)}) + "\n").encode("utf-8"))
-                    except OSError:
-                        pass
-                finally:
-                    conn.close()
+                threading.Thread(target=serve_conn, args=(conn,), daemon=True).start()
         finally:
             srv.close()
     finally:
@@ -2229,14 +2360,16 @@ def build_parser():
     p_cap.add_argument("--out", default=None, help="destination PNG path")
     p_cap.add_argument("--timeout", type=float, default=5.0)
 
-    p_wait = sub.add_parser("wait", help="wait for a layer, window class, or log regex")
+    p_wait = sub.add_parser("wait", help="wait for a layer, window class, log regex, or settled geometry")
     p_wait.add_argument("id")
-    grp = p_wait.add_mutually_exclusive_group(required=True)
+    grp = p_wait.add_mutually_exclusive_group(required=False)
     grp.add_argument("--layer", default=None)
     grp.add_argument("--class", dest="win_class", default=None)
     grp.add_argument("--log", default=None)
     p_wait.add_argument("--gone", action="store_true")
-    p_wait.add_argument("--timeout", type=float, default=5.0)
+    p_wait.add_argument("--settled", action="store_true", help="wait until geometry stays unchanged for --settle-ms")
+    p_wait.add_argument("--settle-ms", type=int, default=None, help="stable geometry window in ms (50..5000, default 250; implies --settled)")
+    p_wait.add_argument("--timeout", type=float, default=5.0, help="maximum wait seconds (<= 120)")
 
     p_ipc = sub.add_parser("ipc", help="invoke qs ipc against the sandbox shell")
     p_ipc.add_argument("id")
@@ -2398,11 +2531,12 @@ def dispatch(argv=None, env=None):
                 argv_to_run = argv_to_run[1:]
             if not argv_to_run:
                 raise SandboxError("usage", "launch requires -- COMMAND [ARGS...]", "kuwai-sandbox-session launch <id> -- kitty", exit_code=64)
+            timeout_s = validate_timeout(args.timeout, MAX_WAIT_TIMEOUT_S)
             _, _, _, ctl_sock = load_live_sandbox(base, args.id)
             reply = ctl_request(
                 ctl_sock,
-                {"op": "launch", "argv": argv_to_run, "class": args.app_class, "timeout": args.timeout},
-                timeout=args.timeout + 4.0,
+                {"op": "launch", "argv": argv_to_run, "class": args.app_class, "timeout": timeout_s},
+                timeout=timeout_s + 4.0,
             )
             if not reply.get("ok"):
                 raise SandboxError(reply.get("code", "launch_failed"), reply.get("message", "launch failed"), reply.get("hint", ""))
@@ -2411,11 +2545,27 @@ def dispatch(argv=None, env=None):
             return 0
 
         if args.cmd == "wait":
+            timeout_s = validate_timeout(args.timeout, MAX_WAIT_TIMEOUT_S)
+            settled = bool(args.settled or args.settle_ms is not None)
+            settle_ms = validate_settle_ms(args.settle_ms if args.settle_ms is not None else DEFAULT_SETTLE_MS) if settled else DEFAULT_SETTLE_MS
+            if not (args.layer or args.win_class or args.log or settled):
+                raise SandboxError("usage", "wait requires --layer, --class, --log, or --settled", "kuwai-sandbox-session wait <id> --layer kuwai-island --settled", exit_code=64)
+            if settled and (args.gone or args.log):
+                raise SandboxError("usage", "--settled cannot be combined with --gone or --log", "use --layer/--class or standalone --settled", exit_code=64)
             _, _, _, ctl_sock = load_live_sandbox(base, args.id)
             reply = ctl_request(
                 ctl_sock,
-                {"op": "wait", "layer": args.layer, "class": args.win_class, "log": args.log, "gone": args.gone, "timeout": args.timeout},
-                timeout=args.timeout + 3.0,
+                {
+                    "op": "wait",
+                    "layer": args.layer,
+                    "class": args.win_class,
+                    "log": args.log,
+                    "gone": args.gone,
+                    "settled": settled,
+                    "settle_ms": settle_ms,
+                    "timeout": timeout_s,
+                },
+                timeout=timeout_s + 3.0,
             )
             if not reply.get("ok"):
                 raise SandboxError(reply.get("code", "timeout"), reply.get("message", "wait timed out"), reply.get("hint", ""))

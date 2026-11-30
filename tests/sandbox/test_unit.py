@@ -392,3 +392,71 @@ def test_translate_jail_runtime_path_stays_inside_rt_dir(tmp_path):
     assert sbx.translate_jail_runtime_path(rt, "/run/k/escape.log") == ""
     assert sbx.translate_jail_runtime_path(rt, "/etc/passwd") == ""
     assert sbx.translate_jail_runtime_path(rt, "") == ""
+
+
+def test_wait_timeout_cap_and_settled_validation(tmp_path):
+    env = {**os.environ, "KUWAI_SBX_BASE": str(tmp_path / "ksb")}
+    for bad in ("0", "-1", "121", "999"):
+        r = subprocess.run([str(BIN), "wait", "k7q2", "--layer", "kuwai-island", "--timeout", bad], env=env, capture_output=True, text=True, timeout=5)
+        assert r.returncode == 64
+        data = json.loads(r.stdout)
+        assert data["ok"] is False and data["error"]["code"] == "bad_timeout"
+
+    r_gone = subprocess.run([str(BIN), "wait", "k7q2", "--layer", "kuwai-island", "--settled", "--gone"], env=env, capture_output=True, text=True, timeout=5)
+    assert r_gone.returncode == 64
+    assert json.loads(r_gone.stdout)["error"]["code"] == "usage"
+
+    r_ms = subprocess.run([str(BIN), "wait", "k7q2", "--settle-ms", "10"], env=env, capture_output=True, text=True, timeout=5)
+    assert r_ms.returncode == 64
+    assert json.loads(r_ms.stdout)["error"]["code"] == "bad_settle_ms"
+
+    r_none = subprocess.run([str(BIN), "wait", "k7q2"], env=env, capture_output=True, text=True, timeout=5)
+    assert r_none.returncode == 64
+    assert json.loads(r_none.stdout)["error"]["code"] == "usage"
+
+
+def test_poll_until_settled_waits_for_stable_geometry():
+    frames = [
+        [],
+        [{"output": "HEADLESS-1", "namespace": "kuwai-island", "x": 700, "y": 0, "w": 200, "h": 40}],
+        [{"output": "HEADLESS-1", "namespace": "kuwai-island", "x": 650, "y": 0, "w": 300, "h": 120}],
+        [{"output": "HEADLESS-1", "namespace": "kuwai-island", "x": 600, "y": 0, "w": 400, "h": 240}],
+        [{"output": "HEADLESS-1", "namespace": "kuwai-island", "x": 600, "y": 0, "w": 400, "h": 240}],
+        [{"output": "HEADLESS-1", "namespace": "kuwai-island", "x": 600, "y": 0, "w": 400, "h": 240}],
+        [{"output": "HEADLESS-1", "namespace": "kuwai-island", "x": 600, "y": 0, "w": 400, "h": 240}],
+        [{"output": "HEADLESS-1", "namespace": "kuwai-island", "x": 600, "y": 0, "w": 400, "h": 240}],
+    ]
+    now = [0.0]
+    idx = [0]
+
+    def fake_clock():
+        return now[0]
+
+    def fake_sleep(dt):
+        now[0] += dt
+
+    def sample():
+        f = frames[min(idx[0], len(frames) - 1)]
+        idx[0] += 1
+        return sbx._wait_geometry_signature(f, [], layer_ns="kuwai-island")
+
+    ok, settled_ms, total_ms = sbx._poll_until_settled(
+        sample, settle_ms=160, timeout_s=2.0, poll_s=0.04, clock=fake_clock, sleeper=fake_sleep
+    )
+    assert ok is True
+    assert settled_ms >= 160
+    assert total_ms >= 280
+
+    stop = [False]
+    idx2 = [0]
+
+    def always_moving():
+        idx2[0] += 1
+        if idx2[0] >= 3:
+            stop[0] = True
+        return (("HEADLESS-1", "kuwai-island", idx2[0], 0, 400, 240),)
+
+    ok2, _, _ = sbx._poll_until_settled(
+        always_moving, settle_ms=160, timeout_s=2.0, stop_check=lambda: stop[0], poll_s=0.04, clock=fake_clock, sleeper=fake_sleep
+    )
+    assert ok2 is False
