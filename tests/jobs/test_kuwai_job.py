@@ -311,3 +311,56 @@ def test_it_refuses_what_it_does_not_understand(world):
     assert job(env, "start", "Bad Kind", "a", "--", "/bin/true")[0] == 2
     assert job(env, "start", "storage", "a")[0] == 2
     assert job(env, "status", "../x")[0] == 2
+
+
+def test_status_does_not_clobber_done_when_runner_finishes_mid_check(world, monkeypatch):
+    _, _, env = world
+    from importlib.machinery import SourceFileLoader
+    import importlib.util
+    loader = SourceFileLoader("kuwai_job_race", str(JOB))
+    spec = importlib.util.spec_from_loader("kuwai_job_race", loader)
+    m = importlib.util.module_from_spec(spec)
+    monkeypatch.setenv("XDG_STATE_HOME", env["XDG_STATE_HOME"])
+    loader.exec_module(m)
+    done = {"id": "r1", "kind": "storage", "label": "a", "state": "done", "started": 1000, "finished": 1001, "code": 0, "result": {"ok": True}, "seen": False}
+    m.write_state("storage", done)
+    real_read = m.read_state
+    calls = {"n": 0}
+
+    def stale_then_done(kind):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return {"id": "r1", "kind": kind, "label": "a", "state": "running", "started": 1000, "seen": False}
+        return real_read(kind)
+
+    monkeypatch.setattr(m, "read_state", stale_then_done)
+    got = m.status("storage", now=1002)
+    assert got["state"] == "done"
+    assert real_read("storage")["state"] == "done"
+
+
+def test_ack_with_stale_id_does_not_mark_newer_run_seen(world):
+    _, _, env = world
+    from importlib.machinery import SourceFileLoader
+    import importlib.util
+    loader = SourceFileLoader("kuwai_job_ack", str(JOB))
+    spec = importlib.util.spec_from_loader("kuwai_job_ack", loader)
+    m = importlib.util.module_from_spec(spec)
+    old_state = os.environ.get("XDG_STATE_HOME")
+    os.environ["XDG_STATE_HOME"] = env["XDG_STATE_HOME"]
+    try:
+        loader.exec_module(m)
+        newer = {"id": "new999", "kind": "storage", "label": "b", "state": "done", "started": 2000, "finished": 2001, "code": 0, "result": {"ok": True}, "seen": False}
+        m.write_state("storage", newer)
+        stale_ack = m.ack("storage", expected_id="old111")
+        assert stale_ack["id"] == "new999"
+        assert stale_ack["seen"] is False
+        assert m.read_state("storage")["seen"] is False
+        good_ack = m.ack("storage", expected_id="new999")
+        assert good_ack["seen"] is True
+        assert m.read_state("storage")["seen"] is True
+    finally:
+        if old_state is None:
+            os.environ.pop("XDG_STATE_HOME", None)
+        else:
+            os.environ["XDG_STATE_HOME"] = old_state

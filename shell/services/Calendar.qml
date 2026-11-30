@@ -132,7 +132,23 @@ Singleton {
             let count = r.COUNT ? +r.COUNT : Infinity;
             const days = r.BYDAY ? r.BYDAY.split(",").map(d => ["SU", "MO", "TU", "WE", "TH", "FR", "SA"].indexOf(d.slice(-2))) : null;
             const base = new Date(e.start.ms);
-            for (let k = 0, guard = 0; guard < 2000 && count > 0; k++, guard++) {
+            let kStart = 0;
+            const floor = lo - dur;
+            if (e.start.ms < floor) {
+                const loDate = new Date(floor);
+                if (freq === "DAILY") {
+                    const skip = Math.max(0, Math.floor((floor - e.start.ms) / (86400000 * step)) - 1);
+                    if (count === Infinity) kStart = skip;
+                    else if (skip > 0) { if (skip >= count) return; count -= skip; kStart = skip; }
+                } else if (freq === "WEEKLY" && count === Infinity) {
+                    kStart = Math.max(0, Math.floor((floor - e.start.ms) / (7 * 86400000 * step)) - 1);
+                } else if (freq === "MONTHLY" && count === Infinity) {
+                    kStart = Math.max(0, Math.floor(((loDate.getFullYear() - base.getFullYear()) * 12 + (loDate.getMonth() - base.getMonth())) / step) - 2);
+                } else if (freq === "YEARLY" && count === Infinity) {
+                    kStart = Math.max(0, Math.floor((loDate.getFullYear() - base.getFullYear()) / step) - 1);
+                }
+            }
+            for (let k = kStart, guard = 0; guard < 2000 && count > 0; k++, guard++) {
                 const d = new Date(base);
                 if (freq === "DAILY") d.setDate(base.getDate() + k * step);
                 else if (freq === "WEEKLY") d.setDate(base.getDate() + k * 7 * step);

@@ -14,6 +14,8 @@ import qs.config
 Singleton {
     id: root
     property bool ok: false
+    property bool stale: false
+    property real fetchedAt: 0
     property int temp: 0
     property int feels: 0
     property int humidity: 0
@@ -56,13 +58,28 @@ Singleton {
                     const a = d.nearest_area && d.nearest_area[0];
                     root.place = a && a.areaName && a.areaName[0] ? String(a.areaName[0].value || "").slice(0, 64) : "";   // from outside: plain text (Label), bounded
                     root.ok = true;
+                    root.stale = false;
+                    root.fetchedAt = Date.now();
                     retry.stop();
-                } catch (e) { retry.start(); /* keep the last good reading; try again soon */ }
+                } catch (e) {
+                    if (root.ok) root.stale = true;
+                    retry.start();
+                }
             }
         }
-        // No answer (offline, wttr.in busy): try again in 2 minutes, not 30.
-        onExited: code => { if (code !== 0) retry.start(); }
+        onExited: code => {
+            if (code !== 0) {
+                if (root.ok) root.stale = true;
+                retry.start();
+            }
+        }
     }
     Timer { id: retry; interval: 2 * 60 * 1000; onTriggered: fetch.running = true }
-    Timer { interval: 30 * 60 * 1000; running: true; repeat: true; triggeredOnStart: true; onTriggered: fetch.running = true }
+    Timer {
+        interval: 30 * 60 * 1000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: {
+            if (root.ok && root.fetchedAt > 0 && Date.now() - root.fetchedAt > 90 * 60 * 1000) root.stale = true;
+            fetch.running = true;
+        }
+    }
 }

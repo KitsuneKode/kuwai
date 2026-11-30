@@ -153,12 +153,8 @@ Singleton {
     function adopt() {
         armed = false;
         takeFile.reload();
-        const id = takeFile.text().trim();
-        takeId = /^[0-9]+$/.test(id) ? id : "";
-        privateTake = privateTake || sensitiveFile.present();
+        privateTake = privateTake || sensitiveFile.here;
         targetFile.reload();
-        targetFile.text();
-        pending = D.started(pending, takeId, Date.now());
     }
     function pressed(kind) {
         if (staged || !kind) return;
@@ -179,12 +175,12 @@ Singleton {
     }
     Timer { id: pressEnd; interval: D.PRESS_MS; onTriggered: root.pressGuess = "" }
     FileView {
+        property bool fresh: false
         path: Paths.runtime + "/kuwai/vox-press"
         watchChanges: true
-        blockLoading: true
         printErrors: false
-        onFileChanged: { reload(); root.pressed(D.press(text())); }
-        onLoadFailed: setText("")
+        onFileChanged: { fresh = true; reload(); }
+        onLoaded: if (fresh) { fresh = false; root.pressed(D.press(text())); }
     }
     function checkAlive() { if (!alive.running) alive.running = true; }
     Process {
@@ -309,12 +305,22 @@ Singleton {
         onTriggered: root.now = Date.now()
     }
 
-    FileView { id: takeFile; path: root.dir + "/take_id"; blockLoading: true; printErrors: false }
+    FileView {
+        id: takeFile
+        path: root.dir + "/take_id"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            const id = text().trim();
+            root.takeId = /^[0-9]+$/.test(id) ? id : "";
+            if (root.listening) root.pending = D.started(root.pending, root.takeId, Date.now());
+        }
+    }
     FileView {
         id: outcomeFile
         path: root.dir + "/outcome.json"
         watchChanges: true
-        blockLoading: true
         printErrors: false
         onFileChanged: reload()
         onLoaded: root.settle(text())
@@ -341,10 +347,9 @@ Singleton {
     FileView {
         id: sensitiveFile
         property bool here: false
-        function present() { reload(); text(); return here; }
+        function present() { reload(); return here; }
         path: root.dir + "/sensitive_field"
         watchChanges: true
-        blockLoading: true
         printErrors: false
         onFileChanged: reload()
         onLoaded: { here = true; if (Activities.voxActive) root.privateTake = true; }
@@ -360,8 +365,9 @@ Singleton {
     FileView {
         id: targetFile
         path: root.dir + "/target_window"
-        blockLoading: true
+        watchChanges: true
         printErrors: false
+        onFileChanged: reload()
         onLoaded: {
             let w = {};
             try { w = JSON.parse(text() || "{}") || {}; } catch (e) { w = {}; }

@@ -128,7 +128,8 @@ Singleton {
     Timer { id: foundFor; interval: 12000; onTriggered: root.shazamFound = null }
     function shazamToggle() { Quickshell.execDetached([Paths.bin + "/kuwai-shazam", "toggle"]); }
     function shazamOpen() {
-        if (shazamFound && shazamFound.id) Apps.open("music://play/s/" + shazamFound.id);
+        const id = shazamFound && shazamFound.id ? String(shazamFound.id).trim() : "";
+        if (/^[A-Za-z0-9_-]{1,64}$/.test(id)) Apps.open("music://play/s/" + id);
         shazamFound = null;
     }
 
@@ -231,7 +232,7 @@ Singleton {
     function camCheck() { camSoon.restart(); }
     // Events come in bursts (a window opening is several): one read after.
     Timer { id: camSoon; interval: 250; onTriggered: camRef.reload() }
-    Timer { interval: 5000; repeat: true; running: root.camAwake; onTriggered: camRef.reload() }
+    Timer { interval: 5000; repeat: true; running: root.camAwake && root.camInUse; onTriggered: camRef.reload() }
     onCamAwakeChanged: if (camAwake) camCheck()
     onCamStreamsChanged: camCheck()
     Connections {

@@ -186,7 +186,15 @@ Item {
         opacity: card.actsIn
         transform: Translate { x: 6 * (1 - card.actsIn) }
         readonly property var a: card.item && card.item.act ? card.item.act : ({})
-        function answer(which) { const p = acts.a[which]; if (!p) return; Island.cardKeys = false; const f = p[1]; Moments.dropCard(); f(); }
+        function answer(which) {
+            const p = acts.a[which];
+            if (!p) return;
+            const cur = card.item;
+            Island.cardKeys = false;
+            const f = p[1];
+            f();
+            if (Moments.card === cur) Moments.dropCard();
+        }
 
         Rectangle {
             visible: !!acts.a.secondary
