@@ -585,6 +585,72 @@
       "restartScope": "live"
     },
     {
+      "key": "powerAuto",
+      "type": "boolean",
+      "default": true,
+      "section": "power",
+      "label": "Switch by itself",
+      "detail": "Docked, plugged in or on battery, each gets the mode it last had there",
+      "group": "Performance",
+      "searchTerms": "switch by itself automatic power mode profile follow situation docked battery plugged in fn+q",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "powerDocked",
+      "type": "string",
+      "default": "performance",
+      "enum": [
+        "power-saver",
+        "balanced",
+        "performance"
+      ],
+      "maxLength": 512,
+      "section": "power",
+      "label": "Docked",
+      "detail": "On power with the external screen",
+      "group": "Performance",
+      "searchTerms": "docked external monitor screen power mode performance balanced power saver",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "powerBalanced",
+      "type": "string",
+      "default": "balanced",
+      "enum": [
+        "power-saver",
+        "balanced",
+        "performance"
+      ],
+      "maxLength": 512,
+      "section": "power",
+      "label": "Plugged in",
+      "detail": "On power, laptop screen only",
+      "group": "Performance",
+      "searchTerms": "plugged in charger ac power mode balanced performance power saver",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "powerBattery",
+      "type": "string",
+      "default": "power-saver",
+      "enum": [
+        "power-saver",
+        "balanced",
+        "performance"
+      ],
+      "maxLength": 512,
+      "section": "power",
+      "label": "On battery",
+      "detail": "Unplugged",
+      "group": "Performance",
+      "searchTerms": "battery unplugged power saver mode quiet",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "idleNoSleepWhilePlaying",
       "type": "boolean",
       "default": true,
@@ -1527,6 +1593,27 @@
       "detail": "Move an output up or down; the first one here plays first",
       "group": "Outputs, best first",
       "words": "place in the list move an output up or down; the first one here plays first outputs, best first priority order reorder move up down first"
+    },
+    {
+      "page": "power",
+      "label": "Power mode",
+      "detail": "Power Saver, Balanced or Performance; Fn+Q changes it too",
+      "group": "Performance",
+      "words": "power mode profile power saver balanced performance fn+q extreme quiet fan"
+    },
+    {
+      "page": "power",
+      "label": "Drawn by",
+      "detail": "Which GPU draws the screens: Automatic, Intel or NVIDIA, from the next login",
+      "group": "Graphics",
+      "words": "gpu graphics card drawn by nvidia intel hybrid docked renderer render prime"
+    },
+    {
+      "page": "power",
+      "label": "NVIDIA GPU",
+      "detail": "Whether the NVIDIA GPU is asleep",
+      "group": "Graphics",
+      "words": "nvidia gpu sleep d3 power down dgpu battery"
     }
   ]
 }

@@ -1097,6 +1097,7 @@ FocusScope {
         id: powerPage
         Column {
             spacing: 18
+            PowerModeGroups { width: parent.width }
             // Wellbeing (services/Wellbeing): two quiet nudges on the notch.
             SettingsGroup {
                 title: "Wellbeing"

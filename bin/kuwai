@@ -15,7 +15,8 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai display profile           measured (colorimeter) profiles: where they go, which are loaded
   kuwai play [URL]                open a URL (or clipboard link) in mpv (auto 120 Hz + auto HDR)
   kuwai motion [full|reduced|off]
-  kuwai gpu [auto|nvidia|intel]   renderer for the next login
+  kuwai gpu [auto|nvidia|intel]   renderer for the next login (Docked · Balanced · Battery)
+  kuwai sleep                     sleep (suspend-then-hibernate on battery when set up)
   kuwai rescue                    password prompt, clipboard, island, idle: back to working
   kuwai auth [status|here|restart|fallback|restore|reset-tries|pin|unpin]   the password prompt (pin: root-owned copy, from root's checked release)
   kuwai feature [NAME on|off]     list / switch what kuwai does on its own
@@ -191,15 +192,33 @@ cmd_motion() {
 }
 
 cmd_gpu() {
+    local f=${XDG_RUNTIME_DIR:-/run/user/$UID}/kuwai-gpu
     case ${1:-} in
-        "") echo "renderer now: ${KUWAI_GPU_PRIMARY:-$(lua 'return kuwai.K.gpu and kuwai.K.gpu.primary or "?"')}  ·  choice: $(state_get gpu || true)${KUWAI_GPU:+ (KUWAI_GPU=$KUWAI_GPU)}"
-            [ -z "$(state_get gpu)" ] && echo "(auto: NVIDIA when a screen hangs off it at login, the iGPU otherwise)"
+        "") local prof prim
+            prof=$(sed -n 's/^profile=//p' "$f" 2>/dev/null); prim=$(sed -n 's/^primary=//p' "$f" 2>/dev/null)
+            echo "this session: ${prof:-?} (renders on ${prim:-${KUWAI_GPU_PRIMARY:-?}})  ·  choice: $(state_get gpu || true)${KUWAI_GPU:+ (KUWAI_GPU=$KUWAI_GPU)}"
+            [ -z "$(state_get gpu)" ] && echo "(auto: Docked renders on NVIDIA when a screen hangs off it at login; Balanced and Battery render on Intel so NVIDIA can sleep)"
+            [ "$(state_get gpu_leakfix)" = off ] && echo "NVIDIA explicit-sync profiler: driver default (kuwai gpu leakfix on)"
             return 0 ;;
         auto) state_set gpu "" ;;
         nvidia|intel) state_set gpu "$1" ;;
-        *) echo "usage: kuwai gpu [auto|nvidia|intel]" >&2; return 2 ;;
+        leakfix)
+            case ${2:-} in
+                on) state_set gpu_leakfix "" ;;
+                off) state_set gpu_leakfix off ;;
+                *) echo "usage: kuwai gpu leakfix on|off" >&2; return 2 ;;
+            esac
+            echo "gpu leakfix: $2 — takes effect at the next login"; return 0 ;;
+        *) echo "usage: kuwai gpu [auto|nvidia|intel|leakfix on|off]" >&2; return 2 ;;
     esac
-    echo "gpu: $1 — takes effect at the next login (Hyprland picks its renderer once)"
+    echo "gpu: $1 — takes effect at the next login (Hyprland picks its renderer once; your windows stay until you log out)"
+}
+
+cmd_sleep() {
+    if [ -e /etc/systemd/logind.conf.d/30-kuwai-sleep.conf ]; then
+        exec systemctl sleep
+    fi
+    exec systemctl suspend
 }
 
 cmd_binds() {
@@ -513,6 +532,7 @@ case ${1:-info} in
     play) shift; cmd_play "$@" ;;
     motion) shift; cmd_motion "$@" ;;
     gpu) shift; cmd_gpu "$@" ;;
+    sleep) shift; cmd_sleep ;;
     binds) shift; cmd_binds "$@" ;;
     keys) shift; exec "$HERE/kuwai-keys" "$@" ;;
     secrets) shift; exec "$HERE/kuwai-secrets" "$@" ;;

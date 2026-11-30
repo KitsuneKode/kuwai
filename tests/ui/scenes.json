@@ -33893,6 +33893,197 @@
    }
   },
   {
+   "id": "settings/power",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "power"
+   },
+   "set": [
+    [
+     "PowerMode",
+     "pinned",
+     true
+    ],
+    [
+     "PowerMode",
+     "staged",
+     {
+      "available": true,
+      "profile": "performance",
+      "firmware": "performance",
+      "onBattery": false,
+      "external": true,
+      "gpu": {
+       "profile": "docked",
+       "primary": "nvidia",
+       "mode": "auto",
+       "nvidiaPci": "0000:01:00.0"
+      },
+      "gpuChoice": "auto",
+      "nvidia": {
+       "id": "awake",
+       "text": "Awake, sleeps when nothing uses it"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "settings/power-battery",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "power"
+   },
+   "set": [
+    [
+     "PowerMode",
+     "pinned",
+     true
+    ],
+    [
+     "PowerMode",
+     "staged",
+     {
+      "available": true,
+      "profile": "power-saver",
+      "firmware": "low-power",
+      "onBattery": true,
+      "external": false,
+      "gpu": {
+       "profile": "battery",
+       "primary": "intel",
+       "mode": "auto",
+       "nvidiaPci": "0000:01:00.0"
+      },
+      "gpuChoice": "auto",
+      "nvidia": {
+       "id": "asleep",
+       "text": "Asleep, using no power"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "settings/power-unavailable",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "power"
+   },
+   "set": [
+    [
+     "PowerMode",
+     "pinned",
+     true
+    ],
+    [
+     "PowerMode",
+     "staged",
+     {
+      "available": false,
+      "profile": "",
+      "firmware": "balanced",
+      "onBattery": false,
+      "external": true,
+      "gpu": {
+       "profile": "docked",
+       "primary": "nvidia",
+       "mode": "auto",
+       "nvidiaPci": "0000:01:00.0"
+      },
+      "gpuChoice": "auto",
+      "nvidia": {
+       "id": "stuck",
+       "text": "Can't power down on this system yet"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "settings/power-extreme",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "power"
+   },
+   "set": [
+    [
+     "PowerMode",
+     "pinned",
+     true
+    ],
+    [
+     "PowerMode",
+     "staged",
+     {
+      "available": true,
+      "profile": "performance",
+      "firmware": "max-power",
+      "onBattery": false,
+      "external": true,
+      "gpu": {
+       "profile": "docked",
+       "primary": "nvidia",
+       "mode": "auto",
+       "nvidiaPci": "0000:01:00.0"
+      },
+      "gpuChoice": "auto",
+      "nvidia": {
+       "id": "awake",
+       "text": "Awake, sleeps when nothing uses it"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "settings/power-worst",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "worst",
+   "props": {
+    "initialPage": "power",
+    "searchText": "power down"
+   },
+   "set": [
+    [
+     "PowerMode",
+     "pinned",
+     true
+    ],
+    [
+     "PowerMode",
+     "staged",
+     {
+      "available": true,
+      "profile": "balanced",
+      "firmware": "balanced",
+      "onBattery": true,
+      "external": true,
+      "gpu": {
+       "profile": "docked",
+       "primary": "nvidia",
+       "mode": "auto",
+       "nvidiaPci": "0000:01:00.0"
+      },
+      "gpuChoice": "intel",
+      "nvidia": {
+       "id": "stuck",
+       "text": "Can't power down on this system yet"
+      }
+     }
+    ]
+   ]
+  },
+  {
    "id": "notifications/high-contrast",
    "name": "notifications",
    "panel": "CenterPanel",

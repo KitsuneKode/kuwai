@@ -491,7 +491,7 @@ Singleton {
         return { key: "power", glyph: on ? "\u{f06a5}" : "\u{f06a6}", image: "", link: "", battery: root.pct / 100,
                  title: !on ? "On Battery" : holding ? (b.state === UPowerDeviceState.FullyCharged ? "Fully Charged" : "Plugged In") : "Charging",
                  state: on ? "Connected" : "Disconnected", tone: on ? Theme.green : Theme.textSecondary, gone: !on,
-                 detail: holding ? "Running on power, battery at rest" : est,
+                 detail: [holding ? "Running on power, battery at rest" : est, PowerMode.switchedLately() ? PowerMode.label : ""].filter(x => x).join(" · "),
                  open: () => Island.open("power", Screens.focusedName, "pointer", "island") };
     }
     // A charger that flickers (a loose plug) says so once, not every time:
@@ -555,6 +555,7 @@ Singleton {
                 root.lastGone = { key: "display:" + name, at: Date.now() };
                 root.showCard({ key: "display:" + name, glyph: "\u{f0379}", image: "", title: t, state: "Disconnected",
                                 tone: Theme.textSecondary, detail: "", battery: -1, gone: true, link: "" }, 3400);
+                powerAfterDisplay.restart();
             }
         }
     }
@@ -571,6 +572,17 @@ Singleton {
             root.showCard({ key: "display:" + name, glyph: "\u{f0379}", image: "", title: t.title, state: "Connected",
                             tone: Theme.green, detail: t.detail, battery: -1, gone: false, link: "",
                             open: () => Notifs.toggleCenter("controls", "pointer", Screens.focusedName) }, 4000);
+            powerAfterDisplay.restart();
+        }
+    }
+    Timer {
+        id: powerAfterDisplay
+        interval: 2400
+        onTriggered: {
+            const c = root.card;
+            if (!c || String(c.key).indexOf("display:") !== 0 || !PowerMode.switchedLately() || !PowerMode.label) return;
+            if (String(c.detail || "").indexOf(PowerMode.label) >= 0) return;
+            root.showCard(Object.assign({}, c, { detail: [c.detail, PowerMode.label].filter(x => x).join(" · ") }), 2600);
         }
     }
     Component.onCompleted: {

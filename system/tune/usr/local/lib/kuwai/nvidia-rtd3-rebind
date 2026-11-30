@@ -1,0 +1,76 @@
+#!/bin/bash
+set -u
+PATH=${KUWAI_RTD3_PATH:-/usr/bin:/usr/sbin:/bin:/sbin}
+proc=${KUWAI_RTD3_PROC:-/proc}
+sys=${KUWAI_RTD3_SYS:-/sys}
+run=${KUWAI_RTD3_RUN:-/run/kuwai}
+wait_s=${KUWAI_RTD3_TIMEOUT:-20}
+status=$run/nvidia-rtd3
+
+note() {
+    mkdir -p "$run" && printf '%s\n' "$1" >"$status.new" && mv -f "$status.new" "$status"
+    printf '%s\n' "$2"
+}
+
+rtd3_of() {
+    sed -n 's/^Runtime D3 status:[[:space:]]*//p' "$proc/driver/nvidia/gpus/$1/power" 2>/dev/null
+}
+
+held_by() {
+    local bdf=$1 fd target nodes=("/dev/nvidia" "/dev/nvidiactl" "/dev/nvidia-modeset" "/dev/nvidia-uvm")
+    local by=/dev/dri/by-path/pci-$bdf
+    for link in "$by-card" "$by-render"; do
+        [ -e "$link" ] && nodes+=("$(readlink -f "$link")")
+    done
+    for fd in "$proc"/[0-9]*/fd/*; do
+        target=$(readlink "$fd" 2>/dev/null) || continue
+        for n in "${nodes[@]}"; do
+            case $target in "$n"|"$n"[0-9]*) echo "${fd%/fd/*}"; return 0 ;; esac
+        done
+    done
+    return 1
+}
+
+write_to() {
+    timeout "$wait_s" sh -c 'printf %s "$1" >"$2"' sh "$1" "$2"
+}
+
+mkdir -p "$run" && exec 9>"$run/nvidia-rtd3.lock" || exit 0
+flock -n 9 || { echo "another re-probe is running"; exit 0; }
+
+gpus=("$proc"/driver/nvidia/gpus/*)
+[ -e "${gpus[0]}" ] || { note off "no NVIDIA GPU"; exit 0; }
+
+for dir in "${gpus[@]}"; do
+    bdf=${dir##*/}
+    now=$(rtd3_of "$bdf")
+    case $now in
+        Enabled*) note on "$bdf: runtime D3 already on ($now)"; continue ;;
+    esac
+    if who=$(held_by "$bdf"); then
+        note busy "$bdf: runtime D3 off ($now), left as it is: in use by ${who##*/}"
+        continue
+    fi
+    removed=()
+    for m in nvidia_drm nvidia_modeset nvidia_uvm; do
+        [ -d "$sys/module/$m" ] && removed+=("$m")
+    done
+    if [ ${#removed[@]} -gt 0 ] && ! timeout "$wait_s" modprobe -r "${removed[@]}"; then
+        for m in nvidia_uvm nvidia_drm; do [ -d "$sys/module/$m" ] || modprobe "$m"; done
+        note busy "$bdf: runtime D3 off ($now), left as it is: its modules are in use"
+        continue
+    fi
+    ok=1
+    write_to "$bdf" "$sys/bus/pci/drivers/nvidia/unbind" || ok=0
+    if [ $ok = 1 ]; then write_to "$bdf" "$sys/bus/pci/drivers/nvidia/bind" || ok=0; fi
+    for m in nvidia_uvm nvidia_drm; do
+        case " ${removed[*]} " in *" $m "*) modprobe "$m" || ok=0 ;; esac
+    done
+    after=$(rtd3_of "$bdf")
+    case $ok:$after in
+        1:Enabled*) note on "$bdf: runtime D3 now $after" ;;
+        *) note failed "$bdf: re-probe didn't turn runtime D3 on (${after:-no status})" ;;
+    esac
+done
+systemctl try-restart nvidia-powerd.service 2>/dev/null || true
+exit 0
