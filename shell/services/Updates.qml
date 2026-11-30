@@ -327,12 +327,23 @@ Singleton {
     }
     function installNew(name) {
         if (running || lowSpace || aurReadOnly) return false;
-        plan = { repo: false, aur: [name], flatpak: [] };
+        plan = { repo: false, aur: [name], flatpak: [], add: [], remove: [] };
         starter.command = [bin, "start", "--aur", name];
         resetRun();
         ownedRun = true;
         running = true;
         starter.running = true;
+        return true;
+    }
+    function change(op, name) {
+        if (running || (op === "add" && lowSpace) || !/^[a-z0-9@._+-]{1,100}$/.test(String(name || ""))) return false;
+        plan = { repo: false, aur: [], flatpak: [], add: op === "add" ? [name] : [], remove: op === "remove" ? [name] : [] };
+        starter.command = [bin, "start", op === "add" ? "--add" : "--remove", name];
+        resetRun();
+        ownedRun = true;
+        running = true;
+        starter.running = true;
+        Island.open("updates", Island.screen, "pointer");
         return true;
     }
     function approve(name, automatic) {
@@ -373,11 +384,11 @@ Singleton {
     property var log: []
     property var result: null
     property string runError: ""
-    property var plan: ({ repo: false, aur: [], flatpak: [] })
+    property var plan: ({ repo: false, aur: [], flatpak: [], add: [], remove: [] })
 
     function run() {
         if (running || chosenCount === 0 || lowSpace) return;
-        plan = { repo: includeRepo && repoLive.length > 0, aur: chosenAur.slice(), flatpak: chosenFlatpak.slice() };
+        plan = { repo: includeRepo && repoLive.length > 0, aur: chosenAur.slice(), flatpak: chosenFlatpak.slice(), add: [], remove: [] };
         const args = [bin, "start"];
         if (plan.repo) args.push("--repo");
         if (plan.aur.length) args.push("--aur", ...plan.aur);
@@ -395,7 +406,7 @@ Singleton {
     // review (for this run only; you chose it), every Flatpak app.
     function runAll() {
         if (running || runnableCount === 0 || lowSpace) return;
-        plan = { repo: repoLive.length > 0, aur: aurReadOnly ? [] : aurLive.map(p => p.name), flatpak: flatpak.map(p => p.id) };
+        plan = { repo: repoLive.length > 0, aur: aurReadOnly ? [] : aurLive.map(p => p.name), flatpak: flatpak.map(p => p.id), add: [], remove: [] };
         if (!plan.repo && !plan.aur.length && !plan.flatpak.length) return;
         const args = [bin, "start"];
         if (plan.repo) args.push("--repo");
@@ -444,7 +455,7 @@ Singleton {
             onStreamFinished: {
                 let up = false;
                 try { up = JSON.parse(text).running; } catch (e) {}
-                if (up) { root.plan = { repo: true, aur: [], flatpak: [] }; root.resetRun(); root.running = true; root.jobSeen = true; follower.running = true; }
+                if (up) { root.plan = { repo: true, aur: [], flatpak: [], add: [], remove: [] }; root.resetRun(); root.running = true; root.jobSeen = true; follower.running = true; }
                 else missedDone.running = true;
             }
         }
@@ -590,6 +601,7 @@ Singleton {
         const hasAur = plan.aur.length > 0;
         const repoEnd = hasAur ? 0.6 : 0.97;
         if (ev.e === "progress" && ev.phase === "repo") progress = 0.05 + (repoEnd - 0.05) * ev.k / Math.max(1, ev.n);
+        else if (ev.e === "progress" && (ev.phase === "add" || ev.phase === "remove")) progress = Math.max(progress, 0.05 + 0.92 * ev.k / Math.max(1, ev.n));
         else if (ev.e === "phase" && ev.id === "build") progress = Math.max(progress, 0.6 + 0.3 * ((ev.k || 1) - 1) / Math.max(1, ev.n || 1));
         else if (ev.e === "phase" && ev.id === "install") progress = Math.max(progress, 0.9);
         else if (ev.e === "progress" && ev.phase === "install") progress = 0.9 + 0.08 * ev.k / Math.max(1, ev.n);
@@ -619,7 +631,7 @@ Singleton {
                 } else if (ev.e === "plan") {
                     // What this run will do (kuwai-update writes it first), so
                     // the ring is scaled right when joining mid-run.
-                    root.plan = { repo: !!ev.repo, aur: ev.aur || [], flatpak: ev.flatpak || [] };
+                    root.plan = { repo: !!ev.repo, aur: ev.aur || [], flatpak: ev.flatpak || [], add: ev.add || [], remove: ev.remove || [] };
                 } else if (ev.e === "error") {
                     root.runError = ev.msg;
                 } else if (ev.e === "done") {

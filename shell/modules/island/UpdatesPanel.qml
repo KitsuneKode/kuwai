@@ -933,7 +933,9 @@ FocusScope {
                 width: parent.width - 56
                 spacing: 2
                 Label {
-                    text: Updates.running ? "Updating" : runCol.ok ? "All done" : (runCol.res && runCol.res.cancelled) ? "Cancelled"
+                    readonly property var p: Updates.plan
+                    readonly property bool onlyChange: !p.repo && !(p.aur || []).length && !(p.flatpak || []).length
+                    text: Updates.running ? (onlyChange && (p.add || []).length ? "Installing" : onlyChange && (p.remove || []).length ? "Removing" : "Updating") : runCol.ok ? "All done" : (runCol.res && runCol.res.cancelled) ? "Cancelled"
                         : (runCol.res && runCol.res.unknown) ? "Update stopped" : (runCol.res && runCol.res.partial) ? "Partly done"
                         : "Finished, with things to look at"
                     size: Theme.tTitle3; weight: Theme.wSemibold
@@ -941,7 +943,9 @@ FocusScope {
                 Label {
                     width: parent.width; elide: Text.ElideRight
                     text: Updates.running ? Updates.phaseLabel
-                        : Updates.runError || (runCol.res ? [runCol.res.repo ? "Arch packages updated" : "", runCol.res.installed && runCol.res.installed.length ? runCol.res.installed.length + " AUR installed" : ""].filter(x => x).join(" · ") : "")
+                        : Updates.runError || (runCol.res ? [runCol.res.repo ? "Arch packages updated" : "", runCol.res.installed && runCol.res.installed.length ? runCol.res.installed.length + " AUR installed" : "",
+                                                             runCol.res.added && runCol.res.added.length ? runCol.res.added.join(", ") + " installed" : "",
+                                                             runCol.res.removed && runCol.res.removed.length ? runCol.res.removed.join(", ") + " removed" : ""].filter(x => x).join(" · ") : "")
                     size: Theme.tSub; color: Updates.runError ? Theme.orange : Theme.textTertiary
                 }
             }
@@ -973,6 +977,8 @@ FocusScope {
                     ...(Updates.plan.repo ? [{ id: "repo", label: "Arch packages" }] : []),
                     ...(Updates.plan.aur.length ? [{ id: "build", label: "Build AUR packages, as you" }, { id: "install", label: "Install AUR packages" }] : []),
                     ...(Updates.plan.flatpak && Updates.plan.flatpak.length ? [{ id: "flatpak", label: "Flatpak" }] : []),
+                    ...(Updates.plan.add && Updates.plan.add.length ? [{ id: "add", label: "Install " + Updates.plan.add.join(", ") }] : []),
+                    ...(Updates.plan.remove && Updates.plan.remove.length ? [{ id: "remove", label: "Remove " + Updates.plan.remove.join(", ") }] : []),
                     { id: "after", label: "Finish up" }
                 ]
                 Row {
@@ -991,7 +997,15 @@ FocusScope {
                         size: Theme.sp(Theme.tSub)
                         color: parent.now ? Theme.accent : parent.seen ? Theme.green : Theme.textTertiary
                     }
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: modelData.label + (parent.skipped ? " · skipped" : ""); size: Theme.tBody; weight: parent.now ? Theme.wSemibold : Theme.wRegular; color: parent.seen || parent.now ? Theme.textPrimary : Theme.textTertiary }
+                    Label {
+                        id: stepLabel
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, runCol.width - parent.spacing - Theme.sp(Theme.glyphS))
+                        elide: Text.ElideRight
+                        text: modelData.label + (parent.skipped ? " · skipped" : ""); size: Theme.tBody; weight: parent.now ? Theme.wSemibold : Theme.wRegular; color: parent.seen || parent.now ? Theme.textPrimary : Theme.textTertiary
+                        HoverHandler { id: stepHover }
+                        Tip { text: stepLabel.text; shown: stepHover.hovered && stepLabel.truncated; below: true }
+                    }
                 }
             }
         }
