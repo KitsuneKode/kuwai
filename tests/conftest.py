@@ -1,8 +1,8 @@
 """Throwaway OpenPGP keys for the release tests, in a GNUPGHOME of their own (never yours).
 
 Every run also gets a temporary folder of its own (TMPDIR for the tests and what they start), which
-goes when the run ends, is interrupted, or is stopped with SIGTERM; a run whose tests fail keeps it
-a day so their files can be read. Leftovers of runs that were killed outright are reaped when the next run
+goes when the run ends, fails, is interrupted, or is stopped with SIGTERM (KUWAI_TEST_KEEP_FAILED=1
+keeps a failed run's folder for a day, to read its files). Leftovers of runs that were killed outright are reaped when the next run
 starts: their folders, their gpg-agents, and the agents' socket folders."""
 import atexit
 import os
@@ -38,10 +38,11 @@ def _end_run():
         os.environ["TMPDIR"] = _run["tmpdir"]
     tempfile.tempdir = None
     leftovers.stop_gnupg_homes(d, GNUPG_PREFIX)
-    if _run["failed"]:
+    if _run["failed"] and os.environ.get("KUWAI_TEST_KEEP_FAILED") == "1":
         (Path(d) / leftovers.FAILED).touch()
-    else:
-        shutil.rmtree(d, ignore_errors=True)
+        sys.stderr.write(f"kuwai tests: this failed run's files are kept in {d} (removed by a run a day from now)\n")
+    elif not leftovers.remove_tree(d):
+        sys.stderr.write(f"kuwai tests: could not remove {d}; remove it by hand\n")
 
 
 def _on_term(signum, frame):
