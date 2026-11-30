@@ -291,9 +291,9 @@ FocusScope {
                 detail: "Restart when it's done, so the new kernel and drivers load together."
             }
             Notice {
-                visible: Updates.onOmarchy && Updates.repo.length > 0
+                visible: Updates.handedOff && Updates.repo.length > 0
                 glyph: "\u{f0709}"; tone: Theme.accent
-                title: "Omarchy updates Arch packages"
+                title: Omarchy.label + " updates Arch packages"
                 detail: "Its own update runs them. Your AUR packages are reviewed and built here."
                 action: "Terminal"
                 onActed: { Island.close(); Updates.terminal(); }
@@ -667,7 +667,7 @@ FocusScope {
             }
 
             Card {
-                visible: !!Updates.data && !Updates.onOmarchy
+                visible: !!Updates.data && !Updates.handedOff
                 Item {
                     width: parent.width; height: Math.max(Theme.sp(34), steadyWords.implicitHeight)
                     Icon { id: steadyMark; anchors.verticalCenter: parent.verticalCenter; name: "clock-counter-clockwise"; size: Theme.sp(Theme.glyphM); color: Theme.accent }
@@ -1096,9 +1096,9 @@ FocusScope {
                 onActed: Updates.restart()
             }
             Notice {
-                visible: !Updates.running && !!runCol.res && runCol.res.deferred === "omarchy"
+                visible: !Updates.running && !!runCol.res && runCol.res.deferred === "system"
                 glyph: "\u{f0709}"; tone: Theme.accent
-                title: "Arch packages update with Omarchy"
+                title: "Arch packages update with " + Omarchy.label
                 detail: "Its own update runs them; the rest is done here."
                 action: "Terminal"
                 onActed: { Island.close(); Updates.terminal(); }

@@ -111,12 +111,12 @@ test("Flatpak apps and orphans go through the same job, by id or name only", () 
   expect(updates().change("remove", [])).toBe(false);
 });
 
-test("the terminal runs kuwai's own update, and Omarchy's first on Omarchy", () => {
+test("the terminal runs kuwai's own update; a platform's own upgrade is handed off by kuwai-update itself", () => {
   const ran = [];
-  const base = { Paths: { bin: "/k/bin" }, Apps: { run: a => ran.push(a) }, onOmarchy: false };
+  const base = { Paths: { bin: "/k/bin" }, Apps: { run: a => ran.push(a) }, handedOff: false };
   functions("shell/services/Updates.qml", ["terminal"], base).terminal();
-  functions("shell/services/Updates.qml", ["terminal"], Object.assign({}, base, { onOmarchy: true })).terminal();
+  functions("shell/services/Updates.qml", ["terminal"], Object.assign({}, base, { handedOff: true })).terminal();
   expect(ran[0].slice(-2)).toEqual(['"$1" upgrade; printf "\\nDone. Press Enter to close. "; read _', "/k/bin/kuwai-pkgs"]);
-  expect(ran[1][ran[1].length - 2].startsWith("omarchy update; ")).toBe(true);
+  expect(ran[1]).toEqual(ran[0]);
   expect(ran.some(a => a.join(" ").includes("paru -Syu"))).toBe(false);
 });

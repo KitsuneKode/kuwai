@@ -16294,7 +16294,7 @@
       },
       "kernel": false,
       "flatpak": [],
-      "omarchy": true
+      "handedOff": true
      }
     ],
     [
@@ -16506,7 +16506,7 @@
      {
       "ok": true,
       "repo": null,
-      "deferred": "omarchy",
+      "deferred": "system",
       "installed": [
        "quickshell-git"
       ],

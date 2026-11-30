@@ -359,7 +359,7 @@ Singleton {
     readonly property var channelInfo: data && data.channel ? data.channel : ({ channel: "latest", days: 7, pin: "" })
     property string channelChoice: ""
     readonly property bool steady: channelChoice !== "" ? channelChoice === "steady" : channelInfo.channel === "steady"
-    readonly property bool onOmarchy: !!(data && data.omarchy)
+    readonly property bool handedOff: !!(data && data.handedOff)
     function setSteady(on) {
         if (channelProc.running || running) return;
         channelChoice = on ? "steady" : "latest";
@@ -673,7 +673,7 @@ Singleton {
         if (result && result.log) Apps.open(result.log);
     }
     function terminal() {
-        const inner = (onOmarchy ? "omarchy update; " : "") + '"$1" upgrade; printf "\\nDone. Press Enter to close. "; read _';
+        const inner = '"$1" upgrade; printf "\\nDone. Press Enter to close. "; read _';
         Apps.run(["sh", "-c", 'for t in xdg-terminal-exec kitty ghostty foot alacritty wezterm konsole; do command -v "$t" >/dev/null || continue; case $t in xdg-terminal-exec) exec "$t" sh -c "$1" sh "$2" ;; wezterm) exec "$t" start -- sh -c "$1" sh "$2" ;; *) exec "$t" -e sh -c "$1" sh "$2" ;; esac; done',
                   "sh", inner, Paths.bin + "/kuwai-pkgs"]);
     }

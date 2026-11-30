@@ -68,8 +68,8 @@ How it updates (no terminal, no stored passwords, no sudo rules):
     nothing else, and the checkout is checked against the reviewed commit before and after. An
     AUR package another one needs is reviewed, built and installed (`--asdeps`) first, the same way.
     Then all of them install with `pacman -U` through the root helper.
-  · On Omarchy, Arch's packages update with `omarchy update` (its pacman guard stops anything
-    else); kuwai keeps the AUR review and the builds.
+  · Where the system brings its own updater (lib/platform.sh), Arch's packages update with it in a
+    terminal (its pacman guard stops anything else); kuwai keeps the AUR review and the builds.
   · After: what to restart, warnings from the log (.pacnew files, failed hooks), and packages
     nothing needs any more (removed only when you say so).
 """
@@ -448,8 +448,8 @@ def steady_conf(text, pin):
     return "\n".join(out) + "\n"
 
 
-def omarchy():
-    """Omarchy runs the system upgrade itself (its pacman guard stops anyone else's)."""
+def system_upgrades_itself():
+    """The platform runs the Arch upgrade itself (its pacman guard stops anyone else's)."""
     return platform() == "omarchy"
 
 
@@ -642,7 +642,7 @@ def check(flatpak_on=True):
         "kernel": kernel,
         "flatpak": flatpak,
         "channel": {**c, "pin": pin or c["pin"]},
-        "omarchy": omarchy(),
+        "handedOff": system_upgrades_itself(),
     }
 
 
@@ -2089,16 +2089,16 @@ def run_locked(args):
     approved = load(APPROVED, {})
     trusted = set(load(TRUSTED, []))
     chan = channel()
-    on_omarchy = omarchy()
-    deferred = want_repo and on_omarchy
+    handed_off = system_upgrades_itself()
+    deferred = want_repo and handed_off
     if deferred:
         want_repo = False
-    if on_omarchy or chan["channel"] != "steady":
+    if handed_off or chan["channel"] != "steady":
         pin = ""
     else:
         pin = steady_pin(chan) if want_repo else chan["pin"] or steady_pin(chan)
     result = {"ok": True, "repo": None, "deps": None, "built": [], "skipped": [], "installed": [], "phases": [], "log": R.path,
-              "channel": chan["channel"], **({"pin": pin} if pin else {}), **({"deferred": "omarchy"} if deferred else {})}
+              "channel": chan["channel"], **({"pin": pin} if pin else {}), **({"deferred": "system"} if deferred else {})}
 
     def phase_done(pid, ok, **more):
         result["phases"].append({"id": pid, "ok": bool(ok), **more})
@@ -2585,7 +2585,7 @@ def main(argv):
                     raise SystemExit("kuwai-update: channel steady DAYS (1 to 60)")
                 print(json.dumps(set_channel("steady", days)))
             else:
-                print(json.dumps({**channel(), "omarchy": omarchy()}))
+                print(json.dumps({**channel(), "handedOff": system_upgrades_itself()}))
         elif cmd == "orphans" and len(argv) == 1:
             print(json.dumps(orphans()))
         elif cmd == "storage" and len(argv) == 1:

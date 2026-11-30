@@ -96,7 +96,7 @@ def m(tmp_path, monkeypatch, fakebin):
         monkeypatch.setattr(mod, name, str(tmp_path / f"{name.lower()}.json"))
     monkeypatch.setattr(mod.os, "statvfs", lambda p: SimpleNamespace(f_bavail=10 ** 9, f_frsize=4096))
     monkeypatch.setattr(mod, "foreign_versions", lambda: {})
-    monkeypatch.setattr(mod, "omarchy", lambda: False)
+    monkeypatch.setattr(mod, "system_upgrades_itself", lambda: False)
     monkeypatch.setattr(mod, "installed_version", lambda pkg: "")
     monkeypatch.setattr(mod, "aur_provider", lambda dep: dep.split(">")[0].split("=")[0])
     monkeypatch.setattr(mod, "orphans", lambda: ["old-dep"])
@@ -245,7 +245,7 @@ def test_review_lists_what_a_recipe_needs_from_the_aur(m, monkeypatch, fakebin):
 def test_omarchy_runs_the_system_upgrade_and_kuwai_keeps_the_aur(m, monkeypatch, fakebin):
     (repo, head, _), = clones(m, monkeypatch, "fixture").values()
     m.save(m.APPROVED, {"fixture": head})
-    monkeypatch.setattr(m, "omarchy", lambda: True)
+    monkeypatch.setattr(m, "system_upgrades_itself", lambda: True)
     monkeypatch.setattr(m, "hand_off_repo", lambda R: 0)
     monkeypatch.setattr(m, "expected_plan", lambda hold=(): pytest.fail("resolved an Arch upgrade Omarchy owns"))
     m.save(m.CHANNEL, {"channel": "steady", "days": 7})
@@ -253,13 +253,13 @@ def test_omarchy_runs_the_system_upgrade_and_kuwai_keeps_the_aur(m, monkeypatch,
     assert "upgrade" not in m.opened and "steady" not in m.opened
     assert [op for op, _ in m.calls] == ["install"], "no pacman -Su from kuwai: Omarchy's guard would stop it"
     done = m.done()
-    assert done["deferred"] == "omarchy" and done["repo"] is True and done["installed"] == ["fixture"]
+    assert done["deferred"] == "system" and done["repo"] is True and done["installed"] == ["fixture"]
 
 
 def test_omarchy_upgrade_failing_in_its_terminal_stops_the_rest(m, monkeypatch, fakebin):
     (repo, head, _), = clones(m, monkeypatch, "fixture").values()
     m.save(m.APPROVED, {"fixture": head})
-    monkeypatch.setattr(m, "omarchy", lambda: True)
+    monkeypatch.setattr(m, "system_upgrades_itself", lambda: True)
     monkeypatch.setattr(m, "hand_off_repo", lambda R: 1)
     assert m.run_locked(["--repo", "--aur", "fixture"]) == 1
     assert m.calls == [] and fakebin.paru() == []
@@ -268,9 +268,9 @@ def test_omarchy_upgrade_failing_in_its_terminal_stops_the_rest(m, monkeypatch, 
 def test_omarchy_is_found_through_the_platform_check(m, monkeypatch):
     real = load("paru_updater_omarchy", ROOT / "bin/kuwai-update")
     monkeypatch.setattr(real, "platform", lambda: "arch")
-    assert real.omarchy() is False
+    assert real.system_upgrades_itself() is False
     monkeypatch.setattr(real, "platform", lambda: "omarchy")
-    assert real.omarchy() is True
+    assert real.system_upgrades_itself() is True
 
 
 def test_space_is_checked_before_anything_changes(m, monkeypatch, fakebin):
