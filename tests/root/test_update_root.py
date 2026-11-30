@@ -459,3 +459,12 @@ def test_a_repository_already_there_or_unsigned_is_refused(ur, conf):
         with pytest.raises(ValueError):
             ur.add_repo(*args)
     assert c.read_text() == before and keys == []
+
+
+def test_the_staged_sync_folder_is_reachable_by_pacmans_download_user(ur, monkeypatch, tmp_path):
+    stage = tmp_path / "kuwai"
+    stage.mkdir(mode=0o755)
+    monkeypatch.setattr(ur, "STAGING", str(stage))
+    monkeypatch.setattr(ur.os, "lstat", lambda p, _real=os.lstat: type("S", (), {"st_mode": _real(p).st_mode, "st_uid": 0})())
+    d = ur.staging_dir()
+    assert os.stat(d).st_mode & 0o777 == 0o755, "pacman's DownloadUser (alpm) must reach <staged>/sync/download-*"
