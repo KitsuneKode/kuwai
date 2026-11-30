@@ -2593,6 +2593,114 @@
    }
   },
   {
+   "id": "theme/koipond-idle",
+   "name": "theme",
+   "panel": "ThemePanel",
+   "kind": "typical",
+   "props": {
+    "mode": "live",
+    "loading": false,
+    "liveListed": true,
+    "touched": true,
+    "current": 1
+   },
+   "set": [
+    [
+     "KoiRender",
+     "state",
+     "idle"
+    ],
+    [
+     "KoiRender",
+     "progress",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "theme/koipond-rendering",
+   "name": "theme",
+   "panel": "ThemePanel",
+   "kind": "typical",
+   "props": {
+    "mode": "live",
+    "loading": false,
+    "liveListed": true,
+    "touched": true,
+    "current": 1
+   },
+   "set": [
+    [
+     "KoiRender",
+     "state",
+     "rendering"
+    ],
+    [
+     "KoiRender",
+     "progress",
+     42
+    ]
+   ]
+  },
+  {
+   "id": "theme/koipond-ready",
+   "name": "theme",
+   "panel": "ThemePanel",
+   "kind": "typical",
+   "props": {
+    "mode": "live",
+    "loading": false,
+    "liveListed": true,
+    "touched": true,
+    "current": 1,
+    "live": [
+     {
+      "name": "koipond-natural-7",
+      "path": "/home/test/pond.mp4",
+      "thumb": "",
+      "current": true
+     }
+    ]
+   },
+   "set": [
+    [
+     "KoiRender",
+     "state",
+     "idle"
+    ],
+    [
+     "KoiRender",
+     "progress",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "theme/koipond-failed",
+   "name": "theme",
+   "panel": "ThemePanel",
+   "kind": "typical",
+   "props": {
+    "mode": "live",
+    "loading": false,
+    "liveListed": true,
+    "touched": true,
+    "current": 1
+   },
+   "set": [
+    [
+     "KoiRender",
+     "state",
+     "failed"
+    ],
+    [
+     "KoiRender",
+     "progress",
+     0
+    ]
+   ]
+  },
+  {
    "id": "theme/first-use",
    "name": "theme",
    "panel": "ThemePanel",

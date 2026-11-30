@@ -55,6 +55,26 @@ kuwai-wall play NAME|FILE               # play one now
 
 Live wallpapers are stored in `~/Pictures/live-wallpapers/` (or a theme's `wallpapers/live/`). Step through them with **`Super+Ctrl+]`** and **`Super+Ctrl+[`**. They pause automatically when windows cover them and stay off on battery unless enabled in Settings.
 
+### Koi pond
+
+Select **Live → Koi pond → Render** to make a loop. You can close the picker while it renders. When the preview is ready, choose it as a live wallpaper or select the matching film under **Screensaver**. On battery the pond screensaver shows a still.
+
+```sh
+kuwai wall koipond
+kuwai wall koipond --look garden --seed 17
+kuwai wall koipond --look lagoon --seed 31 --seconds 60 --res 3840x2160 --fps 30
+```
+
+The default captures natural seed 7 at 2560×1440 and 60 fps for 75 seconds. The last 1.5 seconds blend into the opening, giving a 73.5-second loop. Garden, lagoon and ink have their own default seeds. The command reports progress, elapsed seconds and final bytes. Rendering uses idle CPU and I/O priority and requires hardware WebGL2 in Chromium or Google Chrome, Git, npm and FFmpeg. The first render downloads the pinned source and build dependencies into the user cache. Playback uses the existing video player.
+
+The pond and the picker preview use the work of the koipond contributors, copyright 2026, under the MIT licence. [Pinned source and licence](https://github.com/Himanshu-Sangshetti/koipond/blob/c651e3f4b17ed8900469607b3fade7da2722fc3f/LICENSE)
+
+### Interactive pond feasibility
+
+The upstream GTK/WebKitGTK wallpaper adds pointer wakes, splashes and feeding. That interaction has value on an exposed desktop. A screensaver dismisses on input, so the rendered film suits it better. An interactive wallpaper would keep a browser engine, WebGL textures and the water simulation active while visible. Its steady-state GPU power and battery cost on kuwai are unmeasured.
+
+Keep interactive playback experimental until measurements justify it. The picker would start it only for the selected output, with an input-transparent background surface and no keyboard focus. Restrict pointer forwarding to exposed wallpaper. Stop simulation on full coverage, switch to the poster on battery, release the process and textures on lock or DPMS-off, and resume only after the output is awake, unlocked and exposed. Measure GPU frame time, memory and power alongside the decoded loop on one and two monitors before shipping it. [Upstream Linux wallpaper](https://github.com/Himanshu-Sangshetti/koipond/tree/c651e3f4b17ed8900469607b3fade7da2722fc3f/wallpaper/linux)
+
 ## Screensavers
 
 Several styles are available in **`Themes → Screensaver`** or **`Settings → Screensaver`**:

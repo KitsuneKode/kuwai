@@ -10,6 +10,9 @@ Live wallpapers: add your own, and play them in the shell.
                                           1440p), GPU-encoded, and a seamless
                                           loop (the last 1.5 s fade into the
                                           first) unless it already loops
+  kuwai-wall koipond [--look natural|garden|lagoon|ink] [--seed N]
+                    [--seconds N] [--res 2560x1440|3840x2160] [--fps 30|60]
+                                          render a koi pond on demand (75 s, 60 fps)
   kuwai-wall import [STEAM_DIR]            Wallpaper Engine's *video* wallpapers
                                           from the Steam Workshop (431960)
   kuwai-wall list                          the library, in play order
@@ -201,6 +204,7 @@ case "${1:-list}" in
     thumbs) thumbs ;;
     off)    "$SCRIPT" stop; WALLPAPER_AWWW_TRANSITION_DEFAULT=${WALLPAPER_AWWW_TRANSITION_DEFAULT:-none} restore ;;
     add)    shift; add "$@" ;;
+    koipond) shift; exec nice -n 19 ionice -c 3 python3 "$(dirname "$SCRIPT")/../lib/koipond/render.py" "$@" ;;
     import) shift; import "$@" ;;
     list)   find "$LIB" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' \) -printf '%f\n' | sort -V ;;
     poster) f=${2:?usage: kuwai-wall poster NAME|FILE}; [ -f "$f" ] || f=$(find "$LIB" -maxdepth 1 -iname "*$f*" | sort -V | head -1)

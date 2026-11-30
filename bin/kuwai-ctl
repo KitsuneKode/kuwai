@@ -545,11 +545,15 @@ case ${1:-} in
                 name=${4:-$(basename "${src%.*}")}; name=$(printf '%s' "$name" | tr 'A-Z ' 'a-z-' | tr -cd 'a-z0-9-')
                 [ -n "$name" ] || { echo "kuwai: give it a name (letters, digits, -)" >&2; exit 2; }
                 mkdir -p "$dir"
+                stage=$(mktemp -d "$dir/.saver.XXXXXX") || exit 1
+                trap 'rm -f -- "$stage/film.mp4" "$stage/still.jpg"; rmdir -- "$stage"' EXIT
                 echo "making $dir/$name.mp4 (a seamless half-speed loop)…"
                 ffmpeg -nostdin -v error -y -i "$src" -filter_complex \
                     "[0:v]scale='min(2560,iw)':-2,setpts=2.0*PTS,fps=24,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1,eq=brightness=-0.03:saturation=0.9,format=yuv420p[v]" \
-                    -map "[v]" -an -c:v libx264 -preset slow -crf 23 -maxrate 7M -bufsize 14M -g 48 -movflags +faststart "$dir/$name.mp4" \
-                    && ffmpeg -nostdin -v error -y -ss 4 -i "$dir/$name.mp4" -frames:v 1 -vf scale=480:-2 -q:v 3 "$dir/$name.jpg" \
+                    -map "[v]" -an -c:v libx264 -preset slow -crf 23 -maxrate 7M -bufsize 14M -g 48 -movflags +faststart "$stage/film.mp4" \
+                    && ffmpeg -nostdin -v error -y -ss 4 -i "$stage/film.mp4" -frames:v 1 -vf scale=480:-2 -q:v 3 "$stage/still.jpg" \
+                    && mv -fT -- "$stage/film.mp4" "$dir/$name.mp4" \
+                    && { [ ! -s "$stage/still.jpg" ] || mv -fT -- "$stage/still.jpg" "$dir/$name.jpg"; } \
                     && echo "✓ $name: pick it in Themes → Screensaver (or: kuwai set screensaverClip $name; kuwai set screensaverStyle night)" ;;
             remove)
                 case "${3:-}" in

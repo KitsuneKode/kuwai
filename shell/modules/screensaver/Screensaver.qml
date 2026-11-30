@@ -148,7 +148,10 @@ Scope {
         running: true
         onExited: code => root.mpvSaver = code === 0
     }
-    readonly property string film: style === "night" && !clipFailed ? clip
+    readonly property string pondName: (style === "night" ? clip : style === "live" ? video : "").split("/").pop() || ""
+    readonly property bool pondFilm: /^[0-9]+-koipond-(natural|garden|lagoon|ink)-[0-9]+\.mp4$/.test(pondName)
+    readonly property bool pondStill: pondFilm && (UPower.onBattery || clipFailed)
+    readonly property string film: pondStill ? "" : style === "night" && !clipFailed ? clip
         : style === "live" && useVideo && !clipFailed ? video : ""
     // The film starts once the screen has gone dark (the black over it fades
     // out once it plays, below), so it never cuts in over the desktop.
@@ -336,7 +339,7 @@ Scope {
 
                     // What fills the screen: the Dusk scene (default, drawn live,
                     // nothing to decode), your live wallpaper, or the still one.
-                    readonly property bool stillHere: root.style === "still"
+                    readonly property bool stillHere: root.style === "still" || root.pondStill
                     readonly property bool photosHere: root.style === "photos"
                     readonly property bool flowHere: root.style === "flow"
                     // Night and Live: the film on every screen (the saver process).
@@ -390,7 +393,7 @@ Scope {
                     Image {
                         visible: stage.stillHere
                         anchors.fill: parent
-                        source: stage.stillHere && !root.longDark ? root.still : ""
+                        source: stage.stillHere && !root.longDark ? (root.pondStill ? "file://" + root.clipDir + "/" + root.pondName.replace(/\.mp4$/, ".jpg") : root.still) : ""
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         // Decoded once at a sensible size (and cached): it was
@@ -398,7 +401,7 @@ Scope {
                         sourceSize: Qt.size(Math.min(win.width, 1920), Math.min(win.height, 1080))
                         scale: 1.06
                         NumberAnimation on scale {
-                            running: stage.stillHere && root.showing && !root.longBlack && !Theme.reduceMotion
+                            running: stage.stillHere && !root.pondStill && root.showing && !root.longBlack && !Theme.reduceMotion
                             from: 1.06; to: 1.12; duration: Theme.saverZoomMs
                             easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine
                         }
