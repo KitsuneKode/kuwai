@@ -884,6 +884,7 @@ Scope {
                 height: win.top + Theme.s2
                 x: Math.round((win.width - width) / 2)
                 MouseArea {
+                    readonly property bool screenEdge: true
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: Island.close()

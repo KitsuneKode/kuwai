@@ -128,6 +128,8 @@ what the frame says about itself, never from a list of panel names. A surface
 that floats over its panel (a `ContextMenu`'s card) says `floats: true`; the
 frame records the box it covers, and what lies under it is judged in the
 scenes where nothing floats (its own texts and targets are judged as usual).
+A click target on the screen's top edge (the notch's close strip) says
+`screenEdge: true`: the pointer stops at the edge, so only its width is judged.
 A light with no words by design (the dictation ring) says `wordless: true`, and
 `says-nothing` passes it by. A scene whose point is that nothing shows (an
 ordinary message held back over a film) says `"wordless": true` itself, and

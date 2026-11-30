@@ -86,6 +86,11 @@ def test_targets_and_panel_size():
     assert "small-target" not in rules(frame(targets=[dict(small, box=[392, 12, 38, 38])]))
     half_scrolled = dict(box=[20, 150, 400, 44], how="area", clip=[20, 60, 400, 100], scroll=True, path="Row")
     assert "small-target" not in rules(frame(targets=[half_scrolled]))
+    notch = dict(box=[300, 0, 146, 8], how="area", clip=None, scroll=False, path="Item>MouseArea")
+    assert "small-target" in rules(frame(targets=[notch]))
+    assert "small-target" not in rules(frame(targets=[dict(notch, edge=True)]))
+    assert "small-target" in rules(frame(targets=[dict(notch, edge=True, box=[300, 20, 146, 8])]))
+    assert "small-target" in rules(frame(targets=[dict(notch, edge=True, box=[300, 0, 12, 8])]))
     assert "too-big" in rules(frame(wants=[440, 773]))
 
 

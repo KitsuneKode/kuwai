@@ -140,7 +140,7 @@ ShellRoot {
             if (name === "Skeleton") out.waiting++;
             if (item.wordless === true) out.wordless = true;
             if (item instanceof MouseArea && item.enabled && item.acceptedButtons !== Qt.NoButton)
-                out.targets.push({ box: box(item, 0, 0, item.width, item.height), how: "area", clip: here.clip, scroll: here.scroll, path: here.path.join(">"), layer: here.layer });
+                out.targets.push({ box: box(item, 0, 0, item.width, item.height), how: "area", edge: item.screenEdge === true, clip: here.clip, scroll: here.scroll, path: here.path.join(">"), layer: here.layer });
             const more = item.resources || [];
             for (let i = 0; i < more.length; i++) {
                 const h = more[i];
