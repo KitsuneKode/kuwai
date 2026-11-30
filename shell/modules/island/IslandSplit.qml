@@ -59,7 +59,6 @@ Item {
     // (read once you visit that pane), T3's threads finished since you last
     // opened them. Nothing here keeps a second copy that could drift.
     readonly property var agentRows: Kittymux.running
-    readonly property var agentsErr: agentRows.filter(r => r.state === "error")
     readonly property var agentsLim: agentRows.filter(r => r.state === "limited")
     readonly property string limReset: {
         const m = agentsLim.map(r => (String(r.status || "").match(/resets in (.+)$/) || [])[1]).filter(x => x);
@@ -99,8 +98,14 @@ Item {
     }
 
     readonly property var agentsHead: Agents.head
+    readonly property var failList: Agents.failedList
+    readonly property bool failing: failList.length > 0
+    property var lastFailList: []
+    onFailListChanged: if (failList.length) lastFailList = failList
+    readonly property var shownFailList: failing ? failList : lastFailList
+    readonly property var failHead: shownFailList.length ? shownFailList[0] : null
     readonly property bool asking: agentsHead.tone === "attention"
-    readonly property bool agentsWord: agentsHead.tone === "error" || agentsHead.tone === "limited"
+    readonly property bool agentsWord: agentsHead.tone === "limited"
     readonly property bool agentsLive: agentStack.list.length > 0 || agentsWord || agentsHead.done > 0
     readonly property string sysKey: sysPill.stateKey + ":" + Updates.setKey + ":" + Alerts.active.map(a => a.id).join()
     property string sysHidden: ""
@@ -117,7 +122,9 @@ Item {
     // shows its last value meanwhile.
     onAgentsLiveChanged: if (!agentsLive) agentsLinger.restart()
     onAskingChanged: if (!asking) askLinger.restart()
+    onFailingChanged: if (!failing) failLinger.restart()
     Timer { id: askLinger; interval: 1500 }
+    Timer { id: failLinger; interval: 1500 }
     onSysLiveChanged: if (!sysLive) sysLinger.restart()
     onLimitsLiveChanged: if (!limitsLive) limitsLinger.restart()
     Timer { id: agentsLinger; interval: 3000 }
@@ -125,6 +132,7 @@ Item {
     Timer { id: limitsLinger; interval: 2000 }
     readonly property var demand: ({
         ask: on && (asking || askLinger.running),
+        fail: on && (failing || failLinger.running),
         music: on && musicLive,
         min: on && minimized.length > 0,
         agents: on && (agentsLive || agentsLinger.running),
@@ -136,7 +144,7 @@ Item {
     // ── Who sits where ──
     // Fixed lanes, nearest the notch first: left is what you run, right is
     // what the system tells you. A lane never depends on what came first.
-    readonly property var order: ["ask", "music", "agents", "sys", "limits", "custom", "min"]
+    readonly property var order: ["ask", "fail", "music", "agents", "sys", "limits", "custom", "min"]
     // Windows tucked away with Super+O (special:minimized): a capsule of their
     // icons, each one a way back. Without it they were nowhere to be seen.
     property var minimized: Hyprland.toplevels.values.filter(t => t.workspace && t.workspace.name === "special:minimized")
@@ -150,8 +158,8 @@ Item {
         Hyprland.dispatch("hl.dsp.window.move({ window = " + JSON.stringify("address:" + address) + ", workspace = " + ws + " })");
         Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:" + address) + " })");
     }
-    readonly property var sideOf: ({ ask: -1, music: -1, agents: -1, min: -1, sys: 1, limits: 1, custom: 1 })
-    function pillOf(k) { return ({ ask: askPill, music: musicPill, agents: agentsPill, sys: sysPill, limits: limitsPill, custom: customPill, min: minPill, more: morePill })[k]; }
+    readonly property var sideOf: ({ ask: -1, fail: -1, music: -1, agents: -1, min: -1, sys: 1, limits: 1, custom: 1 })
+    function pillOf(k) { return ({ ask: askPill, fail: failPill, music: musicPill, agents: agentsPill, sys: sysPill, limits: limitsPill, custom: customPill, min: minPill, more: morePill })[k]; }
 
     // Reserve one slot for More when there are too many activities. Urgent
     // items take the available direct slots first, then keep their usual sides
@@ -178,7 +186,7 @@ Item {
         const urgent = [];
         if (Alerts.active.length) urgent.push("sys");
         if (asking) urgent.push("ask");
-        if (agentsErr.length || agentsHead.tone === "error") urgent.push("agents");
+        if (failing) urgent.push("fail");
         return urgent.filter(k => demand[k]).concat(activeKeys.filter(k => !urgent.includes(k)));
     }
     readonly property real leftRoom: Math.max(0, leftEdge - Theme.s2)
@@ -220,7 +228,7 @@ Item {
             const count = arrangement.overflow.length;
             return count === 1 ? "1 more activity" : count + " more activities";
         }
-        return ({ask: "Needs you", music: "Now Playing", agents: "Agents", sys: "System status", limits: "Usage limits", min: "Restore minimised window"})[k] || k;
+        return ({ask: "Needs you", fail: "Failed agent", music: "Now Playing", agents: "Agents", sys: "System status", limits: "Usage limits", min: "Restore minimised window"})[k] || k;
     }
     property var overflowSelection: []
     function openOverflow(how) {
@@ -229,7 +237,7 @@ Item {
     }
     function glyphFor(k) {
         if (k === "sys" && Alerts.active.length) return Alerts.active[0].glyph;
-        return ({ask: "\u{f0026}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f06b0}", limits: "\u{f0873}", min: "\u{f05b6}"})[k] || "";
+        return ({ask: "\u{f0026}", fail: "\u{f0029}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f06b0}", limits: "\u{f0873}", min: "\u{f05b6}"})[k] || "";
     }
     readonly property bool hovered: pills.some(p => p.enabled && p.hovered)
     Component.onCompleted: { t3FinishedWas = T3Code.finished; agentsDoneWas = agentsDone.length; if (limitsNow.items.length) limits = limitsNow; }
@@ -239,7 +247,7 @@ Item {
     readonly property bool agentsNeed: Agents.tally.needs > 0
     readonly property bool agentsHold: agentsPill.shown
     // For the window's input mask (IslandBar): what's out takes clicks.
-    readonly property var pills: [askPill, musicPill, agentsPill, sysPill, limitsPill, customPill, minPill, morePill]
+    readonly property var pills: [askPill, failPill, musicPill, agentsPill, sysPill, limitsPill, customPill, minPill, morePill]
     // Is this point (in this item's coordinates) on a capsule, or within
     // `margin` of one? A capsule is its own target: the island does not take
     // a pointer that is on its way to one for a pointer reaching the island.
@@ -263,7 +271,7 @@ Item {
             if (name === "more") split.openOverflow(how);
             else if (panel) Island.open(panel, split.bar.screenName, how);
         }
-        function activate(how = "pointer") { if (name === "ask") Agents.goNeeds(); else if (name === "custom") UserCapsules.activate(); else if (panel) openPanel(how); else if (name === "min") split.bringBack(split.minimized[split.minimized.length - 1]); }
+        function activate(how = "pointer") { if (name === "ask") Agents.goNeeds(); else if (name === "fail") Agents.goError(); else if (name === "custom") UserCapsules.activate(); else if (panel) openPanel(how); else if (name === "min") split.bringBack(split.minimized[split.minimized.length - 1]); }
         readonly property bool hovered: pillHover.hovered
         readonly property alias inputTarget: hitTarget
         property bool needs: false        // something here waits on you: an orange glass edge
@@ -327,7 +335,7 @@ Item {
             onFinished: Qt.callLater(pill.snap)
             ParallelAnimation {
                 // Overlapping, so the capsule is never empty between them.
-                NumberAnimation { target: ghost; property: "show"; to: 0; duration: Theme.quickMs - 10; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                NumberAnimation { target: ghost; property: "show"; to: 0; duration: Theme.durExit; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                 SequentialAnimation {
                     PauseAnimation { duration: Theme.handoffMs }
                     NumberAnimation { target: pill; property: "reveal"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
@@ -441,7 +449,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: split.ph / 2         // stays a capsule as it stretches
-            color: Qt.rgba(0, 0, 0, 0.94)
+            color: Theme.glassIsland
             // A hairline of light at the edge: glass, not a hole in the screen.
             border.width: (pill.toned && pill.attention) || pill.pullArmed ? 1.5 : 1
             // Pulled, the glass edge brightens with the pull; at the line it's lit.
@@ -493,7 +501,7 @@ Item {
             visible: pill.compact
             textFormat: Text.PlainText
             text: pill.name === "more" ? "+" + split.arrangement.overflow.length : split.glyphFor(pill.name)
-            font.family: pill.name === "more" ? Theme.fontText : Theme.fontGlyph
+            font.family: pill.name === "more" ? Theme.compactFamily(Theme.wSemibold) : Theme.fontGlyph
             font.pixelSize: Theme.tSub * Theme.textScale
             font.weight: Theme.wSemibold
             color: pill.toned ? pill.tone : Theme.textPrimary
@@ -580,14 +588,38 @@ Item {
         attention: true
         Row {
             spacing: 6
-            AgentStack { id: askStack; bar: split.bar; withT3: true; withDesktop: true; only: "needs"; visible: list.length > 0; anchors.verticalCenter: parent.verticalCenter }
+            AgentStack { id: askStack; bar: split.bar; withT3: true; withDesktop: true; only: "needs"; jumpOnClick: true; visible: list.length > 0; anchors.verticalCenter: parent.verticalCenter }
             Badge {
                 glyph: split.agentsHead.glyph || "\u{f0026}"
                 text: split.asking ? split.agentsHead.word : ""
                 tint: Theme.orange
-                tip: (Agents.next ? Kittymux.agentLabel(Agents.next.agent) + " · " + Agents.next.title : "") + "\nClick: go there (Super+Ctrl+A) · right-click: every agent"
+                tip: (Agents.next ? (Agents.next.src === "t3" ? "T3 · " : Agents.next.src === "desktop" ? "Desktop · " : "") + Kittymux.agentLabel(Agents.next.agent) + " · " + Agents.next.title : "") + "\nClick: go there (Super+Ctrl+A) · right-click: every agent"
                 onClicked: Agents.goNeeds()
                 onAltClicked: askPill.openPanel()
+            }
+        }
+    }
+
+    Pill {
+        id: failPill
+        name: "fail"
+        panel: "agents"
+        needs: false
+        stateKey: "fail:" + split.shownFailList.map(x => x.key).join()
+        tone: Theme.red
+        attention: true
+        Row {
+            spacing: 6
+            AgentStack { id: failStack; bar: split.bar; withT3: true; withDesktop: true; only: "error"; jumpOnClick: true; stagedList: split.failing ? null : split.lastFailList.map(x => Object.assign({}, x, { needs: false, failed: true, status: "failed", where: x.src === "t3" ? "T3" : x.src === "desktop" ? "Desktop" : "TUI" })); visible: list.length > 0; anchors.verticalCenter: parent.verticalCenter }
+            Badge {
+                glyph: Agents.stateGlyph("failed")
+                text: split.shownFailList.length > 1 ? split.shownFailList.length + " failed" : "Failed"
+                tint: Theme.red
+                tip: (split.failHead ? (split.failHead.src === "t3" ? "T3 · " : split.failHead.src === "desktop" ? "Desktop · " : "") + Kittymux.agentLabel(split.failHead.agent) + " · " + (split.failHead.title || "Failed") : "Failed")
+                    + (split.shownFailList.length > 1 ? " (+" + (split.shownFailList.length - 1) + " more)" : "")
+                    + "\nClick: go there · right-click: every agent"
+                onClicked: Agents.goError()
+                onAltClicked: failPill.openPanel()
             }
         }
     }
@@ -597,15 +629,15 @@ Item {
         name: "agents"
         panel: "agents"
         needs: false
-        stateKey: [split.agentsHead.key, split.agentsHead.done > 0].join()
-        tone: split.agentsHead.tone === "error" ? Theme.red : split.agentsHead.tone === "limited" ? Theme.orange : split.agentsHead.done > 0 && !agentStack.list.length ? Theme.green : "transparent"
-        attention: split.agentsHead.tone === "error"
+        stateKey: [split.agentsWord ? split.agentsHead.key : (agentStack.list.length > 0 ? "work" : ""), split.agentsHead.done > 0].join()
+        tone: split.agentsHead.tone === "limited" ? Theme.orange : split.agentsHead.done > 0 && !agentStack.list.length ? Theme.green : "transparent"
+        attention: false
         Row {
             spacing: 6
             AgentStack { id: agentStack; bar: split.bar; withT3: true; withDesktop: true; only: "work"; visible: list.length > 0; anchors.verticalCenter: parent.verticalCenter }
             Badge {
                 visible: split.agentsWord
-                glyph: split.agentsHead.glyph || ({ error: "\u{f0029}" })[split.agentsHead.tone] || ""
+                glyph: split.agentsHead.glyph || ""
                 text: split.agentsHead.word + (split.agentsHead.tone === "limited" && Agents.backIn(split.agentsHead.reset) ? " · back in " + Agents.backIn(split.agentsHead.reset) : "")
                 tint: ({ attention: Theme.orange, error: Theme.red, limited: Theme.orange })[split.agentsHead.tone] || Theme.textSecondary
                 tip: (Agents.next ? Agents.next.title : "") + "\nClick: every agent · right-click: go there (Super+Ctrl+A)"

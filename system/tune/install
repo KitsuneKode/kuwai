@@ -1,0 +1,239 @@
+#!/usr/bin/env bash
+set -eu
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+ROOT=""; DRY=0; TRUST=0; MODE=install; REBUILD=1; ONLY=""; SKIP=""
+ALL="sysctl thp zram oomd logind resolved initramfs wait-online sleep-stats"
+
+usage() {
+    echo "usage: sudo /usr/local/lib/kuwai/current/system/tune/install [--list] [--only a,b] [--skip a,b] [--undo] [--dry-run] [--no-initramfs] [--trust-clone] [--root DIR]
+  boot, sleep, memory and power settings for this machine, adapted from Omarchy
+  (docs/OMARCHY-PORT.md says what each one does and why). Parts:
+    sysctl       writeback in 64/256 MiB bursts, vmstat every 10 s, no NMI watchdog
+    thp          transparent huge pages only where a program asks (madvise)
+    zram         compressed swap in RAM sized at RAM (zram-generator)
+    oomd         systemd-oomd ends the app that makes the desktop thrash, never the session
+    logind       15 s for the lock screen before sleep (kuwai-sleepguard)
+    resolved     no LLMNR or multicast DNS
+    initramfs    no nouveau and its firmware in the boot image when NVIDIA's driver is early-loaded
+    wait-online  boot doesn't wait for the network (masks NetworkManager-wait-online)
+    sleep-stats  records the battery used by every sleep in /var/lib/kuwai/sleep-history.tsv
+  --list          says which parts apply here and which are installed
+  --only, --skip  a comma-separated list of the parts above
+  --undo          removes what this installed (a file changed since is left, and named)
+  --dry-run       says what it would do and changes nothing
+  --no-initramfs  leaves the boot image alone (the initramfs part still writes its file)
+  --trust-clone   installs from this clone instead of root's checked copy, trusting it as it is
+  --root DIR      works inside DIR instead of / and runs no systemctl, sysctl or mkinitcpio" >&2
+    exit 2
+}
+
+LIST=0
+while [ $# -gt 0 ]; do
+    case $1 in
+        --undo) MODE=undo ;;
+        --list) LIST=1 ;;
+        --dry-run) DRY=1 ;;
+        --trust-clone) TRUST=1 ;;
+        --no-initramfs) REBUILD=0 ;;
+        --only) shift; [ $# -gt 0 ] || usage; ONLY=$1 ;;
+        --skip) shift; [ $# -gt 0 ] || usage; SKIP=$1 ;;
+        --root) shift; [ $# -gt 0 ] || usage; ROOT=${1%/} ;;
+        *) usage ;;
+    esac
+    shift
+done
+
+for part in ${ONLY//,/ } ${SKIP//,/ }; do
+    case " $ALL " in *" $part "*) ;; *) echo "no part called $part (see --help)" >&2; exit 2 ;; esac
+done
+
+if [ -z "$ROOT" ] && [ $DRY = 0 ] && [ $LIST = 0 ] && [ "$(id -u)" != 0 ]; then
+    echo "run with sudo (or add --dry-run to see what it would do)" >&2
+    exit 1
+fi
+if [ -z "$ROOT" ] && [ $DRY = 0 ] && [ $LIST = 0 ]; then
+    . "$HERE/../release.sh"
+    from_release "$HERE/../.." "$TRUST" "system/tune/install"
+fi
+
+if [ -n "$(find "$HERE/etc" "$HERE/usr" ! -type f ! -type d)" ]; then
+    echo "refused: links or special files in system/tune:" >&2
+    find "$HERE/etc" "$HERE/usr" ! -type f ! -type d >&2
+    exit 1
+fi
+
+OWN=()
+[ "$(id -u)" = 0 ] && OWN=(-o root -g root)
+KEEP=$ROOT/var/lib/kuwai/tune
+MANIFEST=$KEEP/installed
+LIVE=1
+[ -n "$ROOT" ] && LIVE=0
+
+say() { printf '%s\n' "$*"; }
+act() {
+    if [ $DRY = 1 ]; then say "would: $*"; else "$@"; fi
+}
+live() {
+    if [ $LIVE = 0 ]; then say "not run under --root: $*"; return 0; fi
+    if [ $DRY = 1 ]; then say "would run: $*"; return 0; fi
+    "$@"
+}
+
+wanted() {
+    local p=$1
+    [ -z "$ONLY" ] || case ",$ONLY," in *",$p,"*) ;; *) return 1 ;; esac
+    case ",$SKIP," in *",$p,"*) return 1 ;; esac
+    return 0
+}
+
+files_of() {
+    case $1 in
+        sysctl) echo etc/sysctl.d/90-kuwai-power.conf ;;
+        thp) echo etc/tmpfiles.d/kuwai-thp.conf ;;
+        zram) echo etc/systemd/zram-generator.conf.d/90-kuwai.conf ;;
+        oomd) echo etc/systemd/oomd.conf.d/10-kuwai.conf etc/systemd/user/app.slice.d/10-kuwai-oomd.conf ;;
+        logind) echo etc/systemd/logind.conf.d/20-kuwai-inhibit-delay.conf ;;
+        resolved) echo etc/systemd/resolved.conf.d/10-kuwai-no-llmnr.conf ;;
+        initramfs) echo etc/mkinitcpio.conf.d/90-kuwai-kms.conf ;;
+        sleep-stats) echo usr/lib/systemd/system-sleep/kuwai-sleep-stats ;;
+    esac
+}
+
+applies() {
+    case $1 in
+        zram) [ -e "$ROOT/usr/lib/systemd/system-generators/zram-generator" ] ;;
+        oomd) [ -e "$ROOT/usr/lib/systemd/systemd-oomd" ] ;;
+        resolved) [ -e "$ROOT/usr/lib/systemd/systemd-resolved" ] ;;
+        initramfs) [ -e "$ROOT/etc/mkinitcpio.conf" ] ;;
+        wait-online) [ -e "$ROOT/usr/lib/systemd/system/NetworkManager-wait-online.service" ] ;;
+        *) return 0 ;;
+    esac
+}
+
+recorded() { [ -r "$MANIFEST" ] && grep -qxF -- "$1" "$MANIFEST"; }
+
+record() {
+    [ $DRY = 1 ] && return 0
+    recorded "$1" && return 0
+    install -d -m 0755 "${OWN[@]}" "$KEEP"
+    printf '%s\n' "$1" >>"$MANIFEST"
+    chmod 0644 "$MANIFEST"
+}
+
+forget() {
+    [ $DRY = 1 ] && return 0
+    [ -r "$MANIFEST" ] || return 0
+    grep -vxF -- "$1" "$MANIFEST" >"$MANIFEST.new" || true
+    chmod 0644 "$MANIFEST.new"
+    mv -f -- "$MANIFEST.new" "$MANIFEST"
+}
+
+put() {
+    local rel=$1 mode=0644
+    [ "${rel#usr/lib/systemd/system-sleep/}" != "$rel" ] && mode=0755
+    act install -D -m "$mode" "${OWN[@]}" "$HERE/$rel" "$ROOT/$rel"
+    record "file $rel $(sha256sum <"$HERE/$rel" | cut -d' ' -f1)"
+}
+
+take() {
+    local rel=$1 line sum
+    line=$(grep -m1 "^file $rel " "$MANIFEST" 2>/dev/null || true)
+    [ -n "$line" ] || return 0
+    sum=${line##* }
+    if [ ! -e "$ROOT/$rel" ]; then
+        forget "$line"
+    elif [ "$(sha256sum <"$ROOT/$rel" | cut -d' ' -f1)" = "$sum" ]; then
+        act rm -f -- "$ROOT/$rel"
+        forget "$line"
+    else
+        say "left /$rel: it changed after kuwai installed it"
+    fi
+}
+
+state_of() {
+    local p=$1 rel all=1 any=0
+    if [ "$p" = wait-online ]; then
+        recorded "mask NetworkManager-wait-online.service" && echo installed || echo -
+        return
+    fi
+    for rel in $(files_of "$p"); do
+        if grep -q "^file $rel " "$MANIFEST" 2>/dev/null; then any=1; else all=0; fi
+    done
+    if [ $all = 1 ]; then echo installed; elif [ $any = 1 ]; then echo partly; else echo -; fi
+}
+
+if [ $LIST = 1 ]; then
+    for p in $ALL; do
+        if applies "$p"; then a=applies; else a="not here"; fi
+        printf '%-12s %-9s %s\n' "$p" "$a" "$(state_of "$p")"
+    done
+    exit 0
+fi
+
+REBUILT=0
+rebuild() {
+    [ $REBUILD = 1 ] || { say "the boot image isn't rebuilt (--no-initramfs): run mkinitcpio -P before rebooting"; return 0; }
+    [ $REBUILT = 1 ] && return 0
+    REBUILT=1
+    live mkinitcpio -P
+}
+
+if [ $MODE = undo ]; then
+    for p in $ALL; do
+        wanted "$p" || continue
+        if [ "$p" = wait-online ]; then
+            if recorded "mask NetworkManager-wait-online.service"; then
+                live systemctl unmask NetworkManager-wait-online.service
+                forget "mask NetworkManager-wait-online.service"
+            fi
+            continue
+        fi
+        if [ "$p" = oomd ] && recorded "enable systemd-oomd.service"; then
+            live systemctl disable --now systemd-oomd.service
+            forget "enable systemd-oomd.service"
+        fi
+        had=0
+        for rel in $(files_of "$p"); do
+            grep -q "^file $rel " "$MANIFEST" 2>/dev/null && had=1
+            take "$rel"
+        done
+        [ $had = 1 ] || continue
+        case $p in
+            initramfs) rebuild ;;
+            logind) live systemctl reload systemd-logind || say "logind: back to 5 s at the next boot" ;;
+            resolved) live systemctl try-reload-or-restart systemd-resolved || true ;;
+        esac
+    done
+    say "kuwai's system settings removed where they were kuwai's. sysctl, THP and zram return to the defaults at the next boot."
+    exit 0
+fi
+
+later=()
+for p in $ALL; do
+    wanted "$p" || continue
+    if ! applies "$p"; then say "skipped $p: not on this machine"; continue; fi
+    for rel in $(files_of "$p"); do put "$rel"; done
+    case $p in
+        sysctl) live /usr/lib/systemd/systemd-sysctl "$ROOT/etc/sysctl.d/90-kuwai-power.conf" ;;
+        thp) live systemd-tmpfiles --create --boot "$ROOT/etc/tmpfiles.d/kuwai-thp.conf" ;;
+        zram) later+=("zram: the next boot sizes zram at RAM (a device in use isn't resized)") ;;
+        oomd)
+            if [ $LIVE = 1 ] && ! systemctl -q is-enabled systemd-oomd.service 2>/dev/null; then
+                live systemctl enable --now systemd-oomd.service
+                record "enable systemd-oomd.service"
+            else
+                live systemctl try-restart systemd-oomd.service || true
+            fi
+            later+=("oomd: your user manager reads the app.slice rule after 'systemctl --user daemon-reload' or the next login") ;;
+        logind) live systemctl reload systemd-logind || later+=("logind: the 15 s window starts at the next boot") ;;
+        resolved) live systemctl try-reload-or-restart systemd-resolved || later+=("resolved: LLMNR and mDNS stop at the next boot") ;;
+        initramfs) rebuild; later+=("initramfs: the smaller boot image is used from the next boot") ;;
+        wait-online)
+            live systemctl mask NetworkManager-wait-online.service
+            record "mask NetworkManager-wait-online.service"
+            later+=("wait-online: the next boot reaches the desktop without waiting for the network") ;;
+        sleep-stats) later+=("sleep-stats: each sleep from now adds a row to /var/lib/kuwai/sleep-history.tsv") ;;
+    esac
+done
+for l in "${later[@]}"; do say "$l"; done
+say "done. \`sudo /usr/local/lib/kuwai/current/system/tune/install --undo\` takes it back."

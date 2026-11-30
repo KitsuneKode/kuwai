@@ -18,6 +18,63 @@ export function notesFor(text, version, max = 8) {
   return out.slice(0, max);
 }
 
+export function iconForGroup(group) {
+  const g = String(group || "").toLowerCase();
+  if (/notch|island/.test(g)) return "app-window";
+  if (/motion|animat/.test(g)) return "sparkle";
+  if (/secur|privac|auth/.test(g)) return "shield-check";
+  if (/install|update|software|package/.test(g)) return "package";
+  if (/polish|design|theme|look|ui/.test(g)) return "paint-brush";
+  if (/welcome|start/.test(g)) return "hand-waving";
+  if (/agent|voice|dictat/.test(g)) return "robot";
+  return "list-bullets";
+}
+
+export function toneForGroup(group) {
+  const g = String(group || "").toLowerCase();
+  if (/secur|privac|auth/.test(g)) return "green";
+  if (/install|update|software|package/.test(g)) return "blue";
+  if (/polish|design|theme|look|ui/.test(g)) return "purple";
+  if (/notch|island|motion|animat|welcome|agent|voice/.test(g)) return "accent";
+  return "muted";
+}
+
+export function splitNote(text) {
+  const full = String(text || "").trim();
+  if (!full) return { lead: "", detail: "", text: "" };
+  const colon = full.indexOf(": ");
+  if (colon >= 10 && colon <= 64 && full.length - colon - 2 >= 16) {
+    const lead = full.slice(0, colon).trim();
+    const rest = full.slice(colon + 2).trim();
+    const keepLower = /^(kuwai|hypr|pacman|git|bun|[a-z0-9]+[-_/])/.test(rest);
+    const detail = keepLower ? rest : rest.charAt(0).toUpperCase() + rest.slice(1);
+    return { lead, detail, text: full };
+  }
+  const dot = full.indexOf(". ");
+  if (dot >= 12 && dot <= 88 && full.length - dot - 2 >= 16) {
+    return { lead: full.slice(0, dot + 1).trim(), detail: full.slice(dot + 2).trim(), text: full };
+  }
+  return { lead: full, detail: "", text: full };
+}
+
+export function groupNotes(notes) {
+  const list = Array.isArray(notes) ? notes : [];
+  const byName = new Map();
+  const out = [];
+  for (const item of list) {
+    if (!item || !String(item.text || "").trim()) continue;
+    const group = String(item.group || "").trim() || "Highlights";
+    let bucket = byName.get(group);
+    if (!bucket) {
+      bucket = { group, icon: iconForGroup(group), tone: toneForGroup(group), items: [] };
+      byName.set(group, bucket);
+      out.push(bucket);
+    }
+    bucket.items.push(splitNote(item.text));
+  }
+  return out;
+}
+
 export function due(seen, version) {
   if (!version) return "";
   if (!seen) return "first";

@@ -84,12 +84,7 @@ Scope {
 
     readonly property bool obscured: root.locked || Saver.locked || Saver.screensOff || Saver.showing
     readonly property bool batteryOk: !UPower.onBattery || Settings.liveOnBattery
-    Timer {
-        interval: Theme.panelPollMs * 2
-        repeat: true
-        running: root.video !== "" && !root.locked && !Saver.locked && !Saver.showing
-        onTriggered: Saver.probeDpms()
-    }
+    onVideoChanged: if (video !== "") Saver.probeDpms()
 
     // mpv plays when mpvpaper (with socat and jq) is there; asked once at start.
     property bool viaMpv: false

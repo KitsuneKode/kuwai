@@ -371,11 +371,10 @@ FocusScope {
                         title: Meeting.nameOr(rowItem.modelData)
                         sub: Meeting.rowSub(rowItem.modelData, rowItem.modelData.startedAt ? Dates.day(new Date(rowItem.modelData.startedAt)) + (Theme.textScale < 1.5 ? " · " + Dates.time(new Date(rowItem.modelData.startedAt)) : "") : "")
                         stateText: Meeting.length(rowItem.modelData.secs)
-                        lead: Text {
+                        lead: Icon {
                             anchors.centerIn: parent
-                            textFormat: Text.PlainText
-                            text: rowItem.modelData.status === "interrupted" ? "\u{f0026}" : "\u{f0219}"
-                            font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphM
+                            nerd: rowItem.modelData.status === "interrupted" ? "\u{f0026}" : "\u{f0219}"
+                            size: Theme.glyphM
                             color: rowItem.modelData.status === "interrupted" ? Theme.orange : Theme.textSecondary
                         }
                     }
@@ -506,10 +505,10 @@ FocusScope {
                     required property var modelData
                     width: parent.width
                     spacing: Theme.s2
-                    Text {
-                        textFormat: Text.PlainText
-                        text: parent.modelData.done ? "\u{f0135}" : "\u{f0131}"
-                        font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphS
+                    Icon {
+                        nerd: parent.modelData.done ? "\u{f0135}" : "\u{f0131}"
+                        size: Theme.glyphS
+                        active: parent.modelData.done
                         color: parent.modelData.done ? Theme.green : Theme.textSecondary
                     }
                     Label {

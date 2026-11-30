@@ -12505,7 +12505,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 7
+    "initialPage": "pointer"
    }
   },
   {
@@ -12514,7 +12514,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 8
+    "initialPage": "displays"
    }
   },
   {
@@ -12523,7 +12523,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 5
+    "initialPage": "keyboard"
    }
   },
   {
@@ -12541,7 +12541,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 6
+    "initialPage": "shortcuts"
    },
    "set": [
     [
@@ -12996,7 +12996,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 6
+    "initialPage": "shortcuts"
    },
    "set": [
     [
@@ -13460,7 +13460,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 6
+    "initialPage": "shortcuts"
    },
    "set": [
     [
@@ -15964,8 +15964,8 @@
    "name": "settings",
    "panel": "SettingsPanel",
    "props": {
-    "current": 14,
-    "searchText": "sunrise"
+    "searchText": "sunrise",
+    "initialPage": "saver"
    },
    "set": [
     [
@@ -15985,7 +15985,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 14
+    "initialPage": "saver"
    }
   },
   {
@@ -15994,7 +15994,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 14
+    "initialPage": "saver"
    },
    "set": [
     [
@@ -16023,7 +16023,7 @@
    "panel": "SettingsPanel",
    "kind": "worst",
    "props": {
-    "current": 14
+    "initialPage": "saver"
    },
    "set": [
     [
@@ -16043,7 +16043,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -16268,7 +16268,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -16473,7 +16473,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -16668,8 +16668,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "restart dictation"
+    "searchText": "restart dictation",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -16894,8 +16894,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "restart dictation"
+    "searchText": "restart dictation",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17120,7 +17120,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17332,7 +17332,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17498,7 +17498,7 @@
    "panel": "SettingsPanel",
    "kind": "worst",
    "props": {
-    "current": 10
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17726,8 +17726,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "tidied by"
+    "searchText": "tidied by",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -17952,8 +17952,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "key up to text"
+    "searchText": "key up to text",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -18178,8 +18178,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "say a command"
+    "searchText": "say a command",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -18240,8 +18240,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "change them"
+    "searchText": "change them",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -18466,8 +18466,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "tidied by"
+    "searchText": "tidied by",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -18662,8 +18662,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 10,
-    "searchText": "key up to text"
+    "searchText": "key up to text",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -18875,8 +18875,8 @@
    "panel": "SettingsPanel",
    "kind": "worst",
    "props": {
-    "current": 10,
-    "searchText": "tidied by"
+    "searchText": "tidied by",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -19104,8 +19104,8 @@
    "panel": "SettingsPanel",
    "kind": "worst",
    "props": {
-    "current": 10,
-    "searchText": "key up to text"
+    "searchText": "key up to text",
+    "initialPage": "dictation"
    },
    "set": [
     [
@@ -32676,7 +32676,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 11
+    "initialPage": "sound"
    },
    "set": [
     [
@@ -32843,7 +32843,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 11
+    "initialPage": "sound"
    },
    "set": [
     [
@@ -33010,8 +33010,8 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 11,
-    "searchText": "volume limit"
+    "searchText": "volume limit",
+    "initialPage": "sound"
    },
    "set": [
     [
@@ -33178,7 +33178,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 11
+    "initialPage": "sound"
    },
    "set": [
     [
@@ -33357,7 +33357,7 @@
    "panel": "SettingsPanel",
    "kind": "typical",
    "props": {
-    "current": 11
+    "initialPage": "sound"
    },
    "set": [
     [
@@ -33420,7 +33420,7 @@
    "panel": "SettingsPanel",
    "kind": "worst",
    "props": {
-    "current": 11
+    "initialPage": "sound"
    },
    "set": [
     [
@@ -33880,6 +33880,1153 @@
       "link": "bluetooth",
       "act": ""
      }
+    ]
+   ]
+  },
+  {
+   "id": "settings/appearance",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "appearance"
+   }
+  },
+  {
+   "id": "notifications/high-contrast",
+   "name": "notifications",
+   "panel": "CenterPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "centerTab",
+     "notifications"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageItems",
+     [
+      [
+       {
+        "nid": 101,
+        "time": "@now-180000ms",
+        "app": "Mail",
+        "title": "Ada Lovelace",
+        "body": "Lunch on Thursday? I found the place with the long table.",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "Mail",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": false,
+        "count": 1,
+        "snoozedUntil": 0,
+        "burst": 0,
+        "bumps": 0,
+        "replyable": false,
+        "fleeting": false,
+        "popup": false,
+        "leaving": false,
+        "discard": false,
+        "hovered": false
+       },
+       {
+        "nid": 102,
+        "time": "@now-360000ms",
+        "app": "Slack",
+        "title": "#design",
+        "body": "The new header reads much better at 120 %.",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "Slack",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": false,
+        "count": 1,
+        "snoozedUntil": 0,
+        "burst": 0,
+        "bumps": 0,
+        "replyable": false,
+        "fleeting": false,
+        "popup": false,
+        "leaving": false,
+        "discard": false,
+        "hovered": false
+       },
+       {
+        "nid": 103,
+        "time": "@now-540000ms",
+        "app": "Calendar",
+        "title": "Stand-up in 10 minutes",
+        "body": "Room 2",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "Calendar",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": false,
+        "count": 1,
+        "snoozedUntil": 0,
+        "burst": 0,
+        "bumps": 0,
+        "replyable": false,
+        "fleeting": false,
+        "popup": false,
+        "leaving": false,
+        "discard": false,
+        "hovered": false
+       },
+       {
+        "nid": 104,
+        "time": "@now-840000ms",
+        "app": "GitHub",
+        "title": "Review requested",
+        "body": "fix/center-header: 4 files changed",
+        "full": "",
+        "thread": "",
+        "status": "Review requested",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "GitHub",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": false,
+        "count": 1,
+        "snoozedUntil": 0,
+        "burst": 0,
+        "bumps": 0,
+        "replyable": false,
+        "fleeting": false,
+        "popup": false,
+        "leaving": false,
+        "discard": false,
+        "hovered": false
+       },
+       {
+        "nid": 105,
+        "time": "@now-1200000ms",
+        "app": "Firefox",
+        "title": "Download finished",
+        "body": "kuwai-0.9.tar.zst",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "Firefox",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": false,
+        "count": 1,
+        "snoozedUntil": 0,
+        "burst": 0,
+        "bumps": 0,
+        "replyable": false,
+        "fleeting": false,
+        "popup": false,
+        "leaving": false,
+        "discard": false,
+        "hovered": false
+       },
+       {
+        "nid": 106,
+        "time": "@now-1560000ms",
+        "app": "Signal",
+        "title": "Grace Hopper",
+        "body": "Found the moth.",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "Signal",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": false,
+        "count": 1,
+        "snoozedUntil": 0,
+        "burst": 0,
+        "bumps": 0,
+        "replyable": false,
+        "fleeting": false,
+        "popup": false,
+        "leaving": false,
+        "discard": false,
+        "hovered": false
+       },
+       {
+        "nid": 107,
+        "time": "@now-1980000ms",
+        "app": "System",
+        "title": "Battery at 15 %",
+        "body": "Plug in soon.",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "System",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "urgency": 1,
+        "severity": "warning",
+        "actions": [],
+        "hasDefault": false,
+        "count": 1,
+        "snoozedUntil": 0,
+        "burst": 0,
+        "bumps": 0,
+        "replyable": false,
+        "fleeting": false,
+        "popup": false,
+        "leaving": false,
+        "discard": false,
+        "hovered": false
+       },
+       {
+        "nid": 108,
+        "time": "@now-2460000ms",
+        "app": "Steam",
+        "title": "Update ready",
+        "body": "Restart to finish.",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "Steam",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": false,
+        "count": 1,
+        "snoozedUntil": 0,
+        "burst": 0,
+        "bumps": 0,
+        "replyable": false,
+        "fleeting": false,
+        "popup": false,
+        "leaving": false,
+        "discard": false,
+        "hovered": false
+       },
+       {
+        "nid": 109,
+        "time": "@now-2880000ms",
+        "app": "Mail",
+        "title": "Charles Babbage",
+        "body": "The engine plans are attached.",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "Mail",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": false,
+        "count": 1,
+        "snoozedUntil": 0,
+        "burst": 0,
+        "bumps": 0,
+        "replyable": false,
+        "fleeting": false,
+        "popup": false,
+        "leaving": false,
+        "discard": false,
+        "hovered": false
+       },
+       {
+        "nid": 110,
+        "time": "@now-3300000ms",
+        "app": "Telegram",
+        "title": "Linus",
+        "body": "Patch looks fine.",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "Telegram",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": false,
+        "count": 1,
+        "snoozedUntil": 0,
+        "burst": 0,
+        "bumps": 0,
+        "replyable": false,
+        "fleeting": false,
+        "popup": false,
+        "leaving": false,
+        "discard": false,
+        "hovered": false
+       },
+       {
+        "nid": 111,
+        "time": "@now-4200000ms",
+        "app": "Spotify",
+        "title": "Now playing",
+        "body": "A long track title",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "Spotify",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": false,
+        "count": 1,
+        "snoozedUntil": 0,
+        "burst": 0,
+        "bumps": 0,
+        "replyable": false,
+        "fleeting": false,
+        "popup": false,
+        "leaving": false,
+        "discard": false,
+        "hovered": false
+       }
+      ]
+     ]
+    ],
+    [
+     "@setting",
+     "highContrast",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "controls/high-contrast",
+   "name": "controls",
+   "panel": "CenterPanel",
+   "set": [
+    [
+     "Notifs",
+     "centerTab",
+     "controls"
+    ],
+    [
+     "@setting",
+     "highContrast",
+     true
+    ]
+   ],
+   "kind": "typical"
+  },
+  {
+   "id": "sweep/not-installed",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "sweep/stale-battery",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "onBattery",
+     true
+    ],
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-10800s",
+      "stale": false,
+      "root": "/home/ada/Projects",
+      "reclaimable": 36000000000.0,
+      "safe": 29000000000.0,
+      "caution": 7000000000.0,
+      "protected": 12,
+      "idle": {
+       "days": 30,
+       "projects": 5,
+       "bytes": 31800000000.0,
+       "kinds": [
+        {
+         "kind": "node_modules",
+         "bytes": 22000000000.0,
+         "count": 19
+        },
+        {
+         "kind": "target",
+         "bytes": 6100000000.0,
+         "count": 4
+        },
+        {
+         "kind": ".next",
+         "bytes": 2400000000.0,
+         "count": 6
+        },
+        {
+         "kind": "dist",
+         "bytes": 900000000.0,
+         "count": 11
+        },
+        {
+         "kind": ".venv",
+         "bytes": 400000000.0,
+         "count": 2
+        }
+       ]
+      },
+      "kinds": [
+       {
+        "kind": "node_modules",
+        "bytes": 22000000000.0,
+        "count": 19
+       },
+       {
+        "kind": "target",
+        "bytes": 6100000000.0,
+        "count": 4
+       },
+       {
+        "kind": ".next",
+        "bytes": 2400000000.0,
+        "count": 6
+       },
+       {
+        "kind": "dist",
+        "bytes": 900000000.0,
+        "count": 11
+       },
+       {
+        "kind": ".venv",
+        "bytes": 400000000.0,
+        "count": 2
+       }
+      ],
+      "projects": [
+       {
+        "name": "old-shop",
+        "path": "/home/ada/Projects/old-shop",
+        "bytes": 9400000000.0,
+        "idleDays": 212
+       },
+       {
+        "name": "sweep-ui",
+        "path": "/home/ada/Projects/kuwai/.worktrees/sweep-ui",
+        "bytes": 6300000000.0,
+        "idleDays": 44
+       },
+       {
+        "name": "rust-raytracer",
+        "path": "/home/ada/Projects/rust-raytracer",
+        "bytes": 6100000000.0,
+        "idleDays": 130
+       },
+       {
+        "name": "hackathon-2025",
+        "path": "/home/ada/Projects/hackathon-2025",
+        "bytes": 3800000000.0,
+        "idleDays": 340
+       },
+       {
+        "name": "blog",
+        "path": "/home/ada/Projects/blog",
+        "bytes": 1200000000.0,
+        "idleDays": 61
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "sweep/receipt-trash",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-2700s",
+      "stale": false,
+      "root": "/home/ada/Projects",
+      "reclaimable": 36000000000.0,
+      "safe": 29000000000.0,
+      "caution": 7000000000.0,
+      "protected": 12,
+      "idle": {
+       "days": 30,
+       "projects": 5,
+       "bytes": 31800000000.0,
+       "kinds": [
+        {
+         "kind": "node_modules",
+         "bytes": 22000000000.0,
+         "count": 19
+        },
+        {
+         "kind": "target",
+         "bytes": 6100000000.0,
+         "count": 4
+        },
+        {
+         "kind": ".next",
+         "bytes": 2400000000.0,
+         "count": 6
+        },
+        {
+         "kind": "dist",
+         "bytes": 900000000.0,
+         "count": 11
+        },
+        {
+         "kind": ".venv",
+         "bytes": 400000000.0,
+         "count": 2
+        }
+       ]
+      },
+      "kinds": [
+       {
+        "kind": "node_modules",
+        "bytes": 22000000000.0,
+        "count": 19
+       },
+       {
+        "kind": "target",
+        "bytes": 6100000000.0,
+        "count": 4
+       },
+       {
+        "kind": ".next",
+        "bytes": 2400000000.0,
+        "count": 6
+       },
+       {
+        "kind": "dist",
+        "bytes": 900000000.0,
+        "count": 11
+       },
+       {
+        "kind": ".venv",
+        "bytes": 400000000.0,
+        "count": 2
+       }
+      ],
+      "projects": [
+       {
+        "name": "old-shop",
+        "path": "/home/ada/Projects/old-shop",
+        "bytes": 9400000000.0,
+        "idleDays": 212
+       },
+       {
+        "name": "sweep-ui",
+        "path": "/home/ada/Projects/kuwai/.worktrees/sweep-ui",
+        "bytes": 6300000000.0,
+        "idleDays": 44
+       },
+       {
+        "name": "rust-raytracer",
+        "path": "/home/ada/Projects/rust-raytracer",
+        "bytes": 6100000000.0,
+        "idleDays": 130
+       },
+       {
+        "name": "hackathon-2025",
+        "path": "/home/ada/Projects/hackathon-2025",
+        "bytes": 3800000000.0,
+        "idleDays": 340
+       },
+       {
+        "name": "blog",
+        "path": "/home/ada/Projects/blog",
+        "bytes": 1200000000.0,
+        "idleDays": 61
+       }
+      ]
+     }
+    ],
+    [
+     "Sweep",
+     "receiptRaw",
+     {
+      "receiptVersion": 1,
+      "id": "rehearsal-trash",
+      "completedAt": "@now-120iso",
+      "targetDir": "/home/ada/Projects",
+      "mode": "trash",
+      "deletedCount": 5,
+      "failedCount": 0,
+      "unattemptedCount": 0,
+      "stopped": false,
+      "totalBytesFreed": 0,
+      "totalBytesMoved": 3758096384
+     }
+    ]
+   ]
+  },
+  {
+   "id": "sweep/empty",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-600s",
+      "root": "/home/ada/Projects",
+      "reclaimable": 0,
+      "safe": 0,
+      "caution": 0,
+      "protected": 0,
+      "idle": {
+       "days": 30,
+       "projects": 0,
+       "bytes": 0,
+       "kinds": []
+      },
+      "kinds": [],
+      "projects": []
+     }
+    ]
+   ]
+  },
+  {
+   "id": "system/ports",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       },
+       {
+        "port": 5432,
+        "host": "192.168.1.20",
+        "proc": "postgres",
+        "what": "postgres",
+        "project": "household",
+        "pid": 4303,
+        "start": 1003,
+        "age": 172800,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 92600000,
+        "cpu": 0.4,
+        "local": false
+       },
+       {
+        "port": 8080,
+        "host": "0.0.0.0",
+        "proc": "python",
+        "what": "uvicorn api",
+        "project": "shopfront",
+        "pid": 4304,
+        "start": 1004,
+        "age": 540,
+        "agent": "agy",
+        "parentApp": "Kitty",
+        "memBytes": 145000000,
+        "cpu": 5.7,
+        "local": false
+       }
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-armed",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       },
+       {
+        "port": 5432,
+        "host": "192.168.1.20",
+        "proc": "postgres",
+        "what": "postgres",
+        "project": "household",
+        "pid": 4303,
+        "start": 1003,
+        "age": 172800,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 92600000,
+        "cpu": 0.4,
+        "local": false
+       },
+       {
+        "port": 8080,
+        "host": "0.0.0.0",
+        "proc": "python",
+        "what": "uvicorn api",
+        "project": "shopfront",
+        "pid": 4304,
+        "start": 1004,
+        "age": 540,
+        "agent": "agy",
+        "parentApp": "Kitty",
+        "memBytes": 145000000,
+        "cpu": 5.7,
+        "local": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Ports",
+     "call",
+     "press",
+     [
+      "4301:1001",
+      "stop",
+      "marketplace"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-worst",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "worst",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev --turbo --experimental-https",
+        "project": "marketplace-with-an-extraordinarily-long-project-name",
+        "pid": 4301,
+        "start": 1001,
+        "age": 604800,
+        "agent": "claude-opus",
+        "parentApp": "Kitty",
+        "memBytes": 2412000000,
+        "cpu": 98.4,
+        "local": true
+       },
+       {
+        "port": 65535,
+        "host": "192.168.1.20",
+        "proc": "postgres",
+        "what": "postgres",
+        "project": "household",
+        "pid": 4303,
+        "start": 1003,
+        "age": 172800,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 92600000,
+        "cpu": 0.4,
+        "local": false
+       }
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-empty",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      []
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-error",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "failed",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "welcome/whats-new-worst",
+   "name": "welcome",
+   "panel": "WelcomePanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Welcome",
+     "version",
+     "2026.11.30-super-long-release-tag"
+    ],
+    [
+     "Welcome",
+     "loaded",
+     true
+    ],
+    [
+     "Welcome",
+     "settingsChecked",
+     true
+    ],
+    [
+     "Welcome",
+     "announced",
+     true
+    ],
+    [
+     "Welcome",
+     "seen",
+     "2026.11.29"
+    ],
+    [
+     "Welcome",
+     "notes",
+     [
+      {
+       "group": "The notch",
+       "text": "Super long changelog heading that wraps cleanly across lines without overlapping the icon or clipping at two hundred percent text scale."
+      },
+      {
+       "group": "Design",
+       "text": "Appearance: deterministic brand marks, bundled Geist fallback, and desktop app font synchronization with receipt-backed rollback."
+      },
+      {
+       "group": "System",
+       "text": "Listening ports: one-click stop, force-stop escalation, and local vs LAN network badges."
+      },
+      {
+       "group": "Storage",
+       "text": "Sweep: clean disk reclamation for idle project build artifacts and caches."
+      },
+      {
+       "group": "Agents",
+       "text": "Unified session tracking: Kitty terminals, T3 Code, and desktop hooks with failed-state badges."
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "welcome/empty",
+   "name": "welcome",
+   "panel": "WelcomePanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "version",
+     "0.1.0"
+    ],
+    [
+     "Welcome",
+     "loaded",
+     true
+    ],
+    [
+     "Welcome",
+     "settingsChecked",
+     true
+    ],
+    [
+     "Welcome",
+     "announced",
+     true
+    ],
+    [
+     "Welcome",
+     "seen",
+     "0.0.9"
+    ],
+    [
+     "Welcome",
+     "notes",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-loading",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "clear",
+     []
+    ],
+    [
+     "Ports",
+     "staged",
+     true
+    ],
+    [
+     "Ports",
+     "ready",
+     false
+    ],
+    [
+     "Ports",
+     "failed",
+     false
     ]
    ]
   }

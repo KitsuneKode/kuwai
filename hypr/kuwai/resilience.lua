@@ -198,6 +198,17 @@ end
 
 K.battery = K.battery or { low = 10, critical = 4, critical_action = "suspend" }
 
+function R.critical_command(action)
+	if action == "hibernate" then
+		return "systemctl hibernate || systemctl suspend"
+	end
+	return "systemctl suspend"
+end
+
+function R.critical_verb(action)
+	return action == "hibernate" and "hibernate (or sleep, if it can’t)" or "sleep"
+end
+
 local BAT
 for _, b in ipairs({ "BAT0", "BAT1", "BAT2", "CMB0" }) do
 	if K.read_line("/sys/class/power_supply/" .. b .. "/capacity") then
@@ -221,16 +232,16 @@ if K.feature("battery_guard") and BAT then
 		if cap <= K.battery.critical and not pending then
 			pending = true
 			R.save()
-			hl.exec_cmd(K.bin .. "/kuwai-notify -u critical -a kuwai -i battery-empty 'Battery " .. cap .. "% — saving your session' 'Plug in within 30 seconds, or the laptop will " .. K.battery.critical_action .. ".'")
+			hl.exec_cmd(K.bin .. "/kuwai-notify -u critical -a kuwai -i battery-empty 'Battery " .. cap .. "% — saving your session' 'Plug in within 30 seconds, or the laptop will " .. R.critical_verb(K.battery.critical_action) .. ".'")
 			hl.timer(function()
 				pending = false
 				if K.read_line(BAT .. "/status") == "Discharging" then
-					hl.exec_cmd("systemctl " .. (K.battery.critical_action == "hibernate" and "hibernate" or "suspend"))
+					hl.exec_cmd(R.critical_command(K.battery.critical_action))
 				end
 			end, { timeout = 30000, type = "oneshot" })
 		elseif cap <= K.battery.low and not warned then
 			warned = true
-			hl.exec_cmd(K.bin .. "/kuwai-notify -u critical -a kuwai -i battery-caution 'Battery " .. cap .. "%' 'Plug in soon. At " .. K.battery.critical .. "% kuwai saves your session and suspends.'")
+			hl.exec_cmd(K.bin .. "/kuwai-notify -u critical -a kuwai -i battery-caution 'Battery " .. cap .. "%' 'Plug in soon. At " .. K.battery.critical .. "% kuwai saves your session and puts the laptop to " .. (K.battery.critical_action == "hibernate" and "hibernate" or "sleep") .. ".'")
 		end
 	end
 	K.defer(function()

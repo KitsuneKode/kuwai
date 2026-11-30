@@ -28,6 +28,7 @@ FocusScope {
     readonly property string kuwai: Paths.bin + "/kuwai"
     readonly property var sections: SettingsIndex.sections   // services/SettingsIndex (the launcher searches it too)
     property int current: 0
+    property string initialPage: ""
     property alias searchText: search.text       // for the screenshot preview (TestHook)
 
     // ── Search ── every row of every page (SettingsIndex.find): the sidebar
@@ -88,7 +89,8 @@ FocusScope {
         if (i >= 0) current = i;
         if (page) Island.settingsPage = "";
     }
-    Component.onCompleted: goTo(Island.settingsPage)
+    onInitialPageChanged: if (initialPage) { goTo(initialPage); Qt.callLater(() => sideFlick.reveal(current)); }
+    Component.onCompleted: { goTo(initialPage || Island.settingsPage); Qt.callLater(() => sideFlick.reveal(current)); }
     Connections { target: Island; function onSettingsPageChanged() { settings.goTo(Island.settingsPage); } }
 
     // ↑ ↓ sections · Tab / ⇧Tab the page's controls (Tab used to switch
@@ -111,7 +113,20 @@ FocusScope {
         else return;
         event.accepted = true;
     }
-    onCurrentChanged: { scrollTo.stop(); pageFlick.contentY = 0; if (!query) sideFlick.reveal(current); markLater.restart(); }
+    Spring {
+        id: pageSpring
+        tier: Theme.springModerate
+        target: 1
+        epsilon: 0.005
+        Component.onCompleted: settle()
+    }
+    onCurrentChanged: {
+        scrollTo.stop();
+        pageFlick.contentY = 0;
+        if (!query) sideFlick.reveal(current);
+        markLater.restart();
+        if (!Theme.reduceMotion) { pageSpring.value = Math.min(pageSpring.value, 0.4); pageSpring.target = 1; }
+    }
     // A control reached with Tab scrolls into view.
     readonly property Item focusedItem: Window.activeFocusItem
     onFocusedItemChanged: {
@@ -137,31 +152,30 @@ FocusScope {
             id: searchBox
             x: 10; y: 12
             width: parent.width - 20
-            height: Theme.sp(32)
-            radius: 9
+            height: Theme.sp(36)
+            radius: Theme.r2
             color: Qt.rgba(1, 1, 1, search.activeFocus ? 0.10 : 0.06)
             border.width: 1
             border.color: search.activeFocus ? Theme.edge(3) : Theme.edge(0)
             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
             Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 id: searchGlyph
                 anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
-                text: "\u{f0349}"                                   // magnify
-                font.family: Theme.fontGlyph; font.pixelSize: 14
+                name: "magnifying-glass"
+                size: Theme.glyphS
                 color: Theme.textTertiary
             }
             TextInput {
                 id: search
                 anchors { left: searchGlyph.right; right: clearSearch.visible ? clearSearch.left : parent.right; leftMargin: 7; rightMargin: 8; verticalCenter: parent.verticalCenter }
                 color: Theme.textPrimary
-                selectionColor: Qt.alpha(Theme.blue, 0.5)
+                selectionColor: Qt.alpha(Theme.accent, 0.5)
                 selectedTextColor: Theme.textPrimary
                 font.family: Theme.fontText
-                font.pixelSize: Theme.sp(13)          // what you type grows with Text size, as its placeholder does
-                font.variableAxes: ({ "opsz": Theme.opszFor(13), "wght": Theme.wRegular })
-                font.letterSpacing: Theme.tracking(13, false)
+                font.pixelSize: Theme.sp(Theme.tSub)
+                font.variableAxes: Theme.axesFor(Theme.sp(Theme.tSub))
+                font.letterSpacing: Theme.tracking(Theme.sp(Theme.tSub), false)
                 renderType: Text.NativeRendering
                 cursorDelegate: SpringCaret {}
                 clip: true
@@ -192,13 +206,12 @@ FocusScope {
                 Accessible.description: !settings.query ? "Type to find any setting"
                     : settings.results.length === 1 ? "1 result" : settings.results.length + " results"
             }
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 id: clearSearch
                 visible: search.text !== ""
                 anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
-                text: "\u{f0159}"                                   // close-circle
-                font.family: Theme.fontGlyph; font.pixelSize: 14
+                name: "x-circle"
+                size: Theme.glyphS
                 color: clearArea.containsMouse ? Theme.textSecondary : Theme.textTertiary
                 Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                 MouseArea {
@@ -228,15 +241,29 @@ FocusScope {
               if (y < contentY) contentY = y;
               else if (y + h > contentY + height) contentY = y + h - height;
           }
+        Item {
+            id: sideWrap
+            visible: !settings.query
+            width: parent.width
+            height: sideCol.implicitHeight
+            FluidHighlight {
+                z: 0
+                target: !settings.query && settings.current >= 0 && settings.current < sideRep.count ? sideRep.itemAt(settings.current) : null
+                lit: target !== null
+                radius: Theme.r2
+                fill: Theme.wash(2)
+                glideKeys: true
+            }
         Column {
             id: sideCol
-            visible: !settings.query
+            z: 1
             width: parent.width
             spacing: 2
             Accessible.role: Accessible.PageTabList
             Accessible.name: "Settings"
 
             Repeater {
+                id: sideRep
                 model: settings.sections
                 Rectangle {
                     id: item
@@ -245,19 +272,19 @@ FocusScope {
                     readonly property bool on: settings.current === index
                     width: parent.width
                     height: Math.max(36, sideLabel.implicitHeight + 10)
-                    radius: 9
-                    color: on ? Theme.wash(2) : itemArea.containsMouse ? Theme.rowHover : "transparent"
+                    radius: Theme.r2
+                    color: !on && itemArea.containsMouse ? Theme.rowHover : "transparent"
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                     Rectangle {
                         id: chip
                         x: 8; anchors.verticalCenter: parent.verticalCenter
-                        width: 24; height: 24; radius: 7
+                        width: Theme.sp(24); height: Theme.sp(24); radius: Theme.r1 - 1
                         color: item.modelData.tint
-                        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: item.modelData.glyph; font.family: Theme.fontGlyph; font.pixelSize: 14; color: "white" }
+                        Icon { anchors.centerIn: parent; nerd: item.modelData.glyph; size: Theme.sp(Theme.tBody); color: Theme.inkOnFill(item.modelData.tint) }
                     }
                     Label { id: sideLabel; anchors { left: chip.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                     wrapMode: Text.Wrap; maximumLineCount: 2
-                    text: item.modelData.label; size: Theme.tBody; weight: item.on ? Theme.wMedium : Theme.wRegular }
+                    text: item.modelData.label; size: Theme.tBody; weight: Theme.wMedium; color: item.on ? Theme.textPrimary : Theme.textSecondary }
                     MouseArea { id: itemArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: settings.current = item.index }
                     Accessible.role: Accessible.PageTab
                     Accessible.name: item.modelData.label
@@ -265,6 +292,7 @@ FocusScope {
                     Accessible.onPressAction: settings.current = item.index
                 }
             }
+        }
         }
         // What the search found: the row's name, and where it lives.
         Column {
@@ -289,9 +317,9 @@ FocusScope {
                     Rectangle {
                         id: resChip
                         x: 8; anchors.verticalCenter: parent.verticalCenter
-                        width: 22; height: 22; radius: 6
+                        width: Theme.sp(22); height: Theme.sp(22); radius: Theme.r1 - 2
                         color: res.modelData.section.tint
-                        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: res.modelData.section.glyph; font.family: Theme.fontGlyph; font.pixelSize: 13; color: "white" }
+                        Icon { anchors.centerIn: parent; nerd: res.modelData.section.glyph; size: Theme.sp(Theme.tSub); color: Theme.inkOnFill(res.modelData.section.tint) }
                     }
                     Column {
                         id: resText
@@ -363,7 +391,9 @@ FocusScope {
             Loader {
                 id: page
                 width: parent.width
-                sourceComponent: [barPage, clockPage, notifPage, assistantPage, motionPage, keyboardPage, shortcutsPage, pointerPage, displaysPage, islandRestPage, dictationPage, soundPage, workspacesPage, powerPage, saverPage, timePage, clipboardPage, updatesPage, aboutPage][settings.current]
+                opacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, pageSpring.value))
+                transform: Translate { y: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, pageSpring.value))) * Theme.s2 }
+                sourceComponent: [barPage, clockPage, notifPage, assistantPage, appearancePage, motionPage, keyboardPage, shortcutsPage, pointerPage, displaysPage, islandRestPage, dictationPage, soundPage, workspacesPage, powerPage, saverPage, timePage, clipboardPage, updatesPage, aboutPage][settings.current]
             }
         }
         ScrollFade { flickable: pageFlick }
@@ -635,6 +665,73 @@ FocusScope {
                         options: [{ id: "1", label: "100 %" }, { id: "1.1", label: "110 %" }, { id: "1.2", label: "120 %" }, { id: "1.5", label: "150 %" }, { id: "2", label: "200 %" }]
                         current: String(Settings.textScale)
                         onPicked: id => Settings.set("textScale", Number(id))
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: appearancePage
+        Column {
+            id: appCol
+            spacing: 18
+            SettingsGroup {
+                title: "Typography"
+                SettingsRow {
+                    key: "fontProfile"
+                    label: "Font"
+                    detail: Settings.fontProfile === "auto" ? "Auto · using " + Fonts.profileLabel : "Interface typeface"
+                    Segmented {
+                        options: [
+                            { id: "auto", label: "Auto" },
+                            { id: "sf-rounded", label: "SF Rounded", disabled: !Fonts.hasSfRoundedProfile },
+                            { id: "sf", label: "SF", disabled: !Fonts.hasSf },
+                            { id: "geist", label: "Geist" },
+                            { id: "inter", label: "Inter", disabled: Fonts.interFamily === "" },
+                            { id: "system", label: "System" }]
+                        current: Settings.fontProfile
+                        onPicked: id => Settings.set("fontProfile", id)
+                    }
+                }
+                SettingsRow {
+                    key: "clockFont"
+                    label: "Clock"
+                    detail: Settings.clockFont === "auto" ? "Auto · using " + Fonts.clockLabel : "Island and lock screen numerals"
+                    Segmented {
+                        options: [
+                            { id: "auto", label: "Auto" },
+                            { id: "sf-rounded", label: "Rounded", disabled: !Fonts.hasSfRounded },
+                            { id: "geist", label: "Geist" },
+                            { id: "sf-display", label: "Display", disabled: !Fonts.hasSfDisplay }]
+                        current: Settings.clockFont
+                        onPicked: id => Settings.set("clockFont", id)
+                    }
+                }
+                SettingsRow {
+                    key: "monoFont"
+                    label: "Monospace"
+                    detail: Settings.monoFont === "auto" ? "Auto · using " + Fonts.monoLabel : "Code, paths and terminals"
+                    Segmented {
+                        options: [
+                            { id: "auto", label: "Auto" },
+                            { id: "sf-mono", label: "SF Mono", disabled: !Fonts.hasMono("sf-mono") },
+                            { id: "geist-mono", label: "Geist" },
+                            { id: "monolisa", label: "MonoLisa", disabled: !Fonts.hasMono("monolisa") },
+                            { id: "dank-mono", label: "Dank Mono", disabled: !Fonts.hasMono("dank-mono") },
+                            { id: "jetbrains", label: "JetBrains", disabled: !Fonts.hasMono("jetbrains") },
+                            { id: "maple", label: "Maple", disabled: !Fonts.hasMono("maple") },
+                            { id: "iosevka", label: "Iosevka", disabled: !Fonts.hasMono("iosevka") }]
+                        current: Settings.monoFont
+                        onPicked: id => Settings.set("monoFont", id)
+                    }
+                }
+                SettingsRow {
+                    key: "appsUseKuwaiFonts"
+                    label: "Apps use kuwai’s fonts"
+                    detail: "Match desktop apps and browsers to your font choices"
+                    Toggle {
+                        on: Settings.appsUseKuwaiFonts
+                        onToggled: Settings.set("appsUseKuwaiFonts", !on)
                     }
                 }
             }

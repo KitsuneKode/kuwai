@@ -5,30 +5,24 @@ import qs.components
 Column {
     id: empty
     property string icon: ""
+    property string iconStyle: "duotone"
     property string glyph: ""
     property string title: ""
     property string body: ""
     property string actionLabel: ""
+    property string actionKind: "secondary"
     signal actionTriggered()
 
     spacing: Theme.s2
     width: parent ? parent.width : Theme.sp(260)
 
     Icon {
-        visible: empty.icon !== ""
+        visible: empty.icon !== "" || empty.glyph !== ""
         anchors.horizontalCenter: parent.horizontalCenter
         name: empty.icon
+        nerd: empty.glyph
+        style: empty.iconStyle
         size: Theme.sp(Theme.glyphXL)
-        color: Theme.textTertiary
-    }
-
-    Text {
-        visible: empty.icon === "" && empty.glyph !== ""
-        anchors.horizontalCenter: parent.horizontalCenter
-        textFormat: Text.PlainText
-        text: empty.glyph
-        font.family: Theme.fontGlyph
-        font.pixelSize: Theme.sp(Theme.tTitle1)
         color: Theme.textTertiary
     }
 
@@ -56,6 +50,7 @@ Column {
     Button {
         visible: empty.actionLabel !== ""
         anchors.horizontalCenter: parent.horizontalCenter
+        kind: empty.actionKind
         text: empty.actionLabel
         onClicked: empty.actionTriggered()
     }

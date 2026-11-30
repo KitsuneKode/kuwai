@@ -1,0 +1,111 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+const schema = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      name: "Extending kuwai",
+      url: "https://kuwai.kitsunekode.in/extending/",
+      description: "Custom launcher providers, island capsules, Omarchy theme import, and declarative JSON panels.",
+      isPartOf: { "@id": "https://kuwai.kitsunekode.in/#website" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://kuwai.kitsunekode.in/" },
+        { "@type": "ListItem", position: 2, name: "Extending", item: "https://kuwai.kitsunekode.in/extending/" }
+      ]
+    }
+  ]
+};
+---
+<BaseLayout
+  title="Extending kuwai: Providers, capsules, themes, and panels"
+  description="Extend kuwai safely with custom launcher providers, island capsules, data-only Omarchy theme import, and declarative JSON panels."
+  canonicalPath="/extending/"
+  ogImage="/og-image.png"
+  solidHeader={true}
+  schemaJson={schema}
+>
+  <main class="subpage-main">
+    <section class="subpage-head">
+      <div class="container">
+        <h1 class="subpage-title">Extending kuwai</h1>
+        <p class="section-intro">
+          kuwai keeps its shell safe by separating extension data from executable code. You can add launcher search providers, custom island capsules, and imported themes today without loading untrusted QML.
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Custom capsules &amp; launcher providers</h2>
+          <p class="section-intro">Drop a JSON manifest in <code>~/.config/kuwai/providers/</code> to register a custom launcher prefix, or push live status pills beside the notch from any script with <code>kuwai capsule</code>.</p>
+        </div>
+
+        <div class="req-grid">
+          <div class="info-card">
+            <h3>Island capsules</h3>
+            <p class="card-p">Publish short-lived or persistent capsules from build scripts, timers, or monitors. Everything is plain text and expires cleanly on TTL.</p>
+            <pre class="terminal-code inline-pre"><code>kuwai capsule set deploy "Building…" --tone info --ttl 120
+kuwai capsule clear deploy</code></pre>
+          </div>
+
+          <div class="info-card">
+            <h3>Launcher providers</h3>
+            <p class="card-p">JSON files under <code>~/.config/kuwai/providers/*.json</code> add custom prefixes to <code>Super+A</code>. Results open only validated web/mail links or explicit commands.</p>
+            <pre class="terminal-code inline-pre"><code>~/.config/kuwai/providers/bookmarks.json</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Themes from Omarchy</h2>
+          <p class="section-intro">Import colours from any Omarchy theme without running its install hooks. Only <code>colors.toml</code> is parsed, hex values are strictly validated as <code>#RRGGBB</code>, and unmanaged user themes are never overwritten.</p>
+        </div>
+        <pre class="terminal-code"><code>kuwai-look import-omarchy ~/path/to/omarchy-theme --dry-run
+kuwai-look import-omarchy ~/path/to/omarchy-theme my-theme</code></pre>
+        <p class="section-intro">Writes <code>palette.toml</code> and <code>theme.toml</code> into <code>~/.local/share/kuwai-data/themes/</code>. Executable scripts and hooks beside <code>colors.toml</code> are ignored.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Declarative JSON panels</h2>
+          <p class="section-intro">Built-in integrations such as the Sweep idle-projects view render through <code>DeclarativePanel</code>: a strict JSON schema validated before display and drawn with kuwai's own typography, <code>DotBar</code>, notices, and buttons.</p>
+        </div>
+
+        <div class="req-grid">
+          <div class="info-card">
+            <h3>What a declarative panel describes</h3>
+            <ul class="plain-list">
+              <li>Hero metric, subtitle, proportional <code>dotBar</code> or progress <code>meter</code>, and clickable rows.</li>
+              <li>Enumerated intents (<code>refresh</code>, <code>reviewProject</code>, <code>copyInstall</code>, <code>openUrl</code>) validated against an allowlist.</li>
+              <li>Plain-text labels only (<code>Text.PlainText</code>); links pass through <code>Links.safeLink</code>.</li>
+            </ul>
+          </div>
+
+          <div class="info-card">
+            <h3>What is always refused</h3>
+            <ul class="plain-list">
+              <li>Arbitrary QML, JavaScript, or shell hooks inside panel data.</li>
+              <li>Unescaped markup or remote image loads inside text fields.</li>
+              <li>Free-form shell strings; every action passes arguments as arrays.</li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="section-footnote">
+          Further reading: <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/looks.md" class="inline-link" target="_blank" rel="noopener noreferrer">docs/manual/looks.md</a> · <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/DESIGN.md" class="inline-link" target="_blank" rel="noopener noreferrer">docs/DESIGN.md</a> · <a href="/island/" class="inline-link">Island and capsules</a>.
+        </p>
+      </div>
+    </section>
+  </main>
+</BaseLayout>

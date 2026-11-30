@@ -122,7 +122,7 @@ Item {
     Component.onCompleted: {
         item.cardHeight = naturalHeight;
         lastExpanded = stack.expanded;
-        if (item.leaving) { Notifs.left(item); return; }
+        if (item.leaving) { Qt.callLater(() => Notifs.left(item)); return; }
         // Mount on the next frame so the drop-in is animated.
         Qt.callLater(() => { card.mounted = true; });
         if (critical) arrival.start();

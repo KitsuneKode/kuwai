@@ -253,7 +253,7 @@ Singleton {
         readyScreens = ({});
         if (Theme.flushRecolor) Theme.flushRecolor();
         loadLimit.stop(); watchdog.stop(); settleLimit.stop();
-        handOff.stop(); go.stop(); recheck.stop(); landed.stop(); after.stop();
+        handOff.stop(); go.stop(); recheck.stop(); after.stop();
         reveal.stop(); fadeIn.stop(); fadeOut.stop(); swap.running = false;
     }
     function bail(why) {
@@ -348,6 +348,7 @@ Singleton {
             root.swapGuard = null;
             if (root.toLive) root.liveHeld = true;
             else if (root.liveThumb) Quickshell.execDetached([Paths.bin + "/kuwai-livewall", "stop"]);
+            if (swap.running) swap.running = false;
             swap.command = root.awwwCommand(root.next, root.targetOutputs);
             swap.running = true;
             if (root.startFn) { const s = root.startFn; root.startFn = null; s(); }
@@ -367,7 +368,7 @@ Singleton {
     }
     Process {
         id: swap
-        onExited: code => { if (code === 0) landed.restart(); }
+        onExited: code => { if (code === 0 && !check.running) check.running = true; }
     }
     function enterSettling() {
         if (phase !== "revealing") return;
@@ -452,7 +453,6 @@ Singleton {
         }
     }
     Timer { id: recheck; interval: 120; onTriggered: if (root.phase === "settling") check.running = true }
-    Timer { id: landed; interval: 40; onTriggered: { root.swapped = true; if (root.phase === "settling") root.leave(); } }
     Timer { id: settleLimit; interval: 4000; onTriggered: if (root.phase === "settling") root.force("awww hadn't switched") }
 
     function force(why) {

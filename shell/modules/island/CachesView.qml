@@ -102,6 +102,7 @@ Item {
     Process { id: acker; command: [Paths.bin + "/kuwai-job", "ack", "storage"] }
 
     ScrollFade { flickable: flick }
+    ScrollHint { flickable: flick; inside: true }
     Flickable {
         id: flick
         anchors.fill: parent

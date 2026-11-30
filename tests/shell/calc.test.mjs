@@ -1,5 +1,3 @@
-// The launcher's calculator (shell/services/calc.js), from its own source.
-//   bun test tests/shell/calc.test.mjs
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 

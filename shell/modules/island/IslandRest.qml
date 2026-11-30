@@ -263,12 +263,11 @@ Item {
         visible: actChip.visible || show > 0
         NumberAnimation on show { id: actOut; running: false; to: 0; duration: Theme.quickMs - 10; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     }
-    Timer {
-        interval: 1000; repeat: true; triggeredOnStart: true
-        running: rest.onScreen && actChip.visible && rest.actReveal >= 1 && !Theme.reduceMotion
-        onTriggered: actGhost.scheduleUpdate()
+    NumberAnimation {
+        id: actIn
+        target: rest; property: "actReveal"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
+        onFinished: if (rest.onScreen && actChip.visible && !Theme.reduceMotion) actGhost.scheduleUpdate()
     }
-    NumberAnimation { id: actIn; target: rest; property: "actReveal"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
 
     property real meetNow: Date.now()
     Timer {
@@ -320,6 +319,20 @@ Item {
                 color: "transparent"
                 visible: momentPic.status === Image.Ready
                 Image { id: momentPic; anchors.fill: parent; source: momentLead.m.image || ""; sourceSize: Qt.size(44, 44); fillMode: momentLead.m.round ? Image.PreserveAspectCrop : Image.PreserveAspectFit; asynchronous: true; mipmap: true }
+            }
+            Rectangle {
+                visible: !!momentLead.m.t3Badge && momentPic.status === Image.Ready && momentT3Badge.status === Image.Ready
+                anchors { right: parent.right; bottom: parent.bottom; rightMargin: -2; bottomMargin: -2 }
+                width: Math.round(parent.width * 0.5); height: width; radius: Math.round(width / 3)
+                color: Theme.cutout
+                Image {
+                    id: momentT3Badge
+                    anchors.centerIn: parent
+                    width: parent.width - 2; height: width
+                    sourceSize: Qt.size(20, 20)
+                    source: momentLead.m.t3Badge || ""
+                    smooth: true; mipmap: true
+                }
             }
             Text { textFormat: Text.PlainText; visible: !momentPic.visible; anchors.centerIn: parent; text: parent.parent.m.glyph || ""; font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphM; color: parent.parent.m.kind !== "device" && parent.parent.m.tone ? parent.parent.m.tone : Theme.textPrimary }
         }
@@ -627,9 +640,21 @@ Item {
         Accessible.onPressAction: Meeting.openOn(rest.bar.screenName)
     }
     Row {
-        visible: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse)
+        visible: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse) || (Clipboard.recSince > 0 && rest.activity !== "rec")
         spacing: 7
         anchors.verticalCenter: parent.verticalCenter
+        Rectangle {
+            visible: Clipboard.recSince > 0 && rest.activity !== "rec"
+            anchors.verticalCenter: parent.verticalCenter
+            width: 6; height: 6; radius: 3
+            color: Theme.red
+            HoverHandler { id: recAsideHover; margin: 6; cursorShape: Qt.PointingHandCursor }
+            TapHandler { margin: 6; onTapped: Clipboard.recordKey() }
+            Tip { text: "Recording " + (Clipboard.recTarget || "the screen") + " · click to stop"; shown: recAsideHover.hovered; below: true }
+            Accessible.role: Accessible.Button
+            Accessible.name: "Stop recording " + (Clipboard.recTarget || "the screen")
+            Accessible.onPressAction: Clipboard.recordKey()
+        }
         Rectangle {
             visible: Activities.micInUse
             anchors.verticalCenter: parent.verticalCenter
@@ -681,14 +706,14 @@ Item {
         // Rest on it: the T3 panel (threads, who's waiting). Click: T3 Code.
         RestMark {
             id: t3mark
-            visible: T3Code.total > 0 && !rest.stageTaken && !Settings.islandSplit && rest.shows("t3")
+            visible: (T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !Settings.islandSplit && rest.shows("t3")
             anchors.verticalCenter: parent.verticalCenter
             wordmark: rest.mini && !rest.musicSides ? "" : "T3"
             // T3 ③: the count in a ring that turns while threads work, solid
             // orange (with how many) when one needs you. Hover says which.
-            value: T3Code.waiting > 0 ? String(T3Code.waiting) : String(T3Code.running)
-            ring: T3Code.waiting > 0 ? "solid" : "spin"
-            tone: T3Code.waiting > 0 ? Theme.orange : Theme.cyan
+            value: T3Code.waiting > 0 ? String(T3Code.waiting) : Agents.t3FailedCount > 0 && T3Code.running === 0 ? String(Agents.t3FailedCount) : String(T3Code.running)
+            ring: T3Code.waiting > 0 || (Agents.t3FailedCount > 0 && T3Code.running === 0) ? "solid" : "spin"
+            tone: T3Code.waiting > 0 ? Theme.orange : Agents.t3FailedCount > 0 && T3Code.running === 0 ? Theme.red : Theme.cyan
             previews: true
             onPreviewRequested: if (Island.panel === "") Island.preview("t3", rest.bar.screenName)
             onClicked: T3Code.openBest()
@@ -723,7 +748,7 @@ Item {
             visible: !!Display.hdrOn[rest.bar.screenName] && rest.shows("hdr")
             anchors.verticalCenter: parent.verticalCenter
             text: "HDR"
-            size: Theme.tCaption; weight: Theme.wSemibold
+            size: Theme.tCaption; compact: true; weight: Theme.wSemibold
             color: Theme.yellow
             HoverHandler { id: hdrHover; margin: 6 }
             Tip {

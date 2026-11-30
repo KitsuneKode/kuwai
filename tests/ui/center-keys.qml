@@ -1,11 +1,3 @@
-// The notification center from the keyboard alone (bin/kuwai-ui-test --case
-// center-keys): the real CenterContent with a stand-in for Center's shared
-// state, keys sent by QtTest into a private window. Sound and Controls are
-// entered from the search field and left with Esc or typing; a selected
-// notification's buttons and snooze are reached; Ctrl+Tab cycles the three tabs.
-// The sandboxed qs crashes tearing the center down at quit (it did before
-// these keys existed, 2026-11-20); the harness counts a crash only after a
-// full pass as a pass, and says so.
 import QtQuick
 import QtQuick.Window
 import QtTest
@@ -48,7 +40,6 @@ ShellRoot {
         Timer {
             interval: 600; running: true
             onTriggered: {
-                // Ctrl+Tab steps through the three tabs and comes round (it landed on nothing).
                 Notifs.centerTab = "notifications";
                 content.search.forceActiveFocus();
                 const seen = [];
@@ -57,7 +48,6 @@ ShellRoot {
                 t.keyClick(Qt.Key_Backtab, Qt.ControlModifier | Qt.ShiftModifier);
                 if (Notifs.centerTab !== "controls") { scene.fail("Ctrl+Shift+Tab went to " + Notifs.centerTab); return; }
 
-                // Controls: ↓ from the search enters the tiles; Tab walks; typing goes back with the key.
                 content.search.forceActiveFocus();
                 t.wait(50);
                 t.keyClick(Qt.Key_Down);
@@ -69,7 +59,6 @@ ShellRoot {
                 if (scene.focused() !== content.search || content.search.text !== "q") { scene.fail("typing in Controls did not return to the search with the key"); return; }
                 content.search.text = "";
 
-                // Sound: in with ↓, Esc returns to the search.
                 Notifs.centerTab = "sound";
                 t.wait(50);
                 content.search.forceActiveFocus();
@@ -78,7 +67,6 @@ ShellRoot {
                 t.keyClick(Qt.Key_Escape);
                 if (scene.focused() !== content.search) { scene.fail("Esc in Sound did not return to the search"); return; }
 
-                // Notifications: a selected row's buttons by Space, snooze by S, back by Esc.
                 Notifs.centerTab = "notifications";
                 Notifs.items = [{ id: 9001, app: "Fixture", title: "A message", body: "Hello there, a body long enough to read.", time: Date.now(), url: "https://example.com/x", actions: [], status: "", statusGlyph: "", statusTone: "", severity: "normal" }];
                 t.wait(300);

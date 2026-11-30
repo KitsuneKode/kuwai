@@ -16,14 +16,11 @@ ROOT = Path(__file__).resolve().parents[2]
 SHELL = ROOT / "shell"
 THEME = SHELL / "config" / "Theme.qml"
 
-# Theme's own members sit one level in (4 spaces); deeper ones belong to its
-# FileViews and adapters and aren't reachable as Theme.<name>.
 DECL = re.compile(r"^ {4}(?:readonly\s+)?property\s+[\w.<>]+\s+(\w+)\b", re.M)
 FUNC = re.compile(r"^ {4}function\s+(\w+)\s*\(", re.M)
 USE = re.compile(r"(?<![\w.])Theme\.([A-Za-z_]\w*)(?:\.([A-Za-z_]\w*))?")
 MAP = re.compile(r"^ {4}readonly\s+property\s+var\s+(\w+)\s*:\s*\(\{(.*?)\}\)", re.M | re.S)
 KEY = re.compile(r"(?:^|[{,])\s*([A-Za-z_]\w*)\s*:")
-# Members every QML object has (Theme is a Singleton); not tokens.
 BUILTIN = {"objectName", "toString", "destroy"}
 
 
@@ -52,7 +49,6 @@ def theme():
     names = DECL.findall(text)
     maps = {}
     for name, body in MAP.findall(text):
-        # Top-level keys only: drop nested arrays/objects before reading keys.
         flat, depth = [], 0
         for ch in body:
             if ch in "[{(":
@@ -95,7 +91,6 @@ class ThemeNames(unittest.TestCase):
 
     def test_the_guard_reads_theme(self):
         names, funcs, maps = theme()
-        # If the patterns stop matching, the tests above pass vacuously.
         self.assertIn("pressMs", names)
         self.assertIn("tracking", funcs)
         self.assertIn("sky", maps.get("duskPalette", set()))

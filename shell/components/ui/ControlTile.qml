@@ -57,12 +57,11 @@ Rectangle {
         width: 34; height: 34; radius: 17
         color: tile.on ? tile.tone : Theme.wash(2)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-        Text {
-            textFormat: Text.PlainText
+        Icon {
             anchors.centerIn: parent
-            text: tile.glyph
-            font.family: Theme.fontGlyph
-            font.pixelSize: Theme.glyphS
+            nerd: tile.glyph
+            size: Theme.glyphS
+            active: tile.on
             color: tile.on && tile.tone === Theme.yellow ? Theme.inkOnLight : Theme.textPrimary
         }
     }
@@ -72,15 +71,13 @@ Rectangle {
         Label { width: parent.width; elide: Text.ElideRight; text: tile.title; size: Theme.tBody; weight: Theme.wSemibold }
         Label { width: parent.width; elide: Text.ElideRight; text: tile.subtitle; size: Theme.tFootnote; color: Theme.textTertiary }
     }
-    Text {
-        textFormat: Text.PlainText
+    Icon {
         id: chevron
         anchors { right: parent.right; rightMargin: tile.expandable ? 10 : 0; verticalCenter: parent.verticalCenter }
         width: tile.expandable ? implicitWidth : 0
         visible: tile.expandable
-        text: "\u{f0142}"                                     // chevron-right
-        font.family: Theme.fontGlyph
-        font.pixelSize: Theme.glyphS
+        name: "caret-right"
+        size: Theme.glyphS
         color: Theme.textTertiary
         rotation: tile.expanded ? 90 : 0
         Behavior on rotation { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }

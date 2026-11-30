@@ -83,17 +83,35 @@ Singleton {
     }
     readonly property var selected: list.length ? list[Math.max(0, Math.min(index, list.length - 1))] : null
 
+    property string pinnedAddr: ""
+    onListChanged: {
+        if (!active) return;
+        if (pinnedAddr) {
+            const i = list.findIndex(t => t.address === pinnedAddr);
+            if (i >= 0) { index = i; return; }
+        }
+        if (list.length) {
+            index = Math.max(0, Math.min(index, list.length - 1));
+            pinnedAddr = list[index].address;
+        } else {
+            index = 0;
+            pinnedAddr = "";
+        }
+    }
+    onIndexChanged: if (active && selected) pinnedAddr = selected.address
+
     // ── Flow ─────────────────────────────────────────────────────────────
     function begin(dir, app, ws) {
         if (!active) {
             if (Hyprland.activeToplevel) touch(Hyprland.activeToplevel.address);
             Hyprland.refreshToplevels();
             appOnly = !!app;
-            appClass = app ? classOf(Hyprland.activeToplevel) : "";
+            appClass = app ? (classOf(Hyprland.activeToplevel) || (list.length ? classOf(list[0]) : "")) : "";
             workspaceOnly = !!ws;
             active = true;
             // Start on the previous window (or the last, going back).
             index = list.length > 1 ? (dir > 0 ? 1 : list.length - 1) : 0;
+            pinnedAddr = selected ? selected.address : "";
             reveal.restart();
             return;
         }

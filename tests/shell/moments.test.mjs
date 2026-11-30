@@ -1,5 +1,3 @@
-// Moments' memory of announced calendar events is bounded: an event an hour
-// past its start is forgotten. `bun test tests/shell/moments.test.mjs`
 import { describe, expect, test } from "bun:test";
 import { awaySummary, dismissMoment, forgetAnnounced, nextHideInterval } from "../../shell/services/moments.mjs";
 
@@ -19,7 +17,7 @@ describe("forgetAnnounced", () => {
     let a = {};
     const start = 1_800_000_000_000;
     for (let i = 0; i < 1000; i++) {
-      const t = start + i * 30 * 60000;           // an event every half hour, for 20 days
+      const t = start + i * 30 * 60000;
       a = forgetAnnounced(a, t);
       a = { ...a, [`${t}|E${i}|10`]: true, [`${t}|E${i}|0`]: true };
     }

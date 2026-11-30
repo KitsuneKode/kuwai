@@ -93,8 +93,7 @@ def held(kind: str) -> bool:
         return False
 
 
-def status(kind: str, now: float | None = None) -> dict:
-    now = time.time() if now is None else now
+def _status_locked(kind: str, now: float) -> dict:
     s = read_state(kind)
     if s is None:
         return {"state": "none", "kind": kind}
@@ -106,12 +105,29 @@ def status(kind: str, now: float | None = None) -> dict:
     return s
 
 
-def ack(kind: str) -> dict:
+def status(kind: str, now: float | None = None) -> dict:
+    now = time.time() if now is None else now
     s = read_state(kind)
-    if s is not None and s["state"] in ("done", "lost") and not s.get("seen"):
-        s = {**s, "seen": True}
-        write_state(kind, s)
-    return s or {"state": "none", "kind": kind}
+    if s is None:
+        return {"state": "none", "kind": kind}
+    if s["state"] not in ("queued", "running"):
+        return s
+    jobs_dir().mkdir(parents=True, exist_ok=True, mode=0o700)
+    with open(start_lock_path(kind), "a") as gate:
+        fcntl.flock(gate, fcntl.LOCK_EX)
+        return _status_locked(kind, now)
+
+
+def ack(kind: str, expected_id: str | None = None) -> dict:
+    jobs_dir().mkdir(parents=True, exist_ok=True, mode=0o700)
+    with open(start_lock_path(kind), "a") as gate:
+        fcntl.flock(gate, fcntl.LOCK_EX)
+        s = read_state(kind)
+        if s is not None and s["state"] in ("done", "lost") and not s.get("seen"):
+            if expected_id is None or s.get("id") == expected_id:
+                s = {**s, "seen": True}
+                write_state(kind, s)
+        return s or {"state": "none", "kind": kind}
 
 
 def last_json(text: str):
@@ -126,18 +142,22 @@ def last_json(text: str):
 def run(kind: str, label: str, jid: str, cmd: list[str]) -> int:
     jobs_dir().mkdir(parents=True, exist_ok=True, mode=0o700)
     with open(lock_path(kind), "a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            return 3
-        base = {"id": jid, "kind": kind, "label": label, "started": int(time.time()), "seen": False}
-        write_state(kind, {**base, "state": "running"})
+        with open(start_lock_path(kind), "a") as gate:
+            fcntl.flock(gate, fcntl.LOCK_EX)
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return 3
+            base = {"id": jid, "kind": kind, "label": label, "started": int(time.time()), "seen": False}
+            write_state(kind, {**base, "state": "running"})
         try:
             p = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
             code, result = p.returncode, last_json(p.stdout)
         except (OSError, ValueError):
             code, result = 127, None
-        write_state(kind, {**base, "state": "done", "finished": int(time.time()), "code": code, "result": result})
+        with open(start_lock_path(kind), "a") as gate:
+            fcntl.flock(gate, fcntl.LOCK_EX)
+            write_state(kind, {**base, "state": "done", "finished": int(time.time()), "code": code, "result": result})
         return 0
 
 
@@ -146,7 +166,7 @@ def start(kind: str, label: str, cmd: list[str]) -> dict:
     with open(start_lock_path(kind), "a") as gate:
         fcntl.flock(gate, fcntl.LOCK_EX)
         now = time.time()
-        current = status(kind, now)
+        current = _status_locked(kind, now)
         if held(kind) or current["state"] in ("queued", "running"):
             return {"ok": False, "busy": True}
         jid = secrets.token_hex(4)
@@ -172,7 +192,12 @@ def split(args: list[str]) -> tuple[list[str], list[str]]:
 def main(argv: list[str]) -> int:
     head, cmd = split(argv)
     if len(head) >= 2 and head[0] in ("status", "ack") and KIND.match(head[1]):
-        print(json.dumps(status(head[1]) if head[0] == "status" else ack(head[1]), separators=(",", ":")))
+        if head[0] == "status":
+            out = status(head[1])
+        else:
+            expected = head[2] if len(head) >= 3 and head[2] else None
+            out = ack(head[1], expected)
+        print(json.dumps(out, separators=(",", ":")))
         return 0
     if len(head) == 3 and head[0] == "start" and KIND.match(head[1]) and cmd:
         out = start(head[1], head[2], cmd)

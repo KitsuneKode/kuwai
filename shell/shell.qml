@@ -48,6 +48,18 @@ ShellRoot {
         Quickshell.watchFiles = !Quickshell.shellDir.includes("/.local/share/kuwai/");
         reaper.running = true;
     }
+    property string _fontSyncSig: ""
+    readonly property string _wantFontSig: Settings.fontProfile + "|" + Settings.monoFont + "|" + (Settings.appsUseKuwaiFonts ? "1" : "0")
+    readonly property bool _fontsSettled: Settings.loaded && !Settings.pending
+    on_FontsSettledChanged: _maybeSyncAppFonts()
+    on_WantFontSigChanged: _maybeSyncAppFonts()
+    function _maybeSyncAppFonts() {
+        if (!_fontsSettled) return;
+        if (_fontSyncSig === "") { _fontSyncSig = _wantFontSig; return; }
+        if (_fontSyncSig === _wantFontSig) return;
+        _fontSyncSig = _wantFontSig;
+        Apps.run([Paths.bin + "/kuwai-fonts", "apply"]);
+    }
     Process {
         id: reaper
         command: [Paths.bin + "/kuwai-reap"]

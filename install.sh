@@ -153,14 +153,14 @@ check_deps() {
         name=${f%%:*}; p=${f#*:}
         if grep -qx -- "$name\( Variable\)\?" <<<"$have"; then [ $PRINT_MISSING = 1 ] || ok "font: $name"
         elif [ "$name" = Inter ] && [ $sf = 1 ]; then :
-        else [ $PRINT_MISSING = 1 ] || warn "missing font: $name (package $p; the shell falls back to sans-serif)"; fonts+=("$p"); fi
+        else [ $PRINT_MISSING = 1 ] || warn "missing font: $name (package $p; the shell uses bundled Geist and Phosphor by default)"; fonts+=("$p"); fi
     done <<<"$FONTS_LIST"
     if [ $PRINT_MISSING = 1 ]; then
         for p in "${missing[@]}" "${fonts[@]}"; do printf '%s\n' "$p"; done
         return 0
     fi
-    [ $sf = 1 ] && ok "font: SF Pro (found: the shell uses it instead of Inter)" \
-        || say "  (SF Pro is used instead of Inter if you install it yourself; Apple's licence limits it to Apple platforms)"
+    [ $sf = 1 ] && ok "font: SF Pro (found: the shell uses it ahead of bundled Geist)" \
+        || say "  (bundled Geist is the default; SF Pro is used automatically if you install it yourself — Apple's licence limits it to Apple platforms)"
     if [ ${#missing[@]} -gt 0 ] || [ ${#fonts[@]} -gt 0 ]; then
         if [ $DEPS = 1 ] && [ $DRY = 0 ]; then
             local pflags=(--needed)

@@ -35,7 +35,9 @@ FocusScope {
     // ── Files (fd over your home), a moment after you stop typing ────────
     readonly property string home: Quickshell.env("HOME") || ""
     property var fileHits: []
+    property int fileGen: 0
     onQueryChanged: {
+        fileGen++;
         fileHits = [];
         // Not for a mode, nor "kill …" / "port …" (the process list).
         if (query.trim().length >= 3 && !/^[:;=>!]/.test(query) && !/^\s*(?:kill(?:all)?|pkill|force[ -]?quit|(?:free\s+)?port)\s+\S/i.test(query)) fileSoon.restart(); else fileSoon.stop();
@@ -43,19 +45,23 @@ FocusScope {
         if (hasQalc && !calcHit && Calc.looksLikeMath(query)) qalcSoon.restart();
         else { qalcSoon.stop(); qalcOut = ""; qalcFor = ""; }
     }
-    Timer { id: fileSoon; interval: 160; onTriggered: { files.running = false; files.running = true; } }
+    Timer { id: fileSoon; interval: 160; onTriggered: { files.gen = ++launcher.fileGen; files.running = false; files.running = true; } }
     Process {
         id: files
+        property int gen: 0
         // The query is an argument ("$1"), never part of the command.
         command: ["sh", "-c", "cd \"$HOME\" && timeout 1.5 fd --ignore-case --max-results 8 --max-depth 6 --exclude node_modules --exclude .cache --exclude .git --exclude .local/share/Steam --exclude .npm --exclude .cargo --exclude .rustup -- \"$1\" 2>/dev/null", "sh", launcher.query.trim()]
         stdout: StdioCollector {
-            onStreamFinished: launcher.fileHits = text.split("\n").filter(x => x).map(rel => {
-                const isDir = rel.endsWith("/");
-                const clean = rel.replace(/\/$/, "");
-                const cut = clean.lastIndexOf("/");
-                return { kind: "file", path: launcher.home + "/" + clean, dir: isDir, name: cut >= 0 ? clean.slice(cut + 1) : clean,
-                         sub: "~/" + (cut >= 0 ? clean.slice(0, cut) : ""), glyph: isDir ? "\u{f024b}" : "\u{f0214}" };
-            })
+            onStreamFinished: {
+                if (files.gen !== launcher.fileGen) return;
+                launcher.fileHits = text.split("\n").filter(x => x).map(rel => {
+                    const isDir = rel.endsWith("/");
+                    const clean = rel.replace(/\/$/, "");
+                    const cut = clean.lastIndexOf("/");
+                    return { kind: "file", path: launcher.home + "/" + clean, dir: isDir, name: cut >= 0 ? clean.slice(cut + 1) : clean,
+                             sub: "~/" + (cut >= 0 ? clean.slice(0, cut) : ""), glyph: isDir ? "\u{f024b}" : "\u{f0214}" };
+                });
+            }
         }
     }
     // Claude / Codex in the folder of the window you came from (bin/kuwai-agent).
@@ -611,12 +617,11 @@ FocusScope {
         x: 20; y: 12                    // the panel's one gutter (its footer's)
         width: parent.width - 40
         height: 40
-        Text {
+        Icon {
             id: lens
             anchors.verticalCenter: parent.verticalCenter
-            text: "\u{f0349}"
-            font.family: Theme.fontGlyph
-            font.pixelSize: 18
+            name: "magnifying-glass"
+            size: Theme.glyphM
             color: Theme.textTertiary
         }
         TextInput {
