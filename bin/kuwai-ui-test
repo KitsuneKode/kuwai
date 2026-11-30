@@ -130,6 +130,9 @@ def main():
             calm = private/'meminfo'
             calm.write_text('MemTotal:       32000000 kB\nMemFree:        20000000 kB\nMemAvailable:   24000000 kB\nSwapTotal:       8000000 kB\nSwapFree:        8000000 kB\n')
             command[-2:-2] = ['--ro-bind',str(calm),'/proc/meminfo']
+            welcomed = private/'welcomed'
+            welcomed.write_text('0\n')
+            command[-2:-2] = ['--dir','/run/test/kuwai','--ro-bind',str(welcomed),'/run/test/kuwai/welcomed']
         env={'PATH':'/app/bin:/usr/bin:/bin','HOME':'/home/test','XDG_RUNTIME_DIR':'/run/test',
              'XDG_CONFIG_HOME':'/home/test/config','XDG_STATE_HOME':'/home/test/state',
              'XDG_CACHE_HOME':'/home/test/cache','XDG_DATA_HOME':'/home/test/data',

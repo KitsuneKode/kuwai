@@ -79,7 +79,8 @@ Singleton {
     readonly property string fullText: hidden || ((fieldTake || Activities.voxInField) && !commanding) ? "" : (live || working || commanding ? Activities.voxText : phase === "delivered" || phase === "clipboard" ? final : "")
 
     function wordsHere(screenName) {
-        return shown.mode !== "" && (screen === "" || screen === screenName);
+        const on = screen === "" ? "" : (Screens.present(screen) ? screen : Screens.focusedName);
+        return shown.mode !== "" && (on === "" || on === screenName);
     }
 
     property string lastState: "idle"

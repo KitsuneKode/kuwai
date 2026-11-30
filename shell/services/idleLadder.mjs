@@ -2,7 +2,7 @@ export const fadeLead = 15;
 export const lockedOffAfter = 30;
 export const awakeLockDefault = 3600;
 
-const secs = v => Math.max(0, Math.round(Number(v) || 0));
+const secs = (v = 0) => Math.max(0, Math.round(Number(v) || 0));
 
 /**
  * The idle ladder (docs/IDLE.md): screensaver → dim → fade → screens off →

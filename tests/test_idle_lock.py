@@ -74,7 +74,9 @@ class LockEntrance(unittest.TestCase):
 class CaffeineIsQuiet(unittest.TestCase):
     def test_the_cup_is_news_for_a_moment_then_lives_in_the_hover(self):
         rest = read("shell/modules/island/IslandRest.qml")
-        self.assertIn('if (Caffeine.on && Caffeine.news) want.push("caffeine");', rest)
+        self.assertIn('if (Caffeine.on && Caffeine.news && !Settings.islandSplit) want.push("caffeine");', rest)
+        split = read("shell/modules/island/IslandSplit.qml")
+        self.assertIn("property bool caffeineHidden: !Caffeine.news", split)
         caf = read("shell/services/Caffeine.qml")
         self.assertIn("onOnChanged: { news = on && loaded;", caf)
         self.assertIn("interval: Theme.markNewsMs", caf)

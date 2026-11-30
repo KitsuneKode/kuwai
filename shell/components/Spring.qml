@@ -24,7 +24,7 @@ QtObject {
     // the value is (STATES.md: fades only; the surfaces that grow fade
     // instead, see IslandBar's panel), and an impulse settles at once.
     onTargetChanged: {
-        if (Theme.reduceMotion) settle();
+        if (Theme.reduceMotion) { value = target; velocity = 0; settled = true; }
         else settled = false;
     }
 
