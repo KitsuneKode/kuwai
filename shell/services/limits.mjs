@@ -143,3 +143,69 @@ export function summarizeLimits(part, now) {
         at, providers, items
     };
 }
+
+/**
+ * @typedef {LimitEntry & { usedPct?: number }} ApproachingEntry
+ * @typedef {{ key: string, id: string, brand: string, tint: string, name: string, account: string, resetsAt: number, windowLabel: string, source: string, tone: "soon" | "out" | "near", usedPct: number, label: string }} CarouselLimit
+ */
+
+/**
+ * @param {LimitEntry[]} quotaExhausted
+ * @param {ApproachingEntry[]} quotaApproaching
+ * @param {LimitEntry[]} sessionLimited
+ * @param {number} now
+ * @param {number} soonMs
+ * @returns {CarouselLimit[]}
+ */
+export function carouselLimits(quotaExhausted, quotaApproaching, sessionLimited, now, soonMs) {
+    const part = partitionLimits(quotaExhausted, sessionLimited, now, soonMs);
+    /** @type {Record<string, boolean>} */
+    const seen = {};
+    /** @type {CarouselLimit[]} */
+    const out = [];
+    /** @param {LimitEntry} e @param {"soon" | "out"} tone */
+    const take = (e, tone) => {
+        const k = String(e.id || e.name).toLowerCase() + "|" + String(e.account || "").toLowerCase();
+        if (seen[k]) return;
+        seen[k] = true;
+        const left = e.resetsAt > now ? compactDuration(e.resetsAt - now) : "";
+        out.push({
+            key: e.key, id: e.id, brand: e.brand, tint: e.tint, name: e.name, account: e.account,
+            resetsAt: e.resetsAt, windowLabel: e.windowLabel, source: e.source,
+            tone, usedPct: 100, label: left || "Out"
+        });
+    };
+    for (const e of part.resettingSoon) take(e, "soon");
+    for (const e of part.exhaustedLater) take(e, "out");
+    /** @type {ApproachingEntry[]} */
+    const nearList = [];
+    for (const x of quotaApproaching || []) {
+        if (!x || !x.name) continue;
+        const r = Number(x.resetsAt || 0);
+        if (r > 0 && r <= now) continue;
+        const k = String(x.id || x.name).toLowerCase() + "|" + String(x.account || "").toLowerCase();
+        if (seen[k]) continue;
+        seen[k] = true;
+        nearList.push(x);
+    }
+    nearList.sort((a, b) => ((b.usedPct || 0) - (a.usedPct || 0)) || (((a.resetsAt || Infinity) - (b.resetsAt || Infinity))) || a.name.localeCompare(b.name));
+    for (const x of nearList) {
+        const left = x.resetsAt > now ? compactDuration(x.resetsAt - now) : "";
+        const pct = Math.max(0, Math.min(100, Math.round(Number(x.usedPct || 0))));
+        out.push({
+            key: x.key || (String(x.id || x.name).toLowerCase() + "|near"),
+            id: x.id || String(x.name).toLowerCase(),
+            brand: x.brand || "",
+            tint: x.tint || "",
+            name: x.name,
+            account: x.account || "",
+            resetsAt: Number(x.resetsAt || 0),
+            windowLabel: x.windowLabel || "",
+            source: x.source || "quota",
+            tone: "near",
+            usedPct: pct,
+            label: left || (pct ? pct + "%" : "Near")
+        });
+    }
+    return out;
+}

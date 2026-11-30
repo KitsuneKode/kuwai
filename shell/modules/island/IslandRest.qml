@@ -14,6 +14,7 @@ import Quickshell.Services.Pipewire
 import qs.config
 import qs.components
 import qs.services
+import "islandGestures.mjs" as IslandGestures
 
 Item {
     id: rest
@@ -146,7 +147,7 @@ Item {
     readonly property bool joined: !compact && ["update", "meet", "auth", "rec", "timer"].indexOf(activity) >= 0
     // Paused a while (10 min): the music leaves the notch until it plays
     // again (a dim cover and a still waveform sat there all afternoon).
-    readonly property bool restMusic: bar.player && Settings.restMedia && !!Media.active && (Media.playing || !pauseStale)
+    readonly property bool restMusic: bar.player && Settings.restMedia && !!Media.active && !(bar.mediaDetached && Settings.islandSplit) && (Media.playing || !pauseStale)
     property bool pauseStale: false
     Timer { id: pauseStaleT; interval: 600000; onTriggered: rest.pauseStale = true }
     Connections {
@@ -228,7 +229,7 @@ Item {
         : Timers.next ? "timer"
         : Updates.running ? "update"
         : (Activities.shazamListening || Activities.shazamFound) ? "shazam"
-        : bar.player && bar.player.isPlaying && Settings.restMedia ? "media"
+        : bar.player && bar.player.isPlaying && Settings.restMedia && !(bar.mediaDetached && Settings.islandSplit) ? "media"
         // A warning never takes the stage: it's a mark with its value
         // (SysMarks, e.g. 🌡 96°) beside the time or the music. Alone on the
         // stage it left an icon at one end and a number at the other with
@@ -242,14 +243,15 @@ Item {
     property string lastActivity: ""
     onActivityChanged: {
         if (activity !== "moment" && chromeReveal < 0.99) { chromeRevealAnim.from = chromeReveal; chromeRevealAnim.restart(); }
-        if (activity !== "" && activity !== "moment" && !Theme.reduceMotion) { actReveal = 0; actIn.restart(); }
-        if (activity === "" && lastActivity !== "" && lastActivity !== "moment" && !Theme.reduceMotion && actGhost.width > 0) {
+        if (lastActivity !== "" && lastActivity !== "moment" && activity !== lastActivity && !Theme.reduceMotion && actGhost.width > 0) {
             const at = actChip.mapToItem(rest, 0, 0);
+            actOut.stop();
             actGhost.x = at.x;
             actGhost.y = at.y;
             actGhost.show = 1;
             actOut.restart();
         }
+        if (activity !== "" && activity !== "moment" && !Theme.reduceMotion) { actReveal = 0; actIn.restart(); }
         lastActivity = activity;
     }
     ShaderEffectSource {
@@ -1028,38 +1030,78 @@ Item {
     // (components/Fling). IslandBar holds it under the pointer.
     readonly property bool agentMoment: activity === "moment" && !!Moments.now && !!Moments.now.go
     Spring { id: pull; tier: Theme.springFast; epsilon: 0.3 }
+    Spring { id: nudgeX; tier: Theme.springFast; epsilon: 0.3 }
     Fling { id: pullFling }
-    transform: Translate { y: pull.value }
+    transform: Translate { x: nudgeX.value; y: pull.value }
     HoverHandler { enabled: rest.agentMoment; cursorShape: Qt.PointingHandCursor }
     TapHandler {
         enabled: rest.agentMoment
         onTapped: { const m = Moments.now; Moments.dismissNow(); if (m && m.go) m.go(); }
     }
-    // Pulled down with nothing to act on, the notch opens your notifications
-    // (the phone's pull from the top): the same gesture, the center instead.
     DragHandler {
         target: null
-        xAxis.enabled: false
         dragThreshold: 4
+        property string axis: ""
         onActiveChanged: {
-            if (active) { pullFling.reset(); pull.snap(pull.value); return; }
-            const m = rest.agentMoment ? Moments.now : null, d = translation.y, v = pullFling.vy();
-            const down = d > 28 || v > Theme.swipeFlick, up = d < -22 || v < -Theme.swipeFlick;
+            if (active) {
+                axis = "";
+                pullFling.reset();
+                pull.snap(pull.value);
+                nudgeX.snap(nudgeX.value);
+                return;
+            }
+            const usedAxis = axis || IslandGestures.lockAxis(translation.x, translation.y, "", 4);
+            const vx = pullFling.vx() * 1000, vy = pullFling.vy();
+            if (usedAxis === "x") {
+                const act = IslandGestures.notchSwipeOutcome({
+                    axis: "x",
+                    rawX: translation.x,
+                    vx: vx,
+                    hasHidden: rest.bar.splitHasHidden,
+                    askCarousel: rest.bar.askCarousel,
+                    usageCarousel: rest.bar.usageCarousel,
+                    mediaOnStage: rest.musicSides,
+                    mediaDetached: rest.bar.mediaDetached,
+                    splitOn: Settings.islandSplit,
+                    swipeThreshold: Theme.swipeThreshold,
+                    swipeFlick: Theme.swipeFlick
+                });
+                if (act === "restoreHidden") rest.bar.restoreSplit();
+                else if (act === "nextAsk") rest.bar.stepAsk(1);
+                else if (act === "prevAsk") rest.bar.stepAsk(-1);
+                else if (act === "nextUsage") rest.bar.stepLimit(1);
+                else if (act === "prevUsage") rest.bar.stepLimit(-1);
+                else if (act === "detachMedia") rest.bar.mediaDetached = true;
+                else if (act === "attachMedia") rest.bar.mediaDetached = false;
+                nudgeX.velocity = Theme.reduceMotion ? 0 : vx;
+                nudgeX.target = 0;
+                pull.target = 0;
+                return;
+            }
+            const m = rest.agentMoment ? Moments.now : null, d = translation.y;
+            const down = d > 28 || vy > Theme.swipeFlick, up = d < -22 || vy < -Theme.swipeFlick;
             if (m && down) { Moments.dismissNow(); if (m.list) m.list(rest.bar.screenName); }
             else if (m && up) { if (m.dismiss) m.dismiss(); Moments.dismissNow(); }
-            // Nothing to act on: the notification center (one place for them).
+            else if (!m && down && rest.bar.splitHasHidden) rest.bar.restoreSplit();
             else if (!m && down && !Notifs.centerOpen)
                 Notifs.toggleCenter(centroid.pressPosition.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
-            pull.velocity = v * 1000;
+            pull.velocity = Theme.reduceMotion ? 0 : vy * 1000;
             pull.target = 0;
+            nudgeX.target = 0;
         }
-        onTranslationChanged: { pullFling.add(0, translation.y); pull.snap(Theme.swipeDamp(translation.y)); }
+        onTranslationChanged: {
+            if (!active) return;
+            pullFling.add(translation.x, translation.y);
+            axis = IslandGestures.lockAxis(translation.x, translation.y, axis, 6);
+            if (axis === "x") nudgeX.snap(Theme.swipeDamp(translation.x) * 0.65);
+            else if (axis === "y") pull.snap(Theme.swipeDamp(translation.y));
+        }
     }
 
     TapHandler {
         enabled: rest.activity === "" && !rest.agentMoment
         acceptedButtons: Qt.RightButton
-        onTapped: Notifs.toggleCenter("controls", "pointer", rest.bar.screenName)
+        onTapped: rest.bar.toggleNotchMenu()
     }
     WheelHandler {
         enabled: !rest.agentMoment
