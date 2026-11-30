@@ -34,10 +34,11 @@ Item {
         anchors.fill: parent
         spacing: 2
         Repeater {
-            model: Math.min(2, m.peaks.length)
+            model: 2
             Item {
                 id: bar
                 required property int index
+                visible: index < m.peaks.length
                 readonly property real lv: m.level(m.peaks[index] || 0)
                 property real hold: 0
                 onLvChanged: if (lv > hold) { hold = lv; holdFall.restart(); }

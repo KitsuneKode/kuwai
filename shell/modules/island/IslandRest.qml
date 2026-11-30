@@ -776,7 +776,7 @@ Item {
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler { enabled: parent.width > 0; margin: Theme.s1; onTapped: if (!agents.hovered && !moreHover.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
         Accessible.role: Accessible.Button
-        Accessible.name: "Status, open Control Centre"
+        Accessible.name: "Status, open Control Center"
         Accessible.onPressAction: Notifs.toggleCenter("controls", "pointer", rest.bar.screenName)
     }
 

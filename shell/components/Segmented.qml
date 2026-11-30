@@ -5,6 +5,7 @@
 //
 //   Segmented { options: [{ id: "a", label: "Notifications", badge: 3 }, …]; current: "a"; onPicked: id => … }
 import QtQuick
+import Quickshell
 import QtQuick.Layouts
 import QtQuick.Controls as Controls
 import qs.config
@@ -149,7 +150,7 @@ Rectangle {
         y: seg.pad
         Repeater {
             id: rep
-            model: seg.options
+            model: ScriptModel { values: seg.options || []; objectProp: "id" }
             onItemAdded: seg.measureLater()
             onItemRemoved: seg.measureLater()
             delegate: Item {

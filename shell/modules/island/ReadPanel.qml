@@ -65,7 +65,7 @@ FocusScope {
             visible: !rp.item
             glyph: "\u{f009c}"
             title: "Nothing to read"
-            body: "The message this showed was cleared. Recent ones are in the notification centre."
+            body: "The message this showed was cleared. Recent ones are in the notification center."
             actionLabel: "Notifications"
             onActionTriggered: Notifs.toggleCenter("notifications", "pointer")
         }

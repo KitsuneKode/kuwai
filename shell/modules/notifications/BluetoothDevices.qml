@@ -134,7 +134,7 @@ Item {
             width: parent.width
             spacing: 2
             Repeater {
-                model: ScriptModel { values: bt.mine; comparisonMode: ObjectComparison.Identity }
+                model: SettledModel { source: bt.mine; comparisonMode: ObjectComparison.Identity }
                 delegate: DeviceRow { required property var modelData; dev: modelData }
             }
         }
@@ -168,7 +168,7 @@ Item {
             width: parent.width
             spacing: 2
             Repeater {
-                model: ScriptModel { values: bt.nearby; comparisonMode: ObjectComparison.Identity }
+                model: SettledModel { source: bt.nearby; comparisonMode: ObjectComparison.Identity }
                 delegate: DeviceRow { required property var modelData; dev: modelData }
             }
         }

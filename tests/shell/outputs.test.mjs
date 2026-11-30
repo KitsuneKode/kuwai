@@ -49,19 +49,18 @@ test("a device that has never been seen starts at the safe level, and the cap is
   expect(O.appear(O.empty(), dev(BUDS, "bluetooth", "Sony WF-C510", 0.2), 5000, 0.3).volume).toBe(null);
 });
 
-test("a device seen before comes back at the volume it was left at", () => {
+test("a device seen before keeps the volume WirePlumber restores; kuwai doesn't set it again", () => {
   let s = known(buds);
   s = O.noteVolume(s, BUDS, 0.42);
   const r = O.appear(s, buds, 9000, 0.3);
   expect(r.isNew).toBe(false);
-  expect(r.volume).toBe(0.42);
-  expect(O.appear(s, dev(BUDS, "bluetooth", "Sony WF-C510", 0.42), 9000, 0.3).volume).toBe(null);
+  expect(r.volume).toBe(null);
 });
 
 test("a limit holds on arrival and above it", () => {
   let s = O.setField(known(ja11), ja11, "limit", 0.5);
-  s = O.noteVolume(s, JA11, 0.8);
-  expect(O.appear(s, ja11, 2, 0.3).volume).toBe(0.5);
+  expect(O.appear(s, dev(JA11, "usb", "FiiO JA11", 0.8), 2, 0.3).volume).toBe(0.5);
+  expect(O.appear(s, ja11, 2, 0.3).volume).toBe(null);
   expect(O.overLimit(s, JA11, 0.9)).toBe(0.5);
   expect(O.overLimit(s, JA11, 0.5)).toBe(null);
   expect(O.overLimit(known(spk), SPK, 1)).toBe(null);
@@ -147,14 +146,46 @@ test("forgetting an absent device drops it from the list", () => {
   expect(O.ordered(s, []).map(r => r.name)).toEqual([JA11]);
 });
 
-test("EasyEffects' volume folds into the device's, so the two never stack", () => {
-  const f = O.fold(0.8, 0.5);
-  expect(f.effects).toBe(1);
-  expect(f.device).toBeCloseTo(0.4, 5);
-  expect(O.fold(1, 0.5)).toBe(null);
-  expect(O.fold(undefined, 0.5)).toBe(null);
-  expect(O.fold(0, 0.5)).toBe(null);
-  expect(O.fold(0.01, 0.5)).toBe(null);
+test("WirePlumber is anchored to the output in use, only when that moves no sound", () => {
+  const base = { armed: true, inUse: JA11, liveDefault: JA11, configured: "", present: [JA11, SPK] };
+  expect(O.anchor(base)).toBe(JA11);
+  expect(O.anchor(Object.assign({}, base, { configured: JA11 }))).toBe("");
+  expect(O.anchor(Object.assign({}, base, { liveDefault: SPK }))).toBe("");
+  expect(O.anchor(Object.assign({}, base, { armed: false }))).toBe("");
+  expect(O.anchor(Object.assign({}, base, { present: [SPK] }))).toBe("");
+  expect(O.anchor(Object.assign({}, base, { inUse: "easyeffects_sink", liveDefault: "easyeffects_sink" }))).toBe("");
+});
+
+test("a new device with no EQ file of its own gets None once; one with a file is left alone", () => {
+  const report = { readable: true, sinks: { [BUDS]: { eq: null, legacy: null }, [JA11]: { eq: "cadenza", legacy: null } } };
+  expect(O.needsFlat(report, BUDS, true)).toBe(true);
+  expect(O.needsFlat(report, BUDS, false)).toBe(false);
+  expect(O.needsFlat(report, JA11, true)).toBe(false);
+  expect(O.needsFlat({ readable: false, sinks: report.sinks }, BUDS, true)).toBe(false);
+  expect(O.needsFlat(report, "nobody", true)).toBe(false);
+});
+
+test("a present device's EQ is what EasyEffects will load for it, not what kuwai once wrote down", () => {
+  const s = known(ja11, buds);
+  const report = { sinks: { [JA11]: { eq: O.FLAT }, [BUDS]: { eq: null } } };
+  const rows = O.ordered(s, [ja11, buds], report);
+  expect(rows.find(r => r.name === JA11).eq).toBe("");
+  expect(rows.find(r => r.name === BUDS).eq).toBe("");
+  expect(O.ordered(s, [], report).find(r => r.name === JA11).eq).toBe("cadenza");
+  expect(O.autoloadEq(report, JA11)).toBe("");
+  expect(O.autoloadEq(report, BUDS)).toBe(null);
+});
+
+test("Playing now and the playing row say the same EQ, and the headphones are never read as the EQ", () => {
+  const rt = O.route({ name: JA11, title: "FiiO JA11", detail: "Kiwi Ears Cadenza", running: false, effects: false, preset: "cadenza" });
+  expect(rt.eqLine).toBe("EQ off");
+  expect(rt.stopped).toBe(true);
+  expect(O.playingDetail(rt)).toBe("With Kiwi Ears Cadenza");
+  const rows = O.ordered(known(ja11), [Object.assign({}, ja11, { detail: "Kiwi Ears Cadenza" })]);
+  expect(O.rowLine(rows[0], JA11, 0, rt)).toBe("Playing · EQ off · with Kiwi Ears Cadenza");
+  const on = O.route({ name: JA11, title: "FiiO JA11", running: true, effects: true, preset: "cadenza" });
+  expect(O.rowLine(rows[0], JA11, 0, on)).toBe("Playing · Cadenza EQ · with Kiwi Ears Cadenza");
+  expect(O.rowLine(rows[0], SPK, 0, on)).toBe("Connected · with Kiwi Ears Cadenza");
 });
 
 test("the route says the device, the EQ and a Bluetooth codec", () => {
@@ -162,6 +193,8 @@ test("the route says the device, the EQ and a Bluetooth codec", () => {
   expect(O.route({ title: "Sony WF-C510", effects: true, preset: O.FLAT, codec: "aac" }).line).toBe("EQ off · AAC");
   expect(O.route({ effects: false, preset: "cadenza" }).eqOn).toBe(false);
   expect(O.route({ effects: true, bypass: true, preset: "cadenza" }).line).toBe("EQ off");
+  expect(O.route({ effects: true, bypass: true, preset: "cadenza" }).bypassed).toBe(true);
+  expect(O.route({ running: false, effects: true, preset: "cadenza" }).eqOn).toBe(false);
   expect(O.codecLabel("sbc_xq")).toBe("SBC XQ");
   expect(O.codecLabel("weird")).toBe("WEIRD");
 });

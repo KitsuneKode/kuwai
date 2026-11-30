@@ -46,6 +46,13 @@ Singleton {
     // prompt (shell-auth/, its own process) so it can grow out of exactly this
     // shape: $XDG_RUNTIME_DIR/kuwai/island.json (tmpfs, this user only).
     property var restShapes: ({})
+    property var reaches: ({})
+    function setReach(screenName, y) {
+        if (!screenName || reaches[screenName] === y) return;
+        const m = Object.assign({}, reaches);
+        m[screenName] = y;
+        reaches = m;
+    }
     function setRestShape(screenName, w, h, top, notch) {
         if (!screenName) return;
         const cur = restShapes[screenName];

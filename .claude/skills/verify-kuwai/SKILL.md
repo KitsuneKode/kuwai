@@ -3,8 +3,20 @@ name: verify-kuwai
 description: Drive and prove the kuwai shell (the island/notch, its panels, capsules, the launcher, wallpaper changes, agents) on the live Hyprland session without touching the user's pointer, keyboard, focus or media. Use after changing anything under shell/, bin/kuwai-*, greeter/ or hypr/kuwai, before promote, and whenever a claim "it works" needs evidence (screenshots, 60 fps frames, logs, state dumps).
 ---
 
-# Verify kuwai (live session, the user is at the machine)
+# Verify kuwai
 
+## Prefer the sandbox
+For anything compositor-coupled or interactive, boot the worktree inside
+`bin/kuwai-sandbox-session` (`docs/AGENT-OS.md`) instead of poking the live session:
+drag, swipe, hover timing, keyboard-grabbing panels, the launcher, the lock UI,
+multi-monitor/mixed-DPI layouts, and `hypr/` Lua reloads all run there safely with real
+`wlr-layer-shell`, real virtual pointer/keyboard input, and real `grim` captures.
+
+Keep live-session checks only for hardware and host-bound surfaces that do not exist in
+the sandbox: DP-3 HDR, eDP-1's physical panel, real media/PipeWire, real agent prompts,
+and the final `bin/kuwai-check` before `bin/kuwai promote`.
+
+## Live session rules (the user is at the machine)
 The user works in the same session while you test. Rules that came from real incidents: never move the
 pointer (follow_mouse moves focus), never type text (ydotool/wtype), never open a keyboard-grabbing panel
 for a screenshot, never pause/play their media. Everything below is read-only or uses the shell's own
@@ -49,8 +61,10 @@ after; for `shell/`, `touch shell/shell.qml` once the write is done and read the
   `ffmpeg -ss … -t … -i rec.mp4 -vf "crop=W:H:X:Y,fps=40" f/%02d.png` and find the change by sampling a
   region's mean (`magick f.png -crop … -colorspace gray -format '%[fx:mean]' info:`); read the frames.
 - Logs: the `qs log` lines after the last `Configuration Loaded` (TypeError/ReferenceError are real).
-- Keep evidence in the session scratchpad; say what you could not see (anything needing a real pointer:
-  drag, swipe, hover timing; the login screen; real agent prompts).
+- Keep evidence in the session scratchpad; drive pointer, drag, swipe, hover timing,
+  keyboard-grabbing panels and multi-monitor in `bin/kuwai-sandbox-session` and attach
+  the capture, and note what only exists on real hardware (the login screen, DP-3 HDR,
+  real media, real agent prompts).
 
 ## Cleanup
 `q test clear` (fake agents, test timers, peeks), `q island close`, `q islandbar-DP-3 hover off`; stop any
