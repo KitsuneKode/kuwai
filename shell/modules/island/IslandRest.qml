@@ -726,12 +726,18 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 6; height: 6; radius: 3
             color: Notifs.missed.some(i => i.severity === "critical") ? Theme.critical : Theme.textPrimary
-            HoverHandler { id: missedHover; margin: 6 }
+            HoverHandler { id: missedHover; margin: Theme.s2; cursorShape: Qt.PointingHandCursor }
+            TapHandler { acceptedButtons: Qt.LeftButton; margin: Theme.s2; onTapped: Notifs.toggleCenter("notifications", "pointer", rest.bar.screenName) }
             Tip {
-                text: Notifs.missed.length === 1 ? "You missed: " + (Notifs.missed[0].title || Notifs.missed[0].app)
-                    : Notifs.missed.length + " you missed · " + Notifs.missed.slice(0, 2).map(i => i.title || i.app).join(", ")
+                text: (Notifs.missed.length === 1 ? "Missed: " + (Notifs.missed[0].title || Notifs.missed[0].app)
+                    : Notifs.missed.length + " missed · " + Notifs.missed.slice(0, 2).map(i => i.title || i.app).join(", "))
+                    + " · click for notifications"
                 shown: missedHover.hovered; below: true
             }
+            Accessible.role: Accessible.Button
+            Accessible.name: Notifs.missed.length === 1 ? "Missed notification: " + (Notifs.missed[0].title || Notifs.missed[0].app) : Notifs.missed.length + " missed notifications"
+            Accessible.description: "Opens notifications"
+            Accessible.onPressAction: Notifs.toggleCenter("notifications", "pointer", rest.bar.screenName)
         }
         // Agents at work (kittymux): their marks, stacked (AgentStack).
         AgentStack {
@@ -785,8 +791,8 @@ Item {
             Accessible.onPressAction: { rest.bar.full = true; rest.bar.grown = true; }
         }
         IslandStatus { visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; bar: rest.bar }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
-        TapHandler { enabled: parent.width > 0; margin: Math.max(Theme.s1, Math.ceil((Theme.s5 - Math.min(parent.width, parent.height)) / 2)); onTapped: if (!agents.hovered && !moreHover.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
+        HoverHandler { enabled: !rest.compact; cursorShape: Qt.PointingHandCursor }
+        TapHandler { enabled: parent.width > 0 && !rest.compact; margin: Math.max(Theme.s1, Math.ceil((Theme.s5 - Math.min(parent.width, parent.height)) / 2)); onTapped: if (!agents.hovered && !moreHover.hovered && !missedHover.hovered && !t3mark.hovered && !trailSys.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
         Accessible.role: Accessible.Button
         Accessible.name: "Status, open Control Center"
         Accessible.onPressAction: Notifs.toggleCenter("controls", "pointer", rest.bar.screenName)
