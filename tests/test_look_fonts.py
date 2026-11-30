@@ -21,9 +21,25 @@ from look.fonts import (
     resolve_desktop_fonts,
     restore_app_fonts,
     status_app_fonts,
+    strip_stale_xft_dpi,
     sync_desktop_fonts,
     upsert_gtk_ini,
 )
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _never_the_real_xresources():
+    real = Path(os.path.expanduser("~")) / ".Xresources"
+    def snap():
+        try:
+            st = real.lstat()
+            return (st.st_mtime_ns, st.st_size, real.read_bytes() if real.is_file() else b"")
+        except OSError:
+            return None
+    before = snap()
+    yield
+    assert snap() == before, "a fonts test changed the real ~/.Xresources"
 
 
 def _make_fake_gsettings(bin_dir, store_path, log_path):
@@ -80,10 +96,10 @@ def test_resolve_prefers_sf_pro_or_inter_and_respects_coding_mono():
     installed = {"SF Pro Text", "SF Pro Rounded", "SF Mono", "Inter", "MonoLisa", "Dank Mono", "Maple Mono", "Geist"}
     auto = resolve_desktop_fonts({"fontProfile": "sf-rounded", "monoFont": "auto"}, installed)
     assert auto["uiFamily"] == "SF Pro Text"
-    assert auto["uiSpec"] == "SF Pro Text 12"
-    assert auto["docSpec"] == "SF Pro Text 12"
+    assert auto["uiSpec"] == "SF Pro Text 11"
+    assert auto["docSpec"] == "SF Pro Text 11"
     assert auto["monoFamily"] == "SF Mono"
-    assert auto["monoSpec"] == "SF Mono 11"
+    assert auto["monoSpec"] == "SF Mono 10"
 
     inter_only = resolve_desktop_fonts({"fontProfile": "auto", "monoFont": "auto"}, {"Inter", "JetBrains Mono", "Geist"})
     assert inter_only["uiFamily"] == "Inter"
@@ -93,15 +109,15 @@ def test_resolve_prefers_sf_pro_or_inter_and_respects_coding_mono():
     assert ml["monoFamily"] == "MonoLisa"
 
     no_scale = resolve_desktop_fonts({"fontProfile": "geist", "monoFont": "dank-mono", "textScale": 1.2}, installed)
-    assert no_scale["uiSpec"] == "Geist 12"
-    assert no_scale["monoSpec"] == "Dank Mono 11"
+    assert no_scale["uiSpec"] == "Geist 11"
+    assert no_scale["monoSpec"] == "Dank Mono 10"
 
     scaled = resolve_desktop_fonts(
         {"fontProfile": "geist", "monoFont": "dank-mono", "textScale": 1.2, "appsScaleFonts": True},
         installed,
     )
     assert scaled["uiFamily"] == "Geist"
-    assert scaled["uiSpec"] == "Geist 14"
+    assert scaled["uiSpec"] == "Geist 13"
     assert scaled["monoFamily"] == "Dank Mono"
 
 
@@ -198,17 +214,17 @@ def test_apply_idempotency_layers_and_restore_originals(tmp_path):
 
     gs = json.loads(store.read_text())
     assert gs == {
-        "font-name": "SF Pro Text 12",
-        "document-font-name": "SF Pro Text 12",
-        "monospace-font-name": "JetBrains Mono 11",
+        "font-name": "SF Pro Text 11",
+        "document-font-name": "SF Pro Text 11",
+        "monospace-font-name": "JetBrains Mono 10",
     }
 
     p_qt6 = configparser.ConfigParser(interpolation=None)
     p_qt6.optionxform = str
     p_qt6.read(qt6)
     assert p_qt6.get("Appearance", "style") == "kvantum"
-    assert p_qt6.get("Fonts", "general") == f'"{qt_font_string("SF Pro Text", 12)}"'
-    assert p_qt6.get("Fonts", "fixed") == f'"{qt_font_string("JetBrains Mono", 11)}"'
+    assert p_qt6.get("Fonts", "general") == f'"{qt_font_string("SF Pro Text", 11)}"'
+    assert p_qt6.get("Fonts", "fixed") == f'"{qt_font_string("JetBrains Mono", 10)}"'
 
     log.write_text("")
     second = apply_app_fonts(cfg, state, data_home=data, home=home, apply_live=True, installed=installed, env=env)
@@ -336,8 +352,8 @@ def test_sync_desktop_fonts_backwards_compat_and_kuwai_look_cli(tmp_path):
 
     res = sync_desktop_fonts(cfg, state, apply_live=False, dry_run=False, installed=installed, env={"KUWAI_HYDE": "0"})
     assert res["ok"] is True
-    assert "gtk-font-name=SF Pro Text 12" in (cfg / "gtk-3.0" / "settings.ini").read_text()
-    assert "gtk-font-name=SF Pro Text 12" in (cfg / "gtk-4.0" / "settings.ini").read_text()
+    assert "gtk-font-name=SF Pro Text 11" in (cfg / "gtk-3.0" / "settings.ini").read_text()
+    assert "gtk-font-name=SF Pro Text 11" in (cfg / "gtk-4.0" / "settings.ini").read_text()
     kitty = (state / "kuwai" / "look" / "fonts-kitty.conf").read_text()
     assert kitty == render_kitty_fonts("Maple Mono")
 
@@ -414,7 +430,7 @@ def test_failed_live_apply_does_not_mark_unchanged_and_hyde_restores_existing(tm
     )
     assert retry.get("skipped") != "unchanged"
     assert retry["liveComplete"] is True
-    assert json.loads(store.read_text())["font-name"] == "Inter 12"
+    assert json.loads(store.read_text())["font-name"] == "Inter 11"
 
     env_hyde = dict(env_with_bus)
     env_hyde["KUWAI_HYDE"] = "1"
@@ -448,7 +464,7 @@ def test_malformed_ini_path_escape_sanitization_and_system_clears_qt(tmp_path):
     assert outside.read_text() == "keep"
 
     assert qt_font_string("Bad,Font\r\n", 12) == ""
-    assert resolve_desktop_fonts({"fontProfile": "auto", "textScale": "not-a-number", "appsScaleFonts": True}, {"Inter"})["pt"] == 12
+    assert resolve_desktop_fonts({"fontProfile": "auto", "textScale": "not-a-number", "appsScaleFonts": True}, {"Inter"})["pt"] == 11
 
     qt6 = cfg / "qt6ct" / "qt6ct.conf"
     qt6.parent.mkdir(parents=True)
@@ -459,3 +475,45 @@ def test_malformed_ini_path_escape_sanitization_and_system_clears_qt(tmp_path):
     apply_app_fonts(cfg, state, apply_live=False, installed={"Inter", "JetBrains Mono"}, env={"KUWAI_HYDE": "0", "QT_QPA_PLATFORMTHEME": "qt6ct"})
     assert "general=" not in qt6.read_text()
     assert "JetBrains Mono" in qt6.read_text()
+
+
+def test_a_stale_xft_dpi_goes_only_through_the_sync_with_the_original_kept_and_restored(tmp_path):
+    assert strip_stale_xft_dpi("Xcursor.size: 24\nXft.dpi: 128\nXft.antialias: 1\n") == "Xcursor.size: 24\nXft.antialias: 1\n"
+    assert strip_stale_xft_dpi("Xft.dpi: 96\n") == "Xft.dpi: 96\n"
+    assert strip_stale_xft_dpi("Xft.dpi:\t144  \n! Xft.dpi: 200\n") == "! Xft.dpi: 200\n"
+
+    env = _base_env(tmp_path)
+    cfg, state, home = Path(env["XDG_CONFIG_HOME"]), Path(env["XDG_STATE_HOME"]), Path(env["HOME"])
+    home.mkdir(parents=True)
+    xres = home / ".Xresources"
+    original = "Xcursor.theme: Bibata-Modern-Ice\nXcursor.size: 24\nXft.dpi: 128\n"
+    xres.write_text(original)
+    (cfg / "kuwai").mkdir(parents=True)
+    (cfg / "kuwai" / "settings.json").write_text(json.dumps({"fontProfile": "inter", "appsUseKuwaiFonts": True}))
+
+    apply_app_fonts(cfg, state, apply_live=False, installed={"Inter"}, env=env)
+    assert xres.read_text() == original
+
+    res = apply_app_fonts(cfg, state, home=home, apply_live=False, installed={"Inter"}, env=env)
+    assert str(xres) in res["written"]
+    assert xres.read_text() == "Xcursor.theme: Bibata-Modern-Ice\nXcursor.size: 24\n"
+    again = apply_app_fonts(cfg, state, home=home, apply_live=False, installed={"Inter"}, env=env)
+    assert str(xres) not in again["written"]
+
+    back = restore_app_fonts(cfg, state, apply_live=False, env=env)
+    assert str(xres) in back["written"]
+    assert xres.read_text() == original
+
+
+def test_a_linked_xresources_is_left_alone(tmp_path):
+    env = _base_env(tmp_path)
+    cfg, state, home = Path(env["XDG_CONFIG_HOME"]), Path(env["XDG_STATE_HOME"]), Path(env["HOME"])
+    home.mkdir(parents=True)
+    dotfile = tmp_path / "dotfiles" / "Xresources"
+    dotfile.parent.mkdir()
+    dotfile.write_text("Xft.dpi: 144\n")
+    (home / ".Xresources").symlink_to(dotfile)
+    (cfg / "kuwai").mkdir(parents=True)
+    (cfg / "kuwai" / "settings.json").write_text(json.dumps({"fontProfile": "inter", "appsUseKuwaiFonts": True}))
+    apply_app_fonts(cfg, state, home=home, apply_live=False, installed={"Inter"}, env=env)
+    assert dotfile.read_text() == "Xft.dpi: 144\n"
