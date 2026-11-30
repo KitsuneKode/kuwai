@@ -134,11 +134,7 @@ Singleton {
     }
 
     // ── Privacy: who is using the microphone ─────────────────────────────
-    property var pwNodes: []
-    function takeNodes() { root.pwNodes = Pipewire.nodes.values.slice(); }
-    Connections { target: Pipewire.nodes; function onValuesChanged() { Qt.callLater(root.takeNodes); } }
-    Timer { running: true; interval: 0; onTriggered: root.takeNodes() }
-    readonly property var streams: pwNodes.filter(n => n && n.isStream && n.audio && !n.isSink)
+    readonly property var streams: PwState.nodes.filter(n => n && n.isStream && n.audio && !n.isSink)
     PwObjectTracker { objects: root.streams }
 
     function cleanMicLabel(n) {
@@ -216,7 +212,7 @@ Singleton {
     // Who it is gets looked up once, when it turns on.
     property bool camInUse: false
     property var camHolders: []
-    readonly property var camStreams: pwNodes.filter(n => n && ((n.properties || {})["media.class"] || "") === "Stream/Input/Video")
+    readonly property var camStreams: PwState.nodes.filter(n => n && ((n.properties || {})["media.class"] || "") === "Stream/Input/Video")
         .map(n => (n.properties || {})["application.name"] || n.name || "An app")
     readonly property var camUsers: [...new Set(camHolders.concat(camStreams))]
     property bool camKnown: false

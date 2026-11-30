@@ -182,7 +182,7 @@ Scope {
                  wired: !bt && (type === "usb" || props["device.bus"] === "usb" || !!art), bt: bt };
     }
     function unplugged(o) {
-        return OsdState.isUnplugged(o, outNode ? outNode.name : "", Activities.pwNodes.filter(n => n).map(n => n.name));
+        return OsdState.isUnplugged(o, outNode ? outNode.name : "", PwState.nodes.filter(n => n).map(n => n.name));
     }
     // Wait for the new node to bind its properties before naming it. A
     // device just plugged in (a DAC) is a new node and can take a few
@@ -203,7 +203,7 @@ Scope {
                     leftOut: root.leftOut,
                     currentOut: o,
                     currentOutName: root.outNode.name,
-                    nodeNames: Activities.pwNodes.filter(n => n).map(n => n.name),
+                    nodeNames: PwState.nodes.filter(n => n).map(n => n.name),
                     firstSeen: root.firstSeen,
                     now: now,
                     quietSound: root.quietFor("sound")
@@ -222,14 +222,14 @@ Scope {
     // in (or connected); one that's been there was chosen in Sound.
     property var firstSeen: ({})
     // Bound, so their kind and properties are known (a dozen nodes; streams aren't).
-    PwObjectTracker { objects: Activities.pwNodes.filter(n => n && !n.isStream) }
-    readonly property var deviceNodes: Activities.pwNodes.filter(n => n && !n.isStream && n.audio).map(n => n.name)
+    PwObjectTracker { objects: PwState.nodes.filter(n => n && !n.isStream) }
+    readonly property var deviceNodes: PwState.nodes.filter(n => n && !n.isStream && n.audio).map(n => n.name)
     onDeviceNodesChanged: firstSeen = OsdState.updateFirstSeen(firstSeen, deviceNodes, armed, Date.now())
     function fresh(name) { return OsdState.isFreshNode(firstSeen, name, Date.now()); }
 
     // ── Inputs: a USB microphone (the Boya) plugged in or out, or the
     // input chosen in Sound. Bluetooth headsets' mics come with their card.
-    readonly property var externalIns: Activities.pwNodes.filter(n => n && !n.isStream && /^Audio\/Source/.test((n.properties || {})["media.class"] || "")
+    readonly property var externalIns: PwState.nodes.filter(n => n && !n.isStream && /^Audio\/Source/.test((n.properties || {})["media.class"] || "")
                                                                      && (n.properties || {})["device.bus"] === "usb")
     property var knownIns: []         // [{ name, key, title, image }]
     onExternalInsChanged: insSettle.restart()
@@ -418,7 +418,7 @@ Scope {
 
     // ── USB outputs (a DAC) plugged in or out while sound stays where it is;
     // one that takes the sound is told by onSinkChanged.
-    readonly property var externalOuts: Activities.pwNodes.filter(n => n && !n.isStream && /^Audio\/Sink/.test((n.properties || {})["media.class"] || "")
+    readonly property var externalOuts: PwState.nodes.filter(n => n && !n.isStream && /^Audio\/Sink/.test((n.properties || {})["media.class"] || "")
                                                                       && (n.properties || {})["device.bus"] === "usb")
     property var knownOuts: []
     onExternalOutsChanged: outsSettle.restart()
