@@ -348,6 +348,7 @@ Singleton {
             root.swapGuard = null;
             if (root.toLive) root.liveHeld = true;
             else if (root.liveThumb) Quickshell.execDetached([Paths.bin + "/kuwai-livewall", "stop"]);
+            if (swap.running) swap.running = false;
             swap.command = root.awwwCommand(root.next, root.targetOutputs);
             swap.running = true;
             if (root.startFn) { const s = root.startFn; root.startFn = null; s(); }
@@ -367,7 +368,7 @@ Singleton {
     }
     Process {
         id: swap
-        onExited: code => { if (code === 0) landed.restart(); }
+        onExited: code => { if (code === 0 && !check.running) check.running = true; }
     }
     function enterSettling() {
         if (phase !== "revealing") return;

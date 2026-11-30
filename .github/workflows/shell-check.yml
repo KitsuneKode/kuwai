@@ -9,13 +9,18 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
-  static:
+  lint:
+    name: lint
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed python python-pytest python-pillow python-numpy python-scipy diffutils ripgrep lua qt6-declarative bash git openssh jq ffmpeg nodejs sudo
+        run: pacman -Syu --noconfirm --needed python python-fonttools diffutils ripgrep lua qt6-declarative bash git
       - uses: actions/checkout@v4
       - name: QML syntax (every file)
         run: |
@@ -24,10 +29,11 @@ jobs:
             /usr/lib/qt6/bin/qmllint --bare -W 0 --max-warnings -1 --syntax error "$f" || { echo "::error file=$f::QML syntax"; fail=1; }
           done < <(find shell shell-auth shell-saver greeter -name '*.qml' -print0 2>/dev/null)
           exit $fail
-      - name: Lua syntax
+      - name: Lua syntax & config tests
         run: |
           fail=0
           while IFS= read -r -d '' f; do luac -p "$f" || fail=1; done < <(find hypr -name '*.lua' -print0)
+          for t in tests/hypr/test_*.lua; do lua "$t" || fail=1; done
           exit $fail
       - name: Bash syntax
         run: |
@@ -36,31 +42,52 @@ jobs:
             bash -n "$f" || fail=1
           done
           exit $fail
-      - name: Python tests (as an ordinary user, the way kuwai runs)
+      - name: Brand SVGs, design tokens, and code comments
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          [ ! -x bin/kuwai-brand ] || bin/kuwai-brand --check
+          bin/kuwai-tokens --check
+          bin/kuwai-comments --check
+
+  static:
+    name: static
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed python python-pytest python-pytest-xdist python-pillow python-numpy python-scipy python-fonttools diffutils ripgrep lua bash git openssh jq ffmpeg nodejs socat rsync fontconfig sudo
+      - uses: actions/checkout@v4
+      - name: Python tests (as an ordinary user, parallel)
         run: |
           useradd -m tester
           chown -R tester: "$GITHUB_WORKSPACE"
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          sudo -u tester env HOME=/home/tester PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider tests
-      - name: Hyprland config tests
-        run: for t in tests/hypr/test_*.lua; do lua "$t" || exit 1; done
-      - name: Design tokens only go down
-        run: bin/kuwai-tokens --check
-      - name: Code comments only go down
-        run: bin/kuwai-comments --check
+          sudo -u tester env HOME=/home/tester PYTHONDONTWRITEBYTECODE=1 python -m pytest -n auto -q -p no:cacheprovider tests
 
   chat-state:
+    name: chat-state
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      # Every suite, by folder: a new test file is in CI the day it is written
-      # (five of thirteen were listed by name, the rest never ran here).
       - run: bun test ./tests ./shell
       - name: Types of the shell's JS logic (JSDoc, nothing compiled)
         run: bunx -p typescript tsc -p tsconfig.check.json
 
+  site:
+    name: site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Build Astro site
+        working-directory: site
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+
   cleanroom:
+    name: cleanroom
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:

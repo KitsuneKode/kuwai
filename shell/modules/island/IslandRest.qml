@@ -244,12 +244,11 @@ Item {
         visible: actChip.visible || show > 0
         NumberAnimation on show { id: actOut; running: false; to: 0; duration: Theme.quickMs - 10; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     }
-    Timer {
-        interval: 1000; repeat: true; triggeredOnStart: true
-        running: rest.onScreen && actChip.visible && rest.actReveal >= 1 && !Theme.reduceMotion
-        onTriggered: actGhost.scheduleUpdate()
+    NumberAnimation {
+        id: actIn
+        target: rest; property: "actReveal"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
+        onFinished: if (rest.onScreen && actChip.visible && !Theme.reduceMotion) actGhost.scheduleUpdate()
     }
-    NumberAnimation { id: actIn; target: rest; property: "actReveal"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
 
     property real meetNow: Date.now()
     Timer {
@@ -608,9 +607,18 @@ Item {
         Accessible.onPressAction: Meeting.openOn(rest.bar.screenName)
     }
     Row {
-        visible: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse)
+        visible: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse) || (Clipboard.recSince > 0 && rest.activity !== "rec")
         spacing: 7
         anchors.verticalCenter: parent.verticalCenter
+        Rectangle {
+            visible: Clipboard.recSince > 0 && rest.activity !== "rec"
+            anchors.verticalCenter: parent.verticalCenter
+            width: 6; height: 6; radius: 3
+            color: Theme.red
+            HoverHandler { id: recAsideHover; margin: 6 }
+            TapHandler { onTapped: Clipboard.recordKey() }
+            Tip { text: "Recording " + (Clipboard.recTarget || "the screen") + " · click to stop"; shown: recAsideHover.hovered; below: true }
+        }
         Rectangle {
             visible: Activities.micInUse
             anchors.verticalCenter: parent.verticalCenter

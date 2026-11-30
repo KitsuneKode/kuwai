@@ -98,20 +98,44 @@ def status(kind: str, now: float | None = None) -> dict:
     s = read_state(kind)
     if s is None:
         return {"state": "none", "kind": kind}
-    if s["state"] in ("queued", "running") and not held(kind):
-        young = s["state"] == "queued" and now - float(s.get("started") or 0) < QUEUE_GRACE_S
-        if not young:
-            s = {**s, "state": "lost", "finished": int(now), "seen": False}
-            write_state(kind, s)
+    if s["state"] in ("queued", "running"):
+        jobs_dir().mkdir(parents=True, exist_ok=True, mode=0o700)
+        with open(lock_path(kind), "a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return s
+            try:
+                latest = read_state(kind)
+                if latest is None:
+                    return {"state": "none", "kind": kind}
+                s = latest
+                if s["state"] in ("queued", "running"):
+                    young = s["state"] == "queued" and now - float(s.get("started") or 0) < QUEUE_GRACE_S
+                    if not young:
+                        s = {**s, "state": "lost", "finished": int(now), "seen": False}
+                        write_state(kind, s)
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
     return s
 
 
-def ack(kind: str) -> dict:
-    s = read_state(kind)
-    if s is not None and s["state"] in ("done", "lost") and not s.get("seen"):
-        s = {**s, "seen": True}
-        write_state(kind, s)
-    return s or {"state": "none", "kind": kind}
+def ack(kind: str, expected_id: str | None = None) -> dict:
+    jobs_dir().mkdir(parents=True, exist_ok=True, mode=0o700)
+    with open(lock_path(kind), "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return read_state(kind) or {"state": "none", "kind": kind}
+        try:
+            s = read_state(kind)
+            if s is not None and s["state"] in ("done", "lost") and not s.get("seen"):
+                if expected_id is None or s.get("id") == expected_id:
+                    s = {**s, "seen": True}
+                    write_state(kind, s)
+            return s or {"state": "none", "kind": kind}
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 def last_json(text: str):
@@ -172,7 +196,12 @@ def split(args: list[str]) -> tuple[list[str], list[str]]:
 def main(argv: list[str]) -> int:
     head, cmd = split(argv)
     if len(head) >= 2 and head[0] in ("status", "ack") and KIND.match(head[1]):
-        print(json.dumps(status(head[1]) if head[0] == "status" else ack(head[1]), separators=(",", ":")))
+        if head[0] == "status":
+            out = status(head[1])
+        else:
+            expected = head[2] if len(head) >= 3 and head[2] else None
+            out = ack(head[1], expected)
+        print(json.dumps(out, separators=(",", ":")))
         return 0
     if len(head) == 3 and head[0] == "start" and KIND.match(head[1]) and cmd:
         out = start(head[1], head[2], cmd)

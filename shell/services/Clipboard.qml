@@ -245,17 +245,21 @@ Singleton {
     // `kuwai-clip stamp` from its own wl-paste watcher at the moment of every
     // copy, whether or not this shell is running. Re-copying something moves
     // it to the top under the same id; its latest time wins.
+    property bool primed: false
     property string lastTop: ""
     function stampNew(list) {
-        if (!list.length) return;
-        const top = list[0].id;
-        // The island shows what was just copied (not what was there at start).
-        if (lastTop !== "" && top !== lastTop) {
+        if (!primed) {
+            primed = true;
+            lastTop = list.length ? list[0].id : "";
+        } else if (list.length && list[0].id !== lastTop) {
+            lastTop = list[0].id;
             copiedAt = Date.now();
             copied(list[0]);
             if (list[0].secret) expireSoon(list[0].id);
+        } else if (!list.length) {
+            lastTop = "";
         }
-        lastTop = top;
+        if (!list.length) return;
         // Secrets already in the history (from before a restart, or copied
         // while the shell was down) get their deadline too: from when they
         // were copied (times.tsv outlives the shell), else from now.
