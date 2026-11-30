@@ -1,0 +1,131 @@
+#!/bin/bash
+set -u
+PATH=/usr/bin:/usr/sbin:/bin:/sbin
+
+phase=${1:-}
+kind=${SYSTEMD_SLEEP_ACTION:-${2:-suspend}}
+sys=${KUWAI_SLEEP_SYSFS:-/sys}
+proc=${KUWAI_SLEEP_PROC:-/proc}
+run_dir=${KUWAI_SLEEP_RUN:-/run/kuwai-sleep}
+state_dir=${KUWAI_SLEEP_STATE:-/var/lib/kuwai}
+pre_file=$run_dir/pre
+history=$state_dir/sleep-history.tsv
+keep=200
+
+int_of() {
+    local v
+    { v=$(<"$1"); } 2>/dev/null || return 1
+    [[ $v =~ ^[0-9]+$ ]] || return 1
+    printf '%s\n' "$v"
+}
+
+uptime_ms() {
+    local first
+    { read -r first _ <"$proc/uptime"; } 2>/dev/null || return 1
+    [[ $first =~ ^([0-9]+)\.([0-9]{2}) ]] || return 1
+    printf '%s\n' $(( 10#${BASH_REMATCH[1]} * 1000 + 10#${BASH_REMATCH[2]} * 10 ))
+}
+
+on_ac() {
+    local s
+    for s in "$sys"/class/power_supply/*; do
+        [[ -r $s/type && $(<"$s/type") == Mains ]] || continue
+        [[ -r $s/online && $(<"$s/online") == 1 ]] && { echo 1; return; }
+    done
+    echo 0
+}
+
+battery_uwh() {
+    local s now=0 full=0 n=0 e f c cf v
+    for s in "$sys"/class/power_supply/*; do
+        [[ -r $s/type && $(<"$s/type") == Battery ]] || continue
+        [[ -r $s/scope && $(<"$s/scope") == Device ]] && continue
+        [[ -r $s/present && $(<"$s/present") == 0 ]] && continue
+        if e=$(int_of "$s/energy_now") && f=$(int_of "$s/energy_full") && (( f > 0 )); then
+            (( now += e, full += f, n++ ))
+        elif c=$(int_of "$s/charge_now") && cf=$(int_of "$s/charge_full") && v=$(int_of "$s/voltage_min_design") && (( cf > 0 && v > 0 )); then
+            (( now += c * v / 1000000, full += cf * v / 1000000, n++ ))
+        fi
+    done
+    (( n > 0 && full > 0 )) || return 1
+    printf '%s %s\n' "$now" "$full"
+}
+
+sleep_mode() {
+    case $kind in
+        hibernate|hybrid-sleep) echo "$kind"; return ;;
+    esac
+    local m
+    m=$(sed -n 's/.*\[\([^]]*\)\].*/\1/p' "$sys/power/mem_sleep" 2>/dev/null)
+    echo "${m:-$kind}"
+}
+
+idle_us() {
+    int_of "$sys/kernel/debug/pmc_core/slp_s0_residency_usec" \
+        || int_of "$sys/devices/system/cpu/cpuidle/low_power_idle_system_residency_us" \
+        || echo -
+}
+
+write_atomic() {
+    local target=$1 tmp
+    tmp=$(mktemp "${target%/*}/.${target##*/}.XXXXXX") || return 1
+    cat >"$tmp" && chmod 0644 "$tmp" && mv -fT -- "$tmp" "$target" || { rm -f -- "$tmp"; return 1; }
+}
+
+own_dir() {
+    [[ -L $1 ]] && return 1
+    install -d -m 0755 "$1" 2>/dev/null || return 1
+    [[ -d $1 && ! -L $1 ]]
+}
+
+pre() {
+    local energy up
+    energy=$(battery_uwh) || exit 0
+    up=$(uptime_ms) || exit 0
+    own_dir "$run_dir" || exit 0
+    printf '%s %s %s %s %s\n' "$up" "$energy" "$(on_ac)" "$(sleep_mode)" "$(idle_us)" | write_atomic "$pre_file"
+}
+
+post() {
+    local up0 now0 full0 ac0 mode idle0 up1 energy now1 ac1 idle1 secs used ac residency
+    [[ -r $pre_file && ! -L $pre_file ]] || exit 0
+    read -r up0 now0 full0 ac0 mode idle0 <"$pre_file" || exit 0
+    rm -f -- "$pre_file"
+    [[ $up0 =~ ^[0-9]+$ && $now0 =~ ^[0-9]+$ && $full0 =~ ^[0-9]+$ ]] || exit 0
+    energy=$(battery_uwh) || exit 0
+    now1=${energy%% *}
+    up1=$(uptime_ms) || exit 0
+    ac1=$(on_ac)
+    idle1=$(idle_us)
+    secs=$(( (up1 - up0 + 500) / 1000 ))
+    (( secs > 0 )) || exit 0
+    used=$(( now0 - now1 ))
+    ac=0
+    [[ $ac0 == 1 || $ac1 == 1 ]] || (( used < 0 )) && ac=1
+    residency=-
+    if [[ $mode == s2idle && $idle0 =~ ^[0-9]+$ && $idle1 =~ ^[0-9]+$ ]] && (( idle1 >= idle0 )); then
+        residency=$(awk -v d=$(( idle1 - idle0 )) -v w=$(( secs * 1000000 )) 'BEGIN { p = 100 * d / w; if (p > 100) p = 100; printf "%.0f", p }')
+    fi
+    local row
+    row=$(awk -v t="$(date +%s)" -v m="$mode" -v s="$secs" -v ac="$ac" -v u="$used" -v f="$full0" -v r="$residency" 'BEGIN {
+        if (ac == 1 || u < 0 || f <= 0) { pct = "-"; wh = "-"; ph = "-"; w = "-" }
+        else {
+            pct = sprintf("%.2f", 100 * u / f); wh = sprintf("%.3f", u / 1e6)
+            if (s >= 300) { ph = sprintf("%.2f", 100 * u / f / (s / 3600)); w = sprintf("%.2f", u / 1e6 / (s / 3600)) }
+            else { ph = "-"; w = "-" }
+        }
+        printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", t, m, s, ac, pct, wh, ph, w, r
+    }')
+    own_dir "$state_dir" || exit 0
+    {
+        printf 'when\tmode\tseconds\ton_ac\tbattery_pct\tbattery_wh\tpct_per_hour\twatts\ts0ix_pct\n'
+        [[ -r $history && ! -L $history ]] && tail -n +2 "$history" | tail -n $(( keep - 1 ))
+        printf '%s\n' "$row"
+    } | write_atomic "$history"
+}
+
+case $phase in
+    pre) pre ;;
+    post) post ;;
+esac
+exit 0
