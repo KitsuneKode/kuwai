@@ -14,7 +14,7 @@ Singleton {
     readonly property string pollBin: Paths.bin + "/kuwai-crash-poll"
     readonly property string alertBin: Paths.bin + "/kuwai-crash-alert"
     readonly property string token: tokenFile.loaded ? tokenFile.text().trim() : ""
-    FileView { id: tokenFile; path: Paths.runtime + "/kuwai/crash-token"; watchChanges: true; printErrors: false; onFileChanged: reload() }
+    FileView { id: tokenFile; path: Paths.runtime + "/kuwai/crash-token"; blockLoading: true; watchChanges: true; printErrors: false; onFileChanged: reload() }
     function isAlert(n) {
         const h = n && n.hints ? n.hints["x-kuwai-crash"] : undefined;
         if (typeof h !== "string" || h.length < 32) return false;
