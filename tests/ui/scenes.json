@@ -38532,6 +38532,136 @@
    "wordless": true
   },
   {
+   "id": "island/caffeine-pill",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     3
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      },
+      {
+       "thread": "w2",
+       "status": "running",
+       "provider": "devin",
+       "title": "Execute PR checks"
+      },
+      {
+       "thread": "w3",
+       "status": "running",
+       "provider": "antigravity",
+       "title": "Audit tokens"
+      }
+     ]
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ]
+   ],
+   "wordless": true
+  },
+  {
    "id": "settings/sound",
    "name": "settings",
    "panel": "SettingsPanel",

@@ -201,6 +201,7 @@ Scope {
                 Region { item: nearStrip.visible ? nearStrip : null }
                 Region { item: frame.visible && win.hovered ? slop : null }
                 Region { item: notchMenuLoader.item ? notchMenuLoader.item : null }
+                Region { item: split.hoverCardItem }
                 // The split island's pills (IslandSplit), while out.
                 Region { item: split.pills.length > 0 && split.pills[0].visible && split.pills[0].enabled ? split.pills[0].inputTarget : null }
                 Region { item: split.pills.length > 1 && split.pills[1].visible && split.pills[1].enabled ? split.pills[1].inputTarget : null }

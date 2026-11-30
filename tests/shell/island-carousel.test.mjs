@@ -6,7 +6,6 @@ import {
     stepIndex,
     shortAgent,
     formatWait,
-    usageHoverDetail,
     agentStackSummary,
     agentFanRows
 } from "../../shell/modules/island/islandCarousel.mjs";
@@ -53,9 +52,6 @@ describe("islandCarousel", () => {
             ["openai", "out", "1h"],
             ["gemini", "near", "3h"]
         ]);
-        const tip = usageHoverDetail(list[2], 2, 3, now);
-        expect(tip).toContain("Gemini · Daily · 84% used · resets in 3h");
-        expect(tip).toContain("3/3");
     });
 
     test("carousel gestures support swipe right to step and notch swipe priority", () => {

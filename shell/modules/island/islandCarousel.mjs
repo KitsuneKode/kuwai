@@ -56,27 +56,6 @@ function trimText(s, max) {
     return clean.length > max ? clean.slice(0, max - 1).trim() + "…" : clean;
 }
 
-/**
- * @param {{ name?: string, account?: string, windowLabel?: string, tone?: string, label?: string, usedPct?: number, resetsAt?: number } | null | undefined} item
- * @param {number} index
- * @param {number} total
- * @param {number} nowMs
- */
-export function usageHoverDetail(item, index, total, nowMs) {
-    if (!item) return "";
-    const who = String(item.name || "Usage") + (item.account && item.account.toLowerCase() !== String(item.name || "").toLowerCase() ? " (" + item.account + ")" : "");
-    const win = String(item.windowLabel || "");
-    const remain = item.resetsAt && item.resetsAt > nowMs ? "resets in " + String(item.label || "") : "";
-    const state = item.tone === "near"
-        ? [item.usedPct ? item.usedPct + "% used" : "approaching limit", remain].filter(Boolean).join(" · ")
-        : (remain || "limit reached");
-    const head = [who, win, state].filter(Boolean).join(" · ");
-    const pos = total > 1 ? (clampIndex(index, total) + 1) + "/" + total + " · " : "";
-    const hint = total > 1
-        ? pos + "swipe right: next · right-click: Usage"
-        : "Click: Usage · swipe up: hide";
-    return head + "\n" + hint;
-}
 
 const STATE_RANK = /** @type {Record<string, number>} */ ({
     needs: 0,
