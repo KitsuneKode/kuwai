@@ -142,12 +142,12 @@ export function outcomeIcon(state) {
 export function failure(reason) {
     return ({
         gone: "Already answered",
-        changed: "It changed · open it",
+        changed: "It changed",
         closed: "The window closed",
-        hook: "Couldn't reach it · open it",
+        hook: "Couldn't reach it",
         scope: "Answer it in T3 Code",
         offline: "T3 Code isn't answering",
-    })[str(reason)] || "Couldn't send · open it";
+    })[str(reason)] || "Couldn't send";
 }
 
 /**

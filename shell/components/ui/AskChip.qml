@@ -34,6 +34,7 @@ Rectangle {
         width: chip.width - x - Theme.s2
         text: chip.text
         font.family: Theme.fontMono
+        font.features: Theme.featCode
         size: Theme.tFootnote
         lineHeight: 1.3
         wrapMode: Text.WrapAtWordBoundaryOrAnywhere

@@ -411,6 +411,7 @@ Singleton {
     readonly property var featOpen: ({ "ss01": 1 })
     readonly property var featOpenTabular: ({ "ss01": 1, "tnum": 1 })
     readonly property var noFeatures: ({})
+    readonly property var featCode: ({ "liga": 0, "calt": 0, "dlig": 0 })
     function numeralFeatures(rounded, tabular) {
         if (rounded && fontKind === "inter") return tabular ? featOpenTabular : featOpen;
         return tabular ? featTabular : noFeatures;
