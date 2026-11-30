@@ -37,7 +37,7 @@ SUN_PATH_LIMIT = 107
 HYPR_SIG_MAX = 62
 HYPR_SOCK_SUFFIX = len("/hypr/") + HYPR_SIG_MAX + len("/.socket2.sock")
 DEFAULT_MAX_SANDBOXES = 3
-DEFAULT_IDLE_TTL_S = 20 * 60
+DEFAULT_IDLE_TTL_S = 10 * 60
 DEFAULT_HARD_TTL_S = 2 * 3600
 UNTRUSTED_CAP = 120
 CAPTURE_NAME_RE = re.compile(r"\.cap-[0-9a-f]{12}\.png")
@@ -2343,7 +2343,7 @@ def build_parser():
     p_start.add_argument("--monitors", default="single", help="single, dual, or comma-separated WxH[@HZ][:SCALE][+X+Y]")
     p_start.add_argument("--id", default=None, help="explicit short sandbox id (default: 4-char base32)")
     p_start.add_argument("--net", action="store_true", help="share network namespace (off by default)")
-    p_start.add_argument("--ttl", default="20m", help="idle timeout before auto-stop (default: 20m)")
+    p_start.add_argument("--ttl", default="10m", help="idle timeout before auto-stop (default: 10m)")
     p_start.add_argument("--hard-ttl", default="2h", help="maximum session lifetime (default: 2h)")
     p_start.add_argument("--seed", default=None, help="seed fake home from tests/ui/scenes.json")
     p_start.add_argument("--xwayland", action="store_true", help="enable Xwayland inside the sandbox")

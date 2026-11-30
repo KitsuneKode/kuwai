@@ -81,6 +81,8 @@ def test_e2e_smoke_and_live_session_untouched(tmp_path):
         sid = start["id"]
         assert len(start["outputs"]) == 2
         assert start["shell"]["loaded"] is True
+        assert start["shell"]["log"] and not start["shell"]["log"].startswith("/run/k/")
+        assert Path(start["shell"]["log"]).is_file()
 
         if start.get("unit"):
             cg = subprocess.run(
@@ -105,8 +107,26 @@ def test_e2e_smoke_and_live_session_untouched(tmp_path):
 
         rc, ipc_open, _ = call_sbx("ipc", sid, "test", "preview", "agents", "HEADLESS-1")
         assert rc == 0 and ipc_open["ok"]
+        rc, settled_res, _ = call_sbx("wait", sid, "--layer", "kuwai-islandbar", "--settled", "--settle-ms", "200", "--timeout", "5")
+        assert rc == 0 and settled_res["matched"] is True and settled_res["settled"] is True
         rc, ipc_state, _ = call_sbx("ipc", sid, "island", "state")
         assert rc == 0 and "agents" in ipc_state["out"]
+
+        long_wait = subprocess.Popen(
+            [str(BIN), "wait", sid, "--layer", "kuwai-never-exists", "--timeout", "8"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            time.sleep(0.15)
+            t_conc = time.monotonic()
+            rc_conc, mons_conc, _ = call_sbx("hypr", sid, "monitors", timeout=4)
+            assert rc_conc == 0 and len(mons_conc["data"]) == 2
+            assert (time.monotonic() - t_conc) < 2.0
+        finally:
+            long_wait.terminate()
+            long_wait.wait(timeout=5)
 
         rc, mv, _ = call_sbx("input", sid, "move", "480", "240")
         assert rc == 0 and mv["via"] == "virtual-pointer"

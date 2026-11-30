@@ -18,6 +18,8 @@ kuwai separates **static visual regression gates** from **interactive compositor
 kuwai-sandbox-session doctor
 kuwai-sandbox-session start --worktree .worktrees/my-fix --monitors dual
 kuwai-sandbox-session wait  k7q2 --layer kuwai-islandbar --timeout 5
+kuwai-sandbox-session ipc   k7q2 test preview agents HEADLESS-1
+kuwai-sandbox-session wait  k7q2 --layer kuwai-islandbar --settled
 kuwai-sandbox-session input k7q2 move 960 8
 kuwai-sandbox-session input k7q2 click
 kuwai-sandbox-session input k7q2 drag 480 240 680 240 --ms 200
@@ -70,7 +72,7 @@ Every subcommand prints **exactly one JSON object** on stdout (human progress go
   - Memory at rest: **~325 MB PSS** (`~549 MB` RSS) total across Hyprland + Quickshell + D-Bus + host stub.
   - CPU at rest (5 × 1 s after 8 s settle): Quickshell **0.0% median**, Hyprland **3.0% median** (Aquamarine headless timerfd), combined **4.0% median**.
   - 10 × open/close island via IPC: **4.04 s wall, 1.12 CPU-s**.
-- **Lifecycle and concurrency:** three-layer cleanup (`bwrap --unshare-pid --die-with-parent` + `setpriv --pdeathsig`, transient systemd user unit `kuwai-sbx-<id>.service` with `MemoryMax=1536M` / `CPUQuota=200%` / `KillMode=control-group`, and `lib/kuwai_leftovers.py` reaping on every command). Defaults: **3 concurrent** sandboxes (`KUWAI_SBX_MAX`), **20 min idle TTL** (`--ttl`), **2 h hard TTL** (`--hard-ttl`).
+- **Lifecycle and concurrency:** three-layer cleanup (`bwrap --unshare-pid --die-with-parent` + `setpriv --pdeathsig`, transient systemd user unit `kuwai-sbx-<id>.service` with `MemoryMax=1536M` / `CPUQuota=200%` / `KillMode=control-group`, and `lib/kuwai_leftovers.py` reaping on every command). Defaults: **3 concurrent** sandboxes (`KUWAI_SBX_MAX`), **10 min idle TTL** (`--ttl`, keeping abandoned headless-timer CPU low while every command refreshes the timer), **2 h hard TTL** (`--hard-ttl`), and **120 s max** per `wait`/`launch` `--timeout`. `wait --settled [--settle-ms 250]` waits until layer/window geometry stops changing before `capture`.
 
 - **End-to-end tests:** `tests/sandbox/test_e2e.py` boots real sandboxes, so it runs only with `KUWAI_SBX_E2E=1`. Without it, the ordinary `pytest tests` gate never starts Hyprland, and parallel agents can't hit each other's three-sandbox cap.
 
