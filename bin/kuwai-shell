@@ -122,7 +122,11 @@ prune_runs() {
 
 prepare() {
     prune_runs
-    "$KUWAI/bin/kuwai-migrate"
+    local migration_status=0
+    timeout -k 1s 10s "$KUWAI/bin/kuwai-migrate" </dev/null || migration_status=$?
+    if [ "$migration_status" = 124 ] || [ "$migration_status" = 137 ]; then
+        echo "kuwai-shell: startup updates exceeded their deadline; starting the shell" >&2
+    fi
     if ! systemctl --user -q is-active kuwai-auth.service plasma-polkit-agent.service 2>/dev/null; then
         systemctl --user reset-failed kuwai-auth.service 2>/dev/null
         systemctl --user start kuwai-auth.service 2>/dev/null || systemctl --user start plasma-polkit-agent.service 2>/dev/null
