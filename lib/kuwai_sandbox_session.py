@@ -39,6 +39,8 @@ DEFAULT_MAX_SANDBOXES = 3
 DEFAULT_IDLE_TTL_S = 20 * 60
 DEFAULT_HARD_TTL_S = 2 * 3600
 UNTRUSTED_CAP = 120
+CAPTURE_NAME_RE = re.compile(r"\.cap-[0-9a-f]{12}\.png")
+CAPTURE_MAX_BYTES = 256 * 1024 * 1024
 
 ERROR_PATTERNS = re.compile(
     r"TypeError:|ReferenceError:|SyntaxError:|Failed to load|caused by|Unable to assign|Binding loop detected"
@@ -521,7 +523,7 @@ def render_bootstrap_lua(worktree, monitors, xwayland=False):
         'if not ok then print("[kuwai-sandbox] init error: " .. tostring(err)) end',
         "hl.config({",
         "    debug = { disable_logs = false },",
-        "    misc = { vfr = true, vrr = 0, disable_hyprland_logo = true, disable_splash_rendering = true },",
+        "    misc = { vrr = 0, disable_hyprland_logo = true, disable_splash_rendering = true, disable_watchdog_warning = true },",
         f"    xwayland = {{ enabled = {'true' if xwayland else 'false'} }},",
         "})",
         'local function allow(b, t) pcall(hl.permission, { binary = b, type = t, mode = "allow" }) end',
@@ -732,18 +734,19 @@ def reap_dead_sandboxes(base):
     if not base.is_dir():
         return gone
     for entry in sorted(base.iterdir()):
-        if not entry.is_dir() or entry.is_symlink():
+        sid = entry.name[:-2] if entry.name.endswith(".d") else entry.name
+        if not ID_RE.fullmatch(sid) or not entry.is_dir() or entry.is_symlink():
             continue
         try:
             if entry.stat().st_uid != os.getuid():
                 continue
         except OSError:
             continue
-        alive = leftovers.owner_alive(entry)
+        meta = base / f"{sid}.d"
+        alive = leftovers.owner_alive(meta) if meta.is_dir() else leftovers.owner_alive(entry)
         if alive is False:
             shutil.rmtree(entry, ignore_errors=True)
             gone.append(str(entry))
-    leftovers.reap_dead(base, "")
     return gone
 
 
@@ -1172,6 +1175,13 @@ def _inner_main(sid, worktree_str):
         if not ver_ok:
             write_ready({"ok": False, "code": "timeout", "message": "Hyprland socket did not answer version"})
             return 1
+
+        boot_cfg_errs = []
+        try:
+            cer = _run_hyprctl(c_env, ["configerrors"], json_mode=True, timeout=2.0)
+            boot_cfg_errs = [e for e in json.loads(cer.stdout) if e] if cer.returncode == 0 else []
+        except (ValueError, subprocess.TimeoutExpired):
+            boot_cfg_errs = []
 
         for m in monitors:
             _run_hyprctl(c_env, ["output", "create", "headless", m["name"]], json_mode=False, timeout=3.0)
@@ -1620,6 +1630,7 @@ def _inner_main(sid, worktree_str):
                     cfg_errs = [e for e in json.loads(cer.stdout) if e] if cer.returncode == 0 else []
                 except (ValueError, subprocess.TimeoutExpired):
                     cfg_errs = []
+                cfg_errs = boot_cfg_errs + [e for e in cfg_errs if e not in boot_cfg_errs]
                 errors = [ln for ln in shell_lines if ERROR_PATTERNS.search(ln)]
                 errors.extend(f"hypr-config: {e}" for e in cfg_errs)
                 if only_errors:
@@ -2058,7 +2069,22 @@ def cmd_capture(args, env=None):
     )
     if not reply.get("ok"):
         raise SandboxError(reply.get("code", "capture_failed"), reply.get("message", "capture failed"), reply.get("hint", ""))
-    tmp_src = rt_dir / reply["tmp_png"]
+    tmp_name = str(reply.get("tmp_png", ""))
+    if not CAPTURE_NAME_RE.fullmatch(tmp_name):
+        raise SandboxError("not_a_sandbox_socket", f"sandbox returned an unexpected capture name: {cap_untrusted(tmp_name)!r}", f"kuwai-sandbox-session stop {args.id}")
+    tmp_src = rt_dir / tmp_name
+    try:
+        fd = os.open(str(tmp_src), os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError as exc:
+        raise SandboxError("capture_failed", f"capture file unreadable: {exc}", f"kuwai-sandbox-session logs {args.id}")
+    with os.fdopen(fd, "rb") as fp:
+        st = os.fstat(fp.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_size > CAPTURE_MAX_BYTES:
+            raise SandboxError("not_a_sandbox_socket", "sandbox capture is not a plain file it wrote", f"kuwai-sandbox-session stop {args.id}")
+        png_bytes = fp.read(CAPTURE_MAX_BYTES + 1)
+    tmp_src.unlink(missing_ok=True)
+    if png_bytes[:8] != b"\x89PNG\r\n\x1a\n":
+        raise SandboxError("capture_failed", "sandbox capture is not a PNG", f"kuwai-sandbox-session logs {args.id}")
     if args.out:
         dest = Path(args.out).expanduser().resolve()
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -2066,20 +2092,17 @@ def cmd_capture(args, env=None):
         cap_dir = cache_root(env) / "captures" / args.id
         cap_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         dest = cap_dir / f"cap-{int(time.time() * 1000)}.png"
-    try:
-        if args.crop and args.output:
-            cm = re.fullmatch(r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)", str(args.crop))
-            if not cm:
-                raise SandboxError("bad_crop", f"invalid crop: {args.crop!r}", "use WxH+X+Y", exit_code=64)
-            from PIL import Image
-            cw, ch, cx, cy = int(cm.group(1)), int(cm.group(2)), int(cm.group(3)), int(cm.group(4))
-            img = Image.open(tmp_src)
-            img.crop((max(0, cx), max(0, cy), min(img.width, cx + cw), min(img.height, cy + ch))).save(dest)
-            tmp_src.unlink(missing_ok=True)
-        else:
-            shutil.move(str(tmp_src), str(dest))
-    finally:
-        tmp_src.unlink(missing_ok=True)
+    if args.crop and args.output:
+        cm = re.fullmatch(r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)", str(args.crop))
+        if not cm:
+            raise SandboxError("bad_crop", f"invalid crop: {args.crop!r}", "use WxH+X+Y", exit_code=64)
+        import io
+        from PIL import Image
+        cw, ch, cx, cy = int(cm.group(1)), int(cm.group(2)), int(cm.group(3)), int(cm.group(4))
+        img = Image.open(io.BytesIO(png_bytes))
+        img.crop((max(0, cx), max(0, cy), min(img.width, cx + cw), min(img.height, cy + ch))).save(dest, format="PNG")
+    else:
+        dest.write_bytes(png_bytes)
     w, h = _png_dimensions(dest)
     size_bytes = dest.stat().st_size if dest.is_file() else 0
     state.setdefault("captures", []).append(str(dest))
@@ -2404,6 +2427,9 @@ def dispatch(argv=None, env=None):
         payload = {"ok": False, "id": sid_hint, "cmd": cmd_name, "error": err_obj}
         print(json.dumps(payload))
         return exc.exit_code
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError, ImportError) as exc:
+        print(json.dumps({"ok": False, "id": sid_hint, "cmd": cmd_name, "error": {"code": "internal_error", "message": f"{type(exc).__name__}: {exc}"}}))
+        return 1
 
 
 if __name__ == "__main__":

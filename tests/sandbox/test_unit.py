@@ -1,8 +1,10 @@
 """Unit tests for bin/kuwai-sandbox-session (arguments, bwrap profile, isolation, shims, cleanup)."""
 import json
 import os
+import shutil
 import socket
 import subprocess
+import threading
 import sys
 import time
 from pathlib import Path
@@ -309,3 +311,67 @@ def test_reap_dead_and_idempotent_stop_and_concurrency_cap(tmp_path):
     assert cap_data["ok"] is False
     assert cap_data["error"]["code"] == "too_many_sandboxes"
     assert cap_data["error"]["running"][0]["id"] == "live1"
+
+
+def _fake_sandbox_with_ctl(base, sid, reply):
+    rt, meta = base / sid, base / f"{sid}.d"
+    rt.mkdir(mode=0o700)
+    meta.mkdir(mode=0o700)
+    leftovers.claim(meta)
+    leftovers.claim(rt)
+    (meta / "state.json").write_text(json.dumps({"id": sid, "captures": []}), encoding="utf-8")
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(str(rt / "ctl.sock"))
+    srv.listen(1)
+
+    def serve():
+        conn, _ = srv.accept()
+        conn.recv(65536)
+        conn.sendall((json.dumps(reply) + "\n").encode())
+        conn.close()
+        srv.close()
+
+    threading.Thread(target=serve, daemon=True).start()
+    return rt
+
+
+@pytest.mark.parametrize("name_kind", ["absolute", "traversal", "symlink"])
+def test_capture_never_moves_a_host_file_named_by_the_jail(tmp_path, name_kind):
+    short = Path(f"/tmp/ksbt-{os.getpid()}-{name_kind[:3]}")
+    short.mkdir(mode=0o700)
+    try:
+        victim = tmp_path / "secret.png"
+        victim.write_bytes(b"\x89PNG\r\n\x1a\nPRIVATE")
+        if name_kind == "absolute":
+            reply_name = str(victim)
+        elif name_kind == "traversal":
+            reply_name = "../../" + str(victim).lstrip("/")
+        else:
+            reply_name = ".cap-0123456789ab.png"
+        rt = _fake_sandbox_with_ctl(short, "evil", {"ok": True, "tmp_png": reply_name, "ms": 1})
+        if name_kind == "symlink":
+            (rt / reply_name).symlink_to(victim)
+        out = tmp_path / "stolen.png"
+        env = {**os.environ, "KUWAI_SBX_BASE": str(short)}
+        r = subprocess.run([str(BIN), "capture", "evil", "--out", str(out)], env=env, capture_output=True, text=True, timeout=10)
+        data = json.loads(r.stdout)
+        assert data["ok"] is False and r.returncode != 0
+        assert victim.read_bytes().endswith(b"PRIVATE")
+        assert not out.exists()
+    finally:
+        shutil.rmtree(short, ignore_errors=True)
+
+
+def test_reap_only_touches_sandbox_named_folders(tmp_path):
+    base = tmp_path / "shared"
+    base.mkdir()
+    dead = subprocess.Popen(["true"])
+    dead.wait()
+    foreign = base / "Some Folder.old"
+    foreign.mkdir()
+    (foreign / leftovers.OWNER).write_text(f"{dead.pid} 1\n", encoding="utf-8")
+    old = base / "notes"
+    old.mkdir()
+    os.utime(old, (time.time() - 30 * 3600, time.time() - 30 * 3600))
+    sbx.reap_dead_sandboxes(base)
+    assert foreign.exists() and old.exists()

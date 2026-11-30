@@ -28,10 +28,11 @@ def _doctor():
         return r.returncode, {"qualified": False, "missing": ["doctor-failed"]}
 
 
-DOC_RC, DOC_DATA = _doctor()
+OPTED_IN = os.environ.get("KUWAI_SBX_E2E") == "1"
+DOC_RC, DOC_DATA = _doctor() if OPTED_IN else (2, {"qualified": False, "missing": ["KUWAI_SBX_E2E=1 not set"]})
 needs_sandbox = pytest.mark.skipif(
     DOC_RC != 0 or not DOC_DATA.get("qualified"),
-    reason=f"sandbox unqualified on this host: {DOC_DATA.get('missing')}",
+    reason=f"sandbox end-to-end tests not run: {DOC_DATA.get('missing')}",
 )
 
 
