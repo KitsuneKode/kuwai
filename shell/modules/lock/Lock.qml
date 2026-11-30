@@ -58,6 +58,7 @@ Scope {
         lockedAt = Date.now();
         openAfter = null;
         missed = false;
+        Omarchy.refreshPam();
         recount();
         enrolled.running = true;
         mark.command = ["sh", "-c", 'mkdir -p "$(dirname "$1")" && : > "$1"', "sh", flag];
@@ -117,14 +118,19 @@ Scope {
     readonly property bool fingerReady: fingers && talking && !asked && !checking && !leaving
     Process {
         id: enrolled
-        command: ["sh", "-c", 'command -v fprintd-list >/dev/null && fprintd-list "$1" 2>/dev/null | grep -q "#[0-9]" && grep -qs pam_fprintd /etc/pam.d/login /etc/pam.d/system-login /etc/pam.d/system-local-login /etc/pam.d/system-auth', "sh", Quickshell.env("USER") || ""]
+        command: ["sh", "-c", 'command -v fprintd-list >/dev/null && fprintd-list "$1" 2>/dev/null | grep -q "#[0-9]" && grep -qs pam_fprintd /etc/pam.d/login /etc/pam.d/system-login /etc/pam.d/system-local-login /etc/pam.d/system-auth "/etc/pam.d/$2"', "sh", Quickshell.env("USER") || "", root.pamFinger]
         onExited: code => { root.fingers = code === 0; root.listen(); }
     }
     Timer { id: fingerAgain; interval: 1500; onTriggered: root.listen() }
+    readonly property string pamPassword: Omarchy.lockPam.password
+    readonly property string pamFinger: Omarchy.lockPam.finger
+    property bool fingerTurn: false
+    property bool switching: false
     function listen() {
         if (!fingers || !locked || leaving || lockLeft > 0 || talking) return;
         held = ""; asked = false; note = "";
         talking = true;
+        fingerTurn = true;
         pam.start();
     }
     property string challenge: ""
@@ -150,17 +156,27 @@ Scope {
         }
         held = password;
         checking = true;
-        if (talking) return;
+        if (talking) {
+            if (fingerTurn && pamFinger !== pamPassword && !switching) { switching = true; pam.abort(); afterAbort(); }
+            return;
+        }
         note = "";
         talking = true;
+        fingerTurn = false;
         pam.start();
+    }
+    function afterAbort() {
+        if (!switching || pam.active) return;
+        switching = false;
+        talking = true;
+        fingerTurn = false;
+        Qt.callLater(() => pam.start());
     }
 
     PamContext {
         id: pam
-        // The system's login stack (/etc/pam.d/login): what hyprlock's own
-        // file includes, without depending on the hyprlock package.
-        config: "login"
+        config: root.fingerTurn ? root.pamFinger : root.pamPassword
+        onActiveChanged: if (!active) root.afterAbort()
         onPamMessage: {
             if (!responseRequired) { root.note = PamTurn.note(message); return; }
             root.note = "";
@@ -176,6 +192,7 @@ Scope {
             root.challenge = PamTurn.label(message);
         }
         onCompleted: result => {
+            if (root.switching) return;
             root.talking = false;
             root.asked = false;
             root.checking = false;
@@ -197,6 +214,7 @@ Scope {
             }
         }
         onError: err => {
+            if (root.switching) return;
             root.talking = false;
             root.asked = false;
             root.checking = false;
@@ -314,5 +332,6 @@ Scope {
         // "locked" only once the compositor confirms the lock (secure):
         // what `kuwai lock --wait` waits for before the machine may sleep.
         function state(): string { return root.secure ? "locked" : root.locked ? "locking" : "unlocked"; }
+        function status(): string { return JSON.stringify({ secure: root.secure, requested: root.locked }); }
     }
 }

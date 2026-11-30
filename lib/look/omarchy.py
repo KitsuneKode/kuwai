@@ -179,3 +179,45 @@ def load_omarchy(path):
         "paletteToml": render_palette_toml(raw),
         "mode": mode,
     }
+
+def here(lib_dir):
+    import subprocess
+    try:
+        r = subprocess.run(["sh", "-c", '. "$1"; kuwai_platform', "sh", os.path.join(lib_dir, "platform.sh")],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.stdout.strip() == "omarchy"
+
+
+def current_colors(config_home):
+    return os.path.join(config_home, "omarchy", "current", "theme", "colors.toml")
+
+
+def follow(config_home, look_dir, lib_dir, max_bytes, import_theme, apply_theme, slug="omarchy-current"):
+    import hashlib
+    if os.environ.get("KUWAI_THEME_ORIGIN") == "kuwai":
+        return {"ok": True, "skipped": "loop"}
+    if not here(lib_dir):
+        return {"ok": False, "skipped": "platform"}
+    source = current_colors(config_home)
+    try:
+        with open(source, "rb") as f:
+            digest = hashlib.sha256(f.read(max_bytes)).hexdigest()
+    except OSError:
+        return {"ok": False, "skipped": "missing"}
+    seen = os.path.join(look_dir, "followed.sha256")
+    try:
+        with open(seen, encoding="utf-8") as f:
+            if f.read().strip() == digest:
+                return {"ok": True, "skipped": "unchanged"}
+    except OSError:
+        pass
+    os.environ["KUWAI_THEME_ORIGIN"] = "omarchy"
+    imported = import_theme(source, slug)
+    res = apply_theme(slug)
+    os.makedirs(look_dir, exist_ok=True)
+    with open(seen + ".new", "w", encoding="utf-8") as f:
+        f.write(digest + "\n")
+    os.replace(seen + ".new", seen)
+    return {**res, "imported": imported.get("slug"), "origin": "omarchy"}

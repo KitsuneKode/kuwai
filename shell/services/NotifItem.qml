@@ -106,9 +106,10 @@ QtObject {
         island = !!a.island;
         urgency = n.urgency;
         severity = a.severity;
-        hasDefault = n.actions.some(x => x.identifier === "default");
+        hasDefault = n.actions.some(x => x.identifier === "default") || !!a.clickArgv;
         actions = n.actions.filter(x => x.identifier !== "default" && x.text)
-                           .map(x => ({ id: x.identifier, text: x.text }));
+                           .map(x => ({ id: x.identifier, text: x.text }))
+                           .concat(a.extraActions || []);
         replyable = n.hasInlineReply || n.actions.some(x => x.identifier === "inline-reply");
         // Critical stays until dealt with; warnings get time to be read;
         // low-priority ones get out of the way sooner.
