@@ -380,7 +380,7 @@ def test_undo_migrates_legacy_duplicates_using_the_latest_record(tmp_path, admin
     receipt = fake / "var/lib/kuwai/tune/installed"
     with receipt.open("a") as stream:
         stream.write(f"file {rel} {digest}\n")
-    (fake / rel).write_bytes(previous if admin_edit else latest)
+    (fake / rel).write_bytes(previous + b"\n# the admin's own line\n" if admin_edit else latest)
     assert run(fake, "--only", "sysctl", "--undo").returncode == 0
     assert (fake / rel).exists() == admin_edit
     assert manifest(fake) == ([f"file {rel} {digest}"] if admin_edit else [])
@@ -399,4 +399,18 @@ def test_undo_recovers_an_interrupted_file_publication(tmp_path, published):
         (fake / rel).write_bytes(updated)
     assert run(fake, "--only", "sysctl", "--undo").returncode == 0
     assert not (fake / rel).exists()
+    assert not manifest(fake)
+
+
+def test_a_reinstalled_older_version_keeps_the_record_that_matches_the_disk(tmp_path):
+    fake = machine(tmp_path)
+    rel = FILES["sysctl"][0]
+    assert run(fake, "--only", "sysctl").returncode == 0
+    first = (fake / rel).read_bytes()
+    receipt = fake / "var/lib/kuwai/tune/installed"
+    newer = hashlib.sha256(first + b"\n# revision two\n").hexdigest()
+    with receipt.open("a") as stream:
+        stream.write(f"file {rel} {newer}\n")
+    assert run(fake, "--only", "sysctl", "--undo").returncode == 0
+    assert not (fake / rel).exists(), "the file on disk was the first version, which kuwai installed"
     assert not manifest(fake)
