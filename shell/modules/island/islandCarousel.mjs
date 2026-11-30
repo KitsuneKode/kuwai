@@ -57,35 +57,6 @@ function trimText(s, max) {
 }
 
 /**
- * @param {{ agent?: string, word?: string, title?: string } | null | undefined} item
- */
-export function agentPillText(item) {
-    if (!item) return "Needs you";
-    const name = shortAgent(item.agent, "");
-    if (name) return name;
-    return trimText(item.word || "Needs you", 12);
-}
-
-/**
- * @param {{ agent?: string, title?: string, word?: string, src?: string, t?: number } | null | undefined} item
- * @param {number} index
- * @param {number} total
- * @param {number} nowMs
- */
-export function agentHoverDetail(item, index, total, nowMs) {
-    if (!item) return "";
-    const who = shortAgent(item.agent, "Agent");
-    const task = trimText(item.title, 44);
-    const waited = formatWait(Number(item.t || 0), nowMs);
-    const head = [who, task && task.toLowerCase() !== who.toLowerCase() ? task : "", waited ? "waiting " + waited : ""].filter(Boolean).join(" · ");
-    const pos = total > 1 ? (clampIndex(index, total) + 1) + "/" + total + " · " : "";
-    const hint = total > 1
-        ? pos + "swipe right: next · right-click: open"
-        : "Click: open · right-click: agents";
-    return head + "\n" + hint;
-}
-
-/**
  * @param {{ name?: string, account?: string, windowLabel?: string, tone?: string, label?: string, usedPct?: number, resetsAt?: number } | null | undefined} item
  * @param {number} index
  * @param {number} total
@@ -105,12 +76,6 @@ export function usageHoverDetail(item, index, total, nowMs) {
         ? pos + "swipe right: next · right-click: Usage"
         : "Click: Usage · swipe up: hide";
     return head + "\n" + hint;
-}
-
-/** @param {number} lastAt @param {number} nowMs @param {number} intervalMs */
-export function reminderDue(lastAt, nowMs, intervalMs) {
-    if (!intervalMs || intervalMs <= 0) return false;
-    return nowMs - (lastAt || 0) >= intervalMs;
 }
 
 const STATE_RANK = /** @type {Record<string, number>} */ ({

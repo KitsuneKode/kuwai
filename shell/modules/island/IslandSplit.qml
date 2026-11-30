@@ -113,7 +113,6 @@ Item {
             lastAskList = askList;
             if (grew) {
                 agentsHiddenKey = "";
-                askLastReminded = Date.now();
                 agentsPill.celebrate();
             }
         } else {
@@ -124,7 +123,6 @@ Item {
     property int askIndex: 0
     readonly property int askIdx: IslandCarousel.clampIndex(askIndex, shownAskList.length)
     readonly property var askActive: shownAskList.length ? shownAskList[askIdx] : null
-    property real askLastReminded: 0
     function stepAsk(delta) {
         if (shownAskList.length <= 1) return false;
         const dir = delta >= 0 ? 1 : -1;
@@ -162,7 +160,6 @@ Item {
         running: split.agentsLive && split.agentsStatus === "needs" && !Saver.showing && !Saver.locked && !Saver.screensOff
         onTriggered: {
             if (!split.agentsLive || split.agentsStatus !== "needs") return;
-            split.askLastReminded = Date.now();
             agentsPill.celebrate();
         }
     }

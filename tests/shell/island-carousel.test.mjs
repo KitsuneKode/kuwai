@@ -6,10 +6,7 @@ import {
     stepIndex,
     shortAgent,
     formatWait,
-    agentPillText,
-    agentHoverDetail,
     usageHoverDetail,
-    reminderDue,
     agentStackSummary,
     agentFanRows
 } from "../../shell/modules/island/islandCarousel.mjs";
@@ -29,15 +26,10 @@ describe("islandCarousel", () => {
         expect(stepIndex(0, 1, 1)).toBe(0);
     });
 
-    test("agentPillText stays concise and agentHoverDetail includes task and wait time", () => {
+    test("shortAgent and formatWait name the agent and how long it waited", () => {
         const now = 1_700_000_000_000;
-        const item = { agent: "devin", title: "Execute the PR Program", word: "Needs you", t: now - 4 * 60000 };
         expect(shortAgent("devin", "")).toBe("Devin");
-        expect(agentPillText(item)).toBe("Devin");
         expect(formatWait(now - 4 * 60000, now)).toBe("4m");
-        const detail = agentHoverDetail(item, 0, 3, now);
-        expect(detail).toContain("Devin · Execute the PR Program · waiting 4m");
-        expect(detail).toContain("1/3");
     });
 
     test("carouselLimits merges resetting soon, exhausted, and approaching providers without duplicates", () => {
@@ -79,8 +71,6 @@ describe("islandCarousel", () => {
             axis: "x", rawX: 36, vx: 0, hasHidden: false, askCarousel: false, usageCarousel: true,
             mediaOnStage: false, mediaDetached: false, splitOn: true, swipeThreshold: 40, swipeFlick: 0.45
         })).toBe("nextUsage");
-        expect(reminderDue(1000, 91000, 90000)).toBe(true);
-        expect(reminderDue(1000, 30000, 90000)).toBe(false);
     });
 
     test("Moments leaves Needs-you to the split capsules only while they can show it", () => {
