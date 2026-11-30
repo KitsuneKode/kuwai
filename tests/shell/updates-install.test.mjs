@@ -14,7 +14,7 @@ function updates(over = {}) {
     Island: { screen: "DP-3", open: (...a) => calls.push("open " + a.join(" ")) }
   }, over);
   s.calls = calls;
-  return functions("shell/services/Updates.qml", ["requestInstall", "approveAndInstall", "installNew", "review", "approve", "unapprove", "setTrusted", "finishMutation", "runAll"], s);
+  return functions("shell/services/Updates.qml", ["requestInstall", "approveAndInstall", "installNew", "review", "approve", "unapprove", "setTrusted", "finishMutation", "runAll", "change"], s);
 }
 
 test("a new AUR package is approved at the commit you read, then built and installed alone", () => {
@@ -25,7 +25,7 @@ test("a new AUR package is approved at the commit you read, then built and insta
   u.finishMutation(0);
   expect(u.approvedSha["localsend-bin"]).toBe("abc123");
   expect(u.starter.command).toEqual(["kuwai-update", "start", "--aur", "localsend-bin"]);
-  expect(u.plan).toEqual({ repo: false, aur: ["localsend-bin"], flatpak: [] });
+  expect(u.plan).toEqual({ repo: false, aur: ["localsend-bin"], flatpak: [], add: [], remove: [] });
   expect(u.starter.running).toBe(true);
   expect(u.installPending).toBe("");
 });
@@ -78,4 +78,45 @@ test("update-everything leaves read-only AUR packages out", () => {
   const helped = updates();
   helped.runAll();
   expect(helped.starter.command).toEqual(["kuwai-update", "start", "--aur", "localsend-bin", "--unreviewed"]);
+});
+
+test("an Arch package from the launcher installs or goes through the update job, by name only", () => {
+  const u = updates({ repoLive: [], aurLive: [] });
+  expect(u.change("add", "ripgrep; rm -rf ~")).toBe(false);
+  expect(u.starter.running).toBe(false);
+  expect(u.change("add", "ripgrep")).toBe(true);
+  expect(u.starter.command).toEqual(["kuwai-update", "start", "--add", "ripgrep"]);
+  expect(u.plan).toEqual({ repo: false, aur: [], flatpak: [], add: ["ripgrep"], remove: [] });
+  expect(u.calls).toEqual(["reset", "open updates DP-3 pointer"]);
+  expect(updates({ running: true }).change("remove", "nano")).toBe(false);
+  const r = updates();
+  r.change("remove", "nano");
+  expect(r.starter.command).toEqual(["kuwai-update", "start", "--remove", "nano"]);
+  expect(updates({ lowSpace: true }).change("add", "ripgrep")).toBe(false);
+  expect(updates({ lowSpace: true }).change("remove", "nano")).toBe(true);
+});
+
+test("Flatpak apps and orphans go through the same job, by id or name only", () => {
+  const u = updates();
+  expect(u.change("flatpak-add", "flathub:org.example.App")).toBe(true);
+  expect(u.starter.command).toEqual(["kuwai-update", "start", "--flatpak-add", "flathub:org.example.App"]);
+  expect(u.plan.flatpakAdd).toEqual(["flathub:org.example.App"]);
+  expect(updates().change("flatpak-add", "flathub:org.example.App; rm -rf ~")).toBe(false);
+  expect(updates().change("flatpak-remove", "ripgrep")).toBe(false);
+  expect(updates().change("purge", "ripgrep")).toBe(false);
+  const o = updates();
+  expect(o.change("remove", ["old-dep", "older-dep"])).toBe(true);
+  expect(o.starter.command).toEqual(["kuwai-update", "start", "--remove", "old-dep", "older-dep"]);
+  expect(updates().change("remove", ["old-dep", "x;y"])).toBe(false);
+  expect(updates().change("remove", [])).toBe(false);
+});
+
+test("the terminal runs kuwai's own update; a platform's own upgrade is handed off by kuwai-update itself", () => {
+  const ran = [];
+  const base = { Paths: { bin: "/k/bin" }, Apps: { run: a => ran.push(a) }, handedOff: false };
+  functions("shell/services/Updates.qml", ["terminal"], base).terminal();
+  functions("shell/services/Updates.qml", ["terminal"], Object.assign({}, base, { handedOff: true })).terminal();
+  expect(ran[0].slice(-2)).toEqual(['"$1" upgrade; printf "\\nDone. Press Enter to close. "; read _', "/k/bin/kuwai-pkgs"]);
+  expect(ran[1]).toEqual(ran[0]);
+  expect(ran.some(a => a.join(" ").includes("paru -Syu"))).toBe(false);
 });

@@ -4,6 +4,7 @@ set -u
 
 GLOBAL_LIB="$HOME/Pictures/live-wallpapers"
 SOCK_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/kuwai"
+PROCESS="$(dirname "$(readlink -f "$0")")/../lib/livewall_process.py"
 MPV_WALL_HOME="$SOCK_DIR/mpvpaper-home"
 mpv_wall_home() {
     (umask 077; mkdir -p "$MPV_WALL_HOME")
@@ -116,7 +117,13 @@ files() {
     } | sort -V
 }
 
-is_running() { pgrep -x mpvpaper >/dev/null; }
+is_running() {
+    local f
+    for f in "$SOCK_DIR"/mpvpaper-*.pid; do
+        [ -f "$f" ] && python3 "$PROCESS" pid "$f" >/dev/null && return 0
+    done
+    return 1
+}
 shell_up() { qs list --all --json 2>/dev/null | jq -e 'any(.[]; .config_path | endswith("/shell/shell.qml"))' >/dev/null; }
 
 mpv_pause() {
@@ -128,24 +135,22 @@ mpv_pause() {
 
 watch() {
     local sock="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
-    socat -u "UNIX-CONNECT:$sock" - 2>/dev/null | while read -r _line; do
+    while read -r _line; do
         sleep 0.15
         if hyprctl -j clients | jq -e '[.[] | select(.fullscreen > 0)] | length > 0' >/dev/null 2>&1; then
             mpv_pause true
         else
             mpv_pause false
         fi
-    done
+    done < <(exec setpriv --pdeathsig TERM -- socat -u "UNIX-CONNECT:$sock" - 2>/dev/null)
 }
 
 spawn() {
     local file="$1"
     (umask 077; mkdir -p "$SOCK_DIR")
     mpv_wall_home
-    env "${MPV_HWDEC_ENV[@]}" MPV_HOME="$MPV_WALL_HOME" setsid mpvpaper -o "$MPV_OPTS" '*' "$file" >/dev/null 2>&1 &
-    printf '%s' "$!" > "$FALLBACK_PIDF"
-    setsid "$0" watch </dev/null >/dev/null 2>&1 &
-    printf '%s' "$!" > "$WATCH_PIDF"
+    env "${MPV_HWDEC_ENV[@]}" MPV_HOME="$MPV_WALL_HOME" python3 "$PROCESS" spawn "$FALLBACK_PIDF" mpvpaper -o "$MPV_OPTS" '*' "$file" || return 1
+    python3 "$PROCESS" spawn "$WATCH_PIDF" "$0" watch || return 1
     mkdir -p "$STATE_DIR"
     printf '%s' "$file" > "$LAST"
 }
@@ -156,8 +161,7 @@ start() {
     touch "$ENABLED"
     if ! shell_up; then
         command -v mpvpaper >/dev/null || { notify "mpvpaper not installed — yay -S mpvpaper"; exit 1; }
-        is_running && stop_sleep
-        spawn "$1"
+        with_out_lock ipc replace_fallback "$1" || return 1
     fi
     notify "▶ $(basename "$1")"
 }
@@ -173,17 +177,24 @@ resume() {
     if [ -z "${f:-}" ]; then
         mapfile -t fl < <(files); f="${fl[0]:-}"
     fi
-    [ -n "$f" ] && spawn "$f" || exit 0
+    [ -n "$f" ] && with_out_lock ipc resume_fallback "$f" || exit 0
 }
 
-stop_sleep() { stop; sleep 0.4; }
+replace_fallback() { fallback_stop; spawn "$1"; }
+resume_fallback() { is_running || spawn "$1"; }
 
 stop() {
-    pkill -KILL -x mpvpaper 2>/dev/null
-    pkill -f 'kuwai-livewall watch' 2>/dev/null
-    pkill -f 'live-wallpaper.sh watch' 2>/dev/null
+    local f out
+    mkdir -p "$STATE_DIR"
     : > "$LAST"
-    rm -f "$ENABLED" "$IDX" "$SOCK_PREFIX"*.sock "$FALLBACK_PIDF" "$WATCH_PIDF" "$SOCK_DIR"/frozen-*.jpg "$SOCK_DIR"/frozen-*.tmp.jpg
+    rm -f "$ENABLED" "$IDX"
+    with_out_lock ipc fallback_stop
+    for f in "$SOCK_DIR"/mpvpaper-*.pid; do
+        [ -f "$f" ] || continue
+        out=${f##*/mpvpaper-}; out=${out%.pid}
+        with_out_lock "$out" out_stop "$out"
+    done
+    rm -f "$SOCK_DIR"/frozen-*.jpg
     notify "⏹ back to static wallpaper"
 }
 
@@ -209,10 +220,7 @@ with_out_lock() {
     )
 }
 out_pid() {
-    local p st; p=$(cat "$(out_pidf "$1")" 2>/dev/null) || return 1
-    [ -n "$p" ] && [ "$(cat "/proc/$p/comm" 2>/dev/null)" = mpvpaper ] || return 1
-    st=$(awk '{print $3}' "/proc/$p/stat" 2>/dev/null)
-    [ "$st" != Z ] && printf '%s' "$p"
+    python3 "$PROCESS" pid "$(out_pidf "$1")"
 }
 out_cmd() {
     local s; s=$(out_sock "$1")
@@ -259,21 +267,14 @@ out_wait_state() {
         sleep 0.05
     done
 }
-out_kill_wait() {
-    local out="$1" pid="$2" i
-    kill -KILL "$pid" 2>/dev/null || true
-    for i in 1 2 3 4 5 6 7 8 9 10; do
-        out_pid "$out" >/dev/null 2>&1 || break
-        sleep 0.05
-    done
+out_stop_player() {
+    local out="$1"
+    python3 "$PROCESS" stop "$(out_pidf "$out")" || true
     rm -f "$(out_sock "$out")" "$(out_pidf "$out")" "$SOCK_DIR/mpvpaper-$out.file"
 }
 fallback_stop() {
-    local p
-    p=$(cat "$FALLBACK_PIDF" 2>/dev/null)
-    [ -n "$p" ] && [ "$(cat "/proc/$p/comm" 2>/dev/null)" = mpvpaper ] && kill -KILL "$p" 2>/dev/null
-    p=$(cat "$WATCH_PIDF" 2>/dev/null)
-    [ -n "$p" ] && tr '\0' ' ' <"/proc/$p/cmdline" 2>/dev/null | grep -q 'kuwai-livewall watch' && kill -- "-$p" 2>/dev/null
+    if [ -f "$WATCH_PIDF" ]; then python3 "$PROCESS" stop "$WATCH_PIDF" || true; fi
+    if [ -f "$FALLBACK_PIDF" ]; then python3 "$PROCESS" stop "$FALLBACK_PIDF" || true; fi
     rm -f "$FALLBACK_PIDF" "$WATCH_PIDF" "$SOCK_PREFIX.sock"
 }
 
@@ -328,20 +329,20 @@ out_play() {
     [ "$paused" = paused ] && pause_now=true
     command -v mpvpaper >/dev/null || return 1
     (umask 077; mkdir -p "$SOCK_DIR")
-    fallback_stop
+    with_out_lock ipc fallback_stop
     if pid=$(out_pid "$out"); then
         cur=$(cat "$SOCK_DIR/mpvpaper-$out.file" 2>/dev/null)
         if [ "$cur" = "$file" ]; then
             if [ "$pause_now" = true ]; then
                 freeze_out "$out" && return 0
                 out_cmd_ok "$out" '{"command":["set_property","pause",true],"request_id":6}' 6 && out_wait_state "$out" "$pid" true && return 0
-                out_kill_wait "$out" "$pid"
+                out_stop_player "$out"
                 return 1
             fi
             if out_cmd_ok "$out" '{"command":["set_property","pause",false],"request_id":6}' 6 && out_wait_state "$out" "$pid" false; then
                 return 0
             fi
-            out_kill_wait "$out" "$pid"
+            out_stop_player "$out"
         else
             if out_cmd_ok "$out" "$(jq -cn --arg f "$file" '{command: ["loadfile", $f, "replace"], request_id: 5}')" 5 \
                 && out_cmd_ok "$out" "{\"command\":[\"set_property\",\"pause\",$pause_now],\"request_id\":6}" 6; then
@@ -353,7 +354,7 @@ out_play() {
                     return 0
                 fi
             fi
-            out_kill_wait "$out" "$pid"
+            out_stop_player "$out"
         fi
     fi
     if [ "$pause_now" = true ]; then
@@ -362,14 +363,13 @@ out_play() {
     rm -f "$(out_sock "$out")"
     opts="no-audio loop $MPV_HWDEC panscan=1.0 input-ipc-server=$(out_sock "$out")"
     mpv_wall_home
-    env "${MPV_HWDEC_ENV[@]}" MPV_HOME="$MPV_WALL_HOME" setsid nice -n 5 mpvpaper -o "$opts" "$out" "$file" </dev/null >/dev/null 2>&1 9>&- &
-    pid=$!
-    printf '%s' "$pid" > "$(out_pidf "$out")"
+    env "${MPV_HWDEC_ENV[@]}" MPV_HOME="$MPV_WALL_HOME" nice -n 5 python3 "$PROCESS" spawn "$(out_pidf "$out")" mpvpaper -o "$opts" "$out" "$file" || return 1
+    read -r pid _ < "$(out_pidf "$out")"
     printf '%s' "$file" > "$SOCK_DIR/mpvpaper-$out.file"
     if out_wait_state "$out" "$pid" false; then
         return 0
     fi
-    out_kill_wait "$out" "$pid"
+    out_stop_player "$out"
     return 1
 }
 out_pause() {
@@ -383,12 +383,7 @@ out_pause() {
     out_cmd_ok "$out" '{"command":["set_property","pause",false],"request_id":6}' 6 && out_wait_state "$out" "$pid" false
 }
 out_stop() {
-    local pid
-    if pid=$(out_pid "$1"); then
-        out_kill_wait "$1" "$pid"
-    else
-        rm -f "$(out_sock "$1")" "$(out_pidf "$1")" "$SOCK_DIR/mpvpaper-$1.file"
-    fi
+    out_stop_player "$1"
 }
 
 case "${1:-toggle}" in

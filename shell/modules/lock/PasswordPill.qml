@@ -43,6 +43,8 @@ Column {
     signal dismissed()
     function focusField() { if (!preview) field.forceActiveFocus(); }
     readonly property bool fieldFocused: field.activeFocus
+    readonly property real pillWidth: pill.width
+    readonly property real pillHeight: pill.height
     // A key typed while a control held the keyboard (Tab took it to a power
     // button, a track button, a card): the field takes the keyboard back and
     // the character with it, so a password started anywhere still lands.

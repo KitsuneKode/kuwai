@@ -121,7 +121,9 @@ that floats over its panel (a `ContextMenu`'s card) says `floats: true`; the
 frame records the box it covers, and what lies under it is judged in the
 scenes where nothing floats (its own texts and targets are judged as usual).
 A light with no words by design (the dictation ring) says `wordless: true`, and
-`says-nothing` passes it by.
+`says-nothing` passes it by. A scene whose point is that nothing shows (an
+ordinary message held back over a film) says `"wordless": true` itself, and
+`expectWindow` names the window's properties that prove it.
 
 ## Gestures
 

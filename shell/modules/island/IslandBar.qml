@@ -43,7 +43,7 @@ Scope {
             screen: modelData
 
             readonly property var monitor: Hyprland.monitorFor(modelData)
-            readonly property var screenWs: monitor ? monitor.activeWorkspace : null
+            property var screenWs: monitor ? monitor.activeWorkspace : null
             // This screen, not the focused one: a film on the Acer must not
             // reserve a strip, and must not lift the laptop's notch.
             readonly property bool screenFullscreen: !!screenWs && screenWs.hasFullscreen
@@ -498,7 +498,7 @@ Scope {
             readonly property bool bannerHere: Alerts.banner !== null && screenName === (Screens.present(Alerts.bannerOn) ? Alerts.bannerOn : Screens.focusedName) && !panelHere && !grown
             Spring { id: bv; tier: win.bannerHere ? win.grow : win.shrink; epsilon: 0.001; target: win.bannerHere ? 1 : 0 }
             // A notification that matters peeks the same way (below a warning).
-            readonly property bool peekHere: Notifs.peek !== null && !Notifs.peek.discard && !Notifs.peekWaits && screenName === (Screens.present(Notifs.peekOn) ? Notifs.peekOn : Screens.focusedName) && !panelHere && !grown && !bannerHere
+            readonly property bool peekHere: Notifs.peek !== null && !Notifs.peek.discard && !Notifs.peekWaits && Notifs.fullscreenRankOk(Notifs.peek, screenFullscreen) && screenName === (Screens.present(Notifs.peekOn) ? Notifs.peekOn : Screens.focusedName) && !panelHere && !grown && !bannerHere
             Spring { id: nv; tier: win.peekHere ? win.grow : win.shrink; epsilon: 0.001; target: win.peekHere ? 1 : 0 }
             // A device connecting or going (Moments.card), below both.
             readonly property bool deviceHere: Moments.card !== null && screenName === (Screens.present(Moments.cardOn) ? Moments.cardOn : Screens.focusedName) && !panelHere && !grown && !bannerHere && !peekHere
@@ -517,12 +517,12 @@ Scope {
             // Over a fullscreen window only for that moment: a card, a peek, a
             // warning, a device — and an agent asking you (Moments.allowed), unless
             // Settings → fullscreen notifications is off.
-            readonly property bool askingMoment: agentMoment && !!Moments.now && (!!Moments.now.sticky || !!Moments.now.asks) && (Settings.notifFullscreen || "important") !== "off"
+            readonly property bool askingMoment: agentMoment && !!Moments.now && (!!Moments.now.sticky || !!Moments.now.asks) && (Settings.notifFullscreen || "important") === "important"
             readonly property bool voxHere: DictationLive.inIsland && (DictationLive.screen === "" || DictationLive.screen === screenName)
             readonly property bool voxWords: voxHere && DictationLive.wordsHere(screenName) && restRow.activity === "vox" && !panelHere && !grown && !cardHere
             Spring { id: wv; tier: win.voxWords ? win.grow : win.shrink; epsilon: 0.001; target: win.voxWords ? 1 : 0 }
             readonly property real voxWordsH: voxWords && voxWordsLoader.item ? voxWordsLoader.item.implicitHeight : 0
-            readonly property bool overFilm: screenFullscreen && (cardHere || askingMoment || voxHere || nv.value > 0.01 || bv.value > 0.01 || dv.value > 0.01 || wv.value > 0.01)
+            readonly property bool overFilm: screenFullscreen && ((filmRest && sh.value > sh.epsilon) || cardHere || askingMoment || voxHere || nv.value > 0.01 || bv.value > 0.01 || dv.value > 0.01 || wv.value > 0.01)
             property real pull: 0
             property bool committing: false
             property bool pushed: false
@@ -620,7 +620,7 @@ Scope {
                 NumberAnimation { id: needSettle; target: win; property: "needGlow"; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
             }
             // Expanded with a whole message (a mail, a comment): room to read it.
-            readonly property real peekH: Notifs.peekExpanded ? (peekLoader.item ? Math.min(peekLoader.item.wantH, maxWinH - 40) : 172) : Theme.sp(76)
+            readonly property real peekH: Notifs.peekExpanded ? (peekLoader.item ? Math.min(peekLoader.item.wantH, maxWinH - 40) : 172) : Theme.sp(76) + (peekLoader.item ? peekLoader.item.restGrow : 0)
             readonly property real bannerH: bannerHere && alertLoader.item ? alertLoader.item.implicitHeight : 72
             readonly property real targetW: panelHere ? panelSize.width : grown ? hoverSize.width : bannerHere ? Theme.cardW : peekHere ? Theme.cardW : deviceHere ? (win.alarmCard ? Theme.cardW : Theme.cardWNarrow) : voxWords ? Math.max(restRow.implicitWidth + 32, Theme.cardW) : restRow.implicitWidth + 32
             readonly property bool filmRest: screenFullscreen && !panelHere && !grown && !cardHere && !askingMoment && !voxHere && !Activities.micInUse && !Activities.camInUse

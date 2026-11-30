@@ -381,10 +381,8 @@ Singleton {
     function openWith(e) {
         open = false;
         const h = e.kind === "link" ? linkHandler(e.preview.trim()) : null;
-        if (h) {
-            const p = runner.createObject(root, { command: h.command });
-            p.running = true;
-        } else run(["open", ref(e)]);
+        if (h) Apps.run(h.command);
+        else run(["open", ref(e)]);
     }
     function editIn(e) { open = false; run(["edit", ref(e)]); }
 

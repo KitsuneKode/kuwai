@@ -9,6 +9,7 @@ K.F = K.load("kuwai.features")
 K.load_user("features.lua")
 
 K.gpu = K.load("kuwai.gpu")
+K.load("kuwai.omarchy")
 K.load("kuwai.env")
 K.load("kuwai.system")
 K.load("kuwai.input")
@@ -24,7 +25,7 @@ K.load("kuwai.automation")
 K.load("kuwai.binds")
 K.load("kuwai.extras")
 K.load("kuwai.chatwin")
-K.load("kuwai.resilience")
+K.resilience = K.load("kuwai.resilience")
 K.load("kuwai.voxtype")
 K.load("kuwai.hyde")
 K.load("kuwai.startup")
@@ -49,6 +50,9 @@ if K.modes then
 end
 if K.display then
 	K.display.apply()
+end
+if K.resilience and K.resilience.clamshell_at_load then
+	pcall(K.resilience.clamshell_at_load)
 end
 
 local report = K.state_dir .. "/errors"

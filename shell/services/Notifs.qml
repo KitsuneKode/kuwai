@@ -237,8 +237,8 @@ Singleton {
     // Fullscreen keeps the resting notch under the window. An important
     // message still grows it: IslandBar lifts onto the overlay for that
     // peek only. Settings.notifFullscreen: important · critical · off.
-    function fullscreenRankOk(i) {
-        if (!fullscreenNow) return true;
+    function fullscreenRankOk(i, fullscreen = fullscreenNow) {
+        if (!fullscreen) return true;
         const mode = Settings.notifFullscreen || "important", r = rank(i);
         if (mode === "off") return false;
         if (r === 0) return true;
@@ -545,6 +545,8 @@ Singleton {
             if (rd) rd.invoke();
             return false;          // → openUrl
         }
+        const argv = Platform.omarchy && n ? Omarchy.clickArgv(n.hints) : null;
+        if (argv) { Apps.run(argv); return true; }
         const act = n ? (n.actions.find(x => x.identifier === "default") || (n.actions.length === 1 ? n.actions[0] : null)) : null;
         if (act) act.invoke();
         return !!act;
@@ -590,6 +592,8 @@ Singleton {
         item.discard = true;
         if (item.popup) item.leaving = true;
         else forget.later(item);
+        const argv = Platform.omarchy && n ? Omarchy.actionArgv(n.hints, id) : null;
+        if (argv) { Apps.run(argv); return; }
         const act = n ? n.actions.find(x => x.identifier === id) : null;
         if (act) act.invoke();
     }
