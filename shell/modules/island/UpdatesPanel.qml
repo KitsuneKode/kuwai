@@ -124,7 +124,7 @@ FocusScope {
                 width: parent.width - 30
                 spacing: 2
                 Label { text: Updates.pacnew.length + " config files from updates"; size: Theme.tCallout; weight: Theme.wSemibold }
-                Label { width: parent.width; wrapMode: Text.Wrap; text: "An update ships a new default beside a file you have (X.pacnew). Yours stays in use until you choose."; size: Theme.tFootnote; color: Theme.textTertiary }
+                Label { width: parent.width; wrapMode: Text.Wrap; text: "New config defaults (.pacnew) wait beside yours until reviewed."; size: Theme.tFootnote; color: Theme.textTertiary }
             }
         }
         Repeater {

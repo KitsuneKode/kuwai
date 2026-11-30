@@ -143,6 +143,7 @@ def judge(frame: dict, image=None) -> list[Fault]:
     scene, scale = frame["id"], float(frame.get("scale", 1) or 1)
     panel = (0.0, 0.0, float(frame["w"]), float(frame["h"]))
     worst = frame.get("kind") == "worst"
+    midway = bool(frame.get("midway"))
     out: list[Fault] = []
 
     def add(rule, level, what, box=None):
@@ -165,7 +166,7 @@ def judge(frame: dict, image=None) -> list[Fault]:
             left, _, right, _ = _outside(box, t["clip"])
             if left or right:
                 add("cut-off", "fail", f"{_label(t)} is cut at the side of its scrolling area by {max(left, right):.0f} px", shown)
-        else:
+        elif not midway:
             over = _outside(box, frame_of)
             if any(over):
                 side = ["left", "top", "right", "bottom"][max(range(4), key=lambda i: over[i])]
@@ -187,7 +188,7 @@ def judge(frame: dict, image=None) -> list[Fault]:
                 if hit[2] > 2 and hit[3] > 2:
                     add("on-top", "fail", f"{_label(t)} is drawn over {_label(other)}", hit)
             seen.append((t, mine))
-        if image is not None and not glyph and not _in_fade(t):
+        if image is not None and not glyph and not midway and not _in_fade(t):
             bg = ground(image, _shown(t))
             if bg is not None:
                 r, g, b, a = rgba(t["color"])
@@ -216,7 +217,7 @@ def judge(frame: dict, image=None) -> list[Fault]:
 
     words = [t for t in texts if not is_glyph(t)]
     said = sum(len(t["t"].split()) for t in words)
-    if said < 3 and not frame.get("wordless"):
+    if said < 3 and not frame.get("wordless") and not midway:
         add("says-nothing", "fail", "the panel has %s on it: an empty state says what is missing and what to do" % ("no words" if not said else f"{said} word{'s' if said > 1 else ''}"))
     if frame.get("waiting") and any(GAVE_UP.search(t["t"]) for t in words):
         add("waits-forever", "fail", "loading placeholders are still shown beside a message that the loading failed")

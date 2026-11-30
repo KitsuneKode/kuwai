@@ -105,6 +105,12 @@ Singleton {
         function onWaitingChanged() { root.settleT3(); }
         function onLiveItemsChanged() { root.settleT3(); }
     }
+    readonly property bool splitOwnsNeeds: Settings.islandSplit && !Settings.islandTucked
+    onSplitOwnsNeedsChanged: {
+        if (!splitOwnsNeeds) return;
+        if (root.now && root.now.sticky) root.dismissNow();
+        root.queue = root.queue.filter(q => !(q.m && q.m.sticky));
+    }
     // The center's Agents tab: every one waiting, each a jump (opens it, never closes it).
     function openAgents() { if (Island.panel !== "agents") Island.open("agents", "", "pointer"); }
     // Gone now (it was acted on: tapped, pulled down, swiped up).
@@ -711,6 +717,7 @@ Singleton {
             return;
         }
         const needs = st === "waiting";
+        if (needs && root.splitOwnsNeeds) return;
         const [kpid, kw] = String(item.jump || "").split(":");
         const answerable = needs && Kittymux.canAnswer(Kittymux.running.find(r => r.key === "w" + kpid + "." + kw));
         // Which one: two Codex panes otherwise look the same. The tab's title
@@ -755,6 +762,7 @@ Singleton {
     function agentNote(item) {
         const s = String(item.status || "").toLowerCase();
         const tone = item.statusTone;
+        if (tone === "caution" && !/limit/.test(s) && root.splitOwnsNeeds) return;
         const value = tone === "critical" ? "Failed" : /limit/.test(s) ? "Hit a limit"
                     : tone === "caution" ? "Needs you" : "Done";
         const t = String(item.title || item.app);

@@ -33,6 +33,11 @@ UI_CANDIDATES = {
 AUTO_MONO_SF = ("SF Mono", "JetBrains Mono", "MonoLisa", "Maple Mono", "Dank Mono", "Geist Mono", "Kuwai Geist Mono 400", "Iosevka")
 AUTO_MONO_DEFAULT = ("JetBrains Mono", "SF Mono", "MonoLisa", "Maple Mono", "Dank Mono", "Geist Mono", "Kuwai Geist Mono 400", "Iosevka")
 
+UI_PT = 11
+MONO_PT = 10
+X_DPI = 96
+XFT_DPI_LINE = re.compile(r"^\s*Xft\.dpi\s*:\s*([0-9.]+)\s*$")
+
 GSETTINGS_SCHEMA = "org.gnome.desktop.interface"
 GSETTINGS_KEYS = ("font-name", "document-font-name", "monospace-font-name")
 
@@ -154,8 +159,8 @@ def resolve_desktop_fonts(settings, installed):
     else:
         mono = first_installed(AUTO_MONO_SF if sf_profile else AUTO_MONO_DEFAULT, clean_installed)
 
-    pt = max(10, min(22, int(round(12 * scale))))
-    mono_pt = max(9, min(20, int(round(11 * scale))))
+    pt = max(10, min(22, int(round(UI_PT * scale))))
+    mono_pt = max(9, min(20, int(round(MONO_PT * scale))))
     return {
         "profile": profile,
         "monoProfile": mono_pref,
@@ -444,6 +449,24 @@ def _gsettings_set(key, value, env=None):
     return (True, True)
 
 
+def strip_stale_xft_dpi(text):
+    kept = []
+    for line in text.splitlines(keepends=True):
+        m = XFT_DPI_LINE.match(line.rstrip("\r\n"))
+        if m:
+            try:
+                if abs(float(m.group(1)) - X_DPI) > 0.5:
+                    continue
+            except ValueError:
+                pass
+        kept.append(line)
+    return "".join(kept)
+
+
+def _xresources_path(home):
+    return Path(home) / ".Xresources" if home is not None else None
+
+
 def _managed_paths(config_home, state_home):
     cfg = Path(config_home)
     st = Path(state_home)
@@ -537,13 +560,30 @@ def restore_app_fonts(config_home, state_home, apply_live=True, dry_run=False, e
 
     files = receipt.get("files")
     if isinstance(files, dict):
-        for _, meta in files.items():
+        for name, meta in files.items():
             if not isinstance(meta, dict):
                 continue
             raw_path = meta.get("path")
             if not isinstance(raw_path, str) or not raw_path:
                 continue
             path = Path(raw_path)
+            if name == "xresources":
+                if path.name != ".Xresources":
+                    errors.append(f"refused path: {raw_path}")
+                    continue
+                if path.is_symlink():
+                    errors.append(f"left a linked file alone: {raw_path}")
+                    continue
+                if meta.get("exists") and isinstance(meta.get("content"), str):
+                    if not dry_run:
+                        try:
+                            if _atomic_write_if_changed(path, meta["content"], follow_symlinks=False, allowed_roots=(path.parent,)):
+                                restored_files.append(str(path))
+                        except OSError as exc:
+                            errors.append(f"restore failed for {raw_path}: {exc}")
+                    else:
+                        restored_files.append(str(path))
+                continue
             if not _within_roots(path, allowed_roots):
                 errors.append(f"refused path outside XDG roots: {raw_path}")
                 continue
@@ -717,6 +757,18 @@ def apply_app_fonts(
         if plan["monoFamily"]:
             if _atomic_write_if_changed(paths["kitty"], render_kitty_fonts(plan["monoFamily"])):
                 written.append(str(paths["kitty"]))
+
+        xres = _xresources_path(home)
+        if xres is not None and xres.is_file() and not xres.is_symlink():
+            before = _read_text_safe(xres)
+            after = strip_stale_xft_dpi(before) if before is not None else None
+            if after is not None and after != before:
+                files = receipt.setdefault("files", {})
+                if "xresources" not in files:
+                    files["xresources"] = {"path": str(xres), "exists": True, "content": before}
+                    _write_receipt(state_home, receipt)
+                if _atomic_write_if_changed(xres, after, follow_symlinks=False, allowed_roots=(xres.parent,)):
+                    written.append(str(xres))
 
         if apply_live:
             want_gs = []
