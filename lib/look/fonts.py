@@ -63,13 +63,17 @@ def _safe_run(cmd, timeout=10, env=None):
         return None
 
 
-def is_hyde_managed(home=None, env=None):
-    env_map = os.environ if env is None else env
-    override = env_map.get("KUWAI_HYDE")
-    if override is not None:
-        return override not in ("", "0", "false", "False")
-    base = Path(home) if home is not None else Path(env_map.get("HOME", os.path.expanduser("~")))
-    return (base / ".local" / "lib" / "hyde" / "globalcontrol.sh").exists()
+def hyde_owner(home=None, env=None):
+    adapter = ROOT / "lib/hyde.sh"
+    if not adapter.exists():
+        return ""
+    env_map = dict(os.environ if env is None else env)
+    if home is not None:
+        env_map["HOME"] = str(home)
+    res = _safe_run(["sh", "-c", '. "$1" && hyde_font_owner', "sh", str(adapter)], timeout=5, env=env_map)
+    if res is None or res.returncode != 0:
+        return ""
+    return res.stdout.strip()
 
 
 def installed_font_families(env=None):
@@ -634,13 +638,14 @@ def apply_app_fonts(
     env=None,
 ):
     env_map = os.environ if env is None else env
-    if is_hyde_managed(home=home, env=env_map):
+    owner = hyde_owner(home=home, env=env_map)
+    if owner:
         if _read_receipt(state_home) is not None:
             res = restore_app_fonts(config_home, state_home, apply_live=apply_live, dry_run=dry_run, env=env_map)
-            res["skipped"] = "hyde"
+            res["skipped"] = owner
             res["changed"] = bool(res.get("written") or res.get("gsettings"))
             return res
-        return {"ok": True, "skipped": "hyde", "changed": False, "written": [], "gsettings": []}
+        return {"ok": True, "skipped": owner, "changed": False, "written": [], "gsettings": []}
 
     settings = read_kuwai_settings(config_home)
     enabled = bool(settings.get("appsUseKuwaiFonts", False))
@@ -774,7 +779,7 @@ def status_app_fonts(config_home, state_home, home=None, installed=None, env=Non
     return {
         "ok": True,
         "enabled": bool(settings.get("appsUseKuwaiFonts", False)),
-        "hydeManaged": is_hyde_managed(home=home, env=env_map),
+        "externalManager": bool(hyde_owner(home=home, env=env_map)),
         "receiptActive": receipt is not None,
         "inSync": receipt is not None and receipt.get("appliedSignature") == _plan_signature(plan),
         "plan": plan,
