@@ -118,8 +118,8 @@ def test_ratchet_fences_omarchy_names_into_the_adapter(tmp_path):
 def adapter_bin(tmp_path):
     b = tmp_path / "bin"
     b.mkdir()
-    fake(b, "systemd-run", 'while [ "$1" != -- ]; do shift; done; shift; "$@" &\n')
-    fake(b, "xdg-terminal-exec", 'while [ "$1" != -e ]; do shift; done; shift; exec "$@" </dev/null\n')
+    fake(b, "systemd-run", 'while [ "$1" != -- ]; do shift; done; shift; exec "$@"\n')
+    fake(b, "xdg-terminal-exec", 'while [ "$1" != -- ]; do shift; done; shift; exec "$@" </dev/null\n')
     fake(b, "omarchy", 'echo "$*" >"$HOME/omarchy.args"; exit "${FAKE_RC:-0}"\n')
     (tmp_path / "home").mkdir(exist_ok=True)
     return b
@@ -131,6 +131,18 @@ def test_adapter_runs_omarchy_update_in_a_terminal_and_reports_its_status(tmp_pa
     r = subprocess.run(["bash", str(ROOT / "lib/omarchy.sh"), "update", str(tmp_path / "status")], env=env, timeout=30)
     assert r.returncode == rc
     assert (tmp_path / "home/omarchy.args").read_text().strip() == "update"
+
+
+def test_adapter_stops_when_omarchy_declines_or_terminal_exits(tmp_path, adapter_bin):
+    upstream_bin = tmp_path / "upstream/bin"
+    upstream_bin.mkdir(parents=True)
+    fake(upstream_bin, "omarchy-update-confirm", "exit 1\n")
+    fake(adapter_bin, "omarchy", "if omarchy-update-confirm; then exit 9; fi\n")
+    env = base_env(tmp_path, PATH=f"{adapter_bin}:/usr/bin:/bin", OMARCHY_PATH=upstream_bin.parent)
+    cmd = ["bash", str(ROOT / "lib/omarchy.sh"), "update", str(tmp_path / "status")]
+    assert subprocess.run(cmd, env=env, timeout=10).returncode == 1
+    fake(adapter_bin, "xdg-terminal-exec", "exit 0\n")
+    assert subprocess.run(cmd, env=env, timeout=10).returncode == 126
 
 
 def test_adapter_update_without_omarchy_or_a_terminal(tmp_path, adapter_bin):

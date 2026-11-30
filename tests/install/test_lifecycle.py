@@ -17,6 +17,9 @@ def install_env(tmp_path):
     repo = tmp_path / 'repo'
     repo.mkdir()
     shutil.copy2(ROOT / 'install.sh', repo / 'install.sh')
+    (repo / 'lib').mkdir()
+    for name in ('platform.sh', 'omarchy.sh'):
+        shutil.copy2(ROOT / 'lib' / name, repo / 'lib' / name)
     (repo / 'bin').mkdir()
     helper = ROOT / 'bin/kuwai_install.py'
     if helper.exists():
@@ -27,6 +30,7 @@ def install_env(tmp_path):
         shutil.copytree(ROOT / 'packages', repo / 'packages')
     (repo / 'hypr/templates').mkdir(parents=True)
     (repo / 'hypr/templates/hyprland.lua').write_text('-- installed entry\n')
+    shutil.copy2(ROOT / 'hypr/templates/overlay.lua', repo / 'hypr/templates/overlay.lua')
     (repo / 'systemd').mkdir()
     for unit in UNITS:
         (repo / 'systemd' / unit).write_text('[Unit]\nDescription=fixture\n[Install]\nWantedBy=default.target\n')
@@ -112,6 +116,26 @@ def test_install_replaces_symlink_without_touching_target_and_restores_link(inst
     i.run('--uninstall')
     assert i.entry.is_symlink()
     assert i.entry.readlink() == original
+
+
+def test_overlay_restores_the_stock_session_and_sleep_unit(install_env):
+    i = install_env
+    i.env['KUWAI_PLATFORM'] = 'omarchy'
+    entry = i.cfg / 'hypr/hyprland.lua'
+    unit = i.cfg / 'systemd/user/omarchy-sleep-lock.service'
+    hook = i.cfg / 'omarchy/hooks/theme-set.d/40-kuwai'
+    entry.parent.mkdir(parents=True)
+    unit.parent.mkdir(parents=True)
+    entry.write_text('-- stock session\n')
+    unit.symlink_to('/usr/lib/systemd/user/omarchy-sleep-lock.service')
+    i.run()
+    assert i.entry.is_file() and entry.read_text() == (ROOT / 'hypr/templates/overlay.lua').read_text()
+    assert unit.readlink() == Path('/dev/null') and hook.is_symlink()
+    i.run()
+    i.run('--uninstall')
+    assert entry.read_text() == '-- stock session\n'
+    assert unit.readlink() == Path('/usr/lib/systemd/user/omarchy-sleep-lock.service')
+    assert not hook.is_symlink()
 
 
 def test_reinstall_restores_first_regular_original(install_env):

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+confirm="${OMARCHY_PATH:-/usr/share/omarchy}/bin/omarchy-update-confirm"
+[ -x "$confirm" ] || confirm=/usr/bin/omarchy-update-confirm
+"$confirm" "$@" && exit 0
+rc=$?
+printf '%s\n' "$rc" >"${KUWAI_UPDATE_STATUS:?}"
+exit "$rc"

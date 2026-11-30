@@ -641,6 +641,14 @@ def check(tree):
     return {"name": name, "digest": digest, "signer": signer, "path": real}
 
 
+def platform(tree, top):
+    script = os.path.join(tree, "lib", "platform.sh")
+    return subprocess.check_output(
+        ["/bin/sh", "-c", '. "$1"; kuwai_platform --system "$2"', "sh", script, top],
+        env=ROOT_ENV, text=True, timeout=5,
+    ).strip()
+
+
 def place(what):
     if what not in PIECES:
         raise Refused(f"nothing called {what!r} is placed from a release")
@@ -653,7 +661,8 @@ def place(what):
     if what == "update-helper":
         write_atomic(os.path.join(base, "kuwai-update-root"), read_small(os.path.join(tree, "bin/kuwai-update-root"), 1 << 20), 0o755)
         guard = os.path.join(tree, "system/pacman/kuwai-pacman-guard")
-        if os.path.isfile(guard):
+        top = sysroot()
+        if os.path.isfile(guard) and platform(tree, top) != "omarchy":
             write_atomic(os.path.join(base, "kuwai-pacman-guard"), read_small(guard, 1 << 16), 0o755)
             hooks = sysroot() + "/etc/pacman.d/hooks"
             root_folder(hooks, sysroot() or "/")
