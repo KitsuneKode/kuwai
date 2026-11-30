@@ -10,7 +10,6 @@ SHELL_DIR="$KUWAI/shell"
 NAME=org.freedesktop.Notifications
 UNIT=kuwai-shell.service
 BROKEN_UNIT=kuwai-shell-broken.service
-RT="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 ENV_FILE="$RT/kuwai/shell.env"
 
 owner_pid() {

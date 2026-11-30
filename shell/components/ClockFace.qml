@@ -51,35 +51,40 @@ Column {
             const h = Settings.clock24 ? at.getHours() : (at.getHours() + 11) % 12 + 1;
             return { hour: Settings.clock24 && h < 10 ? "0" + h : String(h), minute: (at.getMinutes() < 10 ? "0" : "") + at.getMinutes() };
         }
-        readonly property real digitCapH: (zero.tightBoundingRect.height || clockMetrics.ascent) + 2
-        readonly property real lift: -Math.round(clockMetrics.ascent - digitCapH) + 1
+        readonly property rect ink: glyphs.tightBoundingRect
+        readonly property int inkPad: Math.max(Theme.s1 / 2, Math.ceil(clockPx / 96))
+        readonly property real digitCapH: Math.ceil(ink.height || clockMetrics.ascent) + inkPad * 2
+        readonly property real lift: inkPad - Math.floor(hours.baselineOffset + ink.y)
         readonly property real pairW: Math.ceil(zero.advanceWidth * 2)
         readonly property real hourW: clockRow.timeParts.hour.length === 1 ? Math.ceil(zero.advanceWidth) : pairW
         width: implicitWidth
         height: implicitHeight
         implicitWidth: hourW + colon.implicitWidth + pairW
-        implicitHeight: Math.ceil(digitCapH)
+        implicitHeight: digitCapH
 
         TextMetrics {
             id: zero
             text: "0"
-            font.family: Fonts.clockFace
-            font.pixelSize: clockRow.clockPx
-            font.weight: Fonts.clockIsGeist ? Theme.wSemibold : Theme.wBold
-            font.features: Theme.numeralFeatures(true, true)
-            font.letterSpacing: Fonts.clockTracking(clockRow.clockPx)
-            font.variableAxes: Theme.axesWeight(face.clockSize, Fonts.clockIsGeist ? Theme.wSemibold : Theme.wBold)
+            font: hours.font
+        }
+        TextMetrics {
+            id: glyphs
+            text: "0123456789"
+            font: hours.font
         }
         FontMetrics {
             id: clockMetrics
-            font.family: Fonts.clockFace
-            font.pixelSize: clockRow.clockPx
-            font.weight: Fonts.clockIsGeist ? Theme.wSemibold : Theme.wBold
-            font.variableAxes: Theme.axesWeight(face.clockSize, Fonts.clockIsGeist ? Theme.wSemibold : Theme.wBold)
+            font: hours.font
+        }
+        TextMetrics {
+            id: colonInk
+            text: ":"
+            font: colon.font
         }
         Item {
             id: hourCell
             readonly property real capH: clockRow.digitCapH
+            readonly property rect inkBox: Qt.rect(0, hours.y + hours.baselineOffset + clockRow.ink.y, width, clockRow.ink.height)
             x: 0
             width: clockRow.hourW
             height: clockRow.digitCapH
@@ -100,6 +105,7 @@ Column {
         Item {
             id: colonCell
             readonly property real capH: clockRow.digitCapH
+            readonly property rect inkBox: Qt.rect(0, colon.y + colon.baselineOffset + colonInk.tightBoundingRect.y, width, colonInk.tightBoundingRect.height)
             x: hourCell.width
             width: colon.implicitWidth
             height: clockRow.digitCapH
@@ -118,6 +124,7 @@ Column {
         Item {
             id: minuteCell
             readonly property real capH: clockRow.digitCapH
+            readonly property rect inkBox: Qt.rect(0, minutes.y + minutes.baselineOffset + clockRow.ink.y, width, clockRow.ink.height)
             x: colonCell.x + colonCell.width
             width: clockRow.pairW
             height: clockRow.digitCapH

@@ -6,13 +6,13 @@ cat <<'KUWAI_USAGE'
 Player-specific actions for the island's Now Playing (MediaPanel.qml).
 MPRIS covers play/seek/shuffle/repeat; this covers what MPRIS can't.
 
-  kuwai-player cider love | unlove      Apple Music "Love" via Cider's local API
-  kuwai-player cider library            add the playing track to your library
-  kuwai-player cider alive              exit 0 if Cider's API answers
-  kuwai-player cider-token              store Cider's app token in the keyring
+  kuwai player cider love | unlove      Apple Music "Love" via Cider's local API
+  kuwai player cider library            add the playing track to your library
+  kuwai player cider alive              exit 0 if Cider's API answers
+  kuwai player cider-token              store Cider's app token in the keyring
                                        (Cider → Settings → Connectivity →
                                        Manage External Application Access)
-  kuwai-player link URL [SECONDS]       copy the link (YouTube: at that second)
+  kuwai player link URL [SECONDS]       copy the link (YouTube: at that second)
 
 Cider's API is localhost only (127.0.0.1:10767). The token lives in the
 keyring (secret-tool service kuwai-cider), never in a file or argv.
@@ -31,7 +31,7 @@ cider() {
     local code; code=$(curl "${args[@]}")
     case "$code" in
         2*) return 0 ;;
-        401|403) echo "Cider refused: add an app token (kuwai-player cider-token)" >&2; return 3 ;;
+        401|403) echo "Cider refused: add an app token (kuwai player cider-token)" >&2; return 3 ;;
         000) echo "Cider isn't answering (is it running, with its API on?)" >&2; return 2 ;;
         *) echo "Cider said $code" >&2; return 1 ;;
     esac
@@ -44,7 +44,7 @@ case "${1:-}" in
             unlove)  cider POST /set-rating '{"rating":0}' ;;
             library) cider POST /add-to-library ;;
             alive)   cider GET /active ;;
-            *) echo "usage: kuwai-player cider love|unlove|library|alive" >&2; exit 64 ;;
+            *) echo "usage: kuwai player cider love|unlove|library|alive" >&2; exit 64 ;;
         esac ;;
     cider-token)
         printf 'Cider app token: ' >&2

@@ -74,7 +74,9 @@ created, `set` puts services in state (`["Notifs", "at", "items.0.popup", true]`
 sets a property of one list entry), `calls` runs a method of the scope once
 (`showBrightness`), `after` assigns its properties once it is up (`"@screens"`
 is every screen's name, `"@screen"` the first one's, in `calls` too and inside
-objects), and the picture is the window's own pixels. A window must have an
+objects), and the picture is the window's own pixels. `windows` assigns properties of
+each window it opens (`sound/island-swipe` holds the island's `pull` at 48 px:
+the output prompt caught half-way up a swipe). A window must have an
 `id` on the line after `PanelWindow {` to be found. The dictation ring
 (`voxring/*`) is staged this way: `calls` feeds `read` what `hyprctl` would
 say (a window, maximised, fullscreen) and `after` sets the voice's `peak`.
@@ -124,6 +126,10 @@ A light with no words by design (the dictation ring) says `wordless: true`, and
 `says-nothing` passes it by. A scene whose point is that nothing shows (an
 ordinary message held back over a film) says `"wordless": true` itself, and
 `expectWindow` names the window's properties that prove it.
+A frame caught half-way through a gesture on purpose (`sound/island-swipe`)
+says `"midway": true`: text leaving through an edge and fading with the
+distance is the gesture, so `cut-off`, the contrast rules and `says-nothing`
+pass it by; what it says, its type size and its targets are judged as usual.
 
 ## Gestures
 
