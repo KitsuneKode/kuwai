@@ -309,18 +309,34 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
   `palette`) all take it; each colour reads at 4.5:1 or better on the island.
 - **The ring:** says where the words will go. A 2 px stroke round the target
   window's corners (3 px on a light theme, solid 3 px with no glow in high
-  contrast) in the take's colour: pink listening, periwinkle writing and
-  commands, yellow when the mic is too quiet, a dim neutral for a private field
-  (no glow, no words), green flashed once when the words land. While the mic
-  hears you a glow breathes outside it with your voice (the pill's meter level,
-  30 ms up, 180 ms down, at most 0.45); silence settles to the stroke and draws
-  nothing. Enter is a fade with 0.99 to 1 scale on `enterMs`, a colour change
-  crossfades over `durBase`, exit is `exitMs`. Reduced motion keeps a still
-  ring. It shows on a shared screen (it reveals nothing); its words don't.
-  Nothing on it loops, and it isn't mapped between takes. Every GLSL variant of
-  its shader must compile (`tests/shell/test_shader_portability.py`): on
-  NVIDIA's EGL context Qt picks GLSL ES 1.00, where an integer `min()` failed
-  and the ring drew nothing from 27 Nov to 30 Nov 2026.
+  contrast). The mode reads at a glance: dictation (F9) is pink, listening and
+  writing (dimmer and still while it writes); a command (F10) is lavender, with
+  one sweep up both sides as it starts and a slower breath (120 ms up, 600 ms
+  down against dictation's 30 and 180). Yellow when the mic is too quiet, a dim
+  neutral for a private field (no glow, no words), green flashed once when the
+  words land. On the charger a glow breathes outside it with the voice the
+  pill's meter hears (at most 0.45; `variant: "wave"` is the calm waveform
+  instead); on battery there is no glow, the stroke only brightens with the
+  voice, sampled at 10 Hz instead of 25 (`Idle.battery`). Silence settles to
+  the stroke and draws nothing. Enter is a fade with 0.99 to 1 scale on
+  `enterMs`, a colour change crossfades over `durBase`, exit is `exitMs`.
+  Reduced motion keeps a still ring and no sweep. It shows on a shared screen
+  (it reveals nothing); its words and its tag don't.
+- **The ring's tag:** the app the words go to (its icon, else a dot in the
+  ring's colour, and its name, at most `tagMaxW`), standing on the ring's top
+  edge at the left, else the right, else the bottom edge; always outside the
+  window and clear of other windows, the notch (`island.json`) and the pill. No
+  room (fullscreen, a window too narrow): no tag.
+- **The ring and the pill:** `voxtype-pill.json` gives the pill the window, the
+  ring's lines (`target.top`, `target.seam`: the band's centre) and the tag's
+  rect (`tag`), all in the monitor's logical pixels. A pill that writes
+  `$XDG_RUNTIME_DIR/kuwai/voxtype-pill-seat.json` (`{monitor, x, y, w, h}` while
+  it shows) gets a gap cut in the ring under it, and the tag keeps clear of it;
+  until it does, the tag keeps clear of a 560 by 96 guess under the notch.
+- **The ring's shader:** nothing on it loops, and it isn't mapped between
+  takes. Every GLSL variant must compile (`tests/shell/test_shader_portability.py`):
+  on NVIDIA's EGL context Qt picks GLSL ES 1.00, where an integer `min()`
+  failed and the ring drew nothing from 27 Nov to 30 Nov 2026.
 - **Marks:** the dot, the bars and the glyphs grow with Text size; a glyph's
   stroke follows its words (bold beside an ending's semibold words, regular
   beside the live ones); one glyph gives way to the next by a cross-fade
