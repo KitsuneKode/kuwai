@@ -35,6 +35,9 @@ def test_the_unit_restarts_the_shell_and_owns_everything_it_started():
     assert "QS_DISABLE_CRASH_HANDLER=1" in u["Environment"]
     assert "KUWAI_SHELL_UNIT=1" in u["Environment"]
     assert u["OnFailure"] == ["kuwai-shell-broken.service"]
+    assert u.get("RestartMode") == ["direct"]
+    assert u.get("LogRateLimitIntervalSec") == ["30s"]
+    assert u.get("LogRateLimitBurst") == ["2000"]
     assert u["EnvironmentFile"] == ["-%t/kuwai/shell.env"]
     assert all(cmd.endswith("--run'") for cmd in u["ExecStart"])
     assert "WantedBy" not in u, "started by kuwai-shell after Hyprland's environment is in, never on its own"
@@ -204,3 +207,16 @@ def test_the_password_prompt_prefers_roots_copy():
     cmd = " ".join(unit("kuwai-auth.service")["ExecStart"])
     assert cmd.index("/usr/local/share/kuwai/shell-auth") < cmd.index("KUWAI_ROOT")
     assert '[ -f "$p/shell.qml" ]' in cmd
+
+
+def test_the_fallback_always_says_why():
+    source = (REPO / "bin/kuwai-shell").read_text()
+    body = source.split("fall_back() {", 1)[1].split("\n}", 1)[0]
+    assert "why=${why:-" in body
+    assert body.index("why=${why:-") < body.index("notify_critical")
+
+
+def test_what_the_shell_opens_goes_before_the_session_under_memory_pressure():
+    for path in ("shell/services/Apps.qml", "bin/kuwai-feeds"):
+        assert '"--property=OOMScoreAdjust=500"' in (REPO / path).read_text(), path
+    assert "OOMScoreAdjust" not in "".join(unit("kuwai-shell.service")), "the shell keeps the manager's default"

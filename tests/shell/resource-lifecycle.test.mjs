@@ -8,7 +8,7 @@ const source = path => readFileSync(new URL('../../' + path, import.meta.url), '
 function loadsWallpaper(state) {
   const qml = source(wallpaperPath);
   const scope = {
-    root: { video: '/loop.mp4', locked: false, viaMpv: false, ...state.root },
+    root: { video: '/loop.mp4', locked: false, viaMpv: false, mpvChecked: true, ...state.root },
     Saver: { locked: false, screensOff: false, showing: false, isOutputOff: () => false, ...state.Saver },
     slot: { dpmsOff: false, released: false, shouldPlay: true, ...state.slot },
     fadeOut: false,
@@ -22,6 +22,8 @@ function loadsWallpaper(state) {
 test('wallpaper resources unload while the saver, lock, display power-off, or 10 s cover release hides them', () => {
   expect(loadsWallpaper({})).toBe(true);
   expect(loadsWallpaper({root:{video:''}})).toBe(false);
+  expect(loadsWallpaper({root:{mpvChecked:false}})).toBe(false);
+  expect(loadsWallpaper({root:{viaMpv:true}})).toBe(false);
   for (const property of ['locked','showing','screensOff']) expect(loadsWallpaper({Saver:{[property]:true}})).toBe(false);
   expect(loadsWallpaper({root:{locked:true}})).toBe(false);
   expect(loadsWallpaper({slot:{dpmsOff:true}})).toBe(false);

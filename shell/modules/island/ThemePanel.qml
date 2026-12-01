@@ -9,7 +9,6 @@
 //   └───────┘ └───────┘ └───────┘ └───────┘        Tab switch, F favourite
 //   ● Dracula ★ ● Nord   …
 import QtQuick
-import QtMultimedia
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
@@ -211,18 +210,18 @@ FocusScope {
     // ~/.cache/kuwai/themes-list.json; this panel is destroyed on close, so it
     // used to start from nothing every time), then the fresh one replaces it.
     // Only the very first open, with no listing kept yet, shows the skeleton.
-    // Read now (blockLoading), once the panel is built: an async read
-    // finishing after a quick close could land in a destroyed panel.
-    FileView {
-        id: kept
-        path: Quickshell.env("HOME") + "/.cache/kuwai/themes-list.json"
-        blockLoading: true
-        printErrors: false
+    Process {
+        running: !picker.useLook
+        command: ["cat", (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/kuwai/themes-list.json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (picker.loading && text) {
+                    try { picker.took(JSON.parse(text)); } catch (error) {}
+                }
+            }
+        }
     }
-    Component.onCompleted: {
-        try { const t = !useLook ? kept.text() : ""; if (t && loading) took(JSON.parse(t)); } catch (e) {}
-        Qt.callLater(() => picker.settled = true);
-    }
+    Component.onCompleted: Qt.callLater(() => picker.settled = true)
     // Built: from here a change fades (the skeleton giving way to the cards);
     // an open that had the kept listing from the start shows it, no fade.
     property bool settled: false
@@ -432,6 +431,7 @@ FocusScope {
                 anchors.fill: parent
                 source: preview.it && (preview.it.thumb || (picker.mode !== "themes" && preview.it.path)) ? "file://" + (preview.it.thumb || preview.it.path) : ""
                 sourceSize: Qt.size(620, 349)
+                cache: false
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 // A quick crossfade as the selection moves (not a slide: you're comparing).
@@ -462,20 +462,13 @@ FocusScope {
             // Live: the selected one plays here, muted (the panel's only decoder;
             // the cards are stills). A short wait so arrowing past doesn't decode each.
             Loader {
+                id: previewVideo
                 anchors.fill: parent
                 active: picker.visible && picker.previewPath !== "" && previewDwell.ready && picker.previewPlaying
-                sourceComponent: Item {
-                    VideoOutput { id: pv; anchors.fill: parent; fillMode: VideoOutput.PreserveAspectCrop }
-                    MediaPlayer {
-                        source: "file://" + picker.previewPath
-                        videoOutput: pv
-                        audioOutput: AudioOutput { muted: true }
-                        loops: MediaPlayer.Infinite
-                        Component.onCompleted: play()
-                        Component.onDestruction: stop()
-                    }
-                }
+                source: "../wallpaper/VideoPlayback.qml"
             }
+            Binding { target: previewVideo.item; property: "mediaPath"; value: picker.previewPath; when: !!previewVideo.item }
+            Binding { target: previewVideo.item; property: "playing"; value: true; when: !!previewVideo.item }
             // A drawn screensaver (Dusk, Borealis), running small.
             Loader {
                 anchors.fill: parent
@@ -774,7 +767,7 @@ FocusScope {
                     sourceSize: Qt.size(360, 202)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
-                    cache: true
+                    cache: false
                     opacity: status === Image.Ready ? 1 : 0
                     Behavior on opacity { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 }

@@ -158,7 +158,7 @@ Scope {
 
             // This screen's spaces, then the other screens' (left to right).
             readonly property var spaces: {
-                const all = Hyprland.workspaces.values.filter(w => w.id > 0 && w.monitor);
+                const all = Hyprland.workspaces.values.filter(w => w && w.id > 0 && w.monitor);
                 const mx = w => (w.monitor.lastIpcObject && w.monitor.lastIpcObject.x) || 0;
                 const mine = all.filter(w => w.monitor === win.monitor).sort((a, b) => a.id - b.id);
                 const others = all.filter(w => w.monitor !== win.monitor).sort((a, b) => mx(a) - mx(b) || a.id - b.id);
@@ -172,7 +172,7 @@ Scope {
                 return (ipc.make || m.name).split(" ")[0];
             }
             function windowsOf(wsId) {
-                return Hyprland.toplevels.values.filter(t => t.workspace && t.workspace.id === wsId);
+                return Hyprland.toplevels.values.filter(t => t && t.workspace && t.workspace.id === wsId);
             }
             // Typed: matching windows from every space on every screen.
             property string filter: ""
@@ -181,7 +181,7 @@ Scope {
                 if (!f) return windowsOf(viewWs);
                 const terms = f.split(/\s+/);
                 return Hyprland.toplevels.values.filter(t => {
-                    if (!t.workspace || t.workspace.id <= 0) return false;
+                    if (!t || !t.workspace || t.workspace.id <= 0) return false;
                     const ipc = t.lastIpcObject || {};
                     const hay = ((t.title || "") + " " + (ipc["class"] || "") + " " + (ipc.initialTitle || "")).toLowerCase();
                     return terms.every(x => hay.includes(x));
@@ -329,7 +329,7 @@ Scope {
                     readonly property real tileH: tileW * win.monH / Math.max(1, win.monW)
 
                     Repeater {
-                        model: win.spaces
+                        model: SettledModel { source: win.spaces; comparisonMode: ObjectComparison.Identity }
                         delegate: Item {
                             id: tile
                             required property var modelData
@@ -363,7 +363,7 @@ Scope {
                                 clip: true
 
                                 Repeater {
-                                    model: win.windowsOf(tile.modelData.id)
+                                    model: SettledModel { source: tile.modelData ? win.windowsOf(tile.modelData.id) : []; comparisonMode: ObjectComparison.Identity }
                                     delegate: ScreencopyView {
                                         required property var modelData
                                         readonly property var ipc: modelData.lastIpcObject || ({})
@@ -489,7 +489,7 @@ Scope {
                     }
 
                     Repeater {
-                        model: win.shown
+                        model: SettledModel { source: win.shown; comparisonMode: ObjectComparison.Identity }
                         delegate: Item {
                             id: card
                             required property var modelData

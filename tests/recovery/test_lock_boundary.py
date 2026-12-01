@@ -61,3 +61,24 @@ def test_wait_refuses_a_fallback_that_never_confirms(tmp_path):
     result = run_fallback(tmp_path, False)
     assert result.returncode != 0
     assert 'readiness' in result.stderr
+
+
+def test_a_successful_fallback_unlock_clears_the_session_marker(tmp_path):
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    runtime = tmp_path / "runtime"
+    (runtime / "kuwai").mkdir(parents=True)
+    marker = runtime / "kuwai/locked-test"
+    marker.touch()
+    for name, body in {"pidof": "exit 1", "hyprlock": "exit 0", "setsid": 'shift; exec "$@"'}.items():
+        path = stubs / name
+        path.write_text(f"#!/bin/sh\n{body}\n")
+        path.chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-c", '. "$1"; fallback_lock_start', "bash", ROOT / "lib/fallback-lock.sh"],
+        env=dict(PATH=f"{stubs}:/usr/bin:/bin", HOME=str(tmp_path),
+                 XDG_RUNTIME_DIR=str(runtime), HYPRLAND_INSTANCE_SIGNATURE="test"),
+        capture_output=True, text=True, timeout=5,
+    )
+    assert result.returncode == 0, result.stderr
+    assert not marker.exists()

@@ -79,11 +79,12 @@ fall_back() {
     relock
     local log=$1 why
     why=$(strings "$log" 2>/dev/null | grep -m3 'caused by' | sed 's/^[^c]*caused by //' | paste -sd ' ' | cut -c1-220)
+    why=${why:-it stopped unexpectedly}
     echo "kuwai-shell: the shell didn't load: $why" >&2
     local bar="Waybar is up meanwhile; "
     waybar_start || bar=""
     systemctl --user start hypridle.service 2>/dev/null
-    notify_critical "The island didn't load" "${why:-see the Quickshell log} · ${bar}saving a fixed QML file reloads the island"
+    notify_critical "The island didn't load" "$why · ${bar}saving a fixed QML file reloads the island"
 }
 
 broken() {
