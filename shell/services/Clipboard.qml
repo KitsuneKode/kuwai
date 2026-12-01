@@ -134,10 +134,14 @@ Singleton {
         refresh();
         target = { cls: "", title: "" };
         targetProbe.running = true;
-        // On the screen you're on: ask Hyprland (the shell's own idea of the
-        // focused screen can lag behind).
-        Screens.refresh(n => { root.screen = Screens.screenNamed(n); root.open = true; });
+        // Open at once where the shell thinks you are (a key pressed right after
+        // must find the panel); Hyprland's answer moves it if that lagged behind.
+        const seq = ++openSeq;
+        root.screen = Screens.focused;
+        root.open = true;
+        Screens.refresh(n => { if (seq === root.openSeq && root.open) root.screen = Screens.screenNamed(n); });
     }
+    property int openSeq: 0
 
     // Where ↵ will paste: the window that had focus when the panel opened.
     property var target: ({ cls: "", title: "" })

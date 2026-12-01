@@ -777,7 +777,14 @@ Scope {
                 onCleared: root.dispatchSurface({ type: "grabCleared" })
             }
             HoverHandler { onHoveredChanged: if (win.hosts) root.pointerIn = hovered }
-            Item { focus: true; Keys.onPressed: event => { if (win.hosts && root.open) root.key(event); } }
+            Item {
+                focus: true
+                Keys.onPressed: event => {
+                    if (!win.hosts || !root.open) return;
+                    if (!root.searchField && event.text >= " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) { root.query += event.text; event.accepted = true; }
+                    else root.key(event);
+                }
+            }
 
             function lerp(a, b, k) { return a + (b - a) * k; }
             readonly property real m: melt.value
@@ -946,6 +953,7 @@ Scope {
                 // ── Shelf ────────────────────────────────────────────────
                 Loader {
                     active: win.hosts && root.warm
+                    asynchronous: true
                     // Laid out at the shelf's size, pinned to its centre: the
                     // growing island reveals it.
                     x: Math.round((frame.width - win.shelfW) / 2)
@@ -968,6 +976,7 @@ Scope {
                 Loader {
                     anchors.fill: parent
                     active: win.hosts && root.warm
+                    asynchronous: true
                     z: 30
                     sourceComponent: QuickLook { panel: root }
                     onLoaded: root.quickLook = item
@@ -1051,7 +1060,11 @@ Scope {
                 }
                 TextInput {
                     id: search
-                    Component.onCompleted: { root.searchField = search; if (root.open) search.forceActiveFocus(); }
+                    Component.onCompleted: {
+                        root.searchField = search;
+                        if (root.query) { search.text = root.query; search.cursorPosition = search.length; }
+                        if (root.open) search.forceActiveFocus();
+                    }
                     Component.onDestruction: if (root.searchField === search) root.searchField = null
                     anchors { left: whenTag.visible ? whenTag.right : scope.visible ? scope.right : glyph.right; leftMargin: 12; right: dateBtn.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                     color: Theme.textPrimary
