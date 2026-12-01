@@ -88,4 +88,30 @@ describe("screentime helpers", () => {
         expect(weekAppChart.limitRatio).toBeGreaterThan(0);
         expect(weekAppChart.bars[1].overLimit).toBe(true);
     });
+
+    test("formats focus insights, delta badges, agent providers, and day labels", () => {
+        const day = ST.parseDay({
+            date: "2026-12-01",
+            zone: "Asia/Kolkata",
+            total_seconds: 12000,
+            daily_average_seconds: 15000,
+            delta_vs_avg_pct: -20,
+            states: { active: 12000, idle: 600, locked: 0, sleep: 0, paused: 0, agent: 3600 },
+            agents: [
+                { provider: "t3", label: "T3 Code", seconds: 2400 },
+                { provider: "claude", label: "Claude", seconds: 1200 },
+            ],
+            focus: { score: 84, deep_blocks: 2, deep_seconds: 4200, longest_seconds: 2700, longest_app: "T3 Code", peak_hour: 14 },
+            apps: [{ key: "kitty", label: "Kitty", category: "development", seconds: 12000 }],
+            hours: [],
+            gaps: [],
+        });
+        expect(ST.deltaBadge("day", day)).toEqual({ text: "−20% vs avg", tone: "green" });
+        expect(ST.insightLine("day", day, ST.emptyWeek())).toBe("Longest focus 45m in T3 Code · 2 deep blocks · Peak 2p");
+        expect(ST.agentChips("day", day, ST.emptyWeek())[0].text).toBe("T3 Code · 40m");
+        expect(ST.kpiStats("day", day, ST.emptyWeek())[0].value).toBe("84%");
+        expect(ST.formatDayLabel(0, "2026-12-01")).toBe("Today");
+        expect(ST.formatDayLabel(-1, "2026-11-30")).toBe("Yesterday");
+        expect(ST.formatDayLabel(-3, "2026-11-28")).toBe("Sat, Nov 28");
+    });
 });

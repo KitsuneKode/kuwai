@@ -1,5 +1,7 @@
-"""Deterministic Screen Time interval reducer with monotonic, presence, agent, and sleep-gap invariants."""
+"""Deterministic Screen Time interval reducer with monotonic, presence, agent-provider, and sleep-gap invariants."""
 from dataclasses import dataclass
+
+from .identity import normalize_agent_provider
 
 SWITCH_MIN_US = 3_000_000
 SLEEP_DRIFT_THRESHOLD_US = 5_000_000
@@ -16,6 +18,13 @@ class ClosedSegment:
 @dataclass(frozen=True)
 class ClosedStateSpan:
     state: str
+    start_us: int
+    end_us: int
+
+
+@dataclass(frozen=True)
+class ClosedAgentSpan:
+    provider: str
     start_us: int
     end_us: int
 
@@ -63,6 +72,8 @@ class ScreenTimeReducer:
         self._state_spans = []
         self._agent_active = False
         self._agent_start_us = None
+        self._agent_providers = {}
+        self._agent_spans = []
 
     def eligible(self):
         return (
@@ -104,8 +115,24 @@ class ScreenTimeReducer:
         self._state_name = nxt
         self._state_start_us = mono_us
 
-    def set_agent_active(self, active, mono_us):
-        flag = bool(active)
+    def set_agent_active(self, active, mono_us, providers=None):
+        norm_provs = set()
+        if providers:
+            for p in providers:
+                if p:
+                    norm_provs.add(normalize_agent_provider(p))
+        flag = bool(active) or bool(norm_provs)
+
+        for prev_p in list(self._agent_providers.keys()):
+            if not flag or prev_p not in norm_provs:
+                st = self._agent_providers.pop(prev_p)
+                if mono_us > st:
+                    self._agent_spans.append(ClosedAgentSpan(prev_p, st, mono_us))
+        if flag:
+            for p in norm_provs:
+                if p not in self._agent_providers:
+                    self._agent_providers[p] = mono_us
+
         if flag == self._agent_active:
             return
         if self._agent_active and self._agent_start_us is not None and mono_us > self._agent_start_us:
@@ -122,10 +149,19 @@ class ScreenTimeReducer:
         if self._agent_active and self._agent_start_us is not None and mono_us > self._agent_start_us:
             self._state_spans.append(ClosedStateSpan("agent", self._agent_start_us, mono_us))
             self._agent_start_us = mono_us
+        for p, st in list(self._agent_providers.items()):
+            if mono_us > st:
+                self._agent_spans.append(ClosedAgentSpan(p, st, mono_us))
+                self._agent_providers[p] = mono_us
 
     def drain_state_spans(self):
         out = list(self._state_spans)
         self._state_spans.clear()
+        return out
+
+    def drain_agent_spans(self):
+        out = list(self._agent_spans)
+        self._agent_spans.clear()
         return out
 
     def drain_metrics(self):
@@ -159,6 +195,10 @@ class ScreenTimeReducer:
                     if self.last_mono_us > self._agent_start_us:
                         self._state_spans.append(ClosedStateSpan("agent", self._agent_start_us, self.last_mono_us))
                     self._agent_start_us = mono_us
+                for p, st in list(self._agent_providers.items()):
+                    if self.last_mono_us > st:
+                        self._agent_spans.append(ClosedAgentSpan(p, st, self.last_mono_us))
+                    self._agent_providers[p] = mono_us
                 if self.last_utc_us is not None and utc_us >= self.last_utc_us:
                     gaps.append(CoverageGap(self.last_utc_us, utc_us, "unobserved_sleep"))
         self.last_mono_us = mono_us

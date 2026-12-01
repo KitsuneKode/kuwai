@@ -24,15 +24,20 @@ export const LIMIT_PRESETS = [
 ];
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function emptyStates() {
     return { active: 0, idle: 0, locked: 0, sleep: 0, paused: 0, agent: 0 };
 }
 
+export function emptyFocus() {
+    return { score: 0, productiveSeconds: 0, deepSeconds: 0, deepBlocks: 0, longestSeconds: 0, longestApp: "", peakHour: null };
+}
+
 export function emptyDay() {
     return {
-        date: "", zone: "", totalSeconds: 0, dailyAverageSeconds: 0,
-        states: emptyStates(), switches: 0, pickups: 0,
+        date: "", zone: "", totalSeconds: 0, dailyAverageSeconds: 0, deltaVsAvgPct: null,
+        states: emptyStates(), agents: [], focus: emptyFocus(), switches: 0, pickups: 0,
         apps: [], categories: {}, hours: [], gaps: [],
     };
 }
@@ -40,7 +45,7 @@ export function emptyDay() {
 export function emptyWeek() {
     return {
         zone: "", days: [], totalSeconds: 0, dailyAverageSeconds: 0,
-        states: emptyStates(), switches: 0, pickups: 0, apps: [],
+        states: emptyStates(), agents: [], focus: emptyFocus(), switches: 0, pickups: 0, apps: [],
     };
 }
 
@@ -86,6 +91,26 @@ export function formatDayShort(isoDate) {
     return DAYS[d.getUTCDay()] || "";
 }
 
+export function formatDayLabel(offset, isoDate) {
+    if (offset === 0) return "Today";
+    if (offset === -1) return "Yesterday";
+    const parts = String(isoDate || "").split("-").map(Number);
+    if (parts.length === 3 && !parts.some(n => !Number.isFinite(n))) {
+        const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+        return (DAYS[d.getUTCDay()] || "") + ", " + (MONTHS[d.getUTCMonth()] || "") + " " + d.getUTCDate();
+    }
+    return Math.abs(offset) + "d ago";
+}
+
+export function isoDateOffset(offsetDays) {
+    const now = new Date();
+    now.setDate(now.getDate() + (Number(offsetDays) || 0));
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + d;
+}
+
 export function categoryMeta(id) {
     const key = String(id || "uncategorized").toLowerCase();
     const known = CATEGORY_META[key];
@@ -103,6 +128,30 @@ function parseStates(raw) {
         paused: Math.max(0, Number(src.paused) || 0),
         agent: Math.max(0, Number(src.agent) || 0),
     };
+}
+
+function parseFocus(raw) {
+    const src = raw && typeof raw === "object" ? raw : {};
+    return {
+        score: Math.max(0, Math.min(100, Math.round(Number(src.score) || 0))),
+        productiveSeconds: Math.max(0, Number(src.productive_seconds) || 0),
+        deepSeconds: Math.max(0, Number(src.deep_seconds) || 0),
+        deepBlocks: Math.max(0, Math.round(Number(src.deep_blocks) || 0)),
+        longestSeconds: Math.max(0, Number(src.longest_seconds) || 0),
+        longestApp: String(src.longest_app || ""),
+        peakHour: typeof src.peak_hour === "number" ? src.peak_hour : null,
+    };
+}
+
+function parseAgents(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw
+        .filter(a => a && Number(a.seconds) > 0)
+        .map(a => ({
+            provider: String(a.provider || "agent"),
+            label: String(a.label || a.provider || "Agent"),
+            seconds: Math.max(0, Number(a.seconds) || 0),
+        }));
 }
 
 function parseAppEntry(a) {
@@ -127,7 +176,10 @@ export function parseDay(raw) {
             zone: String(d.zone || ""),
             totalSeconds: Math.max(0, Number(d.total_seconds) || 0),
             dailyAverageSeconds: Math.max(0, Number(d.daily_average_seconds) || 0),
+            deltaVsAvgPct: typeof d.delta_vs_avg_pct === "number" ? Math.round(d.delta_vs_avg_pct) : null,
             states: parseStates(d.states),
+            agents: parseAgents(d.agents),
+            focus: parseFocus(d.focus),
             switches: Math.max(0, Math.round(Number(d.switches) || 0)),
             pickups: Math.max(0, Math.round(Number(d.pickups) || 0)),
             apps: Array.isArray(d.apps) ? d.apps.map(parseAppEntry) : [],
@@ -156,6 +208,8 @@ export function parseWeek(raw) {
             totalSeconds: Math.max(0, Number(d.total_seconds) || 0),
             dailyAverageSeconds: Math.max(0, Number(d.daily_average_seconds) || 0),
             states: parseStates(d.states),
+            agents: parseAgents(d.agents),
+            focus: parseFocus(d.focus),
             switches: Math.max(0, Math.round(Number(d.switches) || 0)),
             pickups: Math.max(0, Math.round(Number(d.pickups) || 0)),
             days: Array.isArray(d.days) ? d.days.map(x => ({
@@ -225,16 +279,77 @@ export function parseStatus(raw) {
     }
 }
 
+export function deltaBadge(mode, day) {
+    if (mode !== "day" || !day || typeof day.deltaVsAvgPct !== "number") return { text: "", tone: "gray" };
+    const pct = day.deltaVsAvgPct;
+    if (Math.abs(pct) < 3) return { text: "On avg", tone: "gray" };
+    const sign = pct > 0 ? "+" : "−";
+    return {
+        text: sign + Math.abs(pct) + "% vs avg",
+        tone: pct > 15 ? "orange" : pct < 0 ? "green" : "cyan",
+    };
+}
+
+export function insightLine(mode, day, week) {
+    const src = mode === "week" ? week : day;
+    const f = (src && src.focus) || emptyFocus();
+    const parts = [];
+    if (f.longestSeconds >= 300 && f.longestApp) {
+        parts.push("Longest focus " + formatDuration(f.longestSeconds) + " in " + f.longestApp);
+    }
+    if (f.deepBlocks > 0) {
+        parts.push(f.deepBlocks === 1 ? "1 deep block" : f.deepBlocks + " deep blocks");
+    }
+    if (mode === "day" && typeof f.peakHour === "number") {
+        parts.push("Peak " + formatHour(f.peakHour));
+    }
+    return parts.join(" · ");
+}
+
+export function agentChips(mode, day, week) {
+    const src = mode === "week" ? week : day;
+    const list = (src && Array.isArray(src.agents) ? src.agents : []).slice(0, 4);
+    return list.map(a => ({
+        provider: a.provider,
+        label: a.label,
+        seconds: a.seconds,
+        text: a.label + " · " + formatDuration(a.seconds),
+    }));
+}
+
 export function kpiStats(mode, day, week) {
     const src = mode === "week" ? week : day;
     const st = (src && src.states) || emptyStates();
+    const f = (src && src.focus) || emptyFocus();
     const awaySec = (st.idle || 0) + (st.locked || 0);
     const agentSec = st.agent || 0;
     const pickups = (src && src.pickups) || 0;
     const switches = (src && src.switches) || 0;
     return [
-        { id: "agents", label: "Agents", value: formatDuration(agentSec), tone: "purple", interactive: true, hasData: agentSec > 0 },
-        { id: "away", label: "Away", value: formatDuration(awaySec), tone: "gray", interactive: false, hasData: awaySec > 0 },
+        {
+            id: "focus",
+            label: "Focus",
+            value: f.score > 0 ? f.score + "%" : "—",
+            tone: f.score >= 65 ? "green" : "accent",
+            interactive: false,
+            hasData: f.score > 0,
+        },
+        {
+            id: "agents",
+            label: "Agents",
+            value: formatDuration(agentSec),
+            tone: "purple",
+            interactive: true,
+            hasData: agentSec > 0,
+        },
+        {
+            id: "away",
+            label: "Away",
+            value: formatDuration(awaySec),
+            tone: "gray",
+            interactive: false,
+            hasData: awaySec > 0,
+        },
         {
             id: "pickups",
             label: pickups > 0 ? "Pickups" : "Switches",
@@ -278,6 +393,7 @@ export function chartBars(mode, day, week, options) {
             const sec = catFilter ? Math.max(0, Number((d.byCategory || {})[catFilter]) || 0) : d.seconds;
             const ag = showAgents ? (d.agentSeconds || 0) : 0;
             return {
+                date: d.date,
                 label: d.label,
                 prefix: d.label || d.date,
                 seconds: sec,
@@ -290,6 +406,7 @@ export function chartBars(mode, day, week, options) {
             const sec = catFilter ? Math.max(0, Number((h.byCategory || {})[catFilter]) || 0) : h.seconds;
             const ag = showAgents ? (h.agentSeconds || 0) : 0;
             return {
+                date: "",
                 label: formatHour(h.hour),
                 prefix: String(h.hour).padStart(2, "0") + ":00",
                 seconds: sec,
@@ -330,6 +447,7 @@ export function chartBars(mode, day, week, options) {
             const parts = [b.prefix, formatDuration(b.seconds)];
             if (b.agentSeconds > 0) parts.push("Agents " + formatDuration(b.agentSeconds));
             return {
+                date: b.date,
                 label: b.label,
                 tip: parts.join(" · "),
                 seconds: b.seconds,
@@ -397,6 +515,7 @@ export function categoryChips(apps, totalSeconds) {
                 label: meta.label,
                 tone: meta.tone,
                 seconds: sec,
+                ratio: Math.max(0.02, sec / denom),
                 pct: Math.round(sec / denom * 100),
                 text: meta.label + " · " + formatDuration(sec),
             };

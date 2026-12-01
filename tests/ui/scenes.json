@@ -48308,7 +48308,34 @@
          "by_category": {}
         }
        ],
-       "gaps": []
+       "gaps": [],
+       "delta_vs_avg_pct": -12,
+       "agents": [
+        {
+         "provider": "t3",
+         "label": "T3 Code",
+         "seconds": 3600
+        },
+        {
+         "provider": "claude",
+         "label": "Claude",
+         "seconds": 1800
+        },
+        {
+         "provider": "codex",
+         "label": "Codex",
+         "seconds": 600
+        }
+       ],
+       "focus": {
+        "score": 82,
+        "productive_seconds": 12800,
+        "deep_seconds": 5400,
+        "deep_blocks": 2,
+        "longest_seconds": 3120,
+        "longest_app": "T3 Code",
+        "peak_hour": 14
+       }
       },
       {
        "zone": "Asia/Kolkata",
@@ -48466,7 +48493,33 @@
          "limit_seconds": 1800,
          "over_limit": false
         }
-       ]
+       ],
+       "agents": [
+        {
+         "provider": "t3",
+         "label": "T3 Code",
+         "seconds": 21600
+        },
+        {
+         "provider": "claude",
+         "label": "Claude",
+         "seconds": 10800
+        },
+        {
+         "provider": "codex",
+         "label": "Codex",
+         "seconds": 6000
+        }
+       ],
+       "focus": {
+        "score": 79,
+        "productive_seconds": 85400,
+        "deep_seconds": 32400,
+        "deep_blocks": 11,
+        "longest_seconds": 4200,
+        "longest_app": "Kitty",
+        "peak_hour": null
+       }
       },
       false,
       null
@@ -48782,7 +48835,34 @@
          "by_category": {}
         }
        ],
-       "gaps": []
+       "gaps": [],
+       "delta_vs_avg_pct": 24,
+       "agents": [
+        {
+         "provider": "t3",
+         "label": "T3 Code",
+         "seconds": 3600
+        },
+        {
+         "provider": "claude",
+         "label": "Claude",
+         "seconds": 1800
+        },
+        {
+         "provider": "codex",
+         "label": "Codex",
+         "seconds": 600
+        }
+       ],
+       "focus": {
+        "score": 82,
+        "productive_seconds": 12800,
+        "deep_seconds": 5400,
+        "deep_blocks": 2,
+        "longest_seconds": 3120,
+        "longest_app": "T3 Code",
+        "peak_hour": 14
+       }
       },
       {
        "zone": "Asia/Kolkata",
@@ -48940,7 +49020,33 @@
          "limit_seconds": 1800,
          "over_limit": false
         }
-       ]
+       ],
+       "agents": [
+        {
+         "provider": "t3",
+         "label": "T3 Code",
+         "seconds": 21600
+        },
+        {
+         "provider": "claude",
+         "label": "Claude",
+         "seconds": 10800
+        },
+        {
+         "provider": "codex",
+         "label": "Codex",
+         "seconds": 6000
+        }
+       ],
+       "focus": {
+        "score": 79,
+        "productive_seconds": 85400,
+        "deep_seconds": 32400,
+        "deep_blocks": 11,
+        "longest_seconds": 4200,
+        "longest_app": "Kitty",
+        "peak_hour": null
+       }
       },
       false,
       null
@@ -49966,7 +50072,34 @@
          "end_utc_us": 40,
          "reason": "restart_or_crash"
         }
-       ]
+       ],
+       "delta_vs_avg_pct": 24,
+       "agents": [
+        {
+         "provider": "t3",
+         "label": "T3 Code",
+         "seconds": 3600
+        },
+        {
+         "provider": "claude",
+         "label": "Claude",
+         "seconds": 1800
+        },
+        {
+         "provider": "codex",
+         "label": "Codex",
+         "seconds": 600
+        }
+       ],
+       "focus": {
+        "score": 64,
+        "productive_seconds": 12800,
+        "deep_seconds": 5400,
+        "deep_blocks": 2,
+        "longest_seconds": 3120,
+        "longest_app": "T3 Code",
+        "peak_hour": 14
+       }
       },
       {
        "zone": "Asia/Kolkata",
@@ -50124,7 +50257,33 @@
          "limit_seconds": 1800,
          "over_limit": false
         }
-       ]
+       ],
+       "agents": [
+        {
+         "provider": "t3",
+         "label": "T3 Code",
+         "seconds": 21600
+        },
+        {
+         "provider": "claude",
+         "label": "Claude",
+         "seconds": 10800
+        },
+        {
+         "provider": "codex",
+         "label": "Codex",
+         "seconds": 6000
+        }
+       ],
+       "focus": {
+        "score": 79,
+        "productive_seconds": 85400,
+        "deep_seconds": 32400,
+        "deep_blocks": 11,
+        "longest_seconds": 4200,
+        "longest_app": "Kitty",
+        "peak_hour": null
+       }
       },
       false,
       null
