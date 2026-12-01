@@ -149,6 +149,7 @@ FocusScope {
             Accessible.onPressAction: { Switcher.index = card.index; Switcher.commit(); }
         }
     }
+    ScrollFade { flickable: row; horizontal: true }
 
     // ── Footer ───────────────────────────────────────────────────────────
     Row {

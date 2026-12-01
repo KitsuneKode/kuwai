@@ -315,6 +315,8 @@ Item {
                     size: Theme.tBody; lineHeight: 1.18; color: Theme.textSecondary
                 }
             }
+            ScrollFade { flickable: previewFlick }
+            ScrollHint { flickable: previewFlick; inside: true }
         }
 
         Label {

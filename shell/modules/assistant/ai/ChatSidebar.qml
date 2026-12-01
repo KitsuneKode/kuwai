@@ -323,6 +323,8 @@ Rectangle {
                     }
                 }
             }
+            ScrollFade { flickable: list }
+            ScrollHint { flickable: list; inside: true }
         }
     }
 }

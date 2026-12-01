@@ -426,6 +426,7 @@ Item {
                                                 font.pixelSize: 12
                                             }
                                         }
+                                        ScrollFade { flickable: codeFlick; horizontal: true }
                                     }
                                 }
                             }
