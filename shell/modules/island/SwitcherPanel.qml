@@ -72,8 +72,6 @@ FocusScope {
                 radius: 14
                 color: Theme.wash(1)
                 clip: true
-                scale: card.on ? 1 : 0.97
-                Behavior on scale { NumberAnimation { duration: Theme.reduceMotion ? 0 : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
                 ScreencopyView {
                     anchors.fill: parent
