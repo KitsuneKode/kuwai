@@ -24,10 +24,14 @@ Singleton {
     readonly property string dir: Quickshell.env("HOME") + "/.config/kuwai/devices"
     property var entries: []
     property bool parsed: false
+    function read() {
+        try { const d = JSON.parse(file.text()); return Array.isArray(d) ? d : []; } catch (e) { return []; }
+    }
     function parse() {
-        try { const d = JSON.parse(file.text()); entries = Array.isArray(d) ? d : []; } catch (e) { entries = []; }
+        entries = read();
         parsed = true;
     }
+    Component.onCompleted: if (!parsed) parse()
     FileView {
         id: file
         path: Quickshell.env("HOME") + "/.config/kuwai/devices.json"
@@ -58,8 +62,7 @@ Singleton {
     // { label, via, image (file URL or ""), kind } for a device name, or null.
     function lookup(name) {
         if (!name) return null;
-        if (!parsed) parse();
-        for (const e of entries) {
+        for (const e of (parsed ? entries : read())) {
             if (!e || !e.match) continue;
             let hit = false;
             try { hit = new RegExp(e.match, "i").test(name); } catch (x) { hit = name.toLowerCase().indexOf(String(e.match).toLowerCase()) >= 0; }
