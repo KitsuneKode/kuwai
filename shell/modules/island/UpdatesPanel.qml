@@ -68,7 +68,13 @@ FocusScope {
     }
     onDeepChanged: syncBack()
     Component.onDestruction: if (Island.innerBackLabel === "Software Update") { Island.innerBack = null; Island.innerBackLabel = ""; }
-    function go(v) { if (v !== "review" && v !== "run") installing = false; view = v; swap.restart(); }
+    function go(v) {
+        if (v !== "review" && v !== "run") installing = false;
+        view = v;
+        if (Theme.reduceMotion) return;
+        enterSpring.value = Math.min(enterSpring.value, 0.4);
+        enterSpring.settled = false;
+    }
 
     Component.onCompleted: {
         Updates.markViewed();
@@ -93,9 +99,8 @@ FocusScope {
         else if (event.key === Qt.Key_R && view === "list") { Updates.check(); event.accepted = true; }
     }
 
-    // Drill-in: the new view drifts 14 px in from the side it came from.
-    property real enter: 1
-    NumberAnimation { id: swap; target: up; property: "enter"; from: 0; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    readonly property real enter: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, enterSpring.value))
+    Spring { id: enterSpring; tier: Theme.springModerate; target: 1; epsilon: 0.005; Component.onCompleted: settle() }
 
     // ── Small building blocks ────────────────────────────────────────────
     // Chip, Button, Card, Notice: components/ui (one primitive per job).
@@ -207,7 +212,7 @@ FocusScope {
         id: listFlick
         visible: up.view === "list"
         opacity: up.view === "list" ? up.enter : 0
-        x: (1 - up.enter) * -14
+        x: (1 - up.enter) * -Theme.s2
         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: listFoot.top; bottomMargin: 8 }
         contentHeight: listCol.y + listCol.implicitHeight + 8
         clip: true
@@ -710,7 +715,7 @@ FocusScope {
         id: pkgView
         visible: up.view === "pkgs"
         opacity: up.view === "pkgs" ? up.enter : 0
-        x: (1 - up.enter) * 14
+        x: (1 - up.enter) * Theme.s2
         width: parent.width; height: parent.height
         focus: visible
     }
@@ -756,7 +761,7 @@ FocusScope {
         id: reviewView
         visible: up.view === "review"
         opacity: up.view === "review" ? up.enter : 0
-        x: (1 - up.enter) * 14
+        x: (1 - up.enter) * Theme.s2
         width: parent.width; height: parent.height
         readonly property var r: Updates.reviewOf(up.pkg)
         readonly property var p: Updates.aur.find(a => a.name === up.pkg) || null
@@ -970,7 +975,7 @@ FocusScope {
         boundsBehavior: Flickable.StopAtBounds
         Column {
             id: runCol
-            x: 22 + (1 - up.enter) * 14; y: 20
+            x: 22 + (1 - up.enter) * Theme.s2; y: 20
             width: up.width - 44
             spacing: 14
             readonly property var res: Updates.result

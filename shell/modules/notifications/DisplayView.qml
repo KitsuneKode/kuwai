@@ -80,16 +80,24 @@ Item {
     readonly property bool wifiOpen: module === "wifi"
     readonly property bool btOpen: module === "bluetooth"
     function openModule(m) { module = module === m ? "" : m; }
-    property real swap: 1
-    onModuleChanged: { flick.contentY = 0; swapIn.restart(); }
-    NumberAnimation { id: swapIn; target: view; property: "swap"; from: Theme.reduceMotion ? 1 : 0; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    property bool quietSwap: false
+    readonly property real swap: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, swapSpring.value))
+    Spring { id: swapSpring; tier: Theme.springModerate; target: 1; epsilon: 0.005; Component.onCompleted: settle() }
+    onModuleChanged: {
+        flick.contentY = 0;
+        if (Theme.reduceMotion || quietSwap) { swapSpring.settle(); return; }
+        swapSpring.value = Math.min(swapSpring.value, 0.4);
+        swapSpring.settled = false;
+    }
     Connections {
         target: view.center
         function onQueryChanged() {
             if (!view.shown || view.center.query === "") return;
             const bt = view.btDevices.some(d => view.center.matchesText(d.name));
             const wifi = !!view.wifiDevice && view.wifiDevice.networks.values.some(n => view.center.matchesText(n.name));
+            view.quietSwap = true;
             view.module = bt && !wifi ? "bluetooth" : "wifi";
+            view.quietSwap = false;
         }
     }
 
