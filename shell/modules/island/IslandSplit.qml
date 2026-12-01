@@ -310,7 +310,7 @@ Item {
     // Reserve one slot for More when there are too many activities. Urgent
     // items take the available direct slots first, then keep their usual sides
     // wherever there is space. Side zero places More below a full-width notch.
-    readonly property bool heldWanted: Island.rehearseHover === "held" || (!!bar && (bar.near || bar.hovered || bar.overPills))
+    readonly property bool heldWanted: Island.rehearseHover === "held" || (!!bar && !!(bar.near || bar.hovered || bar.overPills))
     property bool heldOpen: false
     onHeldWantedChanged: { if (heldWanted) { heldClose.stop(); heldOpen = true; } else heldClose.restart(); }
     Timer { id: heldClose; interval: Theme.hoverLeaveMs; onTriggered: split.heldOpen = false }
