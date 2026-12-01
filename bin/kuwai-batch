@@ -10,8 +10,9 @@ bus=${bus#unix:path=}
 bus=${bus%%,*}
 if [ "${KUWAI_NO_SCOPE:-0}" != "1" ] && command -v systemd-run >/dev/null 2>&1 &&
    { [ -S "$bus" ] || [ -S "${XDG_RUNTIME_DIR:-}/bus" ]; }; then
+    echo 700 > /proc/self/oom_score_adj 2>/dev/null || true
     exec systemd-run --user --scope --quiet --slice=app-batch.slice \
-        --property=CPUWeight=20 --property=IOWeight=20 --property=OOMScoreAdjust=700 -- "$@"
+        --property=CPUWeight=20 --property=IOWeight=20 -- "$@"
 fi
 
 if command -v ionice >/dev/null 2>&1; then

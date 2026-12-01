@@ -10,6 +10,8 @@ local function kuwai(name)
 	return dsp.global("kuwai:" .. name)
 end
 
+local BIN = K.bin
+
 local function app(name)
 	return function()
 		local cmd = K.apps[name]
@@ -18,8 +20,6 @@ local function app(name)
 		end
 	end
 end
-
-local BIN = K.bin
 
 group("Windows")
 bind(S .. " + Q", "Close window", A.close)

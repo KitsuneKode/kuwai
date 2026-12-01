@@ -48,5 +48,5 @@ if [ "$slice" = "app.slice" ] && [[ $cgroup == */app.slice/* ]]; then
     exec "$@"
 fi
 
-exec systemd-run --user --scope --quiet --slice="$slice" \
-    --property="OOMScoreAdjust=$oom_adj" "${extra[@]}" -- "$@"
+echo "$oom_adj" > /proc/self/oom_score_adj 2>/dev/null || true
+exec systemd-run --user --scope --quiet --slice="$slice" "${extra[@]}" -- "$@"
