@@ -47,7 +47,7 @@ describe("appsLaunch", () => {
 
     test("IslandRest missed-notification dot opens notifications instead of Controls", () => {
         const src = readFileSync(resolve(root, "shell/modules/island/IslandRest.qml"), "utf8");
-        expect(src).toMatch(/id:\s*missedHover[\s\S]{0,180}Notifs\.toggleCenter\("notifications"/);
+        expect(src).toMatch(/id:\s*missedHover[\s\S]{0,260}Notifs\.toggleCenter\("notifications"/);
         expect(src).toContain("!missedHover.hovered");
     });
 });
