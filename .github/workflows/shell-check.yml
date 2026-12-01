@@ -20,7 +20,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed python python-fonttools diffutils ripgrep lua qt6-declarative bash git
+        run: pacman -Syu --noconfirm --needed python python-fonttools diffutils ripgrep lua qt6-declarative bash git shellcheck
       - uses: actions/checkout@v4
       - name: QML syntax (every file)
         run: |
@@ -48,6 +48,7 @@ jobs:
           [ ! -x bin/kuwai-brand ] || bin/kuwai-brand --check
           bin/kuwai-tokens --check
           bin/kuwai-comments --check
+          bin/kuwai-shellcheck --check
 
   static:
     name: static
