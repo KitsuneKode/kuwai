@@ -285,6 +285,10 @@ FocusScope {
                                 enabled: kpiCell.modelData.interactive
                                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                 onClicked: ScreenTime.toggleAgents()
+                                Accessible.role: Accessible.CheckBox
+                                Accessible.name: kpiCell.modelData.label + " " + kpiCell.modelData.value
+                                Accessible.checked: kpiCell.activeToggle
+                                Accessible.onPressAction: if (enabled) ScreenTime.toggleAgents()
                             }
                             Accessible.role: kpiCell.modelData.interactive ? Accessible.CheckBox : Accessible.StaticText
                             Accessible.name: kpiCell.modelData.label + " " + kpiCell.modelData.value
@@ -453,6 +457,9 @@ FocusScope {
                                         enabled: ScreenTime.mode === "week" && barSlot.modelData.date !== ""
                                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                         onClicked: ScreenTime.selectDate(barSlot.modelData.date)
+                                        Accessible.role: Accessible.Button
+                                        Accessible.name: barSlot.modelData.tip
+                                        Accessible.onPressAction: if (enabled) ScreenTime.selectDate(barSlot.modelData.date)
                                     }
                                     Tip { text: barSlot.modelData.tip; shown: barHover.hovered }
 
@@ -970,6 +977,10 @@ FocusScope {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: ScreenTime.setAppLimit(ScreenTime.selectedApp, limChip.modelData.id)
+                                    Accessible.role: Accessible.RadioButton
+                                    Accessible.name: "Limit " + limChip.modelData.label
+                                    Accessible.checked: limChip.selected
+                                    Accessible.onPressAction: ScreenTime.setAppLimit(ScreenTime.selectedApp, limChip.modelData.id)
                                 }
                             }
                         }
@@ -1009,6 +1020,10 @@ FocusScope {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: ScreenTime.setAppCategory(ScreenTime.selectedApp, catPick.modelData.id)
+                                    Accessible.role: Accessible.RadioButton
+                                    Accessible.name: "Category " + catPick.modelData.label
+                                    Accessible.checked: catPick.selected
+                                    Accessible.onPressAction: ScreenTime.setAppCategory(ScreenTime.selectedApp, catPick.modelData.id)
                                 }
                             }
                         }
