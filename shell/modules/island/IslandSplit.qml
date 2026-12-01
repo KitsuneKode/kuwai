@@ -1149,6 +1149,7 @@ Item {
                         state: p.tone === "near" ? (p.usedPct ? p.usedPct + "% used" : "Almost out") : p.resetsAt > Limits.now ? "Back in " + p.label : "Out",
                         loud: p.tone !== "near",
                         tone: p.tone === "out" ? Theme.red : Theme.orange,
+                        bar: Math.max(0, Math.min(1, (p.usedPct || 0) / 100)),
                         limit: p }))
                 readonly property int more: isAgents ? fanData.more : Math.max(0, split.shownLimitList.length - 6)
                 function choose(row) {
@@ -1191,7 +1192,21 @@ Item {
                             required property int index
                             width: agentsCol.width
                             readonly property real headH: Math.max(Theme.s5, Math.ceil(Math.max(rowLeft.implicitHeight, rowRight.implicitHeight)) + Theme.s1)
-                            height: headH + (askLine.visible ? askLine.implicitHeight + Theme.s1 : 0)
+                            readonly property bool barred: fanRow.modelData.bar !== undefined
+                            height: headH + (barred ? Theme.s2 + Theme.s1 : 0) + (askLine.visible ? askLine.implicitHeight + Theme.s1 : 0)
+                            Rectangle {
+                                visible: fanRow.barred
+                                x: Theme.sp(14) + Theme.s1 + 2
+                                y: fanRow.headH + 1
+                                width: parent.width - x
+                                height: 3; radius: 1.5
+                                color: Theme.wash(2)
+                                Rectangle {
+                                    width: Math.max(height, parent.width * (fanRow.modelData.bar || 0))
+                                    height: parent.height; radius: parent.radius
+                                    color: fanRow.modelData.tone
+                                }
+                            }
                             AskLine {
                                 id: askLine
                                 visible: !!fanRow.modelData.ask
