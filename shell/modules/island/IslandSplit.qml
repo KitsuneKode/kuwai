@@ -1194,18 +1194,15 @@ Item {
                             readonly property real headH: Math.max(Theme.s5, Math.ceil(Math.max(rowLeft.implicitHeight, rowRight.implicitHeight)) + Theme.s1)
                             readonly property bool barred: fanRow.modelData.bar !== undefined
                             height: headH + (barred ? Theme.s2 + Theme.s1 : 0) + (askLine.visible ? askLine.implicitHeight + Theme.s1 : 0)
-                            Rectangle {
+                            SegmentBar {
                                 visible: fanRow.barred
                                 x: Theme.sp(14) + Theme.s1 + 2
                                 y: fanRow.headH + 1
                                 width: parent.width - x
-                                height: 3; radius: 1.5
-                                color: Theme.wash(2)
-                                Rectangle {
-                                    width: Math.max(height, parent.width * (fanRow.modelData.bar || 0))
-                                    height: parent.height; radius: parent.radius
-                                    color: fanRow.modelData.tone
-                                }
+                                height: 4
+                                value: fanRow.modelData.bar || 0
+                                tone: fanRow.modelData.tone
+                                delay: fanRow.index * Theme.handoffMs * 2
                             }
                             AskLine {
                                 id: askLine
