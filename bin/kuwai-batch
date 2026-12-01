@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -eu
+if [ $# -eq 0 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+    echo "usage: kuwai-batch COMMAND [ARGS...]" >&2
+    exit 2
+fi
+
+bus=${DBUS_SESSION_BUS_ADDRESS:-}
+bus=${bus#unix:path=}
+bus=${bus%%,*}
+if [ "${KUWAI_NO_SCOPE:-0}" != "1" ] && command -v systemd-run >/dev/null 2>&1 &&
+   { [ -S "$bus" ] || [ -S "${XDG_RUNTIME_DIR:-}/bus" ]; }; then
+    exec systemd-run --user --scope --quiet --slice=app-batch.slice \
+        --property=CPUWeight=20 --property=IOWeight=20 --property=OOMScoreAdjust=700 -- "$@"
+fi
+
+if command -v ionice >/dev/null 2>&1; then
+    exec nice -n 10 ionice -c 2 -n 7 -- "$@"
+fi
+exec nice -n 10 -- "$@"

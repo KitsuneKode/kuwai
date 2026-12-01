@@ -52,16 +52,16 @@ Singleton {
 
     function apply(cause) {
         if (pinned || !loadedSituation) return;
-        const want = Power.plan({ auto: Settings.powerAuto, available: available, sit: sit, previous: previous, profile: profile, prefs: prefs });
-        if (sit !== previous) {
+        const next = Power.step({ auto: Settings.powerAuto, available: available, sit: sit, previous: previous, profile: profile, prefs: prefs });
+        if (next.record) {
             previous = sit;
             sitFile.setText(sit + "\n");
         }
-        if (!want) return;
-        expect = { profile: want, at: Date.now() };
+        if (!next.want) return;
+        expect = { profile: next.want, at: Date.now() };
         autoAt = Date.now();
-        console.info("[power] " + cause + ": " + sit + " → " + want);
-        PowerProfiles.profile = levels[Power.PROFILES.indexOf(want)];
+        console.info("[power] " + cause + ": " + sit + " → " + next.want);
+        PowerProfiles.profile = levels[Power.PROFILES.indexOf(next.want)];
     }
 
     function heard(cause) {
@@ -135,7 +135,12 @@ Singleton {
         id: probe
         command: ["busctl", "--system", "status", "org.freedesktop.UPower.PowerProfiles"]
         running: true
-        onExited: code => { root.daemonUp = code === 0; }
+        onExited: code => {
+            const up = code === 0;
+            const became = up && !root.daemonUp;
+            root.daemonUp = up;
+            if (became && root.loadedSituation) settle.restart();
+        }
     }
     function recheck() { if (!probe.running) probe.running = true; gpuFile.reload(); fwFile.reload(); }
 }

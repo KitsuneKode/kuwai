@@ -14,7 +14,7 @@ local function app(name)
 	return function()
 		local cmd = K.apps[name]
 		if cmd and cmd ~= "" then
-			hl.exec_cmd(cmd)
+			hl.exec_cmd(K.q(BIN .. "/kuwai-launch") .. " -- " .. cmd)
 		end
 	end
 end
@@ -181,10 +181,10 @@ bind(S .. " + C", "Editor", app("editor"))
 bind(S .. " + SHIFT + B", "Browser", app("browser"))
 bind(S .. " + SHIFT + Escape", "System monitor", app("monitor"))
 bind(S .. " + CTRL + T", "Drop-down terminal", function()
-	hl.exec_cmd((K.apps.terminal_raw or "kitty") .. " --class drop-term")
+	hl.exec_cmd(K.q(BIN .. "/kuwai-launch") .. " -- " .. (K.apps.terminal_raw or "kitty") .. " --class drop-term")
 end)
 bind(S .. " + ALT + T", "Floating terminal", function()
-	hl.exec_cmd((K.apps.terminal_raw or "kitty") .. " --class float-term")
+	hl.exec_cmd(K.q(BIN .. "/kuwai-launch") .. " -- " .. (K.apps.terminal_raw or "kitty") .. " --class float-term")
 end)
 
 group("Shell")

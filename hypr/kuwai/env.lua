@@ -12,6 +12,7 @@ set("SDL_VIDEODRIVER", "wayland,x11")
 set("CLUTTER_BACKEND", "wayland")
 set("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 set("MOZ_ENABLE_WAYLAND", "1")
+set("MESA_SHADER_CACHE_MAX_SIZE", "12G")
 set("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
 set("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 local qt_theme = K.state["qt_theme"] or (K.has("qt6ct") and "qt6ct") or (K.has("qt5ct") and "qt5ct") or nil

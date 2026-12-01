@@ -1,18 +1,63 @@
 #!/usr/bin/env bash
 set -u
-print_only=0
-[ "${1:-}" = "--dir" ] && { print_only=1; shift; }
-dir=$HOME
-if [ -n "${1:-}" ] && [ -d "/proc/$1" ]; then
-    pid=$1
+
+cwd_of_pid() {
+    local pid=$1 kids d
+    [ -n "$pid" ] && [[ $pid =~ ^[0-9]+$ ]] && [ -d "/proc/$pid" ] || return 1
     for _ in 1 2 3 4; do
         kids=$(cat /proc/"$pid"/task/*/children 2>/dev/null | tr ' ' '\n' | grep -v '^$' | tail -1)
         [ -n "$kids" ] || break
         pid=$kids
     done
-    d=$(readlink "/proc/$pid/cwd" 2>/dev/null) && [ -d "$d" ] && dir=$d
+    d=$(readlink "/proc/$pid/cwd" 2>/dev/null) && [ -d "$d" ] && printf '%s\n' "$d"
+}
+
+if [ "${1:-}" = "--dir" ] && [ $# -le 2 ] && { [ -z "${2:-}" ] || [[ ${2:-} =~ ^[0-9]+$ ]]; }; then
+    cwd_of_pid "${2:-}" || printf '%s\n' "$HOME"
+    exit 0
 fi
-[ $print_only -eq 1 ] && { printf '%s\n' "$dir"; exit 0; }
+
+dir=$HOME
+title=""
+wait_mode=0
+hold_mode=0
+use_prime=0
+[ "${KUWAI_TERM_PRIME:-0}" = "1" ] && use_prime=1
+cmd=()
+
+while [ $# -gt 0 ]; do
+    case $1 in
+        --title)
+            shift
+            [ $# -gt 0 ] || break
+            title=$1
+            ;;
+        --dir)
+            shift
+            [ $# -gt 0 ] || break
+            if [ -d "$1" ]; then
+                dir=$1
+            elif d=$(cwd_of_pid "$1"); then
+                dir=$d
+            fi
+            ;;
+        --wait) wait_mode=1 ;;
+        --hold) hold_mode=1 ;;
+        --prime) use_prime=1 ;;
+        --)
+            shift
+            cmd=("$@")
+            break
+            ;;
+        *)
+            if [[ $1 =~ ^[0-9]+$ ]] && d=$(cwd_of_pid "$1"); then
+                dir=$d
+            fi
+            ;;
+    esac
+    shift
+done
+
 term=${KUWAI_TERMINAL:-}
 if [ -z "$term" ]; then
     for t in kitty ghostty foot alacritty wezterm konsole gnome-terminal xfce4-terminal xterm; do
@@ -20,15 +65,73 @@ if [ -z "$term" ]; then
     done
 fi
 [ -n "$term" ] || { command -v notify-send >/dev/null 2>&1 && notify-send "No terminal installed" "Install one: sudo pacman -S kitty (or set KUWAI_TERMINAL)"; exit 1; }
+
+bus=${DBUS_SESSION_BUS_ADDRESS:-}
+bus=${bus#unix:path=}
+bus=${bus%%,*}
 runner=()
-command -v prime-run >/dev/null 2>&1 && runner=(prime-run)
+if [ "${KUWAI_NO_SCOPE:-0}" != "1" ] && command -v systemd-run >/dev/null 2>&1 &&
+   { [ -S "$bus" ] || [ -S "${XDG_RUNTIME_DIR:-}/bus" ]; } &&
+   grep -q '/session-' "/proc/$$/cgroup" 2>/dev/null; then
+    runner=(systemd-run --user --scope --quiet --slice=app.slice --property=OOMScoreAdjust=500 --)
+fi
+if [ "$use_prime" = "1" ] && command -v prime-run >/dev/null 2>&1; then
+    runner+=(prime-run)
+fi
+
+args=()
 case $term in
-    *kitty*)   exec "${runner[@]}" kitty --single-instance --instance-group=local --directory "$dir" ;;
-    *ghostty*) exec "${runner[@]}" ghostty --working-directory="$dir" ;;
-    *foot*)    exec foot --working-directory="$dir" ;;
-    *alacritty*) exec alacritty --working-directory "$dir" ;;
-    *wezterm*) exec wezterm start --cwd "$dir" ;;
-    *konsole*) exec konsole --workdir "$dir" ;;
-    *gnome-terminal*) exec gnome-terminal --working-directory="$dir" ;;
-    *)         cd "$dir" && exec $term ;;
+    *kitty*)
+        [ "$wait_mode" = "0" ] && [ ${#cmd[@]} -eq 0 ] && args+=(--single-instance --instance-group=local)
+        [ -n "$title" ] && args+=(--title "$title")
+        [ "$hold_mode" = "1" ] && args+=(--hold)
+        args+=(--directory "$dir")
+        [ ${#cmd[@]} -gt 0 ] && args+=(-- "${cmd[@]}")
+        exec "${runner[@]}" kitty "${args[@]}"
+        ;;
+    *ghostty*)
+        args+=("--working-directory=$dir")
+        [ -n "$title" ] && args+=("--title=$title")
+        [ "$hold_mode" = "1" ] && args+=(--wait-after-command)
+        [ ${#cmd[@]} -gt 0 ] && args+=(-e "${cmd[@]}")
+        exec "${runner[@]}" ghostty "${args[@]}"
+        ;;
+    *foot*)
+        args+=("--working-directory=$dir")
+        [ -n "$title" ] && args+=(-T "$title")
+        [ "$hold_mode" = "1" ] && args+=(-H)
+        [ ${#cmd[@]} -gt 0 ] && args+=(-- "${cmd[@]}")
+        exec "${runner[@]}" foot "${args[@]}"
+        ;;
+    *alacritty*)
+        args+=(--working-directory "$dir")
+        [ -n "$title" ] && args+=(-t "$title")
+        [ "$hold_mode" = "1" ] && args+=(--hold)
+        [ ${#cmd[@]} -gt 0 ] && args+=(-e "${cmd[@]}")
+        exec "${runner[@]}" alacritty "${args[@]}"
+        ;;
+    *wezterm*)
+        args+=(start --cwd "$dir")
+        [ ${#cmd[@]} -gt 0 ] && args+=(-- "${cmd[@]}")
+        exec "${runner[@]}" wezterm "${args[@]}"
+        ;;
+    *konsole*)
+        args+=(--workdir "$dir")
+        [ "$hold_mode" = "1" ] && args+=(--hold)
+        [ ${#cmd[@]} -gt 0 ] && args+=(-e "${cmd[@]}")
+        exec "${runner[@]}" konsole "${args[@]}"
+        ;;
+    *gnome-terminal*)
+        args+=("--working-directory=$dir")
+        [ "$wait_mode" = "1" ] && args+=(--wait)
+        [ ${#cmd[@]} -gt 0 ] && args+=(-- "${cmd[@]}")
+        exec "${runner[@]}" gnome-terminal "${args[@]}"
+        ;;
+    *)
+        cd "$dir" || exit 1
+        if [ ${#cmd[@]} -gt 0 ]; then
+            exec "${runner[@]}" "$term" -e "${cmd[@]}"
+        fi
+        exec "${runner[@]}" "$term"
+        ;;
 esac
