@@ -83,6 +83,30 @@ def stray_agents(prefix):
     return found
 
 
+def remove_tree(path):
+    """Remove a folder a test made even where a fixture left a directory unreadable (a fake /proc/N/fd
+    at mode 0): every directory gets u+rwx again on the way down. True when it is gone."""
+    path = Path(path)
+
+    def unlock(d):
+        try:
+            os.chmod(d, 0o700)
+            entries = list(os.scandir(d))
+        except OSError:
+            return
+        for entry in entries:
+            try:
+                if entry.is_dir(follow_symlinks=False):
+                    unlock(entry.path)
+            except OSError:
+                continue
+
+    if path.is_dir() and not path.is_symlink():
+        unlock(path)
+    shutil.rmtree(path, ignore_errors=True)
+    return not path.exists()
+
+
 def reap(base, run_prefix, gnupg_prefix, failed_keep_s):
     """Remove what earlier runs left in base; returns what was removed, for the tests that check it."""
     now = time.time()
@@ -110,7 +134,7 @@ def reap(base, run_prefix, gnupg_prefix, failed_keep_s):
             stop_gnupg_homes(d, gnupg_prefix)
         else:
             stop_gnupg(d)
-        shutil.rmtree(d, ignore_errors=True)
+        remove_tree(d)
         gone["folders"].append(str(d))
     for pid, home in stray_agents(gnupg_prefix):
         stop_gnupg(home)
@@ -122,3 +146,19 @@ def reap(base, run_prefix, gnupg_prefix, failed_keep_s):
                 pass
         gone["agents"].append(pid)
     return gone
+
+
+def manager_test_vars(real_env):
+    """The PYTEST_* and kuwai-pytest entries in the real user manager's environment, read once,
+    read-only, with the addresses the run had before it isolated itself. None when no manager answers."""
+    env = {k: real_env[k] for k in ("PATH", "HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS") if real_env.get(k)}
+    if not env.get("XDG_RUNTIME_DIR"):
+        return None
+    try:
+        r = subprocess.run(["systemctl", "--user", "show-environment"], env=env, stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    return {line for line in r.stdout.splitlines() if line.startswith("PYTEST_") or "kuwai-pytest" in line}

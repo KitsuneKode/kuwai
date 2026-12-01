@@ -1,0 +1,6 @@
+#!/bin/sh
+timeout 1s awww query >/dev/null 2>&1 && exit 0
+timeout 1s systemctl --user start --no-block kuwai-wallpaper.service >/dev/null 2>&1 || exit 1
+exec timeout 5s sh -c '
+    until timeout 1s awww query >/dev/null 2>&1; do sleep 0.1; done
+'

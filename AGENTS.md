@@ -68,3 +68,12 @@ bin/kuwai-rehearse --gate                           # every panel in every state
 - A length that holds text is `Theme.sp(n)` (it grows with Text size); a
   message never names a helper, an exit status or a path.
 - Commit only when asked; the stable channel moves only with `bin/kuwai promote`.
+- Never delete run folders by glob in a shared temporary folder (`rm -rf
+  ~/.cache/kw/tmp/kuwai-rehearsal-*`): other sessions' live runs are in it, and
+  theirs crash with a missing `runtime.log`. Give a run its own TMPDIR or
+  `--out` and remove only that; finished runs are reaped by
+  `lib/kuwai_leftovers.py`, which never touches a folder whose owner lives.
+- Tests never reach the live session: `tests/conftest.py` gives each run its
+  own runtime folder and dead bus addresses, and stops the run if `systemctl
+  --user` or a bus still answers. Fake every session helper a test runs, and
+  start its environment from nothing rather than `{**os.environ}`.

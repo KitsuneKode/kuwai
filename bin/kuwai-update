@@ -2673,7 +2673,7 @@ def main(argv):
         elif cmd == "run":
             return run(argv[1:])
         elif cmd == "install-helper" and argv[1:] in ([], ["--trust-clone"]):
-            if helper_ok() and guard_ok():
+            if helper_ok() and (system_upgrades_itself() or guard_ok()):
                 print(json.dumps({"installed": True, "already": True}))
                 return 0
             if argv[1:] != ["--trust-clone"]:
@@ -2697,9 +2697,12 @@ def main(argv):
                     print(json.dumps({"error": (r.stderr.strip().splitlines() or ["Not installed."])[-1].removeprefix("kuwai: ")}))
                 return 1
             print("--trust-clone: installing this checkout's helper as it is; nothing checks it against a release.", file=sys.stderr)
+            files = [(HELPER_SRC, HELPER, "0755")]
+            if not system_upgrades_itself():
+                files.extend([(os.path.join(GUARD_SRC, "kuwai-pacman-guard"), GUARD, "0755"),
+                              (os.path.join(GUARD_SRC, "kuwai-update-guard.hook"), GUARD_HOOK, "0644")])
             pieces = []
-            for src, dest, mode in ((HELPER_SRC, HELPER, "0755"), (os.path.join(GUARD_SRC, "kuwai-pacman-guard"), GUARD, "0755"),
-                                    (os.path.join(GUARD_SRC, "kuwai-update-guard.hook"), GUARD_HOOK, "0644")):
+            for src, dest, mode in files:
                 with open(src, "rb") as f:
                     digest = hashlib.sha256(f.read()).hexdigest()
                 print(f"installing {dest}, sha256 {digest}", file=sys.stderr)

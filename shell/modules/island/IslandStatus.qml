@@ -45,13 +45,7 @@ Row {
     readonly property Item batteryItem: batItem
     readonly property var bt: Bluetooth.defaultAdapter
     readonly property var btConnected: Bluetooth.devices.values.filter(d => d.connected)
-    property string mode: ""
-    FileView {
-        path: Quickshell.env("HOME") + "/.local/state/kuwai/state"
-        watchChanges: true; printErrors: false
-        onFileChanged: reload()
-        onLoaded: { const m = text().match(/^mode=(\S+)/m); status.mode = m ? m[1] : ""; }
-    }
+    readonly property string mode: SessionState.values.mode || ""
     function hm(s) { const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h ? h + "h " + m + "m" : m + "m"; }
 
     Item {

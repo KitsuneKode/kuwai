@@ -14,7 +14,9 @@ if [ "$(id -u)" -ne 0 ] && [ -O "$DEST" ] && [ -w "$DEST" ]; then
     fi
     exit 0
 fi
-[ -d "$H" ] && [ -w "$H" ] || exit 0
+[ -d "$H" ] && [ ! -L "$H" ] && [ -w "$H" ] || exit 0
+umask 027
+find "$H" -type d -exec chmod u=rwx,g=rxs,o= -- {} +
 
 id -un >"$H/.kuwai-user"
 if [ -f "$HOME/.face" ]; then cp -fL "$HOME/.face" "$H/.face"; else rm -f "$H/.face"; fi
@@ -37,7 +39,7 @@ only() {
         mkdir -p "$H/$(dirname "$dst")"
         tmp=$(mktemp "$H/$(dirname "$dst")/.only.XXXXXX")
         if jq --argjson keep "$keys" 'if type == "object" then with_entries(select(.key as $k | $keep | index($k))) else {} end' "$src" >"$tmp" 2>/dev/null
-        then mv -f "$tmp" "$H/$dst"; else rm -f "$tmp" "$H/$dst"; fi
+        then chmod 640 "$tmp" && mv -f "$tmp" "$H/$dst"; else rm -f "$tmp" "$H/$dst"; fi
     done
 }
 only .config/kuwai/settings.json '["clock24","showSeconds","highContrast","textScale","islandStyle","hoverDelay","fontProfile","clockFont","monoFont"]' \
@@ -50,7 +52,8 @@ if [ -n "$theme" ]; then
 fi
 conf="$H/.config/kuwai-greeter.conf"
 mkdir -p "$H/.config"
-tmp=$(mktemp "$H/.config/.kuwai-greeter.XXXXXX")
+conf_tmp=$(mktemp "$H/.config/.kuwai-greeter.XXXXXX")
+trap 'rm -f -- "$conf_tmp"' EXIT
 hyprctl_() { [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null && timeout 3 hyprctl -j "$@" 2>/dev/null; }
 opt() { hyprctl_ getoption "$1" | jq -r '.str // empty' 2>/dev/null || true; }
 state() { sed -n "s/^$1=//p" "${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/state" 2>/dev/null | head -n 1; }
@@ -63,14 +66,7 @@ if [ -z "$layout" ]; then
         *) options= ;;
     esac
 fi
-{
-    echo "# Written by greeter/sync at your login; read (never run) by greeter/hyprland.lua."
-    if [ ${#layout} -le 64 ] && printf '%s' "$layout" | grep -Eqx '[a-z0-9_,-]+'; then
-        echo "kb_layout=$layout"
-        [ ${#variant} -le 64 ] && printf '%s' "$variant" | grep -Eqx '[a-z0-9_,-]+' && echo "kb_variant=$variant"
-        [ ${#options} -le 64 ] && printf '%s' "$options" | grep -Eqx '[a-z0-9_,:-]+' && echo "kb_options=$options"
-    fi
-    hyprctl_ monitors | jq -r '
+monitors=$(hyprctl_ monitors | jq -r '
         .[]? | select((.disabled // false) | not) | select((.mirrorOf // "none") == "none")
         | ((.description // "") | sub("\\s+$"; "")) as $d
         | select($d | test("^[A-Za-z0-9][A-Za-z0-9 ._()/+&#:-]{0,119}$"))
@@ -79,10 +75,27 @@ fi
                  and .refreshRate >= 1 and .refreshRate <= 1000 and (.x | fabs) <= 65536 and (.y | fabs) <= 65536
                  and .scale >= 0.25 and .scale <= 4 and (.transform // 0) >= 0 and (.transform // 0) <= 7)
         | .width |= floor | .height |= floor | .x |= floor | .y |= floor
-        | "monitor=\(.width)x\(.height)@\(.refreshRate * 1000 | round / 1000);\(.x);\(.y);\(.scale * 1000000 | round / 1000000);\(.transform // 0);\(if ((.currentFormat // "") | test("2101010")) then 10 else 8 end);\((.colorManagementPreset // "") | if test("^(auto|srgb|wide|edid|dcip3|dp3|adobe)$") then . else "" end);\($d)"
-    ' 2>/dev/null | head -n 8
-} >"$tmp"
-chmod 644 "$tmp"
-mv -f "$tmp" "$conf"
-
-chmod -R u=rwX,g=rX,o= "$H"
+        | "monitor=\(.width)x\(.height)@\(.refreshRate * 1000 | round / 1000);\(.x);\(.y);\(.scale * 1000000 | round / 1000000);\(.transform // 0);8;;\($d)"
+    ' 2>/dev/null | head -n 8)
+keyboard=$(
+    if [ ${#layout} -le 64 ] && printf '%s' "$layout" | grep -Eqx '[a-z0-9_,-]+'; then
+        echo "kb_layout=$layout"
+        [ ${#variant} -le 64 ] && printf '%s' "$variant" | grep -Eqx '[a-z0-9_,-]+' && echo "kb_variant=$variant"
+        [ ${#options} -le 64 ] && printf '%s' "$options" | grep -Eqx '[a-z0-9_,:-]+' && echo "kb_options=$options"
+    fi
+    true
+)
+if [ -z "$layout" ]; then
+    keyboard=$(grep -E '^kb_(layout|variant|options)=' "$conf" 2>/dev/null | head -n 3)
+fi
+if [ -z "$monitors" ]; then
+    monitors=$(grep '^monitor=' "$conf" 2>/dev/null | head -n 8)
+fi
+{
+    echo "# Written by greeter/sync at your login; read (never run) by greeter/hyprland.lua."
+    if [ -n "$keyboard" ]; then printf '%s\n' "$keyboard"; fi
+    if [ -n "$monitors" ]; then printf '%s\n' "$monitors"; fi
+} >"$conf_tmp"
+chmod 640 "$conf_tmp"
+mv -f "$conf_tmp" "$conf"
+find "$H" -type f -exec chmod u=rw,g=r,o= -- {} +

@@ -799,6 +799,13 @@ Item {
                       toggle: () => Assistant.show() }
                 ]
             }
+            Label {
+                visible: Caffeine.on && Caffeine.until !== 0
+                anchors.verticalCenter: parent.verticalCenter
+                text: Caffeine.until === -1 ? "while charging" : "until " + Dates.time(new Date(Caffeine.until))
+                size: Theme.tFootnote; weight: Theme.wMedium; tabular: true
+                color: Theme.textSecondary
+            }
             }
         // The machine (the System section), with Usage one step along its
         // strip. A dot when an agent is out of its limit; then it opens Usage,

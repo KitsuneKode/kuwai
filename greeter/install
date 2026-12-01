@@ -29,7 +29,7 @@ esac
 own=(-o root -g root); [ -z "$SYS" ] || own=()
 greeter_group() { [ -z "$SYS" ] && getent group greeter >/dev/null; }
 as_user() { if [ -z "$SYS" ]; then sudo -u "$USER_NAME" -H "$@"; else "$@"; fi; }
-sync_greeter() { if [ -z "$SYS" ]; then sudo -u "$USER_NAME" -H "$KUWAI/greeter/sync"; else KUWAI_GREETER_DIR=$DEST "$KUWAI/greeter/sync"; fi; }
+sync_greeter() { if [ -z "$SYS" ]; then sudo -u "$USER_NAME" -H --preserve-env=HYPRLAND_INSTANCE_SIGNATURE,XDG_RUNTIME_DIR "$KUWAI/greeter/sync"; else KUWAI_GREETER_DIR=$DEST "$KUWAI/greeter/sync"; fi; }
 
 stage_code() {
     local out=$1 rev
@@ -84,6 +84,7 @@ install_code() {
     done
     install -m644 "${own[@]}" "$src/greeter/hyprland.lua" "$DEST/hyprland.lua"
     install -m644 "${own[@]}" "$src/code-revision" "$DEST/code-revision"
+    [ ! -L "$DEST/home" ] || { echo "refused: $DEST/home is a symlink" >&2; exit 1; }
     if greeter_group; then
         install -d -m2750 -o "$USER_NAME" -g greeter "$DEST/home"
         chgrp greeter "$DEST/home"; chmod 2750 "$DEST/home"
@@ -291,6 +292,9 @@ sync_greeter
 
 install -d "$SYS/etc/greetd"
 cat >"$SYS/etc/greetd/config.toml" <<EOF
+[general]
+source_profile = false
+
 [terminal]
 vt = 1
 

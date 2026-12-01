@@ -32,6 +32,20 @@ Scope {
     }
     GlobalShortcut {
         appid: "kuwai"
+        name: "dismiss"
+        description: "Close what holds the keyboard (a panel, the notch menu, the center, the shelf, the assistant), as Esc does"
+        onPressed: {
+            if (Island.panel !== "" && !Island.keyless) Island.close();
+            Island.closeNotchMenu();
+            if (Notifs.centerOpen) Notifs.setCenter(false, "key");
+            if (Clipboard.open || Clipboard.recordSetup) { Clipboard.open = false; Clipboard.recordSetup = false; }
+            if (Assistant.open && !Assistant.yielded) Assistant.hide();
+            Island.cardKeys = false;
+            Island.dismissed();
+        }
+    }
+    GlobalShortcut {
+        appid: "kuwai"
         name: "center"
         description: "Notifications: open or close the center"
         onPressed: Notifs.toggleCenter("notifications", "key")

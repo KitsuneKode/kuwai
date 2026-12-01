@@ -29,6 +29,7 @@ import qs.components
 import qs.services
 import "../../services/proximity.js" as Proximity
 import "state.mjs" as IslandState
+import "panelSwipe.mjs" as PanelSwipe
 import "../../services/dictationLive.mjs" as DL
 
 Scope {
@@ -213,6 +214,7 @@ Scope {
                 Region { item: split.pills.length > 7 && split.pills[7].visible && split.pills[7].enabled ? split.pills[7].inputTarget : null }
                 Region { item: split.pills.length > 8 && split.pills[8].visible && split.pills[8].enabled ? split.pills[8].inputTarget : null }
                 Region { item: voxSat.visible && voxSat.enabled ? voxSat.inputTarget : null }
+                Region { item: notchBand.visible ? notchBand : null }
             }
             // Nearing the island: the pointer resting on the top edge over it
             // (its resting width and 80 px either side, not the grown one, so
@@ -539,7 +541,7 @@ Scope {
             property real pull: 0
             property bool committing: false
             property bool pushed: false
-            Behavior on pull { enabled: !pushDrag.active && !win.committing && !win.glanceDragging; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            Behavior on pull { enabled: !pushDrag.active && !win.committing && !win.glanceDragging && !win.panelTracking; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             function rubber(d, dim) { return d * dim * 0.55 / (dim + 0.55 * d); }
             function pushBack(v) {
                 committing = true;
@@ -552,6 +554,33 @@ Scope {
                 if (bannerHere) Alerts.dismiss();
                 else if (peekHere) Notifs.dropPeek();
                 else if (deviceHere) Moments.dropCard();
+            }
+            property bool panelTracking: false
+            function panelPull(up) {
+                panelTracking = true;
+                pull = PanelSwipe.pullFor(up, sh.value);
+            }
+            function panelLet(vy) {
+                panelTracking = false;
+                if (!panelHere || !PanelSwipe.closes(pull, vy, Theme.swipeThreshold, Theme.swipeFlick)) { pull = 0; return; }
+                committing = true;
+                sh.value = sh.value - pull;
+                sh.velocity = Math.min(0, vy * 1000);
+                pull = 0;
+                committing = false;
+                Island.close();
+            }
+            property real wheelUp: 0
+            property real wheelV: 0
+            readonly property Fling wheelFling: Fling {}
+            Timer { id: wheelLet; interval: 120; onTriggered: { win.wheelUp = 0; win.panelLet(win.wheelV); } }
+            function wheelSwipe(d) {
+                if (!panelTracking) { wheelUp = Math.max(0, pull); wheelFling.reset(); }
+                wheelUp += d;
+                wheelFling.add(0, -wheelUp);
+                wheelV = wheelFling.vy();
+                panelPull(wheelUp);
+                wheelLet.restart();
             }
             // Pulled down on the glance (IslandGlance): the shape stretches with
             // the pointer, damped (it hangs from the edge). Let go far or fast
@@ -801,7 +830,7 @@ Scope {
             // every second only when it shows seconds.
             Timer {
                 id: clockTick
-                running: true; repeat: true; triggeredOnStart: true
+                running: !Saver.locked && !Saver.screensOff; repeat: true; triggeredOnStart: true
                 function next() { return Settings.showSeconds ? 1000 - (Date.now() % 1000) + 5 : 60000 - (Date.now() % 60000) + 20; }
                 interval: 1000
                 onTriggered: { win.now = new Date(); interval = next(); }
@@ -872,6 +901,30 @@ Scope {
                 h: win.restH
                 under: frame.y + frame.height
                 moving: !Saver.showing && !Saver.locked && !Saver.screensOff
+            }
+            Item {
+                id: notchBand
+                visible: win.panelHere && frame.visible
+                z: 800
+                width: Math.max(win.zoneW, Theme.sp(120))
+                height: win.top + Theme.s2
+                x: Math.round((win.width - width) / 2)
+                MouseArea {
+                    readonly property bool screenEdge: true
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Island.close()
+                }
+                WheelHandler {
+                    acceptedDevices: PointerDevice.TouchPad
+                    onWheel: event => {
+                        const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
+                        if (up > 0 || win.panelTracking) win.wheelSwipe(up);
+                    }
+                }
+                Accessible.role: Accessible.Button
+                Accessible.name: "Close " + Island.titleOf(win.shownPanel)
+                Accessible.onPressAction: Island.close()
             }
             Item {
                 id: frame
@@ -1210,28 +1263,13 @@ Scope {
                     }
                     FocusScope {
                         id: panelScope
-                        function nearEdge(y) { return y < Math.max(win.backH, 30) || y > height - 36; }
+                        function nearEdge(y) { return PanelSwipe.fromEdge(y, height, Math.max(win.backH, 30), 36); }
                         WheelHandler {
                             enabled: win.panelHere
                             acceptedDevices: PointerDevice.TouchPad
-                            property real sum: 0
                             onWheel: event => {
                                 const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
-                                sum = up > 0 && panelScope.nearEdge(point.position.y) ? sum + up : 0;
-                                if (sum < 90) return;
-                                sum = 0;
-                                Island.close();
-                            }
-                        }
-                        DragHandler {
-                            enabled: win.panelHere
-                            target: null
-                            xAxis.enabled: false
-                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
-                            property bool fromEdge: false
-                            onActiveChanged: {
-                                if (active) { fromEdge = panelScope.nearEdge(centroid.pressPosition.y); return; }
-                                if (fromEdge && (translation.y < -60 || centroid.velocity.y < -600)) Island.close();
+                                if (win.panelTracking || (up > 0 && panelScope.nearEdge(point.position.y))) win.wheelSwipe(up);
                             }
                         }
                         width: win.panelSize.width
@@ -1387,6 +1425,21 @@ Scope {
                             onStatusChanged: if (status === Loader.Error && win.panelHere) { console.warn("island: the " + win.shownPanel + " panel didn't build; closing it"); Island.close(); }
                             sourceComponent: ({ activities: activitiesPanel, calendar: calendarPanel, power: powerPanel, launcher: launcherPanel, settings: settingsPanel, system: systemPanel, theme: themePanel, keys: keysPanel, switcher: switcherPanel, updates: updatesPanel, media: mediaPanel, agents: agentsPanel, usage: usagePanel, read: readPanel, cleanup: cleanupPanel, notifications: centerPanel, controls: centerPanel, welcome: welcomePanel, meeting: meetingPanel, dictation: dictationPanel, commands: commandsPanel })[win.shownPanel] || null
                             onLoaded: if (item && item.inStrip !== undefined) item.inStrip = win.sectioned && !Island.canBack
+                        }
+                        PanelEdgeSwipe {
+                            z: -1
+                            bar: win
+                            enabled: win.panelHere
+                            width: parent.width
+                            height: Math.max(win.backH, 30)
+                        }
+                        PanelEdgeSwipe {
+                            z: -1
+                            bar: win
+                            enabled: win.panelHere
+                            y: parent.height - height
+                            width: parent.width
+                            height: 36
                         }
                         // Right click (anywhere a control doesn't take it) or the mouse's back button: back.
                         TapHandler {

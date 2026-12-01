@@ -1,0 +1,16 @@
+#!/bin/sh
+# what: keeps each login's handoff phases where a full journal can't erase them
+# touches: ${XDG_STATE_HOME:-~/.local/state}/kuwai/handoff.log (the last 300 lines)
+id=$(printf '%s' "${1:-unknown}" | tr -cd 'A-Za-z0-9._-' | cut -c1-64)
+phase=$(printf '%s' "${2:-}" | tr -cd 'A-Za-z0-9._-' | cut -c1-64)
+[ -n "$phase" ] || exit 2
+dir=${XDG_STATE_HOME:-$HOME/.local/state}/kuwai
+mkdir -p -- "$dir" || exit 1
+log=$dir/handoff.log
+boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null | cut -c1-8)
+(
+    flock -w 2 9 || exit 1
+    tmp=$(mktemp "$dir/.handoff.XXXXXX") || exit 1
+    { tail -n 299 -- "$log" 2>/dev/null; printf '%s boot=%s %s %s\n' "$(date -Iseconds)" "${boot:-unknown}" "${id:-unknown}" "$phase"; } >"$tmp" &&
+        mv -f -- "$tmp" "$log" || { rm -f -- "$tmp"; exit 1; }
+) 9>"$dir/.handoff.lock"

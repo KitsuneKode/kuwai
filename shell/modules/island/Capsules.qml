@@ -105,7 +105,7 @@ Row {
     }
 
     Repeater {
-        model: caps.bar.wsList
+        model: ScriptModel { values: caps.bar.wsList; objectProp: "id" }
         Item {
             id: cap
             required property int index
@@ -189,8 +189,12 @@ Row {
     Repeater {
         // Only what the other screen is showing (all of its workspaces too
         // was a second row to read): one dim pill, on the right.
-        model: caps.bar.others.map(o => Object.assign({}, o, { list: o.list.filter(w => w.on) })).filter(o => o.list.length)
-        Dots { required property var modelData; group: modelData; divider: "left" }
+        model: ScriptModel { values: caps.bar.others.filter(o => o.list.some(w => w.on)).map(o => o.screen) }
+        Dots {
+            required property string modelData
+            group: caps.bar.others.find(o => o.screen === modelData)
+            divider: "left"
+        }
     }
 
     // A special workspace (scratchpad, notes, console, minimized) open on this
@@ -264,7 +268,7 @@ Row {
         spacing: caps.spacing
         height: caps.height
         Repeater {
-            model: dots.group ? dots.group.list : []
+            model: ScriptModel { values: dots.group ? dots.group.list.filter(w => w.on) : []; objectProp: "id" }
             Item {
                 id: dot
                 required property var modelData

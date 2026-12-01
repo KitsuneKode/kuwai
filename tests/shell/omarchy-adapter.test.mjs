@@ -74,6 +74,13 @@ describe("wiring stays behind the platform", () => {
         expect(src("services/Idle.qml")).toContain("|| (Platform.omarchy && Omarchy.stayAwake)");
         expect(src("services/Omarchy.qml")).toContain('path: root.active ? root.indicators + "/stay-awake" : ""');
     });
+    test("a lock PAM file that appears or goes while the shell runs is picked up", () => {
+        const o = src("services/Omarchy.qml");
+        expect(o).toContain("readonly property var lockPam: Contract.lockPam(pamPassword.loaded, pamFinger.loaded)");
+        expect(o).toContain('path: root.active ? "/etc/pam.d" : ""');
+        expect(o).not.toMatch(/\blockPam = /);
+        expect(src("modules/lock/Lock.qml")).toContain("onPamFingerChanged: if (locked && !leaving && !talking) { enrolled.running = false; enrolled.running = true; }");
+    });
     test("the lock answers lock status as JSON", () => {
         expect(src("modules/lock/Lock.qml")).toContain("function status(): string { return JSON.stringify({ secure: root.secure, requested: root.locked }); }");
     });

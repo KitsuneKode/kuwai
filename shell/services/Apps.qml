@@ -24,7 +24,7 @@ Singleton {
         if (!unit) return cmd;
         return ["systemd-run", "--user", "--collect", "--quiet", "--slice=app.slice",
                 "--description=kuwai: opened from the shell",
-                "--property=ExitType=cgroup",
+                "--property=ExitType=cgroup", "--property=OOMScoreAdjust=500",
                 "--property=OOMPolicy=continue",
                 "--property=StandardOutput=null", "--property=StandardError=null",
                 "--property=WorkingDirectory=" + AppsLaunch.workingDirectoryProp(dir, home), "--"].concat(cmd);
