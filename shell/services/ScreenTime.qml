@@ -20,6 +20,8 @@ Singleton {
     property bool paused: false
     property bool showAgents: true
     property string mode: "day"
+    property int dayOffset: 0
+    property string customDate: ""
     property string categoryFilter: ""
     property string selectedApp: ""
     property bool appLoading: false
@@ -32,9 +34,14 @@ Singleton {
     readonly property var activeApps: mode === "week" ? weekData.apps : dayData.apps
     readonly property real totalSeconds: mode === "week" ? weekData.totalSeconds : dayData.totalSeconds
     readonly property string totalText: ST.formatDuration(totalSeconds)
+    readonly property string dayLabel: ST.formatDayLabel(dayOffset, customDate || dayData.date)
+    readonly property bool canNextDay: dayOffset < 0 || customDate !== ""
     readonly property string subText: mode === "week"
         ? (weekData.dailyAverageSeconds > 0 ? "Daily average " + ST.formatDuration(weekData.dailyAverageSeconds) : "Last 7 days")
-        : (paused ? "Tracking paused" : "Active today")
+        : (paused && dayOffset === 0 ? "Tracking paused" : (dayOffset === 0 && customDate === "" ? "Active today" : dayLabel))
+    readonly property var delta: ST.deltaBadge(mode, dayData)
+    readonly property string insightText: ST.insightLine(mode, dayData, weekData)
+    readonly property var agentBreakdown: ST.agentChips(mode, dayData, weekData)
     readonly property var kpis: ST.kpiStats(mode, dayData, weekData)
     readonly property var chart: ST.chartBars(mode, dayData, weekData, { showAgents: showAgents, categoryFilter: categoryFilter })
     readonly property var categories: ST.categoryChips(activeApps, totalSeconds)
@@ -64,6 +71,34 @@ Singleton {
         if (!staged && watchers > 0) refresh();
     }
 
+    function prevDay() {
+        customDate = "";
+        dayOffset = Math.max(-30, dayOffset - 1);
+        categoryFilter = "";
+        if (!staged && watchers > 0) refresh();
+    }
+
+    function nextDay() {
+        if (customDate !== "") {
+            customDate = "";
+            dayOffset = 0;
+        } else {
+            dayOffset = Math.min(0, dayOffset + 1);
+        }
+        categoryFilter = "";
+        if (!staged && watchers > 0) refresh();
+    }
+
+    function selectDate(isoDate) {
+        const s = String(isoDate || "");
+        if (s === "") return;
+        mode = "day";
+        customDate = s;
+        dayOffset = s === ST.isoDateOffset(0) ? 0 : -1;
+        categoryFilter = "";
+        if (!staged && watchers > 0) refresh();
+    }
+
     function toggleCategory(id) {
         categoryFilter = categoryFilter === id ? "" : id;
     }
@@ -79,7 +114,10 @@ Singleton {
         if (staged) return;
         appLoading = true;
         appProc.running = false;
-        appProc.command = [Paths.bin + "/kuwai-screentime", "app", k, "--json"];
+        const targetDate = customDate !== "" ? customDate : (dayOffset < 0 ? ST.isoDateOffset(dayOffset) : "");
+        const cmd = [Paths.bin + "/kuwai-screentime", "app", k, "--json"];
+        if (targetDate !== "") cmd.push("--date", targetDate);
+        appProc.command = cmd;
         appProc.running = true;
     }
 
@@ -121,6 +159,8 @@ Singleton {
         failed = false;
         ready = false;
         selectedApp = "";
+        dayOffset = 0;
+        customDate = "";
         refresh();
     }
 
@@ -135,6 +175,8 @@ Singleton {
         failed = false;
         paused = !!isPaused;
         showAgents = true;
+        dayOffset = 0;
+        customDate = "";
         categoryFilter = "";
         if (dayRaw) {
             const parsedDay = ST.parseDay(dayRaw);
@@ -165,10 +207,17 @@ Singleton {
     function refresh() {
         if (staged) return;
         if (!statusProc.running) statusProc.running = true;
-        if (!dayProc.running) dayProc.running = true;
+        const targetDate = customDate !== "" ? customDate : (dayOffset < 0 ? ST.isoDateOffset(dayOffset) : "");
+        const dayCmd = [Paths.bin + "/kuwai-screentime", "today", "--json"];
+        if (targetDate !== "") dayCmd.push("--date", targetDate);
+        dayProc.running = false;
+        dayProc.command = dayCmd;
+        dayProc.running = true;
         if (mode === "week" && !weekProc.running) weekProc.running = true;
         if (selectedApp !== "" && !appProc.running) {
-            appProc.command = [Paths.bin + "/kuwai-screentime", "app", selectedApp, "--json"];
+            const aCmd = [Paths.bin + "/kuwai-screentime", "app", selectedApp, "--json"];
+            if (targetDate !== "") aCmd.push("--date", targetDate);
+            appProc.command = aCmd;
             appProc.running = true;
         }
     }

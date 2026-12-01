@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Session-scoped Screen Time recorder and CLI reporter for kuwai."""
 import argparse
+import csv
 import datetime as dt
+import io
 import json
 import os
 import select
@@ -16,7 +18,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from lib.screentime.identity import canonical_key, load_user_config
+from lib.screentime.identity import canonical_key, load_user_config, normalize_agent_provider
 from lib.screentime.reducer import ScreenTimeReducer, normalize_addr
 from lib.screentime.store import ScreenTimeStore, default_db_path, local_zone_name
 
@@ -89,8 +91,9 @@ def hypr_cursor_pos():
     return None
 
 
-def agent_activity_running():
+def agent_activity_providers():
     now_s = time.time()
+    found = set()
     state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
     for rel, max_age in (("kittymux/agents.json", 60), ("kuwai/desktop-agents.json", 1800)):
         p = state_home / rel
@@ -104,7 +107,7 @@ def agent_activity_running():
                 if item.get("state") == "working":
                     ts = float(item.get("published_at") or item.get("updated_at") or now_s)
                     if (now_s - ts) <= max_age:
-                        return True
+                        found.add(normalize_agent_provider(item.get("agent") or item.get("provider") or "agent"))
         except (OSError, ValueError, TypeError):
             continue
     t3_dir = Path(os.environ.get("T3_USERDATA") or Path.home() / ".t3/userdata")
@@ -116,10 +119,36 @@ def agent_activity_running():
                 if r.returncode == 0:
                     doc = json.loads(r.stdout or "{}")
                     if doc.get("alive") and int(doc.get("running") or 0) > 0:
-                        return True
+                        items = doc.get("items") or []
+                        matched = False
+                        for it in items:
+                            if isinstance(it, dict) and it.get("status") == "working":
+                                prov = it.get("provider") or it.get("agent") or "t3"
+                                found.add(normalize_agent_provider(prov))
+                                matched = True
+                        if not matched:
+                            found.add("t3")
             except (OSError, subprocess.SubprocessError, ValueError, TypeError):
                 pass
-    return False
+    return sorted(found)
+
+
+def send_limit_nudge(label, limit_seconds):
+    try:
+        subprocess.run(
+            [
+                "notify-send",
+                "-a", "Screen Time",
+                "-u", "low",
+                f"{label} reached your {fmt_duration(limit_seconds)} limit",
+                "Gentle reminder from kuwai Screen Time.",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def pause_flag_path():
@@ -135,6 +164,7 @@ def run_watch(db_path):
     idle_grace_s = max(30, int(cfg.get("idle_seconds") or 180))
 
     store = ScreenTimeStore(db_path, overrides=overrides)
+    store.recategorize_uncategorized()
     mono, boot, utc = now_clocks()
     store.recover_open_span(utc)
     store.prune(utc)
@@ -144,6 +174,7 @@ def run_watch(db_path):
 
     pending_closed = []
     pending_gaps = []
+    notified_limits = set()
     last_flush = mono
     last_beat = mono
     last_poll = mono
@@ -157,12 +188,28 @@ def run_watch(db_path):
     signal.signal(signal.SIGINT, on_stop)
     signal.signal(signal.SIGTERM, on_stop)
 
+    def check_limits_and_nudge():
+        if reducer.paused:
+            return
+        lims = store.get_limits()
+        if not lims:
+            return
+        today = dt.datetime.now(ZoneInfo(zone)).date()
+        summary = store.day_summary(today, zone)
+        iso = summary["date"]
+        for app in summary["apps"]:
+            key = app["key"]
+            if app.get("over_limit") and (iso, key) not in notified_limits:
+                notified_limits.add((iso, key))
+                send_limit_nudge(app["label"], app["limit_seconds"])
+
     def flush_store(force=False):
         nonlocal last_flush
         m, _, u = now_clocks()
         state_spans = reducer.drain_state_spans()
+        agent_spans = reducer.drain_agent_spans()
         switches, pickups = reducer.drain_metrics()
-        has_work = bool(pending_closed or pending_gaps or state_spans or switches or pickups)
+        has_work = bool(pending_closed or pending_gaps or state_spans or agent_spans or switches or pickups)
         if not force and not has_work and (m - last_flush) < 30_000_000:
             return
         store.commit_batch(
@@ -171,6 +218,7 @@ def run_watch(db_path):
             pending_gaps,
             reducer.open_span,
             state_spans=state_spans,
+            agent_spans=agent_spans,
             switches=switches,
             pickups=pickups,
             metric_utc_us=u,
@@ -247,7 +295,8 @@ def run_watch(db_path):
                         c, g = reducer.resync(addr_map, focused, m, u, b)
                         pending_closed.extend(c)
                         pending_gaps.extend(g)
-                        reducer.set_agent_active(agent_activity_running(), m)
+                        provs = agent_activity_providers()
+                        reducer.set_agent_active(bool(provs), m, provs)
                         flush_store(force=True)
                     except OSError:
                         sock = None
@@ -329,18 +378,20 @@ def run_watch(db_path):
                     c, g = reducer.set_gate("idle", True, m, u, b)
                     pending_closed.extend(c)
                     pending_gaps.extend(g)
-                reducer.set_agent_active(agent_activity_running(), m)
+                provs = agent_activity_providers()
+                reducer.set_agent_active(bool(provs), m, provs)
             if (m - last_beat) >= 30_000_000:
                 c, g = reducer.heartbeat(m, u, b)
                 pending_closed.extend(c)
                 pending_gaps.extend(g)
                 last_beat = m
                 flush_store(force=True)
+                check_limits_and_nudge()
             elif (pending_closed or pending_gaps) and (m - last_flush) >= 10_000_000:
                 flush_store(force=True)
     finally:
         m, _, _ = now_clocks()
-        reducer.set_agent_active(False, m)
+        reducer.set_agent_active(False, m, [])
         pending_closed.extend(reducer.flush(m, "shutdown"))
         flush_store(force=True)
         if sock:
@@ -386,6 +437,9 @@ def main(argv):
     p_lim.add_argument("minutes")
     p_lims = sub.add_parser("limits")
     p_lims.add_argument("--json", action="store_true")
+    p_exp = sub.add_parser("export")
+    p_exp.add_argument("--days", type=int, default=30)
+    p_exp.add_argument("--format", choices=("json", "csv"), default="json")
     sub.add_parser("pause")
     sub.add_parser("resume")
     p_status = sub.add_parser("status")
@@ -446,6 +500,19 @@ def main(argv):
                 return 2
             store.clear_all()
             return 0
+        if args.cmd == "export":
+            d = dt.datetime.now(ZoneInfo(zone)).date()
+            rows = store.export_days(d, zone, days=max(1, min(365, args.days)))
+            if args.format == "csv":
+                buf = io.StringIO()
+                fields = ["date", "app_key", "label", "category", "seconds", "limit_seconds", "focus_score", "agent_seconds"]
+                w = csv.DictWriter(buf, fieldnames=fields)
+                w.writeheader()
+                w.writerows(rows)
+                sys.stdout.write(buf.getvalue())
+            else:
+                print(json.dumps(rows, indent=2))
+            return 0
         if args.cmd == "app":
             d = dt.date.fromisoformat(args.date) if args.date else dt.datetime.now(ZoneInfo(zone)).date()
             summary = store.app_summary(args.app_key, d, zone, days=max(1, min(31, args.days)))
@@ -465,9 +532,10 @@ def main(argv):
                 print(json.dumps(summary, indent=2))
             else:
                 st = summary["states"]
+                f = summary["focus"]
                 print(
                     f"Screen Time · {summary['date']} ({zone}) · active {fmt_duration(summary['total_seconds'])} · "
-                    f"agents {fmt_duration(st.get('agent', 0))} · idle {fmt_duration(st.get('idle', 0) + st.get('locked', 0))}"
+                    f"focus {f['score']}% · agents {fmt_duration(st.get('agent', 0))} · idle {fmt_duration(st.get('idle', 0) + st.get('locked', 0))}"
                 )
                 for a in summary["apps"][:10]:
                     lim = f" / {fmt_duration(a['limit_seconds'])}" if a.get("limit_seconds") else ""
@@ -481,7 +549,7 @@ def main(argv):
             if args.json:
                 print(json.dumps(summary, indent=2))
             else:
-                print(f"Screen Time · last {args.days}d ({zone}) · total {fmt_duration(summary['total_seconds'])} · avg {fmt_duration(summary['daily_average_seconds'])}/day")
+                print(f"Screen Time · last {args.days}d ({zone}) · total {fmt_duration(summary['total_seconds'])} · avg {fmt_duration(summary['daily_average_seconds'])}/day · focus {summary['focus']['score']}%")
                 for a in summary["apps"][:10]:
                     print(f"  {a['label']:22s} {fmt_duration(a['seconds']):>9s}  [{a['category']}]")
             return 0

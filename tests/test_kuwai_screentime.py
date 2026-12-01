@@ -196,3 +196,53 @@ def test_presence_states_agent_time_pickups_limits_and_app_drilldown(tmp_path):
     assert subprocess.run([str(ROOT / "bin/kuwai-screentime"), "--db", str(db), "limit", "google-chrome", "off"], env=env).returncode == 0
     lims2 = json.loads(subprocess.run([str(ROOT / "bin/kuwai-screentime"), "--db", str(db), "limits", "--json"], env=env, capture_output=True, text=True).stdout)
     assert "google-chrome" not in lims2
+
+
+def test_focus_score_agent_providers_recategorize_and_export(tmp_path):
+    db = tmp_path / "focus.db"
+    store = ScreenTimeStore(db)
+    try:
+        tz = ZoneInfo("UTC")
+        t0 = dt.datetime(2026, 12, 1, 9, 0, 0, tzinfo=tz)
+        anchor_utc = int(t0.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
+        epoch = store.start_epoch("boot-3", 0, anchor_utc, "UTC")
+
+        r = ScreenTimeReducer()
+        r.open_window("0x1", "com.t3tools.t3code", 0, anchor_utc, 0)
+        r.focus_window("0x1", None, 0, anchor_utc, 0)
+        r.set_agent_active(True, 0, ["t3", "claude"])
+        closed = r.flush(1_800_000_000, "done")
+        r.set_agent_active(False, 1_800_000_000, [])
+        store.commit_batch(
+            epoch,
+            closed,
+            [],
+            None,
+            state_spans=r.drain_state_spans(),
+            agent_spans=r.drain_agent_spans(),
+        )
+
+        day = store.day_summary(dt.date(2026, 12, 1), "UTC")
+        assert day["focus"]["score"] == 100
+        assert day["focus"]["deep_blocks"] == 1
+        assert day["focus"]["longest_app"] == "T3 Code"
+        assert day["focus"]["peak_hour"] == 9
+        provs = {a["provider"]: a["seconds"] for a in day["agents"]}
+        assert provs["t3"] == 1800.0 and provs["claude"] == 1800.0
+
+        assert category_for("float-term") == "development"
+        assert category_for("com.gabm.satty") == "design"
+        store.conn.execute("INSERT INTO app(key, category) VALUES ('float-term', 'uncategorized')")
+        assert store.recategorize_uncategorized() == 1
+        assert store.conn.execute("SELECT category FROM app WHERE key = 'float-term'").fetchone()[0] == "development"
+    finally:
+        store.close()
+
+    env = dict(os.environ, XDG_STATE_HOME=str(tmp_path / "state"), XDG_CONFIG_HOME=str(tmp_path / "cfg"), TZ="UTC")
+    csv_out = subprocess.run(
+        [str(ROOT / "bin/kuwai-screentime"), "--db", str(db), "export", "--days", "7", "--format", "csv"],
+        env=env, capture_output=True, text=True,
+    )
+    assert csv_out.returncode == 0
+    assert "date,app_key,label,category,seconds" in csv_out.stdout
+    assert "com.t3tools.t3code" in csv_out.stdout

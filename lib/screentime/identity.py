@@ -1,37 +1,62 @@
-"""Canonical app identity and category mapping without storing window titles."""
+"""Canonical app identity, agent provider labels, and category mapping without storing window titles."""
 import json
 import os
 from pathlib import Path
 
+PRODUCTIVE_CATEGORIES = frozenset({"development", "design", "writing"})
+
 CURATED_CATEGORIES = {
     "kitty": "development",
+    "float-term": "development",
+    "drop-term": "development",
     "com.mitchellh.ghostty": "development",
     "foot": "development",
     "alacritty": "development",
     "org.wezfurlong.wezterm": "development",
+    "dev.warp.warp": "development",
+    "warp": "development",
     "code": "development",
     "code-oss": "development",
     "cursor": "development",
     "zed": "development",
     "dev.zed.zed": "development",
+    "neovide": "development",
+    "emacs": "development",
     "t3code": "development",
+    "t3code-nightly": "development",
     "com.t3tools.t3code": "development",
     "antigravity": "development",
+    "claude": "development",
+    "postman": "development",
+    "bruno": "development",
+    "insomnia": "development",
+    "dbeaver": "development",
+    "beekeeper-studio": "development",
+    "linear": "development",
     "google-chrome": "browsing",
     "chromium": "browsing",
     "firefox": "browsing",
+    "org.mozilla.firefox": "browsing",
+    "librewolf": "browsing",
     "zen": "browsing",
     "zen-browser": "browsing",
     "brave-browser": "browsing",
+    "vivaldi-stable": "browsing",
+    "helium": "browsing",
     "figma": "design",
     "figma-linux": "design",
     "org.inkscape.inkscape": "design",
     "gimp": "design",
     "blender": "design",
     "krita": "design",
+    "com.gabm.satty": "design",
+    "satty": "design",
+    "swappy": "design",
+    "dev.kuwai.reaper": "design",
     "obsidian": "writing",
     "notion": "writing",
     "libreoffice": "writing",
+    "org.pwmt.zathura": "writing",
     "discord": "communication",
     "vesktop": "communication",
     "slack": "communication",
@@ -45,6 +70,9 @@ CURATED_CATEGORIES = {
     "cider": "media",
     "obs": "media",
     "com.obsproject.studio": "media",
+    "dev.kuwai.recorder": "media",
+    "imv": "media",
+    "org.gnome.loupe": "media",
     "steam": "gaming",
     "gamescope": "gaming",
     "lutris": "gaming",
@@ -52,6 +80,7 @@ CURATED_CATEGORIES = {
     "org.kde.dolphin": "utilities",
     "pavucontrol": "utilities",
     "org.kde.easyeffects": "utilities",
+    "hyprpicker": "utilities",
 }
 
 DESKTOP_CATEGORY_MAP = {
@@ -79,11 +108,14 @@ DESKTOP_CATEGORY_MAP = {
 
 FRIENDLY_LABELS = {
     "kitty": "Kitty",
+    "float-term": "Floating Terminal",
+    "drop-term": "Drop-down Terminal",
     "com.mitchellh.ghostty": "Ghostty",
     "google-chrome": "Chrome",
     "zen": "Zen",
     "zen-browser": "Zen",
     "t3code": "T3 Code",
+    "t3code-nightly": "T3 Code",
     "com.t3tools.t3code": "T3 Code",
     "code": "VS Code",
     "code-oss": "VS Code",
@@ -93,8 +125,43 @@ FRIENDLY_LABELS = {
     "vesktop": "Discord",
     "discord": "Discord",
     "zapzap": "WhatsApp",
+    "com.gabm.satty": "Satty",
+    "dev.kuwai.recorder": "Kuwai Recorder",
+    "dev.kuwai.reaper": "Reaper",
     "mpv": "mpv",
 }
+
+AGENT_PROVIDER_LABELS = {
+    "t3": "T3 Code",
+    "claude": "Claude",
+    "codex": "Codex",
+    "antigravity": "Antigravity",
+    "agy": "Antigravity",
+    "cursor": "Cursor",
+    "opencode": "OpenCode",
+    "gemini": "Gemini",
+    "grok": "Grok",
+    "aider": "Aider",
+    "devin": "Devin",
+    "kiro": "Kiro",
+    "qwen": "Qwen",
+}
+
+
+def normalize_agent_provider(name):
+    raw = str(name or "").strip().lower().replace("-agent", "")
+    if raw in ("agy", "antigravity"):
+        return "antigravity"
+    if raw in ("claudeagent", "claude-code", "claude"):
+        return "claude"
+    if raw in ("t3code", "t3-code", "t3"):
+        return "t3"
+    return raw or "agent"
+
+
+def agent_provider_label(provider):
+    p = normalize_agent_provider(provider)
+    return AGENT_PROVIDER_LABELS.get(p, p[:1].upper() + p[1:])
 
 
 def config_path():
@@ -168,6 +235,8 @@ def category_for(key, overrides=None, desktop_dirs=None):
         return CURATED_CATEGORIES[key]
     if key.startswith("steam_app_"):
         return "gaming"
+    if key.startswith("jetbrains-"):
+        return "development"
     found = desktop_category_for(key, desktop_dirs=desktop_dirs)
     if found:
         return found

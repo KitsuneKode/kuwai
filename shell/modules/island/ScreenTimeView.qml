@@ -78,12 +78,34 @@ FocusScope {
                         width: Theme.sp(96); height: Theme.sp(24)
                         phase: st.sheen
                     }
-                    Label {
+                    Row {
                         visible: st.view === "ready"
                         width: parent.width
-                        elide: Text.ElideRight
-                        text: ScreenTime.totalText
-                        size: Theme.tTitle1; weight: Theme.wSemibold; rounded: true; tabular: true
+                        spacing: Theme.s2
+                        Label {
+                            id: heroTotalLbl
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: ScreenTime.totalText
+                            size: Theme.tTitle1; weight: Theme.wSemibold; rounded: true; tabular: true
+                        }
+                        Rectangle {
+                            visible: ScreenTime.delta.text !== "" && Theme.textScale < 1.5
+                            anchors.verticalCenter: parent.verticalCenter
+                            readonly property color dTone: st.toneColor(ScreenTime.delta.tone)
+                            height: Theme.sp(20)
+                            width: Math.min(parent.width - heroTotalLbl.implicitWidth - Theme.s2, deltaLbl.implicitWidth + Theme.s2 * 2)
+                            radius: height / 2
+                            color: Qt.alpha(dTone, Theme.tintChip)
+                            Label {
+                                id: deltaLbl
+                                anchors.centerIn: parent
+                                width: Math.min(implicitWidth, parent.width - Theme.s2)
+                                elide: Text.ElideRight
+                                text: ScreenTime.delta.text
+                                size: Theme.tCaption; weight: Theme.wMedium; tabular: true
+                                color: parent.dTone
+                            }
+                        }
                     }
                     Label {
                         visible: st.view === "ready"
@@ -98,6 +120,24 @@ FocusScope {
                     id: controlsRow
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.s1
+
+                    Ui.Button {
+                        visible: st.view === "ready" && ScreenTime.mode === "day" && Theme.textScale < 1.5
+                        kind: "quiet"
+                        icon: "caret-left"
+                        label: "Previous day"
+                        tone: Theme.textSecondary
+                        onClicked: ScreenTime.prevDay()
+                    }
+
+                    Ui.Button {
+                        visible: st.view === "ready" && ScreenTime.mode === "day" && ScreenTime.canNextDay && Theme.textScale < 1.5
+                        kind: "quiet"
+                        icon: "caret-right"
+                        label: "Next day"
+                        tone: Theme.textSecondary
+                        onClicked: ScreenTime.nextDay()
+                    }
 
                     Segmented {
                         id: rangeSeg
@@ -189,7 +229,7 @@ FocusScope {
                 Row {
                     id: kpiRow
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s2; rightMargin: Theme.s2 }
-                    readonly property real cellW: Math.max(Theme.sp(48), Math.floor(width / Math.max(1, ScreenTime.kpis.length)))
+                    readonly property real cellW: Math.max(Theme.sp(44), Math.floor(width / Math.max(1, ScreenTime.kpis.length)))
 
                     Repeater {
                         model: ScreenTime.kpis
@@ -236,7 +276,7 @@ FocusScope {
                                     size: Theme.tSub; weight: Theme.wSemibold; tabular: true
                                     color: kpiCell.modelData.id === "agents" && kpiCell.modelData.hasData
                                         ? (kpiCell.activeToggle ? Theme.purple : Theme.textSecondary)
-                                        : Theme.textPrimary
+                                        : (kpiCell.modelData.id === "focus" && kpiCell.modelData.hasData ? st.toneColor(kpiCell.modelData.tone) : Theme.textPrimary)
                                 }
                             }
 
@@ -249,6 +289,36 @@ FocusScope {
                             Accessible.role: kpiCell.modelData.interactive ? Accessible.CheckBox : Accessible.StaticText
                             Accessible.name: kpiCell.modelData.label + " " + kpiCell.modelData.value
                             Accessible.checked: kpiCell.activeToggle
+                        }
+                    }
+                }
+            }
+
+            Flow {
+                visible: !st.inAppDetail && st.view === "ready" && ScreenTime.showAgents && ScreenTime.agentBreakdown.length > 0
+                width: parent.width
+                spacing: Theme.s1
+                Repeater {
+                    model: ScreenTime.agentBreakdown
+                    Rectangle {
+                        required property var modelData
+                        height: Theme.sp(22)
+                        width: Math.min(bodyCol.width, agChipLbl.implicitWidth + Theme.s3 + Theme.s2)
+                        radius: height / 2
+                        color: Qt.alpha(Theme.purple, Theme.tintChip)
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: Theme.s1
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Theme.s1; height: width; radius: width / 2
+                                color: Theme.purple
+                            }
+                            Label {
+                                id: agChipLbl
+                                text: modelData.text
+                                size: Theme.tCaption; weight: Theme.wMedium; color: Theme.textPrimary; tabular: true
+                            }
                         }
                     }
                 }
@@ -378,6 +448,12 @@ FocusScope {
                                             else if (st.hoverIndex === barSlot.index) st.hoverIndex = -1;
                                         }
                                     }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        enabled: ScreenTime.mode === "week" && barSlot.modelData.date !== ""
+                                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                        onClicked: ScreenTime.selectDate(barSlot.modelData.date)
+                                    }
                                     Tip { text: barSlot.modelData.tip; shown: barHover.hovered }
 
                                     Rectangle {
@@ -454,11 +530,46 @@ FocusScope {
                     }
 
                     Label {
+                        visible: ScreenTime.insightText !== ""
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: ScreenTime.insightText
+                        size: Theme.tCaption; color: Theme.textSecondary; tabular: true
+                    }
+
+                    Label {
                         visible: ScreenTime.gapText !== ""
                         width: parent.width
                         elide: Text.ElideRight
                         text: ScreenTime.gapText
                         size: Theme.tCaption; color: Theme.orange
+                    }
+                }
+            }
+
+            Item {
+                visible: !st.inAppDetail && st.view === "ready" && ScreenTime.categories.length > 0
+                width: parent.width
+                height: Theme.s1 + Theme.s1 / 2
+                Rectangle {
+                    anchors.fill: parent
+                    radius: height / 2
+                    color: Theme.wash(1)
+                    clip: true
+                    Row {
+                        anchors.fill: parent
+                        spacing: Theme.s1 / 2
+                        Repeater {
+                            model: ScreenTime.categories
+                            Rectangle {
+                                required property var modelData
+                                width: Math.max(Theme.s1, (parent.width - Theme.s1 / 2 * Math.max(0, ScreenTime.categories.length - 1)) * modelData.ratio)
+                                height: parent.height
+                                radius: height / 2
+                                color: st.toneColor(modelData.tone)
+                                opacity: ScreenTime.categoryFilter === "" || ScreenTime.categoryFilter === modelData.id ? 1.0 : 0.3
+                            }
+                        }
                     }
                 }
             }
