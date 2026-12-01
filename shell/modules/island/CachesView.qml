@@ -62,11 +62,7 @@ Item {
         copied = part.id;
         copiedFor.restart();
     }
-    Component.onCompleted: {
-        report = seed || PanelCache.get("storage");
-        if (seed) loading = false; else load(false);
-        watch();
-    }
+    Component.onCompleted: { report = seed || PanelCache.get("storage"); if (seed) loading = false; else load(false); watch(); }
 
     Process {
         id: reader

@@ -89,7 +89,7 @@ Scope {
     Timer { id: feedRestart; interval: 2000; onTriggered: if (!brightnessFeed.connected && !brightnessFind.running) brightnessFind.running = true }
 
     function brightnessGlyph(v) {
-        return v === null || v < 34 ? "\u{f00de}" : v < 67 ? "\u{f00df}" : "\u{f00e0}";
+        return v === null || v < 34 ? "sun" : v < 67 ? "sun" : "sun";
     }
 
     // The center's Sound / Display tab is the control itself: no HUD on top.
@@ -260,8 +260,8 @@ Scope {
         return { raw: raw, title: art ? art.label : raw.replace(/ (Analog|Digital|Pro Audio|Multichannel)( (Stereo|Mono|Input|Surround [0-9.]+))?$| (Mono|Stereo)$/, ""),
                  image: art ? art.image : "", hasArt: !!art };
     }
-    readonly property string micGlyph: "\u{f036c}"
-    readonly property string externalMicGlyph: "\u{f0370}"
+    readonly property string micGlyph: "microphone"
+    readonly property string externalMicGlyph: "microphone"
     function diffIns() {
         const current = externalIns.map(n => { const t = inTitle(n); return { name: n.name, key: t.raw.toLowerCase(), title: t.title, image: t.image }; });
         const diff = OsdState.diffExternalInputs(knownIns, current, {
@@ -474,8 +474,8 @@ Scope {
     }
 
     readonly property var typeGlyph: ({
-        earbuds: "\u{f184f}", iem: "\u{f184f}", headphones: "\u{f02cb}", speaker: "\u{f04c3}",
-        display: "\u{f0f5f}", laptop: "\u{f0322}", usb: "\u{f0553}", car: "\u{f04c3}"
+        earbuds: "ear", iem: "ear", headphones: "headphones", speaker: "speaker-high",
+        display: "monitor", laptop: "laptop", usb: "usb", car: "car"
     })
 
     // lastIpcObject (which carries the model) is only filled after a refresh.
@@ -497,8 +497,8 @@ Scope {
     }
 
     function batteryGlyph(b) {
-        if (b < 0.05) return "\u{f008e}";
-        if (b >= 0.95) return "\u{f0079}";
+        if (b < 0.05) return "battery-medium";
+        if (b >= 0.95) return "battery-full";
         return String.fromCodePoint(0xf007a + Math.max(0, Math.floor(b * 10) - 1));
     }
 
@@ -542,9 +542,9 @@ Scope {
         kind = "volume";
         title = art ? art.label : sinkLabel(type, props, dev);
         muted = sink.audio.muted;
-        glyph = muted ? "\u{f075f}" : typeGlyph[shownType];
+        glyph = muted ? "speaker-none" : typeGlyph[shownType];
         artImage = art && !muted ? art.image : "";
-        linkGlyph = bt ? "\u{f00af}" : wired ? "\u{f0553}" : "";
+        linkGlyph = bt ? "bluetooth" : wired ? "usb" : "";
         accessoryGlyph = dev && dev.batteryAvailable ? batteryGlyph(dev.battery) : "";
         accessory = dev && dev.batteryAvailable ? Math.round(dev.battery * 100) + "%" : "";
         // Just connected (no island): say so, and through what.
@@ -563,9 +563,9 @@ Scope {
         const name = t ? t.title : "Microphone";
         title = micMuted ? name + " Off" : name;
         const ext = !!source && ((source.properties || {})["device.bus"] === "usb" || !!t.jack);
-        glyph = ext ? (micMuted ? "\u{f0371}" : externalMicGlyph) : (micMuted ? "\u{f036d}" : micGlyph);
+        glyph = ext ? (micMuted ? "microphone-slash" : externalMicGlyph) : (micMuted ? "microphone-slash" : micGlyph);
         muted = micMuted;
-        accessoryGlyph = ""; accessory = ""; linkGlyph = ext ? "\u{f0553}" : "";
+        accessoryGlyph = ""; accessory = ""; linkGlyph = ext ? "usb" : "";
         // On: its input level, adjustable like volume. Off: say so.
         showTrack = !micMuted && !!source && !!source.audio;
         subtitle = micMuted ? "Click the microphone to turn it on" : "";
@@ -588,7 +588,7 @@ Scope {
     function showDnd() {
         kind = "dnd";
         title = Notifs.muted ? "Do Not Disturb" : "Notifications On";
-        glyph = Notifs.muted ? "\u{f0594}" : "\u{f009a}";
+        glyph = Notifs.muted ? "moon-stars" : "bell";
         muted = false;
         accessoryGlyph = ""; accessory = ""; linkGlyph = "";
         showTrack = false;
@@ -820,13 +820,11 @@ Scope {
                     asynchronous: true
                     smooth: true; mipmap: true
                 }
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     anchors.centerIn: parent
                     visible: !artPic.visible
-                    text: root.glyph
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: Theme.sp(Theme.glyphL)
+                    nerd: root.glyph
+                    size: Theme.sp(Theme.glyphL)
                     color: root.muted ? Theme.textDim : Theme.textPrimary
                 }
             }
@@ -856,13 +854,12 @@ Scope {
                     }
 
                     // On hover: a chevron says the card opens into its page.
-                    Text {
+                    Icon {
                         id: chevron
                         anchors.right: parent.right
                         anchors.verticalCenter: titleText.verticalCenter
-                        text: "\u{f0142}"
-                        font.family: Theme.fontGlyph
-                        font.pixelSize: Theme.sp(14)
+                        name: "caret-right"
+                        size: Theme.sp(14)
                         color: Theme.textSecondary
                         opacity: cardHover.hovered ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -874,20 +871,16 @@ Scope {
                         anchors.rightMargin: chevron.opacity > 0 ? 4 : 0
                         anchors.verticalCenter: titleText.verticalCenter
                         spacing: 4
-                        Text {
-                            textFormat: Text.PlainText
+                        Icon {
                             visible: root.linkGlyph !== ""
-                            text: root.linkGlyph
-                            font.family: Theme.fontGlyph
-                            font.pixelSize: Theme.sp(14)
+                            nerd: root.linkGlyph
+                            size: Theme.sp(14)
                             color: Theme.textSecondary
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        Icon {
                             visible: root.accessoryGlyph !== ""
-                            text: root.accessoryGlyph
-                            font.family: Theme.fontGlyph
-                            font.pixelSize: Theme.sp(14)
+                            nerd: root.accessoryGlyph
+                            size: Theme.sp(14)
                             color: Theme.textSecondary
                         }
                         Label {

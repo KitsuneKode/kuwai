@@ -844,7 +844,15 @@ FocusScope {
                         visible: iconBox.path === ""
                         anchors.fill: parent; radius: 9
                         color: Theme.pill
+                        Icon {
+                            visible: row.modelData.kind === "setting"
+                            anchors.centerIn: parent
+                            name: visible ? row.modelData.glyph || "gear" : ""
+                            size: Theme.sp(17)
+                            color: Theme.textSecondary
+                        }
                         Text {
+                            visible: row.modelData.kind !== "setting"
                             textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: row.modelData.glyph || "\u{f0b2a}"

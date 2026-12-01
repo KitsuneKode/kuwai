@@ -124,7 +124,7 @@ FocusScope {
         Row {
             width: parent.width
             spacing: 8
-            Icon { anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f0219}"; size: Theme.glyphS; color: Theme.textSecondary }
+            Icon { anchors.verticalCenter: parent.verticalCenter; name: "file-text"; size: Theme.glyphS; color: Theme.textSecondary }
             Column {
                 width: parent.width - 30
                 spacing: 2
@@ -249,7 +249,7 @@ FocusScope {
                     id: refresh
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     kind: "quiet"
-                    glyph: "\u{f0450}"
+                    icon: "arrows-clockwise"
                     label: Updates.checking ? "Checking for updates" : up.checkFailed ? "Retry the check (R)" : "Check again (R)"
                     busy: Updates.checking
                     onClicked: Updates.check()
@@ -263,7 +263,7 @@ FocusScope {
                 property real now: Date.now()
                 Timer { running: cancelNote.visible; interval: 30000; repeat: true; onTriggered: cancelNote.now = Date.now() }
                 visible: Updates.cancelledAt > 0 && now - Updates.cancelledAt < 5 * 60 * 1000
-                glyph: "\u{f033e}"; tone: Theme.textSecondary
+                icon: "lock"; tone: Theme.textSecondary
                 title: "Cancelled at the password prompt"
                 detail: "Nothing was changed. Update again when you're ready."
             }
@@ -271,7 +271,7 @@ FocusScope {
                 model: Updates.manualNews
                 Notice {
                     required property var modelData
-                    glyph: "\u{f0026}"; title: modelData.title
+                    icon: "warning"; title: modelData.title
                     detail: "Arch news asks for a manual step with this update. Read it before updating."
                     action: Links.safeLink(modelData.link) ? "Read" : ""
                     onActed: if (Links.safeLink(modelData.link)) Apps.open(modelData.link)
@@ -279,25 +279,25 @@ FocusScope {
             }
             Notice {
                 visible: Updates.lowSpace
-                glyph: "\u{f02ca}"; tone: Theme.red
+                icon: "hard-drives"; tone: Theme.red
                 title: "Not enough space"
                 detail: "Less than 3 GB free on your system drive. Free some space, then check again."
             }
             Notice {
                 visible: Updates.lowPower
-                glyph: "\u{f0083}"
+                icon: "battery-warning"
                 title: "Plug in first"
                 detail: "The battery is below 30%. An update that's cut off by a dead battery can leave the system unbootable."
             }
             Notice {
                 visible: !!(Updates.data && Updates.data.kernel) && Updates.includeRepo
-                glyph: "\u{f0709}"; tone: Theme.accent
+                icon: "arrow-counter-clockwise"; tone: Theme.accent
                 title: "Includes a new kernel"
                 detail: "Restart when it's done, so the new kernel and drivers load together."
             }
             Notice {
                 visible: Updates.handedOff && Updates.repo.length > 0
-                glyph: "\u{f0709}"; tone: Theme.accent
+                icon: "arrow-counter-clockwise"; tone: Theme.accent
                 title: Omarchy.label + " updates Arch packages"
                 detail: "Its own update runs them. Your AUR packages are reviewed and built here."
                 action: "Terminal"
@@ -305,7 +305,7 @@ FocusScope {
             }
             Notice {
                 visible: up.phase === "error"
-                glyph: "\u{f0026}"; tone: Theme.red
+                icon: "warning"; tone: Theme.red
                 title: "The check didn't finish"
                 detail: up.checkTrouble && up.checkTrouble !== "Couldn't read the update check" ? up.checkTrouble : ""
                 action: "Retry"
@@ -367,7 +367,7 @@ FocusScope {
                                 bounds: up
                                 title: repoRow.modelData.name
                                 ContextMenuLabel { text: repoRow.modelData.name }
-                                ContextMenuItem { text: "Copy name"; glyph: "\u{f018f}"; onTriggered: Clipboard.copyText(repoRow.modelData.name) }
+                                ContextMenuItem { text: "Copy name"; glyph: "copy"; onTriggered: Clipboard.copyText(repoRow.modelData.name) }
                                 ContextMenuItem { text: "Copy name and versions"; onTriggered: Clipboard.copyText(repoRow.modelData.name + " " + repoRow.modelData.old + " → " + repoRow.modelData.new) }
                                 ContextMenuSeparator {}
                                 ContextMenuCheckboxItem { text: "Hold at " + repoRow.modelData.old; checked: Updates.isHeld(repoRow.modelData.name); onToggled: on => Updates.setHeld(repoRow.modelData.name, on) }
@@ -432,7 +432,7 @@ FocusScope {
                 Item {
                     width: parent.width; height: Math.max(Theme.sp(34), aurHead.implicitHeight)
                     FluidHighlight { target: aurCard.hoverRow; radius: Theme.r1 }
-                    Icon { anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f0393}"; size: Theme.glyphM; color: Theme.accent }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "thermometer"; size: Theme.glyphM; color: Theme.accent }
                     Column {
                         id: aurHead
                         x: 32; anchors.verticalCenter: parent.verticalCenter
@@ -447,7 +447,7 @@ FocusScope {
                         readonly property var routine: Updates.aur.filter(p => Updates.aurState(p.name) === "review" && Updates.reviewOf(p.name) && Updates.reviewOf(p.name).routine && !Updates.reviewOf(p.name).flags.length)
                         visible: routine.length > 0
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        glyph: "\u{f012c}"
+                        icon: "check"
                         text: "Approve " + routine.length + " version bump" + (routine.length > 1 ? "s" : "")
                         onClicked: { for (const p of routine) Updates.approve(p.name); }
                     }
@@ -497,7 +497,7 @@ FocusScope {
                             bounds: up
                             title: aurRow.modelData.name
                             ContextMenuLabel { text: aurRow.modelData.name + "  " + aurRow.modelData.new }
-                            ContextMenuItem { text: "Review changes"; glyph: "\u{f0208}"; shortcut: "↵"; visible: !Updates.aurReadOnly; onTriggered: up.openAurRow(aurRow) }
+                            ContextMenuItem { text: "Review changes"; glyph: "eye"; shortcut: "↵"; visible: !Updates.aurReadOnly; onTriggered: up.openAurRow(aurRow) }
                             ContextMenuCheckboxItem {
                                 text: "Include in this update"
                                 shortcut: "Space"
@@ -508,7 +508,7 @@ FocusScope {
                             ContextMenuSeparator {}
                             ContextMenuItem {
                                 text: "Approve this version"
-                                glyph: "\u{f012c}"
+                                glyph: "check"
                                 visible: aurRow.st === "review" && !!aurRow.rv && !aurRow.rv.error
                                 onTriggered: Updates.approve(aurRow.modelData.name)
                             }
@@ -524,9 +524,9 @@ FocusScope {
                                 onToggled: on => Updates.setTrusted(aurRow.modelData.name, on)
                             }
                             ContextMenuSeparator {}
-                            ContextMenuItem { text: "Open on the AUR"; glyph: "\u{f03cc}"; enabled: aurRow.page !== ""; onTriggered: Apps.open(aurRow.page) }
+                            ContextMenuItem { text: "Open on the AUR"; glyph: "arrow-square-out"; enabled: aurRow.page !== ""; onTriggered: Apps.open(aurRow.page) }
                             ContextMenuCheckboxItem { text: "Hold at " + aurRow.modelData.old; checked: Updates.isHeld(aurRow.modelData.name); onToggled: on => Updates.setHeld(aurRow.modelData.name, on) }
-                            ContextMenuItem { text: "Copy name"; glyph: "\u{f018f}"; onTriggered: Clipboard.copyText(aurRow.modelData.name) }
+                            ContextMenuItem { text: "Copy name"; glyph: "copy"; onTriggered: Clipboard.copyText(aurRow.modelData.name) }
                         }
                         Rectangle {
                             id: aurCheck
@@ -572,12 +572,12 @@ FocusScope {
                                 const s = aurRow.st, r = aurRow.rv;
                                 if (Updates.isHeld(aurRow.modelData.name)) return ["Held at " + aurRow.modelData.old, Theme.textSecondary, ""];
                                 if (Updates.aurReadOnly) return ["Read-only", Theme.textSecondary, ""];
-                                if (s === "trusted") return ["Trusted", Theme.accent, "\u{f0565}"];
-                                if (s === "approved") return [Updates.autoApproved.indexOf(aurRow.modelData.name) >= 0 ? "Version bump · auto" : "Approved", Theme.green, "\u{f012c}"];
+                                if (s === "trusted") return ["Trusted", Theme.accent, "shield-check"];
+                                if (s === "approved") return [Updates.autoApproved.indexOf(aurRow.modelData.name) >= 0 ? "Version bump · auto" : "Approved", Theme.green, "check"];
                                 if (s === "loading" || !r) return ["Reading…", Theme.textSecondary, ""];   // tertiary read 3.7:1 on a row
                                 if (r.error) return ["Couldn't read", Theme.red, ""];
-                                if (r.firstTime) return ["New to you · review", Theme.orange, "\u{f0026}"];
-                                if (r.flags && r.flags.length) return [r.flags.length + " to look at", Theme.orange, "\u{f0026}"];
+                                if (r.firstTime) return ["New to you · review", Theme.orange, "warning"];
+                                if (r.flags && r.flags.length) return [r.flags.length + " to look at", Theme.orange, "warning"];
                                 if (r.routine) return ["Version bump · review", Theme.green, ""];
                                 return ["Changed · review", Theme.textSecondary, ""];
                             }
@@ -628,7 +628,7 @@ FocusScope {
                             ContextMenuLabel { text: fpRow.modelData.name }
                             ContextMenuCheckboxItem { text: "Include in this update"; shortcut: "Space"; checked: fpRow.chosen; onToggled: on => Updates.setFlatpakOff(fpRow.modelData.id, !on) }
                             ContextMenuSeparator {}
-                            ContextMenuItem { text: "Copy app ID"; glyph: "\u{f018f}"; onTriggered: Clipboard.copyText(fpRow.modelData.app || fpRow.modelData.id) }
+                            ContextMenuItem { text: "Copy app ID"; glyph: "copy"; onTriggered: Clipboard.copyText(fpRow.modelData.app || fpRow.modelData.id) }
                         }
                         Rectangle {
                             id: fpCheck
@@ -703,7 +703,7 @@ FocusScope {
             }
 
             Button {
-                glyph: "\u{f03d6}"
+                icon: "package"
                 text: "Your packages"
                 onClicked: up.go("pkgs")
             }
@@ -744,7 +744,7 @@ FocusScope {
             id: footBtns
             anchors.right: parent.right
             spacing: 8
-            Button { glyph: "\u{f018d}"; text: "Terminal"; onClicked: { Island.close(); Updates.terminal(); } }
+            Button { icon: "terminal"; text: "Terminal"; onClicked: { Island.close(); Updates.terminal(); } }
             Button {
                 primary: true
                 enabled: Updates.chosenCount > 0 && !Updates.lowSpace && !Updates.running
@@ -792,7 +792,7 @@ FocusScope {
                 Button {
                     readonly property string page: reviewView.r ? Links.webLink(reviewView.r.url) : ""
                     anchors.verticalCenter: parent.verticalCenter
-                    glyph: "\u{f03cc}"; text: "AUR"
+                    icon: "arrow-square-out"; text: "AUR"
                     enabled: page !== ""
                     onClicked: Apps.open(page)
                 }
@@ -825,7 +825,7 @@ FocusScope {
                     readonly property var c: parent.c
                     text: c ? (c.established ? "Established" : "Not established") : ""
                     tone: c && c.established ? Theme.green : Theme.orange
-                    glyph: c && c.established ? "\u{f012c}" : "\u{f0026}"
+                    icon: c && c.established ? "check" : "warning"
                 }
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
@@ -872,7 +872,7 @@ FocusScope {
                         required property var modelData
                         kind: "quiet"
                         size: Theme.tFootnote
-                        tone: Theme.orange; glyph: "\u{f0026}"
+                        tone: Theme.orange; icon: "warning"
                         text: modelData.why + " · " + modelData.path + ":" + modelData.line
                         label: modelData.why + ", " + modelData.path + " line " + modelData.line
                         onClicked: {
@@ -909,7 +909,7 @@ FocusScope {
         Notice {
             visible: !!(reviewView.r && reviewView.r.error)
             anchors { top: diff.top; left: diff.left; right: diff.right }
-            glyph: "\u{f0026}"; tone: Theme.red
+            icon: "warning"; tone: Theme.red
             title: "Couldn't review this package"
             detail: reviewView.r ? (reviewView.r.error || "") : ""
             action: "Retry"
@@ -954,7 +954,7 @@ FocusScope {
                     primary: true
                     readonly property bool done: Updates.aurState(up.pkg) === "approved" || Updates.aurState(up.pkg) === "trusted"
                     enabled: !!reviewView.r && !reviewView.r.error && (up.installing ? !Updates.running && Updates.installPending === "" : !done)
-                    glyph: done && !up.installing ? "\u{f012c}" : ""
+                    icon: done && !up.installing ? "check" : ""
                     text: up.installing ? (done ? "Install" : "Approve and install") : done ? "Approved" : "Approve this change"
                     onClicked: up.approveHere()
                 }
@@ -990,7 +990,7 @@ FocusScope {
                          : runCol.ok ? Qt.rgba(0.19, 0.82, 0.35, 0.18) : Qt.rgba(1, 0.62, 0.04, 0.18)
                     Icon {
                         anchors.centerIn: parent
-                        nerd: Updates.running ? "\u{f06b0}" : runCol.ok ? "\u{f012c}" : "\u{f0026}"
+                        name: Updates.running ? "arrow-clockwise" : runCol.ok ? "check" : "warning"
                         size: Theme.glyphM
                         color: Updates.running ? Theme.accent : runCol.ok ? Theme.green : Theme.orange
                         RotationAnimation on rotation { running: Updates.running && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
@@ -1064,7 +1064,7 @@ FocusScope {
                         Icon {
                             width: Theme.sp(Theme.glyphS)
                             anchors.verticalCenter: parent.verticalCenter
-                            nerd: parent.now ? "\u{f0997}" : parent.seen ? "\u{f012c}" : parent.skipped ? "\u{f0374}" : "\u{f0766}"
+                            name: parent.now ? "arrow-circle-down" : parent.seen ? "check" : parent.skipped ? "minus" : "circle-dashed"
                             size: Theme.sp(Theme.tSub)
                             color: parent.now ? Theme.accent : parent.seen ? Theme.green : Theme.textTertiary
                         }
@@ -1093,7 +1093,7 @@ FocusScope {
             Notice {
                 readonly property var why: runCol.res && runCol.res.restartWhy ? runCol.res.restartWhy : []
                 visible: !Updates.running && !!runCol.res && (!!runCol.res.restart || why.length > 0)
-                glyph: "\u{f0709}"; tone: Theme.accent
+                icon: "arrow-counter-clockwise"; tone: Theme.accent
                 title: runCol.res && runCol.res.restart ? "Restart to finish" : "Restart when you're ready"
                 detail: runCol.res && runCol.res.restart ? "A new kernel is installed; the running one's modules are gone until you restart."
                     : why.length ? why.join(", ").replace(/^./, c => c.toUpperCase()) + " changed. Running apps keep the old copy until then." : ""
@@ -1102,7 +1102,7 @@ FocusScope {
             }
             Notice {
                 visible: !Updates.running && !!runCol.res && runCol.res.deferred === "system"
-                glyph: "\u{f0709}"; tone: Theme.accent
+                icon: "arrow-counter-clockwise"; tone: Theme.accent
                 title: "Arch packages update with " + Omarchy.label
                 detail: "Its own update runs them; the rest is done here."
                 action: "Terminal"
@@ -1136,7 +1136,7 @@ FocusScope {
                 model: !Updates.running && runCol.res && runCol.res.skipped ? runCol.res.skipped : []
                 Notice {
                     required property var modelData
-                    glyph: "\u{f0026}"
+                    icon: "warning"
                     title: modelData.pkg + " wasn't updated"
                     detail: modelData.why
                 }
@@ -1144,7 +1144,7 @@ FocusScope {
             // Asked more than once: offer the one-password helper (asks once more, to set it up).
             Notice {
                 visible: !Updates.running && !!runCol.res && runCol.res.oneprompt === false && (runCol.res.prompts || 0) > 1 && Updates.helperState !== "done"
-                glyph: "\u{f0306}"; tone: Theme.accent
+                icon: "key"; tone: Theme.accent
                 title: Updates.helperState !== "failed" ? "Asked for your password " + (runCol.res ? runCol.res.prompts : 0) + " times"
                      : Updates.helperError ? "Not set up" : "Not set up (cancelled?)"
                 detail: Updates.helperState === "failed" && Updates.helperError ? Updates.helperError
@@ -1156,7 +1156,7 @@ FocusScope {
             ConfigReview {}
             Notice {
                 visible: !Updates.running && !!runCol.res && !!runCol.res.failedUnits && runCol.res.failedUnits.length > 0
-                glyph: "\u{f0026}"; tone: Theme.red
+                icon: "warning"; tone: Theme.red
                 title: "Services that failed"
                 detail: runCol.res && runCol.res.failedUnits ? runCol.res.failedUnits.join(" · ") : ""
             }
@@ -1187,7 +1187,7 @@ FocusScope {
                 width: parent.width; height: 34
                 Button {
                     anchors.left: parent.left
-                    glyph: "\u{f0219}"
+                    icon: "file-text"
                     text: up.showLog ? "Hide log" : "Show log"
                     onClicked: up.showLog = !up.showLog
                 }

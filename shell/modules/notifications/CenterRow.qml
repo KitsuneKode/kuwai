@@ -142,15 +142,15 @@ Item {
         title: row.it.title || row.it.app || ""
         onOpened: row.selectRow()
         items: [
-            { visible: row.canOpen, text: "Open", glyph: "\u{f03cc}", shortcut: "↵", triggered: () => Notifs.openItem(row.item) },
-            { visible: !!row.it.full || String(row.it.body || "").length > 0, text: "Read in the island", glyph: "\u{f0208}", triggered: () => Notifs.readInIsland(row.item) },
-            { visible: row.canReply, text: "Reply", glyph: "\u{f0167}", triggered: () => row.beginReply() }
+            { visible: row.canOpen, text: "Open", glyph: "arrow-square-out", shortcut: "↵", triggered: () => Notifs.openItem(row.item) },
+            { visible: !!row.it.full || String(row.it.body || "").length > 0, text: "Read in the island", glyph: "eye", triggered: () => Notifs.readInIsland(row.item) },
+            { visible: row.canReply, text: "Reply", glyph: "arrow-bend-up-left", triggered: () => row.beginReply() }
         ].concat(row.liveActions.map(a => ({ text: a.text, triggered: () => Notifs.invokeAction(row.item, a.id) }))).concat([
-            { text: "Snooze…", glyph: "\u{f04b2}", shortcut: "S", triggered: () => row.toggleSnooze() },
-            { visible: /^https?:\/\//.test(row.it.url || ""), text: "Copy link", glyph: "\u{f0339}", triggered: () => Clipboard.copyText(row.it.url) },
-            { visible: !!Notifs.senderOf(row.it), text: (Notifs.isPrivateSender(row.it) ? "Stop hiding messages from " : "Always hide messages from ") + Notifs.senderOf(row.it), glyph: "\u{f0209}", triggered: () => Notifs.togglePrivate(row.it) },
+            { text: "Snooze…", glyph: "bell-z", shortcut: "S", triggered: () => row.toggleSnooze() },
+            { visible: /^https?:\/\//.test(row.it.url || ""), text: "Copy link", glyph: "link", triggered: () => Clipboard.copyText(row.it.url) },
+            { visible: !!Notifs.senderOf(row.it), text: (Notifs.isPrivateSender(row.it) ? "Stop hiding messages from " : "Always hide messages from ") + Notifs.senderOf(row.it), glyph: "eye-slash", triggered: () => Notifs.togglePrivate(row.it) },
             { kind: "separator" },
-            { text: "Dismiss", glyph: "\u{f0156}", variant: "destructive", triggered: () => row.remove() },
+            { text: "Dismiss", glyph: "x", variant: "destructive", triggered: () => row.remove() },
             { text: "Dismiss all from " + (row.it.app || "this app"), triggered: () => Notifs.removeApp(row.it.app, "center") }
         ])
     }
@@ -245,7 +245,7 @@ Item {
                     Accessible.role: Accessible.Button
                     Accessible.name: "Snooze"
                     Accessible.onPressAction: row.toggleSnooze()
-                    Text { anchors.centerIn: parent; text: "\u{f051b}"; font.family: Theme.fontGlyph; font.pixelSize: 11; color: Theme.textPrimary }
+                    Icon { anchors.centerIn: parent; name: "bell-z"; size: Theme.sp(11); color: Theme.textPrimary }
                     MouseArea { id: snoozeArea; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: row.toggleSnooze() }
                 }
                 // Close, in place of the time while hovered
@@ -257,12 +257,11 @@ Item {
                     width: 20; height: 20; radius: 10
                     color: closeArea.containsMouse ? Theme.pillHover : Theme.pill
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                    Text {
+                    Icon {
                         anchors.centerIn: parent
-                        text: "\u{f0156}"
-                        font.family: Theme.fontGlyph
-                        font.pixelSize: 11
                         color: Theme.textPrimary
+                        name: "x"
+                        size: 11
                     }
                     MouseArea {
                         id: closeArea
@@ -332,13 +331,11 @@ Item {
             visible: row.it.status !== ""
             spacing: 6
             topPadding: 2
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 visible: row.it.statusGlyph !== ""
                 anchors.verticalCenter: parent.verticalCenter
-                text: row.it.statusGlyph
-                font.family: Theme.fontGlyph
-                font.pixelSize: 13
+                nerd: row.it.statusGlyph
+                size: Theme.sp(13)
                 color: row.it.statusTone === "positive" ? Theme.positive
                      : row.it.statusTone === "caution" ? Theme.caution
                      : row.it.statusTone === "critical" ? Theme.critical
@@ -385,13 +382,13 @@ Item {
             RowChip {
                 visible: row.selected && !row.snoozing && (!!row.it.full || String(row.it.body || "").length > 0)
                 text: "Read"
-                glyph: "\u{f0208}"
+                glyph: "eye"
                 onClicked: Notifs.readInIsland(row.item)
             }
             RowChip {
                 visible: row.selected && !row.snoozing && /^https?:\/\//.test(row.it.url || "")
                 text: "Copy link"
-                glyph: "\u{f0339}"
+                glyph: "link"
                 onClicked: Clipboard.copyText(row.it.url)
             }
             Repeater {
@@ -405,7 +402,7 @@ Item {
             RowChip {
                 visible: row.canReply && !row.snoozing && !row.replying
                 text: "Reply"
-                glyph: "\u{f0167}"
+                glyph: "arrow-bend-up-left"
                 onClicked: row.beginReply()
             }
         }

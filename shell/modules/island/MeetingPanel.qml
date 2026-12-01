@@ -46,8 +46,8 @@ FocusScope {
     }
 
     readonly property var sections: [
-        { id: "now", label: "Now", glyph: "\u{f147d}" },
-        { id: "past", label: "Meetings", glyph: "\u{f02da}" }
+        { id: "now", label: "Now", glyph: "waveform" },
+        { id: "past", label: "Meetings", glyph: "clock-counter-clockwise" }
     ]
     readonly property string heading: deep ? Meeting.nameOr(Meeting.detail || Meeting.meetings.find(m => m.id === Meeting.detailId))
         : view === "past" ? "Meetings"
@@ -164,7 +164,7 @@ FocusScope {
                         height: Theme.sp(28)
                         size: Theme.tFootnote
                         enabled: Meeting.phase === "live" || Meeting.phase === "paused"
-                        glyph: Meeting.paused ? "\u{f040a}" : "\u{f03e4}"
+                        icon: Meeting.paused ? "play" : "pause"
                         text: Meeting.paused ? "Resume" : "Pause"
                         onClicked: Meeting.togglePause()
                     }
@@ -172,7 +172,7 @@ FocusScope {
                         height: Theme.sp(28)
                         size: Theme.tFootnote
                         enabled: Meeting.phase !== "ending"
-                        glyph: "\u{f04db}"
+                        icon: "stop"
                         text: "Stop"
                         onClicked: Meeting.control("stop")
                     }
@@ -205,7 +205,7 @@ FocusScope {
             Ui.Notice {
                 visible: Meeting.notice
                 width: parent.width
-                glyph: "\u{f0026}"
+                icon: "warning"
                 title: "Tell the others"
                 detail: Meeting.noticeText || "Some places require everyone on a call to agree to a recording. Voxtype doesn't tell them for you, so let them know."
                 detailLines: 8
@@ -215,7 +215,7 @@ FocusScope {
             Ui.Notice {
                 visible: Meeting.active && Meeting.trouble !== ""
                 width: parent.width
-                glyph: "\u{f036d}"
+                icon: "microphone-slash"
                 title: "Nothing transcribed yet"
                 detail: Meeting.trouble
                 detailLines: 3
@@ -286,14 +286,14 @@ FocusScope {
             Ui.EmptyState {
                 visible: Meeting.enabledState === "missing"
                 width: parent.width
-                glyph: "\u{f036d}"
+                icon: "microphone-slash"
                 title: "Shuush isn't installed"
                 body: "Install Shuush to record and transcribe meetings here."
             }
             Ui.EmptyState {
                 visible: Meeting.enabledState === "off"
                 width: parent.width
-                glyph: "\u{f036c}"
+                icon: "microphone"
                 title: "Meetings aren't on"
                 body: "Turn them on to record calls with transcripts and summaries. Nothing records until you start it."
                 actionLabel: "Turn on"
@@ -302,7 +302,7 @@ FocusScope {
             Ui.EmptyState {
                 visible: Meeting.enabledState === "restart"
                 width: parent.width
-                glyph: "\u{f036c}"
+                icon: "microphone"
                 title: "Restart dictation to finish"
                 body: "Restart dictation once you're not using it."
                 actionLabel: "Restart dictation"
@@ -311,7 +311,7 @@ FocusScope {
             Ui.EmptyState {
                 visible: Meeting.enabledState === "on" || Meeting.enabledState === "unknown"
                 width: parent.width
-                glyph: "\u{f036c}"
+                icon: "microphone"
                 title: "No meeting is recording"
                 body: "Start one here. Calls and calendar invites offer it too; nothing records on its own."
                 actionLabel: "Start recording"
@@ -337,7 +337,7 @@ FocusScope {
                 visible: Meeting.listFailed && !Meeting.listBusy && Meeting.enabledState !== "missing"
                 width: parent.width
                 tone: Theme.red
-                glyph: "\u{f0026}"
+                icon: "warning"
                 title: "Couldn't read your meetings"
                 detail: "The meeting service didn't answer. Try again in a moment."
                 detailLines: 3
@@ -347,14 +347,14 @@ FocusScope {
             Ui.EmptyState {
                 visible: Meeting.enabledState === "missing" && !Meeting.listLoaded
                 width: parent.width
-                glyph: "\u{f036d}"
+                icon: "microphone-slash"
                 title: "Shuush isn't installed"
                 body: "Install Shuush to record and transcribe meetings here."
             }
             Ui.EmptyState {
                 visible: Meeting.listLoaded && Meeting.meetings.length === 0
                 width: parent.width
-                glyph: "\u{f02da}"
+                icon: "clock-counter-clockwise"
                 title: "No meetings yet"
                 body: "Meetings you record appear here, with their transcript, summary and action items."
             }
@@ -374,7 +374,7 @@ FocusScope {
                         stateText: Meeting.length(rowItem.modelData.secs)
                         lead: Icon {
                             anchors.centerIn: parent
-                            nerd: rowItem.modelData.status === "interrupted" ? "\u{f0026}" : "\u{f0219}"
+                            name: rowItem.modelData.status === "interrupted" ? "warning" : "file-text"
                             size: Theme.glyphM
                             color: rowItem.modelData.status === "interrupted" ? Theme.orange : Theme.textSecondary
                         }
@@ -417,18 +417,18 @@ FocusScope {
                 spacing: Theme.s2
                 Ui.Button {
                     height: Theme.sp(28); size: Theme.tFootnote
-                    glyph: "\u{f018f}"; text: Meeting.done === "copied" && Meeting.doneFor === Meeting.detailId ? "Copied" : "Copy"
+                    icon: "copy"; text: Meeting.done === "copied" && Meeting.doneFor === Meeting.detailId ? "Copied" : "Copy"
                     onClicked: Meeting.copy(Meeting.detailId)
                 }
                 Ui.Button {
                     height: Theme.sp(28); size: Theme.tFootnote
-                    glyph: "\u{f0193}"; text: Meeting.done === "saved" && Meeting.doneFor === Meeting.detailId ? "Saved in Documents" : "Save as Markdown"
+                    icon: "floppy-disk"; text: Meeting.done === "saved" && Meeting.doneFor === Meeting.detailId ? "Saved in Documents" : "Save as Markdown"
                     onClicked: if (Meeting.done === "saved" && Meeting.doneFor === Meeting.detailId) Meeting.openSaved(); else Meeting.save(Meeting.detailId, dv.m ? dv.m.title : dv.row ? dv.row.title : "", dv.at)
                 }
                 Ui.Button {
                     height: Theme.sp(28); size: Theme.tFootnote
                     kind: Meeting.armed === Meeting.detailId ? "danger" : "quiet"
-                    glyph: "\u{f0a7a}"
+                    icon: "trash"
                     text: Meeting.armed === Meeting.detailId ? "Delete for good" : "Delete"
                     onClicked: Meeting.remove(Meeting.detailId)
                 }
@@ -438,7 +438,7 @@ FocusScope {
                 visible: Meeting.detailFailed
                 width: parent.width
                 tone: Theme.red
-                glyph: "\u{f0026}"
+                icon: "warning"
                 title: "Couldn't open this meeting"
                 detail: "Voxtype didn't answer. It may be busy finishing another meeting."
                 action: "Try again"
@@ -508,7 +508,7 @@ FocusScope {
                     width: parent.width
                     spacing: Theme.s2
                     Icon {
-                        nerd: parent.modelData.done ? "\u{f0135}" : "\u{f0131}"
+                        name: parent.modelData.done ? "check-square" : "square"
                         size: Theme.glyphS
                         active: parent.modelData.done
                         color: parent.modelData.done ? Theme.green : Theme.textSecondary
