@@ -11,10 +11,12 @@ function updates(over = {}) {
     Settings: { updatesPruneCache: false },
     resetRun() { calls.push("reset"); }, setExcluded() {}, selectable(n) { return !!this.approvedSha[n]; },
     enqueueMutation(job) { calls.push(job.args.join(" ")); this.mutationCurrent = job; },
-    Island: { screen: "DP-3", open: (...a) => calls.push("open " + a.join(" ")) }
+    Island: { screen: "DP-3", open: (...a) => calls.push("open " + a.join(" ")) },
+    helperStale: false, helperState: "", helperError: "", helperInfo: { state: "ok", trust: "release" },
+    helperProc: { command: [], running: false }, steady: false, handedOff: false, pendingStart: null, lastStart: null
   }, over);
   s.calls = calls;
-  return functions("shell/services/Updates.qml", ["requestInstall", "approveAndInstall", "installNew", "review", "approve", "unapprove", "setTrusted", "finishMutation", "runAll", "change"], s);
+  return functions("shell/services/Updates.qml", ["requestInstall", "approveAndInstall", "installNew", "review", "approve", "unapprove", "setTrusted", "finishMutation", "runAll", "change", "begin", "needsHelper", "updateUpdater"], s);
 }
 
 test("a new AUR package is approved at the commit you read, then built and installed alone", () => {
@@ -119,4 +121,28 @@ test("the terminal runs kuwai's own update; a platform's own upgrade is handed o
   expect(ran[0].slice(-2)).toEqual(['"$1" upgrade; printf "\\nDone. Press Enter to close. "; read _', "/k/bin/kuwai-pkgs"]);
   expect(ran[1]).toEqual(ran[0]);
   expect(ran.some(a => a.join(" ").includes("paru -Syu"))).toBe(false);
+});
+
+test("a stale updater is updated first, then the same update starts", () => {
+  const u = updates({ helperStale: true, approvedSha: { "localsend-bin": "abc123" }, helperInfo: { state: "stale", trust: "clone" } });
+  u.approveAndInstall("localsend-bin");
+  expect(u.starter.running).toBe(false);
+  expect(u.pendingStart.args).toEqual(["kuwai-update", "start", "--aur", "localsend-bin"]);
+  u.updateUpdater();
+  expect(u.helperProc.command).toEqual(["kuwai-update", "install-helper", "--trust-clone"]);
+  expect(u.helperProc.running).toBe(true);
+  u.helperStale = false;
+  u.begin(u.pendingStart.args, u.pendingStart.plan);
+  expect(u.starter.running).toBe(true);
+  expect(u.pendingStart).toBe(null);
+  expect(u.lastStart.args).toEqual(["kuwai-update", "start", "--aur", "localsend-bin"]);
+});
+
+test("an Arch-only update never waits on the updater", () => {
+  const u = updates({ helperStale: true });
+  expect(u.change("add", "ripgrep")).toBe(true);
+  expect(u.starter.running).toBe(true);
+  const steady = updates({ helperStale: true, steady: true });
+  expect(steady.change("add", "ripgrep")).toBe(false);
+  expect(steady.pendingStart.args).toEqual(["kuwai-update", "start", "--add", "ripgrep"]);
 });
