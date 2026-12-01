@@ -14,6 +14,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai display calibrate [SCREEN] adjust a screen by eye with test patterns (→ next, q done)
   kuwai display profile           measured (colorimeter) profiles: where they go, which are loaded
   kuwai play [URL]                open a URL (or clipboard link) in mpv
+  kuwai wall [list|play|add|koipond|off …]   live wallpapers (kuwai wall --help)
   kuwai motion [full|reduced|off]
   kuwai gpu [auto|nvidia|intel]   renderer for the next login (Docked · Balanced · Battery)
   kuwai sleep                     sleep (suspend-then-hibernate on battery when set up)
@@ -539,6 +540,7 @@ case ${1:-info} in
     sleep) shift; cmd_sleep ;;
     binds) shift; cmd_binds "$@" ;;
     keys) shift; exec "$HERE/kuwai-keys" "$@" ;;
+    wall|walls) shift; exec "$HERE/kuwai-wall" "$@" ;;
     sandbox) shift; exec "$HERE/kuwai-sandbox-session" "$@" ;;
     secrets) shift; exec "$HERE/kuwai-secrets" "$@" ;;
     update|updates) shift; exec "$HERE/kuwai-update" "$@" ;;

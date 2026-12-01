@@ -58,16 +58,33 @@ FocusScope {
     readonly property real galleryTop: mode === "wallpapers" ? head.y + head.height + Theme.s3 : 66
     // Live wallpapers (bin/kuwai-wall json), with "Off" first: back to the still one.
     property var live: []
-    readonly property var liveItems: [{ name: "Off", path: "", thumb: "", off: true, current: !live.some(x => x.current) }].concat(live)
+    readonly property var pondClip: live.slice().reverse().find(c => c.name === "koipond-natural-7")
+    readonly property var pondCard: Object.assign({}, pondClip || {}, {
+        name: "Koi pond", pond: true, thumb: (pondClip || {}).thumb || Quickshell.shellDir + "/assets/screensaver/koipond.jpg"
+    })
+    readonly property bool pondSelected: mode === "live" && !!onIt && !!onIt.pond
+    readonly property bool needsRender: pondSelected && !onIt.path
+    readonly property var liveItems: [{ name: "Off", path: "", thumb: "", off: true, current: !live.some(x => x.current) }, pondCard].concat(live.filter(c => c !== pondClip))
+    Connections {
+        target: KoiRender
+        function onFinished() {
+            if (picker.mode === "live") liveLister.running = true;
+            if (picker.mode === "saver") saverLister.running = true;
+        }
+    }
     Process {
         id: liveLister
         running: picker.mode === "live"
         command: [Paths.bin + "/kuwai-wall", "json"]
         stdout: StdioCollector {
             onStreamFinished: {
+                const selected = picker.touched && picker.onIt ? picker.onIt.name : "";
                 try { picker.live = JSON.parse(text); } catch (e) {}
                 picker.liveListed = true;
-                if (picker.mode === "live") picker.current = Math.max(0, picker.items.findIndex(x => x.current));
+                if (picker.mode === "live") {
+                    const prior = picker.items.findIndex(x => x.name === selected);
+                    picker.current = prior >= 0 ? prior : Math.max(0, picker.items.findIndex(x => x.current));
+                }
                 if (picker.live.some(x => !x.thumb)) thumbsLater.restart();
             }
         }
@@ -91,7 +108,11 @@ FocusScope {
             }
         }
     }
-    function clipName(c) { return ({ "smoke-soft": "Smoke", "stars-lake": "Stars" })[c] || c.replace(/[-_]/g, " ").replace(/^./, x => x.toUpperCase()); }
+    function clipName(c) {
+        const koi = /^[0-9]+-koipond-(natural|garden|lagoon|ink)-([0-9]+)$/.exec(c);
+        if (koi) return "Night · Koi pond" + (koi[1] + koi[2] === "natural7" ? "" : ", " + koi[1] + " " + koi[2]);
+        return "Night · " + (({ "smoke-soft": "Smoke", "stars-lake": "Stars" })[c] || c.replace(/[-_]/g, " ").replace(/^./, x => x.toUpperCase()));
+    }
     readonly property var saverItems: {
         const st = Settings.screensaverStyle || "still", clip = Settings.screensaverClip || "smoke-soft";
         const liveThumb = (live.find(x => x.current) || {}).thumb || "";
@@ -100,7 +121,7 @@ FocusScope {
         return [{ name: "Dusk", style: "dusk", thumb: Quickshell.shellDir + "/assets/screensaver/dusk.jpg", current: st === "dusk" },
                 { name: "Borealis", style: "borealis", thumb: Quickshell.shellDir + "/assets/screensaver/borealis.jpg", current: st === "borealis" },
                 { name: "Flow", style: "flow", thumb: Quickshell.shellDir + "/assets/screensaver/flow.jpg", current: st === "flow" }]
-            .concat(clips.map(c => ({ name: "Night · " + clipName(c), style: "night", clip: c, thumb: saverDir + "/" + c + ".jpg", current: st === "night" && clip === c })))
+            .concat(clips.map(c => ({ name: clipName(c), style: "night", clip: c, thumb: saverDir + "/" + c + ".jpg", current: st === "night" && clip === c })))
             .concat([{ name: "Live wallpaper", style: "live", thumb: liveThumb, current: st === "live" },
                      { name: "Still wallpaper", style: "still", thumb: Hyde.wallpaper, current: st === "still" },
                      { name: "Photos", style: "photos", thumb: Quickshell.shellDir + "/assets/screensaver/photos.jpg", current: st === "photos" }]);
@@ -153,8 +174,8 @@ FocusScope {
             folder: home + "/Pictures/wallpapers",
             worth: "A calm, dark top edge: the island and its text sit there." },
         live: { title: "Add a live wallpaper",
-            steps: ["Any video works (MP4/WebM); slow and dark looks best.", "kuwai-wall makes it loop without a seam and sizes it for your screens.", "Wallpaper Engine videos: kuwai-wall import <workshop folder>."],
-            cmd: "kuwai-wall add ~/Videos/clip.mp4 \"name\"",
+            steps: ["Any video works (MP4/WebM); slow and dark looks best.", "kuwai makes it loop without a seam and sizes it for your screens.", "Wallpaper Engine videos: kuwai-wall import <workshop folder>."],
+            cmd: "kuwai wall add ~/Videos/clip.mp4 \"name\"",
             folder: home + "/Pictures/live-wallpapers",
             worth: "Slow motion, dark tones; it pauses when windows cover it." },
         saver: { title: "Add a screensaver",
@@ -255,6 +276,12 @@ FocusScope {
             return;
         }
         if (mode === "live") {
+            if (it.pond && !it.path) {
+                current = i;
+                touched = true;
+                KoiRender.start();
+                return;
+            }
             if (it.off) WallFx.liveOff();
             else WallFx.playLive(it.path);
             relive.restart();
@@ -371,11 +398,11 @@ FocusScope {
             onClicked: picker.togglePacks()
         }
         Label {
-            visible: picker.mode !== "wallpapers"
+            visible: picker.mode !== "wallpapers" && (picker.mode !== "live" || x >= tabs.x + tabs.width + Theme.s2)
             anchors { right: guideBtn.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
             text: picker.mode === "saver" ? (Settings.screensaverWhen === "off" ? "Off · Settings → Screensaver"
                     : (Settings.screensaverWhen === "caffeine" ? "With Caffeine on" : "Before the lock") + " · after " + Idle.saverAfterText + " · P to see it")
-                : picker.mode === "live" ? "Plays behind your windows; pauses when they cover it" : (picker.info.current || "").replace(/-/g, " ")
+                : picker.mode === "live" ? "Pauses behind windows" : (picker.info.current || "").replace(/-/g, " ")
             size: Theme.tBody; weight: Theme.wMedium; color: Theme.textSecondary
         }
         // Loading: the theme's name, in its own shape.
@@ -556,8 +583,24 @@ FocusScope {
                     color: picker.applyError !== "" && !applyLine.busy ? Theme.orange : Theme.textSecondary
                 }
             }
-            Label { visible: !applyLine.visible; text: picker.isItemCurrent(preview.it) ? (picker.mode === "wallpapers" && picker.wallScope === "this" ? "In use on this screen" : "In use now") : picker.mode === "live" && preview.it && preview.it.off ? "Press ↵ to turn the live wallpaper off" : "Press ↵ or click to apply"; size: Theme.tSub; color: Theme.textSecondary }
-            Label { visible: picker.mode === "live"; width: parent.width; wrapMode: Text.Wrap; text: "Add a clip: kuwai-wall add FILE.mp4 \"name\""; size: Theme.tFootnote; color: Theme.textTertiary }
+            Label {
+                width: parent.width
+                wrapMode: Text.Wrap
+                visible: picker.needsRender
+                text: KoiRender.state === "failed" ? (KoiRender.message || "The pond couldn’t be rendered.") : KoiRender.state === "rendering"
+                    ? (KoiRender.progress > 0 ? "Rendering · " + KoiRender.progress + "%" : "Preparing the pond…")
+                    : "Render once to add this pond. It takes several minutes."
+                size: Theme.tSub
+                color: KoiRender.state === "failed" ? Theme.orange : Theme.textSecondary
+                Accessible.role: Accessible.StatusBar
+            }
+            Ui.Button {
+                visible: picker.needsRender && KoiRender.state !== "rendering"
+                text: KoiRender.state === "failed" ? "Retry render" : "Render"
+                onClicked: { picker.touched = true; KoiRender.start(); }
+            }
+            Label { visible: !picker.needsRender && !applyLine.visible; text: picker.isItemCurrent(preview.it) ? (picker.mode === "wallpapers" && picker.wallScope === "this" ? "In use on this screen" : "In use now") : picker.mode === "live" && preview.it && preview.it.off ? "Press ↵ to turn the live wallpaper off" : "Press ↵ or click to apply"; size: Theme.tSub; color: Theme.textSecondary }
+            Label { visible: picker.mode === "live" && !picker.pondSelected; width: parent.width; wrapMode: Text.Wrap; text: "Add a clip: kuwai wall add FILE.mp4 \"name\""; size: Theme.tFootnote; color: Theme.textTertiary }
             Label { visible: picker.mode === "saver"; width: parent.width; wrapMode: Text.Wrap; text: "Add a clip: kuwai saver add FILE.mp4"; size: Theme.tFootnote; color: Theme.textTertiary }
         }
     }
@@ -735,6 +778,13 @@ FocusScope {
                     opacity: status === Image.Ready ? 1 : 0
                     Behavior on opacity { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 }
+                Ui.LevelBar {
+                    visible: !!card.modelData.pond && KoiRender.state === "rendering"
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.s2 }
+                    value: KoiRender.progress / 100
+                    trackColor: Theme.chip
+                    Accessible.name: "Pond render progress"
+                }
                 Row {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     height: 5
@@ -820,7 +870,7 @@ FocusScope {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onPositionChanged: { picker.touched = true; picker.current = card.index; }
-                onClicked: picker.apply(card.index)
+                onClicked: { picker.touched = true; picker.current = card.index; if (!card.modelData.pond || card.modelData.path) picker.apply(card.index); }
                 Accessible.role: Accessible.ListItem
                 Accessible.name: card.modelData.name.replace(/-/g, " ")
                 Accessible.selected: card.on
@@ -838,7 +888,7 @@ FocusScope {
             // The keys that work on this tab. (It said "⇥ Themes" on Live, where
             // Tab goes to Screensaver; nothing after ⇥ on Screensaver; and
             // "F Favourite" on every tab, though only themes have favourites.)
-            model: [["← → ↑ ↓", "Choose"], ["↵", picker.mode === "saver" ? "Use" : "Apply"],
+            model: [["← → ↑ ↓", "Choose"], ...((picker.needsRender && KoiRender.state === "rendering") ? [] : [["↵", picker.needsRender ? "Render" : picker.mode === "saver" ? "Use" : "Apply"]]),
                     ["Tab", ({ themes: "Wallpapers", wallpapers: "Live", live: "Screensaver", saver: "Themes" })[picker.mode]]]
                 .concat(picker.canPreview ? [["space", picker.previewPlaying ? "Stop preview" : "Preview"]] : [])
                 .concat(picker.mode === "saver" ? [["P", "Use and show now"]] : [])

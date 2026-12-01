@@ -7,6 +7,7 @@ Not covered by that license, and kept under their own terms:
 
 | What | Where | Terms |
 | --- | --- | --- |
+| Koi pond preview | `shell/assets/screensaver/koipond.jpg` | Rendered from koipond, © 2026 koipond contributors. [MIT license](shell/assets/screensaver/koipond.LICENSE) |
 | Phosphor icons | `shell/assets/phosphor/` | MIT (its own `LICENSE` there) |
 | Geist and Geist Mono | `shell/assets/fonts/` | SIL Open Font License 1.1 (its own `OFL.txt` there) |
 | Agent and tool logos (Anthropic, OpenAI, Gemini, …) | `shell/assets/brands/` | Trademarks of their owners, used only to identify each agent; no endorsement implied |
