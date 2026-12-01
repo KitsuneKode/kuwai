@@ -30,7 +30,7 @@ def make_fake_worktree(path):
 def test_help_does_not_act(tmp_path):
     base = tmp_path / "ksb"
     env = {**os.environ, "KUWAI_SBX_BASE": str(base)}
-    for sub in ([], ["start"], ["stop"], ["input"], ["capture"], ["hypr"], ["ipc"], ["logs"], ["wait"], ["doctor"]):
+    for sub in ([], ["start"], ["stop"], ["input"], ["capture"], ["record"], ["hypr"], ["ipc"], ["logs"], ["wait"], ["doctor"]):
         r = subprocess.run([str(BIN), *sub, "--help"], env=env, capture_output=True, text=True, timeout=5)
         assert r.returncode == 0, f"{sub} --help failed: {r.stderr}"
         assert "usage:" in r.stdout.lower()

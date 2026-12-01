@@ -42,6 +42,9 @@ DEFAULT_HARD_TTL_S = 2 * 3600
 UNTRUSTED_CAP = 120
 CAPTURE_NAME_RE = re.compile(r"\.cap-[0-9a-f]{12}\.png")
 CAPTURE_MAX_BYTES = 256 * 1024 * 1024
+RECORD_NAME_RE = re.compile(r"\.rec-[0-9a-f]{12}-\d{3}\.ppm")
+RECORD_MAX_MS = 10000
+RECORD_MAX_FRAMES = 600
 MAX_WAIT_TIMEOUT_S = 120.0
 DEFAULT_SETTLE_MS = 250
 MIN_SETTLE_MS = 50
@@ -1184,10 +1187,10 @@ def _inner_main(sid, worktree_str):
     signal.signal(signal.SIGTERM, _on_term)
     signal.signal(signal.SIGINT, _on_term)
 
-    def spawn(argv, env, log_path=None):
+    def spawn(argv, env, log_path=None, tied=True):
         fp = open(log_path, "ab") if log_path else subprocess.DEVNULL
         p = subprocess.Popen(
-            ["/usr/bin/setpriv", "--pdeathsig", "SIGKILL", "--"] + argv,
+            (["/usr/bin/setpriv", "--pdeathsig", "SIGKILL", "--"] if tied else []) + argv,
             env=env,
             stdin=subprocess.DEVNULL,
             stdout=fp,
@@ -1606,6 +1609,28 @@ def _inner_main(sid, worktree_str):
                 except (OSError, vinput.VirtualPointerError) as exc:
                     return {"ok": False, "code": "input_failed", "message": str(exc)}
 
+            if op == "record":
+                crop = str(req.get("crop") or "")
+                cm = re.fullmatch(r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)", crop)
+                if not cm:
+                    return {"ok": False, "code": "bad_crop", "message": f"invalid crop: {crop!r}", "hint": "use WxH+X+Y"}
+                span = min(RECORD_MAX_MS, max(50, int(req.get("ms", 1000))))
+                token = secrets.token_hex(6)
+                region = f"{cm.group(3)},{cm.group(4)} {cm.group(1)}x{cm.group(2)}"
+                frames = []
+                t0 = time.monotonic()
+                while (time.monotonic() - t0) * 1000 < span and len(frames) < RECORD_MAX_FRAMES and not stop_flag[0]:
+                    name = f".rec-{token}-{len(frames):03d}.ppm"
+                    at = round((time.monotonic() - t0) * 1000)
+                    try:
+                        r = subprocess.run(["/usr/bin/grim", "-t", "ppm", "-g", region, str(rt / name)], env=c_env, capture_output=True, text=True, timeout=3.0)
+                    except subprocess.TimeoutExpired:
+                        break
+                    if r.returncode != 0 or not (rt / name).is_file():
+                        return {"ok": False, "code": "capture_failed", "message": r.stderr.strip() or f"grim exited {r.returncode}", "frames": [f["name"] for f in frames]}
+                    frames.append({"name": name, "at": at})
+                return {"ok": True, "frames": frames, "ms": round((time.monotonic() - t0) * 1000)}
+
             if op == "capture":
                 t0 = time.monotonic()
                 cap_name = f".cap-{secrets.token_hex(6)}.png"
@@ -1671,7 +1696,7 @@ def _inner_main(sid, worktree_str):
                 except (ValueError, subprocess.TimeoutExpired):
                     before_addrs = set()
                 try:
-                    app = spawn([str(a) for a in argv], c_env)
+                    app = spawn([str(a) for a in argv], c_env, tied=False)
                 except OSError as exc:
                     return {"ok": False, "code": "launch_failed", "message": str(exc)}
                 deadline = time.monotonic() + timeout_s
@@ -2304,6 +2329,43 @@ def cmd_capture(args, env=None):
     return out
 
 
+def cmd_record(args, env=None):
+    env = os.environ if env is None else env
+    base = sandbox_base_dir(env)
+    meta_dir, rt_dir, state, ctl_sock = load_live_sandbox(base, args.id)
+    span = min(RECORD_MAX_MS, max(50, int(args.ms)))
+    reply = ctl_request(ctl_sock, {"op": "record", "crop": args.crop, "ms": span}, timeout=span / 1000 + 10.0)
+    names = [f.get("name", "") if isinstance(f, dict) else "" for f in reply.get("frames", [])]
+    dest = Path(args.out).expanduser().resolve() if args.out else cache_root(env) / "records" / args.id / f"rec-{int(time.time() * 1000)}"
+    dest.mkdir(mode=0o700, parents=True, exist_ok=True)
+    kept = []
+    for i, f in enumerate(reply.get("frames", [])):
+        name = names[i]
+        if not RECORD_NAME_RE.fullmatch(name):
+            raise SandboxError("not_a_sandbox_socket", f"sandbox returned an unexpected frame name: {cap_untrusted(name)!r}", f"kuwai-sandbox-session stop {args.id}")
+        src = rt_dir / name
+        try:
+            fd = os.open(str(src), os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        except OSError:
+            continue
+        with os.fdopen(fd, "rb") as fp:
+            st = os.fstat(fp.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_size > CAPTURE_MAX_BYTES:
+                raise SandboxError("not_a_sandbox_socket", "sandbox frame is not a plain file it wrote", f"kuwai-sandbox-session stop {args.id}")
+            raw = fp.read(CAPTURE_MAX_BYTES + 1)
+        src.unlink(missing_ok=True)
+        if raw[:2] != b"P6":
+            continue
+        import io
+        from PIL import Image
+        out = dest / f"{i:03d}-{int(f.get('at', 0)):05d}ms.png"
+        Image.open(io.BytesIO(raw)).save(out, format="PNG")
+        kept.append(str(out))
+    if not reply.get("ok"):
+        raise SandboxError(reply.get("code", "record_failed"), reply.get("message", "record failed"), reply.get("hint", ""))
+    return {"ok": True, "id": args.id, "cmd": "record", "dir": str(dest), "frames": len(kept), "ms": reply.get("ms", 0)}
+
+
 HELP_EPILOG = """Examples:
   kuwai-sandbox-session start --worktree .worktrees/my-fix --monitors dual
   kuwai-sandbox-session wait  k7q2 --layer kuwai-islandbar
@@ -2396,6 +2458,12 @@ def build_parser():
     p_cap.add_argument("--elements", action="store_true", help="include shell IPC state dumps plus layers/clients")
     p_cap.add_argument("--out", default=None, help="destination PNG path")
     p_cap.add_argument("--timeout", type=float, default=5.0)
+
+    p_rec = sub.add_parser("record", help="film a screen region: PNG frames via grim in a loop, as fast as it goes")
+    p_rec.add_argument("id")
+    p_rec.add_argument("--crop", required=True, help="region WxH+X+Y in global coordinates")
+    p_rec.add_argument("--ms", type=int, default=1000, help=f"how long to film (at most {RECORD_MAX_MS})")
+    p_rec.add_argument("--out", default=None, help="folder for the frames (NNN-<ms>.png)")
 
     p_wait = sub.add_parser("wait", help="wait for a layer, window class, log regex, or settled geometry")
     p_wait.add_argument("id")
@@ -2498,6 +2566,11 @@ def dispatch(argv=None, env=None):
 
         if args.cmd == "capture":
             res = cmd_capture(args, env=env)
+            print(json.dumps(res))
+            return 0
+
+        if args.cmd == "record":
+            res = cmd_record(args, env=env)
             print(json.dumps(res))
             return 0
 
