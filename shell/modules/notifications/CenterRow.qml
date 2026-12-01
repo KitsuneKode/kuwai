@@ -25,7 +25,7 @@ Item {
     readonly property bool critical: it.severity === "critical"
     readonly property bool warning: it.severity === "warning"
     readonly property color accent: critical ? Theme.red : warning ? Theme.orange : "transparent"
-    readonly property bool unread: it.time > Notifs.lastSeen
+    readonly property bool unread: !Notifs.isRead(it)
 
     property real reveal: 0
     property bool removing: false

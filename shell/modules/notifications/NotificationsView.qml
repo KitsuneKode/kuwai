@@ -31,7 +31,7 @@ Item {
     onFilterChanged: center.snap()
 
     function passesFilter(i) {
-        if (filter === "unread") return i.time > Notifs.lastSeen;
+        if (filter === "unread") return !Notifs.isRead(i);
         if (filter === "important") return i.severity === "critical" || i.severity === "warning";
         return true;
     }
@@ -203,7 +203,7 @@ Item {
         width: parent.width
     }
 
-    readonly property int unreadCount: Notifs.items.filter(i => !i.discard && i.time > Notifs.lastSeen).length
+    readonly property int unreadCount: Notifs.items.filter(i => !i.discard && !Notifs.isRead(i)).length
     Item {
         id: filterBar
         y: filterRow.y

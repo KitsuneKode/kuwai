@@ -8569,24 +8569,49 @@
       "context": 350000,
       "window": 475000
      }
-    },
-    "ports": [
-     {
-      "port": 3000,
-      "proc": "node",
-      "project": "marketplace",
-      "pid": 1,
-      "local": true
-     },
-     {
-      "port": 5173,
-      "proc": "bun",
-      "project": "portfolio",
-      "pid": 2,
-      "local": true
-     }
+    }
+   },
+   "late": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       }
+      ]
+     ]
     ]
-   }
+   ]
   },
   {
    "id": "agents/worst",
@@ -15201,34 +15226,81 @@
    ],
    "kind": "worst",
    "props": {
-    "ports": [
-     {
-      "port": 3000,
-      "proc": "node",
-      "what": "next dev",
-      "project": "my-site",
-      "pid": 4242,
-      "start": 123,
-      "age": 86400,
-      "agent": "Codex",
-      "local": true
-     },
-     {
-      "port": 5173,
-      "proc": "node",
-      "what": "vite",
-      "project": "a-much-longer-project-name-for-the-dashboard",
-      "pid": 4343,
-      "start": 124,
-      "age": 1800,
-      "agent": "Claude",
-      "local": false
-     }
-    ],
     "forcePid": 4242,
     "forceStart": "123",
     "stopNote": ":3000 didn't stop · Force stop ends it"
-   }
+   },
+   "late": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       },
+       {
+        "port": 5432,
+        "host": "192.168.1.20",
+        "proc": "postgres",
+        "what": "postgres",
+        "project": "household",
+        "pid": 4303,
+        "start": 1003,
+        "age": 172800,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 92600000,
+        "cpu": 0.4,
+        "local": false
+       },
+       {
+        "port": 8080,
+        "host": "0.0.0.0",
+        "proc": "python",
+        "what": "uvicorn api",
+        "project": "shopfront",
+        "pid": 4304,
+        "start": 1004,
+        "age": 540,
+        "agent": "agy",
+        "parentApp": "Kitty",
+        "memBytes": 145000000,
+        "cpu": 5.7,
+        "local": false
+       }
+      ]
+     ]
+    ]
+   ]
   },
   {
    "id": "lock/rest",

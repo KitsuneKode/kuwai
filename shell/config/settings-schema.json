@@ -1011,7 +1011,7 @@
       "default": true,
       "section": "bar",
       "label": "Local servers in Agents",
-      "detail": "The Agents panel lists the dev servers your projects are running, with Open",
+      "detail": "The Agents panel says how many dev servers your projects are running; System → Ports has them",
       "group": "",
       "searchTerms": "local servers ports dev server localhost open agents",
       "requires": [],
