@@ -88,6 +88,7 @@ Row {
                 size: morph.size; weight: morph.weight; rounded: morph.rounded; color: morph.color
                 font.features: Theme.numeralFeatures(morph.rounded, true)
                 layer.enabled: visible
+                layer.smooth: true
                 layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: Math.min(1, cell.t * 1.4) }
             }
             // Arriving: from below, out of a blur.
@@ -100,6 +101,7 @@ Row {
                 size: morph.size; weight: morph.weight; rounded: morph.rounded; color: morph.color
                 font.features: Theme.numeralFeatures(morph.rounded, true)
                 layer.enabled: cell.t < 1
+                layer.smooth: true
                 layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: Math.max(0, 1 - cell.t * 1.5) }
             }
         }

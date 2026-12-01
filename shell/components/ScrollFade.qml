@@ -91,6 +91,7 @@ QtObject {
         layered = scrolls;
         if (layered) {
             flickable.layer.enabled = true;
+            flickable.layer.smooth = true;
             flickable.layer.effect = effect;
         } else {
             flickable.layer.effect = null;

@@ -90,6 +90,7 @@ Item {
         Item {
             anchors.fill: parent
             layer.enabled: true
+            layer.smooth: true
             Image {
                 id: wall
                 anchors.fill: parent
@@ -109,6 +110,7 @@ Item {
         Item {
             anchors.fill: parent
             layer.enabled: true
+            layer.smooth: true
             opacity: (view.artShown ? 1 : 0) * (1 - view.u)
             visible: opacity > 0.01
             Behavior on opacity { NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
