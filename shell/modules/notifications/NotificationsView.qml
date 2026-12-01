@@ -227,8 +227,8 @@ Item {
                 readonly property bool on: view.filter === modelData.id
                 height: Theme.sp(28); radius: height / 2
                 width: chipRow.implicitWidth + 2 * Theme.s3
-                scale: chipArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
-                Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                scale: chipArea.pressed ? Theme.pressScale : 1
+                Behavior on scale { NumberAnimation { duration: chipArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 color: on ? Theme.platter : chipArea.containsMouse ? Theme.platterDim : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                 Row {

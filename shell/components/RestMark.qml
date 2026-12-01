@@ -52,8 +52,8 @@ Item {
         id: row
         anchors.centerIn: parent
         spacing: 4
-        scale: area.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
-        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        scale: area.pressed ? Theme.pressScaleSmall : 1
+        Behavior on scale { NumberAnimation { duration: area.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         Label {
             visible: mark.wordmark !== ""
             anchors.verticalCenter: parent.verticalCenter

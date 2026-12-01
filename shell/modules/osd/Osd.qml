@@ -790,9 +790,9 @@ Scope {
                 anchors.leftMargin: 15
                 anchors.verticalCenter: parent.verticalCenter
                 color: root.kind !== "brightness" && platterArea.containsMouse ? Theme.pillHover : root.muted ? Theme.platterDim : Theme.platter
-                scale: platterArea.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
+                scale: platterArea.pressed ? Theme.pressScaleSmall : 1
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                Behavior on scale { NumberAnimation { duration: platterArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 MouseArea {
                     id: platterArea
                     anchors.fill: parent

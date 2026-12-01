@@ -518,9 +518,9 @@ Item {
                     width: srcRow.implicitWidth + 16
                     radius: Theme.r1
                     color: Qt.rgba(1, 1, 1, srcArea.containsMouse ? 0.09 : 0.05)
-                    scale: srcArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
+                    scale: srcArea.pressed ? Theme.pressScale : 1
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    Behavior on scale { NumberAnimation { duration: srcArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     Row {
                         id: srcRow
                         anchors.centerIn: parent

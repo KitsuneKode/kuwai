@@ -557,10 +557,10 @@ Scope {
                                     border.color: Theme.edge(1)
                                     opacity: show ? 1 : 0
                                     visible: opacity > 0.01
-                                    scale: tbArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
+                                    scale: tbArea.pressed ? Theme.pressScale : 1
                                     Behavior on opacity { NumberAnimation { duration: toBottom.show ? Theme.enterMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                                     Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                                    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                                    Behavior on scale { NumberAnimation { duration: tbArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                                     Icon { anchors.centerIn: parent; name: "arrow-down"; style: "bold"; size: 14; color: Theme.textPrimary }
                                     NumberAnimation {
                                         id: glideDown

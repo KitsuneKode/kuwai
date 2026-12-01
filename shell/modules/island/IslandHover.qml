@@ -365,8 +365,8 @@ Item {
                         width: Theme.sp(32); height: Theme.sp(30); radius: height / 2
                         opacity: modelData.ok ? 1 : 0.35
                         color: tbArea.containsMouse ? Theme.pillHover : "transparent"
-                        scale: tbArea.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
-                        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                        scale: tbArea.pressed ? Theme.pressScaleSmall : 1
+                        Behavior on scale { NumberAnimation { duration: tbArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         Icon { anchors.centerIn: parent; nerd: tb.modelData.g; style: "fill"; size: tb.modelData.big ? Theme.sp(Theme.tTitle3) : Theme.sp(Theme.tCallout); color: Theme.textPrimary }
                         MouseArea { id: tbArea; anchors.fill: parent; enabled: tb.modelData.ok; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tb.modelData.on() }
                         Accessible.role: Accessible.Button
@@ -856,8 +856,8 @@ Item {
                 width: updRow.implicitWidth + 16
                 Behavior on width { NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 clip: true
-                scale: updArea.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
-                Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                scale: updArea.pressed ? Theme.pressScaleSmall : 1
+                Behavior on scale { NumberAnimation { duration: updArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 readonly property bool hot: updArea.containsMouse
                 color: Qt.alpha(Theme.accent, Updates.running ? 0.12 : hot ? 0.28 : 0.16)
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }

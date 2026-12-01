@@ -787,8 +787,8 @@ FocusScope {
                         Rectangle { required property var modelData; width: shot.width / card.modelData.palette.length; height: 5; color: modelData }
                     }
                 }
-                scale: cardArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
-                Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                scale: cardArea.pressed ? Theme.pressScale : 1
+                Behavior on scale { NumberAnimation { duration: cardArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             }
             // Selection ring (keyboard / pointer) and the current one's check.
             Rectangle {

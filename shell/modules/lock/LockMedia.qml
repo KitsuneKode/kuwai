@@ -127,8 +127,8 @@ Item {
                     width: 34; height: 34; radius: 17
                     opacity: b.ok ? 1 : 0.35
                     color: bArea.containsMouse ? Theme.wash(4) : "transparent"
-                    scale: bArea.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
-                    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    scale: bArea.pressed ? Theme.pressScaleSmall : 1
+                    Behavior on scale { NumberAnimation { duration: bArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: b.g; font.family: Theme.fontGlyph; font.pixelSize: b.big ? 22 : 17; color: "white" }
                     MouseArea { id: bArea; anchors.fill: parent; enabled: b.ok; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: b.press() }
                     activeFocusOnTab: b.ok

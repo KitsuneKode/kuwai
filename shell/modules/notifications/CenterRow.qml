@@ -124,8 +124,8 @@ Item {
     Accessible.selected: row.selected
     Accessible.onPressAction: row.selectRow()
     // Press feedback, kept tiny: rows are hit often.
-    scale: tapH.pressed && !Theme.reduceMotion ? Theme.pressScaleRow : 1
-    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    scale: tapH.pressed ? Theme.pressScaleRow : 1
+    Behavior on scale { NumberAnimation { duration: tapH.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     TapHandler {
         id: tapH
         acceptedButtons: Qt.LeftButton

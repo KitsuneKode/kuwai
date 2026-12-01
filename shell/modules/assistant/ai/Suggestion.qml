@@ -14,9 +14,9 @@ Rectangle {
     color: area.containsMouse ? Theme.tileHover : Theme.tileRest
     border.width: 1
     border.color: Qt.rgba(1, 1, 1, area.containsMouse ? 0.14 : 0.08)
-    scale: area.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
+    scale: area.pressed ? Theme.pressScale : 1
 
-    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    Behavior on scale { NumberAnimation { duration: area.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
     Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
 

@@ -594,9 +594,9 @@ Rectangle {
                     radius: 15
                     anchors.verticalCenter: parent.verticalCenter
                     color: Qt.rgba(1, 1, 1, modelArea.containsMouse || (root.picker && root.picker.open) ? 0.10 : 0.05)
-                    scale: modelArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
+                    scale: modelArea.pressed ? Theme.pressScale : 1
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    Behavior on scale { NumberAnimation { duration: modelArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
                     Row {
                         id: modelRow
@@ -665,9 +665,9 @@ Rectangle {
                     color: stopping
                         ? (btnArea.containsMouse ? Theme.red : Qt.alpha(Theme.red, 0.90))
                         : (root.canSend ? (btnArea.containsMouse ? Theme.accent : Qt.alpha(Theme.accent, 0.92)) : Theme.wash(2))
-                    scale: btnArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
+                    scale: btnArea.pressed ? Theme.pressScale : 1
 
-                    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    Behavior on scale { NumberAnimation { duration: btnArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
 
                     Icon {

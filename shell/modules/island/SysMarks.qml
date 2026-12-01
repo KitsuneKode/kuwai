@@ -101,8 +101,8 @@ Row {
             id: limRow
             anchors.centerIn: parent
             spacing: 5
-            scale: limArea.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
-            Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            scale: limArea.pressed ? Theme.pressScaleSmall : 1
+            Behavior on scale { NumberAnimation { duration: limArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 20; height: 20

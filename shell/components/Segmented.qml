@@ -162,8 +162,8 @@ Rectangle {
                 onNaturalChanged: seg.measureLater()
                 width: natural + seg.extra
                 height: seg.height - seg.pad * 2
-                scale: optArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
-                Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                scale: optArea.pressed ? Theme.pressScale : 1
+                Behavior on scale { NumberAnimation { duration: optArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
                 Row {
                     id: inner

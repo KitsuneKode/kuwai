@@ -270,9 +270,9 @@ FocusScope {
                             color: selected ? "transparent" : pillArea.containsMouse ? Theme.wash(2) : Theme.wash(1)
                             border.width: selected ? 0 : 1
                             border.color: Theme.edge(1)
-                            scale: pillArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
+                            scale: pillArea.pressed ? Theme.pressScale : 1
                             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                            Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                            Behavior on scale { NumberAnimation { duration: pillArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
                             Row {
                                 id: pillRow

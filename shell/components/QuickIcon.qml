@@ -52,9 +52,9 @@ Item {
         size: Math.round(q.glyphSize)
         active: q.on
         color: q.on ? q.tone : (area.containsMouse ? Theme.textSecondary : q.offTone)
-        scale: area.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
+        scale: area.pressed ? Theme.pressScaleSmall : 1
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        Behavior on scale { NumberAnimation { duration: area.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     }
     MouseArea {
         id: area
