@@ -74,6 +74,8 @@ function strings(list, n) {
     return (Array.isArray(list) ? list : []).slice(0, n).map(x => String(x || '')).filter(x => x);
 }
 
+const CARD_ID = /^[a-z0-9]{1,40}$/;
+
 export function doEnding(record, now) {
     if (!record || typeof record !== 'object') return null;
     const result = String(record.result || '');
@@ -98,7 +100,6 @@ export function doEnding(record, now) {
     });
 }
 
-const CARD_ID = /^[a-z0-9]{1,40}$/;
 const AGENT_VERBS = ['allow', 'allow_always', 'deny', 'stop', 'tell', 'agent', 'slash', 'status'];
 
 export function redact(e) {

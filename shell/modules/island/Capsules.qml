@@ -119,7 +119,7 @@ Row {
             readonly property bool on: ws === caps.bar.activeWs
             readonly property bool used: modelData.used !== undefined ? modelData.used : caps.bar.mine.some(w => w.id === ws && w.toplevels && w.toplevels.values.length > 0)
             // The first guest (another screen's workspace) keeps a little distance.
-            readonly property bool firstGuest: guest && (index === 0 || !caps.bar.wsList[index - 1].guest)
+            readonly property bool firstGuest: guest && (index === 0 || !(caps.bar.wsList[index - 1] || {}).guest)
             // Sizes from the reference: short stubs, the current one a tall
             // capsule; snapped to whole device pixels so edges stay crisp at
             // fractional scales.
