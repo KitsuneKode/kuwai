@@ -1,5 +1,9 @@
 local ROOT = "/var/lib/kuwai-greeter"
 
+hl.on("hyprland.start", function()
+	hl.exec_cmd(ROOT .. "/start")
+end)
+
 local function read_line(path)
 	local f = io.open(path, "r")
 	if not f then
@@ -10,13 +14,17 @@ local function read_line(path)
 	return l
 end
 
-local nvidia, others = nil, {}
+local nvidia, integrated, others = nil, nil, {}
 for n = 0, 7 do
 	local vendor = read_line("/sys/class/drm/card" .. n .. "/device/vendor")
 	if vendor == "0x10de" then
 		nvidia = "/dev/dri/card" .. n
 	elseif vendor then
-		others[#others + 1] = "/dev/dri/card" .. n
+		local dev = "/dev/dri/card" .. n
+		if vendor == "0x8086" or (vendor == "0x1002" and read_line("/sys/class/drm/card" .. n .. "/device/boot_vga") == "1") then
+			integrated = integrated or dev
+		end
+		others[#others + 1] = dev
 	end
 end
 if nvidia then
@@ -34,8 +42,10 @@ if nvidia then
 		others[#others + 1] = nvidia
 	end
 end
-if #others > 1 then
-	hl.env("AQ_DRM_DEVICES", table.concat(others, ":"))
+if os.getenv("KUWAI_GREETER_SAFE_MODE") == "1" and integrated then
+	pcall(hl.env, "AQ_DRM_DEVICES", integrated)
+elseif #others > 1 then
+	pcall(hl.env, "AQ_DRM_DEVICES", table.concat(others, ":"))
 end
 
 local CONF = ROOT .. "/home/.config/kuwai-greeter.conf"
@@ -98,12 +108,6 @@ local function monitor(v)
 		scale = scale,
 		transform = transform,
 	}
-	if depth == 10 then
-		m.bitdepth = 10
-	end
-	if colour ~= "" then
-		m.cm = colour
-	end
 	return m
 end
 
@@ -168,11 +172,11 @@ if not ok or not conf then
 	conf = { kb = DEFAULT_KB, screens = {} }
 end
 for _, m in ipairs(conf.screens) do
-	hl.monitor(m)
+	pcall(hl.monitor, m)
 end
-hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+pcall(hl.monitor, { output = "", mode = "preferred", position = "auto", scale = 1 })
 
-hl.config({
+pcall(hl.config, {
 	input = {
 		kb_layout = conf.kb.kb_layout,
 		kb_variant = conf.kb.kb_variant,
@@ -190,10 +194,6 @@ hl.config({
 	animations = { enabled = false },
 	ecosystem = { no_update_news = true, no_donation_nag = true },
 })
-
-hl.on("hyprland.start", function()
-	hl.exec_cmd(ROOT .. "/start")
-end)
 
 for _, k in ipairs({
 	{ "XF86MonBrightnessUp", ROOT .. "/keys brightness up" },

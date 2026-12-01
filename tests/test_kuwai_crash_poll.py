@@ -91,3 +91,18 @@ def test_a_crash_inside_a_container_is_not_reported(tmp_path):
     out = subprocess.run([str(BIN)], env=env, capture_output=True, text=True, check=True).stdout
     rows = [json.loads(l) for l in out.splitlines() if l.strip()]
     assert [r["exe"] for r in rows] == ["/usr/bin/qs"], "a test container's Hyprland is not your desktop's"
+
+
+def test_crash_history_retains_the_latest_500_entries(tmp_path):
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    make_fake_coredumpctl(fake_bin, [{"time": 650, "pid": 1, "uid": os.getuid(), "sig": 11, "exe": "app"}])
+    state = tmp_path / "state/kuwai"
+    state.mkdir(parents=True)
+    path = state / "crashes-seen.json"
+    path.write_text(json.dumps({f"{i}-1-app": True for i in range(1, 601)}))
+    env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "XDG_STATE_HOME": str(state.parent)}
+    subprocess.run([BIN], env=env, capture_output=True, check=True)
+    seen = json.loads(path.read_text())
+    assert len(seen) == 500
+    assert "650-1-app" in seen and "1-1-app" not in seen

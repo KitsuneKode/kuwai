@@ -25,6 +25,9 @@ Singleton {
         save();
     }
     function stop() { on = false; until = 0; save(); }
+    property bool news: false
+    onOnChanged: { news = on && loaded; if (news) newsFor.restart(); else newsFor.stop(); }
+    Timer { id: newsFor; interval: Theme.markNewsMs; onTriggered: root.news = false }
     function save() { if (loaded) state.setText(JSON.stringify({ on: on, until: until }) + "\n"); }
     function expire() {
         if (on && Ladder.caffeineOver(until, Date.now(), UPower.onBattery)) stop();

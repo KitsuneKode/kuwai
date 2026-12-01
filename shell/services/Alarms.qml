@@ -126,6 +126,7 @@ Singleton {
     property bool loaded: false
     FileView {
         id: store
+        atomicWrites: true
         path: root.file
         printErrors: false
         onLoaded: { try { root.items = (JSON.parse(text()) || []).sort((a, b) => a.at - b.at); } catch (e) {} root.loaded = true; root.armWake(); }

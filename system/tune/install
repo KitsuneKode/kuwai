@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -eu
+set -euo pipefail
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 ROOT=""; DRY=0; TRUST=0; MODE=install; REBUILD=1; ONLY=""; SKIP=""
 ALL="sysctl thp zram oomd logind resolved initramfs wait-online sleep-stats power thermald nvidia-rtd3 cpuidle nvme session zswap"
@@ -152,40 +152,117 @@ applies() {
 
 recorded() { [ -r "$MANIFEST" ] && grep -qxF -- "$1" "$MANIFEST"; }
 
-record() {
-    [ $DRY = 1 ] && return 0
-    recorded "$1" && return 0
-    install -d -m 0755 "${OWN[@]}" "$KEEP"
-    printf '%s\n' "$1" >>"$MANIFEST"
-    chmod 0644 "$MANIFEST"
+staged=
+receipt=
+cleanup() {
+    if [ -n "$staged" ]; then rm -f -- "$staged"; fi
+    if [ -n "$receipt" ]; then rm -f -- "$receipt"; fi
 }
 
-forget() {
+rewrite_manifest() {
+    receipt=$(mktemp "$KEEP/.installed.XXXXXX")
+    "$@" >"$receipt"
+    chmod 0644 "$receipt"
+    if ! cmp -s -- "$receipt" "$MANIFEST"; then
+        mv -fT -- "$receipt" "$MANIFEST"
+    else
+        rm -f -- "$receipt"
+    fi
+    receipt=
+}
+
+manifest_input() {
+    if [ -r "$MANIFEST" ]; then printf '%s' "$MANIFEST"; else printf /dev/null; fi
+}
+
+edit_record() {
     [ $DRY = 1 ] && return 0
-    [ -r "$MANIFEST" ] || return 0
-    grep -vxF -- "$1" "$MANIFEST" >"$MANIFEST.new" || true
-    chmod 0644 "$MANIFEST.new"
-    mv -f -- "$MANIFEST.new" "$MANIFEST"
+    rewrite_manifest awk -v old="$1" -v new="$2" '
+        $0 != old { print }
+        END { if (new != "") print new }
+    ' "$(manifest_input)"
+}
+
+record() {
+    if recorded "$1"; then return 0; fi
+    edit_record "$1" "$1"
+}
+
+forget() { edit_record "$1" ""; }
+
+file_hash() {
+    awk -v kind="$1" -v path="$2" '
+        $1 == kind && $2 == path { sum=$3 }
+        END { if (sum != "") print sum }
+    ' "$(manifest_input)"
+}
+
+finish_file() {
+    [ $DRY = 1 ] && return 0
+    rewrite_manifest awk -v path="$1" -v sum="$2" '
+        !(($1 == "file" || $1 == "pending") && $2 == path) { print }
+        END { if (sum != "") print "file " path " " sum }
+    ' "$(manifest_input)"
+}
+
+file_sum() {
+    [ ! -L "$1" ] && [ -f "$1" ] || return 0
+    sha256sum <"$1" | cut -d' ' -f1
+}
+
+recover_file() {
+    local rel=$1 pending current
+    pending=$(file_hash pending "$rel")
+    [ -n "$pending" ] || return 0
+    current=$(file_sum "$ROOT/$rel")
+    if [ "$current" = "$pending" ]; then
+        finish_file "$rel" "$pending"
+    else
+        finish_file "$rel" "$(file_hash file "$rel")"
+    fi
 }
 
 put() {
-    local rel=$1 mode=0644
+    local rel=$1 mode=0644 sum old current dest=$ROOT/$1
     [ "${rel#usr/lib/systemd/system-sleep/}" != "$rel" ] && mode=0755
     [ "${rel#usr/local/lib/kuwai/}" != "$rel" ] && mode=0755
-    act install -D -m "$mode" "${OWN[@]}" "$HERE/$rel" "$ROOT/$rel"
-    record "file $rel $(sha256sum <"$HERE/$rel" | cut -d' ' -f1)"
+    if [ $DRY = 1 ]; then
+        act install -D -m "$mode" "${OWN[@]}" "$HERE/$rel" "$dest"
+        return
+    fi
+    recover_file "$rel"
+    sum=$(file_sum "$HERE/$rel")
+    old=$(file_hash file "$rel")
+    current=$(file_sum "$dest")
+    if [ -L "$dest" ] || { [ -e "$dest" ] && [ "$current" != "$old" ] && [ "$current" != "$sum" ]; }; then
+        say "left /$rel: it differs from the installed copy"
+        return
+    fi
+    if [ "$current" = "$sum" ] && [ "$old" = "$sum" ] &&
+        [ "0$(stat -c %a -- "$dest")" = "$mode" ]; then return; fi
+    mkdir -p -- "${dest%/*}"
+    staged=$(mktemp "${dest%/*}/.kuwai-tune.XXXXXX")
+    install -m "$mode" "${OWN[@]}" "$HERE/$rel" "$staged"
+    sum=$(file_sum "$staged")
+    record "pending $rel $sum"
+    mv -fT -- "$staged" "$dest"
+    staged=
+    finish_file "$rel" "$sum"
 }
 
 take() {
-    local rel=$1 line sum
-    line=$(grep -m1 "^file $rel " "$MANIFEST" 2>/dev/null || true)
-    [ -n "$line" ] || return 0
-    sum=${line##* }
-    if [ ! -e "$ROOT/$rel" ]; then
-        forget "$line"
-    elif [ "$(sha256sum <"$ROOT/$rel" | cut -d' ' -f1)" = "$sum" ]; then
+    local rel=$1 sum current pending
+    recover_file "$rel"
+    sum=$(file_hash file "$rel")
+    current=$(file_sum "$ROOT/$rel")
+    pending=$(file_hash pending "$rel")
+    if [ -n "$pending" ] && [ "$current" = "$pending" ]; then sum=$pending; fi
+    [ -n "$sum" ] || return 0
+    if [ ! -e "$ROOT/$rel" ] && [ ! -L "$ROOT/$rel" ]; then
+        finish_file "$rel" ""
+    elif [ "$current" = "$sum" ]; then
         act rm -f -- "$ROOT/$rel"
-        forget "$line"
+        finish_file "$rel" ""
     else
         say "left /$rel: it changed after kuwai installed it"
     fi
@@ -211,7 +288,7 @@ state_of() {
         return
     fi
     for rel in $(files_of "$p"); do
-        if grep -q "^file $rel " "$MANIFEST" 2>/dev/null; then any=1; else all=0; fi
+        if [ -n "$(file_hash file "$rel")$(file_hash pending "$rel")" ]; then any=1; else all=0; fi
     done
     while read -r u; do
         [ -n "$u" ] || continue
@@ -258,6 +335,34 @@ unsvc() {
     forget "$line"
 }
 
+if [ $DRY = 0 ]; then
+    if [ -L "$KEEP" ] || [ -L "$MANIFEST" ] || { [ -e "$MANIFEST" ] && [ ! -f "$MANIFEST" ]; }; then
+        say "refused: the tuning receipt or its directory is a symlink" >&2
+        exit 1
+    fi
+    install -d -m 0755 "${OWN[@]}" "$KEEP"
+    exec 9<"$KEEP"
+    flock -x 9
+    trap cleanup EXIT
+    trap 'exit 1' HUP INT TERM
+    if [ -f "$MANIFEST" ]; then
+        on_disk=
+        for rel in $(awk '$1 == "file" { n[$2]++ } END { for (k in n) if (n[k] > 1) print k }' "$MANIFEST"); do
+            on_disk="$on_disk $rel=$(file_sum "$ROOT/$rel")"
+        done
+        rewrite_manifest awk -v on_disk="$on_disk" '
+            BEGIN { n = split(on_disk, pairs, " "); for (i = 1; i <= n; i++) { eq = index(pairs[i], "="); disk[substr(pairs[i], 1, eq - 1)] = substr(pairs[i], eq + 1) } }
+            { rows[NR]=$0 }
+            $1 == "file" { keys[NR]=$2; latest[$2]=NR; if ($2 in disk && disk[$2] == $3) matching[$2]=NR }
+            END {
+                for (k in matching) latest[k] = matching[k]
+                for (i=1; i<=NR; i++)
+                    if (!(i in keys) || latest[keys[i]] == i) print rows[i]
+            }
+        ' "$MANIFEST"
+    fi
+fi
+
 REBUILT=0
 rebuild() {
     [ $REBUILD = 1 ] || { say "the boot image isn't rebuilt (--no-initramfs): run mkinitcpio -P before rebooting"; return 0; }
@@ -288,7 +393,7 @@ if [ $MODE = undo ]; then
         fi
         had=0
         for rel in $(files_of "$p"); do
-            grep -q "^file $rel " "$MANIFEST" 2>/dev/null && had=1
+            [ -z "$(file_hash file "$rel")$(file_hash pending "$rel")" ] || had=1
             take "$rel"
         done
         [ $had = 1 ] || continue

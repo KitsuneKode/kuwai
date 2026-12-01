@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import time
+from pathlib import Path
 
 
 def output_identity(monitor):
@@ -176,29 +177,16 @@ def connected_screen_walls(state_home, fallback_wall="", monitors=None):
     return info, by_connector
 
 
-def ensure_awww_daemon(exe):
-    if subprocess.run([exe, "query"], stdin=subprocess.DEVNULL, capture_output=True).returncode == 0:
-        return True
-    if shutil.which("awww-daemon"):
-        subprocess.Popen(
-            ["awww-daemon", "--format", "xrgb"],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
-        )
-        for _ in range(40):
-            if subprocess.run([exe, "query"], stdin=subprocess.DEVNULL, capture_output=True).returncode == 0:
-                return True
-            time.sleep(0.05)
-    return False
+def ensure_awww_daemon():
+    helper = Path(__file__).resolve().parents[2] / "bin/kuwai-wall-ready"
+    return subprocess.run([helper], stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
 
 
 def apply_awww_output(image, output=None, transition=None):
     exe = shutil.which("awww")
     if not exe or not image or not os.path.isfile(image):
         return False
-    if not ensure_awww_daemon(exe):
+    if not ensure_awww_daemon():
         return False
     kind = transition if transition is not None else (os.environ.get("WALLPAPER_AWWW_TRANSITION_DEFAULT") or "fade")
     how = ["--transition-type", "none"] if kind == "none" else ["--transition-type", "fade", "--transition-duration", "0.6"]

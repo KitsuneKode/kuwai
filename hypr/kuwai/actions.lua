@@ -71,9 +71,64 @@ function A.pin_toggle()
 	end
 end
 
+local KEYBOARD_EXCLUSIVE = 1
+local DELIBERATE_FOCUS = (1 << 1) | (1 << 2) | (1 << 4) | (1 << 8) | (1 << 9) | (1 << 11)
+
+function A.keyboard_holder()
+	for _, l in ipairs(hl.get_layers() or {}) do
+		if l.mapped ~= false and l.keyboard_interactivity == KEYBOARD_EXCLUSIVE then
+			return l
+		end
+	end
+	return nil
+end
+
+local function shown(w)
+	return w ~= nil and w.mapped ~= false and w.workspace ~= nil and w.workspace.visible == true
+end
+
+A.refused = nil
+
+function A.on_open(w)
+	if shown(w) and not w.active and A.keyboard_holder() then
+		A.refused = w.address
+	end
+end
+
+function A.on_active(w, reason)
+	if w and (w.address == A.refused or ((reason or 0) & DELIBERATE_FOCUS) ~= 0) then
+		A.refused = nil
+	end
+end
+
+function A.on_gone(w)
+	if w and w.address == A.refused then
+		A.refused = nil
+	end
+end
+
+local function looks_focused_elsewhere(active)
+	if not A.refused or A.refused == active.address then
+		return false
+	end
+	local r = hl.get_window("address:" .. A.refused)
+	if shown(r) then
+		return true
+	end
+	A.refused = nil
+	return false
+end
+
 function A.close()
+	local holder = A.keyboard_holder()
+	if holder then
+		if (holder.namespace or ""):match("^kuwai%-") then
+			dsp(hl.dsp.global("kuwai:dismiss"))
+		end
+		return
+	end
 	local w = hl.get_active_window()
-	if not w then
+	if not w or looks_focused_elsewhere(w) then
 		return
 	end
 	if w.class == "steam" or w.class == "Steam" then
@@ -196,6 +251,11 @@ function A.exit()
 		dsp(hl.dsp.exit())
 	end
 end
+
+hl.on("window.open", A.on_open)
+hl.on("window.active", A.on_active)
+hl.on("window.close", A.on_gone)
+hl.on("window.destroy", A.on_gone)
 
 _G.kuwai = _G.kuwai or {}
 _G.kuwai.actions = A

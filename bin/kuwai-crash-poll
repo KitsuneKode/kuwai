@@ -1,13 +1,31 @@
 #!/usr/bin/env bash
 set -eu
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/crashes-seen.json"
-mkdir -p "$(dirname "$STATE")"
-[ -s "$STATE" ] || echo '{}' > "$STATE"
+umask 077
+directory=${STATE%/*}
+mkdir -p "$directory"
+exec 9<"$directory"
+flock -n 9 || exit 0
 seen=$STATE
+tmp=
+trap 'if [ -n "$tmp" ]; then rm -f -- "$tmp"; fi' EXIT
+remember() {
+    tmp=$(mktemp "$directory/.crashes-seen.XXXXXX")
+    local input=$seen
+    [ -s "$input" ] || input=/dev/null
+    if jq -cs --arg k "$id" '((.[0] // {}) | if type == "object" then . else {} end)
+        | .[$k] = true | to_entries | .[-500:] | from_entries' "$input" >"$tmp" &&
+        mv -fT -- "$tmp" "$seen"; then
+        tmp=
+    else
+        rm -f -- "$tmp"
+        tmp=
+        return 1
+    fi
+}
 uid=$(id -u)
 json=$(coredumpctl list --since "3 min ago" --json=short 2>/dev/null || true)
 [ -n "$json" ] || exit 0
-jq -r --argjson me "$uid" '.[] | select(.uid == $me) | [(.time // ""), (.pid // ""), (.sig // ""), (.exe // "")] | @tsv' <<<"$json" 2>/dev/null |
 while IFS=$'\t' read -r time pid sig exe; do
     [ -n "$pid" ] || continue
     id="${time}-${pid}-${exe}"
@@ -15,17 +33,17 @@ while IFS=$'\t' read -r time pid sig exe; do
     info=$(coredumpctl info "$pid" 2>/dev/null || true)
     unit=$(sed -n 's/^ *Unit: *//p' <<<"$info" | head -1)
     case $unit in docker-*|libpod-*|machine-*|*containerd*|systemd-nspawn*)
-        jq --arg k "$id" '.[$k]=true' "$seen" > "${seen}.tmp" && mv "${seen}.tmp" "$seen"
+        remember
         continue ;;
     esac
     sess=$(sed -n 's/^ *Session: *\([0-9a-z]*\).*/\1/p' <<<"$info" | head -1)
     if [ -n "$sess" ] && command -v loginctl >/dev/null 2>&1 && ! loginctl show-session "$sess" >/dev/null 2>&1; then
-        jq --arg k "$id" '.[$k]=true' "$seen" > "${seen}.tmp" && mv "${seen}.tmp" "$seen"
+        remember
         continue
     fi
     brief=$(head -25 <<<"$info" | tail -20)
     [ -n "$brief" ] || brief="$exe signal $sig"
     jq -cn --arg id "$id" --arg exe "$exe" --arg sig "$sig" --arg time "$time" --arg brief "$brief" \
         '{id:$id,exe:$exe,signal:$sig,time:$time,brief:$brief}'
-    jq --arg k "$id" '.[$k]=true' "$seen" > "${seen}.tmp" && mv "${seen}.tmp" "$seen"
-done
+    remember
+done < <(jq -r --argjson me "$uid" '.[] | select(.uid == $me) | [(.time // ""), (.pid // ""), (.sig // ""), (.exe // "")] | @tsv' <<<"$json" 2>/dev/null)

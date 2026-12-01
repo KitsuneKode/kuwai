@@ -491,11 +491,14 @@ def test_the_guard_warns_about_a_full_upgrade_by_hand_and_lets_it_go(argv, env, 
     assert r.stdout == ""
 
 
-def test_install_helper_places_the_hook_from_roots_checked_release(tmp_path, monkeypatch):
+@pytest.mark.parametrize("omarchy", [False, True])
+def test_install_helper_places_the_hook_only_on_arch_from_roots_checked_release(tmp_path, monkeypatch, omarchy):
     verify = load("paru_verify", ROOT / "bin/kuwai-verify")
     sysroot = tmp_path / "sysroot"
     tree = tmp_path / "release"
     (tree / "bin").mkdir(parents=True)
+    (tree / "lib").mkdir()
+    (tree / "lib/platform.sh").write_bytes((ROOT / "lib/platform.sh").read_bytes())
     (tree / "system/pacman").mkdir(parents=True)
     (tree / "bin/kuwai-update-root").write_text("helper")
     (tree / "system/pacman/kuwai-pacman-guard").write_bytes(GUARD.read_bytes())
@@ -507,10 +510,19 @@ def test_install_helper_places_the_hook_from_roots_checked_release(tmp_path, mon
     monkeypatch.setenv("KUWAI_SYSROOT", str(sysroot))
     monkeypatch.setattr(verify, "current_name", lambda base: "v1")
     monkeypatch.setattr(verify, "check", lambda path: {"name": "v1", "path": str(tree)})
+    if omarchy:
+        marker = sysroot / "usr/share/omarchy/default/hypr/bootstrap.lua"
+        marker.parent.mkdir(parents=True)
+        marker.touch()
     verify.place("update-helper")
-    assert (lib / "kuwai-pacman-guard").read_bytes() == GUARD.read_bytes()
+    assert (lib / "kuwai-update-root").read_text() == "helper"
+    guard = lib / "kuwai-pacman-guard"
     hook = sysroot / "etc/pacman.d/hooks/kuwai-update-guard.hook"
-    assert hook.read_bytes() == HOOK.read_bytes() and stat.S_IMODE(hook.stat().st_mode) == 0o644
+    if omarchy:
+        assert not guard.exists() and not hook.exists()
+    else:
+        assert guard.read_bytes() == GUARD.read_bytes()
+        assert hook.read_bytes() == HOOK.read_bytes() and stat.S_IMODE(hook.stat().st_mode) == 0o644
 
 
 def test_after_an_update_restart_reasons_warnings_and_orphans(m, monkeypatch, fakebin, tmp_path):

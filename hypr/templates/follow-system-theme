@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+root=$(dirname "$(readlink -f "$0")")/../..
+exec bash "$root/lib/omarchy.sh" follow-theme

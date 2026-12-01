@@ -132,7 +132,10 @@ Scope {
         running: true
         onExited: code => root.mpvSaver = code === 0
     }
-    readonly property string film: style === "night" && !clipFailed ? clip
+    readonly property string pondName: (style === "night" ? clip : style === "live" ? video : "").split("/").pop() || ""
+    readonly property bool pondFilm: /^[0-9]+-koipond-(natural|garden|lagoon|ink)-[0-9]+\.mp4$/.test(pondName)
+    readonly property bool pondStill: pondFilm && (UPower.onBattery || clipFailed)
+    readonly property string film: pondStill ? "" : style === "night" && !clipFailed ? clip
         : style === "live" && useVideo && !clipFailed ? video : ""
     // The film starts once the screen has gone dark (the black over it fades
     // out once it plays, below), so it never cuts in over the desktop.
@@ -313,7 +316,7 @@ Scope {
 
                     // What fills the screen: the Dusk scene (default, drawn live,
                     // nothing to decode), your live wallpaper, or the still one.
-                    readonly property bool stillHere: root.style === "still"
+                    readonly property bool stillHere: root.style === "still" || root.pondStill
                     readonly property bool photosHere: root.style === "photos"
                     readonly property bool flowHere: root.style === "flow"
                     // Night and Live: the film on every screen (the saver process).
@@ -367,8 +370,8 @@ Scope {
                     }
                     SaverFace {
                         anchors.fill: parent
-                        still: stage.stillHere ? root.still : ""
-                        zoom: root.showing && !root.longBlack && !UPower.onBattery
+                        still: stage.stillHere ? (root.pondStill ? "file://" + root.clipDir + "/" + root.pondName.replace(/\.mp4$/, ".jpg") : root.still) : ""
+                        zoom: root.showing && !root.longBlack && !UPower.onBattery && !root.pondStill
                         showing: root.showing
                         longLevel: root.longLevel
                         longDark: root.longDark

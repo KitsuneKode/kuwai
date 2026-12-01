@@ -83,9 +83,13 @@ the charger is in. It keeps the screen as it is (no saver, dim, screens off
 or sleep) and never the lock past *lock anyway*: Caffeine is for reading,
 watching or presenting, not for leaving the desk open.
 
-While it's on the notch shows a small cup, the last of its marks: one main
-thing and at most two marks, so behind a waiting agent and a warning the cup
-waits under `+N` (scenes `island/caffeine`, `island/budget-caffeine`).
+When it turns on the notch shows a small cup for a few seconds
+(`Theme.markNewsMs`), the last of its marks, so behind a waiting agent and a
+warning it waits under `+N`. Then the notch is quiet again: hovering it shows
+the cup lit among the quick switches, with "until HH:MM" (or "while
+charging") beside it. A shell restart that finds Caffeine on doesn't announce
+it again (scenes `island/caffeine`, `island/caffeine-quiet`,
+`island/budget-caffeine`).
 
 Its state is a file in `$XDG_RUNTIME_DIR/kuwai/caffeine`
 (`{"on":true,"until":…}`): a shell restart keeps it, a logout or reboot ends
@@ -151,3 +155,23 @@ What follows from it, and why the defaults are what they are:
   turn later (the crash of 30 Nov 14:03 and 17:45 was a Repeater rebuilt from
   a PipeWire node's destructor; a player quitting while locked was the same
   shape).
+
+## Lock: how it comes and goes
+
+The lock's first frame is the wallpaper itself, sharp (decoded before that
+frame). Once Hyprland says the lock is up (`secure`), the unlock's portal
+shader plays backwards: the doors close into the blur, the wallpaper eases
+in, the clock and the rest rise in, and the island's padlock clicks shut, all
+on the one clock (`Theme.lockEnterMs`). Unlocking is the same move forwards.
+With reduced motion both are a short crossfade.
+
+Everything waits for `secure`, not for the view to be made: Hyprland shows a
+lock only once every screen has drawn it, and on NVIDIA the first frame (the
+blur's shaders) can take longer than the whole entrance, which is why the
+lock of 30 Nov simply appeared. If the lock never confirms, the entrance
+starts anyway after a moment, so nothing stays hidden.
+
+The portal is checked twice: `tests/shell/test_shader_portability.py` compiles
+it as GLSL ES 1.00 (NVIDIA's), 1.20 and 1.50 and fails rather than skips, and
+the rehearsal's `shader` rule fails a frame whose shader reports an error or a
+scene (`lock/opening`) that needs one and shows none.

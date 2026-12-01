@@ -119,7 +119,7 @@ Singleton {
         onExited: (code, status) => {
             if (root.requestedPreset && root.requestedPreset !== goal) { Qt.callLater(() => root.setPreset(root.requestedPreset)); return; }
             if (code !== 0) { root.presetError = "Display change failed. Try again."; root.requestedPreset = ""; }
-            else if (root.requestedPreset) { presetState.reload(); presetDeadline.goal = goal; presetDeadline.restart(); }
+            else if (root.requestedPreset) { SessionState.reload(); presetDeadline.goal = goal; presetDeadline.restart(); }
         }
     }
     Timer {
@@ -166,7 +166,7 @@ Singleton {
             if (root.hdrPending && root.hdrRequested !== goal) { Qt.callLater(() => root.setHdr(root.hdrRequested)); return; }
             if (code !== 0) { root.hdrError = "HDR change failed. Try again."; root.hdrPending = false; }
             else if (root.hdrPending) {
-                presetState.reload();
+                SessionState.reload();
                 hdrDeadline.goal = goal;
                 hdrDeadline.restart();
                 root.hdrLooks = 0;
@@ -180,21 +180,19 @@ Singleton {
         onTriggered: if (root.hdrPending && root.hdrRequested === goal) { root.hdrError = "HDR change was not confirmed. Try again."; root.hdrPending = false; }
     }
 
-    FileView {
-        id: presetState
-        path: Quickshell.env("HOME") + "/.local/state/kuwai/state"
-        watchChanges: true; printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            const t = text();
-            const get = k => { const m = t.match(new RegExp("^" + k + "=(\\S+)", "m")); return m ? m[1] : ""; };
+    Connections {
+        target: SessionState
+        function onValuesChanged() { syncPreset(); }
+        Component.onCompleted: syncPreset()
+        function syncPreset() {
+            if (!SessionState.snapshot) return;
+            const state = SessionState.values;
             const prevHdr = root.hdrChoice;
             const wasKnown = root.presetKnown;
-            root.choice = get("display") || "everyday";
-            root.auto = get("display_auto");
-            root.hdrChoice = get("display_hdr") === "on";
-            const why = t.match(/^display_why=(.*)$/m);
-            root.autoWhy = why ? why[1] : "";
+            root.choice = state.display || "everyday";
+            root.auto = state.display_auto || "";
+            root.hdrChoice = state.display_hdr === "on";
+            root.autoWhy = state.display_why || "";
             root.presetKnown = true;
             if (root.requestedPreset === root.choice) { root.requestedPreset = ""; presetDeadline.stop(); }
             if (root.hdrPending && root.hdrRequested === root.hdrChoice) { root.hdrPending = false; hdrDeadline.stop(); }

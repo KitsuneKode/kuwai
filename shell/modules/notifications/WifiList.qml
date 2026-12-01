@@ -55,7 +55,7 @@ Column {
 
     // States: off · scanning · none found (after 8 s, with a rescan) · no
     // match for the search · the list. "Scanning…" used to stay forever.
-    readonly property int found: device ? device.networks.values.filter(n => n.name).length : 0
+    readonly property int found: device ? device.networks.values.filter(n => n && n.name).length : 0
     property bool scanStale: false
     onFoundChanged: if (found > 0) scanStale = false
     Timer { interval: 8000; running: wifi.open && Networking.wifiEnabled && wifi.found === 0 && !wifi.scanStale; onTriggered: wifi.scanStale = true }
@@ -73,7 +73,7 @@ Column {
     Binding { target: wifi.device; property: "scannerEnabled"; value: true; when: wifi.device !== null && wifi.open }
 
     readonly property var networks: (device ? device.networks.values : [])
-        .filter(n => n.name && center.matchesText(n.name))
+        .filter(n => n && n.name && center.matchesText(n.name))
         .sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (b.signalStrength - a.signalStrength))
     function secured(n) { return n.security !== WifiSecurityType.Open && n.security !== WifiSecurityType.Owe; }
     function bars(s) { return s > 0.75 ? "\u{f0928}" : s > 0.5 ? "\u{f0925}" : s > 0.25 ? "\u{f0922}" : "\u{f091f}"; }
@@ -114,7 +114,7 @@ Column {
     }
 
     Repeater {
-        model: Networking.wifiEnabled ? wifi.networks.slice(0, 12) : []
+        model: SettledModel { source: Networking.wifiEnabled ? wifi.networks.slice(0, 12) : []; comparisonMode: ObjectComparison.Identity }
 
         Item {
             id: row

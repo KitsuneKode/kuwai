@@ -161,6 +161,7 @@ Singleton {
     Process { id: backupBad; command: ["cp", "-f", root.file, root.file + ".bad"] }
     FileView {
         id: store
+        atomicWrites: true
         path: root.file
         printErrors: false
         onLoaded: {

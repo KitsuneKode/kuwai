@@ -23,13 +23,27 @@ fallback_lock_confirmed() {
 
 fallback_lock_start() {
     command -v hyprlock >/dev/null || return 1
-    local d
+    local d flag conf=()
     d=$(fallback_lock_dir)
+    flag="$d/locked-${HYPRLAND_INSTANCE_SIGNATURE:-session}"
+    [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprlock.conf" ] ||
+        conf=(-c "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/hyprlock.conf")
     (
         flock -w 2 9 || exit 1
         fallback_lock_pid >/dev/null && exit 0
         pidof hyprlock >/dev/null && exit 0
         : >"$d/hyprlock.log"
-        setsid -f sh -c 'echo $$ >"$1"; exec hyprlock >>"$2" 2>&1' sh "$d/hyprlock.pid" "$d/hyprlock.log" </dev/null >/dev/null 2>&1
+        setsid -f sh -c '
+            pidf=$1 log=$2 flag=$3; shift 3
+            stamp=$(stat -c "%d:%i:%y" -- "$flag" 2>/dev/null)
+            hyprlock "$@" >>"$log" 2>&1 &
+            pid=$!
+            printf "%s\n" "$pid" >"$pidf"
+            if wait "$pid" && [ -n "$stamp" ] &&
+                [ "$(stat -c "%d:%i:%y" -- "$flag" 2>/dev/null)" = "$stamp" ]; then
+                rm -f -- "$flag"
+            fi
+            rm -f -- "$pidf"
+        ' sh "$d/hyprlock.pid" "$d/hyprlock.log" "$flag" "${conf[@]}" </dev/null >/dev/null 2>&1
     ) 9>"$d/hyprlock.start"
 }

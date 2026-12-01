@@ -137,6 +137,7 @@ Item {
                 sourceSize: Qt.size(Math.round(face.width * 2), Math.round(face.height * 2))
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
+                cache: false
                 smooth: true
                 mipmap: true
                 opacity: status === Image.Ready ? 1 : 0
@@ -153,6 +154,7 @@ Item {
                 fillMode: Image.PreserveAspectCrop
                 verticalAlignment: Image.AlignTop
                 asynchronous: true
+                cache: false
                 smooth: true
                 mipmap: true
                 opacity: card.missing && card.missing === (card.fileList || []).length ? 0.35 : 1

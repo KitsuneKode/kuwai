@@ -151,6 +151,53 @@ Stage 1 runs in a QEMU/KVM VM on `~/Depot/vms/omarchy/` with a thin overlay repo
 7. Snapper rollback across a kuwai upgrade is caught by `kuwai doctor`, and undoing the
    overlay restores stock Omarchy.
 
+### What stage 1 showed (2026-11-30)
+
+The VM was `~/Depot/vm/omarchy-stage1/`: the official Omarchy 4.5.0 ISO, 2.75 GiB, 4 cores,
+std VGA (no render node, so Quickshell drew into shared memory), LUKS and Limine as the
+installer makes them. Evidence (logs, screenshots, the memory samples) sits in `evidence/` beside the disks.
+
+- **Hyprland version.** Omarchy stable (4.5.0) ships Hyprland 0.56.2, which kuwai refuses.
+  `omarchy-channel-set rc` (4.6.0rc1, Hyprland 0.57.2) was the way in; everything below ran on rc.
+- **Overlay.** `./install.sh --deps` placed the overlay; after a new login there was one kuwai
+  shell, `kuwai-auth`, no Omarchy shell, and none of Omarchy's 256 binds (kuwai's 224, the lid
+  switches shared). `K.platform` read `omarchy`, both default flags `false`.
+- **Wallpaper.** Omarchy 4.6 runs `owed`, whose background layer covered kuwai's. The overlay
+  now masks `owed.service` beside `omarchy-sleep-lock.service`; `omarchy-theme-set` still works without it.
+- **Theme.** `omarchy-theme-set catppuccin` and `gruvbox` each recoloured kuwai once (Omarchy 4.6
+  keeps `colors.toml` under `~/.local/state/omarchy/current/theme/`); a repeat and a kuwai-origin
+  call were skipped.
+- **Lock.** Passwords go through `omarchy-lock-password`. With libfprint's virtual device enrolled
+  and `omarchy-apply-lock` run, a scan unlocks through `omarchy-lock-fingerprint`, and a password
+  typed during a scan aborts it and is checked by `omarchy-lock-password`. A fingerprint set up while
+  the shell ran was missed until a restart: `/etc/pam.d` is watched now.
+- **Sleep.** Suspend with kuwai up: locked 194 ms after logind's notice, locked after a QMP wake.
+  With the shell stopped, hyprlock had no config (Omarchy 4.6 ships none) and the machine slept
+  unlocked: kuwai brings `lib/hyprlock.conf` when you have none, and hyprlock was up before sleep.
+  When nothing can lock, the guard tries until its 12 s deadline and logind proceeds at its own 15 s.
+- **Updates.** `kuwai-update run --repo` opened `omarchy update` in a terminal: a snapper
+  snapshot, kuwai's shell restarted (not Omarchy's), stay-awake held during, `ok`. Saying No at
+  Omarchy's prompt stopped kuwai-update (Omarchy itself exits 0 there; the confirm shim reports it).
+  Installing the helper added no kuwai pacman guard beside `00-omarchy-update-guard.hook`.
+  An AUR package was reviewed, approved, built with paru (installed with yay first) and installed.
+- **Notifications.** `omarchy-notification-send --exec` and the first `--action` run on a click;
+  `touch`, `sh -c`, a path and a hostile action are refused. Omarchy sends at urgency low by
+  default, which kuwai files without a popup.
+- **Stay awake.** With the file present nothing dimmed or locked; removed, the lock came on time.
+- **Uninstall.** `./install.sh --uninstall` and a new login gave back Omarchy's shell, `owed`,
+  its sleep lock and the same 256 binds; the Hyprland, systemd and hook files matched the
+  pre-kuwai listing. Packages installed with `--deps` stay.
+- **Memory** (`MALLOC_CONF` as above, 5 s samples):
+
+  | Phase | RSS mean / peak | Anonymous mean / peak |
+  |---|---|---|
+  | Idle after start, 3 min | 309 / 323 MB | 162 / 163 MB |
+  | Panel churn, 5 min | 396 / 420 MB | 225 / 247 MB |
+  | Idle after churn, 3 min | 386 / 408 MB | 219 / 235 MB |
+
+  Flat under churn, no swap. Omarchy's own shell on the same VM, two minutes after login:
+  656 MB RSS, 503 MB anonymous.
+
 ## Stop point
 
 Stage 0 stops here. Arch behaves exactly as before. Each branch runs on both platforms

@@ -70,6 +70,12 @@ ShellRoot {
         }
 
         readonly property bool screen: at >= 0 && at < scenes.length && !!scenes[at].screen
+        Image {
+            anchors.fill: parent
+            visible: source != ""
+            source: stage.cur && stage.cur.ground ? "file:///home/test/" + stage.cur.ground : ""
+            fillMode: Image.PreserveAspectCrop
+        }
         Item {
             id: island
             anchors.horizontalCenter: parent.horizontalCenter
@@ -133,10 +139,13 @@ ShellRoot {
                     lines: item.lineCount, clip: here.clip, scroll: here.scroll, path: here.path.join(">"), layer: here.layer, more: here.more
                 });
             }
+            if (item instanceof ShaderEffect)
+                out.shaders.push({ status: item.status === ShaderEffect.Error ? "error" : item.status === ShaderEffect.Compiled ? "compiled" : "uncompiled",
+                                   log: String(item.log || "").slice(0, 200), path: here.path.join(">") });
             if (name === "Skeleton") out.waiting++;
             if (item.wordless === true) out.wordless = true;
             if (item instanceof MouseArea && item.enabled && item.acceptedButtons !== Qt.NoButton)
-                out.targets.push({ box: box(item, 0, 0, item.width, item.height), how: "area", clip: here.clip, scroll: here.scroll, path: here.path.join(">"), layer: here.layer });
+                out.targets.push({ box: box(item, 0, 0, item.width, item.height), how: "area", edge: item.screenEdge === true, clip: here.clip, scroll: here.scroll, path: here.path.join(">"), layer: here.layer });
             const more = item.resources || [];
             for (let i = 0; i < more.length; i++) {
                 const h = more[i];
@@ -210,6 +219,7 @@ ShellRoot {
         }
         property bool lateDone: false
         property bool hideDone: false
+        property bool primed: false
         function hideKinds(item, kinds) {
             if (kinds.indexOf(kind(item)) >= 0) { item.visible = false; return; }
             const kids = item.children || [];
@@ -219,6 +229,7 @@ ShellRoot {
             restore();
             lateDone = false;
             hideDone = false;
+            primed = false;
             panel.source = "";
             if (++at >= scenes.length) { console.log("UI_SMOKE_CAPTURED"); Qt.quit(); return; }
             gap.restart();
@@ -302,9 +313,14 @@ ShellRoot {
                     settle.restart();
                     return;
                 }
+                if (s.needsShader && !stage.primed) {
+                    stage.primed = true;
+                    grab.grabToImage(() => { settle.interval = 100; settle.restart(); });
+                    return;
+                }
                 const out = { id: s.id, panel: s.panel, kind: s.kind || "typical", scale: Theme.textScale,
                               w: grab.width, h: grab.height, wants: stage.screen && !(stage.cur && stage.cur.size) ? [grab.width, grab.height] : [stage.r1(it.implicitWidth), stage.r1(it.implicitHeight)],
-                              texts: [], targets: [], scrolls: [], covers: [], waiting: 0, wordless: s.wordless === true, midway: s.midway === true };
+                              texts: [], targets: [], scrolls: [], covers: [], shaders: [], waiting: 0, wordless: s.wordless === true, midway: s.midway === true, needsShader: s.needsShader === true };
                 stage.walk(it, { clip: null, op: 1, scroll: false, path: [], layer: 0 }, out);
                 // In pieces: a log line has a length the logger may cut.
                 const json = JSON.stringify(out);

@@ -1,9 +1,24 @@
 #!/bin/sh
-printf '\033[2J\033[3J\033[H\033[?25l'
-start=start-hyprland
-[ -x /usr/local/bin/kuwai-session ] && start=/usr/local/bin/kuwai-session
 if command -v systemd-cat >/dev/null 2>&1 && [ -S /run/systemd/journal/stdout ]; then
     printf 'kuwai-handoff %s user-session-exec\n' "${KUWAI_HANDOFF_ID:-unknown}" | systemd-cat -t kuwai-session
-    [ "$start" = start-hyprland ] && exec systemd-cat -t kuwai-session start-hyprland
 fi
-exec "$start"
+
+if [ -x /usr/local/bin/kuwai-session ]; then
+    exec /usr/local/bin/kuwai-session
+fi
+
+cfg=${XDG_CONFIG_HOME:-$HOME/.config}
+entry=$cfg/kuwai/hypr/hyprland.lua
+[ -f "$entry" ] || entry=$cfg/hypr/hyprland.lua
+set --
+if [ -f "$entry" ]; then set -- --config "$entry"; fi
+if command -v start-hyprland >/dev/null 2>&1; then
+    if [ "$#" -gt 0 ]; then set -- -- "$@"; fi
+    set -- start-hyprland "$@"
+else
+    set -- Hyprland "$@"
+fi
+if command -v systemd-cat >/dev/null 2>&1 && [ -S /run/systemd/journal/stdout ]; then
+    exec systemd-cat -t kuwai-session "$@"
+fi
+exec "$@"

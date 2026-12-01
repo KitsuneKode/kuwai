@@ -57,7 +57,7 @@ Item {
     // the time (plus a privacy dot when one is lit). Anything alive (music,
     // a moment, a password, dictation, a recording) takes its place.
     readonly property bool mini: compact && activity === ""
-    readonly property bool marksOpen: !!bar && (bar.near || bar.hovered)
+    readonly property bool marksOpen: !!bar && !!(bar.near || bar.hovered)
     readonly property int markBudget: marksOpen ? 6 : 2
     readonly property bool privacyOn: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse)
     readonly property var miniMarks: {
@@ -72,7 +72,7 @@ Item {
         if (soonText !== "") want.push("soon");
         if (Notifs.missed.length > 0) want.push("missed");
         if (!!Display.hdrOn[bar.screenName]) want.push("hdr");
-        if (Caffeine.on && !Settings.islandSplit) want.push("caffeine");
+        if (Caffeine.on && Caffeine.news && !Settings.islandSplit) want.push("caffeine");
         return want;
     }
     readonly property var miniShown: miniMarks.slice(0, markBudget)
@@ -653,8 +653,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 6; height: 6; radius: 3
             color: Theme.red
-            HoverHandler { id: recAsideHover; margin: 6; cursorShape: Qt.PointingHandCursor }
-            TapHandler { margin: 6; onTapped: Clipboard.recordKey() }
+            HoverHandler { id: recAsideHover; margin: Math.ceil((Theme.s5 - width) / 2); cursorShape: Qt.PointingHandCursor }
+            TapHandler { margin: Math.ceil((Theme.s5 - width) / 2); onTapped: Clipboard.recordKey() }
             Tip { text: "Recording " + (Clipboard.recTarget || "the screen") + " · click to stop"; shown: recAsideHover.hovered; below: true }
             Accessible.role: Accessible.Button
             Accessible.name: "Stop recording " + (Clipboard.recTarget || "the screen")
@@ -730,8 +730,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 6; height: 6; radius: 3
             color: Notifs.missed.some(i => i.severity === "critical") ? Theme.critical : Theme.textPrimary
-            HoverHandler { id: missedHover; margin: Theme.s2; cursorShape: Qt.PointingHandCursor }
-            TapHandler { acceptedButtons: Qt.LeftButton; margin: Theme.s2; onTapped: Notifs.toggleCenter("notifications", "pointer", rest.bar.screenName) }
+            HoverHandler { id: missedHover; margin: Math.ceil((Theme.s5 - width) / 2); cursorShape: Qt.PointingHandCursor }
+            TapHandler { acceptedButtons: Qt.LeftButton; margin: Math.ceil((Theme.s5 - width) / 2); onTapped: Notifs.toggleCenter("notifications", "pointer", rest.bar.screenName) }
             Tip {
                 text: (Notifs.missed.length === 1 ? "Missed: " + (Notifs.missed[0].title || Notifs.missed[0].app)
                     : Notifs.missed.length + " missed · " + Notifs.missed.slice(0, 2).map(i => i.title || i.app).join(", "))
@@ -770,7 +770,7 @@ Item {
             }
         }
         Icon {
-            visible: Caffeine.on && !Settings.islandSplit && rest.shows("caffeine")
+            visible: Caffeine.on && !Settings.islandSplit && (rest.mini ? rest.shows("caffeine") : !rest.compact || Caffeine.news)
             anchors.verticalCenter: parent.verticalCenter
             name: "coffee"; size: Theme.sp(Theme.tSub)
             active: true

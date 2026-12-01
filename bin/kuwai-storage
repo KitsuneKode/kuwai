@@ -3,6 +3,7 @@
 
   kuwai-storage scan [--fresh]   JSON: the home filesystem and each cache found
   kuwai-storage clear ID         clear one cache that comes back on its own
+  kuwai-storage disks [--text]   JSON (or a table): each disk, its limit and how soon it reaches it
 
 Sizes are blocks on disk (`du -sx`: links not followed, other filesystems not
 crossed), measured at low priority and kept for 30 minutes. Only caches a tool
@@ -10,6 +11,11 @@ rebuilds by itself can be cleared from here, and only with that tool's own
 command (pip, uv, npm, bun, pnpm, go, yarn) or, for thumbnails, by emptying
 the folder. The rest (pacman's package downloads, the AUR build cache, the
 Trash) are listed as "check first" with what to do, never touched.
+
+Disk health comes from `depot trend --json` when depot is installed (one
+history of samples, kept by depot): each disk's use, its limit and the days
+until it reaches it at this week's pace. Without depot, the home and root
+filesystems are listed with no limit and no pace.
 
 Docker (`docker system df`) and the systemd journal (`journalctl --disk-usage`)
 are read the same way: sizes only, with the command that shrinks each. The one
@@ -209,6 +215,126 @@ def disk():
     return {"total": total, "free": free, "used": total - st.f_bfree * st.f_frsize}
 
 
+SOON_DAYS = 21
+NAMES = {"/": "System"}
+
+
+def depot_bin():
+    found = shutil.which("depot")
+    if found:
+        return found
+    local = os.path.join(HOME, ".local", "bin", "depot")
+    return local if os.access(local, os.X_OK) else None
+
+
+def depot_trend():
+    exe = depot_bin()
+    if not exe:
+        return None
+    try:
+        r = subprocess.run([exe, "trend", "--json"], capture_output=True, text=True, timeout=30,
+                           stdin=subprocess.DEVNULL)
+        d = json.loads(r.stdout) if r.returncode == 0 else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    rows = d.get("disks") if isinstance(d, dict) else None
+    return rows if isinstance(rows, list) else None
+
+
+def disk_name(mount):
+    if mount in NAMES:
+        return NAMES[mount]
+    if mount == HOME:
+        return "Home"
+    return os.path.basename(mount.rstrip("/")) or mount
+
+
+def disk_state(pct, limit, days):
+    if limit is None:
+        return "unknown"
+    if pct >= limit:
+        return "over"
+    if days is not None and 0 <= days < SOON_DAYS:
+        return "soon"
+    return "ok"
+
+
+def num(v, kind):
+    try:
+        return kind(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def disk_row(raw):
+    mount = str(raw.get("mount") or "")
+    total, used, free = num(raw.get("size"), int), num(raw.get("used"), int), num(raw.get("free"), int)
+    if not mount or not total or used is None or free is None:
+        return None
+    pct = num(raw.get("pct"), int)
+    pct = pct if pct is not None else round(used * 100 / total)
+    limit = num(raw.get("limit"), int)
+    week = num(raw.get("gbWeek"), float)
+    days = num(raw.get("days"), int)
+    days = days if days is not None and days >= 0 else None
+    return {"mount": mount, "name": disk_name(mount), "total": total, "used": used, "free": free, "pct": pct,
+            "limit": limit, "perWeek": int(week * (1 << 30)) if week else 0, "days": days,
+            "state": disk_state(pct, limit, days)}
+
+
+def plain_disks():
+    out, seen = [], set()
+    for mount in ("/", HOME):
+        try:
+            st = os.statvfs(mount)
+            dev = os.stat(mount).st_dev
+        except OSError:
+            continue
+        if dev in seen:
+            continue
+        seen.add(dev)
+        total = st.f_blocks * st.f_frsize
+        used = total - st.f_bfree * st.f_frsize
+        free = st.f_bavail * st.f_frsize
+        out.append(disk_row({"mount": mount, "size": total, "used": used, "free": free,
+                             "pct": round(used * 100 / (used + free)) if used + free else 0}))
+    return [r for r in out if r]
+
+
+def disks():
+    raw = depot_trend()
+    if raw is None:
+        return {"at": int(time.time()), "source": "plain", "disks": plain_disks()}
+    rows = [r for r in (disk_row(x) for x in raw if isinstance(x, dict)) if r]
+    return {"at": int(time.time()), "source": "depot", "disks": rows}
+
+
+def size_words(b):
+    return "%.0f GB" % (b / 1e9) if b >= 1e10 else "%.1f GB" % (b / 1e9)
+
+
+def disk_line(d):
+    limit = "limit %d%%" % d["limit"] if d["limit"] is not None else "no limit set"
+    if d["state"] == "over":
+        pace = "over its limit"
+    elif d["days"] is not None:
+        pace = "at its limit in %d days" % d["days"]
+    elif d["limit"] is None:
+        pace = ""
+    else:
+        pace = "steady"
+    week = "+%s a week" % size_words(d["perWeek"]) if d["perWeek"] > 0 else ""
+    return "  %-9s %3d%%  %-14s %9s free  %s" % (d["name"], d["pct"], limit, size_words(d["free"]),
+                                                  " · ".join(x for x in (pace, week) if x))
+
+
+def disks_text(report):
+    lines = [disk_line(d) for d in report["disks"]]
+    if report["source"] == "plain":
+        lines.append("  (install depot for limits and how fast each disk fills)")
+    return "\n".join(lines)
+
+
 def scan():
     items = []
     for k in KINDS:
@@ -224,7 +350,8 @@ def scan():
         if extra:
             items.append(extra)
     items.sort(key=lambda i: -i["bytes"])
-    return {"at": int(time.time()), "disk": disk(), "docker": {"state": df["state"]}, "items": items}
+    return {"at": int(time.time()), "disk": disk(), "disks": disks()["disks"], "docker": {"state": df["state"]},
+            "items": items}
 
 
 def kept():
@@ -329,6 +456,10 @@ def clear(kid):
 def main(argv):
     if argv[:1] == ["clear"] and len(argv) == 2:
         print(json.dumps(clear(argv[1])))
+        return 0
+    if argv[:1] == ["disks"]:
+        report = disks()
+        print(disks_text(report) if "--text" in argv else json.dumps(report))
         return 0
     if argv[:1] == ["scan"]:
         d = None if "--fresh" in argv else kept()
