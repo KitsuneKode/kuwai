@@ -304,42 +304,24 @@ Item {
         Hyprland.dispatch("hl.dsp.window.move({ window = " + JSON.stringify("address:" + address) + ", workspace = " + ws + " })");
         Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:" + address) + " })");
     }
-    readonly property var sideOf: ({ music: -1, agents: -1, min: -1, sys: 1, limits: 1, custom: 1, caffeine: 1 })
-    function pillOf(k) { return ({ music: musicPill, agents: agentsPill, sys: sysPill, limits: limitsPill, custom: customPill, caffeine: caffeinePill, min: minPill, more: morePill })[k]; }
+    readonly property var sideOf: ({ agents: -1, music: 1, min: 1, sys: 1, limits: 1, custom: 1, caffeine: 1 })
+    function pillOf(k) { return ({ music: musicPill, agents: agentsPill, sys: sysPill, limits: limitsPill, custom: customPill, caffeine: caffeinePill, min: minPill })[k] || null; }
 
-    // Reserve one slot for More when there are too many activities. Urgent
-    // items take the available direct slots first, then keep their usual sides
-    // wherever there is space. Side zero places More below a full-width notch.
-    readonly property int marks: Island.rehearseHover === "held" ? 8 : 2
-    function arrange(keys, preferred, leftSlots, rightSlots, budget) {
-        const sides = {}, overflow = [];
-        const free = { "-1": leftSlots, "1": rightSlots };
-        const room = leftSlots + rightSlots;
-        const allowed = budget > 0 ? Math.min(room, budget) : room;
-        const directCount = keys.length > allowed ? Math.max(0, Math.min(allowed, room - 1)) : keys.length;
-        for (const [index, key] of keys.entries()) {
-            if (index >= directCount) { overflow.push(key); continue; }
-            const side = preferred[key] || -1;
-            const lane = free[side] > 0 ? side : -side;
-            sides[key] = lane;
-            free[lane]--;
-        }
-        if (overflow.length) sides.more = free[1] > 0 ? 1 : free[-1] > 0 ? -1 : 0;
-        return { sides, overflow };
-    }
+    // Left: the agents. Right: one capsule at a time, turning through what
+    // else is live (docs/DESIGN.md, The notch's budget). From data only: the
+    // pointer never changes which capsules are out.
+    readonly property int marks: 2
+    readonly property string alertLevel: Alerts.active.some(a => a.level === "crit") ? "crit" : Alerts.active.length ? "warn" : ""
+    property string heldKey: ""
     readonly property var activeKeys: order.filter(k => demand[k])
-    readonly property var priorityKeys: {
-        const urgent = [];
-        if (Alerts.active.length) urgent.push("sys");
-        if (agentsStatus === "needs" || agentsStatus === "error") urgent.push("agents");
-        return urgent.filter(k => demand[k]).concat(activeKeys.filter(k => !urgent.includes(k)));
-    }
     readonly property real leftRoom: Math.max(0, leftEdge - Theme.s2)
     readonly property real rightRoom: Math.max(0, width - rightEdge - Theme.s2)
     readonly property int leftSlots: Math.floor(leftRoom / (minimumTarget + gap))
     readonly property int rightSlots: Math.floor(rightRoom / (minimumTarget + gap))
-    readonly property var arrangement: arrange(priorityKeys, sideOf, leftSlots, rightSlots, marks)
-    readonly property var displayOrder: [...order, "more"]
+    readonly property var arrangement: IslandCarousel.heldLanes(demand, alertLevel, heldKey)
+    readonly property var heldList: arrangement.held
+    readonly property string heldNow: arrangement.current
+    readonly property var displayOrder: order
     property var lastSides: ({})
     onArrangementChanged: lastSides = Object.assign({}, lastSides, arrangement.sides)
     function placement(k) {
@@ -348,11 +330,7 @@ Item {
         // A departing capsule (done, or held behind the dot) folds in its last
         // lane while a complete target still fits there. New activity owns the space.
         const previous = lastSides[k];
-        if (!previous || !pillOf(k).out) return undefined;
-        const capacity = previous < 0 ? leftSlots : rightSlots;
-        const occupied = Object.values(arrangement.sides).filter(s => s === previous).length;
-        const earlier = order.slice(0, order.indexOf(k)).filter(other => !demand[other] && sideOf[other] === previous && pillOf(other).out).length;
-        return occupied + earlier < capacity ? previous : undefined;
+        return previous && pillOf(k) && pillOf(k).out ? previous : undefined;
     }
     function fromOf(k) {
         const side = placement(k);
@@ -366,22 +344,46 @@ Item {
     }
     function spaceFor(k) {
         const side = placement(k);
-        if (!side) return k === "more" ? Math.max(1, width - 2 * Theme.s2) : minimumTarget + gap;
+        if (!side) return minimumTarget + gap;
         const count = displayOrder.filter(other => placement(other) === side && (arrangement.sides[other] !== undefined || pillOf(other).out)).length;
         return (side < 0 ? leftRoom : rightRoom) / Math.max(1, count);
     }
     function labelFor(k) {
-        if (k === "more") {
-            const count = arrangement.overflow.length;
-            return count === 1 ? "1 more activity" : count + " more activities";
-        }
         if (k === "agents") {
             const a = agentsSummary;
-            const state = a.status === "needs" ? (a.needs > 1 ? a.needs + " need you" : "one needs you")
-                : a.status === "error" ? "one failed" : a.status === "working" ? "working" : a.status === "done" ? "done" : "";
-            return "Agents, " + a.total + (state ? ", " + state : "");
+            const state = a.status === "needs" ? "needs you" : a.status === "error" ? "one failed" : a.status === "working" ? "working" : a.status === "done" ? "done" : "";
+            return "Agents" + (state ? ", " + state : "");
         }
         return ({ask: "Needs you", fail: "Failed agent", music: "Now Playing", sys: "System status", limits: "Usage limits", min: "Restore minimized window"})[k] || k;
+    }
+    readonly property bool heldHold: hoverCardShown || heldPeek.hovered || pills.some(p => p.held && p.hovered)
+    readonly property bool heldTurning: on && heldList.length > 1 && !arrangement.pinned && atRest && !heldHold
+        && !Saver.showing && !Saver.locked && !Saver.screensOff
+    onHeldTurningChanged: Theme.stepUsers += heldTurning ? 1 : -1
+    Component.onDestruction: if (heldTurning) Theme.stepUsers--
+    property int heldBeats: 0
+    Connections {
+        target: Theme
+        enabled: split.heldTurning
+        function onStepChanged() { if (++split.heldBeats % 2 === 0) split.turnHeld(1); }
+    }
+    function turnHeld(delta) { showHeld(IslandCarousel.stepHeld(heldList, heldNow, delta)); }
+    function showHeld(key) {
+        if (!key || key === heldNow || heldList.indexOf(key) < 0) return;
+        const from = pillOf(heldNow), to = pillOf(key), w = from ? from.w : 0;
+        heldBeats = 0;
+        heldKey = key;
+        if (from) from.handOff();
+        if (to) to.takeOver(w);
+    }
+    property string lastAlert: ""
+    Connections {
+        target: Alerts
+        function onActiveChanged() {
+            const first = Alerts.active.length ? String(Alerts.active[0].id) : "";
+            if (first && first !== split.lastAlert) split.showHeld("sys");
+            split.lastAlert = first;
+        }
     }
     property var overflowSelection: []
     function openOverflow(how) {
@@ -393,7 +395,7 @@ Item {
         return ({ask: "\u{f0026}", fail: "\u{f0029}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f06b0}", limits: "\u{f0873}", min: "\u{f05b6}"})[k] || "";
     }
     readonly property bool hovered: pills.some(p => p.enabled && p.hovered)
-    Component.onCompleted: { hoverFade = hoverCardShown ? 1 : 0; t3FinishedWas = T3Code.finished; agentsDoneWas = agentsDone.length; if (limitsNow.items.length) limits = limitsNow; }
+    Component.onCompleted: { if (heldTurning) Theme.stepUsers++; hoverFade = hoverCardShown ? 1 : 0; t3FinishedWas = T3Code.finished; agentsDoneWas = agentsDone.length; if (limitsNow.items.length) limits = limitsNow; }
 
     // What waits on you, by capsule: the light goes on what's asking
     // (IslandBar keeps its own rim for what's still in the island).
@@ -421,8 +423,23 @@ Item {
         // them; right-click does that where there's one to go to).
         property string panel: ""
         function openPanel(how = "pointer") {
-            if (name === "more") split.openOverflow(how);
-            else if (panel) Island.open(panel, split.bar.screenName, how);
+            if (panel) Island.open(panel, split.bar.screenName, how);
+        }
+        readonly property bool held: name !== "agents"
+        function handOff() { swap.stop(); sv.settle(); }
+        function takeOver(fromW) {
+            if (Theme.reduceMotion) return;
+            swap.stop();
+            ghost.show = 0;
+            if (fromW > 0) { wv.value = fromW; wv.settled = false; }
+            sv.settle();
+            reveal = 0;
+            arriveIn.restart();
+        }
+        SequentialAnimation {
+            id: arriveIn
+            PauseAnimation { duration: Theme.handoffMs }
+            NumberAnimation { target: pill; property: "reveal"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
         }
         function activate(how = "pointer") {
             if (name === "limits") {
@@ -494,8 +511,8 @@ Item {
             pill.reveal = 0;                 // now, not on the animation's first tick (one frame of the new at full)
             swap.start();
         }
-        onSeenChanged: if (!seen) swap.stop()
-        readonly property bool layered: swap.running && reveal < 0.999
+        onSeenChanged: if (!seen) { swap.stop(); arriveIn.stop(); reveal = 1; }
+        readonly property bool layered: (swap.running || arriveIn.running) && reveal < 0.999
         SequentialAnimation {
             id: swap
             onRunningChanged: if (!running) { pill.reveal = 1; ghost.show = 0; }
@@ -535,7 +552,7 @@ Item {
         DragHandler {
             id: pullDrag
             parent: hitTarget
-            enabled: pill.enabled && (pill.panel !== "" || pill.dismissible || pill.carousel) && pill.name !== "more"
+            enabled: pill.enabled && (pill.panel !== "" || pill.dismissible || pill.carousel)
             target: null
             dragThreshold: 4
             property real grabY: 0
@@ -723,8 +740,8 @@ Item {
             anchors.centerIn: parent
             visible: pill.compact
             textFormat: Text.PlainText
-            text: pill.name === "more" ? "•" : split.glyphFor(pill.name)
-            font.family: pill.name === "more" ? Theme.compactFamily(Theme.wSemibold) : Theme.fontGlyph
+            text: split.glyphFor(pill.name)
+            font.family: Theme.fontGlyph
             font.pixelSize: Theme.tSub * Theme.textScale
             font.weight: Theme.wSemibold
             color: pill.toned ? pill.tone : Theme.textPrimary
