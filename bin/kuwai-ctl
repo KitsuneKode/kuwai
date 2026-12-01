@@ -242,12 +242,18 @@ case ${1:-} in
             echo "kuwai: kuwai-check failed (above); fix it, or kuwai promote --force" >&2
             exit 1
         fi
+        head=$(git -C "$dev" rev-parse HEAD) || exit 1
+        if [ "${2:-}" = --force ]; then
+            echo "kuwai: --force: tests not run"
+        elif [ -x "$dev/bin/kuwai-gate" ] && ! "$dev/bin/kuwai-gate" "$head" --repo "$dev" --since "$(git -C "$STABLE" rev-parse HEAD)"; then
+            echo "kuwai: a test failed on $(git -C "$dev" log --oneline -1 "$head") (above); stable left as it is; fix it, or kuwai promote --force" >&2
+            exit 1
+        fi
         if ! bak=$("$dev/bin/kuwai-backup" auto "before promote" 2>&1) && [ "${2:-}" != --force ]; then
             printf '%s\n' "$bak" >&2
             echo "kuwai: no snapshot of your files could be taken (above); fix it, or kuwai promote --force" >&2
             exit 1
         fi
-        head=$(git -C "$dev" rev-parse HEAD) || exit 1
         if command -v /usr/lib/qt6/bin/qmllint >/dev/null; then
             bad=""
             for f in $(git -C "$dev" diff --name-only "$(git -C "$STABLE" rev-parse HEAD)" "$head" -- '*.qml'); do

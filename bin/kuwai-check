@@ -175,6 +175,8 @@ if out=$("$KUWAI_ROOT/bin/kuwai-comments" --check 2>&1); then ok "$out"; else ba
 if out=$("$KUWAI_ROOT/bin/kuwai-layers" --check 2>&1); then ok "$out"; else bad "layers went up: $out (components cannot import services/modules)"; fi
 if out=$("$KUWAI_ROOT/bin/kuwai-hyde-ratchet" --check 2>&1); then ok "$out"; else bad "hyde references went up: $out"; fi
 if out=$("$KUWAI_ROOT/bin/kuwai-omarchy-ratchet" --check 2>&1); then ok "$out"; else bad "platform names outside the adapter went up: $out"; fi
+if ! command -v shellcheck >/dev/null; then printf '  ! shellcheck: not installed (pacman -S shellcheck)\n'
+elif out=$("$KUWAI_ROOT/bin/kuwai-shellcheck" --check 2>&1); then ok "$out"; else bad "shellcheck findings went up: $out"; fi
 
 if [ $SHOTS = 1 ]; then
     commit=$(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)
