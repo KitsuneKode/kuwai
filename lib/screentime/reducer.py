@@ -1,4 +1,4 @@
-"""Deterministic Screen Time interval reducer with monotonic and sleep-gap invariants."""
+"""Deterministic Screen Time interval reducer with monotonic, presence, agent, and sleep-gap invariants."""
 from dataclasses import dataclass
 
 SWITCH_MIN_US = 3_000_000
@@ -11,6 +11,13 @@ class ClosedSegment:
     start_us: int
     end_us: int
     end_reason: str
+
+
+@dataclass(frozen=True)
+class ClosedStateSpan:
+    state: str
+    start_us: int
+    end_us: int
 
 
 @dataclass(frozen=True)
@@ -28,7 +35,7 @@ class OpenSpan:
 
 
 class ScreenTimeReducer:
-    """Turns focus, presence, lock, display, and sleep edges into non-overlapping segments."""
+    """Turns focus, presence, lock, display, sleep, and agent edges into non-overlapping segments."""
 
     def __init__(self, *, idle_grace_us=180_000_000):
         self.idle_grace_us = int(idle_grace_us)
@@ -48,6 +55,14 @@ class ScreenTimeReducer:
         self.last_utc_us = None
         self.last_committed_app = None
         self.switch_count = 0
+        self.pickup_count = 0
+        self._pending_switches = 0
+        self._pending_pickups = 0
+        self._state_name = None
+        self._state_start_us = None
+        self._state_spans = []
+        self._agent_active = False
+        self._agent_start_us = None
 
     def eligible(self):
         return (
@@ -59,6 +74,65 @@ class ScreenTimeReducer:
             and not self.paused
             and bool(self.focused_app)
         )
+
+    def current_state(self):
+        if self.sleeping:
+            return "sleep"
+        if self.paused:
+            return "paused"
+        if self.locked or not self.session_active:
+            return "locked"
+        if self.display_off or self.idle:
+            return "idle"
+        if self.focused_app:
+            return "active"
+        return "idle"
+
+    def _transition_state(self, mono_us):
+        nxt = self.current_state()
+        if self._state_name is None:
+            self._state_name = nxt
+            self._state_start_us = mono_us
+            return
+        if nxt == self._state_name:
+            return
+        if self._state_start_us is not None and mono_us > self._state_start_us:
+            self._state_spans.append(ClosedStateSpan(self._state_name, self._state_start_us, mono_us))
+        if nxt == "active" and self._state_name in ("idle", "locked", "sleep"):
+            self.pickup_count += 1
+            self._pending_pickups += 1
+        self._state_name = nxt
+        self._state_start_us = mono_us
+
+    def set_agent_active(self, active, mono_us):
+        flag = bool(active)
+        if flag == self._agent_active:
+            return
+        if self._agent_active and self._agent_start_us is not None and mono_us > self._agent_start_us:
+            self._state_spans.append(ClosedStateSpan("agent", self._agent_start_us, mono_us))
+            self._agent_start_us = None
+        self._agent_active = flag
+        if flag:
+            self._agent_start_us = mono_us
+
+    def checkpoint_states(self, mono_us):
+        if self._state_name is not None and self._state_start_us is not None and mono_us > self._state_start_us:
+            self._state_spans.append(ClosedStateSpan(self._state_name, self._state_start_us, mono_us))
+            self._state_start_us = mono_us
+        if self._agent_active and self._agent_start_us is not None and mono_us > self._agent_start_us:
+            self._state_spans.append(ClosedStateSpan("agent", self._agent_start_us, mono_us))
+            self._agent_start_us = mono_us
+
+    def drain_state_spans(self):
+        out = list(self._state_spans)
+        self._state_spans.clear()
+        return out
+
+    def drain_metrics(self):
+        out = (self._pending_switches, self._pending_pickups)
+        self._pending_switches = 0
+        self._pending_pickups = 0
+        return out
 
     def _check_sleep_jump(self, mono_us, boottime_us, utc_us):
         closed = []
@@ -78,6 +152,13 @@ class ScreenTimeReducer:
                     if end_us > self.open_span.start_us:
                         closed.append(ClosedSegment(self.open_span.app_key, self.open_span.start_us, end_us, "unobserved_sleep"))
                     self.open_span = None
+                if self._state_name is not None and self._state_start_us is not None and self.last_mono_us > self._state_start_us:
+                    self._state_spans.append(ClosedStateSpan(self._state_name, self._state_start_us, self.last_mono_us))
+                self._state_start_us = mono_us
+                if self._agent_active and self._agent_start_us is not None:
+                    if self.last_mono_us > self._agent_start_us:
+                        self._state_spans.append(ClosedStateSpan("agent", self._agent_start_us, self.last_mono_us))
+                    self._agent_start_us = mono_us
                 if self.last_utc_us is not None and utc_us >= self.last_utc_us:
                     gaps.append(CoverageGap(self.last_utc_us, utc_us, "unobserved_sleep"))
         self.last_mono_us = mono_us
@@ -99,10 +180,12 @@ class ScreenTimeReducer:
         if dur >= SWITCH_MIN_US:
             if self.last_committed_app is not None and self.last_committed_app != span.app_key:
                 self.switch_count += 1
+                self._pending_switches += 1
             self.last_committed_app = span.app_key
         return [ClosedSegment(span.app_key, span.start_us, end_us, reason)]
 
     def _reconcile(self, mono_us, reason):
+        self._transition_state(mono_us)
         if not self.eligible():
             return self._close_open(mono_us, reason)
         if self.open_span is None:
@@ -179,6 +262,7 @@ class ScreenTimeReducer:
         if sleeping:
             closed, gaps = self._check_sleep_jump(mono_us, boottime_us, utc_us)
             self.sleeping = True
+            self._transition_state(mono_us)
             closed.extend(self._close_open(mono_us, "sleep"))
             return closed, gaps
         self.last_mono_us = mono_us
@@ -193,6 +277,7 @@ class ScreenTimeReducer:
         closed, gaps = self._check_sleep_jump(mono_us, boottime_us, utc_us)
         if self.open_span is not None and mono_us > self.open_span.confirmed_through_us:
             self.open_span = OpenSpan(self.open_span.app_key, self.open_span.start_us, mono_us)
+        self.checkpoint_states(mono_us)
         return closed, gaps
 
     def resync(self, addr_map, focused_addr, mono_us, utc_us=None, boottime_us=None):
@@ -210,6 +295,7 @@ class ScreenTimeReducer:
         return closed, gaps
 
     def flush(self, mono_us, reason="shutdown"):
+        self.checkpoint_states(mono_us)
         return self._close_open(mono_us, reason)
 
 

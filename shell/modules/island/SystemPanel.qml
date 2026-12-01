@@ -30,7 +30,7 @@ FocusScope {
     property bool inStrip: false
     property string tab: "overview"
     readonly property bool overview: tab === "overview"
-    readonly property var tabOrder: ["overview", "activity", "ports"]
+    readonly property var tabOrder: ["overview", "activity", "ports", "screentime"]
     readonly property string loadWords: {
         if (!SystemStats.load) return "";
         const v = parseFloat(SystemStats.load.split(" ")[0]);
@@ -138,8 +138,8 @@ FocusScope {
 
         Segmented {
             id: tabs
-            width: implicitWidth
-            options: [{ id: "overview", label: "Overview" }, { id: "activity", label: "Activity" }, { id: "ports", label: "Ports" }]
+            width: Math.min(implicitWidth, parent.width)
+            options: [{ id: "overview", label: "Overview" }, { id: "activity", label: "Activity" }, { id: "ports", label: "Ports" }, { id: "screentime", label: "Screen Time" }]
             current: sys.tab
             onPicked: id => sys.tab = id
         }
@@ -160,6 +160,15 @@ FocusScope {
             visible: active
             focus: active
             sourceComponent: PortsView { maxHeight: sys.activityRoom }
+        }
+
+        Loader {
+            id: screenTimeTab
+            width: parent.width
+            active: sys.tab === "screentime"
+            visible: active
+            focus: active
+            sourceComponent: ScreenTimeView { maxHeight: sys.activityRoom }
         }
 
         // ── CPU ──────────────────────────────────────────────────────────

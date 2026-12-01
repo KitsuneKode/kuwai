@@ -110,3 +110,89 @@ def test_cli_reports_json_and_category_mapping_never_needs_titles(tmp_path):
     st = json.loads(subprocess.run([str(ROOT / "bin/kuwai-screentime"), "--db", str(db), "status", "--json"], env=env, capture_output=True, text=True).stdout)
     assert st["paused"] is True
     assert subprocess.run([str(ROOT / "bin/kuwai-screentime"), "--db", str(db), "resume"], env=env).returncode == 0
+
+
+def test_presence_states_agent_time_pickups_limits_and_app_drilldown(tmp_path):
+    db = tmp_path / "full.db"
+    store = ScreenTimeStore(db)
+    try:
+        tz = ZoneInfo("UTC")
+        t0 = dt.datetime(2026, 12, 1, 10, 0, 0, tzinfo=tz)
+        anchor_utc = int(t0.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
+        epoch = store.start_epoch("boot-2", 0, anchor_utc, "UTC")
+
+        r = ScreenTimeReducer()
+        r.open_window("0x1", "kitty", 0, anchor_utc, 0)
+        r.focus_window("0x1", None, 0, anchor_utc, 0)
+        r.set_agent_active(True, 60_000_000)
+
+        closed = []
+        c, _ = r.set_gate("idle", True, 600_000_000, anchor_utc + 600_000_000, 600_000_000)
+        closed.extend(c)
+        c, _ = r.set_gate("idle", False, 900_000_000, anchor_utc + 900_000_000, 900_000_000)
+        closed.extend(c)
+        r.set_agent_active(False, 960_000_000)
+
+        r.open_window("0x2", "google-chrome", 1_200_000_000, anchor_utc + 1_200_000_000, 1_200_000_000)
+        c, _ = r.focus_window("0x2", None, 1_200_000_000, anchor_utc + 1_200_000_000, 1_200_000_000)
+        closed.extend(c)
+        c, _ = r.set_gate("locked", True, 1_500_000_000, anchor_utc + 1_500_000_000, 1_500_000_000)
+        closed.extend(c)
+        c, _ = r.set_gate("locked", False, 1_800_000_000, anchor_utc + 1_800_000_000, 1_800_000_000)
+        closed.extend(c)
+        closed.extend(r.flush(2_100_000_000, "done"))
+
+        switches, pickups = r.drain_metrics()
+        spans = r.drain_state_spans()
+        assert pickups == 2
+        assert switches >= 1
+        store.commit_batch(epoch, closed, [], None, state_spans=spans, switches=switches, pickups=pickups, metric_utc_us=anchor_utc + 2_100_000_000)
+        store.set_limit("kitty", 600)
+
+        day = store.day_summary(dt.date(2026, 12, 1), "UTC")
+        assert day["total_seconds"] == 1500.0
+        assert day["states"]["idle"] == 300.0
+        assert day["states"]["locked"] == 300.0
+        assert day["states"]["agent"] == 900.0
+        assert day["pickups"] == 2
+        assert day["switches"] == switches
+        kitty_row = next(a for a in day["apps"] if a["key"] == "kitty")
+        assert kitty_row["seconds"] == 900.0
+        assert kitty_row["limit_seconds"] == 600
+        assert kitty_row["over_limit"] is True
+        h10 = next(h for h in day["hours"] if h["hour"] == 10)
+        assert h10["by_category"]["development"] == 900.0
+        assert h10["by_category"]["browsing"] == 600.0
+        assert h10["agent_seconds"] == 900.0
+
+        app_info = store.app_summary("kitty", dt.date(2026, 12, 1), "UTC", days=7)
+        assert app_info["today_seconds"] == 900.0
+        assert app_info["week_seconds"] == 900.0
+        assert app_info["limit_seconds"] == 600
+        assert app_info["over_limit"] is True
+        assert app_info["session_count"] == 2
+        assert len(app_info["hours"]) == 24
+        assert len(app_info["days"]) == 7
+
+        week = store.week_summary(dt.date(2026, 12, 1), "UTC", days=7)
+        assert week["states"]["agent"] == 900.0
+        assert week["pickups"] == 2
+        assert week["days"][-1]["agent_seconds"] == 900.0
+        assert week["days"][-1]["by_category"]["development"] == 900.0
+    finally:
+        store.close()
+
+    env = dict(os.environ, XDG_STATE_HOME=str(tmp_path / "state"), XDG_CONFIG_HOME=str(tmp_path / "cfg"), TZ="UTC")
+    assert subprocess.run([str(ROOT / "bin/kuwai-screentime"), "--db", str(db), "limit", "google-chrome", "45m"], env=env).returncode == 0
+    lims = json.loads(subprocess.run([str(ROOT / "bin/kuwai-screentime"), "--db", str(db), "limits", "--json"], env=env, capture_output=True, text=True).stdout)
+    assert lims["google-chrome"] == 2700
+    app_cli = json.loads(
+        subprocess.run(
+            [str(ROOT / "bin/kuwai-screentime"), "--db", str(db), "app", "kitty", "--date", "2026-12-01", "--json"],
+            env=env, capture_output=True, text=True,
+        ).stdout
+    )
+    assert app_cli["today_seconds"] == 900.0 and app_cli["limit_seconds"] == 600
+    assert subprocess.run([str(ROOT / "bin/kuwai-screentime"), "--db", str(db), "limit", "google-chrome", "off"], env=env).returncode == 0
+    lims2 = json.loads(subprocess.run([str(ROOT / "bin/kuwai-screentime"), "--db", str(db), "limits", "--json"], env=env, capture_output=True, text=True).stdout)
+    assert "google-chrome" not in lims2
