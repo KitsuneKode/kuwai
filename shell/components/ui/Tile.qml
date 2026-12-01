@@ -9,6 +9,7 @@ import qs.components
 Rectangle {
     id: t
     property string glyph
+    property string icon: ""
     property string label
     property bool on
     signal clicked()
@@ -26,7 +27,7 @@ Rectangle {
         id: tileRow
         anchors.centerIn: parent
         spacing: 7
-        Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; text: t.glyph; font.family: Theme.fontGlyph; font.pixelSize: 15; color: t.on ? Theme.onAccent : Theme.textPrimary }
+        Icon { anchors.verticalCenter: parent.verticalCenter; name: t.icon; nerd: t.glyph; size: Theme.sp(15); active: t.on; color: t.on ? Theme.onAccent : Theme.textPrimary }
         Label { anchors.verticalCenter: parent.verticalCenter; text: t.label; size: Theme.tSub; weight: Theme.wMedium; color: t.on ? Theme.onAccent : Theme.textPrimary }
     }
     MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: t.clicked() }

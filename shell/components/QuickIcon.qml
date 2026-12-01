@@ -12,6 +12,8 @@ Item {
     id: q
     property string glyph
     property string glyphOff: ""          // a different glyph when off (a muted speaker)
+    property string icon: ""
+    property string iconOff: ""
     property bool on: false
     property color tone: Theme.textPrimary
     property color offTone: Theme.textTertiary
@@ -45,6 +47,7 @@ Item {
     }
     Icon {
         anchors.centerIn: parent
+        name: !q.on && q.iconOff !== "" ? q.iconOff : q.icon
         nerd: !q.on && q.glyphOff !== "" ? q.glyphOff : q.glyph
         size: Math.round(q.glyphSize)
         active: q.on

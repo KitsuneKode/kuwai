@@ -42,16 +42,16 @@ Item {
     Item {
         visible: !row.sep
         anchors.fill: parent
-        readonly property string markGlyph: row.kind === "check" ? (row.checked ? "\u{f012c}" : "")
-            : row.kind === "radio" ? (row.checked ? "\u{f0765}" : "\u{f0766}") : ""
-        Text {
+        readonly property string markGlyph: row.kind === "check" ? (row.checked ? "check" : "")
+            : row.kind === "radio" ? (row.checked ? "radio-button" : "circle") : ""
+        Icon {
             id: leadGlyph
-            textFormat: Text.PlainText
             visible: row.lead && (parent.markGlyph !== "" || (row.glyph !== "" && row.kind === "item"))
-            width: row.indent; horizontalAlignment: Text.AlignHCenter
+            x: (row.indent - width) / 2
             anchors.verticalCenter: parent.verticalCenter
-            text: parent.markGlyph !== "" ? parent.markGlyph : row.glyph
-            font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphS)
+            name: parent.markGlyph
+            nerd: parent.markGlyph !== "" ? "" : row.glyph
+            size: Theme.sp(Theme.glyphS)
             color: !row.can ? Theme.textTertiary : row.danger ? Theme.red : parent.markGlyph !== "" ? Theme.textPrimary : Theme.textSecondary
         }
         IconImage {
@@ -92,13 +92,12 @@ Item {
             spacing: 3
             Repeater { model: row.keys || []; KeyCap { required property string modelData; text: modelData } }
         }
-        Text {
+        Icon {
             id: chev
-            textFormat: Text.PlainText
             visible: row.submenu
             anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-            text: "\u{f0142}"
-            font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphS)
+            name: "caret-right"
+            size: Theme.sp(Theme.glyphS)
             color: Theme.textTertiary
         }
     }

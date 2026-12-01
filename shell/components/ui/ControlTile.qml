@@ -10,6 +10,7 @@ import qs.components
 Rectangle {
     id: tile
     property string glyph
+    property string icon: ""
     property string title
     property string subtitle
     property bool on: false
@@ -59,6 +60,7 @@ Rectangle {
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         Icon {
             anchors.centerIn: parent
+            name: tile.icon
             nerd: tile.glyph
             size: Theme.glyphS
             active: tile.on
