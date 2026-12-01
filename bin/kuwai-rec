@@ -3,17 +3,26 @@ set -uo pipefail
 
 usage() {
 cat <<'KUWAI_USAGE'
-Screen recording with GPU Screen Recorder (encodes on the GPU: NVENC here).
+Screen recording with GPU Screen Recorder (NVENC / VA-API) or wf-recorder.
 
-  kuwai-rec toggle            record the focused monitor; again to stop (Super+Shift+Alt+R)
-  kuwai-rec toggle region     pick a region with slurp, record it (Super+Ctrl+Alt+R)
-  kuwai-rec start SOURCE AUDIO FPS
-                             SOURCE: a monitor name or `region`; AUDIO: system,
-                             mic, both or none; FPS: 30 or 60 (the island's setup)
-  kuwai-rec stop              stop if recording
-  kuwai-rec status            "recording PATH SINCE TARGET" or "idle"
-
-System audio is recorded with it. Files go to ~/Videos/Recordings. While it
+  kuwai-rec toggle [SOURCE]               record focused monitor or stop
+  kuwai-rec start SOURCE [AUDIO] [FPS] [PRESET] [--preset P] [--codec C] [--quality Q]
+                                          [--color limited|full] [--pixfmt yuv420|yuv444]
+                                          [--audio-codec aac|opus|flac] [--fps-mode cfr|vfr|content]
+                                          [--cursor yes|no] [--container mp4|mkv] [--out-dir DIR]
+                                          [--ipc PATH]
+     SOURCE: monitor name, monitor, region, focused, or portal
+     AUDIO:  system, mic, both, or none
+     FPS:    30, 60, or 120
+     PRESET: share (h264/aac/mp4), sharp (hevc/full-range/opus/mp4, default),
+             showcase (av1/yuv444/full-range/flac/cfr/mkv), hdr (av1_hdr/flac/cfr/mkv)
+  kuwai-rec pause                         pause or resume active recording (SIGUSR2)
+  kuwai-rec stop                          stop and finalize recording
+  kuwai-rec status [--json]               "recording PATH SINCE TARGET" or "idle" (or JSON)
+  kuwai-rec replay start [SOURCE] [AUDIO] [FPS] [SECONDS] [PRESET]
+  kuwai-rec replay save [10s|30s|60s|5m|10m]
+  kuwai-rec replay stop | status [--json]
+  kuwai-rec capabilities                  JSON of backend, presets, monitors, and audio sources
 KUWAI_USAGE
 }
 umask 077
@@ -22,6 +31,7 @@ NOTIFY="$(dirname "$(readlink -f "$0")")/kuwai-notify"
 notify() { [ -x "$NOTIFY" ] && "$NOTIFY" "$@" || command -v notify-send >/dev/null && notify-send "$@" || true; }
 
 state="${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/recording"
+rstate="${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/replay"
 dir="${XDG_VIDEOS_DIR:-$HOME/Videos}/Recordings"
 mkdir -p "$(dirname "$state")" "$dir" || exit 1
 exec 9>"${state}.lock"
@@ -34,22 +44,86 @@ process_birth() {
     [ "${fields[0]:-Z}" != Z ] && [ "${#fields[@]}" -ge 20 ] || return 1
     printf '%s\n' "${fields[19]}"
 }
-read_state() {
-    local line
-    line=$(cat "$state" 2>/dev/null) || return 1
+
+read_state_file() {
+    local file=$1 line
+    line=$(cat "$file" 2>/dev/null) || return 1
     if [[ $line = *$'\t'* ]]; then IFS=$'\t' read -r rec_pid rec_since rec_path rec_target <<<"$line"
     else read -r rec_pid rec_since rec_path rec_target <<<"$line"; fi
     [[ ${rec_pid:-} =~ ^[1-9][0-9]*$ ]] && [ "$rec_pid" -gt 1 ] || return 1
 }
-running() {
-    local identity_pid birth actual
-    read_state || return 1
-    read -r identity_pid birth 2>/dev/null < "${state}.identity" || return 1
+
+running_file() {
+    local file=$1 identity_pid birth actual
+    read_state_file "$file" || return 1
+    read -r identity_pid birth 2>/dev/null < "${file}.identity" || return 1
     [ "$identity_pid" = "$rec_pid" ] && [[ $birth =~ ^[0-9]+$ ]] || return 1
     actual=$(process_birth "$rec_pid") || return 1
     [ "$actual" = "$birth" ]
 }
-clear_state() { rm -f -- "$state" "${state}.identity"; }
+
+running() { running_file "$state"; }
+replay_running() { running_file "$rstate"; }
+clear_state() { rm -f -- "$state" "${state}.identity" "${state}.meta.json"; }
+clear_replay() { rm -f -- "$rstate" "${rstate}.identity" "${rstate}.meta.json"; }
+
+preset_defaults() {
+    case $1 in
+        share)
+            p_codec=h264; p_quality=very_high; p_color=limited; p_pixfmt=yuv420; p_acodec=aac; p_fm=vfr; p_ext=mp4 ;;
+        sharp)
+            p_codec=hevc; p_quality=very_high; p_color=full; p_pixfmt=yuv420; p_acodec=opus; p_fm=vfr; p_ext=mp4 ;;
+        showcase)
+            p_codec=av1; p_quality=ultra; p_color=full; p_pixfmt=yuv444; p_acodec=flac; p_fm=cfr; p_ext=mkv ;;
+        hdr)
+            p_codec=av1_hdr; p_quality=ultra; p_color=full; p_pixfmt=""; p_acodec=flac; p_fm=cfr; p_ext=mkv ;;
+        *)
+            echo "kuwai-rec: preset must be share, sharp, showcase, or hdr" >&2
+            return 2 ;;
+    esac
+}
+
+validate_source() {
+    [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || { echo "kuwai-rec: invalid recording source" >&2; return 2; }
+}
+
+resolve_audio() {
+    case "$1" in
+        system) aud=(-a default_output) ;;
+        mic)    aud=(-a default_input) ;;
+        both)   aud=(-a "default_output|default_input") ;;
+        none)   aud=() ;;
+        *) echo "kuwai-rec: audio must be system, mic, both, or none" >&2; return 2 ;;
+    esac
+}
+
+resolve_window() {
+    local target=$1
+    args=()
+    if [ "$target" = region ]; then
+        local geo
+        geo=$(slurp -f '%wx%h+%x+%y' 2>/dev/null) || exit 0
+        window=region
+        args=(-region "$geo")
+    elif [ "$target" = monitor ]; then
+        window=$(hyprctl monitors -j | jq -er 'map(select(.focused == true)) | if length == 1 then .[0].name else empty end') || return 1
+    elif [ "$target" = focused ] || [ "$target" = portal ]; then
+        window=$target
+    else
+        window=$target
+    fi
+}
+
+write_meta() {
+    local file=$1 preset=$2 fps=$3 audio=$4 codec=$5 quality=$6 color=$7 pixfmt=$8 acodec=$9 fm=${10} paused=${11}
+    jq -cn \
+        --arg preset "$preset" --argjson fps "$fps" --arg audio "$audio" \
+        --arg codec "$codec" --arg quality "$quality" --arg color "$color" \
+        --arg pixfmt "$pixfmt" --arg acodec "$acodec" --arg fm "$fm" \
+        --argjson paused "$paused" \
+        '{preset:$preset,fps:$fps,audio:$audio,codec:$codec,quality:$quality,color:$color,pixfmt:$pixfmt,audioCodec:$acodec,fpsMode:$fm,paused:$paused}' \
+        >"${file}.meta.json"
+}
 
 stop() {
     running || { clear_state; return 0; }
@@ -67,32 +141,85 @@ stop() {
     printf '%s\t%s\t%s\t%s\n' "$now" "$elapsed" "$path" "$thumb" > "${state}-saved"
 }
 
-start() {
-    local target="${1:-monitor}" audio="${2:-system}" fps="${3:-60}" window args=() aud=()
-    [[ $fps = 30 || $fps = 60 ]] || { echo "kuwai-rec: frame rate must be 30 or 60" >&2; return 2; }
-    [[ $target =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || { echo "kuwai-rec: invalid recording source" >&2; return 2; }
-    case "$audio" in
-        system) aud=(-a default_output) ;;
-        mic)    aud=(-a default_input) ;;
-        both)   aud=(-a "default_output|default_input") ;;
-        none)   aud=() ;;
-        *) echo "kuwai-rec: audio must be system, mic, both, or none" >&2; return 2 ;;
-    esac
-    if [ "$target" = region ]; then
-        local geo; geo=$(slurp -f '%wx%h+%x+%y' 2>/dev/null) || exit 0
-        window=region; args=(-region "$geo")
-    elif [ "$target" = monitor ]; then
-        window=$(hyprctl monitors -j | jq -er 'map(select(.focused == true)) | if length == 1 then .[0].name else empty end') || return 1
-    else
-        window="$target"
+pause_toggle() {
+    running || { echo "kuwai-rec: not recording" >&2; return 1; }
+    kill -USR2 "$rec_pid" 2>/dev/null || { echo "kuwai-rec: couldn't signal recorder" >&2; return 1; }
+    if [ -r "${state}.meta.json" ]; then
+        local tmp
+        tmp=$(mktemp "${state}.meta.XXXXXX")
+        if jq '.paused = ((.paused // false) | not)' "${state}.meta.json" >"$tmp" 2>/dev/null; then
+            mv -f -- "$tmp" "${state}.meta.json"
+        else
+            rm -f -- "$tmp"
+        fi
     fi
-    [[ $dir != *$'\t'* && $dir != *$'\n'* ]] || { echo "kuwai-rec: recording directory cannot contain tabs or newlines" >&2; return 2; }
+}
+
+start() {
+    local target="" audio="" fps="" preset="sharp"
+    local codec="" quality="" color="" pixfmt="" acodec="" fm="" cursor="yes" ext="" out_dir="$dir" ipc_path=""
+    local pos=()
+    while [ $# -gt 0 ]; do
+        case $1 in
+            --preset)      shift; [ $# -gt 0 ] || return 2; preset=$1 ;;
+            --codec)       shift; [ $# -gt 0 ] || return 2; codec=$1 ;;
+            --quality)     shift; [ $# -gt 0 ] || return 2; quality=$1 ;;
+            --color)       shift; [ $# -gt 0 ] || return 2; color=$1 ;;
+            --pixfmt)      shift; [ $# -gt 0 ] || return 2; pixfmt=$1 ;;
+            --audio-codec) shift; [ $# -gt 0 ] || return 2; acodec=$1 ;;
+            --fps-mode)    shift; [ $# -gt 0 ] || return 2; fm=$1 ;;
+            --cursor)      shift; [ $# -gt 0 ] || return 2; cursor=$1 ;;
+            --container)   shift; [ $# -gt 0 ] || return 2; ext=$1 ;;
+            --out-dir)     shift; [ $# -gt 0 ] || return 2; out_dir=$1 ;;
+            --ipc)         shift; [ $# -gt 0 ] || return 2; ipc_path=$1 ;;
+            --*)           echo "kuwai-rec: unknown option $1" >&2; return 2 ;;
+            *)             pos+=("$1") ;;
+        esac
+        shift
+    done
+    target="${pos[0]:-monitor}"
+    audio="${pos[1]:-system}"
+    fps="${pos[2]:-60}"
+    [ -n "${pos[3]:-}" ] && preset="${pos[3]}"
+
+    [[ $fps = 30 || $fps = 60 || $fps = 120 ]] || { echo "kuwai-rec: frame rate must be 30, 60, or 120" >&2; return 2; }
+    validate_source "$target" || return 2
+    local p_codec p_quality p_color p_pixfmt p_acodec p_fm p_ext
+    preset_defaults "$preset" || return 2
+    codec=${codec:-$p_codec}
+    quality=${quality:-$p_quality}
+    color=${color:-$p_color}
+    pixfmt=${pixfmt:-$p_pixfmt}
+    acodec=${acodec:-$p_acodec}
+    fm=${fm:-$p_fm}
+    ext=${ext:-$p_ext}
+
+    case $codec in auto|h264|hevc|av1|vp8|vp9|hevc_hdr|av1_hdr|hevc_10bit|av1_10bit) ;; *) echo "kuwai-rec: invalid codec $codec" >&2; return 2 ;; esac
+    case $quality in medium|high|very_high|ultra) ;; *) echo "kuwai-rec: invalid quality $quality" >&2; return 2 ;; esac
+    case $color in limited|full) ;; *) echo "kuwai-rec: invalid color range $color" >&2; return 2 ;; esac
+    case $pixfmt in ""|yuv420|yuv444) ;; *) echo "kuwai-rec: invalid pixel format $pixfmt" >&2; return 2 ;; esac
+    case $acodec in aac|opus|flac|mp3) ;; *) echo "kuwai-rec: invalid audio codec $acodec" >&2; return 2 ;; esac
+    case $fm in cfr|vfr|content) ;; *) echo "kuwai-rec: invalid fps mode $fm" >&2; return 2 ;; esac
+    case $cursor in yes|no) ;; *) echo "kuwai-rec: cursor must be yes or no" >&2; return 2 ;; esac
+    case $ext in mp4|mkv) ;; *) echo "kuwai-rec: container must be mp4 or mkv" >&2; return 2 ;; esac
+
+    local aud=() window args=()
+    resolve_audio "$audio" || return 2
+    resolve_window "$target" || return 1
+    mkdir -p "$out_dir" || return 1
+    [[ $out_dir != *$'\t'* && $out_dir != *$'\n'* ]] || { echo "kuwai-rec: recording directory cannot contain tabs or newlines" >&2; return 2; }
+
     local path stamp index=0 birth identity_tmp state_tmp
-    stamp="$dir/Recording_$(date +%Y%m%d_%H%M%S)"; path="$stamp.mp4"
-    while [ -e "$path" ]; do index=$((index + 1)); path="$stamp-$index.mp4"; done
+    stamp="$out_dir/Recording_$(date +%Y%m%d_%H%M%S)"; path="$stamp.$ext"
+    while [ -e "$path" ]; do index=$((index + 1)); path="$stamp-$index.$ext"; done
+
     if command -v gpu-screen-recorder >/dev/null; then
-        gpu-screen-recorder -w "$window" "${args[@]}" -f "$fps" "${aud[@]}" -o "$path" \
-            >/dev/null 2>"${state}.log" </dev/null 9>&- &
+        local gsr=(-w "$window" "${args[@]}" -f "$fps" -q "$quality" -cr "$color" -fm "$fm" -cursor "$cursor")
+        [ "$codec" != auto ] && gsr+=(-k "$codec")
+        [ -n "$pixfmt" ] && gsr+=(-pixfmt "$pixfmt")
+        [ ${#aud[@]} -gt 0 ] && gsr+=("${aud[@]}" -ac "$acodec")
+        [ -n "$ipc_path" ] && gsr+=(-ipc "$ipc_path")
+        gpu-screen-recorder "${gsr[@]}" -o "$path" >/dev/null 2>"${state}.log" </dev/null 9>&- &
     elif command -v wf-recorder >/dev/null; then
         local wf=() wfa=()
         if [ "$window" = region ] && [[ ${args[1]} =~ ^([0-9]+)x([0-9]+)\+(-?[0-9]+)\+(-?[0-9]+)$ ]]; then
@@ -104,12 +231,12 @@ start() {
             system|both) wfa=("--audio=$(pactl get-default-sink 2>/dev/null).monitor") ;;
             mic) wfa=(--audio) ;;
         esac
-        wf-recorder "${wf[@]}" -r "$fps" "${wfa[@]}" -f "$path" \
-            >/dev/null 2>"${state}.log" </dev/null 9>&- &
+        wf-recorder "${wf[@]}" -r "$fps" "${wfa[@]}" -f "$path" >/dev/null 2>"${state}.log" </dev/null 9>&- &
     else
         notify -a "Screen recording" -u normal "Screen recording needs a recorder" "Install one: sudo pacman -S gpu-screen-recorder (or wf-recorder)"
         return 1
     fi
+
     local pid=$!
     sleep 0.4
     if ! birth=$(process_birth "$pid"); then
@@ -127,12 +254,146 @@ start() {
         echo "kuwai-rec: could not publish recording state; stopped the new recorder" >&2
         return 1
     fi
+    write_meta "$state" "$preset" "$fps" "$audio" "$codec" "$quality" "$color" "$pixfmt" "$acodec" "$fm" false || true
+}
+
+replay_cmd() {
+    local sub=${1:-status}
+    shift || true
+    case $sub in
+        start)
+            replay_running && return 0
+            command -v gpu-screen-recorder >/dev/null || { echo "kuwai-rec: replay requires gpu-screen-recorder" >&2; return 1; }
+            local target="${1:-monitor}" audio="${2:-system}" fps="${3:-60}" secs="${4:-60}" preset="${5:-sharp}"
+            [[ $fps = 30 || $fps = 60 || $fps = 120 ]] || { echo "kuwai-rec: frame rate must be 30, 60, or 120" >&2; return 2; }
+            [[ $secs =~ ^[1-9][0-9]*$ ]] && [ "$secs" -le 3600 ] || { echo "kuwai-rec: replay seconds must be 1..3600" >&2; return 2; }
+            validate_source "$target" || return 2
+            local p_codec p_quality p_color p_pixfmt p_acodec p_fm p_ext
+            preset_defaults "$preset" || return 2
+            local aud=() window args=()
+            resolve_audio "$audio" || return 2
+            resolve_window "$target" || return 1
+            local rdir="$dir/Replays"
+            mkdir -p "$rdir" || return 1
+            local gsr=(-w "$window" "${args[@]}" -f "$fps" -r "$secs" -replay-storage ram -bm cbr -q "$p_quality" -cr "$p_color" -fm "$p_fm" -c "$p_ext")
+            [ "$p_codec" != auto ] && gsr+=(-k "$p_codec")
+            [ -n "$p_pixfmt" ] && gsr+=(-pixfmt "$p_pixfmt")
+            [ ${#aud[@]} -gt 0 ] && gsr+=("${aud[@]}" -ac "$p_acodec")
+            gpu-screen-recorder "${gsr[@]}" -o "$rdir" >/dev/null 2>"${rstate}.log" </dev/null 9>&- &
+            local pid=$! birth identity_tmp state_tmp
+            sleep 0.4
+            if ! birth=$(process_birth "$pid"); then
+                notify -a "Replay buffer" -u normal "Couldn't start replay buffer" "$(tail -2 "${rstate}.log")"
+                return 1
+            fi
+            identity_tmp=$(mktemp "${rstate}.identity.XXXXXX") || { kill -INT "$pid"; return 1; }
+            state_tmp=$(mktemp "${rstate}.XXXXXX") || { rm -f -- "$identity_tmp"; kill -INT "$pid"; return 1; }
+            printf '%s %s\n' "$pid" "$birth" > "$identity_tmp"
+            printf '%s\t%s\t%s\t%s\n' "$pid" "$(date +%s)" "$rdir" "$window" > "$state_tmp"
+            mv -- "$identity_tmp" "${rstate}.identity" && mv -- "$state_tmp" "$rstate"
+            write_meta "$rstate" "$preset" "$fps" "$audio" "$p_codec" "$p_quality" "$p_color" "$p_pixfmt" "$p_acodec" "$p_fm" false || true
+            ;;
+        save)
+            replay_running || { echo "kuwai-rec: replay buffer is not running" >&2; return 1; }
+            local span="${1:-}" sig=USR1
+            case $span in
+                "")  sig=USR1 ;;
+                10s) sig=RTMIN+1 ;;
+                30s) sig=RTMIN+2 ;;
+                60s) sig=RTMIN+3 ;;
+                5m)  sig=RTMIN+4 ;;
+                10m) sig=RTMIN+5 ;;
+                *) echo "kuwai-rec: replay save span must be empty, 10s, 30s, 60s, 5m, or 10m" >&2; return 2 ;;
+            esac
+            kill "-$sig" "$rec_pid" 2>/dev/null || return 1
+            ;;
+        stop)
+            replay_running || { clear_replay; return 0; }
+            kill -INT "$rec_pid" 2>/dev/null || true
+            for _ in $(seq 50); do replay_running || break; sleep 0.1; done
+            clear_replay
+            ;;
+        status)
+            if replay_running; then
+                if [ "${1:-}" = "--json" ]; then
+                    local meta='{}'
+                    [ -r "${rstate}.meta.json" ] && meta=$(cat "${rstate}.meta.json")
+                    jq -cn --arg state "replay" --argjson pid "$rec_pid" --argjson since "$rec_since" \
+                        --arg path "$rec_path" --arg target "$rec_target" --argjson meta "$meta" \
+                        '{state:$state,pid:$pid,since:$since,path:$path,target:$target} + $meta'
+                else
+                    printf 'replay %s %s %s\n' "$rec_path" "$rec_since" "$rec_target"
+                fi
+            else
+                clear_replay
+                if [ "${1:-}" = "--json" ]; then echo '{"state":"idle"}'; else echo idle; fi
+            fi
+            ;;
+        *) usage; return 2 ;;
+    esac
+}
+
+status_cmd() {
+    local as_json=0
+    [ "${1:-}" = "--json" ] && as_json=1
+    if running; then
+        if [ $as_json = 1 ]; then
+            local meta='{}'
+            [ -r "${state}.meta.json" ] && meta=$(cat "${state}.meta.json")
+            jq -cn --arg state "recording" --argjson pid "$rec_pid" --argjson since "$rec_since" \
+                --arg path "$rec_path" --arg target "$rec_target" --argjson meta "$meta" \
+                '{state:$state,pid:$pid,since:$since,path:$path,target:$target} + $meta'
+        else
+            printf 'recording %s %s %s\n' "$rec_path" "$rec_since" "$rec_target"
+        fi
+    else
+        clear_state
+        if [ $as_json = 1 ]; then echo '{"state":"idle"}'; else echo idle; fi
+    fi
+}
+
+capabilities_cmd() {
+    local backend=none monitors="[]" audio_devs="[]" app_audio="[]"
+    if command -v gpu-screen-recorder >/dev/null; then
+        backend=gpu-screen-recorder
+        monitors=$(gpu-screen-recorder --list-monitors 2>/dev/null | jq -R . | jq -s 'map(select(length > 0))' 2>/dev/null || echo '[]')
+        audio_devs=$(gpu-screen-recorder --list-audio-devices 2>/dev/null | jq -R . | jq -s 'map(select(length > 0))' 2>/dev/null || echo '[]')
+        app_audio=$(gpu-screen-recorder --list-application-audio 2>/dev/null | jq -R . | jq -s 'map(select(length > 0))' 2>/dev/null || echo '[]')
+    elif command -v wf-recorder >/dev/null; then
+        backend=wf-recorder
+    fi
+    jq -cn \
+        --arg backend "$backend" \
+        --arg outDir "$dir" \
+        --argjson monitors "$monitors" \
+        --argjson audioDevices "$audio_devs" \
+        --argjson appAudio "$app_audio" \
+        '{
+          backend: $backend,
+          outDir: $outDir,
+          fps: [30, 60, 120],
+          sources: ["monitor", "region", "focused", "portal"],
+          replay: ($backend == "gpu-screen-recorder"),
+          pause: ($backend == "gpu-screen-recorder"),
+          presets: {
+            share:    { codec: "h264",    quality: "very_high", color: "limited", pixfmt: "yuv420", audioCodec: "aac",  fpsMode: "vfr", container: "mp4" },
+            sharp:    { codec: "hevc",    quality: "very_high", color: "full",    pixfmt: "yuv420", audioCodec: "opus", fpsMode: "vfr", container: "mp4" },
+            showcase: { codec: "av1",     quality: "ultra",     color: "full",    pixfmt: "yuv444", audioCodec: "flac", fpsMode: "cfr", container: "mkv" },
+            hdr:      { codec: "av1_hdr", quality: "ultra",     color: "full",    pixfmt: "",       audioCodec: "flac", fpsMode: "cfr", container: "mkv" }
+          },
+          monitors: $monitors,
+          audioDevices: $audioDevices,
+          appAudio: $appAudio
+        }'
 }
 
 case "${1:-toggle}" in
-    toggle) if running; then stop; else start "${2:-monitor}"; fi ;;
-    start)  running || start "${2:-monitor}" "${3:-system}" "${4:-60}" ;;
-    stop)   stop ;;
-    status) if running; then printf 'recording %s %s %s\n' "$rec_path" "$rec_since" "$rec_target"; else clear_state; echo idle; fi ;;
-    *) usage; exit 2 ;;
+    toggle)       if running; then stop; else start "${2:-monitor}"; fi ;;
+    start)        shift; running || start "$@" ;;
+    pause)        pause_toggle ;;
+    stop)         stop ;;
+    status)       shift; status_cmd "${1:-}" ;;
+    replay)       shift; replay_cmd "$@" ;;
+    capabilities) capabilities_cmd ;;
+    *)            usage; exit 2 ;;
 esac

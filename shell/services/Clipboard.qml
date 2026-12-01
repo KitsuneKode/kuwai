@@ -43,9 +43,9 @@ Singleton {
         if (!recordSetup) { open = false; screen = Screens.screenNamed(Screens.focusedName); }
         recordSetup = !recordSetup;
     }
-    function startRecording(source, audio, fps) {
+    function startRecording(source, audio, fps, preset) {
         recordSetup = false;
-        recCmd.command = [recBin, "start", source, audio, String(fps)];
+        recCmd.command = [recBin, "start", source, audio, String(fps), preset || "sharp"];
         recStartLater.restart();                 // let the island fold away first (a region pick follows)
     }
     function stopRecording() { recCmd.command = [recBin, "stop"]; recCmd.running = true; }
