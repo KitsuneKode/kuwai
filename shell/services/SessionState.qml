@@ -17,7 +17,10 @@ Singleton {
         return result;
     }
 
+    function reload() { stateFile.reload(); }
+
     FileView {
+        id: stateFile
         path: Paths.stateHome + "/kuwai/state"
         watchChanges: true
         printErrors: false

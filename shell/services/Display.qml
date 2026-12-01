@@ -119,7 +119,7 @@ Singleton {
         onExited: (code, status) => {
             if (root.requestedPreset && root.requestedPreset !== goal) { Qt.callLater(() => root.setPreset(root.requestedPreset)); return; }
             if (code !== 0) { root.presetError = "Display change failed. Try again."; root.requestedPreset = ""; }
-            else if (root.requestedPreset) { presetState.reload(); presetDeadline.goal = goal; presetDeadline.restart(); }
+            else if (root.requestedPreset) { SessionState.reload(); presetDeadline.goal = goal; presetDeadline.restart(); }
         }
     }
     Timer {
@@ -166,7 +166,7 @@ Singleton {
             if (root.hdrPending && root.hdrRequested !== goal) { Qt.callLater(() => root.setHdr(root.hdrRequested)); return; }
             if (code !== 0) { root.hdrError = "HDR change failed. Try again."; root.hdrPending = false; }
             else if (root.hdrPending) {
-                presetState.reload();
+                SessionState.reload();
                 hdrDeadline.goal = goal;
                 hdrDeadline.restart();
                 root.hdrLooks = 0;
