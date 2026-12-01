@@ -41,5 +41,5 @@ def test_reaper_desktop_and_systemd_unit_exist():
     assert "no_screen_share = true" in rules
 
     binds = (ROOT / "hypr/kuwai/binds.lua").read_text(encoding="utf-8")
-    assert 'bind(S .. " + R"' in binds
-    assert 'bind(S .. " + ALT + R"' in binds
+    assert 'bind(S .. " + SHIFT + K"' in binds
+    assert 'bind(S .. " + ALT + K"' in binds
