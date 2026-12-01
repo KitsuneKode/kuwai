@@ -17937,6 +17937,497 @@
    "kind": "typical"
   },
   {
+   "id": "updates/updater-first",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": true,
+      "flatpak": [],
+      "helper": {
+       "state": "stale",
+       "trust": "release"
+      }
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "pendingStart",
+     {
+      "args": [
+       "/x/kuwai-update",
+       "start",
+       "--repo",
+       "--aur",
+       "quickshell-git"
+      ],
+      "plan": {
+       "repo": true,
+       "aur": [
+        "quickshell-git"
+       ],
+       "flatpak": [],
+       "add": [],
+       "remove": []
+      }
+     }
+    ],
+    [
+     "Updates",
+     "helperState",
+     ""
+    ]
+   ],
+   "kind": "typical"
+  },
+  {
+   "id": "updates/updater-first-clone",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": true,
+      "flatpak": [],
+      "helper": {
+       "state": "stale",
+       "trust": "clone"
+      }
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "pendingStart",
+     {
+      "args": [
+       "/x/kuwai-update",
+       "start",
+       "--repo",
+       "--aur",
+       "quickshell-git"
+      ],
+      "plan": {
+       "repo": true,
+       "aur": [
+        "quickshell-git"
+       ],
+       "flatpak": [],
+       "add": [],
+       "remove": []
+      }
+     }
+    ],
+    [
+     "Updates",
+     "helperState",
+     ""
+    ]
+   ],
+   "kind": "typical"
+  },
+  {
+   "id": "updates/updater-failed",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": true,
+      "flatpak": [],
+      "helper": {
+       "state": "stale",
+       "trust": "release"
+      }
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "pendingStart",
+     {
+      "args": [
+       "/x/kuwai-update",
+       "start",
+       "--repo",
+       "--aur",
+       "quickshell-git"
+      ],
+      "plan": {
+       "repo": true,
+       "aur": [
+        "quickshell-git"
+       ],
+       "flatpak": [],
+       "add": [],
+       "remove": []
+      }
+     }
+    ],
+    [
+     "Updates",
+     "helperState",
+     "failed"
+    ],
+    [
+     "Updates",
+     "helperError",
+     "Not installed: cancelled at the password prompt."
+    ]
+   ],
+   "kind": "error"
+  },
+  {
+   "id": "updates/updater-stopped",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     []
+    ],
+    [
+     "Updates",
+     "runError",
+     "The updater needs updating first. Nothing was changed."
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": false,
+      "repo": null,
+      "installed": [],
+      "skipped": [],
+      "built": [],
+      "needsHelper": {
+       "state": "stale",
+       "trust": "clone"
+      },
+      "reason": "The updater needs updating first. Nothing was changed."
+     }
+    ],
+    [
+     "Updates",
+     "helperSeen",
+     {
+      "state": "stale",
+      "trust": "clone"
+     }
+    ],
+    [
+     "Updates",
+     "pendingStart",
+     {
+      "args": [
+       "/x/kuwai-update",
+       "start",
+       "--repo",
+       "--aur",
+       "quickshell-git"
+      ],
+      "plan": {
+       "repo": true,
+       "aur": [
+        "quickshell-git"
+       ],
+       "flatpak": [],
+       "add": [],
+       "remove": []
+      }
+     }
+    ],
+    [
+     "Updates",
+     "helperState",
+     ""
+    ]
+   ],
+   "kind": "error"
+  },
+  {
+   "id": "updates/partly-updated",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "repo",
+      "build",
+      "install",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "runError",
+     ""
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": false,
+      "partial": true,
+      "repo": true,
+      "installed": [],
+      "skipped": [
+       {
+        "pkg": "quickshell-git",
+        "why": "its build failed (see the log)"
+       }
+      ],
+      "built": [],
+      "reason": "Installing the AUR packages failed.",
+      "phases": [
+       {
+        "id": "check",
+        "ok": true
+       },
+       {
+        "id": "repo",
+        "ok": true
+       },
+       {
+        "id": "build",
+        "ok": true
+       },
+       {
+        "id": "install",
+        "ok": false
+       },
+       {
+        "id": "after",
+        "ok": true
+       }
+      ]
+     }
+    ]
+   ],
+   "kind": "error"
+  },
+  {
    "id": "agents/loading",
    "name": "agents",
    "panel": "AgentsPanel",

@@ -253,6 +253,7 @@ FocusScope {
             }
 
             RestartRow { id: restartRow }
+            UpdaterNotice {}
 
             // Notices
             Notice {
@@ -1003,8 +1004,7 @@ FocusScope {
                         readonly property var p: Updates.plan
                         readonly property bool onlyChange: !p.repo && !(p.aur || []).length && !(p.flatpak || []).length
                         text: Updates.running ? (onlyChange && ((p.add || []).length || (p.flatpakAdd || []).length) ? "Installing" : onlyChange && ((p.remove || []).length || (p.flatpakRemove || []).length) ? "Removing" : "Updating") : runCol.ok ? "All done" : (runCol.res && runCol.res.cancelled) ? "Cancelled"
-                            : (runCol.res && runCol.res.unknown) ? "Update stopped" : (runCol.res && runCol.res.partial) ? "Partly done"
-                            : "Finished, with things to look at"
+                            : (runCol.res && runCol.res.partial && !runCol.res.unknown) ? "Partly updated" : "Update stopped"
                         size: Theme.tTitle3; weight: Theme.wSemibold
                     }
                     Label {
@@ -1013,10 +1013,10 @@ FocusScope {
                         maximumLineCount: !Updates.running && Updates.runError ? 3 : 1
                         elide: Text.ElideRight
                         text: Updates.running ? Updates.phaseLabel
-                            : Updates.runError || (runCol.res ? [runCol.res.repo ? "Arch packages updated" : "", runCol.res.installed && runCol.res.installed.length ? runCol.res.installed.length + " AUR installed" : "",
+                            : Updates.runError || (runCol.res && !runCol.res.ok && runCol.res.reason ? runCol.res.reason : "") || (runCol.res ? [runCol.res.repo ? "Arch packages updated" : "", runCol.res.installed && runCol.res.installed.length ? runCol.res.installed.length + " AUR installed" : "",
                                                                  runCol.res.added && runCol.res.added.length ? runCol.res.added.join(", ") + " installed" : "",
                                                                  runCol.res.removed && runCol.res.removed.length ? runCol.res.removed.join(", ") + " removed" : ""].filter(x => x).join(" · ") : "")
-                        size: Theme.tSub; color: Updates.runError ? Theme.orange : Theme.textTertiary
+                        size: Theme.tSub; color: Updates.runError || (runCol.res && !runCol.res.ok && runCol.res.reason) ? Theme.orange : Theme.textTertiary
                     }
                 }
             }
@@ -1093,6 +1093,7 @@ FocusScope {
             }
 
             // What needs you now.
+            UpdaterNotice {}
             Notice {
                 readonly property var why: runCol.res && runCol.res.restartWhy ? runCol.res.restartWhy : []
                 visible: !Updates.running && !!runCol.res && (!!runCol.res.restart || why.length > 0)

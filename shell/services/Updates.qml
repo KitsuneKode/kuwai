@@ -347,13 +347,7 @@ Singleton {
     }
     function installNew(name) {
         if (running || lowSpace || aurReadOnly) return false;
-        plan = { repo: false, aur: [name], flatpak: [], add: [], remove: [] };
-        starter.command = [bin, "start", "--aur", name];
-        resetRun();
-        ownedRun = true;
-        running = true;
-        starter.running = true;
-        return true;
+        return begin([bin, "start", "--aur", name], { repo: false, aur: [name], flatpak: [], add: [], remove: [] });
     }
     function change(op, name) {
         const names = Array.isArray(name) ? name.slice() : [name];
@@ -362,16 +356,12 @@ Singleton {
                         : n => /^[a-z0-9@._+-]{1,100}$/.test(String(n || ""));
         if (running || !names.length || ["add", "remove", "flatpak-add", "flatpak-remove"].indexOf(op) < 0
             || ((op === "add" || op === "flatpak-add") && lowSpace) || !names.every(ok)) return false;
-        plan = { repo: false, aur: [], flatpak: [], add: op === "add" ? names : [], remove: op === "remove" ? names : [] };
-        if (op === "flatpak-add") plan.flatpakAdd = names;
-        if (op === "flatpak-remove") plan.flatpakRemove = names;
-        starter.command = [bin, "start", "--" + op, ...names];
-        resetRun();
-        ownedRun = true;
-        running = true;
-        starter.running = true;
+        const p = { repo: false, aur: [], flatpak: [], add: op === "add" ? names : [], remove: op === "remove" ? names : [] };
+        if (op === "flatpak-add") p.flatpakAdd = names;
+        if (op === "flatpak-remove") p.flatpakRemove = names;
+        const started = begin([bin, "start", "--" + op, ...names], p);
         Island.open("updates", Island.screen, "pointer");
-        return true;
+        return started;
     }
     readonly property var orphansLeft: result && result.orphans ? result.orphans : []
     function removeOrphans() { return change("remove", orphansLeft); }
@@ -439,11 +429,7 @@ Singleton {
         if (Settings.updatesPruneCache) args.push("--prune-cache");
         // Its own background job (systemd user unit kuwai-update, sleep and
         // shutdown held off): restarting or crashing the shell can't touch it.
-        starter.command = args;
-        resetRun();
-        ownedRun = true;
-        running = true;
-        starter.running = true;
+        begin(args, plan);
     }
     // Everything, now: Arch, every AUR package at its newest commit without a
     // review (for this run only; you chose it), every Flatpak app.
@@ -457,11 +443,35 @@ Singleton {
         if (plan.flatpak.length) args.push("--flatpak", ...plan.flatpak);
         args.push("--unreviewed");
         if (Settings.updatesPruneCache) args.push("--prune-cache");
+        begin(args, plan);
+    }
+    property var pendingStart: null
+    property var lastStart: null
+    property var helperSeen: null
+    readonly property var helperInfo: helperSeen || (data && data.helper ? data.helper : ({ state: "ok", trust: "release" }))
+    readonly property bool helperStale: helperInfo.state !== "ok" && helperState !== "done"
+    function needsHelper(args) {
+        return args.indexOf("--aur") >= 0 || args.indexOf("--repo-add") >= 0
+            || (steady && !handedOff && (args.indexOf("--repo") >= 0 || args.indexOf("--add") >= 0));
+    }
+    function begin(args, p) {
+        if (helperStale && needsHelper(args)) { pendingStart = { args: args, plan: p }; return false; }
+        pendingStart = null;
+        lastStart = { args: args, plan: p };
+        plan = p;
         starter.command = args;
         resetRun();
         ownedRun = true;
         running = true;
         starter.running = true;
+        return true;
+    }
+    function updateUpdater() {
+        if (helperProc.running) return;
+        helperState = "working";
+        helperError = "";
+        helperProc.command = [bin, "install-helper"].concat(helperInfo.trust === "clone" ? ["--trust-clone"] : []);
+        helperProc.running = true;
     }
     function resetRun() { jobSeen = false; log = []; result = null; runError = ""; phase = ""; phaseLabel = "Starting"; phasesSeen = []; progress = 0.02; currentLine = ""; }
     Process {
@@ -640,6 +650,11 @@ Singleton {
         }
         reviews = ({});
         excluded = ({});
+        if (result && result.needsHelper) {
+            helperSeen = result.needsHelper;
+            helperState = "";
+            if (lastStart) pendingStart = lastStart;
+        }
         // The notch says how it went, for a moment (it said nothing: the
         // run vanished from the stage the turn it ended).
         if (result && ownedRun) {
@@ -647,7 +662,7 @@ Singleton {
             const n = (result.installed || []).length;
             const later = (result.restartWhy || []).length > 0 || !!result.restart;
             Moments.show(result.unknown || !result.ok
-                ? { kind: "update", glyph: "\u{f0026}", label: result.unknown ? "Update stopped" : result.partial ? "Partly updated" : "Updated, with things to look at", value: later ? "restart later" : "", ring: -1, tone: Theme.orange }
+                ? { kind: "update", glyph: "\u{f0026}", label: result.partial && !result.unknown ? "Partly updated" : "Update stopped", value: later ? "restart later" : "", ring: -1, tone: Theme.orange }
                 : { kind: "update", glyph: "\u{f012c}", label: "Updated", value: later ? "restart when ready" : n ? n + (n === 1 ? " package" : " packages") : "", ring: -1, tone: Theme.green }, 4000);
         }
         Qt.callLater(check);
@@ -689,7 +704,7 @@ Singleton {
                     // the ring is scaled right when joining mid-run.
                     root.plan = { repo: !!ev.repo, aur: ev.aur || [], flatpak: ev.flatpak || [], add: ev.add || [], remove: ev.remove || [] };
                 } else if (ev.e === "error") {
-                    root.runError = ev.msg;
+                    if (!root.runError) root.runError = ev.msg;
                 } else if (ev.e === "done") {
                     // A real outcome (also for a job rejoined after a restart): show it.
                     root.ownedRun = true;
@@ -718,6 +733,7 @@ Singleton {
         if (helperProc.running) return;
         helperState = "working";
         helperError = "";
+        helperProc.command = [root.bin, "install-helper"];
         helperProc.running = true;
     }
     Process {
@@ -729,6 +745,9 @@ Singleton {
                     const r = JSON.parse(text.trim().split("\n").pop());
                     root.helperError = r.installed ? "" : String(r.error || "");
                     root.helperState = r.installed ? "done" : "failed";
+                    if (r.installed) root.helperSeen = null;
+                    const next = r.installed ? root.pendingStart : null;
+                    if (next) Qt.callLater(() => root.begin(next.args, next.plan));
                 } catch (e) { root.helperState = "failed"; }
             }
         }

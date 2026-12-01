@@ -645,6 +645,7 @@ def check(flatpak_on=True):
         "flatpak": flatpak,
         "channel": {**c, "pin": pin or c["pin"]},
         "handedOff": system_upgrades_itself(),
+        "helper": helper_state(),
     }
 
 
@@ -1031,6 +1032,10 @@ class Run:
                 pass
 
     def emit(self, **ev):
+        if ev.get("e") == "error" and not getattr(self, "first_error", ""):
+            self.first_error = ev.get("msg", "")
+        if ev.get("e") == "done" and getattr(self, "first_error", "") and not ev.get("reason"):
+            ev["reason"] = self.first_error
         line = json.dumps(ev)
         self.events.write(line + "\n")
         try:
@@ -1111,6 +1116,18 @@ def helper_ok():
         return False
 
 
+def helper_state():
+    """Whether kuwai-update-root is in place ("ok"), installed but another version ("stale") or
+    not there ("missing"), and where `install-helper` can take it from: root's checked release,
+    or only this copy of kuwai as it is ("clone": --trust-clone)."""
+    if not os.path.isfile(HELPER_SRC) or helper_ok():
+        state = "ok"
+    else:
+        state = "stale" if os.path.lexists(HELPER) else "missing"
+    release = os.path.isfile(RELEASE_VERIFY) and not release_helper_differs()
+    return {"state": state, "trust": "release" if release else "clone"}
+
+
 def guard_ok():
     """The pacman hook that warns about a full upgrade run by hand is in place, root's, and this version."""
     try:
@@ -1125,6 +1142,7 @@ def guard_ok():
         return False
 
 
+UPDATER_FIRST = "The updater needs updating first. Nothing was changed."
 AHEAD = ("or, if this copy of kuwai is ahead of the newest release, {cmd} once, which installs this copy's helper "
          "as it is, trusting every file in it")
 
@@ -2210,6 +2228,11 @@ def run_locked(args):
 
     R.emit(e="plan", repo=want_repo, aur=aur, flatpak=flatpaks, add=adds, remove=removes, repoAdd=(repo_new or {}).get("name", ""),
            flatpakAdd=fp_add, flatpakRemove=fp_remove, deferred=bool(deferred))
+    helper = helper_state()
+    if helper["state"] != "ok" and (aur or repo_new or (pin and (want_repo or adds))):
+        R.emit(e="error", msg=UPDATER_FIRST)
+        R.emit(e="done", **{**result, "ok": False, "needsHelper": helper})
+        return 1
     R.emit(e="phase", id="check", label="Checking space and power")
     for destination in ("/", CACHE, AUR_DIR) if (want_repo or aur or adds or flatpaks or fp_add or repo_new) else ():
         probe = os.path.abspath(destination)
@@ -2611,12 +2634,16 @@ def human(ev):
         if ev.get(key):
             out.append(f"{label}: " + ", ".join(ev[key]))
     out += [f"· {x.get('pkg')}: {x.get('why')}" for x in ev.get("skipped") or []]
+    if ev.get("needsHelper"):
+        out.append(helper_how())
     if ev.get("cancelled"):
         out.append("Nothing was changed.")
     elif ev.get("unknown"):
         out.append("Stopped before it said how it went: check again in a minute.")
     else:
-        out.append("Done." if ev.get("ok") else "Finished, with things to look at" + (f" (log: {ev['log']})" if ev.get("log") else "."))
+        out.append("Done." if ev.get("ok") else ("Partly updated" if ev.get("partial") else "Update stopped")
+                   + (f": {ev['reason']}" if ev.get("reason") else ".")
+                   + (f" (log: {ev['log']})" if ev.get("log") else ""))
     return "\n".join(out)
 
 
