@@ -17,6 +17,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.config
 import "authWords.mjs" as AuthWords
+import "newWindow.mjs" as NewWindow
 
 Singleton {
     id: root
@@ -255,15 +256,33 @@ Singleton {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name !== "openwindow" || !root.panel || root.panel === "switcher") return;
-            if (Date.now() - Math.max(Apps.lastLaunchAt, Apps.lastUserLaunchAt) > 5000) return;
+            if (event.name !== "openwindow") return;
+            if (root.notchMenu && !root.panel) {
+                const to = root.yieldsTo(event.data);
+                if (to) { root.closeNotchMenu(); root.giveFocus(to); }
+                return;
+            }
+            if (!root.panel || root.panel === "switcher") return;
+            const launched = Date.now() - Math.max(Apps.lastLaunchAt, Apps.lastUserLaunchAt) <= 5000;
+            const addr = launched ? NewWindow.parseOpen(event.data).address : root.keyless ? "" : root.yieldsTo(event.data);
+            if (!addr) return;
             root.close();
             // Give the new window the keyboard (the panel held it): Super+Q
             // and typing then go to the window you're looking at.
-            const addr = String(event.data || "").split(",")[0];
             root.giveFocus(addr);
         }
     }
+    function shownWorkspaces() {
+        const names = [];
+        for (const m of Hyprland.monitors.values) {
+            if (m.activeWorkspace) names.push(m.activeWorkspace.name);
+            const special = m.lastIpcObject && m.lastIpcObject.specialWorkspace;
+            if (special && special.name) names.push(special.name);
+        }
+        return names;
+    }
+    function yieldsTo(data) { return NewWindow.takesKeyboard(data, shownWorkspaces()); }
+    signal dismissed()
     // Give a window that just opened the keyboard, once the surface that held
     // it has let go (the island, the clipboard, the assistant).
     function giveFocus(addr) {

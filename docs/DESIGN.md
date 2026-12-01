@@ -143,6 +143,16 @@ never kept for it (`services/notifUndo.mjs`).
   you, the primary fill allows, a green check, a red prohibit mark or a
   tertiary clock says what happened, held in place for `Theme.copiedMs`.
   What can't be taken back is **Hold to allow**. `docs/design/APPROVALS.md`.
+- An open panel closes with Esc, a click outside, a click on the notch (the
+  strip along the top edge over it), or a swipe up from its top or bottom edge
+  (a two-finger swipe there or on the notch too). The swipe is the cards' push
+  back: the island follows the pointer 1:1, a flick or `Theme.swipeThreshold`
+  closes it at the hand's speed, a flick back down keeps it.
+- A window that opens where Hyprland would focus it (Satty after a screenshot)
+  takes the keyboard: whatever kuwai surface held it steps aside. Super+Q
+  closes what you are looking at: the surface holding the keyboard if there is
+  one, never a window behind it, and nothing while a window that was refused
+  focus still shows.
 
 ## Primitives (`components/ui`)
 

@@ -54,6 +54,12 @@ separate by design.
   ellipsis is the right answer; everywhere else it is a fault.
 - `props` are the panel's own properties; `"@date:2026-11-18T10:10:00"` pins a date.
 - `"@now-300s"`, `"@now+5400000ms"`, `"@now-60iso"` are moments relative to the run.
+- `ground` is a seeded picture behind the island (`walls/bright.jpg`,
+  `walls/busy.jpg`, `walls/night.jpg`); without it the island stands on white,
+  the brightest ground there is.
+- `motion: true` stages the scene once more with motion on (text at 100 %),
+  judged the same: a swap that stops half-way shows only there
+  (`settings/account-after-switch`: a page switched once Settings is up).
 - `seed` (top level) are files written into the private home before start;
   `running` are helpers whose stand-in stays up instead of exiting.
 - `screen: true` stages a whole screen instead of the island (the lock:
@@ -123,6 +129,8 @@ what the frame says about itself, never from a list of panel names. A surface
 that floats over its panel (a `ContextMenu`'s card) says `floats: true`; the
 frame records the box it covers, and what lies under it is judged in the
 scenes where nothing floats (its own texts and targets are judged as usual).
+A click target on the screen's top edge (the notch's close strip) says
+`screenEdge: true`: the pointer stops at the edge, so only its width is judged.
 A light with no words by design (the dictation ring) says `wordless: true`, and
 `says-nothing` passes it by. A scene whose point is that nothing shows (an
 ordinary message held back over a film) says `"wordless": true` itself, and

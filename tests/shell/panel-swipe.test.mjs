@@ -1,0 +1,67 @@
+import { test, expect } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { pullFor, closes, fromEdge } from '../../shell/modules/island/panelSwipe.mjs';
+
+const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
+const edge = readFileSync(new URL('../../shell/modules/island/PanelEdgeSwipe.qml', import.meta.url), 'utf8');
+const theme = readFileSync(new URL('../../shell/config/Theme.qml', import.meta.url), 'utf8');
+const num = name => Number(theme.match(new RegExp(`readonly property (?:int|real) ${name}: ([\\d.]+)`))[1]);
+const THRESHOLD = num('swipeThreshold'), FLICK = num('swipeFlick');
+
+test('while the pointer is down the panel is the pointer: 20 px up is 20 px of island gone', () => {
+  expect(pullFor(20, 520)).toBe(20);
+  expect(pullFor(137, 520)).toBe(137);
+  expect(pullFor(900, 520)).toBe(520);
+});
+
+test('pulled the wrong way it gives, damped, and never runs away', () => {
+  expect(pullFor(-20, 520)).toBeLessThan(0);
+  expect(pullFor(-20, 520)).toBeGreaterThan(-20);
+  expect(pullFor(-400, 520)).toBeGreaterThan(-30);
+});
+
+test('let go short and stopped it comes home; past the line or flicked up it closes', () => {
+  expect(closes(THRESHOLD - 1, 0, THRESHOLD, FLICK)).toBe(false);
+  expect(closes(THRESHOLD, 0, THRESHOLD, FLICK)).toBe(true);
+  expect(closes(4, -FLICK - 0.01, THRESHOLD, FLICK)).toBe(true);
+});
+
+test('a flick back down keeps it open, even past the line (the cards do the same)', () => {
+  expect(closes(THRESHOLD + 40, FLICK + 0.01, THRESHOLD, FLICK)).toBe(false);
+});
+
+test('the panel swipe starts only from its edges, so lists inside still scroll', () => {
+  expect(fromEdge(10, 500, 30, 36)).toBe(true);
+  expect(fromEdge(480, 500, 30, 36)).toBe(true);
+  expect(fromEdge(250, 500, 30, 36)).toBe(false);
+});
+
+test('the island wires the swipe 1:1, hands its speed to the shape, and the card release rule is the same', () => {
+  expect(edge).toMatch(/edge\.bar\.panelPull\(-dy\)/);
+  expect(edge).toMatch(/edge\.bar\.panelLet\(fling\.vy\(\)\)/);
+  expect(bar).toMatch(/sh\.velocity = Math\.min\(0, vy \* 1000\)/);
+  expect(bar).toMatch(/!win\.panelTracking; NumberAnimation/);
+  expect(bar).toMatch(/v < Theme\.swipeFlick && \(win\.pull >= Theme\.swipeThreshold \|\| v < -Theme\.swipeFlick\)/);
+  expect(bar).not.toMatch(/translation\.y < -60/);
+});
+
+test('the edges sit under the panel content: a control there still takes its tap, and the swipe still takes a drag from it', () => {
+  const edges = bar.match(/PanelEdgeSwipe \{[^}]*\}/g) || [];
+  expect(edges.length).toBe(2);
+  for (const e of edges) { expect(e).toMatch(/z: -1/); expect(e).toMatch(/enabled: win\.panelHere/); }
+  expect(edge).not.toMatch(/MouseArea/);
+  expect(readFileSync(new URL('../ui/gestures.qml', import.meta.url), 'utf8')).toMatch(/PanelEdgeSwipe \{ id: panelEdge; z: -1;/);
+});
+
+test('a two-finger swipe tracks too (no 90 px dead zone), from the panel edge or the notch', () => {
+  expect(bar).not.toMatch(/if \(sum < 90\) return/);
+  expect((bar.match(/win\.wheelSwipe\(up\)/g) || []).length).toBe(2);
+});
+
+test('a click on the notch closes the open panel, and the notch takes input while it shows', () => {
+  const band = bar.slice(bar.indexOf('id: notchBand'), bar.indexOf('id: frame'));
+  expect(band).toMatch(/visible: win\.panelHere/);
+  expect(band).toMatch(/onClicked: Island\.close\(\)/);
+  expect(band).toMatch(/Accessible\.role: Accessible\.Button/);
+  expect(bar).toMatch(/Region \{ item: notchBand\.visible \? notchBand : null \}/);
+});
