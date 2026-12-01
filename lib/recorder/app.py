@@ -249,12 +249,12 @@ class RecorderWindow(Adw.ApplicationWindow):
         save_group = Adw.PreferencesGroup(title="Save Clip From Buffer")
         save_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, homogeneous=True)
         self.replay_save_btns = []
-        for sec in REPLAY_CLIP_CHOICES:
-            lbl = "Full Buffer" if sec == 0 else f"Last {sec}s"
+        for span in REPLAY_CLIP_CHOICES:
+            lbl = "Full Buffer" if not span else f"Last {span}"
             b = Gtk.Button(label=lbl)
             b.add_css_class("pill")
             b.set_sensitive(False)
-            b.connect("clicked", self._on_save_replay, sec)
+            b.connect("clicked", self._on_save_replay, span)
             save_row.append(b)
             self.replay_save_btns.append(b)
         save_group.add(save_row)
@@ -320,15 +320,22 @@ class RecorderWindow(Adw.ApplicationWindow):
         self._run_rec_async([self.rec_bin, "capabilities"], done)
 
     def _poll_status_async(self):
-        def done(code, out, _err):
-            if code != 0:
-                return
-            prev_rec = self.status["recording"]
-            self.status = parse_status(out)
-            self._apply_status()
-            if prev_rec and not self.status["recording"]:
-                self._refresh_library()
-        self._run_rec_async([self.rec_bin, "status", "--json"], done)
+        def worker():
+            try:
+                r1 = subprocess.run([self.rec_bin, "status", "--json"], capture_output=True, text=True, timeout=5)
+                r2 = subprocess.run([self.rec_bin, "replay", "status", "--json"], capture_output=True, text=True, timeout=5)
+                rec_out = r1.stdout if r1.returncode == 0 else "{}"
+                rep_out = r2.stdout if r2.returncode == 0 else "{}"
+                def apply():
+                    prev_rec = self.status["recording"]
+                    self.status = parse_status(rec_out, rep_out)
+                    self._apply_status()
+                    if prev_rec and not self.status["recording"]:
+                        self._refresh_library()
+                GLib.idle_add(apply)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        threading.Thread(target=worker, daemon=True).start()
 
     def _on_tick(self):
         self._poll_status_async()
@@ -442,8 +449,8 @@ class RecorderWindow(Adw.ApplicationWindow):
             self._poll_status_async()
         self._run_rec_async(argv, done)
 
-    def _on_save_replay(self, _btn, last_s):
-        argv = build_replay_argv(self.rec_bin, "save", {"last": last_s})
+    def _on_save_replay(self, _btn, span):
+        argv = build_replay_argv(self.rec_bin, "save", {"span": span})
         def done(code, out, err):
             if code == 0:
                 self._toast("Replay clip saved")

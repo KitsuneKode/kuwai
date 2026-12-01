@@ -97,7 +97,7 @@ class ScreenTimeReducer:
             return "idle"
         if self.focused_app:
             return "active"
-        return "idle"
+        return "desktop"
 
     def _transition_state(self, mono_us):
         nxt = self.current_state()

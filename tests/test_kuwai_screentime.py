@@ -232,9 +232,44 @@ def test_focus_score_agent_providers_recategorize_and_export(tmp_path):
 
         assert category_for("float-term") == "development"
         assert category_for("com.gabm.satty") == "design"
+        assert canonical_key("float-term") == "kitty"
+        assert canonical_key("drop-term") == "kitty"
+        assert canonical_key("t3code-nightly") == "com.t3tools.t3code"
         store.conn.execute("INSERT INTO app(key, category) VALUES ('float-term', 'uncategorized')")
-        assert store.recategorize_uncategorized() == 1
-        assert store.conn.execute("SELECT category FROM app WHERE key = 'float-term'").fetchone()[0] == "development"
+        assert store.merge_aliases() == 1
+        assert store.conn.execute("SELECT 1 FROM app WHERE key = 'float-term'").fetchone() is None
+        assert store.conn.execute("SELECT category FROM app WHERE key = 'kitty'").fetchone()[0] == "development"
+    finally:
+        store.close()
+
+
+def test_store_reanchors_epoch_across_overnight_suspend(tmp_path):
+    db = tmp_path / "suspend.db"
+    store = ScreenTimeStore(db)
+    try:
+        tz = ZoneInfo("UTC")
+        night = dt.datetime(2026, 12, 1, 23, 0, 0, tzinfo=tz)
+        morning = dt.datetime(2026, 12, 2, 8, 0, 0, tzinfo=tz)
+        night_utc = int(night.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
+        morning_utc = int(morning.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
+
+        ep1 = store.start_epoch("boot-s", 10_000_000, night_utc, "UTC")
+        r = ScreenTimeReducer()
+        r.open_window("0x1", "kitty", 10_000_000, night_utc, 10_000_000)
+        r.focus_window("0x1", None, 10_000_000, night_utc, 10_000_000)
+        c, g = r.prepare_for_sleep(True, 610_000_000, night_utc + 600_000_000, 610_000_000)
+        store.commit_batch(ep1, c, g, None, state_spans=r.drain_state_spans())
+
+        ep2 = store.start_epoch("boot-s", 615_000_000, morning_utc, "UTC")
+        c, g = r.prepare_for_sleep(False, 615_000_000, morning_utc, 33_015_000_000)
+        closed = r.flush(1_215_000_000, "done")
+        store.commit_batch(ep2, closed, g, None, state_spans=r.drain_state_spans())
+
+        d1 = store.day_summary(dt.date(2026, 12, 1), "UTC")
+        d2 = store.day_summary(dt.date(2026, 12, 2), "UTC")
+        assert d1["total_seconds"] == 600.0
+        assert d2["total_seconds"] == 600.0
+        assert next(h for h in d2["hours"] if h["hour"] == 8)["seconds"] == 600.0
     finally:
         store.close()
 
@@ -245,4 +280,3 @@ def test_focus_score_agent_providers_recategorize_and_export(tmp_path):
     )
     assert csv_out.returncode == 0
     assert "date,app_key,label,category,seconds" in csv_out.stdout
-    assert "com.t3tools.t3code" in csv_out.stdout

@@ -9,6 +9,7 @@ from .identity import (
     PRODUCTIVE_CATEGORIES,
     agent_provider_label,
     category_for,
+    effective_aliases,
     label_for,
     normalize_agent_provider,
 )
@@ -188,13 +189,13 @@ class ScreenTimeStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         os.chmod(self.path.parent, 0o700)
         self.conn = sqlite3.connect(str(self.path), isolation_level=None)
-        if self.path.exists():
-            os.chmod(self.path, 0o600)
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.conn.execute("PRAGMA journal_mode = WAL")
         self.conn.execute("PRAGMA synchronous = FULL")
         self.conn.execute("PRAGMA busy_timeout = 5000")
         self.conn.executescript(SCHEMA)
+        if self.path.exists():
+            os.chmod(self.path, 0o600)
 
     def close(self):
         self.conn.close()
@@ -221,6 +222,43 @@ class ScreenTimeStore:
                     self.conn.execute("UPDATE app SET category = ? WHERE id = ?", (cat, app_id))
                     updated += 1
         return updated
+
+    def merge_aliases(self, aliases=None):
+        table = effective_aliases(aliases)
+        rows = self.conn.execute("SELECT id, key FROM app").fetchall()
+        merged = 0
+        for old_id, key in rows:
+            target = table.get(key)
+            if not target or target == key:
+                continue
+            self.conn.execute("BEGIN IMMEDIATE")
+            try:
+                new_id = self.ensure_app(target)
+                r_rows = self.conn.execute(
+                    "SELECT zone, grain, bucket_utc_us, used_us FROM app_rollup WHERE app_id = ?",
+                    (old_id,),
+                ).fetchall()
+                for zone, grain, b_utc, used_us in r_rows:
+                    self.conn.execute(
+                        """
+                        INSERT INTO app_rollup(zone, grain, bucket_utc_us, app_id, used_us)
+                        VALUES (?, ?, ?, ?, ?)
+                        ON CONFLICT(zone, grain, bucket_utc_us, app_id)
+                        DO UPDATE SET used_us = used_us + excluded.used_us
+                        """,
+                        (zone, grain, b_utc, new_id, used_us),
+                    )
+                self.conn.execute("DELETE FROM app_rollup WHERE app_id = ?", (old_id,))
+                self.conn.execute("UPDATE segment SET app_id = ? WHERE app_id = ?", (new_id, old_id))
+                self.conn.execute("UPDATE open_span SET app_id = ? WHERE app_id = ?", (new_id, old_id))
+                self.conn.execute("DELETE FROM app_limit WHERE app_id = ?", (old_id,))
+                self.conn.execute("DELETE FROM app WHERE id = ?", (old_id,))
+                self.conn.execute("COMMIT")
+                merged += 1
+            except Exception:
+                self.conn.execute("ROLLBACK")
+                raise
+        return merged
 
     def set_category(self, app_key, category):
         with self.conn:
