@@ -57,8 +57,7 @@ Item {
     // the time (plus a privacy dot when one is lit). Anything alive (music,
     // a moment, a password, dictation, a recording) takes its place.
     readonly property bool mini: compact && activity === ""
-    readonly property bool marksOpen: !!bar && !!(bar.near || bar.hovered)
-    readonly property int markBudget: marksOpen ? 6 : 2
+    readonly property int markBudget: 2
     readonly property bool privacyOn: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse)
     readonly property var miniMarks: {
         if (!mini || helloFocus) return [];
