@@ -45,7 +45,8 @@ const DO_KINDS = {
 
 const KINDS = {
     ok: 'delivered', delivered: 'delivered', output_complete: 'delivered',
-    clipboard_only: 'clipboard', recovered: 'recovered', private_not_inserted: 'private',
+    clipboard_only: 'clipboard', window_closed: 'clipboard', recovered: 'recovered', private_not_inserted: 'private',
+    audio_kept: 'failed',
     cancelled: 'cancelled', no_speech: 'nothing', too_short: 'nothing', empty: 'nothing',
     no_input: 'silent', error: 'failed', failed: 'failed', output_failed: 'untyped'
 };
