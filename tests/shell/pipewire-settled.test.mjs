@@ -9,7 +9,8 @@ describe("PipeWire's lists are read a turn after they change, never inside its s
         expect(src).toContain("function onValuesChanged() { Qt.callLater(root.take); }");
     });
     for (const file of ["shell/services/Activities.qml", "shell/services/Outputs.qml", "shell/services/AudioRoute.qml",
-                        "shell/modules/osd/Osd.qml", "shell/modules/notifications/SoundView.qml"]) {
+                        "shell/modules/osd/Osd.qml", "shell/modules/notifications/SoundView.qml",
+                        "shell/modules/voxtype/VoxTarget.qml", "shell/services/DictationLive.qml"]) {
         test(file + " reads PwState, not Pipewire's live lists", () => {
             const src = read(file);
             expect(src).not.toContain("Pipewire.nodes.values");
