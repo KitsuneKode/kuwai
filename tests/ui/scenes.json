@@ -566,6 +566,60 @@
    ]
   },
   {
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-11-18T10:10:00",
+    "now": "@date:2026-11-18T10:10:00"
+   },
+   "id": "calendar/loading",
+   "late": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "read",
+     false
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-11-18T10:10:00",
+    "now": "@date:2026-11-18T10:10:00"
+   },
+   "id": "calendar/empty-day",
+   "late": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "read",
+     true
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ]
+   ]
+  },
+  {
    "id": "power/new-machine",
    "name": "power",
    "panel": "PowerPanel"

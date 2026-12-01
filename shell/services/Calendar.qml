@@ -28,6 +28,7 @@ Singleton {
 
     property var events: []          // [{ start: ms, end: ms, title, location, allDay, private }], sorted
     property bool configured: false
+    property bool read: false
 
     // ── Sources ──────────────────────────────────────────────────────────
     FileView {
@@ -73,7 +74,7 @@ Singleton {
                 if out=$(python3 -I "$3" < "$f" 2>/dev/null); then printf '%s\\n' "$out"; else cat "$f"; fi
                 printf '\\nX-RICE-END-OF-FILE\\n'
             done < "$list"`, "sh", root.cacheDir, root.listPath, Paths.bin + "/kuwai-ics-utc"]
-        stdout: StdioCollector { onStreamFinished: root.events = root.parse(text) }
+        stdout: StdioCollector { onStreamFinished: { root.events = root.parse(text); root.read = true; } }
     }
     Timer { interval: 30 * 60 * 1000; running: root.configured; repeat: true; onTriggered: root.refresh() }
 

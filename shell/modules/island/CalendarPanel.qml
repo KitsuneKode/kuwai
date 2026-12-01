@@ -241,8 +241,17 @@ FocusScope {
                 width: cal.cell * 7
                 spacing: 8
                 readonly property var dayEvents: Calendar.eventsOn(cal.selected)
+                SkeletonRows {
+                    visible: Calendar.configured && !Calendar.read && parent.dayEvents.length === 0
+                    width: parent.width
+                    count: 2
+                    rowH: Theme.sp(40)
+                    mark: 0
+                    inset: 0
+                    lines: [Theme.sp(150), Theme.sp(90)]
+                }
                 Label {
-                    visible: Calendar.configured && parent.dayEvents.length === 0
+                    visible: Calendar.configured && Calendar.read && parent.dayEvents.length === 0
                     text: "No events"
                     size: Theme.tFootnote; color: Theme.textTertiary
                 }
