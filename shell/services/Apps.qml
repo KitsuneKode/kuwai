@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Services.Mpris
 import qs.config
 import "appmatch.mjs" as Match
@@ -20,14 +21,14 @@ Singleton {
         return AppsLaunch.safeDir(dir, home);
     }
 
-    function command(cmd, dir) {
+    function command(cmd, dir, wait) {
         if (!unit) return cmd;
         return ["systemd-run", "--user", "--collect", "--quiet", "--slice=app.slice",
-                "--description=kuwai: opened from the shell",
+                "--description=kuwai: opened from the shell"].concat(wait ? ["--property=Type=exec"] : []).concat([
                 "--property=ExitType=cgroup", "--property=OOMScoreAdjust=500",
                 "--property=OOMPolicy=continue",
                 "--property=StandardOutput=null", "--property=StandardError=null",
-                "--property=WorkingDirectory=" + AppsLaunch.workingDirectoryProp(dir, home), "--"].concat(cmd);
+                "--property=WorkingDirectory=" + AppsLaunch.workingDirectoryProp(dir, home), "--"]).concat(cmd);
     }
 
     function run(cmd, dir) {
@@ -65,21 +66,62 @@ Singleton {
     }
     function bringBack(entry) {
         const b = Match.bringBack(entry, world());
-        if (b.how === "focus") { Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + String(b.window.address).replace(/^0x/, "") + "'})"); return true; }
-        if (b.how === "tray") { b.item.activate(); return true; }
-        if (b.how === "raise") { b.player.player.raise(); return true; }
-        return false;
+        if (b.how === "focus") { Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + String(b.window.address).replace(/^0x/, "") + "'})"); return "focus"; }
+        if (b.how === "tray") { b.item.activate(); return "tray"; }
+        if (b.how === "raise") { b.player.player.raise(); return "raise"; }
+        return "";
+    }
+
+    property var backing: null
+    Timer {
+        id: backCheck
+        interval: 2000
+        onTriggered: {
+            const b = root.backing;
+            root.backing = null;
+            if (b && !Match.windowFor(b.who, root.world().windows)) root.start(b.entry);
+        }
+    }
+
+    function failed(name) {
+        Moments.show({ kind: "launch", glyph: "\u{f0026}", label: "Couldn’t open " + (name || "the app"), value: "", ring: -1, tone: Theme.orange }, 3200);
+    }
+
+    Component {
+        id: starter
+        Process {
+            property string name
+            onExited: code => { if (code !== 0) root.failed(name); destroy(); }
+        }
+    }
+
+    function start(entry) {
+        const name = String(entry.name || "");
+        const cleaned = stripFieldCodes(entry.command, { name: entry.name, icon: entry.icon, id: entry.id });
+        if (!cleaned.length) { failed(name); return; }
+        const cmd = entry.runInTerminal
+            ? [Paths.bin + "/kuwai-term", "--title", String(entry.name || "Terminal"), "--"].concat(cleaned)
+            : cleaned;
+        const dir = entry.workingDirectory || "";
+        lastUserLaunchAt = Date.now();
+        if (!unit) { run(cmd, dir); return; }
+        lastLaunchAt = lastUserLaunchAt;
+        const p = starter.createObject(root, { name: name, command: command(cmd, dir, true), environment: { MALLOC_CONF: null } });
+        if (!p) { run(cmd, dir); return; }
+        p.running = true;
     }
 
     function launch(entry) {
         if (!entry || !entry.command || !entry.command.length) return;
-        if (!entry.runInTerminal && bringBack({ id: entry.id, name: entry.name, startupClass: entry.startupClass })) { lastUserLaunchAt = Date.now(); return; }
-        const cleaned = stripFieldCodes(entry.command, { name: entry.name, icon: entry.icon, id: entry.id });
-        if (!cleaned.length) return;
-        const cmd = entry.runInTerminal
-            ? [Paths.bin + "/kuwai-term", "--title", String(entry.name || "Terminal"), "--"].concat(cleaned)
-            : cleaned;
-        lastUserLaunchAt = Date.now();
-        run(cmd, entry.workingDirectory || "");
+        if (!entry.runInTerminal) {
+            const who = { id: entry.id, name: entry.name, startupClass: entry.startupClass };
+            const how = bringBack(who);
+            if (how) {
+                lastUserLaunchAt = Date.now();
+                if (how !== "focus") { backing = { who: who, entry: entry }; backCheck.restart(); }
+                return;
+            }
+        }
+        start(entry);
     }
 }
