@@ -198,6 +198,9 @@ def db_files(d):
             yield name, path
 
 
+SYNC_RETRY_S = (5, 15)
+
+
 def staged_sync(conf=None):
     """Sync a copy of the package databases, beside the live ones: (folder, pacman's code).
     The live databases change only once what the copy resolves is what the prompt named."""
@@ -212,7 +215,14 @@ def staged_sync(conf=None):
     except OSError:
         discard(d)
         raise
-    return d, pacman(["-Sy", "--dbpath", d, "--logfile", "/dev/null"], conf)
+    rc = pacman(["-Sy", "--dbpath", d, "--logfile", "/dev/null"], conf)
+    for wait in SYNC_RETRY_S:
+        if rc == 0:
+            break
+        say(log=f"kuwai-update-root: the mirrors didn't answer (pacman {rc}); trying again in {wait} s. Only the copy is synced, so nothing has changed")
+        time.sleep(wait)
+        rc = pacman(["-Sy", "--dbpath", d, "--logfile", "/dev/null"], conf)
+    return d, rc
 
 
 def adopt(d):
