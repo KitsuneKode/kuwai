@@ -350,13 +350,11 @@ Item {
                 visible: icon.status !== Image.Ready
                 radius: 21
                 color: card.critical || card.warning ? Qt.alpha(card.accent, 0.22) : Theme.platter
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     anchors.centerIn: parent
-                    text: card.critical ? "\u{f0026}" : card.warning ? "\u{f0029}" : "\u{f009a}"   // alert / alert-outline / bell
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: 20
                     color: card.critical || card.warning ? card.accent : Theme.textPrimary
+                    name: card.critical ? "warning" : card.warning ? "warning-octagon" : "bell"   // alert / alert-outline / bell
+                    size: 20
                 }
             }
             Rectangle {
@@ -493,13 +491,11 @@ Item {
                 visible: card.item.status !== ""
                 spacing: 6
                 topPadding: 3
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     visible: card.item.statusGlyph !== ""
                     anchors.verticalCenter: parent.verticalCenter
-                    text: card.item.statusGlyph
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: 14
+                    nerd: card.item.statusGlyph
+                    size: Theme.sp(14)
                     color: card.item.statusTone === "positive" ? Theme.positive
                          : card.item.statusTone === "caution" ? Theme.caution
                          : card.item.statusTone === "critical" ? Theme.critical
@@ -598,12 +594,10 @@ Item {
         color: closeArea.containsMouse ? Qt.rgba(0.30, 0.30, 0.33, 0.97) : Qt.rgba(0.18, 0.18, 0.20, 0.95)
         border.width: 1
         border.color: Theme.edge(2)
-        Text {
-            textFormat: Text.PlainText
+        Icon {
             anchors.centerIn: parent
-            text: "\u{f0156}"                   // close
-            font.family: Theme.fontGlyph
-            font.pixelSize: 12
+            name: "x"
+            size: Theme.sp(12)
             color: Theme.textPrimary
         }
         MouseArea {
