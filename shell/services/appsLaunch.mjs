@@ -18,16 +18,24 @@ export function workingDirectoryProp(dir, home) {
     return raw ? "-" + wd : wd;
 }
 
-/** @param {unknown[]} args @param {{ name?: string, icon?: string, id?: string }} [meta] */
-export function cleanExecArgs(args, meta) {
-    if (!Array.isArray(args)) return [];
+/** @param {unknown} list @returns {string[]} */
+export function argList(list) {
+    if (list == null || typeof list !== "object") return [];
+    const n = /** @type {{ length?: unknown }} */ (list).length;
+    if (typeof n !== "number" || n < 0) return [];
+    return Array.from(/** @type {ArrayLike<unknown>} */ (list), String);
+}
+
+/** @param {unknown} list @param {{ name?: string, icon?: string, id?: string }} [meta] */
+export function cleanExecArgs(list, meta) {
+    const args = argList(list);
     const name = meta && meta.name ? String(meta.name) : "";
     const icon = meta && meta.icon ? String(meta.icon) : "";
     const id = meta && meta.id ? String(meta.id) : "";
     /** @type {string[]} */
     const out = [];
     for (let i = 0; i < args.length; i++) {
-        const raw = String(args[i]);
+        const raw = args[i];
         if (STANDALONE_CODE.test(raw)) {
             if (raw === "%c" && name) out.push(name);
             else if (raw === "%k" && id) out.push(id);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { cleanExecArgs, safeDir, workingDirectoryProp } from "../../shell/services/appsLaunch.mjs";
+import { argList, cleanExecArgs, safeDir, workingDirectoryProp } from "../../shell/services/appsLaunch.mjs";
 
 const root = resolve(import.meta.dir, "../..");
 
@@ -16,6 +16,14 @@ describe("appsLaunch", () => {
         expect(cleanExecArgs(["/usr/bin/app", "--fmt=100%%", "%F"])).toEqual([
             "/usr/bin/app", "--fmt=100%"
         ]);
+    });
+
+    test("takes a QML list (a DesktopEntry's command is array-like, not an Array)", () => {
+        const qmlList = { length: 3, 0: "/usr/bin/kitty", 1: "--single-instance", 2: "%U" };
+        expect(Array.isArray(qmlList)).toBe(false);
+        expect(cleanExecArgs(qmlList)).toEqual(["/usr/bin/kitty", "--single-instance"]);
+        expect(argList("kitty")).toEqual([]);
+        expect(argList(null)).toEqual([]);
     });
 
     test("expands %c, %k, and %i from desktop entry metadata", () => {
