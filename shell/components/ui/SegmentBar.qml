@@ -6,6 +6,7 @@ Item {
 
     property real value: 0
     property color tone: Theme.accent
+    property color track: Theme.wash(2)
     property int cells: 10
     property real gap: 2
     property int delay: 0
@@ -29,7 +30,7 @@ Item {
             width: Math.max(1, Math.round(bar.cellW))
             height: bar.height
             radius: height / 2
-            color: Theme.wash(2)
+            color: bar.track
             Rectangle {
                 readonly property real part: Math.max(0, Math.min(1, bar.shown * bar.cells - parent.index))
                 visible: part > 0

@@ -557,24 +557,14 @@ FocusScope {
                                             y: line.stack ? line.first + 6 : (line.first - height) / 2
                                             width: line.stack ? line.width : Math.max(0, pc.x - 8 - x)
                                             height: 8
-                                            readonly property color ink: w.near || w.forecast ? Theme.orange : Qt.alpha(Theme.textPrimary, 0.72)
-                                            property real k: 0
-                                            Component.onCompleted: k = 1
-                                            Behavior on k {
-                                                enabled: !Theme.reduceMotion
-                                                NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                                            }
-                                            Rectangle {
+                                            Ui.SegmentBar {
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                width: parent.width; height: 5; radius: 2.5
-                                                color: w.out ? Qt.alpha(Theme.red, 0.22) : Theme.track
-                                                Rectangle {
-                                                    visible: width > 0.5
-                                                    width: parent.width * Math.max(0, Math.min(1, w.leftPct / 100)) * bucket.k
-                                                    height: parent.height; radius: parent.radius
-                                                    color: bucket.ink
-                                                    Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                                                }
+                                                width: parent.width
+                                                height: 5
+                                                value: Math.max(0, Math.min(1, w.leftPct / 100))
+                                                tone: w.near || w.forecast ? Theme.orange : Qt.alpha(Theme.textPrimary, 0.72)
+                                                track: w.out ? Qt.alpha(Theme.red, 0.22) : Theme.wash(2)
+                                                delay: w.index * Theme.handoffMs * 2
                                             }
                                             // Where the bar would be if spending were even across the
                                             // window: left of the tick, you are spending faster than that.

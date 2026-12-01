@@ -219,6 +219,10 @@ Singleton {
     // session or weekly limit is spent ("Limited") is left out; the Usage
     // panel still lists it, with when it's back.
     readonly property var usable: perAccount.filter(e => !(e.session && e.session.out) && !(e.weekly && e.weekly.out))
+    readonly property var usageCard: L.usageCard(perAccount.map(e => ({
+        id: String(e.pid || ""), brand: e.brand, name: e.label !== e.name ? e.name + " · " + e.label : e.name,
+        windows: [e.session, e.weekly].filter(w => !!w).map(w => ({ label: w.label, used: 1 - w.left, resetsAt: w.window.resetsAt || 0, out: w.out, near: w.near }))
+    })), now, 6)
     // One entry per agent for the hover view: its worst window, what's left.
     readonly property var perAgent: {
         const by = {};

@@ -1150,22 +1150,19 @@ Item {
                         tone: r.state === "needs" ? Theme.orange : r.state === "error" ? Theme.red : r.state === "working" ? Theme.accent : Theme.green,
                         ask: r.state === "needs" ? split.askOf(r.raw) : null,
                         raw: r.raw }))
-                    : split.shownLimitList.slice(split.limitIdx).concat(split.shownLimitList.slice(0, split.limitIdx)).slice(0, 6).map(p => ({
-                        source: p.brand || "", icon: "timer",
-                        title: [String(p.name || "Usage") + (p.account && p.account.toLowerCase() !== String(p.name || "").toLowerCase() ? " (" + p.account + ")" : ""), p.windowLabel || ""].filter(x => x).join(" · "),
-                        state: p.tone === "near" ? (p.usedPct ? p.usedPct + "% used" : "Almost out") : p.resetsAt > Limits.now ? "Back in " + p.label : "Out",
-                        loud: p.tone !== "near",
-                        tone: p.tone === "out" ? Theme.red : Theme.orange,
-                        bar: Math.max(0, Math.min(1, (p.usedPct || 0) / 100)),
-                        limit: p }))
-                readonly property int more: isAgents ? fanData.more : Math.max(0, split.shownLimitList.length - 6)
+                    : []
+                readonly property var usage: isAgents ? ({ groups: [], more: 0 }) : Limits.usageCard
+                readonly property int more: isAgents ? fanData.more : usage.more
                 function choose(row) {
                     split.closeHoverCard();
-                    if (row.limit) {
-                        if (row.limit.id) Limits.usageTab = row.limit.id;
-                        Island.open("usage", split.bar.screenName, "pointer");
-                    } else if (row.ask || !Agents.go(row.raw)) agentsPill.openPanel("pointer");
+                    if (row.ask || !Agents.go(row.raw)) agentsPill.openPanel("pointer");
                 }
+                function chooseUsage(group) {
+                    split.closeHoverCard();
+                    if (group.id) Limits.usageTab = group.id;
+                    Island.open("usage", split.bar.screenName, "pointer");
+                }
+                function toneOf(t) { return t === "out" ? Theme.red : t === "near" ? Theme.orange : Qt.alpha(Theme.textPrimary, 0.72); }
                 readonly property real maxCardW: Math.min(Theme.sp(380), Math.max(Theme.sp(220), split.width - 2 * Theme.s2))
                 width: Math.min(maxCardW, Math.max(Theme.sp(250), Math.min(Theme.sp(330), maxCardW)))
                 height: Math.ceil(agentsCol.implicitHeight) + 2 * Theme.s2
@@ -1184,7 +1181,8 @@ Item {
                 MenuSurface { anchors.fill: parent; radius: Theme.r2 }
                 FluidHighlight {
                     radius: Theme.r1
-                    target: hoverCard.hot >= 0 && hoverCard.hot < fanRep.count ? fanRep.itemAt(hoverCard.hot) : null
+                    readonly property Item rows: hoverCard.isAgents ? fanRep : usageRep
+                    target: hoverCard.hot >= 0 && hoverCard.hot < rows.count ? rows.itemAt(hoverCard.hot) : null
                 }
                 Column {
                     id: agentsCol
@@ -1199,18 +1197,7 @@ Item {
                             required property int index
                             width: agentsCol.width
                             readonly property real headH: Math.max(Theme.s5, Math.ceil(Math.max(rowLeft.implicitHeight, rowRight.implicitHeight)) + Theme.s1)
-                            readonly property bool barred: fanRow.modelData.bar !== undefined
-                            height: headH + (barred ? Theme.s2 + Theme.s1 : 0) + (askLine.visible ? askLine.implicitHeight + Theme.s1 : 0)
-                            SegmentBar {
-                                visible: fanRow.barred
-                                x: Theme.sp(14) + Theme.s1 + 2
-                                y: fanRow.headH + 1
-                                width: parent.width - x
-                                height: 4
-                                value: fanRow.modelData.bar || 0
-                                tone: fanRow.modelData.tone
-                                delay: fanRow.index * Theme.handoffMs * 2
-                            }
+                            height: headH + (askLine.visible ? askLine.implicitHeight + Theme.s1 : 0)
                             AskLine {
                                 id: askLine
                                 visible: !!fanRow.modelData.ask
@@ -1281,6 +1268,118 @@ Item {
                                     weight: fanRow.modelData.loud ? Theme.wSemibold : Theme.wMedium
                                     color: Theme.textPrimary
                                     elide: Text.ElideRight
+                                }
+                            }
+                        }
+                    }
+                    Repeater {
+                        id: usageRep
+                        model: hoverCard.usage.groups
+                        Item {
+                            id: grp
+                            required property var modelData
+                            required property int index
+                            width: agentsCol.width
+                            readonly property real headH: Math.max(Theme.s5, Math.ceil(grpName.implicitHeight) + Theme.s1)
+                            readonly property real indent: Theme.sp(14) + Theme.s1 + 2
+                            height: headH + lineCol.implicitHeight + Theme.s1
+                            MouseArea {
+                                anchors { fill: parent; leftMargin: -Theme.s1; rightMargin: -Theme.s1 }
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onContainsMouseChanged: if (containsMouse) hoverCard.hot = grp.index; else if (hoverCard.hot === grp.index) hoverCard.hot = -1
+                                onClicked: hoverCard.chooseUsage(grp.modelData)
+                            }
+                            Accessible.role: Accessible.Button
+                            Accessible.name: grp.modelData.name + ": " + grp.modelData.lines.map(l => l.label + " " + (l.tone === "out" ? "out" : l.leftPct + " percent left") + (l.reset ? ", resets in " + l.reset : "")).join("; ")
+                            Accessible.onPressAction: hoverCard.chooseUsage(grp.modelData)
+                            Row {
+                                y: (grp.headH - height) / 2
+                                spacing: Theme.s1 + 2
+                                Item {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Theme.sp(14); height: width
+                                    Image {
+                                        id: grpBrand
+                                        anchors.fill: parent
+                                        sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(width * 2))
+                                        source: grp.modelData.brand || ""
+                                        visible: status === Image.Ready
+                                        smooth: true; mipmap: true
+                                    }
+                                    Icon {
+                                        visible: !grpBrand.visible
+                                        anchors.centerIn: parent
+                                        name: "timer"
+                                        size: Theme.sp(12)
+                                        color: Theme.textSecondary
+                                    }
+                                }
+                                Label {
+                                    id: grpName
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(implicitWidth, grp.width - grp.indent)
+                                    text: grp.modelData.name
+                                    size: Theme.tSub
+                                    weight: grp.modelData.tone !== "" ? Theme.wSemibold : Theme.wMedium
+                                    color: Theme.textPrimary
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            Column {
+                                id: lineCol
+                                x: grp.indent
+                                y: grp.headH
+                                width: grp.width - x
+                                spacing: 2
+                                Repeater {
+                                    model: grp.modelData.lines
+                                    Item {
+                                        id: ln
+                                        required property var modelData
+                                        required property int index
+                                        width: lineCol.width
+                                        height: Math.max(lnLabel.implicitHeight, lnLeft.implicitHeight)
+                                        Label {
+                                            id: lnLabel
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: Theme.sp(52)
+                                            text: ln.modelData.label
+                                            size: Theme.tCaption
+                                            color: Theme.textTertiary
+                                            elide: Text.ElideRight
+                                        }
+                                        SegmentBar {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            x: lnLabel.width + Theme.s1
+                                            width: Math.max(Theme.s5, lnLeft.x - x - Theme.s2)
+                                            height: 4
+                                            value: ln.modelData.left
+                                            tone: hoverCard.toneOf(ln.modelData.tone)
+                                            delay: (grp.index * 2 + ln.index) * Theme.handoffMs * 2
+                                        }
+                                        Label {
+                                            id: lnLeft
+                                            anchors { right: lnBack.left; rightMargin: Theme.s1; verticalCenter: parent.verticalCenter }
+                                            width: Theme.sp(54)
+                                            horizontalAlignment: Text.AlignRight
+                                            text: ln.modelData.tone === "out" ? "Out" : ln.modelData.leftPct + "% left"
+                                            size: Theme.tFootnote
+                                            weight: ln.modelData.tone !== "" ? Theme.wSemibold : Theme.wMedium
+                                            color: ln.modelData.tone === "out" ? Theme.redText : ln.modelData.tone === "near" ? Theme.orange : Theme.textSecondary
+                                            tabular: true
+                                        }
+                                        Label {
+                                            id: lnBack
+                                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                            width: Theme.sp(26)
+                                            horizontalAlignment: Text.AlignRight
+                                            text: ln.modelData.reset
+                                            size: Theme.tCaption
+                                            color: Theme.textTertiary
+                                            tabular: true
+                                        }
+                                    }
                                 }
                             }
                         }
