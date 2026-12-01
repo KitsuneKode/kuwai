@@ -83,6 +83,7 @@ FocusScope {
         Accessible.ignored: true
     }
 
+    readonly property Item cardItem: card
     Item {
         id: card
         readonly property bool floats: true

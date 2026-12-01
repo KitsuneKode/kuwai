@@ -17,6 +17,11 @@ Hyprland does the blur, the surface draws the material (`components/GlassCard.qm
   `ignore_alpha 0.3` (blur only under the card, not the clear margins),
   `xray 0` (blur real windows), and `no_anim` (the surface animates itself).
   This is all in `hypr/kuwai/rules.lua` already; just name new layers `kuwai-<thing>`.
+- **The island's window never resizes:** it stays one size and asks for blur only
+  under what it draws (`BackgroundEffect.blurRegion`: the notch, the capsules out,
+  the hover card and the notch menu), so Hyprland's whole-surface blur is off for
+  `kuwai-islandbar`. Shrinking the window at the end of a fold showed the old
+  buffer squeezed into the new box for a frame (the notch flashed thin or 300 px aside).
 
 ## Type
 

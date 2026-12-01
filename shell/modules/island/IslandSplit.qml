@@ -260,10 +260,14 @@ Item {
     onActiveHoverKindChanged: if (activeHoverKind !== "") heldHoverKind = activeHoverKind
     property real hoverFade: 0
     onHoverCardShownChanged: {
-        if (hoverCardShown) { hoverOut.stop(); hoverFade = 1; }
-        else hoverOut.restart();
+        hoverOut.stop();
+        hoverBack.stop();
+        if (!hoverCardShown) hoverOut.start();
+        else if (hoverFade > 0.01 && hoverFade < 1) hoverBack.start();
+        else hoverFade = 1;
     }
     NumberAnimation { id: hoverOut; target: split; property: "hoverFade"; to: 0; duration: Theme.menuOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    NumberAnimation { id: hoverBack; target: split; property: "hoverFade"; to: 1; duration: Theme.menuInMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     readonly property bool hoverCardOut: hoverCardShown || hoverFade > 0.01
     // A capsule folds only after its work has been gone a few seconds, and
     // shows its last value meanwhile.
@@ -340,13 +344,15 @@ Item {
     readonly property int rightSlots: Math.floor(rightRoom / (minimumTarget + gap))
     readonly property var arrangement: arrange(priorityKeys, sideOf, leftSlots, rightSlots, marks)
     readonly property var displayOrder: [...order, "more"]
+    property var lastSides: ({})
+    onArrangementChanged: lastSides = Object.assign({}, lastSides, arrangement.sides)
     function placement(k) {
         const lane = arrangement.sides[k];
         if (lane !== undefined) return lane;
-        // A departing activity can animate in its old lane only while a
-        // complete target still fits there. New activity owns the space.
-        const previous = sideOf[k];
-        if (demand[k] || !previous || !pillOf(k).out) return undefined;
+        // A departing capsule (done, or held behind the dot) folds in its last
+        // lane while a complete target still fits there. New activity owns the space.
+        const previous = lastSides[k];
+        if (!previous || !pillOf(k).out) return undefined;
         const capacity = previous < 0 ? leftSlots : rightSlots;
         const occupied = Object.values(arrangement.sides).filter(s => s === previous).length;
         const earlier = order.slice(0, order.indexOf(k)).filter(other => !demand[other] && sideOf[other] === previous && pillOf(other).out).length;
@@ -469,6 +475,7 @@ Item {
         // out of it, 2026-11-17).
         Spring { id: wv; tier: pill.bodyW > wv.value ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.25; target: pill.bodyW; Component.onCompleted: settle() }
         readonly property bool out: sv.value > 0.02
+        readonly property bool glassy: visible && !bare && progress > 0.99 && opacity > 0.99 && pull.value === 0
         // The room it takes along its side (for the capsules beyond it).
         readonly property real progress: Math.max(0, Math.min(1, sv.value))
         readonly property real room: (w + pillGap) * progress

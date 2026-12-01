@@ -166,12 +166,7 @@ Scope {
             // high-scale output); panels then fit inside it (panelSize).
             readonly property real maxWinW: Math.min(1120, Theme.screenSize(modelData, "width", 1120))
             readonly property real maxWinH: Math.min(640, Theme.screenSize(modelData, "height", 664) - 24)
-            readonly property bool splitActive: Object.keys(split.demand).some(k => split.demand[k]) || split.pills.some(p => p.visible)
             readonly property bool notchMenuOpen: Island.notchMenu && (Island.notchMenuScreen === "" || Island.notchMenuScreen === screenName) && !Saver.showing && !Saver.locked && !Saver.screensOff
-            readonly property bool islandExpanded: panelHere || bannerHere || peekHere || deviceHere || grown || notchMenuOpen || split.hoverCardOut
-                || m.value > 0.005 || pv.value > 0.005 || bv.value > 0.005 || nv.value > 0.005 || dv.value > 0.005 || wv.value > 0.005 || voxWords
-                || clockFlying || glanceDragging
-            readonly property real restWinW: Math.min(maxWinW, Math.max(520, Math.ceil((Math.max(restW, nearStrip.visible ? nearStrip.width : 0) + 96) / 64) * 64))
             readonly property real screenW: Theme.screenSize(modelData, "width", 1120)
             readonly property var voxStage: DL.stage({ phase: DictationLive.phase, here: voxHere, away: Saver.showing || Saver.locked || Saver.screensOff,
                 panel: panelHere ? Island.panel : "", grown: grown, banner: bannerHere, peek: peekHere, device: deviceHere,
@@ -180,8 +175,8 @@ Scope {
             readonly property bool voxSplit: voxStage.mode === "split"
             readonly property real voxNeedW: 2 * (targetW / 2 + 14 + Theme.s2 + voxSat.naturalW + Theme.s4)
             readonly property string voxSeat: !showBar ? "alone" : voxNeedW <= screenW ? "beside" : "below"
-            implicitWidth: Math.max(islandExpanded || splitActive ? maxWinW : restWinW, voxSplit || voxSat.out ? Math.min(screenW, voxNeedW) : 0)
-            implicitHeight: islandExpanded ? maxWinH : Math.min(72, maxWinH)
+            implicitWidth: Math.max(maxWinW, voxSplit || voxSat.out ? Math.min(screenW, voxNeedW) : 0)
+            implicitHeight: maxWinH
             exclusiveZone: showBar && !tucked && !screenFullscreen ? restH + top + (notch ? 2 : 6) : 0
             color: "transparent"
             WlrLayershell.namespace: "kuwai-islandbar"
@@ -195,6 +190,23 @@ Scope {
             // (And for its card while you asked for it: Super+Ctrl+↵, Island.cardKeys.)
             WlrLayershell.keyboardFocus: (panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere)) || notchMenuOpen
                 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            BackgroundEffect.blurRegion: Region {
+                Region {
+                    item: frame.visible && frame.opacity > 0.99 && frame.height > 1 ? body : null
+                    radius: win.notch ? 0 : Math.min(frame.height / 2, 30)
+                    bottomLeftRadius: win.notch ? Math.ceil(win.shapeRadius * 1.3) : radius
+                    bottomRightRadius: bottomLeftRadius
+                }
+                Region { item: split.hoverFade > 0.99 ? split.hoverCardItem : null; radius: Theme.r2 }
+                Region { item: notchMenuLoader.item && notchMenuLoader.item.k > 0.99 ? notchMenuLoader.item.cardItem : null; radius: Theme.r2 }
+                Region { item: split.pills.length > 0 && split.pills[0].glassy ? split.pills[0] : null; radius: split.ph / 2 }
+                Region { item: split.pills.length > 1 && split.pills[1].glassy ? split.pills[1] : null; radius: split.ph / 2 }
+                Region { item: split.pills.length > 2 && split.pills[2].glassy ? split.pills[2] : null; radius: split.ph / 2 }
+                Region { item: split.pills.length > 3 && split.pills[3].glassy ? split.pills[3] : null; radius: split.ph / 2 }
+                Region { item: split.pills.length > 4 && split.pills[4].glassy ? split.pills[4] : null; radius: split.ph / 2 }
+                Region { item: split.pills.length > 5 && split.pills[5].glassy ? split.pills[5] : null; radius: split.ph / 2 }
+                Region { item: split.pills.length > 6 && split.pills[6].glassy ? split.pills[6] : null; radius: split.ph / 2 }
+            }
             mask: Region {
                 item: frame.visible && frame.opacity > 0.01 ? frame : null
                 // Minimal island: the strip along the top edge beside it counts too.
@@ -225,7 +237,7 @@ Scope {
                 id: nearStrip
                 visible: win.proximityAvailable && (Settings.islandRest === "minimal" || win.tucked)
                 width: Math.max(win.zoneW + 160, 360); height: 4
-                x: Math.round((win.width - width) / 2); y: 0
+                x: Math.round((parent.width - width) / 2); y: 0
                 HoverHandler { id: nearHover; enabled: nearStrip.visible; onHoveredChanged: { win.dwellRetries = 0; if (hovered) { nearOff.stop(); nearDwell.restart(); } else { nearDwell.stop(); if (win.near) win.fold(450); } } }
             }
             property int dwellRetries: 0
@@ -491,7 +503,11 @@ Scope {
             Binding { target: hoverLoader.item; property: "clockHidden"; value: win.clockFlying; when: !!hoverLoader.item }
 
             readonly property bool sectioned: Island.isSection(shownPanel)
-            readonly property real backH: Island.canBack || sectioned ? Theme.sp(34) : 0
+            property bool backHeld: false
+            Binding on backHeld { value: Island.canBack; when: win.panelHere; restoreMode: Binding.RestoreNone }
+            property string backTo: ""
+            Binding on backTo { value: Island.innerBackLabel || Island.titleOf(Island.history[Island.history.length - 1]); when: win.panelHere; restoreMode: Binding.RestoreNone }
+            readonly property real backH: backHeld || sectioned ? Theme.sp(34) : 0
             // A panel's own size, but never past the window (room for the shadow):
             // on a normal screen nothing changes, on a small one it fits.
             readonly property size livePanelSize: panelLoader.item
@@ -880,12 +896,12 @@ Scope {
                 visible: !Saver.showing && !Saver.locked && !Saver.screensOff
                 width: win.shapeW + win.ear * 2
                 height: Math.max(0, sh.value - win.pull)
-                x: Math.round((win.width - width) / 2)
+                x: Math.round((parent.width - width) / 2)
                 y: win.top
                 // Without the bar it is only there for a panel: it fades in as it grows.
                 opacity: (win.showBar ? (win.outNow ? 1 : 0) : Math.max(0, Math.min(1, Math.max(pv.value, bv.value, nv.value, dv.value) * 2.5)))
                          * (win.filmRest ? Math.max(0, Math.min(1, sh.value / Math.max(1, win.restH))) : 1)
-                Behavior on opacity { enabled: win.tucked || !win.outNow; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                Behavior on opacity { enabled: win.tucked || !win.outNow; NumberAnimation { duration: win.outNow ? Theme.enterMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
                 HoverHandler {
                     id: frameHover
@@ -1037,6 +1053,7 @@ Scope {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: Math.round((win.restH - height) / 2)
                         opacity: Math.max(0, 1 - Math.max(m.value, pv.value, bv.value, nv.value, dv.value) * 2)
+                                 * Math.max(0, Math.min(1, (frame.height / Math.max(1, win.restH) - 0.5) / 0.4))
                         visible: opacity > 0.01
                     }
 
@@ -1174,7 +1191,7 @@ Scope {
                     Loader {
                         id: deviceLoader
                         active: win.deviceHere || dv.value > 0.01
-                        readonly property real cardW: win.alarmCard ? Theme.cardW : Theme.cardWNarrow
+                        readonly property real cardW: alarmKind ? Theme.cardW : Theme.cardWNarrow
                         x: Math.round((body.width - cardW) / 2)
                         readonly property real k: win.reveal(dv.value, win.deviceHere)
                         readonly property real lift: win.deviceHere ? Math.max(0, win.pull) : 0
@@ -1298,7 +1315,7 @@ Scope {
                         // Back strip: where you came from, one click away.
                         Item {
                             id: backStrip
-                            visible: Island.canBack || win.sectioned
+                            visible: win.backHeld || win.sectioned
                             width: parent.width; height: win.backH
                             // Sections (Island.sections): centred, so they stay put
                             // as the island grows; the one you're on lit (14 %),
@@ -1317,7 +1334,7 @@ Scope {
                             Row {
                                 id: headRow
                                 readonly property real room: Math.max(0, (secRow.visible ? secRow.x - Theme.s3 : backStrip.width - Theme.s4) - x)
-                                visible: !Island.canBack && win.sectioned
+                                visible: !win.backHeld && win.sectioned
                                 x: Theme.s4; y: 10
                                 height: 24
                                 spacing: 6
@@ -1344,7 +1361,7 @@ Scope {
                                 }
                             }
                             Rectangle {
-                                visible: Island.canBack
+                                visible: win.backHeld
                                 x: 10; y: 10
                                 height: 24; radius: Theme.r2
                                 width: backRow.implicitWidth + 18
@@ -1357,13 +1374,13 @@ Scope {
                                     Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f0141}"; font.family: Theme.fontGlyph; font.pixelSize: 14; color: Theme.textSecondary }
                                     Label {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: Island.innerBackLabel || Island.titleOf(Island.history[Island.history.length - 1]) || "Back"
+                                        text: win.backTo || "Back"
                                         size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textSecondary
                                     }
                                 }
                                 MouseArea { id: backArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Island.back() }
                                 Accessible.role: Accessible.Button
-                                Accessible.name: "Back to " + (Island.innerBackLabel || Island.titleOf(Island.history[Island.history.length - 1]) || "the last panel")
+                                Accessible.name: "Back to " + (win.backTo || "the last panel")
                                 Accessible.onPressAction: Island.back()
                             }
                         }
