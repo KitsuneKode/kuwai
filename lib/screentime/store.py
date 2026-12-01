@@ -1,4 +1,4 @@
-"""SQLite WAL persistence, timezone-safe bucket rollups, crash recovery, and queries."""
+"""SQLite WAL persistence, timezone-safe bucket rollups, presence/agent metrics, limits, and queries."""
 import datetime as dt
 import os
 import sqlite3
@@ -12,6 +12,11 @@ CREATE TABLE IF NOT EXISTS app (
   id INTEGER PRIMARY KEY,
   key TEXT NOT NULL UNIQUE,
   category TEXT NOT NULL DEFAULT 'uncategorized'
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS app_limit (
+  app_id INTEGER PRIMARY KEY REFERENCES app(id),
+  limit_seconds INTEGER NOT NULL CHECK (limit_seconds > 0)
 ) STRICT;
 
 CREATE TABLE IF NOT EXISTS capture_epoch (
@@ -50,6 +55,23 @@ CREATE TABLE IF NOT EXISTS app_rollup (
   PRIMARY KEY (zone, grain, bucket_utc_us, app_id)
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE IF NOT EXISTS state_rollup (
+  zone TEXT NOT NULL,
+  grain TEXT NOT NULL CHECK (grain IN ('hour', 'day')),
+  bucket_utc_us INTEGER NOT NULL,
+  state TEXT NOT NULL,
+  used_us INTEGER NOT NULL CHECK (used_us >= 0),
+  PRIMARY KEY (zone, grain, bucket_utc_us, state)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS day_metrics (
+  zone TEXT NOT NULL,
+  bucket_utc_us INTEGER NOT NULL,
+  switches INTEGER NOT NULL DEFAULT 0 CHECK (switches >= 0),
+  pickups INTEGER NOT NULL DEFAULT 0 CHECK (pickups >= 0),
+  PRIMARY KEY (zone, bucket_utc_us)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS coverage_gap (
   id INTEGER PRIMARY KEY,
   start_utc_us INTEGER NOT NULL,
@@ -58,6 +80,8 @@ CREATE TABLE IF NOT EXISTS coverage_gap (
   CHECK (end_utc_us IS NULL OR end_utc_us >= start_utc_us)
 ) STRICT;
 """
+
+VALID_STATES = ("active", "idle", "locked", "sleep", "paused", "agent")
 
 
 def default_db_path():
@@ -85,6 +109,23 @@ def local_zone_name():
     return "UTC"
 
 
+def local_day_bounds(date_obj, zone_name):
+    tz = ZoneInfo(zone_name)
+    day_start = dt.datetime(date_obj.year, date_obj.month, date_obj.day, 0, 0, 0, tzinfo=tz)
+    next_date = date_obj + dt.timedelta(days=1)
+    day_end = dt.datetime(next_date.year, next_date.month, next_date.day, 0, 0, 0, tzinfo=tz)
+    start_utc = int(day_start.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
+    end_utc = int(day_end.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
+    return start_utc, end_utc, tz
+
+
+def local_day_bucket_utc(utc_us, zone_name):
+    tz = ZoneInfo(zone_name)
+    local_dt = dt.datetime.fromtimestamp(utc_us / 1_000_000, tz=dt.timezone.utc).astimezone(tz)
+    day_start = local_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+    return int(day_start.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
+
+
 def split_utc_by_local_buckets(start_utc_us, end_utc_us, zone_name):
     """Split [start_utc_us, end_utc_us) into exact local hour and day buckets (DST-safe)."""
     if end_utc_us <= start_utc_us:
@@ -110,7 +151,7 @@ def split_utc_by_local_buckets(start_utc_us, end_utc_us, zone_name):
         cur_dt = dt.datetime.fromtimestamp(cur / 1_000_000, tz=dt.timezone.utc).astimezone(tz)
         day_start = cur_dt.replace(hour=0, minute=0, second=0, microsecond=0)
         day_start_utc = int(day_start.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
-        next_local = (day_start.date() + dt.timedelta(days=1))
+        next_local = day_start.date() + dt.timedelta(days=1)
         next_day_dt = dt.datetime(next_local.year, next_local.month, next_local.day, 0, 0, 0, tzinfo=tz)
         next_day_utc = int(next_day_dt.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
         if next_day_utc <= cur:
@@ -156,6 +197,27 @@ class ScreenTimeStore:
             app_id = self.ensure_app(app_key)
             self.conn.execute("UPDATE app SET category = ? WHERE id = ?", (category, app_id))
 
+    def set_limit(self, app_key, limit_seconds):
+        with self.conn:
+            app_id = self.ensure_app(app_key)
+            if limit_seconds is None or int(limit_seconds) <= 0:
+                self.conn.execute("DELETE FROM app_limit WHERE app_id = ?", (app_id,))
+            else:
+                self.conn.execute(
+                    """
+                    INSERT INTO app_limit(app_id, limit_seconds)
+                    VALUES (?, ?)
+                    ON CONFLICT(app_id) DO UPDATE SET limit_seconds = excluded.limit_seconds
+                    """,
+                    (app_id, int(limit_seconds)),
+                )
+
+    def get_limits(self):
+        rows = self.conn.execute(
+            "SELECT a.key, l.limit_seconds FROM app_limit l JOIN app a ON a.id = l.app_id ORDER BY a.key"
+        ).fetchall()
+        return {k: int(sec) for k, sec in rows}
+
     def start_epoch(self, boot_id, anchor_mono_us, anchor_utc_us, zone):
         with self.conn:
             cur = self.conn.execute(
@@ -199,12 +261,54 @@ class ScreenTimeStore:
                 )
         return True
 
-    def commit_batch(self, epoch_id, closed_segments, gaps, open_span):
+    def _insert_state_span_tx(self, epoch_id, state, start_us, end_us):
+        if end_us <= start_us or state not in VALID_STATES:
+            return
+        anchor_mono, anchor_utc, zone = self._epoch_info(epoch_id)
+        start_utc = anchor_utc + (start_us - anchor_mono)
+        end_utc = anchor_utc + (end_us - anchor_mono)
+        hours, days = split_utc_by_local_buckets(start_utc, end_utc, zone)
+        for grain, buckets in (("hour", hours), ("day", days)):
+            for b_utc, dur in buckets:
+                self.conn.execute(
+                    """
+                    INSERT INTO state_rollup(zone, grain, bucket_utc_us, state, used_us)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(zone, grain, bucket_utc_us, state)
+                    DO UPDATE SET used_us = used_us + excluded.used_us
+                    """,
+                    (zone, grain, b_utc, state, dur),
+                )
+
+    def commit_batch(self, epoch_id, closed_segments, gaps, open_span, *, state_spans=None, switches=0, pickups=0, metric_utc_us=None):
         self.conn.execute("BEGIN IMMEDIATE")
         try:
             for seg in closed_segments:
                 app_id = self.ensure_app(seg.app_key)
                 self._insert_segment_tx(epoch_id, app_id, seg.start_us, seg.end_us, seg.end_reason)
+            for span in (state_spans or ()):
+                self._insert_state_span_tx(epoch_id, span.state, span.start_us, span.end_us)
+            if switches > 0 or pickups > 0:
+                anchor_mono, anchor_utc, zone = self._epoch_info(epoch_id)
+                ref_utc = metric_utc_us
+                if ref_utc is None:
+                    if closed_segments:
+                        ref_utc = anchor_utc + (closed_segments[-1].end_us - anchor_mono)
+                    elif state_spans:
+                        ref_utc = anchor_utc + (state_spans[-1].end_us - anchor_mono)
+                    else:
+                        ref_utc = anchor_utc
+                day_b = local_day_bucket_utc(ref_utc, zone)
+                self.conn.execute(
+                    """
+                    INSERT INTO day_metrics(zone, bucket_utc_us, switches, pickups)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT(zone, bucket_utc_us)
+                    DO UPDATE SET switches = switches + excluded.switches,
+                                  pickups = pickups + excluded.pickups
+                    """,
+                    (zone, day_b, int(switches), int(pickups)),
+                )
             for gap in gaps:
                 self.conn.execute(
                     "INSERT INTO coverage_gap(start_utc_us, end_utc_us, reason) VALUES (?, ?, ?)",
@@ -266,16 +370,6 @@ class ScreenTimeStore:
             self.conn.execute(
                 """
                 DELETE FROM segment
-                WHERE rowid IN (
-                  SELECT s.rowid FROM segment s
-                  JOIN capture_epoch e ON e.id = s.epoch_id
-                  WHERE (e.anchor_utc_us + (s.end_us - e.anchor_mono_us)) < ?
-                )
-                """,
-                (seg_cut,),
-            ) if False else self.conn.execute(
-                """
-                DELETE FROM segment
                 WHERE EXISTS (
                   SELECT 1 FROM capture_epoch e
                   WHERE e.id = segment.epoch_id
@@ -286,6 +380,9 @@ class ScreenTimeStore:
             )
             self.conn.execute("DELETE FROM app_rollup WHERE grain = 'hour' AND bucket_utc_us < ?", (hour_cut,))
             self.conn.execute("DELETE FROM app_rollup WHERE grain = 'day' AND bucket_utc_us < ?", (day_cut,))
+            self.conn.execute("DELETE FROM state_rollup WHERE grain = 'hour' AND bucket_utc_us < ?", (hour_cut,))
+            self.conn.execute("DELETE FROM state_rollup WHERE grain = 'day' AND bucket_utc_us < ?", (day_cut,))
+            self.conn.execute("DELETE FROM day_metrics WHERE bucket_utc_us < ?", (day_cut,))
             self.conn.execute("DELETE FROM coverage_gap WHERE end_utc_us IS NOT NULL AND end_utc_us < ?", (seg_cut,))
             self.conn.execute("COMMIT")
         except Exception:
@@ -295,7 +392,7 @@ class ScreenTimeStore:
     def clear_all(self):
         self.conn.execute("BEGIN IMMEDIATE")
         try:
-            for tbl in ("open_span", "segment", "app_rollup", "coverage_gap", "capture_epoch"):
+            for tbl in ("open_span", "segment", "app_rollup", "state_rollup", "day_metrics", "coverage_gap", "capture_epoch"):
                 self.conn.execute(f"DELETE FROM {tbl}")
             self.conn.execute("COMMIT")
         except Exception:
@@ -322,16 +419,33 @@ class ScreenTimeStore:
         end_utc = anchor_utc + (conf_us - anchor_mono)
         return {"key": key, "category": cat, "start_utc": start_utc, "end_utc": end_utc, "zone": zone}
 
+    def _trailing_daily_average(self, date_obj, zone_name, days=7):
+        start_d = date_obj - dt.timedelta(days=days - 1)
+        start_utc, _, _ = local_day_bounds(start_d, zone_name)
+        _, end_utc, _ = local_day_bounds(date_obj, zone_name)
+        rows = self.conn.execute(
+            """
+            SELECT bucket_utc_us, SUM(used_us)
+            FROM app_rollup
+            WHERE zone = ? AND grain = 'day'
+              AND bucket_utc_us >= ? AND bucket_utc_us < ?
+            GROUP BY bucket_utc_us
+            """,
+            (zone_name, start_utc, end_utc),
+        ).fetchall()
+        if not rows:
+            return 0.0
+        total_s = sum(used_us for _, used_us in rows) / 1_000_000
+        active_days = max(1, len(rows))
+        return round(total_s / active_days, 1)
+
     def day_summary(self, date_obj, zone_name):
-        tz = ZoneInfo(zone_name)
-        day_start = dt.datetime(date_obj.year, date_obj.month, date_obj.day, 0, 0, 0, tzinfo=tz)
-        next_date = date_obj + dt.timedelta(days=1)
-        day_end = dt.datetime(next_date.year, next_date.month, next_date.day, 0, 0, 0, tzinfo=tz)
-        start_utc = int(day_start.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
-        end_utc = int(day_end.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
+        start_utc, end_utc, tz = local_day_bounds(date_obj, zone_name)
+        limits = self.get_limits()
 
         apps = {}
         hours = {}
+        hour_cats = {}
         rows = self.conn.execute(
             """
             SELECT r.bucket_utc_us, a.key, a.category, r.used_us
@@ -343,21 +457,52 @@ class ScreenTimeStore:
             (zone_name, start_utc, end_utc),
         ).fetchall()
         for b_utc, key, cat, used_us in rows:
+            sec = used_us / 1_000_000
             entry = apps.setdefault(key, {"key": key, "label": label_for(key), "category": cat, "seconds": 0.0})
-            entry["seconds"] += used_us / 1_000_000
-            hours[b_utc] = hours.get(b_utc, 0.0) + used_us / 1_000_000
+            entry["seconds"] += sec
+            hours[b_utc] = hours.get(b_utc, 0.0) + sec
+            hc = hour_cats.setdefault(b_utc, {})
+            hc[cat] = hc.get(cat, 0.0) + sec
 
         live = self._open_contribution()
         if live and live["zone"] == zone_name:
             h_buckets, _ = split_utc_by_local_buckets(live["start_utc"], live["end_utc"], zone_name)
             for b_utc, dur in h_buckets:
                 if start_utc <= b_utc < end_utc:
+                    sec = dur / 1_000_000
                     entry = apps.setdefault(
                         live["key"],
                         {"key": live["key"], "label": label_for(live["key"]), "category": live["category"], "seconds": 0.0},
                     )
-                    entry["seconds"] += dur / 1_000_000
-                    hours[b_utc] = hours.get(b_utc, 0.0) + dur / 1_000_000
+                    entry["seconds"] += sec
+                    hours[b_utc] = hours.get(b_utc, 0.0) + sec
+                    hc = hour_cats.setdefault(b_utc, {})
+                    hc[live["category"]] = hc.get(live["category"], 0.0) + sec
+
+        state_totals = {s: 0.0 for s in VALID_STATES}
+        hour_agents = {}
+        s_rows = self.conn.execute(
+            """
+            SELECT bucket_utc_us, state, used_us
+            FROM state_rollup
+            WHERE zone = ? AND grain = 'hour'
+              AND bucket_utc_us >= ? AND bucket_utc_us < ?
+            """,
+            (zone_name, start_utc, end_utc),
+        ).fetchall()
+        for b_utc, st, used_us in s_rows:
+            sec = used_us / 1_000_000
+            if st in state_totals:
+                state_totals[st] += sec
+            if st == "agent":
+                hour_agents[b_utc] = hour_agents.get(b_utc, 0.0) + sec
+
+        m_row = self.conn.execute(
+            "SELECT switches, pickups FROM day_metrics WHERE zone = ? AND bucket_utc_us = ?",
+            (zone_name, start_utc),
+        ).fetchone()
+        switches = int(m_row[0]) if m_row else 0
+        pickups = int(m_row[1]) if m_row else 0
 
         gap_rows = self.conn.execute(
             """
@@ -371,7 +516,14 @@ class ScreenTimeStore:
         app_list = sorted(apps.values(), key=lambda x: -x["seconds"])
         for a in app_list:
             a["seconds"] = round(a["seconds"], 1)
+            lim = limits.get(a["key"])
+            a["limit_seconds"] = lim
+            a["over_limit"] = bool(lim and a["seconds"] >= lim)
         total_s = round(sum(a["seconds"] for a in app_list), 1)
+        if state_totals["active"] < total_s:
+            state_totals["active"] = total_s
+        states = {k: round(v, 1) for k, v in state_totals.items()}
+
         cats = {}
         for a in app_list:
             cats[a["category"]] = round(cats.get(a["category"], 0.0) + a["seconds"], 1)
@@ -380,11 +532,15 @@ class ScreenTimeStore:
         cursor = start_utc
         while cursor < end_utc:
             local_h = dt.datetime.fromtimestamp(cursor / 1_000_000, tz=dt.timezone.utc).astimezone(tz)
+            raw_hc = hour_cats.get(cursor, {})
+            by_cat = {k: round(v, 1) for k, v in sorted(raw_hc.items(), key=lambda kv: -kv[1]) if v > 0}
             hourly_series.append({
                 "bucket_utc_us": cursor,
                 "hour": local_h.hour,
                 "offset": local_h.strftime("%z"),
                 "seconds": round(hours.get(cursor, 0.0), 1),
+                "agent_seconds": round(hour_agents.get(cursor, 0.0), 1),
+                "by_category": by_cat,
             })
             cursor += 3_600_000_000
 
@@ -392,6 +548,10 @@ class ScreenTimeStore:
             "date": date_obj.isoformat(),
             "zone": zone_name,
             "total_seconds": total_s,
+            "daily_average_seconds": self._trailing_daily_average(date_obj, zone_name, days=7),
+            "states": states,
+            "switches": switches,
+            "pickups": pickups,
             "apps": app_list,
             "categories": dict(sorted(cats.items(), key=lambda kv: -kv[1])),
             "hours": hourly_series,
@@ -401,15 +561,43 @@ class ScreenTimeStore:
     def week_summary(self, end_date, zone_name, days=7):
         day_rows = []
         totals_by_app = {}
+        state_totals = {s: 0.0 for s in VALID_STATES}
+        total_switches = 0
+        total_pickups = 0
+        limits = self.get_limits()
         for i in range(days - 1, -1, -1):
             d = end_date - dt.timedelta(days=i)
             s = self.day_summary(d, zone_name)
-            day_rows.append({"date": s["date"], "total_seconds": s["total_seconds"], "gap_count": len(s["gaps"])})
+            st = s["states"]
+            for k in VALID_STATES:
+                state_totals[k] += st.get(k, 0.0)
+            total_switches += s["switches"]
+            total_pickups += s["pickups"]
+            day_rows.append({
+                "date": s["date"],
+                "total_seconds": s["total_seconds"],
+                "agent_seconds": st.get("agent", 0.0),
+                "idle_seconds": round(st.get("idle", 0.0) + st.get("locked", 0.0), 1),
+                "by_category": s["categories"],
+                "switches": s["switches"],
+                "pickups": s["pickups"],
+                "gap_count": len(s["gaps"]),
+            })
             for a in s["apps"]:
                 cur = totals_by_app.setdefault(
-                    a["key"], {"key": a["key"], "label": a["label"], "category": a["category"], "seconds": 0.0}
+                    a["key"],
+                    {
+                        "key": a["key"],
+                        "label": a["label"],
+                        "category": a["category"],
+                        "seconds": 0.0,
+                        "limit_seconds": limits.get(a["key"]),
+                        "over_limit": False,
+                    },
                 )
                 cur["seconds"] = round(cur["seconds"] + a["seconds"], 1)
+                if a.get("over_limit"):
+                    cur["over_limit"] = True
         apps = sorted(totals_by_app.values(), key=lambda x: -x["seconds"])
         total = round(sum(d["total_seconds"] for d in day_rows), 1)
         return {
@@ -417,5 +605,125 @@ class ScreenTimeStore:
             "days": day_rows,
             "total_seconds": total,
             "daily_average_seconds": round(total / max(1, days), 1),
+            "states": {k: round(v, 1) for k, v in state_totals.items()},
+            "switches": total_switches,
+            "pickups": total_pickups,
             "apps": apps,
+        }
+
+    def app_summary(self, app_key, end_date, zone_name, days=7):
+        key = str(app_key or "").strip().lower()
+        row = self.conn.execute("SELECT id, category FROM app WHERE key = ?", (key,)).fetchone()
+        app_id = row[0] if row else None
+        category = row[1] if row else category_for(key, overrides=self.overrides, desktop_dirs=self.desktop_dirs)
+        limits = self.get_limits()
+        lim = limits.get(key)
+
+        today_start, today_end, tz = local_day_bounds(end_date, zone_name)
+        hour_map = {}
+        day_map = {}
+        today_sessions = []
+
+        if app_id is not None:
+            h_rows = self.conn.execute(
+                """
+                SELECT bucket_utc_us, used_us
+                FROM app_rollup
+                WHERE zone = ? AND grain = 'hour' AND app_id = ?
+                  AND bucket_utc_us >= ? AND bucket_utc_us < ?
+                """,
+                (zone_name, app_id, today_start, today_end),
+            ).fetchall()
+            for b_utc, used_us in h_rows:
+                hour_map[b_utc] = hour_map.get(b_utc, 0.0) + used_us / 1_000_000
+
+            start_d = end_date - dt.timedelta(days=days - 1)
+            week_start, _, _ = local_day_bounds(start_d, zone_name)
+            d_rows = self.conn.execute(
+                """
+                SELECT bucket_utc_us, used_us
+                FROM app_rollup
+                WHERE zone = ? AND grain = 'day' AND app_id = ?
+                  AND bucket_utc_us >= ? AND bucket_utc_us < ?
+                """,
+                (zone_name, app_id, week_start, today_end),
+            ).fetchall()
+            for b_utc, used_us in d_rows:
+                day_map[b_utc] = day_map.get(b_utc, 0.0) + used_us / 1_000_000
+
+            seg_rows = self.conn.execute(
+                """
+                SELECT (e.anchor_utc_us + (s.start_us - e.anchor_mono_us)) AS su,
+                       (e.anchor_utc_us + (s.end_us - e.anchor_mono_us)) AS eu
+                FROM segment s
+                JOIN capture_epoch e ON e.id = s.epoch_id
+                WHERE s.app_id = ?
+                  AND (e.anchor_utc_us + (s.end_us - e.anchor_mono_us)) > ?
+                  AND (e.anchor_utc_us + (s.start_us - e.anchor_mono_us)) < ?
+                ORDER BY su DESC
+                LIMIT 20
+                """,
+                (app_id, today_start, today_end),
+            ).fetchall()
+            for su, eu in seg_rows:
+                c_su = max(su, today_start)
+                c_eu = min(eu, today_end)
+                dur_s = round((c_eu - c_su) / 1_000_000, 1)
+                if dur_s >= 1.0:
+                    sdt = dt.datetime.fromtimestamp(c_su / 1_000_000, tz=dt.timezone.utc).astimezone(tz)
+                    edt = dt.datetime.fromtimestamp(c_eu / 1_000_000, tz=dt.timezone.utc).astimezone(tz)
+                    today_sessions.append({
+                        "start_utc_us": c_su,
+                        "end_utc_us": c_eu,
+                        "duration_s": dur_s,
+                        "start_label": sdt.strftime("%H:%M"),
+                        "end_label": edt.strftime("%H:%M"),
+                    })
+
+        live = self._open_contribution()
+        if live and live["zone"] == zone_name and live["key"] == key:
+            h_buckets, d_buckets = split_utc_by_local_buckets(live["start_utc"], live["end_utc"], zone_name)
+            for b_utc, dur in h_buckets:
+                if today_start <= b_utc < today_end:
+                    hour_map[b_utc] = hour_map.get(b_utc, 0.0) + dur / 1_000_000
+            for b_utc, dur in d_buckets:
+                day_map[b_utc] = day_map.get(b_utc, 0.0) + dur / 1_000_000
+
+        hourly_series = []
+        cursor = today_start
+        while cursor < today_end:
+            local_h = dt.datetime.fromtimestamp(cursor / 1_000_000, tz=dt.timezone.utc).astimezone(tz)
+            hourly_series.append({
+                "bucket_utc_us": cursor,
+                "hour": local_h.hour,
+                "seconds": round(hour_map.get(cursor, 0.0), 1),
+            })
+            cursor += 3_600_000_000
+
+        day_series = []
+        for i in range(days - 1, -1, -1):
+            d = end_date - dt.timedelta(days=i)
+            b_utc, _, _ = local_day_bounds(d, zone_name)
+            day_series.append({
+                "date": d.isoformat(),
+                "seconds": round(day_map.get(b_utc, 0.0), 1),
+            })
+
+        today_s = round(sum(h["seconds"] for h in hourly_series), 1)
+        week_s = round(sum(x["seconds"] for x in day_series), 1)
+        return {
+            "key": key,
+            "label": label_for(key),
+            "category": category,
+            "date": end_date.isoformat(),
+            "zone": zone_name,
+            "limit_seconds": lim,
+            "over_limit": bool(lim and today_s >= lim),
+            "today_seconds": today_s,
+            "week_seconds": week_s,
+            "daily_average_seconds": round(week_s / max(1, days), 1),
+            "session_count": len(today_sessions),
+            "today_sessions": today_sessions,
+            "hours": hourly_series,
+            "days": day_series,
         }

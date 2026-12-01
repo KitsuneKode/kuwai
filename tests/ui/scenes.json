@@ -39672,8 +39672,8 @@
       {
        "id": "temp",
        "level": "warn",
-       "glyph": "\udb81\udd0f",
-       "title": "CPU at 96\u00b0",
+       "glyph": "󰔏",
+       "title": "CPU at 96°",
        "detail": "cooling"
       }
      ]
@@ -39941,8 +39941,8 @@
       {
        "id": "temp",
        "level": "warn",
-       "glyph": "\udb81\udd0f",
-       "title": "CPU at 96\u00b0",
+       "glyph": "󰔏",
+       "title": "CPU at 96°",
        "detail": "cooling"
       }
      ]
@@ -47891,6 +47891,2244 @@
      "T3Code",
      "alive",
      false
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-loading",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "staged",
+     true
+    ],
+    [
+     "ScreenTime",
+     "ready",
+     false
+    ],
+    [
+     "ScreenTime",
+     "failed",
+     false
+    ],
+    [
+     "ScreenTime",
+     "selectedApp",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-empty",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "call",
+     "show",
+     [
+      {
+       "date": "2026-12-01",
+       "zone": "UTC",
+       "total_seconds": 0,
+       "apps": [],
+       "hours": [],
+       "gaps": []
+      },
+      null,
+      false,
+      null
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-paused",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "call",
+     "show",
+     [
+      {
+       "date": "2026-12-01",
+       "zone": "UTC",
+       "total_seconds": 0,
+       "apps": [],
+       "hours": [],
+       "gaps": []
+      },
+      null,
+      true,
+      null
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-error",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "call",
+     "fail",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-day",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "mode",
+     "day"
+    ],
+    [
+     "ScreenTime",
+     "call",
+     "show",
+     [
+      {
+       "date": "2026-12-01",
+       "zone": "Asia/Kolkata",
+       "total_seconds": 17500,
+       "daily_average_seconds": 16200,
+       "states": {
+        "active": 17500,
+        "idle": 2100,
+        "locked": 900,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 6000
+       },
+       "switches": 42,
+       "pickups": 11,
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 7200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 4400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 3900,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 1200,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 800,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ],
+       "categories": {
+        "development": 11600,
+        "browsing": 3900,
+        "design": 1200,
+        "communication": 800
+       },
+       "hours": [
+        {
+         "bucket_utc_us": 0,
+         "hour": 0,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 3600000000,
+         "hour": 1,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 7200000000,
+         "hour": 2,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 10800000000,
+         "hour": 3,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 14400000000,
+         "hour": 4,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 18000000000,
+         "hour": 5,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 21600000000,
+         "hour": 6,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 25200000000,
+         "hour": 7,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 28800000000,
+         "hour": 8,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 32400000000,
+         "hour": 9,
+         "offset": "+0530",
+         "seconds": 1400,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 36000000000,
+         "hour": 10,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 39600000000,
+         "hour": 11,
+         "offset": "+0530",
+         "seconds": 3200,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 43200000000,
+         "hour": 12,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 46800000000,
+         "hour": 13,
+         "offset": "+0530",
+         "seconds": 2100,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1400,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 50400000000,
+         "hour": 14,
+         "offset": "+0530",
+         "seconds": 2450,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 54000000000,
+         "hour": 15,
+         "offset": "+0530",
+         "seconds": 1800,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 700,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 57600000000,
+         "hour": 16,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 61200000000,
+         "hour": 17,
+         "offset": "+0530",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 64800000000,
+         "hour": 18,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 68400000000,
+         "hour": 19,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 72000000000,
+         "hour": 20,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 75600000000,
+         "hour": 21,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 79200000000,
+         "hour": 22,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 82800000000,
+         "hour": 23,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        }
+       ],
+       "gaps": []
+      },
+      {
+       "zone": "Asia/Kolkata",
+       "total_seconds": 118800,
+       "daily_average_seconds": 16971,
+       "states": {
+        "active": 118800,
+        "idle": 14400,
+        "locked": 7200,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 38400
+       },
+       "switches": 284,
+       "pickups": 74,
+       "days": [
+        {
+         "date": "2026-11-25",
+         "total_seconds": 14400,
+         "agent_seconds": 5400,
+         "idle_seconds": 2400,
+         "by_category": {
+          "development": 9000,
+          "browsing": 3600,
+          "design": 1800
+         },
+         "switches": 36,
+         "pickups": 9,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-26",
+         "total_seconds": 19200,
+         "agent_seconds": 7200,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 12000,
+          "browsing": 4800,
+          "design": 2400
+         },
+         "switches": 48,
+         "pickups": 12,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-27",
+         "total_seconds": 15600,
+         "agent_seconds": 4800,
+         "idle_seconds": 2800,
+         "by_category": {
+          "development": 10200,
+          "browsing": 3600,
+          "communication": 1800
+         },
+         "switches": 39,
+         "pickups": 10,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-28",
+         "total_seconds": 18000,
+         "agent_seconds": 6000,
+         "idle_seconds": 3600,
+         "by_category": {
+          "development": 11400,
+          "browsing": 4200,
+          "media": 2400
+         },
+         "switches": 44,
+         "pickups": 11,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-29",
+         "total_seconds": 12600,
+         "agent_seconds": 3000,
+         "idle_seconds": 4200,
+         "by_category": {
+          "browsing": 5400,
+          "media": 4200,
+          "development": 3000
+         },
+         "switches": 30,
+         "pickups": 8,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-30",
+         "total_seconds": 21500,
+         "agent_seconds": 6000,
+         "idle_seconds": 2600,
+         "by_category": {
+          "development": 14500,
+          "browsing": 4500,
+          "design": 2500
+         },
+         "switches": 45,
+         "pickups": 13,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-12-01",
+         "total_seconds": 17500,
+         "agent_seconds": 6000,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 11600,
+          "browsing": 3900,
+          "design": 1200,
+          "communication": 800
+         },
+         "switches": 42,
+         "pickups": 11,
+         "gap_count": 0
+        }
+       ],
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 46200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 28400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 26100,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 10800,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 7300,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ]
+      },
+      false,
+      null
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-week",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "mode",
+     "week"
+    ],
+    [
+     "ScreenTime",
+     "call",
+     "show",
+     [
+      {
+       "date": "2026-12-01",
+       "zone": "Asia/Kolkata",
+       "total_seconds": 17500,
+       "daily_average_seconds": 16200,
+       "states": {
+        "active": 17500,
+        "idle": 2100,
+        "locked": 900,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 6000
+       },
+       "switches": 42,
+       "pickups": 11,
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 7200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 4400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 3900,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 1200,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 800,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ],
+       "categories": {
+        "development": 11600,
+        "browsing": 3900,
+        "design": 1200,
+        "communication": 800
+       },
+       "hours": [
+        {
+         "bucket_utc_us": 0,
+         "hour": 0,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 3600000000,
+         "hour": 1,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 7200000000,
+         "hour": 2,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 10800000000,
+         "hour": 3,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 14400000000,
+         "hour": 4,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 18000000000,
+         "hour": 5,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 21600000000,
+         "hour": 6,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 25200000000,
+         "hour": 7,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 28800000000,
+         "hour": 8,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 32400000000,
+         "hour": 9,
+         "offset": "+0530",
+         "seconds": 1400,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 36000000000,
+         "hour": 10,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 39600000000,
+         "hour": 11,
+         "offset": "+0530",
+         "seconds": 3200,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 43200000000,
+         "hour": 12,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 46800000000,
+         "hour": 13,
+         "offset": "+0530",
+         "seconds": 2100,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1400,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 50400000000,
+         "hour": 14,
+         "offset": "+0530",
+         "seconds": 2450,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 54000000000,
+         "hour": 15,
+         "offset": "+0530",
+         "seconds": 1800,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 700,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 57600000000,
+         "hour": 16,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 61200000000,
+         "hour": 17,
+         "offset": "+0530",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 64800000000,
+         "hour": 18,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 68400000000,
+         "hour": 19,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 72000000000,
+         "hour": 20,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 75600000000,
+         "hour": 21,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 79200000000,
+         "hour": 22,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 82800000000,
+         "hour": 23,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        }
+       ],
+       "gaps": []
+      },
+      {
+       "zone": "Asia/Kolkata",
+       "total_seconds": 118800,
+       "daily_average_seconds": 16971,
+       "states": {
+        "active": 118800,
+        "idle": 14400,
+        "locked": 7200,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 38400
+       },
+       "switches": 284,
+       "pickups": 74,
+       "days": [
+        {
+         "date": "2026-11-25",
+         "total_seconds": 14400,
+         "agent_seconds": 5400,
+         "idle_seconds": 2400,
+         "by_category": {
+          "development": 9000,
+          "browsing": 3600,
+          "design": 1800
+         },
+         "switches": 36,
+         "pickups": 9,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-26",
+         "total_seconds": 19200,
+         "agent_seconds": 7200,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 12000,
+          "browsing": 4800,
+          "design": 2400
+         },
+         "switches": 48,
+         "pickups": 12,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-27",
+         "total_seconds": 15600,
+         "agent_seconds": 4800,
+         "idle_seconds": 2800,
+         "by_category": {
+          "development": 10200,
+          "browsing": 3600,
+          "communication": 1800
+         },
+         "switches": 39,
+         "pickups": 10,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-28",
+         "total_seconds": 18000,
+         "agent_seconds": 6000,
+         "idle_seconds": 3600,
+         "by_category": {
+          "development": 11400,
+          "browsing": 4200,
+          "media": 2400
+         },
+         "switches": 44,
+         "pickups": 11,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-29",
+         "total_seconds": 12600,
+         "agent_seconds": 3000,
+         "idle_seconds": 4200,
+         "by_category": {
+          "browsing": 5400,
+          "media": 4200,
+          "development": 3000
+         },
+         "switches": 30,
+         "pickups": 8,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-30",
+         "total_seconds": 21500,
+         "agent_seconds": 6000,
+         "idle_seconds": 2600,
+         "by_category": {
+          "development": 14500,
+          "browsing": 4500,
+          "design": 2500
+         },
+         "switches": 45,
+         "pickups": 13,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-12-01",
+         "total_seconds": 17500,
+         "agent_seconds": 6000,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 11600,
+          "browsing": 3900,
+          "design": 1200,
+          "communication": 800
+         },
+         "switches": 42,
+         "pickups": 11,
+         "gap_count": 0
+        }
+       ],
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 46200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 28400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 26100,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 10800,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 7300,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ]
+      },
+      false,
+      null
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-app",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "mode",
+     "week"
+    ],
+    [
+     "ScreenTime",
+     "call",
+     "show",
+     [
+      {
+       "date": "2026-12-01",
+       "zone": "Asia/Kolkata",
+       "total_seconds": 17500,
+       "daily_average_seconds": 16200,
+       "states": {
+        "active": 17500,
+        "idle": 2100,
+        "locked": 900,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 6000
+       },
+       "switches": 42,
+       "pickups": 11,
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 7200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 4400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 3900,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 1200,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 800,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ],
+       "categories": {
+        "development": 11600,
+        "browsing": 3900,
+        "design": 1200,
+        "communication": 800
+       },
+       "hours": [
+        {
+         "bucket_utc_us": 0,
+         "hour": 0,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 3600000000,
+         "hour": 1,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 7200000000,
+         "hour": 2,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 10800000000,
+         "hour": 3,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 14400000000,
+         "hour": 4,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 18000000000,
+         "hour": 5,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 21600000000,
+         "hour": 6,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 25200000000,
+         "hour": 7,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 28800000000,
+         "hour": 8,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 32400000000,
+         "hour": 9,
+         "offset": "+0530",
+         "seconds": 1400,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 36000000000,
+         "hour": 10,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 39600000000,
+         "hour": 11,
+         "offset": "+0530",
+         "seconds": 3200,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 43200000000,
+         "hour": 12,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 46800000000,
+         "hour": 13,
+         "offset": "+0530",
+         "seconds": 2100,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1400,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 50400000000,
+         "hour": 14,
+         "offset": "+0530",
+         "seconds": 2450,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 54000000000,
+         "hour": 15,
+         "offset": "+0530",
+         "seconds": 1800,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 700,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 57600000000,
+         "hour": 16,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 61200000000,
+         "hour": 17,
+         "offset": "+0530",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 64800000000,
+         "hour": 18,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 68400000000,
+         "hour": 19,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 72000000000,
+         "hour": 20,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 75600000000,
+         "hour": 21,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 79200000000,
+         "hour": 22,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 82800000000,
+         "hour": 23,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        }
+       ],
+       "gaps": []
+      },
+      {
+       "zone": "Asia/Kolkata",
+       "total_seconds": 118800,
+       "daily_average_seconds": 16971,
+       "states": {
+        "active": 118800,
+        "idle": 14400,
+        "locked": 7200,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 38400
+       },
+       "switches": 284,
+       "pickups": 74,
+       "days": [
+        {
+         "date": "2026-11-25",
+         "total_seconds": 14400,
+         "agent_seconds": 5400,
+         "idle_seconds": 2400,
+         "by_category": {
+          "development": 9000,
+          "browsing": 3600,
+          "design": 1800
+         },
+         "switches": 36,
+         "pickups": 9,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-26",
+         "total_seconds": 19200,
+         "agent_seconds": 7200,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 12000,
+          "browsing": 4800,
+          "design": 2400
+         },
+         "switches": 48,
+         "pickups": 12,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-27",
+         "total_seconds": 15600,
+         "agent_seconds": 4800,
+         "idle_seconds": 2800,
+         "by_category": {
+          "development": 10200,
+          "browsing": 3600,
+          "communication": 1800
+         },
+         "switches": 39,
+         "pickups": 10,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-28",
+         "total_seconds": 18000,
+         "agent_seconds": 6000,
+         "idle_seconds": 3600,
+         "by_category": {
+          "development": 11400,
+          "browsing": 4200,
+          "media": 2400
+         },
+         "switches": 44,
+         "pickups": 11,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-29",
+         "total_seconds": 12600,
+         "agent_seconds": 3000,
+         "idle_seconds": 4200,
+         "by_category": {
+          "browsing": 5400,
+          "media": 4200,
+          "development": 3000
+         },
+         "switches": 30,
+         "pickups": 8,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-30",
+         "total_seconds": 21500,
+         "agent_seconds": 6000,
+         "idle_seconds": 2600,
+         "by_category": {
+          "development": 14500,
+          "browsing": 4500,
+          "design": 2500
+         },
+         "switches": 45,
+         "pickups": 13,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-12-01",
+         "total_seconds": 17500,
+         "agent_seconds": 6000,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 11600,
+          "browsing": 3900,
+          "design": 1200,
+          "communication": 800
+         },
+         "switches": 42,
+         "pickups": 11,
+         "gap_count": 0
+        }
+       ],
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 46200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 28400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 26100,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 10800,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 7300,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ]
+      },
+      false,
+      {
+       "key": "zen",
+       "label": "Zen",
+       "category": "browsing",
+       "date": "2026-12-01",
+       "zone": "Asia/Kolkata",
+       "limit_seconds": 3600,
+       "over_limit": true,
+       "today_seconds": 3900,
+       "week_seconds": 26100,
+       "daily_average_seconds": 3728,
+       "session_count": 5,
+       "today_sessions": [
+        {
+         "start_label": "16:12",
+         "end_label": "16:38",
+         "duration_s": 1560
+        },
+        {
+         "start_label": "14:05",
+         "end_label": "14:24",
+         "duration_s": 1140
+        },
+        {
+         "start_label": "11:10",
+         "end_label": "11:30",
+         "duration_s": 1200
+        }
+       ],
+       "hours": [
+        {
+         "hour": 0,
+         "seconds": 0
+        },
+        {
+         "hour": 1,
+         "seconds": 0
+        },
+        {
+         "hour": 2,
+         "seconds": 0
+        },
+        {
+         "hour": 3,
+         "seconds": 0
+        },
+        {
+         "hour": 4,
+         "seconds": 0
+        },
+        {
+         "hour": 5,
+         "seconds": 0
+        },
+        {
+         "hour": 6,
+         "seconds": 0
+        },
+        {
+         "hour": 7,
+         "seconds": 0
+        },
+        {
+         "hour": 8,
+         "seconds": 0
+        },
+        {
+         "hour": 9,
+         "seconds": 0
+        },
+        {
+         "hour": 10,
+         "seconds": 900
+        },
+        {
+         "hour": 11,
+         "seconds": 900
+        },
+        {
+         "hour": 12,
+         "seconds": 0
+        },
+        {
+         "hour": 13,
+         "seconds": 0
+        },
+        {
+         "hour": 14,
+         "seconds": 900
+        },
+        {
+         "hour": 15,
+         "seconds": 300
+        },
+        {
+         "hour": 16,
+         "seconds": 900
+        },
+        {
+         "hour": 17,
+         "seconds": 0
+        },
+        {
+         "hour": 18,
+         "seconds": 0
+        },
+        {
+         "hour": 19,
+         "seconds": 0
+        },
+        {
+         "hour": 20,
+         "seconds": 0
+        },
+        {
+         "hour": 21,
+         "seconds": 0
+        },
+        {
+         "hour": 22,
+         "seconds": 0
+        },
+        {
+         "hour": 23,
+         "seconds": 0
+        }
+       ],
+       "days": [
+        {
+         "date": "2026-11-25",
+         "seconds": 3200
+        },
+        {
+         "date": "2026-11-26",
+         "seconds": 4400
+        },
+        {
+         "date": "2026-11-27",
+         "seconds": 3500
+        },
+        {
+         "date": "2026-11-28",
+         "seconds": 4100
+        },
+        {
+         "date": "2026-11-29",
+         "seconds": 2800
+        },
+        {
+         "date": "2026-11-30",
+         "seconds": 4200
+        },
+        {
+         "date": "2026-12-01",
+         "seconds": 3900
+        }
+       ]
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-worst",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "worst",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "mode",
+     "day"
+    ],
+    [
+     "ScreenTime",
+     "call",
+     "show",
+     [
+      {
+       "date": "2026-11-01",
+       "zone": "America/New_York",
+       "total_seconds": 34200,
+       "daily_average_seconds": 28800,
+       "states": {
+        "active": 34200,
+        "idle": 5400,
+        "locked": 3600,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 19800
+       },
+       "switches": 194,
+       "pickups": 47,
+       "apps": [
+        {
+         "key": "org.example.extraordinarily-long-application-identifier",
+         "label": "Extraordinarily Long Application Name For Stress Testing",
+         "category": "development",
+         "seconds": 14400,
+         "limit_seconds": 7200,
+         "over_limit": true
+        },
+        {
+         "key": "zen",
+         "label": "Zen Browser Workspace Edition",
+         "category": "browsing",
+         "seconds": 10800,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma Design Studio",
+         "category": "design",
+         "seconds": 5400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord Community Client",
+         "category": "communication",
+         "seconds": 3600,
+         "limit_seconds": 1800,
+         "over_limit": true
+        }
+       ],
+       "categories": {
+        "development": 14400,
+        "browsing": 10800,
+        "design": 5400,
+        "communication": 3600
+       },
+       "hours": [
+        {
+         "bucket_utc_us": 0,
+         "hour": 0,
+         "offset": "-0400",
+         "seconds": 2800,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 3600000000,
+         "hour": 1,
+         "offset": "-0400",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 7200000000,
+         "hour": 2,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 10800000000,
+         "hour": 3,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 14400000000,
+         "hour": 4,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 18000000000,
+         "hour": 5,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 21600000000,
+         "hour": 6,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 25200000000,
+         "hour": 7,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 28800000000,
+         "hour": 8,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 32400000000,
+         "hour": 9,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 36000000000,
+         "hour": 10,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 39600000000,
+         "hour": 11,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 43200000000,
+         "hour": 12,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 46800000000,
+         "hour": 13,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 50400000000,
+         "hour": 14,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 54000000000,
+         "hour": 15,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 57600000000,
+         "hour": 16,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 61200000000,
+         "hour": 17,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 64800000000,
+         "hour": 18,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 68400000000,
+         "hour": 19,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 72000000000,
+         "hour": 20,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 75600000000,
+         "hour": 21,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 79200000000,
+         "hour": 22,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 82800000000,
+         "hour": 23,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 86400000000,
+         "hour": 0,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        }
+       ],
+       "gaps": [
+        {
+         "start_utc_us": 10,
+         "end_utc_us": 20,
+         "reason": "unobserved_sleep"
+        },
+        {
+         "start_utc_us": 30,
+         "end_utc_us": 40,
+         "reason": "restart_or_crash"
+        }
+       ]
+      },
+      {
+       "zone": "Asia/Kolkata",
+       "total_seconds": 118800,
+       "daily_average_seconds": 16971,
+       "states": {
+        "active": 118800,
+        "idle": 14400,
+        "locked": 7200,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 38400
+       },
+       "switches": 284,
+       "pickups": 74,
+       "days": [
+        {
+         "date": "2026-11-25",
+         "total_seconds": 14400,
+         "agent_seconds": 5400,
+         "idle_seconds": 2400,
+         "by_category": {
+          "development": 9000,
+          "browsing": 3600,
+          "design": 1800
+         },
+         "switches": 36,
+         "pickups": 9,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-26",
+         "total_seconds": 19200,
+         "agent_seconds": 7200,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 12000,
+          "browsing": 4800,
+          "design": 2400
+         },
+         "switches": 48,
+         "pickups": 12,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-27",
+         "total_seconds": 15600,
+         "agent_seconds": 4800,
+         "idle_seconds": 2800,
+         "by_category": {
+          "development": 10200,
+          "browsing": 3600,
+          "communication": 1800
+         },
+         "switches": 39,
+         "pickups": 10,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-28",
+         "total_seconds": 18000,
+         "agent_seconds": 6000,
+         "idle_seconds": 3600,
+         "by_category": {
+          "development": 11400,
+          "browsing": 4200,
+          "media": 2400
+         },
+         "switches": 44,
+         "pickups": 11,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-29",
+         "total_seconds": 12600,
+         "agent_seconds": 3000,
+         "idle_seconds": 4200,
+         "by_category": {
+          "browsing": 5400,
+          "media": 4200,
+          "development": 3000
+         },
+         "switches": 30,
+         "pickups": 8,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-30",
+         "total_seconds": 21500,
+         "agent_seconds": 6000,
+         "idle_seconds": 2600,
+         "by_category": {
+          "development": 14500,
+          "browsing": 4500,
+          "design": 2500
+         },
+         "switches": 45,
+         "pickups": 13,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-12-01",
+         "total_seconds": 17500,
+         "agent_seconds": 6000,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 11600,
+          "browsing": 3900,
+          "design": 1200,
+          "communication": 800
+         },
+         "switches": 42,
+         "pickups": 11,
+         "gap_count": 0
+        }
+       ],
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 46200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 28400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 26100,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 10800,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 7300,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ]
+      },
+      false,
+      null
+     ]
     ]
    ]
   }
