@@ -18260,7 +18260,7 @@
      "Not installed: cancelled at the password prompt."
     ]
    ],
-   "kind": "error"
+   "kind": "typical"
   },
   {
    "id": "updates/updater-stopped",
@@ -18345,7 +18345,7 @@
      ""
     ]
    ],
-   "kind": "error"
+   "kind": "typical"
   },
   {
    "id": "updates/partly-updated",
@@ -18425,7 +18425,7 @@
      }
     ]
    ],
-   "kind": "error"
+   "kind": "typical"
   },
   {
    "id": "agents/loading",

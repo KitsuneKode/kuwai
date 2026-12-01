@@ -31,6 +31,7 @@ Rectangle {
         id: area
         anchors.fill: parent
         hoverEnabled: true
+        Accessible.ignored: true
         cursorShape: Qt.PointingHandCursor
         onClicked: rr.open = !rr.open
     }
