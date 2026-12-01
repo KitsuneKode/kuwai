@@ -39,7 +39,7 @@ descends() {
     done
     return 1
 }
-guarded() { grep -qE '/kuwai-sleepguard\.service$' "/proc/$1/cgroup" 2>/dev/null; }
+guarded() { grep -qE '/(kuwai-sleepguard|kuwai-screentime)\.service$' "/proc/$1/cgroup" 2>/dev/null; }
 orph=""
 for p in $(pgrep -f '^systemd-inhibit .*--who=kuwai' ; pgrep -f 'gdbus monitor --system --dest org.freedesktop.login1'); do
     descends "$p" || guarded "$p" || orph="$orph $p"
