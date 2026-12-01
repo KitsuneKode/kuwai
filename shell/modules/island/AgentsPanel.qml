@@ -31,7 +31,6 @@ import "../../services/approvals.mjs" as Ap
 
 FocusScope {
     id: ap
-    HoverHandler { id: panelHover }
     focus: true
     implicitWidth: Theme.panelS
     implicitHeight: col.implicitHeight + 36
@@ -428,8 +427,7 @@ FocusScope {
                         visible: row.modelData.state === "working" && Settings.agentGlow
                         tint: ap.brandOf(row.modelData.agent)
                         radius: Theme.r3
-                        breathing: true
-                        calm: panelHover.hovered
+                        strength: 0.3
                     }
                 }
                 // Swipe away sideways (or ×, or ⌫ on the selected row): it slides

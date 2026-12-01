@@ -996,7 +996,7 @@
     {
       "key": "agentGlow",
       "type": "boolean",
-      "default": true,
+      "default": false,
       "section": "bar",
       "label": "Glow on working agents",
       "detail": "A working agent's card in the Agents panel glows softly in its color",
