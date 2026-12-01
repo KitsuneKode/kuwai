@@ -188,7 +188,7 @@ FocusScope {
         active: cp.view === "projects"
         visible: active
         focus: active
-        sourceComponent: SweepPanel {}
+        sourceComponent: SweepPanel { embedded: true }
     }
     Loader {
         id: caches

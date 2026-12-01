@@ -6,10 +6,11 @@ import qs.components.ui as Ui
 
 FocusScope {
     id: wrap
+    property bool embedded: false
     property string tab: "projects"
-    onTabChanged: if (!Theme.reduceMotion) { tabSpring.value = Math.min(tabSpring.value, 0.4); tabSpring.target = 1; }
+    onTabChanged: if (!Theme.reduceMotion) { tabSpring.value = Math.min(tabSpring.value, 0.4); tabSpring.settled = false; }
     Spring { id: tabSpring; tier: Theme.springModerate; target: 1; epsilon: 0.005; Component.onCompleted: settle() }
-    readonly property bool showTabs: Sweep.alive
+    readonly property bool showTabs: Sweep.alive && !embedded
     readonly property real maxH: Math.min(Theme.panelMaxH, Theme.screenSize(Screen, "height", 1080) - Theme.s5) - Theme.s5 - Theme.s4 - Theme.sp(34)
     implicitWidth: Theme.panelS
     implicitHeight: Math.min(maxH, (showTabs ? tabBar.height + Theme.s3 : 0) + panel.implicitHeight)
@@ -33,7 +34,7 @@ FocusScope {
         width: wrap.width
         opacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, tabSpring.value))
         transform: Translate { y: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, tabSpring.value))) * Theme.s2 }
-        model: wrap.tab === "space" ? Sweep.spacePanel : Sweep.panel
+        model: wrap.tab === "space" && !wrap.embedded ? Sweep.spacePanel : Sweep.panel
         maxHeight: wrap.maxH - y
         keyHints: Island.via === "key" && rows.length > 0 ? [["↑↓", "Project"], ["←→", "Part"], ["↵", "Review in Sweep"], ["esc", "Back"]] : []
         readonly property int dwellMs: 1500
