@@ -151,7 +151,7 @@ layer({ name = "launcher-dim", match = { namespace = "^(launcher)$" }, dim_aroun
 layer({ name = "vicinae-fast", match = { namespace = "^vicinae$" }, no_anim = true })
 layer({ name = "notifications", match = { namespace = "^(notifications|swaync-notification-window|swaync-control-center|shell:notifications)$" }, blur = true, ignore_alpha = 0.69, animation = "slide right" })
 layer({ name = "kittymux-panel", match = { namespace = "^kittymux-panel$" }, animation = "slide left" })
-layer({ name = "reaper-pill", match = { namespace = "^reaper-pill$" }, no_screen_share = true, xray = false, animation = "slide bottom" })
+layer({ name = "reaper-pill", match = { namespace = "^reaper-pill$" }, no_screen_share = true, blur = true, ignore_alpha = 0.7, xray = false, animation = "slide" })
 layer({ name = "instant", match = { namespace = "^(selection|hyprpicker|walker|overview|anyrun|indicator.*|osk|noanim|quickshell:overview|gtk4-layer-shell|t3-snap-shot)$" }, no_anim = true })
 
 pcall(hl.workspace_rule, { workspace = "special:special", gaps_out = 30 })

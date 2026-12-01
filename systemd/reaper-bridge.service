@@ -5,6 +5,7 @@ PartOf=graphical-session.target
 
 [Service]
 Type=simple
+UMask=0077
 ExecStart=%h/.local/share/kuwai/bin/kuwai-reaper bridge-fg
 Restart=on-failure
 RestartSec=2
