@@ -17680,6 +17680,263 @@
    ]
   },
   {
+   "id": "updates/restart-when-ready",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-60s",
+      "repo": [],
+      "aur": [],
+      "repoError": false,
+      "lastUpgrade": "@now-86400s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-a"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-a",
+      "why": [
+       "the kernel",
+       "graphics drivers",
+       "Quickshell"
+      ],
+      "kernel": false,
+      "at": "@now-3600s"
+     }
+    ]
+   ],
+   "kind": "typical"
+  },
+  {
+   "id": "updates/restart-reasons",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-60s",
+      "repo": [],
+      "aur": [],
+      "repoError": false,
+      "lastUpgrade": "@now-86400s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-a"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-a",
+      "why": [
+       "the kernel",
+       "graphics drivers",
+       "Quickshell"
+      ],
+      "kernel": false,
+      "at": "@now-3600s"
+     }
+    ]
+   ],
+   "kind": "typical",
+   "props": {
+    "restartOpen": true
+   }
+  },
+  {
+   "id": "updates/restart-worst",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": true,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-a"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-a",
+      "why": [
+       "the kernel",
+       "systemd",
+       "glibc",
+       "graphics drivers",
+       "Hyprland",
+       "Quickshell"
+      ],
+      "kernel": true,
+      "at": "@now-3600s"
+     }
+    ]
+   ],
+   "kind": "worst",
+   "props": {
+    "restartOpen": true
+   }
+  },
+  {
+   "id": "updates/restart-after-reboot",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-60s",
+      "repo": [],
+      "aur": [],
+      "repoError": false,
+      "lastUpgrade": "@now-86400s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-b"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-a",
+      "why": [
+       "the kernel",
+       "graphics drivers",
+       "Quickshell"
+      ],
+      "kernel": false,
+      "at": "@now-3600s"
+     }
+    ]
+   ],
+   "kind": "typical"
+  },
+  {
    "id": "agents/loading",
    "name": "agents",
    "panel": "AgentsPanel",
@@ -37296,6 +37553,187 @@
      "Caffeine",
      "news",
      true
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/restart-mark",
+   "set": [
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-a"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-a",
+      "why": [
+       "the kernel",
+       "graphics drivers",
+       "Quickshell"
+      ],
+      "kernel": false,
+      "at": "@now-3600s"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/restart-mark-budget",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "a",
+       "status": "running",
+       "title": "Refactor the notch"
+      },
+      {
+       "thread": "b",
+       "status": "running",
+       "title": "Pill states"
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "temp",
+       "level": "warn",
+       "glyph": "󰔏",
+       "title": "CPU at 96°",
+       "detail": "cooling"
+      }
+     ]
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+1200000ms",
+       "end": "@now+3000000ms",
+       "title": "Standup",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-a"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-a",
+      "why": [
+       "the kernel",
+       "graphics drivers",
+       "Quickshell"
+      ],
+      "kernel": false,
+      "at": "@now-3600s"
+     }
     ]
    ]
   },

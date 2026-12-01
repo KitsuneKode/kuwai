@@ -556,3 +556,32 @@ def test_flatpak_installs_and_removals_ride_the_same_job(m, monkeypatch, fakebin
 def test_no_test_here_reached_the_real_user_manager(fakebin):
     for line in fakebin.calls.read_text().splitlines():
         assert not line.startswith(("systemctl --user start", "systemctl --user restart", "busctl --user call")), line
+
+
+def test_restart_reasons_last_until_the_next_boot(m, monkeypatch, tmp_path):
+    boot = tmp_path / "boot_id"
+    boot.write_text("aaaa\n")
+    monkeypatch.setattr(m, "BOOT_ID", str(boot))
+    pending = Path(m.STATE) / "restart-pending.json"
+    m.note_restart([], False)
+    assert not pending.exists(), "nothing to restart for writes nothing"
+    m.note_restart(["the kernel", "graphics drivers"], False)
+    m.note_restart(["graphics drivers", "Quickshell"], False)
+    saved = json.loads(pending.read_text())
+    assert saved["boot"] == "aaaa" and saved["why"] == ["the kernel", "graphics drivers", "Quickshell"] and not saved["kernel"]
+    boot.write_text("bbbb\n")
+    m.note_restart(["Hyprland"], True)
+    saved = json.loads(pending.read_text())
+    assert saved["boot"] == "bbbb" and saved["why"] == ["Hyprland"] and saved["kernel"], "an earlier boot's reasons are gone"
+
+
+def test_a_run_notes_its_restart_reasons(m, monkeypatch, tmp_path):
+    boot = tmp_path / "boot_id"
+    boot.write_text("cccc\n")
+    monkeypatch.setattr(m, "BOOT_ID", str(boot))
+    monkeypatch.setattr(m, "expected_plan", lambda hold=(): ["hyprland 0.57.1-1"])
+    monkeypatch.setattr(m.Run, "line", lambda self, line, progress=None: None)
+    monkeypatch.setattr(m, "restart_why", lambda names: ["Hyprland"])
+    assert m.run_locked(["--repo"]) == 0
+    saved = json.loads((Path(m.STATE) / "restart-pending.json").read_text())
+    assert saved["boot"] == "cccc" and saved["why"] == ["Hyprland"]

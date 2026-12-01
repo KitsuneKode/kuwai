@@ -29,6 +29,7 @@ FocusScope {
     id: up
     focus: true
     implicitWidth: Theme.panelL
+    property alias restartOpen: restartRow.open
     // The list view is exactly its content plus the footer: a guessed constant
     // here left the list 4 px short, so it "scrolled" (and faded) with nothing to scroll.
     implicitHeight: Math.min(560, (view === "review" || view === "pkgs" ? 540 : view === "run" ? runCol.implicitHeight + 40
@@ -250,6 +251,8 @@ FocusScope {
                     onClicked: Updates.check()
                 }
             }
+
+            RestartRow { id: restartRow }
 
             // Notices
             Notice {

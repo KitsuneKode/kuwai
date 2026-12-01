@@ -1,0 +1,27 @@
+export function pending(saved, boot) {
+  if (!saved || typeof saved !== "object" || !boot || saved.boot !== boot) return null;
+  const why = Array.isArray(saved.why) ? saved.why.filter(w => typeof w === "string" && w.trim() !== "") : [];
+  if (!why.length && !saved.kernel) return null;
+  if (saved.kernel && why.indexOf("the kernel") < 0) why.unshift("the kernel");
+  return { why, kernel: !!saved.kernel };
+}
+
+export function listed(words) {
+  if (words.length <= 1) return words.join("");
+  return words.slice(0, -1).join(", ") + " and " + words[words.length - 1];
+}
+
+function opening(s) {
+  return /^(the|graphics) /.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+
+export function reasons(p) {
+  if (!p || !p.why.length) return "";
+  return opening(listed(p.why)) + " changed. Open apps keep the old copy until you restart.";
+}
+
+export function summary(p) {
+  if (!p || !p.why.length) return "";
+  const first = opening(p.why[0]);
+  return p.why.length === 1 ? first + " changed" : first + " and " + (p.why.length - 1) + " more changed";
+}

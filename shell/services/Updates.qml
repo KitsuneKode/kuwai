@@ -20,6 +20,7 @@ import Quickshell
 import Quickshell.Io
 import qs.config
 import "sizes.mjs" as Sizes
+import "restartNotice.mjs" as RestartNotice
 
 Singleton {
     id: root
@@ -78,6 +79,24 @@ Singleton {
         viewedFile.setText(setKey + "\n");
     }
     readonly property real checkedAt: data ? data.checkedAt * 1000 : 0
+    property string bootId: ""
+    property var restartSaved: null
+    readonly property var restartPending: RestartNotice.pending(restartSaved, bootId)
+    readonly property string restartReasons: RestartNotice.reasons(restartPending)
+    readonly property string restartSummary: RestartNotice.summary(restartPending)
+    FileView {
+        path: "/proc/sys/kernel/random/boot_id"
+        printErrors: false
+        onLoaded: root.bootId = text().trim()
+    }
+    FileView {
+        path: Paths.stateHome + "/kuwai/restart-pending.json"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: { try { root.restartSaved = JSON.parse(text()); } catch (e) { root.restartSaved = null; } }
+        onLoadFailed: root.restartSaved = null
+    }
 
     function check() {
         if (checking || running) return;

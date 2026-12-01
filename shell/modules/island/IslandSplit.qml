@@ -172,7 +172,7 @@ Item {
     readonly property bool sysLive: sysPresent && !sysMasked
     readonly property bool updatesPresent: updatesMarks.news
     onUpdatesPresentChanged: if (!updatesPresent) updatesHidden = ""
-    readonly property string updatesKey: updatesPill.stateKey + ":" + Updates.setKey + ":" + Sweep.compact
+    readonly property string updatesKey: updatesPill.stateKey + ":" + Updates.setKey + ":" + Sweep.compact + ":" + (Updates.restartPending ? Updates.restartSummary : "")
     property string updatesHidden: ""
     readonly property bool updatesMasked: (updatesHidden !== "" && updatesKey === updatesHidden)
         || Island.rehearseHiddenMarks.indexOf("updates") >= 0 || Island.rehearseHiddenMarks.indexOf("sys") >= 0
@@ -442,6 +442,7 @@ Item {
     function glyphFor(k) {
         if (k === "sys" && Alerts.active.length) return Alerts.active[0].glyph;
         if (k === "updates" && !Updates.fresh && !Updates.running && Sweep.fresh) return "\u{f00e2}";
+        if (k === "updates" && !Updates.fresh && !Updates.running && !Sweep.fresh && Updates.restartPending) return "\u{f0709}";
         return ({ask: "\u{f0026}", fail: "\u{f0029}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f0026}", updates: "\u{f06b0}", limits: "\u{f0873}", custom: UserCapsules.latest && UserCapsules.latest.glyph ? UserCapsules.latest.glyph : "\u{f0765}", caffeine: "\u{f0176}", min: "\u{f05b6}"})[k] || "";
     }
     readonly property bool hovered: pills.some(p => p.enabled && p.hovered)
@@ -1057,7 +1058,7 @@ Item {
     Pill {
         id: updatesPill
         name: "updates"
-        stateKey: Updates.running ? "run" : Updates.fresh ? "updates" : Sweep.fresh ? "sweep" : ""
+        stateKey: Updates.running ? "run" : Updates.fresh ? "updates" : Sweep.fresh ? "sweep" : Updates.restartPending ? "restart" : ""
         panel: Updates.fresh || Updates.running ? "updates" : Sweep.fresh ? "sweep" : "updates"
         dismissible: true
         onDismissed: { split.updatesHidden = split.updatesKey; updatesLinger.stop(); }
@@ -1228,7 +1229,7 @@ Item {
         if (k === "agents") { const a = agentsSummary; return a.status === "needs" ? (a.needs > 1 ? a.needs + " need you" : "Needs you") : a.status === "error" ? "Failed" : a.status === "working" ? "Working" : a.status === "done" ? "Done" : ""; }
         if (k === "music") return Media.playing ? "Playing" : "Paused";
         if (k === "sys") return Alerts.active.length ? (Alerts.active[0].level === "crit" ? "Critical" : "Warning") : "";
-        if (k === "updates") return Updates.running ? "Updating" : Updates.fresh ? (Updates.total > 99 ? "99+" : String(Updates.total)) + " waiting" : Sweep.fresh ? Sweep.compact : "";
+        if (k === "updates") return Updates.running ? "Updating" : Updates.fresh ? (Updates.total > 99 ? "99+" : String(Updates.total)) + " waiting" : Sweep.fresh ? Sweep.compact : Updates.restartPending ? "Restart ready" : "";
         if (k === "limits") return limitActive ? limitActive.label : "";
         if (k === "custom") return UserCapsules.latest ? UserCapsules.latest.text : "";
         if (k === "caffeine") return Caffeine.endsText;

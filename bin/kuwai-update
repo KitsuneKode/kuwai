@@ -2095,6 +2095,32 @@ def restart_why(names):
     return out
 
 
+BOOT_ID = "/proc/sys/kernel/random/boot_id"
+
+
+def this_boot():
+    try:
+        with open(BOOT_ID) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def note_restart(why, kernel):
+    """Keep what this boot still runs the old copy of, so Software Update and the notch can say
+    "restart when ready" until the next boot; a later run in the same boot adds to it."""
+    path = os.path.join(STATE, "restart-pending.json")
+    boot = this_boot()
+    if not boot or not (why or kernel):
+        return
+    had = load(path, {})
+    if not isinstance(had, dict) or had.get("boot") != boot:
+        had = {}
+    reasons = [w for w in had.get("why") or [] if isinstance(w, str)]
+    reasons += [w for w in why if w not in reasons]
+    save(path, {"boot": boot, "why": reasons, "kernel": bool(kernel or had.get("kernel")), "at": int(time.time())})
+
+
 def log_warnings(path):
     """One line for the warnings in this run's log: config files saved as .pacnew, hooks that
     failed, an initramfs that didn't build."""
@@ -2543,6 +2569,7 @@ def run_locked(args):
     result["restart"] = not os.path.isdir(f"/usr/lib/modules/{running}")
     changed = set(getattr(R, "touched", ())) | {l.split(" ", 1)[0] for l in getattr(root, "transaction", None) or []} | set(result["installed"]) | set(result.get("added") or [])
     result["restartWhy"] = restart_why(changed)
+    note_restart(result["restartWhy"], result["restart"])
     pac = sh(["pacdiff", "-o"]).stdout.split() if shutil.which("pacdiff") else []
     result["pacnew"] = pac[:20]
     failed_units = sh(["systemctl", "--failed", "--no-legend", "--plain"]).stdout
