@@ -13,6 +13,8 @@ import shutil
 import socket
 import subprocess
 import time
+
+import pytest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -120,14 +122,15 @@ def stub(path, body):
     path.chmod(0o755)
 
 
-def test_the_client_imports_hyprland_and_restarts_the_unit(tmp_path):
+@pytest.mark.parametrize("migration", ["exit 0", "exec sleep 60"], ids=["migrated", "migration-hangs"])
+def test_the_client_imports_hyprland_and_restarts_the_unit(tmp_path, migration):
     root = tmp_path / "kuwai"
     (root / "bin").mkdir(parents=True)
     (root / "lib").mkdir()
     (root / "shell").mkdir()
     shutil.copy(REPO / "bin/kuwai-shell", root / "bin/kuwai-shell")
     shutil.copy(REPO / "lib/hyde.sh", root / "lib/hyde.sh")
-    stub(root / "bin/kuwai-migrate", "exit 0")
+    stub(root / "bin/kuwai-migrate", migration)
     stub(root / "bin/kuwai", "exit 0")
     rt = tmp_path / "run"
     (rt / "kuwai").mkdir(parents=True)
@@ -164,8 +167,10 @@ eval "$cmd"''')
     env.pop("KUWAI_SHELL_LEGACY", None)
     env.pop("KUWAI_HANDOFF_ID", None)
     try:
+        began = time.monotonic()
         r = subprocess.run([root / "bin/kuwai-shell"], env=env, capture_output=True, text=True, timeout=30)
         assert r.returncode == 0, r.stderr
+        assert time.monotonic() - began < 15, "a hung migration delays the shell by its deadline at most"
         lines = calls.read_text().splitlines()
         imported = next(i for i, line in enumerate(lines) if line.startswith("import "))
         restarted = lines.index("systemctl --user restart kuwai-shell.service")

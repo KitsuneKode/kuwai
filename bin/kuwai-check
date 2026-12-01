@@ -167,6 +167,9 @@ if [ $SOAK = 1 ]; then
 fi
 
 KUWAI_ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+while IFS=$'\t' read -r level message; do
+    case $level in ok) ok "stack: $message" ;; warn) printf '  ! stack: %s\n' "$message" ;; bad) bad "stack: $message" ;; esac
+done < <("$KUWAI_ROOT/bin/kuwai-stack-health" ${log:+--shell-log "$log"})
 if out=$("$KUWAI_ROOT/bin/kuwai-tokens" --check 2>&1); then ok "$out"; else bad "tokens went up: $out (use Theme tokens)"; fi
 if out=$("$KUWAI_ROOT/bin/kuwai-comments" --check 2>&1); then ok "$out"; else bad "comments went up: $out (run /delete-comment)"; fi
 if out=$("$KUWAI_ROOT/bin/kuwai-layers" --check 2>&1); then ok "$out"; else bad "layers went up: $out (components cannot import services/modules)"; fi

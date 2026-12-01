@@ -274,3 +274,21 @@ def test_home_cwd_excludes_systemd_user_service_but_keeps_interactive_server(tmp
     net(proc, "tcp6", [])
     rows = m.scan(str(proc))
     assert [(r["pid"], r["port"]) for r in rows] == [(302, 8080)]
+
+
+def test_cpu_snapshot_pruning_is_scoped_to_stale_managed_names(tmp_path, monkeypatch):
+    ports = module()
+    monkeypatch.delenv("KUWAI_PORTS_STATE", raising=False)
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    parent = tmp_path / "kuwai/ports"
+    parent.mkdir(parents=True)
+    old = parent / "cpu-0123456789ab.json"
+    recent = parent / "cpu-0123456789ac.json"
+    other = parent / "other.json"
+    for path in (old, recent, other):
+        path.write_text("{}")
+    os.utime(old, (1, 1))
+    os.utime(other, (1, 1))
+    ports.cpu_percents({}, proc=tmp_path / "proc", up=2)
+    assert not old.exists()
+    assert recent.exists() and other.exists()

@@ -128,7 +128,7 @@ Singleton {
     property string authCgroup: ""
     Timer { interval: 4000; repeat: true; running: root.authWant !== ""; onTriggered: procFile.reload() }
     readonly property bool authLive: authWant !== "" && authAlive
-    FileView { id: summonFile; path: Paths.runtime + "/kuwai/auth-summon"; printErrors: false }
+    FileView { id: summonFile; atomicWrites: true; path: Paths.runtime + "/kuwai/auth-summon"; printErrors: false }
     function summonAuth(screenName) { summonFile.setText(screenName + "\n"); }
     // Minimal island: reveal the resting details for a moment (Super+Alt+I, or
     // the pointer nearing the top edge by the island).
@@ -341,6 +341,7 @@ Singleton {
     property var uses: ({})
     FileView {
         id: usesFile
+        atomicWrites: true
         path: Paths.stateHome + "/kuwai/launcher.json"
         printErrors: false
         onLoaded: { try { const d = JSON.parse(text()); root.uses = d.counts || d || {}; } catch (e) { root.uses = {}; } }
