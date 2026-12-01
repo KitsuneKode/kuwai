@@ -51,9 +51,11 @@ Item {
                 }
                 Image {
                     id: mark
-                    anchors.centerIn: parent
                     width: Math.round(parent.width * 0.7)
                     height: width
+                    x: Math.round((parent.width - width) / 2)
+                    y: Math.round((parent.height - height) / 2)
+                    rotation: -tile.rotation
                     sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(width * 2))
                     source: tile.modelData.source || ""
                     visible: status === Image.Ready
@@ -63,6 +65,7 @@ Item {
                 Icon {
                     visible: !mark.visible
                     anchors.centerIn: parent
+                    rotation: -tile.rotation
                     name: tile.modelData.icon || "robot"
                     size: Math.round(stack.size * 0.55)
                     color: Theme.textPrimary
