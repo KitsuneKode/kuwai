@@ -719,7 +719,7 @@ Singleton {
             return;
         }
         const needs = st === "waiting";
-        if (needs && root.splitOwnsNeeds) return;
+        if (root.splitOwnsNeeds && (needs || st === "done")) return;
         const [kpid, kw] = String(item.jump || "").split(":");
         const answerable = needs && Kittymux.canAnswer(Kittymux.running.find(r => r.key === "w" + kpid + "." + kw));
         // Which one: two Codex panes otherwise look the same. The tab's title

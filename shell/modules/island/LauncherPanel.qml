@@ -103,7 +103,7 @@ FocusScope {
         { name: "Power", sub: "Sleep, restart, shut down", glyph: "\u{f0425}", run: () => Qt.callLater(() => Island.open("power", Island.screen, "key")), keep: true },
         { name: "Settings", sub: "Bar, clock, notifications, motion", glyph: "\u{f0493}", run: () => Qt.callLater(() => Island.open("settings", Island.screen, "key")), keep: true },
         { name: "Themes", sub: "Switch the theme or the wallpaper", glyph: "\u{f03d8}", run: () => Qt.callLater(() => { Island.themeMode = "themes"; Island.open("theme", Island.screen, "key"); }), keep: true },
-        { name: "System", sub: "CPU, memory by app, GPU, game mode, caffeine", also: "vitals", glyph: "\u{f0ee0}", run: () => Qt.callLater(() => Island.open("system", Island.screen, "key")), keep: true },
+        { name: "System", sub: "CPU, memory by app, GPU, ports, game mode", also: "vitals", glyph: "\u{f0ee0}", run: () => Qt.callLater(() => Island.open("system", Island.screen, "key")), keep: true },
         { name: "Keyboard Shortcuts", sub: "Every Hyprland and kuwai shortcut", glyph: "\u{f030c}", run: () => Qt.callLater(() => Island.open("keys", Island.screen, "key")), keep: true },
         { name: "Calendar", sub: "This month", glyph: "\u{f00ed}", run: () => Qt.callLater(() => Island.open("calendar", Island.screen, "key")), keep: true },
         { name: "Clipboard", sub: "History and pins", glyph: "\u{f014c}", run: () => Clipboard.toggle("all") },
@@ -180,7 +180,7 @@ FocusScope {
     readonly property var calcRow: calcHit && !calcHit.pending
         ? { kind: "calc", card: true, name: calcHit.value, sub: calcHit.expr + " =", note: calcHit.note || "" }
         : calcHit && calcHit.pending ? { kind: "calc", card: true, name: "…", sub: calcHit.expr + " =", note: calcHit.note }
-        : qalcOut && qalcFor === query ? { kind: "calc", card: true, name: qalcOut, sub: query.trim().replace(/^=\s*/, "") + " =", note: "qalc" }
+        : qalcOut && qalcFor === query ? { kind: "calc", card: true, name: qalcOut, sub: query.trim().replace(/^=\s*/, "") + " =", note: "" }
         : null
     readonly property var modes: [
         { name: "Calculator", sub: "Math, units, currencies", prefix: "= ", glyph: "=" },
@@ -244,7 +244,7 @@ FocusScope {
         stdout: SplitParser { onRead: line => launcher.takePkgLine(line) }
         onExited: {
             launcher.pkgDone = true;
-            if (launcher.pkgFresh && !launcher.pkgHits.length) launcher.pkgNote = "Couldn't search packages (is pacman there?)";
+            if (launcher.pkgFresh && !launcher.pkgHits.length) launcher.pkgNote = "Couldn't search packages";
             launcher.pkgFresh = false;
             launcher.pkgLoaded = true;
         }
