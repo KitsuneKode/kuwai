@@ -33,7 +33,7 @@ UI_CANDIDATES = {
 AUTO_MONO_SF = ("SF Mono", "JetBrains Mono", "MonoLisa", "Maple Mono", "Dank Mono", "Geist Mono", "Kuwai Geist Mono 400", "Iosevka")
 AUTO_MONO_DEFAULT = ("JetBrains Mono", "SF Mono", "MonoLisa", "Maple Mono", "Dank Mono", "Geist Mono", "Kuwai Geist Mono 400", "Iosevka")
 
-UI_PT = 11
+UI_PT = 10
 MONO_PT = 10
 X_DPI = 96
 XFT_DPI_LINE = re.compile(r"^\s*Xft\.dpi\s*:\s*([0-9.]+)\s*$")

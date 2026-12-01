@@ -96,8 +96,8 @@ def test_resolve_prefers_sf_pro_or_inter_and_respects_coding_mono():
     installed = {"SF Pro Text", "SF Pro Rounded", "SF Mono", "Inter", "MonoLisa", "Dank Mono", "Maple Mono", "Geist"}
     auto = resolve_desktop_fonts({"fontProfile": "sf-rounded", "monoFont": "auto"}, installed)
     assert auto["uiFamily"] == "SF Pro Text"
-    assert auto["uiSpec"] == "SF Pro Text 11"
-    assert auto["docSpec"] == "SF Pro Text 11"
+    assert auto["uiSpec"] == "SF Pro Text 10"
+    assert auto["docSpec"] == "SF Pro Text 10"
     assert auto["monoFamily"] == "SF Mono"
     assert auto["monoSpec"] == "SF Mono 10"
 
@@ -109,7 +109,7 @@ def test_resolve_prefers_sf_pro_or_inter_and_respects_coding_mono():
     assert ml["monoFamily"] == "MonoLisa"
 
     no_scale = resolve_desktop_fonts({"fontProfile": "geist", "monoFont": "dank-mono", "textScale": 1.2}, installed)
-    assert no_scale["uiSpec"] == "Geist 11"
+    assert no_scale["uiSpec"] == "Geist 10"
     assert no_scale["monoSpec"] == "Dank Mono 10"
 
     scaled = resolve_desktop_fonts(
@@ -117,7 +117,7 @@ def test_resolve_prefers_sf_pro_or_inter_and_respects_coding_mono():
         installed,
     )
     assert scaled["uiFamily"] == "Geist"
-    assert scaled["uiSpec"] == "Geist 13"
+    assert scaled["uiSpec"] == "Geist 12"
     assert scaled["monoFamily"] == "Dank Mono"
 
 
@@ -214,8 +214,8 @@ def test_apply_idempotency_layers_and_restore_originals(tmp_path):
 
     gs = json.loads(store.read_text())
     assert gs == {
-        "font-name": "SF Pro Text 11",
-        "document-font-name": "SF Pro Text 11",
+        "font-name": "SF Pro Text 10",
+        "document-font-name": "SF Pro Text 10",
         "monospace-font-name": "JetBrains Mono 10",
     }
 
@@ -223,7 +223,7 @@ def test_apply_idempotency_layers_and_restore_originals(tmp_path):
     p_qt6.optionxform = str
     p_qt6.read(qt6)
     assert p_qt6.get("Appearance", "style") == "kvantum"
-    assert p_qt6.get("Fonts", "general") == f'"{qt_font_string("SF Pro Text", 11)}"'
+    assert p_qt6.get("Fonts", "general") == f'"{qt_font_string("SF Pro Text", 10)}"'
     assert p_qt6.get("Fonts", "fixed") == f'"{qt_font_string("JetBrains Mono", 10)}"'
 
     log.write_text("")
@@ -352,8 +352,8 @@ def test_sync_desktop_fonts_backwards_compat_and_kuwai_look_cli(tmp_path):
 
     res = sync_desktop_fonts(cfg, state, apply_live=False, dry_run=False, installed=installed, env={"KUWAI_HYDE": "0"})
     assert res["ok"] is True
-    assert "gtk-font-name=SF Pro Text 11" in (cfg / "gtk-3.0" / "settings.ini").read_text()
-    assert "gtk-font-name=SF Pro Text 11" in (cfg / "gtk-4.0" / "settings.ini").read_text()
+    assert "gtk-font-name=SF Pro Text 10" in (cfg / "gtk-3.0" / "settings.ini").read_text()
+    assert "gtk-font-name=SF Pro Text 10" in (cfg / "gtk-4.0" / "settings.ini").read_text()
     kitty = (state / "kuwai" / "look" / "fonts-kitty.conf").read_text()
     assert kitty == render_kitty_fonts("Maple Mono")
 
@@ -430,7 +430,7 @@ def test_failed_live_apply_does_not_mark_unchanged_and_hyde_restores_existing(tm
     )
     assert retry.get("skipped") != "unchanged"
     assert retry["liveComplete"] is True
-    assert json.loads(store.read_text())["font-name"] == "Inter 11"
+    assert json.loads(store.read_text())["font-name"] == "Inter 10"
 
     env_hyde = dict(env_with_bus)
     env_hyde["KUWAI_HYDE"] = "1"
@@ -464,7 +464,7 @@ def test_malformed_ini_path_escape_sanitization_and_system_clears_qt(tmp_path):
     assert outside.read_text() == "keep"
 
     assert qt_font_string("Bad,Font\r\n", 12) == ""
-    assert resolve_desktop_fonts({"fontProfile": "auto", "textScale": "not-a-number", "appsScaleFonts": True}, {"Inter"})["pt"] == 11
+    assert resolve_desktop_fonts({"fontProfile": "auto", "textScale": "not-a-number", "appsScaleFonts": True}, {"Inter"})["pt"] == 10
 
     qt6 = cfg / "qt6ct" / "qt6ct.conf"
     qt6.parent.mkdir(parents=True)
