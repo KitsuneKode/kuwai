@@ -132,6 +132,7 @@ Singleton {
         if (open && (!filter || filter === startFilter)) { open = false; return; }
         startFilter = filter || "all";
         refresh();
+        target = { cls: "", title: "" };
         targetProbe.running = true;
         // On the screen you're on: ask Hyprland (the shell's own idea of the
         // focused screen can lag behind).
@@ -147,6 +148,9 @@ Singleton {
             onStreamFinished: {
                 try { const w = JSON.parse(text); root.target = { cls: w.class || "", title: w.title || "", address: w.address || "" }; }
                 catch (e) { root.target = { cls: "", title: "" }; }
+                const p = root.pendingPaste;
+                root.pendingPaste = null;
+                if (p) root.pasteTo(p);
             }
         }
     }
@@ -376,7 +380,12 @@ Singleton {
 
     // ── Actions ──────────────────────────────────────────────────────────
     function ref(e) { return e.pin !== "" ? "pin:" + e.pin : e.id; }
-    function paste(e) { const cls = target.cls || ""; const addr = target.address || ""; open = false; run(["paste", ref(e), cls, addr]); }
+    property var pendingPaste: null
+    function pasteTo(args) {
+        if (targetProbe.running) { pendingPaste = args; return; }
+        run(args.concat([target.cls || "", target.address || ""]));
+    }
+    function paste(e) { open = false; pasteTo(["paste", ref(e)]); }
     function copy(e) { open = false; run(["copy", ref(e)]); }
     function openWith(e) {
         open = false;
@@ -486,7 +495,7 @@ Singleton {
     function wipe() { commitHeld(); setRaw([]); run(["wipe"]); }
     // Edited or transformed text: copy it, or paste it where you were.
     function copyText(t) { open = false; run(["copy-text", t]); }
-    function pasteText(t) { const cls = target.cls || ""; const addr = target.address || ""; open = false; run(["paste-text", t, cls, addr]); }
+    function pasteText(t) { open = false; pasteTo(["paste-text", t]); }
     // Copied files, checked each time they're shown (moved? deleted?):
     // cb([{ path, name, exists, dir, type, size, pages, preview }]).
     property var fileInfo: ({})

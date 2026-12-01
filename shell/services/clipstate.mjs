@@ -305,3 +305,28 @@ export function keysOf(b) {
     for (const p of b.pins) out.push("p:" + p.pin);
     return out;
 }
+
+/** A row of the shelf (only what this needs). @typedef {{ key: string, pin?: boolean }} Row */
+
+/** The card ↵ acts on. An empty `chosen` is the default; a chosen key that has left the list falls to
+ * `anchor` (its neighbour), else to the default. The default is the first card shown, except while
+ * browsing with pins first: then it is the newest copy, so ↵ pastes what you copied last either way.
+ * Derived, never stored: a list that refreshes after the panel opens can't leave it on a stale card.
+ * @param {Row[]} rows @param {string} chosen @param {string} anchor @param {boolean} anyFirst
+ * @returns {Row | null} */
+export function pick(rows, chosen, anchor, anyFirst) {
+    if (!rows.length) return null;
+    if (chosen) for (const r of rows) if (r.key === chosen) return r;
+    if (anchor) for (const r of rows) if (r.key === anchor) return r;
+    if (!anyFirst) for (const r of rows) if (!r.pin) return r;
+    return rows[0];
+}
+
+/** The key `step` cards away from the chosen one, held at the ends. @param {Row[]} rows @param {string} at
+ * @param {number} step @returns {string} */
+export function stepKey(rows, at, step) {
+    if (!rows.length) return "";
+    let i = -1;
+    for (let j = 0; j < rows.length; j++) if (rows[j].key === at) { i = j; break; }
+    return rows[Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i) + step))].key;
+}

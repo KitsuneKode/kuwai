@@ -145,7 +145,7 @@ Item {
                     required property int index
                     anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
                     text: modelData
-                    size: index === 0 ? 28 : 15
+                    size: index === 0 ? Theme.tTitle1 : Theme.tCallout
                     weight: index === 0 ? Theme.wBold : Theme.wMedium
                     font.family: Theme.fontMono
                     color: parent ? parent.ink : "white"
@@ -155,6 +155,7 @@ Item {
 
         // Rendered: Markdown, highlighted code; or a diagram.
         Flickable {
+            id: richView
             visible: ql.rich && !(ql.rendered.kind === "mermaid" && ql.rendered.image)
             anchors.fill: parent
             anchors.margins: 22
@@ -172,7 +173,7 @@ Item {
                 color: Theme.textPrimary
                 selectionColor: Qt.alpha(Theme.blue, 0.5)
                 font.family: Theme.fontText
-                font.pixelSize: 15
+                font.pixelSize: Theme.sp(Theme.tCallout)
                 onLinkActivated: link => { if (/^(https?:\/\/|mailto:)/i.test(link)) Apps.open(link); }   // the web and mail only: a copied text can carry any scheme
             }
         }
@@ -190,7 +191,9 @@ Item {
         }
 
         // Raw text, readable, or being edited.
+        ScrollFade { flickable: richView }
         Flickable {
+            id: rawView
             visible: !ql.isImage && !ql.isColor && !ql.rich && !(ql.entry && ql.entry.kind === "files")
             anchors.fill: parent
             anchors.margins: 22
@@ -207,7 +210,7 @@ Item {
                 color: ql.masked ? Theme.textTertiary : Theme.textPrimary
                 selectionColor: Qt.alpha(Theme.blue, 0.5)
                 font.family: ql.entry && (ql.entry.kind === "code" || ql.rendered.kind === "code") ? Theme.fontMono : Theme.fontText
-                font.pixelSize: ql.entry && (ql.entry.kind === "code" || ql.rendered.kind === "code") ? 14 : 17
+                font.pixelSize: Theme.sp(ql.entry && (ql.entry.kind === "code" || ql.rendered.kind === "code") ? Theme.tBody : Theme.tHeadline)
                 renderType: Text.NativeRendering
                 cursorDelegate: SpringCaret {}
                 // Double-click the text to edit it in place (⌃E does the same).
@@ -238,18 +241,19 @@ Item {
                 }
             }
         }
+        ScrollFade { flickable: rawView }
     }
 
     Label {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 12 }
         opacity: Math.max(0, Math.min(1, (t.value - 0.6) / 0.4))
         text: !ql.entry ? ""
-            : ql.editing ? "Editing  ·  Ctrl+S keep as a new copy  ·  Ctrl+↵ paste this  ·  Esc cancel"
-            : [({ markdown: "Markdown", code: "Code", mermaid: "Mermaid diagram" })[ql.rendered.kind] || "",
+            : ql.editing ? "Ctrl+S keep  ·  Ctrl+↵ paste  ·  Esc cancel"
+            : [({ markdown: "Markdown", code: "Code", mermaid: "Diagram" })[ql.rendered.kind] || "",
                ql.rendered.kind === "code" ? ql.rendered.lang : "",
                ql.panel.detailOf(ql.entry, ql.full),
                ql.rendered.kind !== "text" ? (ql.raw ? "Ctrl+R rendered" : "Ctrl+R raw") : "",
-               ql.masked ? "" : "Ctrl+E or double-click to edit", "Space close"].filter(x => x).join("    ")
+               ql.masked ? "" : "Ctrl+E edit"].filter(x => x).join("  ·  ")
         size: Theme.tFootnote
         color: Theme.textTertiary
     }

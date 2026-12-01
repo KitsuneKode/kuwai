@@ -164,7 +164,7 @@ def judge(frame: dict, image=None) -> list[Fault]:
             if shown[2] <= 0.5 or shown[3] <= 0.5:
                 continue
             left, _, right, _ = _outside(box, t["clip"])
-            if left or right:
+            if (left or right) and not (image is not None and _faded_at_side(image, shown, t["clip"], right >= left, scale)):
                 add("cut-off", "fail", f"{_label(t)} is cut at the side of its scrolling area by {max(left, right):.0f} px", shown)
         elif not midway:
             over = _outside(box, frame_of)
@@ -232,6 +232,25 @@ def judge(frame: dict, image=None) -> list[Fault]:
     return out
 
 
+def _faded_at_side(image, shown, clip, right: bool, scale: float) -> bool:
+    """A shelf that scrolls sideways fades its cards out where more lies that way
+    (components/ScrollFade, horizontal): a card cut at that side is nearly gone
+    where it meets the edge. Read off the picture, as cut-row reads a list's foot."""
+    w, h = image.size
+    px = image.load()
+    ground = tuple(v / 255 for v in px[w // 2, 2][:3])
+    band = max(2, int(8 * scale))
+    edge = clip[0] + clip[2] if right else clip[0]
+    x0 = int(max(shown[0], edge - band)) if right else int(max(shown[0], edge))
+    x1 = int(min(shown[0] + shown[2], edge)) if right else int(min(shown[0] + shown[2], edge + band))
+    y0, y1 = max(0, int(shown[1])), min(h, int(shown[1] + shown[3]))
+    strongest = 1.0
+    for y in range(y0, y1):
+        for x in range(max(0, x0), min(w, x1)):
+            strongest = max(strongest, contrast(tuple(v / 255 for v in px[x, y][:3]), ground))
+    return strongest < FAINT
+
+
 def _in_fade(text) -> bool:
     """In a scrolling list's edge band, where ScrollFade thins what is drawn
     on purpose (more lies that way): neither its contrast nor its ink can be
@@ -239,8 +258,11 @@ def _in_fade(text) -> bool:
     clip = text.get("clip")
     if not (text.get("scroll") and clip):
         return False
-    _, y, _, bh = _shown(text)
+    x, y, bw, bh = _shown(text)
     reach = 40 * float(text.get("scale", 1) or 1)
+    more = text.get("more")
+    if more:
+        return bool((more[0] and x < more[2] + reach) or (more[1] and x + bw > more[2] + more[3] - reach))
     return y < clip[1] + reach or y + bh > clip[1] + clip[3] - reach
 
 

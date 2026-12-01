@@ -80,6 +80,23 @@ def test_what_is_scrolled_away_is_not_a_fault_but_a_side_cut_is():
     assert "cut-off" in rules(frame([wide]))
 
 
+def test_a_shelf_may_cut_a_card_at_its_side_only_where_it_fades():
+    PIL = pytest.importorskip("PIL.Image")
+    from PIL import ImageDraw
+    clip = [20, 60, 400, 100]
+    card = text("bun test tests/shell", (380, 100, 140, 16), clip=clip, scroll=True)
+    def picture(strength):
+        img = PIL.new("RGB", (440, 300), (15, 15, 15))
+        ImageDraw.Draw(img).rectangle([380, 102, 419, 114], fill=(strength, strength, strength))
+        return img
+    assert "cut-off" in rules(frame([card]), picture(245))
+    assert "cut-off" not in rules(frame([card]), picture(30))
+    assert "cut-off" in rules(frame([card]))
+    assert gate._in_fade(dict(card, more=[False, True, 20, 400]))
+    assert not gate._in_fade(dict(card, more=[False, False, 20, 400]))
+    assert not gate._in_fade(dict(card, box=[40, 100, 140, 16], own=[40, 100, 140, 16], more=[False, True, 20, 400]))
+
+
 def test_targets_and_panel_size():
     small = dict(box=[400, 20, 22, 22], how="tap", clip=None, scroll=False, path="X")
     assert "small-target" in rules(frame(targets=[small]))
@@ -138,12 +155,10 @@ def test_every_island_panel_is_rehearsed():
         assert s.get("kind", "typical") in ("typical", "worst")
 
 
-def test_a_scene_leaves_a_text_size_out_only_with_a_reason_and_only_for_the_clipboard_shelf():
+def test_every_scene_runs_at_every_text_size():
+    """The clipboard shelf was the last surface held back from 200 % (2026-12-01): none is now."""
     doc = json.loads((ROOT / "tests/ui/scenes.json").read_text())
-    held = [s for s in doc["scenes"] if "scales" in s]
-    assert all(s.get("why") for s in held)
-    assert all(set(s["scales"]) <= {1, 1.2} for s in held)
-    assert {s["id"].split("/")[0] for s in held} <= {"clipboard"}
+    assert [s["id"] for s in doc["scenes"] if "scales" in s] == []
 
 
 def test_scenes_that_stage_a_window_name_a_file_that_exists():
