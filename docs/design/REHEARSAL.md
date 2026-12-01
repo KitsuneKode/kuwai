@@ -91,6 +91,22 @@ shows, ordinary data, and the worst data you can think of. A new state of an
 old panel (an error, a stale reading, nothing to show) gets a scene too:
 states nobody stages are where the slop lives.
 
+## Caught in motion
+
+A scene marked `"motion": true` is staged with motion on (every other scene
+runs with Reduce motion, so it pictures where things land). Its `late` sets
+start the change, an exit as a rule (a panel closing, a peek, a card or a
+moment leaving, the rest going minimal, held capsules folding), and the
+picture is taken `lateSettle` ms later, half-way. The frame is judged like a
+`midway` one, plus one rule of its own, `cut-moving`: no text at full strength
+is cut by the shape it sits in. Content leaves before the shape closes and
+arrives once it fits; a word cut in half by a shrinking notch is the bug.
+The scenes are `island/fold-*`; on the sheet they read "(in motion)". The
+moment a frame is caught depends on the machine's speed, so a rule here holds
+at any moment of the change, never at one in particular. To watch a whole
+change frame by frame, film it in the session sandbox
+(`kuwai-sandbox-session record`, `docs/AGENT-OS.md`).
+
 ## What is judged (`lib/rehearse/gate.py`)
 
 Wrong, whoever looks (red on the sheet, fails the gate):
@@ -98,6 +114,7 @@ Wrong, whoever looks (red on the sheet, fails the gate):
 | Rule | The fault |
 |---|---|
 | `cut-off` | text runs past the panel, its clip, or the side of its scrolling area |
+| `cut-moving` | in a motion scene, text at full strength cut by the shape it sits in |
 | `on-top` | one text drawn over another |
 | `spills` | text wider than the room it was given, neither wrapping nor shortening |
 | `shortened` | ordinary content ends in an ellipsis |

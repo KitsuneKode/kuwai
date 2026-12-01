@@ -258,3 +258,13 @@ def test_a_frame_caught_mid_gesture_is_judged_for_what_it_says_not_where_it_has_
     assert "says-nothing" not in rules(dict(frame(), texts=[], midway=True))
     assert "small-type" in rules(frame([text("Play", (90, 40, 40, 8), size=8)], midway=True))
     assert "insides" in rules(frame([text("exit status 127", (90, 40, 140, 16))], midway=True))
+
+
+def test_a_shape_in_motion_never_cuts_text_still_at_full_strength():
+    shape = [100, 0, 200, 34]
+    cut = text("Claude · kuwai", (90, 8, 140, 18), clip=shape)
+    assert "cut-moving" in rules(frame([cut], motion=True, midway=True))
+    assert "cut-moving" not in rules(frame([dict(cut, op=0.4)], motion=True, midway=True))
+    assert "cut-moving" not in rules(frame([text("09:41", (130, 8, 60, 18), clip=shape)], motion=True, midway=True))
+    assert "cut-moving" not in rules(frame([cut], midway=True))
+    assert "says-nothing" not in rules(dict(frame(), texts=[], motion=True, midway=True))

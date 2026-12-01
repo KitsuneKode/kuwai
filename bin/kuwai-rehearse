@@ -78,13 +78,14 @@ def at_now(value, now=None):
     return round(now * 1000) + int(m[1]) if m[2] == "ms" else round(now) + int(m[1])
 
 
-def stage(scenes, scale, out, pixels=1):
+def stage(scenes, scale, out, pixels=1, motion=False):
     """Run the scenes at one text scale; frames as {id: facts}, or a reason."""
     out.mkdir(parents=True, exist_ok=True)
     listing = out / "scenes.json"
     listing.write_text(json.dumps(scenes))
     run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "rehearse", "--backend", "x11",
-                          "--text-scale", f"{scale:g}", "--pixels", f"{pixels:g}", "--scenes", str(listing), "--output", str(out)],
+                          "--text-scale", f"{scale:g}", "--pixels", f"{pixels:g}", "--scenes", str(listing), "--output", str(out)]
+                         + (["--motion", "full"] if motion else []),
                          capture_output=True, text=True)
     try:
         verdict = json.loads(run.stdout.strip().splitlines()[-1])
@@ -427,26 +428,30 @@ def main():
     faults, shots = [], []
     for scale in scales:
         tag = f"x{scale:g}"
-        scenes_now = [s for s in scenes if scale in s.get("scales", scales)]
-        verdict, frames = stage({"seed": at_now(seed), "running": running, "scenes": at_now(scenes_now)}, scale, out / tag)
-        if verdict.get("status") == "UNQUALIFIED":
-            print(f"could not stage at text {tag}: {verdict.get('reason')}", file=sys.stderr)
-            return 2
-        staged_fail = verdict.get("status") != "PASS"
-        for s in scenes_now:
-            sid = f"{s['id']} @{tag}"
-            frame = frames.get(s["id"])
-            if frame is None:
-                faults.append(gate.Fault(sid, "not-staged", "fail", "the scene did not load or did not settle (runtime.log)", None))
+        for moving in (False, True):
+            scenes_now = [s for s in scenes if scale in s.get("scales", scales) and bool(s.get("motion")) == moving]
+            if not scenes_now:
                 continue
-            frame["id"] = sid
-            img = picture(out / tag, s["id"])
-            found = gate.judge(frame, img)
-            faults.extend(found)
-            if img is not None:
-                shots.append((sid, img, found))
-        if staged_fail and not any(f.rule == "not-staged" for f in faults):
-            faults.append(gate.Fault(f"all @{tag}", "runtime", "fail", f"the stage reported: {verdict.get('reason')} ({out / tag / 'runtime.log'})", None))
+            where = out / tag / "motion" if moving else out / tag
+            verdict, frames = stage({"seed": at_now(seed), "running": running, "scenes": at_now(scenes_now)}, scale, where, motion=moving)
+            if verdict.get("status") == "UNQUALIFIED":
+                print(f"could not stage at text {tag}: {verdict.get('reason')}", file=sys.stderr)
+                return 2
+            staged_fail = verdict.get("status") != "PASS"
+            for s in scenes_now:
+                sid = f"{s['id']} @{tag}"
+                frame = frames.get(s["id"])
+                if frame is None:
+                    faults.append(gate.Fault(sid, "not-staged", "fail", "the scene did not load or did not settle (runtime.log)", None))
+                    continue
+                frame["id"] = sid
+                img = picture(where, s["id"])
+                found = gate.judge(frame, img)
+                faults.extend(found)
+                if img is not None:
+                    shots.append((sid + ("   (in motion)" if moving else ""), img, found))
+            if staged_fail and not any(f.rule == "not-staged" for f in faults):
+                faults.append(gate.Fault(f"all @{tag}", "runtime", "fail", f"the stage reported: {verdict.get('reason')} ({where / 'runtime.log'})", None))
 
     if not args.only and not args.scale:
         for motion in ("full", "reduced"):
