@@ -678,7 +678,7 @@ Item {
         color: Qt.rgba(1, 0.98, 0.95, 0.92)
         x: Math.round(clockX.value)
         // Rides the notch's own springs, so the two land together.
-        Spring { id: clockX; tier: clockX.target >= clockX.value ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.3; target: rest.mini ? rest.miniPad + Math.max(0, (rest.width - Math.max(56, rest.miniContent)) / 2) : (rest.balanced ? rest.side : leftGroup.implicitWidth) + rest.gap; Component.onCompleted: settle() }
+        Spring { id: clockX; tier: clockX.target >= clockX.value ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.3; target: rest.mini ? rest.miniPad : (rest.balanced ? rest.side : leftGroup.implicitWidth) + rest.gap; Component.onCompleted: settle() }
         anchors.verticalCenter: parent.verticalCenter
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         // The centre opens everything (the calendar is its time chip); a click
