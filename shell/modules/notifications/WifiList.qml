@@ -31,8 +31,8 @@ Column {
     }
     ConfirmationDialog {
         id: forgetDialog
-        title: "Forget saved configuration?"
-        message: wifi.forgetTarget ? "Forget " + (wifi.forgetTarget.name || "this device") + "? Connecting again will require its credentials or pairing." : ""
+        title: wifi.forgetTarget ? "Forget " + (wifi.forgetTarget.name || "it") + "?" : ""
+        message: "You'll sign in again to connect."
         onConfirmed: wifi.confirmForget()
         onRejected: wifi.forgetTarget = null
     }

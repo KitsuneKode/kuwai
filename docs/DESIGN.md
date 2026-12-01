@@ -137,6 +137,12 @@ never kept for it (`services/notifUndo.mjs`).
 - Toasts: click acts (default action, then focus the app's window), right
   click, the hover close button or a swipe right dismisses.
 - Every surface gets an IPC entry (`bin/kuwai …`) so it can be bound to keys.
+- Approvals (an agent asking to run or edit, a T3 request, a password
+  prompt, a notification's Allow, a confirmation) share one state model,
+  asking → approved, denied or expired, and one colour language: orange needs
+  you, the primary fill allows, a green check, a red prohibit mark or a
+  tertiary clock says what happened, held in place for `Theme.copiedMs`.
+  What can't be taken back is **Hold to allow**. `docs/design/APPROVALS.md`.
 
 ## Primitives (`components/ui`)
 
@@ -154,6 +160,8 @@ gallery on` (no keyboard taken), `off` to close.
 | `Chip` | A state, a kind or a count next to a title ("Security", "AUR") | Making it clickable (use a Button) |
 | `ContextMenu` (+ `ContextMenuItem`, `ContextMenuCheckboxItem`, `ContextMenuLabel`, `ContextMenuSeparator`) | What a row offers, by right-click or Menu / Shift+F10 on the focused row (shadcn's anatomy). Show the key a row already answers to as `shortcut`; `variant: "destructive"` for what can't be taken back | The only way to reach an action (a menu repeats what the row or panel already offers); a menu on empty panel ground (right-click there goes back) |
 | `Notice` | Something to know inside a panel, in its tone: orange needs you, red broke, green done; one action at most | Stacking three; using it for a toast (that's Notifs) |
+| `AskAnswer` (+ `AskChip`, `HoldPill`) | Something asking for a yes: the command or file as a chip, Deny · Allow, the outcome in the same place (`services/approvals.mjs` decides the state and what is risky) | A sentence of plumbing for the question; Allow on a risky command as one click |
+| `ActionPill` | A notification's own buttons, toned by meaning (a yes in the primary fill, a critical message's way out in red) | Hand-drawn 28 px pills |
 | `Card` | Grouping related rows inside a panel; children stack 10 px apart, 14 px in | Cards inside cards |
 | `Meter` | A level with its number (memory, disk, GPU): accent, orange > 75 %, red > 90 % | A meter for things that aren't levels |
 | `Tile` | Quick on/off for a mode (Caffeine, Focus), Control Center style: accent while on | A settings row (use `Toggle`) |

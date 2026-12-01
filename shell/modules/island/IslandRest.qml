@@ -185,7 +185,7 @@ Item {
             : DictationLive.live || DictationLive.writing ? "Dictating" + (DictationLive.app ? " into " + DictationLive.app : "") + " · click for more · right-click to cancel"
             : DictationLive.said;
         if (activity === "meet") return (Meeting.paused ? "Meeting paused · right-click to resume" : "Recording a meeting · right-click to pause") + " · click for the transcript";
-        if (activity === "auth") return "A password is needed · click to bring it here";
+        if (activity === "auth") return Island.authScreen === bar.screenName ? "Password needed" : "Password needed · click to bring it here";
         if (activity === "rec") return "Recording " + (Clipboard.recTarget || "the screen") + " · click to stop";
         if (activity === "timer" && Timers.next) return Timers.next.label + " · " + timerLeft + " left" + (Timers.timers.length > 1 ? " · " + (Timers.timers.length - 1) + " more" : "") + " · right-click to cancel";
         if (activity === "shazam") return Activities.shazamFound ? "Found: " + Activities.shazamFound.title + " · click to open" : "Listening for a song…";
@@ -380,12 +380,12 @@ Item {
             Icon {
                 visible: rest.activity === "auth"
                 anchors.centerIn: parent
-                name: "lock-key"; size: Theme.glyphS
+                name: "lock-key"; size: Theme.sp(Theme.glyphS)
                 active: true
-                color: Theme.accent
+                color: Theme.orange
                 SequentialAnimation on opacity {
                     running: rest.onScreen && rest.activity === "auth" && !Theme.reduceMotion
-                    loops: Animation.Infinite
+                    loops: 1
                     NumberAnimation { to: 0.55; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
                     NumberAnimation { to: 1; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
                 }
@@ -928,15 +928,12 @@ Item {
                 moving: rest.onScreen
                 room: Theme.sp(200)
             }
-            Label {
-                visible: rest.activity === "auth"
+            Icon {
+                visible: rest.activity === "auth" && Island.authScreen !== rest.bar.screenName
                 anchors.verticalCenter: parent.verticalCenter
-                // No words: the pulsing lock says it; on the other screen a
-                // small arrow says "click to bring it here".
-                text: Island.authScreen === rest.bar.screenName ? "" : "\u{f0045}"
-                font.family: Theme.fontGlyph
-                size: Theme.tSub; weight: Theme.wSemibold
-                color: Theme.accent
+                name: "arrow-square-in"
+                size: Theme.sp(Theme.glyphS)
+                color: Theme.textSecondary
             }
             Label {
                 visible: rest.activity === "update"

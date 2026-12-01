@@ -55,8 +55,8 @@ Item {
     }
     ConfirmationDialog {
         id: forgetDialog
-        title: "Forget saved configuration?"
-        message: bt.forgetTarget ? "Forget " + (bt.forgetTarget.name || "this device") + "? Connecting again will require its credentials or pairing." : ""
+        title: bt.forgetTarget ? "Forget " + (bt.forgetTarget.name || "it") + "?" : ""
+        message: "You'll pair it again to connect."
         onConfirmed: bt.confirmForget()
         onRejected: bt.forgetTarget = null
     }

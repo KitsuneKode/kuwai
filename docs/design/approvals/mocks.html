@@ -1,0 +1,204 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Approvals mocks</title>
+<style>
+@font-face { font-family: G; src: url(../../../shell/assets/fonts/Geist-Regular.ttf); font-weight: 400; }
+@font-face { font-family: G; src: url(../../../shell/assets/fonts/Geist-Medium.ttf); font-weight: 510; }
+@font-face { font-family: G; src: url(../../../shell/assets/fonts/Geist-SemiBold.ttf); font-weight: 590; }
+@font-face { font-family: GM; src: url(../../../shell/assets/fonts/GeistMono-Regular.ttf); }
+@font-face { font-family: P; src: url(../../../shell/assets/phosphor/Phosphor-Bold.ttf); }
+:root {
+  --island: rgba(5,5,7,.86); --card: rgba(255,255,255,.05); --cardEdge: rgba(255,255,255,.05);
+  --w1: rgba(255,255,255,.06); --w2: rgba(255,255,255,.10); --e1: rgba(255,255,255,.10); --e4: rgba(255,255,255,.32);
+  --t1: rgba(255,255,255,.96); --t2: rgba(255,255,255,.72); --t3: rgba(255,255,255,.56);
+  --orange: #ff9f0a; --green: #30d158; --red: #ff453a; --redText: #ff6961; --blueFill: #0071e3; --redFill: #d72621;
+  --askWash: rgba(255,159,10,.05); --askEdge: rgba(255,159,10,.32);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px; font-family: G; color: var(--t1); width: 1560px;
+  background: radial-gradient(1200px 700px at 20% 10%, #3a4a6a, transparent), radial-gradient(900px 600px at 90% 80%, #6a3a4a, transparent), #1a1d26; }
+h1 { font-weight: 590; font-size: 22px; margin: 0 0 4px; }
+p.sub { color: var(--t2); margin: 0 0 24px; font-size: 14px; }
+.grid { display: grid; grid-template-columns: repeat(3, 480px); gap: 24px; align-items: start; }
+.cell { }
+.cap { font-size: 12px; font-weight: 590; color: var(--t2); margin: 0 0 8px 4px; letter-spacing: .02em; text-transform: uppercase; }
+.panel { background: var(--island); border-radius: 22px; padding: 18px; box-shadow: 0 12px 40px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.08); backdrop-filter: blur(30px); }
+.row { position: relative; border-radius: 16px; background: var(--card); border: 1px solid var(--cardEdge); padding: 10px; display: grid; grid-template-columns: 30px 1fr; gap: 0 12px; }
+.row.ask { background: var(--askWash); border-color: var(--askEdge); }
+.mark { width: 30px; height: 30px; border-radius: 9px; background: var(--w2); display: grid; place-items: center; position: relative; }
+.mark img { width: 18px; }
+.mark .dot { position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #111; background: var(--orange); }
+.title { font-size: 14px; font-weight: 590; display: flex; justify-content: space-between; gap: 8px; }
+.pill { font-size: 12px; font-weight: 510; color: var(--orange); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+.line2 { font-size: 13px; color: var(--t2); margin-top: 2px; }
+.body { grid-column: 2; margin-top: 8px; }
+.chip { display: flex; gap: 8px; align-items: flex-start; background: var(--w1); border: 1px solid var(--e1); border-radius: 8px; padding: 6px 8px; font-family: GM; font-size: 12.5px; line-height: 1.45; color: var(--t1); word-break: break-all; }
+.chip .k { font-family: P; font-size: 14px; color: var(--t2); line-height: 18px; }
+.answer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; height: 30px; align-items: center; }
+.btn { height: 30px; border-radius: 15px; padding: 0 16px; font-size: 13px; font-weight: 510; display: inline-flex; align-items: center; gap: 6px; min-width: 76px; justify-content: center; position: relative; overflow: hidden; box-shadow: 0 1px 0 rgba(0,0,0,.5); }
+.btn.sec { background: var(--w2); border: 1px solid var(--e4); color: var(--t1); }
+.btn.pri { background: var(--blueFill); border: 1px solid #005ec0; color: #fff; }
+.btn .fill { position: absolute; inset: 0 auto 0 0; background: var(--redFill); }
+.btn span { position: relative; }
+.btn .ic { font-family: P; font-size: 13px; }
+.busy .btn { opacity: .5; }
+.outcome { display: flex; align-items: center; gap: 6px; margin-top: 8px; height: 30px; font-size: 13px; font-weight: 510; color: var(--t2); }
+.outcome .ic { font-family: P; font-size: 15px; }
+.outcome .grow { flex: 1; }
+.btn.quiet { background: transparent; color: var(--t2); min-width: 0; box-shadow: none; padding: 0 12px; }
+.dim .chip { opacity: .56; }
+.hint { display: flex; gap: 6px; align-items: center; justify-content: flex-end; margin-top: 10px; font-size: 12px; color: var(--t3); }
+.kc { font-size: 11px; border: 1px solid var(--e1); background: var(--w1); padding: 1px 6px; border-radius: 5px; color: var(--t2); }
+.menu { background: #1c1c1f; border-radius: 12px; padding: 8px 12px; border: 1px solid rgba(255,255,255,.12); width: 330px; }
+.mrow { display: flex; align-items: center; gap: 6px; height: 26px; font-size: 13px; }
+.mrow img { width: 14px; }
+.mrow .t { flex: 1; font-weight: 510; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mrow .s { font-size: 12px; color: var(--t2); display: flex; align-items: center; gap: 4px; }
+.mrow .s.o { color: var(--orange); font-weight: 590; }
+.mrow .s i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+.mchip { margin: 0 0 6px 20px; font-family: GM; font-size: 12px; color: var(--t2); display: flex; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mchip .k { font-family: P; }
+.notch { background: #000; border-radius: 0 0 16px 16px; height: 34px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; font-weight: 590; font-size: 14px; }
+.notch .ic { font-family: P; color: var(--orange); font-size: 16px; }
+.toast { background: rgba(17,17,20,.78); border-radius: 22px; padding: 14px; width: 368px; border: 1px solid rgba(255,255,255,.08); }
+.toast .h { font-size: 12px; color: var(--t2); display: flex; justify-content: space-between; }
+.toast .ti { font-size: 14px; font-weight: 590; margin-top: 4px; }
+.toast .b { font-size: 13px; color: var(--t2); }
+.acts { display: flex; gap: 6px; margin-top: 10px; }
+.ap { height: 28px; border-radius: 14px; padding: 0 13px; font-size: 12px; font-weight: 590; display: inline-flex; align-items: center; background: var(--w2); color: var(--t1); }
+.ap.go { background: var(--blueFill); color: #fff; }
+.dialog { background: rgba(17,17,20,.86); border-radius: 22px; padding: 20px; width: 340px; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.dialog .ti { font-size: 16px; font-weight: 590; }
+.dialog .b { font-size: 13px; color: var(--t2); margin-top: 4px; }
+.dialog .answer { margin-top: 16px; }
+.focus { outline: 2px solid #bf5af2; outline-offset: 2px; }
+.before { opacity: .92; }
+.old .q { font-size: 13px; line-height: 1.3; margin-top: 6px; }
+.old .why { font-size: 12px; color: var(--orange); margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1>Approvals · one state model</h1>
+<p class="sub">asking → approved, denied or expired (or failed: it didn't go through). Orange needs you; the mark carries the outcome's colour; the words stay readable ink.</p>
+
+<div class="grid">
+
+<div class="cell"><div class="cap">Before · asking</div>
+<div class="panel before"><div class="row old">
+  <div class="mark"><img src="../../../shell/assets/brands/claudecode.svg"></div>
+  <div><div class="title">Fix the calendar header <span class="pill"><i></i>Needs you</span></div>
+  <div class="line2">Claude · rice · Opus 5.5 high</div>
+  <div class="q">Allow Bash: bun test tests/shell in ~/Projects/rice?</div>
+  <div class="answer" style="justify-content:flex-start"><span class="btn sec">Deny</span><span class="btn pri">Allow</span></div>
+  <div class="why">kittymux didn't answer (exit 3) · open it to answer</div></div>
+</div></div></div>
+
+<div class="cell"><div class="cap">Asking</div>
+<div class="panel"><div class="row ask">
+  <div class="mark"><img src="../../../shell/assets/brands/claudecode.svg"><span class="dot"></span></div>
+  <div><div class="title">Fix the calendar header <span class="pill"><i></i>Needs you</span></div>
+  <div class="line2">Claude · rice · Opus 5.5 high</div></div>
+  <div class="body"><div class="chip"><span class="k">&#xeae8;</span>bun test tests/shell</div>
+  <div class="answer"><span class="btn sec">Deny</span><span class="btn pri">Allow</span></div></div>
+</div>
+<div class="hint"><span class="kc">⌃↵</span> Allow <span class="kc">⌃⌫</span> Deny <span class="kc">esc</span> Leave it</div></div></div>
+
+<div class="cell"><div class="cap">Asking · can't be taken back (held 40 %)</div>
+<div class="panel"><div class="row ask">
+  <div class="mark"><img src="../../../shell/assets/brands/claudecode.svg"><span class="dot"></span></div>
+  <div><div class="title">Ship the release <span class="pill"><i></i>Needs you</span></div>
+  <div class="line2">Claude · rice · Opus 5.5 high</div></div>
+  <div class="body"><div class="chip"><span class="k">&#xeae8;</span>git push --force origin main</div>
+  <div class="answer"><span class="btn sec">Deny</span><span class="btn sec"><span class="fill" style="width:40%"></span><span>Hold to allow</span></span></div></div>
+</div></div></div>
+
+<div class="cell"><div class="cap">Busy · handing it over</div>
+<div class="panel"><div class="row ask busy">
+  <div class="mark"><img src="../../../shell/assets/brands/claudecode.svg"><span class="dot"></span></div>
+  <div><div class="title">Fix the calendar header <span class="pill"><i></i>Needs you</span></div>
+  <div class="line2">Claude · rice · Opus 5.5 high</div></div>
+  <div class="body"><div class="chip"><span class="k">&#xeae8;</span>bun test tests/shell</div>
+  <div class="answer"><span class="btn sec">Deny</span><span class="btn pri">Allow</span></div></div>
+</div></div></div>
+
+<div class="cell"><div class="cap">Approved · then the row goes with the ask</div>
+<div class="panel"><div class="row dim">
+  <div class="mark"><img src="../../../shell/assets/brands/claudecode.svg"></div>
+  <div><div class="title">Fix the calendar header <span class="pill" style="color:var(--t2)"><i style="background:#64d2ff"></i>Working</span></div>
+  <div class="line2">Claude · rice · Opus 5.5 high</div></div>
+  <div class="body"><div class="chip"><span class="k">&#xeae8;</span>bun test tests/shell</div>
+  <div class="outcome"><span class="grow"></span><span class="ic" style="color:var(--green)">&#xe182;</span>Allowed</div></div>
+</div></div></div>
+
+<div class="cell"><div class="cap">Denied</div>
+<div class="panel"><div class="row dim">
+  <div class="mark"><img src="../../../shell/assets/brands/claudecode.svg"></div>
+  <div><div class="title">Ship the release <span class="pill" style="color:var(--t2)"><i style="background:#64d2ff"></i>Working</span></div>
+  <div class="line2">Claude · rice · Opus 5.5 high</div></div>
+  <div class="body"><div class="chip"><span class="k">&#xeae8;</span>git push --force origin main</div>
+  <div class="outcome"><span class="grow"></span><span class="ic" style="color:var(--redText)">&#xe3de;</span>Denied</div></div>
+</div></div></div>
+
+<div class="cell"><div class="cap">Expired · the agent shows its own prompt</div>
+<div class="panel"><div class="row">
+  <div class="mark"><img src="../../../shell/assets/brands/claudecode.svg"><span class="dot"></span></div>
+  <div><div class="title">Fix the calendar header <span class="pill"><i></i>Needs you</span></div>
+  <div class="line2">Claude · rice · Opus 5.5 high</div></div>
+  <div class="body dim"><div class="chip"><span class="k">&#xeae8;</span>bun test tests/shell</div>
+  <div class="outcome"><span class="ic" style="color:var(--t3)">&#xe19a;</span><span style="color:var(--t3)">Expired</span><span class="grow"></span><span class="btn quiet">Open</span></div></div>
+</div></div></div>
+
+<div class="cell"><div class="cap">Failed · it didn't go through</div>
+<div class="panel"><div class="row ask">
+  <div class="mark"><img src="../../../shell/assets/brands/claudecode.svg"><span class="dot"></span></div>
+  <div><div class="title">Fix the calendar header <span class="pill"><i></i>Needs you</span></div>
+  <div class="line2">Claude · rice · Opus 5.5 high</div></div>
+  <div class="body"><div class="chip"><span class="k">&#xeae8;</span>bun test tests/shell</div>
+  <div class="outcome"><span class="ic" style="color:var(--orange)">&#xe4e0;</span>It changed · open it<span class="grow"></span><span class="btn quiet">Open</span></div></div>
+</div></div></div>
+
+<div class="cell"><div class="cap">T3 Code · an edit</div>
+<div class="panel"><div class="row ask">
+  <div class="mark"><img src="../../../shell/assets/brands/claudecode.svg"><span class="dot"></span></div>
+  <div><div class="title">Approve the migration plan <span class="pill"><i></i>Approval</span></div>
+  <div class="line2">Claude · rice</div></div>
+  <div class="body"><div class="chip"><span class="k">&#xe3b4;</span>~/Projects/rice/shell/services/Notifs.qml</div>
+  <div class="answer"><span class="btn sec">Deny</span><span class="btn pri">Allow</span></div></div>
+</div></div></div>
+
+<div class="cell"><div class="cap">Hover menu · what it asks, under the row</div>
+<div class="menu">
+  <div class="mrow"><img src="../../../shell/assets/brands/claudecode.svg"><span class="t">Claude · Fix the calendar…</span><span class="s o"><i></i>Needs you · 2m</span></div>
+  <div class="mchip"><span class="k">&#xeae8;</span>bun test tests/shell</div>
+  <div class="mrow"><img src="../../../shell/assets/brands/openai.svg" style="filter:invert(1)"><span class="t">Codex · Review the updates…</span><span class="s"><i style="color:#0a84ff"></i>Working</span></div>
+  <div class="mrow"><img src="../../../shell/assets/brands/claudecode.svg"><span class="t">Claude · Write the notes</span><span class="s"><i style="color:var(--green)"></i>Done</span></div>
+</div></div>
+
+<div class="cell"><div class="cap">Password prompt · the island's side</div>
+<div style="display:flex;gap:16px;align-items:flex-start">
+<span class="notch"><span class="ic">&#xe2fe;</span>Password</span>
+<span class="notch"><span class="ic">&#xe2fe;</span>Password <span class="ic" style="color:var(--t2);font-size:13px">&#xe5de;</span></span>
+</div>
+<p class="sub" style="margin-top:10px;font-size:12px">This screen · another screen (click brings it here). One breath on arrival, then still.</p></div>
+
+<div class="cell"><div class="cap">Notification actions · in their tone</div>
+<div class="toast">
+  <div class="h"><span>kittymux</span><span>now</span></div>
+  <div class="ti">Claude wants to run a command</div>
+  <div class="b">bun test tests/shell</div>
+  <div class="acts"><span class="ap">Open</span><span class="ap">Deny</span><span class="ap go">Allow</span></div>
+</div></div>
+
+<div class="cell"><div class="cap">Confirmation · Cancel is the default</div>
+<div class="dialog">
+  <div class="ti">Forget Sony WF-C510?</div>
+  <div class="b">You'll pair it again to connect.</div>
+  <div class="answer"><span class="btn sec focus">Cancel</span><span class="btn" style="background:var(--redFill);color:#fff;border:1px solid #a51d19">Forget</span></div>
+</div></div>
+
+</div>
+</body>
+</html>

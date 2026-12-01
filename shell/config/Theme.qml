@@ -47,6 +47,8 @@ Singleton {
     readonly property color loginAccent: "#fc2e64"
     readonly property real tintChip: 0.16
     readonly property real tintNotice: 0.12
+    readonly property real tintAsk: 0.05
+    readonly property real edgeAsk: 0.32
 
     readonly property int tCaption: 11
     readonly property int tFootnote: 12
@@ -409,6 +411,7 @@ Singleton {
     readonly property var featOpen: ({ "ss01": 1 })
     readonly property var featOpenTabular: ({ "ss01": 1, "tnum": 1 })
     readonly property var noFeatures: ({})
+    readonly property var featCode: ({ "liga": 0, "calt": 0, "dlig": 0 })
     function numeralFeatures(rounded, tabular) {
         if (rounded && fontKind === "inter") return tabular ? featOpenTabular : featOpen;
         return tabular ? featTabular : noFeatures;

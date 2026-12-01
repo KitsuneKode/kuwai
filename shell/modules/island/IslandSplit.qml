@@ -29,6 +29,7 @@ import qs.services
 import Quickshell.Hyprland
 import "islandGestures.mjs" as IslandGestures
 import "islandCarousel.mjs" as IslandCarousel
+import "../../services/approvals.mjs" as Ap
 
 Item {
     id: split
@@ -238,6 +239,15 @@ Item {
     }
     Timer { id: hoverGrace; interval: Theme.hoverLeaveMs; onTriggered: split.keptHoverKind = "" }
     function closeHoverCard() { hoverGrace.stop(); keptHoverKind = ""; cardHovered = false; }
+    function askOf(sess) {
+        const r = sess && sess.pane && sess.pane.raw ? sess.pane.raw : null;
+        const hook = r ? Kittymux.askFor(r) : null;
+        const req = sess && sess.t3 ? sess.t3.request : null;
+        const a = hook ? Ap.parse({ what: hook.what, tool: hook.tool })
+            : req && req.prompt ? Ap.parse({ prompt: req.prompt, kind: req.kind })
+            : r && Kittymux.canAnswer(r) ? Ap.parse({ what: r.question }) : null;
+        return a && a.target ? a : null;
+    }
     readonly property string activeHoverKind: (Island.rehearseHover === "agents" || Island.rehearseHover === "ask") && agentsPill.shown && agentsSummary.total > 0 ? "agents"
         : Island.rehearseHover === "limits" && limitsPill.shown && limitActive ? "limits"
         : pillHoverKind !== "" ? pillHoverKind
@@ -1110,6 +1120,7 @@ Item {
                         title: r.task ? r.who + " · " + r.task : r.who,
                         state: r.stateLabel, loud: r.state === "needs" || r.state === "error",
                         tone: r.state === "needs" ? Theme.orange : r.state === "error" ? Theme.red : r.state === "working" ? Theme.accent : Theme.green,
+                        ask: r.state === "needs" ? split.askOf(r.raw) : null,
                         raw: r.raw }))
                     : split.shownLimitList.slice(split.limitIdx).concat(split.shownLimitList.slice(0, split.limitIdx)).slice(0, 6).map(p => ({
                         source: p.brand || "", icon: "timer",
@@ -1124,7 +1135,7 @@ Item {
                     if (row.limit) {
                         if (row.limit.id) Limits.usageTab = row.limit.id;
                         Island.open("usage", split.bar.screenName, "pointer");
-                    } else if (!Agents.go(row.raw)) agentsPill.openPanel("pointer");
+                    } else if (row.ask || !Agents.go(row.raw)) agentsPill.openPanel("pointer");
                 }
                 readonly property real maxCardW: Math.min(Theme.sp(380), Math.max(Theme.sp(220), split.width - 2 * Theme.s2))
                 width: Math.min(maxCardW, Math.max(Theme.sp(250), Math.min(Theme.sp(330), maxCardW)))
@@ -1158,7 +1169,17 @@ Item {
                             required property var modelData
                             required property int index
                             width: agentsCol.width
-                            height: Math.max(Theme.s5, Math.ceil(Math.max(rowLeft.implicitHeight, rowRight.implicitHeight)) + Theme.s1)
+                            readonly property real headH: Math.max(Theme.s5, Math.ceil(Math.max(rowLeft.implicitHeight, rowRight.implicitHeight)) + Theme.s1)
+                            height: headH + (askLine.visible ? askLine.implicitHeight + Theme.s1 : 0)
+                            AskLine {
+                                id: askLine
+                                visible: !!fanRow.modelData.ask
+                                y: fanRow.headH - Theme.s1 / 2
+                                x: Theme.sp(14) + Theme.s1 + 2
+                                width: fanRow.width - x
+                                icon: fanRow.modelData.ask ? fanRow.modelData.ask.icon : ""
+                                text: fanRow.modelData.ask ? fanRow.modelData.ask.target : ""
+                            }
                             MouseArea {
                                 anchors { fill: parent; leftMargin: -Theme.s1; rightMargin: -Theme.s1 }
                                 hoverEnabled: true
@@ -1167,11 +1188,12 @@ Item {
                                 onClicked: hoverCard.choose(fanRow.modelData)
                             }
                             Accessible.role: Accessible.Button
-                            Accessible.name: fanRow.modelData.title + ", " + fanRow.modelData.state
+                            Accessible.name: fanRow.modelData.title + ", " + fanRow.modelData.state + (fanRow.modelData.ask ? ", " + fanRow.modelData.ask.verb + " " + fanRow.modelData.ask.target : "")
                             Accessible.onPressAction: hoverCard.choose(fanRow.modelData)
                             Row {
                                 id: rowRight
-                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                anchors.right: parent.right
+                                y: (fanRow.headH - height) / 2
                                 spacing: Theme.s1
                                 Rectangle {
                                     anchors.verticalCenter: parent.verticalCenter
@@ -1189,7 +1211,8 @@ Item {
                             }
                             Row {
                                 id: rowLeft
-                                anchors { left: parent.left; right: rowRight.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                                anchors { left: parent.left; right: rowRight.left; rightMargin: Theme.s2 }
+                                y: (fanRow.headH - height) / 2
                                 spacing: Theme.s1 + 2
                                 Item {
                                     anchors.verticalCenter: parent.verticalCenter

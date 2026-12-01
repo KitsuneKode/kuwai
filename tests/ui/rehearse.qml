@@ -176,6 +176,7 @@ ShellRoot {
         function resolve(v) {
             if (v === "@screens") return Quickshell.screens.map(x => x.name);
             if (v === "@screen") return Quickshell.screens[0].name;
+            if (typeof v === "string" && v.indexOf("@notif:") === 0) return Notifs.items[Number(v.slice(7))] || null;
             if (Array.isArray(v)) return v.map(x => resolve(x));
             if (v && typeof v === "object") { const o = {}; for (const k in v) o[k] = resolve(v[k]); return o; }
             return v;

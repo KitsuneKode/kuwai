@@ -43802,6 +43802,1764 @@
      ]
     ]
    ]
+  },
+  {
+   "id": "approvals/asking",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-a1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "waiting",
+        "account": "main",
+        "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"
+       },
+       {
+        "key": "fx-a2",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {}
+    ]
+   ],
+   "late": [
+    [
+     "Kittymux",
+     "asks",
+     {
+      "fx-a1": {
+       "version": 2,
+       "id": "0123456789abcdef",
+       "key": "fx-a1",
+       "agent": "claude",
+       "tool": "Bash",
+       "what": "Run: bun test tests/shell",
+       "until": "@now+3600s"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "approvals/risky",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-a1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "waiting",
+        "account": "main",
+        "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"
+       },
+       {
+        "key": "fx-a2",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {}
+    ]
+   ],
+   "late": [
+    [
+     "Kittymux",
+     "asks",
+     {
+      "fx-a1": {
+       "version": 2,
+       "id": "0123456789abcdef",
+       "key": "fx-a1",
+       "agent": "claude",
+       "tool": "Bash",
+       "what": "Run: git push --force origin main",
+       "until": "@now+3600s"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "approvals/busy",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-a1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "waiting",
+        "account": "main",
+        "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"
+       },
+       {
+        "key": "fx-a2",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {}
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {
+      "fx-a1": {
+       "busy": true,
+       "done": "",
+       "why": ""
+      }
+     }
+    ]
+   ],
+   "late": [
+    [
+     "Kittymux",
+     "asks",
+     {
+      "fx-a1": {
+       "version": 2,
+       "id": "0123456789abcdef",
+       "key": "fx-a1",
+       "agent": "claude",
+       "tool": "Bash",
+       "what": "Run: bun test tests/shell",
+       "until": "@now+3600s"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "approvals/approved",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-a1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "waiting",
+        "account": "main",
+        "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"
+       },
+       {
+        "key": "fx-a2",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {}
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {
+      "fx-a1": {
+       "busy": false,
+       "done": "allow",
+       "why": ""
+      }
+     }
+    ]
+   ],
+   "late": [
+    [
+     "Kittymux",
+     "asks",
+     {
+      "fx-a1": {
+       "version": 2,
+       "id": "0123456789abcdef",
+       "key": "fx-a1",
+       "agent": "claude",
+       "tool": "Bash",
+       "what": "Run: bun test tests/shell",
+       "until": "@now+3600s"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "approvals/denied",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-a1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "waiting",
+        "account": "main",
+        "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"
+       },
+       {
+        "key": "fx-a2",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {}
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {
+      "fx-a1": {
+       "busy": false,
+       "done": "deny",
+       "why": ""
+      }
+     }
+    ]
+   ],
+   "late": [
+    [
+     "Kittymux",
+     "asks",
+     {
+      "fx-a1": {
+       "version": 2,
+       "id": "0123456789abcdef",
+       "key": "fx-a1",
+       "agent": "claude",
+       "tool": "Bash",
+       "what": "Run: git push --force origin main",
+       "until": "@now+3600s"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "approvals/expired",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-a1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "waiting",
+        "account": "main",
+        "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"
+       },
+       {
+        "key": "fx-a2",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {}
+    ]
+   ],
+   "late": [
+    [
+     "Kittymux",
+     "asks",
+     {
+      "fx-a1": {
+       "version": 2,
+       "id": "0123456789abcdef",
+       "key": "fx-a1",
+       "agent": "claude",
+       "tool": "Bash",
+       "what": "Run: bun test tests/shell",
+       "until": "@now-5s"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "approvals/failed",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-a1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "waiting",
+        "account": "main",
+        "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"
+       },
+       {
+        "key": "fx-a2",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {}
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {
+      "fx-a1": {
+       "busy": false,
+       "done": "",
+       "why": "It changed"
+      }
+     }
+    ]
+   ],
+   "late": [
+    [
+     "Kittymux",
+     "asks",
+     {
+      "fx-a1": {
+       "version": 2,
+       "id": "0123456789abcdef",
+       "key": "fx-a1",
+       "agent": "claude",
+       "tool": "Bash",
+       "what": "Run: bun test tests/shell",
+       "until": "@now+3600s"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "approvals/edit",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-a1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "waiting",
+        "account": "main",
+        "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"
+       },
+       {
+        "key": "fx-a2",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {}
+    ]
+   ],
+   "late": [
+    [
+     "Kittymux",
+     "asks",
+     {
+      "fx-a1": {
+       "version": 2,
+       "id": "0123456789abcdef",
+       "key": "fx-a1",
+       "agent": "claude",
+       "tool": "Edit",
+       "what": "Edit: ~/Projects/rice/shell/services/Notifs.qml",
+       "until": "@now+3600s"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "approvals/typed",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-a1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "waiting",
+        "account": "main",
+        "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"
+       },
+       {
+        "key": "fx-a2",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {}
+    ]
+   ],
+   "late": []
+  },
+  {
+   "id": "approvals/worst",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-a1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "waiting",
+        "account": "main",
+        "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"
+       },
+       {
+        "key": "fx-a2",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {}
+    ]
+   ],
+   "late": [
+    [
+     "Kittymux",
+     "asks",
+     {
+      "fx-a1": {
+       "version": 2,
+       "id": "0123456789abcdef",
+       "key": "fx-a1",
+       "agent": "claude",
+       "tool": "Bash",
+       "what": "Run: rsync -avh --delete --exclude node_modules --exclude .git --exclude '*.log' ~/Projects/rice/shell/ build@deploy-box.internal.example.org:/srv/kuwai/releases/2026-12-01T02-30-00Z/shell/ && ssh build@deploy-box 'systemctl --user restart kuwai'",
+       "until": "@now+3600s"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "approvals/contrast-asking",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "highContrast",
+     true
+    ],
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-a1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "waiting",
+        "account": "main",
+        "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"
+       },
+       {
+        "key": "fx-a2",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {}
+    ]
+   ],
+   "late": [
+    [
+     "Kittymux",
+     "asks",
+     {
+      "fx-a1": {
+       "version": 2,
+       "id": "0123456789abcdef",
+       "key": "fx-a1",
+       "agent": "claude",
+       "tool": "Bash",
+       "what": "Run: bun test tests/shell",
+       "until": "@now+3600s"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "approvals/contrast-risky",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "highContrast",
+     true
+    ],
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-a1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "waiting",
+        "account": "main",
+        "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"
+       },
+       {
+        "key": "fx-a2",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {}
+    ]
+   ],
+   "late": [
+    [
+     "Kittymux",
+     "asks",
+     {
+      "fx-a1": {
+       "version": 2,
+       "id": "0123456789abcdef",
+       "key": "fx-a1",
+       "agent": "claude",
+       "tool": "Bash",
+       "what": "Run: git push --force origin main",
+       "until": "@now+3600s"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "approvals/contrast-failed",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "highContrast",
+     true
+    ],
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-a1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "waiting",
+        "account": "main",
+        "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"
+       },
+       {
+        "key": "fx-a2",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {}
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {
+      "fx-a1": {
+       "busy": false,
+       "done": "",
+       "why": "It changed"
+      }
+     }
+    ]
+   ],
+   "late": [
+    [
+     "Kittymux",
+     "asks",
+     {
+      "fx-a1": {
+       "version": 2,
+       "id": "0123456789abcdef",
+       "key": "fx-a1",
+       "agent": "claude",
+       "tool": "Bash",
+       "what": "Run: bun test tests/shell",
+       "until": "@now+3600s"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "approvals/t3-request",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": []
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawFinished",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "t1",
+       "env": "e1",
+       "project": "rice",
+       "status": "waiting",
+       "provider": "claudeAgent",
+       "title": "Approve the migration plan",
+       "at": "@now-460iso",
+       "ask": "approval",
+       "request": {
+        "id": "req-a1",
+        "kind": "command",
+        "prompt": "bun run migrate --plan plans/0042.sql"
+       }
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "answers",
+     {}
+    ]
+   ]
+  },
+  {
+   "id": "approvals/t3-approved",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": []
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawFinished",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "t1",
+       "env": "e1",
+       "project": "rice",
+       "status": "waiting",
+       "provider": "claudeAgent",
+       "title": "Approve the migration plan",
+       "at": "@now-460iso",
+       "ask": "approval",
+       "request": {
+        "id": "req-a1",
+        "kind": "command",
+        "prompt": "bun run migrate --plan plans/0042.sql"
+       }
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "answers",
+     {
+      "req-a1": {
+       "busy": false,
+       "done": "accept",
+       "why": ""
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "approvals/t3-scope",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": []
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawFinished",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "t1",
+       "env": "e1",
+       "project": "rice",
+       "status": "waiting",
+       "provider": "claudeAgent",
+       "title": "Approve the migration plan",
+       "at": "@now-460iso",
+       "ask": "approval",
+       "request": {
+        "id": "req-a1",
+        "kind": "command",
+        "prompt": "bun run migrate --plan plans/0042.sql"
+       }
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "answers",
+     {
+      "req-a1": {
+       "busy": false,
+       "done": "",
+       "why": "Answer it in T3 Code"
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "approvals/t3-too-long",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": []
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawFinished",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "t1",
+       "env": "e1",
+       "project": "rice",
+       "status": "waiting",
+       "provider": "claudeAgent",
+       "title": "Approve the migration plan",
+       "at": "@now-460iso",
+       "ask": "approval",
+       "request": {
+        "id": "req-a1",
+        "kind": "command",
+        "prompt": "ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb; ALTER TABLE events ADD COLUMN payload jsonb;"
+       }
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "answers",
+     {}
+    ]
+   ]
+  },
+  {
+   "id": "approvals/hover",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-a1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "waiting",
+        "account": "main",
+        "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"
+       },
+       {
+        "key": "fx-a2",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Kittymux",
+     "answers",
+     {}
+    ],
+    [
+     "Kittymux",
+     "asks",
+     {
+      "fx-a1": {
+       "version": 2,
+       "id": "0123456789abcdef",
+       "key": "fx-a1",
+       "agent": "claude",
+       "tool": "Bash",
+       "what": "Run: bun test tests/shell",
+       "until": "@now+3600s"
+      }
+     }
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "agents"
+    ]
+   ]
+  },
+  {
+   "id": "approvals/password",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "authScreen",
+     "@screen"
+    ],
+    [
+     "Island",
+     "authWant",
+     "Install updates"
+    ],
+    [
+     "Island",
+     "authCmd",
+     "/usr/bin/qs\u0000-p\u0000/usr/local/share/kuwai/shell-auth"
+    ],
+    [
+     "Island",
+     "authCgroup",
+     "0::/user.slice/user-1000.slice/user@1000.service/app.slice/kuwai-auth.service"
+    ],
+    [
+     "Island",
+     "authAlive",
+     true
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "approvals/password-elsewhere",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "authScreen",
+     "HDMI-A-9"
+    ],
+    [
+     "Island",
+     "authWant",
+     "Install updates"
+    ],
+    [
+     "Island",
+     "authCmd",
+     "/usr/bin/qs\u0000-p\u0000/usr/local/share/kuwai/shell-auth"
+    ],
+    [
+     "Island",
+     "authCgroup",
+     "0::/user.slice/user-1000.slice/user@1000.service/app.slice/kuwai-auth.service"
+    ],
+    [
+     "Island",
+     "authAlive",
+     true
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "approvals/toast-actions",
+   "name": "popups",
+   "panel": "../notifications/Popups",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "at",
+     "items.0.app",
+     "kittymux"
+    ],
+    [
+     "Notifs",
+     "at",
+     "items.0.title",
+     "Claude wants to run a command"
+    ],
+    [
+     "Notifs",
+     "at",
+     "items.0.body",
+     "bun test tests/shell"
+    ],
+    [
+     "Notifs",
+     "at",
+     "items.0.actions",
+     [
+      {
+       "id": "deny",
+       "text": "Deny"
+      },
+      {
+       "id": "allow",
+       "text": "Allow"
+      }
+     ]
+    ],
+    [
+     "Notifs",
+     "at",
+     "items.0.popup",
+     true
+    ]
+   ],
+   "after": {
+    "targets": "@screens",
+    "engaged": "@notif:0"
+   }
   }
  ]
 }
