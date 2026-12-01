@@ -16,6 +16,7 @@ import Quickshell.Io
 import Quickshell.Services.UPower
 import qs.config
 import "sizes.mjs" as Sizes
+import "diskHealth.mjs" as DiskHealth
 
 Singleton {
     id: root
@@ -54,16 +55,17 @@ Singleton {
         if (v.hog && v.hog.kb >= memT * 0.2) out.push({ id: "hog:" + v.hog.name, level: "warn", glyph: "\u{f035b}",
             title: v.hog.name + " is holding " + gb(v.hog.kb),
             detail: (v.hog.tab ? "One browser tab: find it in about:processes and reload or close it" : "Quit or restart it to give the memory back") + " · " + Math.round(v.hog.kb / memT * 100) + "% of memory" });
-        for (const d of v.disks || []) if (d.use >= 92) out.push({ id: "disk:" + d.mount, level: d.use >= 97 ? "crit" : "warn", glyph: "\u{f02ca}", title: "Disk " + d.mount + " at " + d.use + "%", detail: d.free + " free" });
+        for (const d of v.disks || []) if (d.use >= DiskHealth.LOUD_PCT) out.push({ id: "disk:" + d.mount, level: d.use >= 97 ? "crit" : "warn", glyph: "\u{f02ca}", title: "Disk " + d.mount + " at " + d.use + "%", detail: d.free + " free" });
         hot = (v.cpuTemp || 0) >= root.tempLimit ? hot + 1 : 0;
         if (hot >= 3) out.push({ id: "temp", level: "crit", glyph: "\u{f050f}", title: "CPU at " + v.cpuTemp + "°", detail: "Running hot for 30 seconds" });
         if (batteryLow) out.push({ id: "battery", level: "crit", glyph: "\u{f008e}", title: "Battery low", detail: "Plug in soon" });
+        for (const n of DiskHealth.notices(v.trend, v.disks)) out.push(n);
         active = out;
         // Announce what's new or worse; forget what cleared.
         const now = {};
         for (const a of out) {
             now[a.id] = a.level;
-            if (shown[a.id] !== a.level && !(shown[a.id] === "crit" && a.level === "warn")) { banner = a; bannerFor.restart(); }
+            if (!a.quiet && shown[a.id] !== a.level && !(shown[a.id] === "crit" && a.level === "warn")) { banner = a; bannerFor.restart(); }
         }
         shown = now;
     }
@@ -108,6 +110,23 @@ Singleton {
     function dismiss() { banner = null; }
 
     property int tick: 0
+    property var trend: []
+    Timer {
+        interval: 3600000
+        repeat: true
+        triggeredOnStart: true
+        running: !Saver.locked && !Saver.screensOff
+        onTriggered: if (!trendRead.running) trendRead.running = true
+    }
+    Process {
+        id: trendRead
+        command: [Paths.bin + "/kuwai-storage", "disks"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.trend = JSON.parse(text).disks || []; } catch (e) {}
+            }
+        }
+    }
     property int cpuTemp: 0
     property int tempLimit: 95
     property string tempPath: ""         // the Legion's CPU sensor, if there is one
@@ -141,6 +160,7 @@ Singleton {
         if (!v.MemTotal) return;
         v.cpuTemp = cpuTemp;
         v.disks = last.disks || [];
+        v.trend = trend;
         v.hog = last.hog;
         v.top = last.top;
         const high = 1 - (v.MemAvailable || 0) / v.MemTotal >= 0.82;

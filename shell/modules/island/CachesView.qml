@@ -6,6 +6,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/cacheTools.mjs" as CacheTools
+import "../../services/diskHealth.mjs" as DiskHealth
 import "../../services/jobs.mjs" as Jobs
 import "../../services/sizes.mjs" as Sizes
 
@@ -27,6 +28,8 @@ Item {
     readonly property string clearing: Jobs.running(job) ? job.label : starting
     property string note: ""
     readonly property var items: report && report.items ? report.items : []
+    readonly property var disks: DiskHealth.rows(report ? report.disks : null)
+    readonly property bool limited: disks.some(d => d.limit !== null)
     readonly property var pal: [Theme.blue, Theme.green, Theme.indigo, Theme.cyan, Theme.mint, Theme.brown, Theme.pink, Theme.gray]
     readonly property real backBytes: CacheTools.clearableBytes(items)
     readonly property string unavailableLine: CacheTools.unavailable(report)
@@ -150,6 +153,66 @@ Item {
                 text: cv.loading ? "Measuring…" : "Rescan"
                 enabled: !cv.loading
                 onClicked: cv.load(true)
+            }
+        }
+
+        Column {
+            visible: cv.limited
+            width: parent.width
+            spacing: Theme.s2
+            Ui.SectionLabel { x: 0; text: "Disks" }
+            Repeater {
+                model: cv.limited ? cv.disks : []
+                Column {
+                    id: drow
+                    required property var modelData
+                    readonly property bool near: modelData.state === "over" || modelData.state === "soon"
+                    width: parent.width
+                    spacing: Theme.s1
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: modelData.name + ", " + modelData.pct + "% used. " + DiskHealth.line(modelData)
+                    Item {
+                        width: parent.width
+                        height: dname.implicitHeight
+                        Label {
+                            id: dname
+                            anchors { left: parent.left; right: dpct.left; rightMargin: Theme.s2 }
+                            elide: Text.ElideRight
+                            text: drow.modelData.name
+                            size: Theme.tBody; weight: Theme.wMedium
+                        }
+                        Label {
+                            id: dpct
+                            anchors.right: parent.right
+                            text: drow.modelData.pct + "%"
+                            size: Theme.tSub; tabular: true
+                            color: drow.near ? Theme.orange : Theme.textSecondary
+                        }
+                    }
+                    Item {
+                        width: parent.width
+                        height: level.implicitHeight
+                        Ui.LevelBar {
+                            id: level
+                            width: parent.width
+                            value: drow.modelData.pct / 100
+                            fillColor: drow.near ? Theme.orange : Theme.fill
+                        }
+                        Rectangle {
+                            visible: drow.modelData.limit !== null
+                            width: 2; height: parent.height + 4; y: -2; radius: 1
+                            x: parent.width * (drow.modelData.limit || 0) / 100 - width / 2
+                            color: Theme.textSecondary
+                        }
+                    }
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: DiskHealth.line(drow.modelData)
+                        size: Theme.tFootnote
+                        color: drow.near ? Theme.orange : Theme.textTertiary
+                    }
+                }
             }
         }
 

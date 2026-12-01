@@ -34,6 +34,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai pkg search|info|install|remove|installed|repo   software from Arch, the AUR and Flatpak (kuwai pkg help)
   kuwai player cider love|library|alive · cider-token · link URL   what the playing app can do beyond play and pause
   kuwai fonts apply|restore|status   the interface font for GTK, Qt and Electron apps (kuwai fonts --help)
+  kuwai disk [--json]             each disk: how full, its limit, how soon it gets there
   kuwai reload
 KUWAI_USAGE
 }
@@ -541,6 +542,7 @@ case ${1:-info} in
     binds) shift; cmd_binds "$@" ;;
     keys) shift; exec "$HERE/kuwai-keys" "$@" ;;
     wall|walls) shift; exec "$HERE/kuwai-wall" "$@" ;;
+    disk) shift; if [ "${1:-}" = --json ]; then exec "$HERE/kuwai-storage" disks; else exec "$HERE/kuwai-storage" disks --text; fi ;;
     sandbox) shift; exec "$HERE/kuwai-sandbox-session" "$@" ;;
     secrets) shift; exec "$HERE/kuwai-secrets" "$@" ;;
     update|updates) shift; exec "$HERE/kuwai-update" "$@" ;;
