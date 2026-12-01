@@ -24,6 +24,8 @@ Singleton {
     property real since: 0
     property string app: ""
     property string screen: ""
+    property string seatScreen: ""
+    readonly property string takeScreen: seatScreen !== "" && Screens.present(seatScreen) ? seatScreen : Screens.focusedName || screen
     property bool privateTake: false
     property bool fieldTake: false
     property bool wordsOpen: false

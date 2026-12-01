@@ -15,5 +15,6 @@ Singleton {
         id: file
         path: Paths.runtime + "/kuwai/keys"
         printErrors: false
+        blockWrites: true
     }
 }
