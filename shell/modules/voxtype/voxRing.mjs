@@ -30,7 +30,7 @@ export function place(address, clients, monitors, look) {
     if (room)
         return { address, monitor: m.name, focused, screen, win, inside: false, x: win.x - out, y: win.y - out, w: win.w + out * 2, h: win.h + out * 2, radius: look.rounding + out };
     if (full)
-        return { address, monitor: m.name, focused, screen, win: { x: 0, y: 0, w: screen.w, h: screen.h }, inside: true, x: 0, y: 0, w: screen.w, h: screen.h, radius: 0 };
+        return { address, monitor: m.name, focused, screen, full: true, win: { x: 0, y: 0, w: screen.w, h: screen.h }, inside: true, x: 0, y: 0, w: screen.w, h: screen.h, radius: 0 };
     const b = look.border;
     const x0 = Math.max(0, win.x - b), y0 = Math.max(0, win.y - b);
     const x1 = Math.min(screen.w, win.x + win.w + b), y1 = Math.min(screen.h, win.y + win.h + b);
@@ -145,6 +145,10 @@ export function notchRect(island, monitor, screen) {
 
 export const PILL_GUESS = { w: 560, h: 96 };
 
+export const PILL_LINE_H = 44;
+
+export const SEEK_MS = 400;
+
 export function pillRect(seat, monitor, notch, screen) {
     if (seat && seat.monitor === monitor && seat.w > 0 && seat.h > 0) return { x: seat.x, y: seat.y, w: seat.w, h: seat.h, seated: true };
     if (!screen) return null;
@@ -170,8 +174,10 @@ export function tagSpot(box, band, size, keep, gap) {
     const top = Math.round(box.y + band / 2 - size.h);
     const bottom = Math.round(box.y + box.h - band / 2);
     const left = Math.round(box.x + inset), right = Math.round(box.x + box.w - inset - size.w);
-    const spots = [{ x: left, y: top, edge: 'top' }, { x: right, y: top, edge: 'top' }];
-    if (!box.inside) spots.push({ x: left, y: bottom, edge: 'bottom' }, { x: right, y: bottom, edge: 'bottom' });
+    const spots = [{ x: right, y: top, edge: 'top' }];
+    if (!box.inside) spots.push({ x: right, y: bottom, edge: 'bottom' });
+    spots.push({ x: left, y: top, edge: 'top' });
+    if (!box.inside) spots.push({ x: left, y: bottom, edge: 'bottom' });
     for (const p of spots) {
         const r = { x: p.x, y: p.y, w: size.w, h: size.h };
         if (r.x < 0 || r.y < 0 || r.x + r.w > box.screen.w || r.y + r.h > box.screen.h) continue;
@@ -208,11 +214,63 @@ export function under(reaches, gap) {
     return out;
 }
 
+export const TERMINAL = /(^|[-._])(kitty|ghostty|alacritty|foot|footclient|wezterm|konsole|xterm|terminal|terminator|tilix|rio|st)($|[-._])/i;
+
+export const COMPOSERS = {
+    'com.t3tools.T3Code': { bottom: 16, h: 146, w: 918, pad: 32, charW: 7.5, line: 23, base: 2, grow: 154 },
+};
+
+export const FIELD_MOST = 0.6;
+export const FIELD_WAIT_MS = 320;
+export const FIELD_POLL_MS = 40;
+
+function bounded(r) {
+    return [r.x, r.y, r.w, r.h].every(Number.isFinite) && r.w > 0 && r.h > 0;
+}
+
+export function fieldBox(box, seen, cls, typed) {
+    const win = box && box.win;
+    if (!win || box.full) return null;
+    if (seen && seen.address === box.address && bounded(seen)) {
+        const f = seen.frame && bounded({ x: 0, y: 0, w: seen.frame.w, h: seen.frame.h }) ? seen.frame : { w: win.w, h: win.h };
+        if (f.w < win.w - 2 || f.h < win.h - 2) return null;
+        const rx = win.x + seen.x - (f.w - win.w) / 2, ry = win.y + seen.y - (f.h - win.h) / 2;
+        const x0 = Math.max(win.x, rx), y0 = Math.max(win.y, ry);
+        const x1 = Math.min(win.x + win.w, rx + seen.w), y1 = Math.min(win.y + win.h, ry + seen.h);
+        return x1 - x0 >= 8 && y1 - y0 >= 8 ? { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0), from: 'field' } : null;
+    }
+    const app = COMPOSERS[cls];
+    if (!app) return null;
+    const w = Math.min(app.w, win.w - app.bottom * 2);
+    const lines = Math.ceil((Number(typed) || 0) / Math.max(1, Math.floor((w - app.pad) / app.charW)));
+    const h = Math.min(win.h - app.bottom * 2, app.h + Math.min(app.grow, Math.max(0, lines - app.base) * app.line));
+    return w > 0 && h > 0 ? { x: Math.round(win.x + (win.w - w) / 2), y: win.y + win.h - app.bottom - h, w, h, from: 'app' } : null;
+}
+
+export function fieldWait(box, seen, cls, sinceMs) {
+    if (!box || box.full || TERMINAL.test(cls || '') || COMPOSERS[cls]) return false;
+    if (seen && seen.address === box.address) return false;
+    return (Number(sinceMs) || 0) < FIELD_WAIT_MS;
+}
+
+export function pillSeat(box, field, pill) {
+    if (!box || !box.win || box.full) return 'island';
+    const win = box.win, need = (pill && pill.h) || 0, gap = (pill && pill.gap) || 0;
+    if (field && field.h < win.h * FIELD_MOST && field.y - need - gap * 2 >= win.y) return 'field';
+    return 'seam';
+}
+
+export function seatKey(box, field) {
+    return box && box.win ? [box.address, box.monitor, box.full ? 'full' : '', box.win.x, box.win.y, box.win.w, box.win.h, field ? field.from : ''].join(' ') : '';
+}
+
 export function pillWish(style, textScale, box, stroke, motion, colours, seen, seat) {
+    const field = seat && seat.field;
     const target = box && box.address && box.win
         ? { address: box.address, monitor: box.monitor, x: box.win.x, y: box.win.y, w: box.win.w, h: box.win.h,
             seam: box.inside ? null : box.y + box.h - (stroke || 0) / 2,
             top: box.y + (stroke || 0) / 2 } : null;
+    if (target && field) target.field = { x: field.x, y: field.y, w: field.w, h: field.h };
     const tier = motion && motion.tier;
     const wish = { style: PILL_STYLES.includes(style) ? style : 'island', textScale: Math.max(1, Math.min(2, Number(textScale) || 1)), target,
                    glide: tier ? { stiffness: tier.stiffness, damping: tier.damping } : null, still: !!(motion && motion.still) };
@@ -222,6 +280,9 @@ export function pillWish(style, textScale, box, stroke, motion, colours, seen, s
     if (seen && seen.contrast) wish.contrast = true;
     if (seat && seat.under && Object.keys(seat.under).length) wish.under = seat.under;
     if (seat && seat.away && box && box.focused === false) wish.away = true;
+    if (seat && seat.kind) wish.seat = seat.kind;
+    if (seat && seat.at > 0) wish.at = seat.at;
+    if (seat && seat.wait) wish.wait = true;
     if (seen && seen.tag) wish.tag = { monitor: seen.tag.monitor, x: seen.tag.x, y: seen.tag.y, w: seen.tag.w, h: seen.tag.h };
     return wish;
 }
