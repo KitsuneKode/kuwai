@@ -38662,6 +38662,1122 @@
    "wordless": true
   },
   {
+   "id": "island/held-0",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/held-1",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/held-2",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ],
+    [
+     "UserCapsules",
+     "raw",
+     {
+      "build": {
+       "text": "Build",
+       "glyph": "",
+       "until": "@now+3600000ms",
+       "since": 1
+      }
+     }
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/held-4",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ],
+    [
+     "UserCapsules",
+     "raw",
+     {
+      "build": {
+       "text": "Build",
+       "glyph": "",
+       "until": "@now+3600000ms",
+       "since": 1
+      }
+     }
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "temp",
+       "level": "warn",
+       "glyph": "\udb81\udd0f",
+       "title": "CPU at 96\u00b0",
+       "detail": "cooling"
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "trackArtUrl": "file:///home/test/cover-sample.png",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "lengthSupported": true,
+       "length": 243,
+       "positionSupported": true,
+       "position": 81,
+       "canSeek": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true,
+       "canControl": true,
+       "canRaise": true,
+       "loopSupported": true,
+       "loopState": 0,
+       "shuffleSupported": true,
+       "shuffle": false
+      }
+     ]
+    ],
+    [
+     "Clipboard",
+     "recTarget",
+     "the screen"
+    ],
+    [
+     "Clipboard",
+     "recSince",
+     "@now-42000ms"
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/held-open",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ],
+    [
+     "UserCapsules",
+     "raw",
+     {
+      "build": {
+       "text": "Build",
+       "glyph": "",
+       "until": "@now+3600000ms",
+       "since": 1
+      }
+     }
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "temp",
+       "level": "warn",
+       "glyph": "\udb81\udd0f",
+       "title": "CPU at 96\u00b0",
+       "detail": "cooling"
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "trackArtUrl": "file:///home/test/cover-sample.png",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "lengthSupported": true,
+       "length": 243,
+       "positionSupported": true,
+       "position": 81,
+       "canSeek": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true,
+       "canControl": true,
+       "canRaise": true,
+       "loopSupported": true,
+       "loopState": 0,
+       "shuffleSupported": true,
+       "shuffle": false
+      }
+     ]
+    ],
+    [
+     "Clipboard",
+     "recTarget",
+     "the screen"
+    ],
+    [
+     "Clipboard",
+     "recSince",
+     "@now-42000ms"
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "held"
+    ]
+   ],
+   "wordless": true
+  },
+  {
    "id": "settings/sound",
    "name": "settings",
    "panel": "SettingsPanel",

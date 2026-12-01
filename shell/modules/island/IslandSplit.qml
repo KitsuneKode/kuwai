@@ -306,7 +306,11 @@ Item {
     // Reserve one slot for More when there are too many activities. Urgent
     // items take the available direct slots first, then keep their usual sides
     // wherever there is space. Side zero places More below a full-width notch.
-    readonly property int marks: 2
+    readonly property bool heldWanted: Island.rehearseHover === "held" || (!!bar && (bar.near || bar.hovered || bar.overPills))
+    property bool heldOpen: false
+    onHeldWantedChanged: { if (heldWanted) { heldClose.stop(); heldOpen = true; } else heldClose.restart(); }
+    Timer { id: heldClose; interval: Theme.hoverLeaveMs; onTriggered: split.heldOpen = false }
+    readonly property int marks: heldOpen ? 8 : 2
     function arrange(keys, preferred, leftSlots, rightSlots, budget) {
         const sides = {}, overflow = [];
         const free = { "-1": leftSlots, "1": rightSlots };
@@ -477,15 +481,21 @@ Item {
         // on every count (a new track, working → waiting → done).
         property string stateKey: ""
         property real reveal: 1
+        property bool bare: false
+        readonly property bool seen: out && split.atRest && !Saver.screensOff && !Saver.locked && !Saver.showing
         onStateKeyChanged: {
-            if (!out || Theme.reduceMotion) return;
+            swap.stop();
+            if (!seen || Theme.reduceMotion) return;
             ghost.x = slot.x;
             ghost.show = 1;
             pill.reveal = 0;                 // now, not on the animation's first tick (one frame of the new at full)
-            swap.restart();
+            swap.start();
         }
+        onSeenChanged: if (!seen) swap.stop()
+        readonly property bool layered: swap.running && reveal < 0.999
         SequentialAnimation {
             id: swap
+            onRunningChanged: if (!running) { pill.reveal = 1; ghost.show = 0; }
             onFinished: Qt.callLater(pill.snap)
             ParallelAnimation {
                 // Overlapping, so the capsule is never empty between them.
@@ -655,11 +665,12 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: split.ph / 2         // stays a capsule as it stretches
-            color: Theme.glassIsland
+            color: pill.bare ? "transparent" : Theme.glassIsland
             // A hairline of light at the edge: glass, not a hole in the screen.
             border.width: (pill.toned && pill.attention) || pill.pullArmed ? 1.5 : 1
             // Pulled, the glass edge brightens with the pull; at the line it's lit.
-            border.color: pill.pullArmed ? Qt.rgba(1, 1, 1, 0.55)
+            border.color: pill.bare ? "transparent"
+                : pill.pullArmed ? Qt.rgba(1, 1, 1, 0.55)
                 : pill.toned && pill.attention ? Qt.alpha(pill.tone, 0.9)
                 : pill.toned ? Qt.alpha(pill.tone, 0.48)
                 : Qt.rgba(1, 1, 1, 0.07 + 0.2 * pill.pullP)
@@ -685,7 +696,8 @@ Item {
             // growing from 70 % on the capsule's own spring (its give included).
             readonly property real grown: Math.max(0, Math.min(1.05, (sv.value - 0.45) / 0.55))   // past 1 with the spring's give
             scale: (0.7 + 0.3 * grown) * (0.97 + 0.03 * pill.reveal)
-            layer.enabled: pill.reveal < 0.999
+            layer.enabled: pill.layered
+            layer.smooth: true
             layer.effect: MultiEffect { blurEnabled: true; blurMax: 12; blur: (1 - pill.reveal) * 0.25; autoPaddingEnabled: true }
         }
         // The old content, for the swap: a snapshot taken when the capsule
@@ -708,7 +720,7 @@ Item {
             anchors.centerIn: parent
             visible: pill.compact
             textFormat: Text.PlainText
-            text: pill.name === "more" ? "+" + split.arrangement.overflow.length : split.glyphFor(pill.name)
+            text: pill.name === "more" ? "•" : split.glyphFor(pill.name)
             font.family: pill.name === "more" ? Theme.compactFamily(Theme.wSemibold) : Theme.fontGlyph
             font.pixelSize: Theme.tSub * Theme.textScale
             font.weight: Theme.wSemibold
@@ -1067,13 +1079,15 @@ Item {
                     Accessible.onPressAction: split.bringBack(mw.modelData)
                 }
             }
-            Label {
+            Item {
                 visible: split.minimized.length > 3
                 anchors.verticalCenter: parent.verticalCenter
-                text: "+" + (split.minimized.length - 3)
-                size: Theme.tSub; weight: Theme.wSemibold
-                color: Theme.textSecondary
-                tabular: true
+                width: Theme.s3; height: Theme.s5
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Theme.sp(4); height: width; radius: width / 2
+                    color: Qt.alpha(Theme.textSecondary, 0.75)
+                }
                 HoverHandler { id: moreHover; enabled: parent.enabled; cursorShape: Qt.PointingHandCursor }
                 TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: split.bringBack(split.minimized[split.minimized.length - 1]) }
                 Accessible.role: Accessible.Button
@@ -1090,10 +1104,17 @@ Item {
         name: "more"
         panel: "activities"
         needs: split.arrangement.overflow.some(k => split.pillOf(k).attention)
-        Label {
-            text: "+" + split.arrangement.overflow.length
-            size: Theme.tSub
-            weight: Theme.wSemibold
+        bare: true
+        Rectangle {
+            width: Theme.sp(12); height: width; radius: width / 2
+            color: Theme.glassIsland
+            border.width: 1
+            border.color: Theme.wash(2)
+            Rectangle {
+                anchors.centerIn: parent
+                width: Theme.sp(4); height: width; radius: width / 2
+                color: morePill.needs ? Theme.orange : Theme.textSecondary
+            }
         }
     }
 

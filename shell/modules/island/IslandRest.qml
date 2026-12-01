@@ -653,8 +653,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 6; height: 6; radius: 3
             color: Theme.red
-            HoverHandler { id: recAsideHover; margin: 6; cursorShape: Qt.PointingHandCursor }
-            TapHandler { margin: 6; onTapped: Clipboard.recordKey() }
+            HoverHandler { id: recAsideHover; margin: Math.ceil((Theme.s5 - width) / 2); cursorShape: Qt.PointingHandCursor }
+            TapHandler { margin: Math.ceil((Theme.s5 - width) / 2); onTapped: Clipboard.recordKey() }
             Tip { text: "Recording " + (Clipboard.recTarget || "the screen") + " · click to stop"; shown: recAsideHover.hovered; below: true }
             Accessible.role: Accessible.Button
             Accessible.name: "Stop recording " + (Clipboard.recTarget || "the screen")
@@ -730,8 +730,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 6; height: 6; radius: 3
             color: Notifs.missed.some(i => i.severity === "critical") ? Theme.critical : Theme.textPrimary
-            HoverHandler { id: missedHover; margin: Theme.s2; cursorShape: Qt.PointingHandCursor }
-            TapHandler { acceptedButtons: Qt.LeftButton; margin: Theme.s2; onTapped: Notifs.toggleCenter("notifications", "pointer", rest.bar.screenName) }
+            HoverHandler { id: missedHover; margin: Math.ceil((Theme.s5 - width) / 2); cursorShape: Qt.PointingHandCursor }
+            TapHandler { acceptedButtons: Qt.LeftButton; margin: Math.ceil((Theme.s5 - width) / 2); onTapped: Notifs.toggleCenter("notifications", "pointer", rest.bar.screenName) }
             Tip {
                 text: (Notifs.missed.length === 1 ? "Missed: " + (Notifs.missed[0].title || Notifs.missed[0].app)
                     : Notifs.missed.length + " missed · " + Notifs.missed.slice(0, 2).map(i => i.title || i.app).join(", "))
