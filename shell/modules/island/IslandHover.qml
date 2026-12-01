@@ -480,7 +480,7 @@ Item {
                 required property var modelData
                 readonly property var e: modelData
                 width: mediaRow.ring; height: mediaRow.ring
-                function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : mag.e.tint; }
+                function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : Theme.accent; }
                 StatRing {
                     size: mediaRow.ring; stroke: 2.5
                     value: mag.e.session ? Math.max(0, mag.e.session.left) : 0
@@ -650,7 +650,7 @@ Item {
                         width: agents.col
                         height: Theme.statRingSize + 18
                         readonly property real rx: (width - Theme.statRingSize) / 2
-                        function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : ag.e.tint; }
+                        function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : Theme.accent; }
                         // Outer: the session window.
                         StatRing {
                             x: ag.rx
@@ -816,7 +816,7 @@ Item {
             on: Island.panel === "system" || Island.panel === "usage"
             tone: Theme.accent
             badge: Limits.agentsOut.length > 0
-            badgeTone: Theme.orange
+            badgeTone: Theme.red
             tip: Limits.agentsOut.length ? "Usage: " + Limits.agentsOut.length + " agent" + (Limits.agentsOut.length === 1 ? "" : "s") + " out"
                 : "System: CPU, memory, GPU, modes"
             onClicked: Island.open(Limits.agentsOut.length ? "usage" : "system", hover.bar.screenName, "pointer", "island")

@@ -21,7 +21,7 @@ Column {
     readonly property bool reading: !Dictation.loaded
     readonly property real readAt: report && report.at ? report.at : Date.now()
     readonly property var run: D.status(report, Activities.voxState)
-    readonly property color stateTone: run.tone === "ok" ? Theme.green : run.tone === "busy" ? Theme.orange : run.tone === "bad" ? Theme.red : Theme.textSecondary
+    readonly property color stateTone: run.tone === "ok" ? Theme.green : run.tone === "busy" ? (run.chip === "Writing" ? Theme.dictation.writing : Theme.dictation.listening) : run.tone === "bad" ? Theme.red : Theme.textSecondary
     readonly property var last: D.lastTake(report ? report.last : null, readAt)
     readonly property var clean: D.cleanup(sh)
     readonly property var learn: D.learning(sh ? sh.learn : null)

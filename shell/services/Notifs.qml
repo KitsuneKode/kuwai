@@ -114,7 +114,7 @@ Singleton {
 
     readonly property string bellBadge: inbox <= 0 ? "" : (inbox > 9 ? "9+" : String(inbox))
     readonly property color bellBadgeTone: missed.some(i => i.severity === "critical") ? Theme.critical
-        : missed.length ? Theme.orange : Theme.accent
+        : missed.some(i => i.severity === "warning") ? Theme.orange : Theme.accent
     readonly property string bellTip: !shareKnown ? "Screen-sharing state unconfirmed · previews held"
         : dnd ? "Do Not Disturb · notifications held"
         : dndMute ? "Held while sharing"
