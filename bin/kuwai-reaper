@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+resolve_reaper() {
+    local cand
+    for cand in \
+        "${KUWAI_REAPER_DIR:-}/bin/reaper" \
+        "$HOME/Projects/reaper/bin/reaper" \
+        "$HOME/.local/share/reaper/bin/reaper"; do
+        if [ -n "$cand" ] && [ -x "$cand" ]; then
+            printf '%s\n' "$cand"
+            return 0
+        fi
+    done
+    command -v reaper 2>/dev/null && return 0
+    return 1
+}
+
+reaper_bin=$(resolve_reaper || true)
+if [ -z "$reaper_bin" ]; then
+    echo "kuwai-reaper: reaper not found (set KUWAI_REAPER_DIR or install reaper)" >&2
+    exit 1
+fi
+
+exec "$reaper_bin" "$@"

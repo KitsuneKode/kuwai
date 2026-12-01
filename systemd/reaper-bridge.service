@@ -1,0 +1,14 @@
+[Unit]
+Description=Reaper capture and WYSIWYG export bridge
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/kuwai/bin/kuwai-reaper bridge-fg
+Restart=on-failure
+RestartSec=2
+Environment=GSK_RENDERER=cairo
+
+[Install]
+WantedBy=graphical-session.target

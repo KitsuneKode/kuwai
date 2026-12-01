@@ -122,6 +122,7 @@ rule({ name = "satty", match = { class = "^(com\\.gabm\\.satty)$" }, float = tru
 rule({ name = "kuwai-edit", match = { class = "^(kuwai-edit)$" }, float = true, center = true, size = "1100 760" })
 rule({ name = "kuwai-monitor", match = { class = "^(kuwai-monitor)$" }, float = true, center = true, size = "monitor_w*0.6 monitor_h*0.65" })
 rule({ name = "voxtype-studio", match = { class = "^(dev\\.kitsunekode\\.voxtype-studio)$" }, float = true, center = true, size = "1140 720" })
+rule({ name = "reaper-studio", match = { class = "^(dev\\.kuwai\\.reaper)$" }, float = true, center = true, size = "monitor_w*0.84 monitor_h*0.84" })
 rule({ name = "recorder-picker", match = { initial_class = "^(recorder-picker)$" }, float = true, center = true, size = "500 250", stay_focused = true })
 rule({ name = "kittymux-hud", match = { class = "^(kittymux-hud)$" }, float = true, center = true, fullscreen_state = "0 0", size = "700 420" })
 rule({ name = "float-term", match = { class = "^(float-term)$" }, float = true, fullscreen_state = "0 0", size = "730 480", move = "(monitor_w-760) (monitor_h-510)" })
@@ -130,7 +131,7 @@ rule({ name = "warp-tile", match = { class = "^dev\\.warp\\.Warp$" }, tile = tru
 rule({ name = "xwaylandvideobridge", match = { class = "^(xwaylandvideobridge)$" }, no_initial_focus = true, no_focus = true, no_anim = true, no_blur = true, opacity = "0.0 override", float = true, max_size = "1 1" })
 rule({ name = "pypr-noanim", match = { tag = "pypr_noanim" }, no_anim = true })
 
-layer({ name = "xray-default", match = { namespace = "negative:^(glass-osd|kuwai[-.].*|voxtype-osd)$" }, xray = true })
+layer({ name = "xray-default", match = { namespace = "negative:^(glass-osd|kuwai[-.].*|voxtype-osd|reaper-pill)$" }, xray = true })
 
 layer({ name = "kuwai-glass", match = { namespace = "^kuwai-.*$" }, blur = true, ignore_alpha = 0.3, xray = false, no_anim = true })
 layer({ name = "kuwai-island-shape", match = { namespace = "^kuwai-(island|islandbar|osd|auth)$" }, ignore_alpha = 0.75 })
@@ -150,6 +151,7 @@ layer({ name = "launcher-dim", match = { namespace = "^(launcher)$" }, dim_aroun
 layer({ name = "vicinae-fast", match = { namespace = "^vicinae$" }, no_anim = true })
 layer({ name = "notifications", match = { namespace = "^(notifications|swaync-notification-window|swaync-control-center|shell:notifications)$" }, blur = true, ignore_alpha = 0.69, animation = "slide right" })
 layer({ name = "kittymux-panel", match = { namespace = "^kittymux-panel$" }, animation = "slide left" })
+layer({ name = "reaper-pill", match = { namespace = "^reaper-pill$" }, no_screen_share = true, xray = false, animation = "slide bottom" })
 layer({ name = "instant", match = { namespace = "^(selection|hyprpicker|walker|overview|anyrun|indicator.*|osk|noanim|quickshell:overview|gtk4-layer-shell|t3-snap-shot)$" }, no_anim = true })
 
 pcall(hl.workspace_rule, { workspace = "special:special", gaps_out = 30 })

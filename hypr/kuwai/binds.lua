@@ -240,6 +240,16 @@ bind("SHIFT + Print", "Screenshot this monitor in 3 seconds", shot .. "delay")
 bind(S .. " + SHIFT + P", "Pick a color", "hyprpicker -an")
 bind(S .. " + SHIFT + ALT + R", "Screen recording: set up or stop", kuwai("record"))
 bind(S .. " + CTRL + ALT + R", "Record a region (again to stop)", BIN .. "/kuwai-rec toggle region")
+bind(S .. " + R", "Reaper: toggle floating capture pill", K.q(BIN .. "/kuwai-launch") .. " -- " .. K.q(BIN .. "/kuwai-reaper") .. " pill")
+bind(S .. " + ALT + R", "Reaper: launch video & screenshot studio", K.q(BIN .. "/kuwai-launch") .. " -- " .. K.q(BIN .. "/kuwai-reaper") .. " studio")
+do
+	local reaper_active = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/reaper/recording.active"
+	bind("mouse:272", nil, function()
+		if K.exists(reaper_active) then
+			hl.exec_cmd(K.q(BIN .. "/kuwai-reaper") .. " click left")
+		end
+	end, { transparent = true, ignore_mods = true, non_consuming = true })
+end
 
 group("Hardware|Audio")
 local VOL = "wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ "
