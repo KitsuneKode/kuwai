@@ -226,6 +226,36 @@ switch_to() {
     exec "$1/bin/kuwai-shell"
 }
 
+known_commands() {
+    sed -n '/^case \${1:-[a-z]*} in$/,/^esac$/p' "$KUWAI/bin/kuwai" "$KUWAI/bin/kuwai-ctl" \
+        | grep -oE '^    [a-z][a-z|-]*\)' | tr -d ' )' | tr '|' '\n' | grep -v '^-' | sort -u
+}
+
+unknown_command() {
+    local near
+    near=$(known_commands | awk -v typed="$1" '
+        function dist(a, b,   i, j, la, lb, d, cost, best) {
+            la = length(a); lb = length(b)
+            for (i = 0; i <= la; i++) d[i, 0] = i
+            for (j = 0; j <= lb; j++) d[0, j] = j
+            for (i = 1; i <= la; i++) for (j = 1; j <= lb; j++) {
+                cost = substr(a, i, 1) == substr(b, j, 1) ? 0 : 1
+                best = d[i-1, j] + 1
+                if (d[i, j-1] + 1 < best) best = d[i, j-1] + 1
+                if (d[i-1, j-1] + cost < best) best = d[i-1, j-1] + cost
+                d[i, j] = best
+            }
+            return d[la, lb]
+        }
+        { n = dist(typed, $0); if (n < bestn || bestn == "") { bestn = n; best = $0 } }
+        END { limit = length(typed) > 4 ? 2 : 1; if (bestn != "" && bestn <= limit) print best }')
+    if [ -n "$near" ]; then
+        printf "kuwai: no command '%s' (did you mean '%s'? kuwai help lists them)\n" "$1" "$near" >&2
+    else
+        printf "kuwai: no command '%s' (kuwai help lists them)\n" "$1" >&2
+    fi
+}
+
 case ${1:-} in
     channel)
         mkdir -p "$STATE_DIR"
@@ -654,5 +684,7 @@ case ${1:-} in
             open) ipc assistant open ;;
             *)    ipc assistant toggle ;;
         esac ;;
-    *) usage; exit 2 ;;
+    help|-h|--help) usage ;;
+    "") usage; exit 2 ;;
+    *) unknown_command "$1"; exit 2 ;;
 esac
