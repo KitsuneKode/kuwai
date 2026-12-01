@@ -38,6 +38,7 @@ Singleton {
     property string fwRaw: ""
     property var expect: null
     property string previous: ""
+    property bool pending: false
     property real autoAt: 0
     function switchedLately() { return Date.now() - autoAt < 6000; }
 
@@ -52,11 +53,13 @@ Singleton {
 
     function apply(cause) {
         if (pinned || !loadedSituation) return;
-        const want = Power.plan({ auto: Settings.powerAuto, available: available, sit: sit, previous: previous, profile: profile, prefs: prefs });
-        if (sit !== previous) {
-            previous = sit;
-            sitFile.setText(sit + "\n");
+        const step = Power.advance({ auto: Settings.powerAuto, available: available, sit: sit, previous: previous, profile: profile, prefs: prefs });
+        if (step.previous !== previous) {
+            previous = step.previous;
+            sitFile.setText(step.previous + "\n");
         }
+        pending = step.held;
+        const want = step.want;
         if (!want) return;
         expect = { profile: want, at: Date.now() };
         autoAt = Date.now();
@@ -131,11 +134,19 @@ Singleton {
         onTriggered: { nvPower.reload(); nvRuntime.reload(); }
     }
 
+    onDaemonUpChanged: if (daemonUp && pending) { settle.interval = 1500; settle.restart(); }
+
     Process {
         id: probe
         command: ["busctl", "--system", "status", "org.freedesktop.UPower.PowerProfiles"]
         running: true
         onExited: code => { root.daemonUp = code === 0; }
+    }
+    Process {
+        id: waiter
+        command: ["setpriv", "--pdeathsig", "KILL", "--", "gdbus", "wait", "--system", "--timeout", "0", "org.freedesktop.UPower.PowerProfiles"]
+        running: root.pending && !root.daemonUp && !root.pinned
+        onExited: code => { if (code === 0 && !probe.running) probe.running = true; }
     }
     function recheck() { if (!probe.running) probe.running = true; gpuFile.reload(); fwFile.reload(); }
 }

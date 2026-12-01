@@ -2,14 +2,15 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 ROOT=""; DRY=0; TRUST=0; MODE=install; REBUILD=1; ONLY=""; SKIP=""
-ALL="sysctl thp zram oomd logind resolved initramfs wait-online sleep-stats power thermald nvidia-rtd3 cpuidle nvme session zswap"
-OPTIN="hibernate"
+ALL="sysctl thp zram oomd logind resolved initramfs wait-online sleep-stats power thermald nvidia-rtd3 cpuidle nvme session batch zswap"
+OPTIN="hibernate session-noswap"
 
 usage() {
     echo "usage: sudo /usr/local/lib/kuwai/current/system/tune/install [--list] [--only a,b] [--skip a,b] [--undo] [--dry-run] [--no-initramfs] [--trust-clone] [--root DIR]
   boot, sleep, memory and power settings for this machine, adapted from Omarchy
   (docs/OMARCHY-PORT.md says what each one does and why). Parts:
-    sysctl       writeback in 64/256 MiB bursts, vmstat every 10 s, no NMI watchdog
+    sysctl       writeback in 64/256 MiB bursts, vmstat every 10 s, no NMI watchdog;
+                 swappiness 100 while zram is up, 60 on zswap or disk (set after each boot)
     thp          transparent huge pages only where a program asks (madvise)
     zram         compressed swap in RAM sized at RAM (zram-generator)
     oomd         systemd-oomd ends the app that makes the desktop thrash, never the session
@@ -24,9 +25,11 @@ usage() {
     cpuidle      the teo idle governor (snappier wake-ups from short idles)
     nvme         NVMe drives wake from idle in at most 15 ms
     session      the shell, dictation and Hyprland keep their memory under pressure
+    batch        T3 Code's agents get a low CPU weight (kuwai batch -- CMD for the rest)
     zswap        one swap layer: zswap in front of the disk, no zram (next boot; needs disk swap >= RAM)
   opt-in (only with --only):
     hibernate    suspend-then-hibernate on battery, plain sleep on the charger (needs swap >= RAM)
+    session-noswap  the shell and session.slice never swap, capped so a leak is ended, not pinned
   --list          says which parts apply here and which are installed
   --only, --skip  a comma-separated list of the parts above
   --undo          removes what this installed (a file changed since is left, and named)
@@ -99,7 +102,7 @@ wanted() {
 
 files_of() {
     case $1 in
-        sysctl) echo etc/sysctl.d/90-kuwai-power.conf ;;
+        sysctl) echo etc/sysctl.d/90-kuwai-power.conf usr/local/lib/kuwai/swappiness etc/systemd/system/kuwai-swappiness.service ;;
         thp) echo etc/tmpfiles.d/kuwai-thp.conf ;;
         zram) echo etc/systemd/zram-generator.conf.d/90-kuwai.conf ;;
         oomd) echo etc/systemd/oomd.conf.d/10-kuwai.conf etc/systemd/user/app.slice.d/10-kuwai-oomd.conf ;;
@@ -111,6 +114,8 @@ files_of() {
         cpuidle) echo etc/tmpfiles.d/kuwai-cpuidle.conf ;;
         nvme) echo etc/udev/rules.d/60-kuwai-nvme-apst.rules ;;
         session) echo etc/systemd/user/session.slice.d/10-kuwai.conf etc/systemd/user/voxtype.service.d/10-kuwai-session.conf etc/systemd/system/session-.scope.d/10-kuwai.conf etc/systemd/system/user-.slice.d/10-kuwai.conf etc/systemd/system/user@.service.d/10-kuwai-memory.conf ;;
+        batch) echo etc/systemd/user/app-t3code.slice.d/20-kuwai-batch.conf ;;
+        session-noswap) echo etc/systemd/user/session.slice.d/20-kuwai-noswap.conf etc/systemd/user/kuwai-shell.service.d/20-kuwai-noswap.conf ;;
         zswap) echo etc/systemd/zram-generator.conf.d/95-kuwai-zswap.conf etc/tmpfiles.d/kuwai-zswap.conf ;;
         hibernate) echo etc/systemd/sleep.conf.d/20-kuwai-hibernate.conf etc/systemd/logind.conf.d/30-kuwai-sleep.conf ;;
     esac
@@ -118,6 +123,7 @@ files_of() {
 
 units_of() {
     case $1 in
+        sysctl) printf '%s\n' "enable kuwai-swappiness.service" ;;
         power) printf '%s\n' "disable auto-cpufreq.service" "unmask power-profiles-daemon.service" "enable power-profiles-daemon.service" ;;
         thermald) printf '%s\n' "enable thermald.service" ;;
         nvidia-rtd3) printf '%s\n' "enable kuwai-nvidia-rtd3.service" ;;
@@ -301,7 +307,7 @@ if [ $LIST = 1 ]; then
     for p in $ALL $OPTIN; do
         if applies "$p"; then a=applies; else a="not here"; fi
         case " $OPTIN " in *" $p "*) a="$a,opt-in" ;; esac
-        printf '%-12s %-16s %s\n' "$p" "$a" "$(state_of "$p")"
+        printf '%-15s %-16s %s\n' "$p" "$a" "$(state_of "$p")"
     done
     exit 0
 fi
@@ -378,6 +384,7 @@ if [ $MODE = undo ]; then
         case $p in
             power) unsvc "enable power-profiles-daemon.service"; unsvc "unmask power-profiles-daemon.service"; unsvc "disable auto-cpufreq.service" ;;
             thermald) unsvc "enable thermald.service" ;;
+            sysctl) unsvc "enable kuwai-swappiness.service" ;;
             nvidia-rtd3) unsvc "enable kuwai-nvidia-rtd3.service" ;;
         esac
         if [ "$p" = wait-online ]; then
@@ -401,7 +408,8 @@ if [ $MODE = undo ]; then
             initramfs|nvidia-rtd3) rebuild ;;
             logind|hibernate) live systemctl reload systemd-logind || say "logind: back as it was at the next boot" ;;
             nvme) live udevadm control --reload || true ;;
-            session) live systemctl daemon-reload || true ;;
+            session|session-noswap) live systemctl daemon-reload || true ;;
+            sysctl) live systemctl daemon-reload || true ;;
             resolved) live systemctl try-reload-or-restart systemd-resolved || true ;;
         esac
     done
@@ -425,7 +433,12 @@ for p in $ALL $OPTIN; do
     [ "$p" = zswap ] && take etc/systemd/zram-generator.conf.d/90-kuwai.conf
     for rel in $(files_of "$p"); do put "$rel"; done
     case $p in
-        sysctl) live /usr/lib/systemd/systemd-sysctl "$ROOT/etc/sysctl.d/90-kuwai-power.conf" ;;
+        sysctl)
+            live /usr/lib/systemd/systemd-sysctl "$ROOT/etc/sysctl.d/90-kuwai-power.conf"
+            live systemctl daemon-reload
+            svc enable kuwai-swappiness.service later
+            live systemctl restart kuwai-swappiness.service || say "sysctl: swappiness is set at the next boot (journalctl -u kuwai-swappiness says why not now)"
+            later+=("sysctl: swappiness follows the swap layer after every boot; cat /run/kuwai/swappiness says which") ;;
         thp) live systemd-tmpfiles --create --boot "$ROOT/etc/tmpfiles.d/kuwai-thp.conf" ;;
         zram) later+=("zram: the next boot sizes zram at RAM (a device in use isn't resized)") ;;
         oomd)
@@ -462,7 +475,10 @@ for p in $ALL $OPTIN; do
         session)
             live systemctl daemon-reload
             later+=("session: your user manager reads it after 'systemctl --user daemon-reload'; dictation moves at the next login") ;;
-        zswap) later+=("zswap: from the next boot zswap compresses in front of the disk swap and zram is gone") ;;
+        batch) later+=("batch: your user manager reads it after 'systemctl --user daemon-reload'") ;;
+        session-noswap)
+            later+=("session-noswap: run 'systemctl --user daemon-reload'; then 'systemctl --user show session.slice kuwai-shell.service -p MemorySwapMax -p MemoryHigh -p MemoryMax' shows the limits") ;;
+        zswap) later+=("zswap: from the next boot zswap compresses in front of the disk swap and zram is gone; swappiness goes to 60 with it") ;;
         hibernate)
             live systemctl reload systemd-logind || later+=("hibernate: the lid uses it from the next boot")
             later+=("hibernate: test it once with work open (systemctl hibernate) before trusting the lid with it") ;;

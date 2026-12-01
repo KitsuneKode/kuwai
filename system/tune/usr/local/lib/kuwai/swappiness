@@ -1,0 +1,19 @@
+#!/bin/bash
+set -u
+PATH=/usr/bin:/bin
+proc=${KUWAI_SWAP_PROC:-/proc}
+sys=${KUWAI_SWAP_SYS:-/sys}
+run=${KUWAI_SWAP_RUN:-/run/kuwai}
+status=$run/swappiness
+
+if awk 'NR > 1 && $1 ~ /^\/dev\/zram/ { found = 1 } END { exit !found }' "$proc/swaps" 2>/dev/null; then
+    layer=zram want=100
+elif [ "$(cat "$sys/module/zswap/parameters/enabled" 2>/dev/null)" = Y ]; then
+    layer=zswap want=60
+else
+    layer=disk want=60
+fi
+
+printf '%s\n' "$want" >"$proc/sys/vm/swappiness" || { printf 'swappiness: could not set %s\n' "$want" >&2; exit 1; }
+mkdir -p "$run" && printf '%s %s\n' "$layer" "$want" >"$status.new" && mv -f "$status.new" "$status"
+printf 'swappiness %s: %s\n' "$want" "$layer"

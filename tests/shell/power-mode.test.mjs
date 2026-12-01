@@ -102,3 +102,27 @@ test('kuwai state lines: the last value of a key wins', () => {
   expect(P.stateValue('gpu_leakfix=off\n', 'gpu')).toBe('');
   expect(P.stateValue('', 'gpu')).toBe('');
 });
+
+test('a change while the daemon is away waits for it, and is applied once it is back', () => {
+  const away = P.advance({ auto: true, available: false, sit: 'battery', previous: 'docked', profile: 'performance', prefs });
+  expect(away).toEqual({ want: null, previous: 'docked', held: true });
+  const back = P.advance({ auto: true, available: true, sit: 'battery', previous: away.previous, profile: 'performance', prefs });
+  expect(back).toEqual({ want: 'power-saver', previous: 'battery', held: false });
+  const after = P.advance({ auto: true, available: true, sit: 'battery', previous: back.previous, profile: 'power-saver', prefs });
+  expect(after).toEqual({ want: null, previous: 'battery', held: false });
+});
+
+test('nothing waits when automatic is off, the place is unchanged, or the daemon is there', () => {
+  expect(P.advance({ auto: false, available: false, sit: 'battery', previous: 'docked', profile: 'performance', prefs })).toEqual({ want: null, previous: 'battery', held: false });
+  expect(P.advance({ auto: true, available: false, sit: 'docked', previous: 'docked', profile: 'balanced', prefs })).toEqual({ want: null, previous: 'docked', held: false });
+  expect(P.advance({ auto: true, available: true, sit: 'docked', previous: 'balanced', profile: 'performance', prefs })).toEqual({ want: null, previous: 'docked', held: false });
+});
+
+test('PowerMode waits for the daemon only while a change is held, and applies it when the daemon is back', () => {
+  const qml = require('fs').readFileSync(require('path').join(import.meta.dir, '../../shell/services/PowerMode.qml'), 'utf8');
+  expect(qml).toContain('Power.advance(');
+  expect(qml).not.toContain('Power.plan(');
+  expect(qml).toMatch(/running: root\.pending && !root\.daemonUp && !root\.pinned/);
+  expect(qml).toMatch(/onDaemonUpChanged: if \(daemonUp && pending\)/);
+  expect(qml).toContain('"setpriv", "--pdeathsig", "KILL", "--", "gdbus", "wait", "--system"');
+});

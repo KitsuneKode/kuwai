@@ -14,9 +14,9 @@ KMS = TUNE / "etc/mkinitcpio.conf.d/90-kuwai-kms.conf"
 STATS = TUNE / "usr/lib/systemd/system-sleep/kuwai-sleep-stats"
 REBIND = TUNE / "usr/local/lib/kuwai/nvidia-rtd3-rebind"
 PARTS = ["sysctl", "thp", "zram", "oomd", "logind", "resolved", "initramfs", "wait-online", "sleep-stats",
-         "power", "thermald", "nvidia-rtd3", "cpuidle", "nvme", "session", "zswap", "hibernate"]
+         "power", "thermald", "nvidia-rtd3", "cpuidle", "nvme", "session", "batch", "zswap", "hibernate", "session-noswap"]
 FILES = {
-    "sysctl": ["etc/sysctl.d/90-kuwai-power.conf"],
+    "sysctl": ["etc/sysctl.d/90-kuwai-power.conf", "usr/local/lib/kuwai/swappiness", "etc/systemd/system/kuwai-swappiness.service"],
     "thp": ["etc/tmpfiles.d/kuwai-thp.conf"],
     "zram": ["etc/systemd/zram-generator.conf.d/90-kuwai.conf"],
     "oomd": ["etc/systemd/oomd.conf.d/10-kuwai.conf", "etc/systemd/user/app.slice.d/10-kuwai-oomd.conf"],
@@ -30,10 +30,12 @@ FILES = {
     "session": ["etc/systemd/user/session.slice.d/10-kuwai.conf", "etc/systemd/user/voxtype.service.d/10-kuwai-session.conf",
                 "etc/systemd/system/session-.scope.d/10-kuwai.conf", "etc/systemd/system/user-.slice.d/10-kuwai.conf",
                 "etc/systemd/system/user@.service.d/10-kuwai-memory.conf"],
+    "batch": ["etc/systemd/user/app-t3code.slice.d/20-kuwai-batch.conf"],
 }
 OPTIONAL = {
     "zswap": ["etc/systemd/zram-generator.conf.d/95-kuwai-zswap.conf", "etc/tmpfiles.d/kuwai-zswap.conf"],
     "hibernate": ["etc/systemd/sleep.conf.d/20-kuwai-hibernate.conf", "etc/systemd/logind.conf.d/30-kuwai-sleep.conf"],
+    "session-noswap": ["etc/systemd/user/session.slice.d/20-kuwai-noswap.conf", "etc/systemd/user/kuwai-shell.service.d/20-kuwai-noswap.conf"],
 }
 RAM_KB = 24296148
 
@@ -92,8 +94,9 @@ def test_installs_every_part_into_the_fake_root_and_runs_nothing_there(tmp_path)
             assert f"file {rel} {digest}" in rows
     assert "mask NetworkManager-wait-online.service" in rows
     for line in ("disable auto-cpufreq.service", "unmask power-profiles-daemon.service", "enable power-profiles-daemon.service",
-                 "enable thermald.service", "enable kuwai-nvidia-rtd3.service"):
+                 "enable thermald.service", "enable kuwai-nvidia-rtd3.service", "enable kuwai-swappiness.service"):
         assert line in rows, line
+    assert "not run under --root: systemctl restart kuwai-swappiness.service" in done.stdout
     assert "skipped zswap: the disk swap is smaller than RAM" in done.stdout, "this laptop: 14.2 GiB of swap for 23 GiB of RAM"
     for rels in OPTIONAL.values():
         for rel in rels:
@@ -163,7 +166,8 @@ def test_undo_removes_what_it_installed_and_leaves_a_file_changed_since(tmp_path
                 assert not (fake / rel).exists(), rel
     assert "not run under --root: systemctl unmask NetworkManager-wait-online.service" in done.stdout
     for line in ("systemctl disable --now power-profiles-daemon.service", "systemctl mask power-profiles-daemon.service",
-                 "systemctl enable --now auto-cpufreq.service", "systemctl disable --now kuwai-nvidia-rtd3.service"):
+                 "systemctl enable --now auto-cpufreq.service", "systemctl disable --now kuwai-nvidia-rtd3.service",
+                 "systemctl disable --now kuwai-swappiness.service"):
         assert "not run under --root: " + line in done.stdout, line
     assert manifest(fake) == [m for m in manifest(fake) if m.startswith(f"file {FILES['logind'][0]} ")]
     assert len(manifest(fake)) == 1
@@ -518,13 +522,13 @@ def test_updated_tuning_replaces_its_receipt_and_remains_undoable(tmp_path, monk
     shutil.copytree(TUNE, copy)
     monkeypatch.setitem(globals(), "INSTALL", copy / "install")
     fake = machine(tmp_path)
-    rel = FILES["sysctl"][0]
-    assert run(fake, "--only", "sysctl").returncode == 0
+    rel = FILES["thp"][0]
+    assert run(fake, "--only", "thp").returncode == 0
     source = copy / rel
     source.write_text(source.read_text() + "\n# revision two\n")
-    assert run(fake, "--only", "sysctl").returncode == 0
+    assert run(fake, "--only", "thp").returncode == 0
     assert manifest(fake) == [f"file {rel} {hashlib.sha256(source.read_bytes()).hexdigest()}"]
-    assert run(fake, "--only", "sysctl", "--undo").returncode == 0
+    assert run(fake, "--only", "thp", "--undo").returncode == 0
     assert not (fake / rel).exists()
     assert not manifest(fake)
 
@@ -574,3 +578,82 @@ def test_a_reinstalled_older_version_keeps_the_record_that_matches_the_disk(tmp_
     assert run(fake, "--only", "sysctl", "--undo").returncode == 0
     assert not (fake / rel).exists(), "the file on disk was the first version, which kuwai installed"
     assert not manifest(fake)
+
+
+SWAPPINESS = TUNE / "usr/local/lib/kuwai/swappiness"
+
+
+def swappiness(tmp_path, swaps, zswap="N"):
+    proc, sysd, run_dir = tmp_path / "proc", tmp_path / "sys", tmp_path / "run"
+    (proc / "sys/vm").mkdir(parents=True)
+    (proc / "sys/vm/swappiness").write_text("100\n")
+    (proc / "swaps").write_text("Filename\tType\tSize\tUsed\tPriority\n" + "".join(f"{s}\tpartition\t100\t0\t-1\n" for s in swaps))
+    (sysd / "module/zswap/parameters").mkdir(parents=True)
+    (sysd / "module/zswap/parameters/enabled").write_text(zswap + "\n")
+    env = {"PATH": os.environ["PATH"], "KUWAI_SWAP_PROC": str(proc), "KUWAI_SWAP_SYS": str(sysd), "KUWAI_SWAP_RUN": str(run_dir)}
+    out = subprocess.run([str(SWAPPINESS)], env=env, capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    return (proc / "sys/vm/swappiness").read_text().strip(), (run_dir / "swappiness").read_text().strip()
+
+
+def test_swappiness_follows_the_swap_layer_that_is_up(tmp_path):
+    assert swappiness(tmp_path / "now", ["/dev/zram0", "/dev/nvme1n1p7", "/home/u/Depot/swapfile"], zswap="Y") == ("100", "zram 100"), \
+        "before the zswap reboot zram is still up: keep the zram-era value"
+    assert swappiness(tmp_path / "after", ["/dev/nvme1n1p7", "/home/u/Depot/swapfile"], zswap="Y") == ("60", "zswap 60")
+    assert swappiness(tmp_path / "plain", ["/dev/nvme1n1p7"]) == ("60", "disk 60")
+
+
+def test_swappiness_runs_after_every_swap_and_after_sysctl_d():
+    unit = configparser.ConfigParser(interpolation=None)
+    unit.optionxform = str
+    unit.read_string((TUNE / "etc/systemd/system/kuwai-swappiness.service").read_text())
+    after = unit["Unit"]["After"].split()
+    assert "swap.target" in after and "systemd-sysctl.service" in after, "after 99-zram-perf.conf, so it wins"
+    assert unit["Service"]["ExecStart"] == "/usr/local/lib/kuwai/swappiness"
+    assert unit["Service"]["Type"] == "oneshot"
+    assert unit["Install"]["WantedBy"] == "multi-user.target"
+
+
+def size(v):
+    return int(v[:-1]) * {"M": 1, "G": 1024}[v[-1]]
+
+
+def test_session_noswap_is_opt_in_and_caps_what_it_keeps_out_of_swap(tmp_path):
+    fake = machine(tmp_path)
+    assert run(fake).returncode == 0
+    for rel in OPTIONAL["session-noswap"]:
+        assert not (fake / rel).exists(), "never part of a plain install"
+    done = run(fake, "--only", "session-noswap")
+    assert done.returncode == 0, done.stderr
+    assert "systemctl --user daemon-reload" in done.stdout
+    for rel in OPTIONAL["session-noswap"]:
+        assert (fake / rel).read_bytes() == (TUNE / rel).read_bytes(), rel
+    slice_ = configparser.ConfigParser(interpolation=None)
+    slice_.optionxform = str
+    slice_.read_string((TUNE / OPTIONAL["session-noswap"][0]).read_text())
+    shell = configparser.ConfigParser(interpolation=None)
+    shell.optionxform = str
+    shell.read_string((TUNE / OPTIONAL["session-noswap"][1]).read_text())
+    for section in (slice_["Slice"], shell["Service"]):
+        assert section["MemorySwapMax"] == "0"
+        assert size(section["MemoryHigh"]) < size(section["MemoryMax"]), "throttled before it is ended"
+    assert size(shell["Service"]["MemoryMax"]) < size(slice_["Slice"]["MemoryHigh"]), "the shell is ended before the slice is throttled"
+    assert size(slice_["Slice"]["MemoryHigh"]) >= 4096, "room for the shell and dictation's model together"
+    kept = configparser.ConfigParser(interpolation=None)
+    kept.optionxform = str
+    kept.read_string((TUNE / FILES["session"][0]).read_text())
+    assert dict(kept["Slice"]) == {"MemoryLow": "768M", "CPUWeight": "500"}, "the protection it builds on is unchanged"
+    assert not any("session-.scope" in rel for rel in OPTIONAL["session-noswap"]), \
+        "Hyprland's login scope also holds the apps its binds start: no swap there would pin them too"
+    assert run(fake, "--undo", "--only", "session-noswap").returncode == 0
+    for rel in OPTIONAL["session-noswap"]:
+        assert not (fake / rel).exists(), rel
+    assert (fake / FILES["session"][0]).exists()
+
+
+def test_agents_get_a_low_weight_on_the_slice_where_they_meet_the_desktop():
+    ini = configparser.ConfigParser(interpolation=None)
+    ini.optionxform = str
+    ini.read_string((TUNE / FILES["batch"][0]).read_text())
+    assert dict(ini["Slice"]) == {"CPUWeight": "20"}
+    assert Path(FILES["batch"][0]).parent.name == "app-t3code.slice.d", "weights compete between siblings: the parent of every agent slice"
