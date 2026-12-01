@@ -186,7 +186,7 @@ Scope {
         if ("activeOutput" in osd) {
             const name = scr.name;
             osd.activeOutput = Qt.binding(() => {
-                const take = DictationLive.onStage || Activities.voxActive ? DictationLive.screen : "";
+                const take = DictationLive.onStage || Activities.voxActive ? DictationLive.takeScreen : "";
                 return take ? take === name : !Screens.focusedName || Screens.focusedName === name;
             });
         }

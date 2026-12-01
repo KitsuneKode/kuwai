@@ -1,0 +1,75 @@
+---
+title: "A dictation take: where the words live, where the text goes"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: rest
+    lg1: take
+    lg2: deliver
+    lg3: end
+  }
+  class lg0 tan
+  class lg1 blue
+  class lg2 purple
+  class lg3 teal
+  s0: Idle
+  s1: Private field: no words shown
+  s2: Words in the field
+  s3: Words in the pill (terminal)
+  s4: Words in the pill, you are elsewhere
+  s5: Words in the pill, old words left in the field
+  s6: Cancelled: nothing inserted
+  s7: Done: text in the take's window
+  s8: Private: never inserted
+  s9: Ended: old words removed when you come back
+  s10: Window closed: copied
+  s11: Visiting the window
+  s12: Text in, focus going back
+  s13: Visit interrupted
+  s14: Focus kept moving: kept for Bring it back
+  [*] --> s0
+  s0 --> s1: you start a take
+  s0 --> s2: you start a take
+  s0 --> s3: you start a take
+  s2 --> s4: the window closes or you switch away (Alt+Tab, Satty, launcher)
+  s2 --> s5: you switch away (Alt+Tab, Satty, launcher)
+  s3 --> s4: the window closes or you switch away (Alt+Tab, Satty, launcher)
+  s1 --> s6: you press Esc twice
+  s2 --> s6: you press Esc twice
+  s4 --> s2: you come back
+  s5 --> s2: you come back
+  s5 --> s4: the window closes
+  s4 --> s3: you come back
+  s3 --> s6: you press Esc twice
+  s1 --> s8: the text is ready
+  s2 --> s7: the text is ready
+  s3 --> s7: the text is ready
+  s4 --> s6: you press Esc twice
+  s5 --> s9: you press Esc twice
+  s4 --> s10: the text is ready
+  s4 --> s11: the text is ready
+  s5 --> s11: the text is ready
+  s9 --> s6: you come back later or the window closes
+  s11 --> s12: the field takes it
+  s11 --> s13: the window closes or you switch during the visit
+  s12 --> s7: focus goes back
+  s13 --> s10: the window closed mid-visit or it gives up
+  s13 --> s11: it tries once more
+  s13 --> s14: it gives up
+  s13 --> s9: it gives up
+  s9 --> s14: the window closes or you come back later
+  class s0 tan
+  class s1 blue
+  class s2 blue
+  class s3 blue
+  class s4 blue
+  class s5 blue
+  class s6 teal
+  class s7 teal
+  class s8 teal
+  class s9 teal
+  class s10 teal
+  class s11 purple
+  class s12 purple
+  class s13 purple
+  class s14 teal

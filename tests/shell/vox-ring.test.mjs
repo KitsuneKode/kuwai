@@ -418,6 +418,23 @@ describe('the pill sits under the island, on the take\'s screen', () => {
     expect('away' in pillWish('ticker', 1, there, 3, null, null, null, { away: true })).toBe(false);
     expect('away' in pillWish('ticker', 1, gone, 3, null, null, null, { away: false })).toBe(false);
   });
+  test('the take\'s window off-screen (another workspace, hidden): away too, and the pill has no window to sit on', () => {
+    const w = pillWish('ticker', 1, null, 3, null, null, null, { away: true });
+    expect(w.away).toBe(true);
+    expect(w.target).toBeNull();
+  });
+  test('the pill\'s monitor follows the take\'s window, else the one you are on', () => {
+    const live = readFileSync(new URL('../../shell/services/DictationLive.qml', import.meta.url), 'utf8');
+    const host = readFileSync(new URL('../../shell/modules/voxtype/VoxtypeHost.qml', import.meta.url), 'utf8');
+    const target = readFileSync(new URL('../../shell/modules/voxtype/VoxTarget.qml', import.meta.url), 'utf8');
+    expect(live).toContain('readonly property string takeScreen: seatScreen !== "" && Screens.present(seatScreen) ? seatScreen : Screens.focusedName || screen');
+    expect(target).toContain('DictationLive.seatScreen = on && b ? b.monitor : "";');
+    expect(host).toContain('? DictationLive.takeScreen : ""');
+  });
+  test('a panel that takes the keyboard says so before it has it (the fork reads it at the field\'s activation)', () => {
+    const owner = readFileSync(new URL('../../shell/services/KeyOwner.qml', import.meta.url), 'utf8');
+    expect(owner).toContain('blockWrites: true');
+  });
 });
 
 describe('the island says where it ends', () => {
@@ -428,7 +445,7 @@ describe('the island says where it ends', () => {
     expect(bar).toContain('onReachChanged: Island.setReach(screenName, reach)');
   });
   test('VoxTarget hands it to the pill, and looks again when focus moves mid-take', () => {
-    expect(target).toContain('{ under: VoxRing.under(Island.reaches, Theme.s2), away: on, at: takeAt, kind: seatKind, field: seatKind === "field" ? field : null, wait: waiting }');
+    expect(target).toContain('{ under: VoxRing.under(Island.reaches, Theme.s2), away: on && address !== "", at: takeAt, kind: seatKind, field: seatKind === "field" ? field : null, wait: waiting }');
     expect(target).toMatch(/monitorremoved\|activewindowv2\)\//);
   });
 });
@@ -470,6 +487,17 @@ describe('where the pill sits: above the field, on the seam, or under the island
     expect(fieldBox(narrow, null, 'com.t3tools.T3Code', perLine * 3).h).toBeGreaterThan(app.h + app.line * 2);
     expect(pillSeat(tiled, one, pill)).toBe('field');
     expect(pillSeat(max, fieldBox(max, null, 'com.t3tools.T3Code', 0), pill)).toBe('field');
+  });
+  test('T3 Code with its tree on (--force-renderer-accessibility): the real box, grown upward as the take adds lines', () => {
+    const app = COMPOSERS['com.t3tools.T3Code'];
+    const seen = { address: '0xa', x: 740, y: 1100, w: 918, h: 146, frame: { w: 2400, h: 1300 } };
+    const start = fieldBox(tiled, seen, 'com.t3tools.T3Code', 0);
+    expect(start).toMatchObject({ y: tiled.win.y + 1100, h: 146, from: 'field' });
+    const perLine = Math.floor((918 - app.pad) / app.charW);
+    const three = fieldBox(tiled, seen, 'com.t3tools.T3Code', perLine * 3);
+    expect(three.y).toBe(start.y - app.line * 2);
+    expect(three.y + three.h).toBe(start.y + start.h);
+    expect(fieldBox(tiled, seen, 'firefox', perLine * 3).y).toBe(start.y);
   });
   test('a terminal: no field, the bottom seam; a field filling most of the window: the seam', () => {
     expect(fieldBox(tiled, null, 'kitty', 0)).toBeNull();

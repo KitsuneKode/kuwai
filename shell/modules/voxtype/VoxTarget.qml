@@ -105,7 +105,7 @@ Scope {
     property bool fresh: false
     property real askedAt: 0
     function begin() { fresh = false; seeking.restart(); fieldWait.restart(); takeAt = Date.now(); fieldFile.reload(); targetFile.reload(); }
-    onOnChanged: if (!on) drawn = null
+    onOnChanged: if (!on) { drawn = null; DictationLive.seatScreen = ""; }
     Connections {
         target: Activities
         function onVoxSinceChanged() { targetFile.reload(); }
@@ -132,7 +132,7 @@ Scope {
     readonly property bool waiting: on && ((seeking.running && !fresh) || (fieldWait.running && VoxRing.fieldWait(box, fieldRead, cls, 0)))
 
     FileView { id: wishFile; path: root.runtime + "/kuwai/voxtype-pill.json"; printErrors: false }
-    readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictation, { hide: Notifs.sharing, contrast: Theme.contrast, tag: tagAt ? Object.assign({ monitor: box.monitor }, tagAt) : null }, { under: VoxRing.under(Island.reaches, Theme.s2), away: on, at: takeAt, kind: seatKind, field: seatKind === "field" ? field : null, wait: waiting }))
+    readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictation, { hide: Notifs.sharing, contrast: Theme.contrast, tag: tagAt ? Object.assign({ monitor: box.monitor }, tagAt) : null }, { under: VoxRing.under(Island.reaches, Theme.s2), away: on && address !== "", at: takeAt, kind: seatKind, field: seatKind === "field" ? field : null, wait: waiting }))
     onWishChanged: wishFile.setText(wish + "\n")
     Timer { interval: 1500; running: true; onTriggered: wishFile.setText(root.wish + "\n") }
 
@@ -150,6 +150,7 @@ Scope {
     property Spring gh: Spring { tier: Theme.springSlow }
     onBoxChanged: {
         const b = box;
+        DictationLive.seatScreen = on && b ? b.monitor : "";
         if (!b) return;
         const jump = !on || !drawn || drawn.monitor !== b.monitor;
         drawn = b;
