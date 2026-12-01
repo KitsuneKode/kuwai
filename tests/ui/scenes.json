@@ -214,7 +214,8 @@
   "cover-sample.png": "copy:tests/ui/fixtures/cover-sample.png",
   "walls/bright.jpg": "copy:tests/ui/fixtures/wall-bright.jpg",
   "face.png": "copy:tests/ui/fixtures/face-sample.png",
-  "walls/night.jpg": "copy:tests/ui/fixtures/wall-night.jpg"
+  "walls/night.jpg": "copy:tests/ui/fixtures/wall-night.jpg",
+  "walls/busy.jpg": "copy:tests/ui/fixtures/wall-busy.jpg"
  },
  "scenes": [
   {
@@ -2592,6 +2593,139 @@
      ]
     }
    }
+  },
+  {
+   "id": "theme/koipond-idle",
+   "name": "theme",
+   "panel": "ThemePanel",
+   "kind": "typical",
+   "props": {
+    "mode": "live",
+    "loading": false,
+    "liveListed": true,
+    "touched": true,
+    "current": 1
+   },
+   "set": [
+    [
+     "KoiRender",
+     "state",
+     "idle"
+    ],
+    [
+     "KoiRender",
+     "progress",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "theme/koipond-rendering",
+   "name": "theme",
+   "panel": "ThemePanel",
+   "kind": "typical",
+   "props": {
+    "mode": "live",
+    "loading": false,
+    "liveListed": true,
+    "touched": true,
+    "current": 1
+   },
+   "set": [
+    [
+     "KoiRender",
+     "state",
+     "rendering"
+    ],
+    [
+     "KoiRender",
+     "progress",
+     42
+    ]
+   ]
+  },
+  {
+   "id": "theme/koipond-ready",
+   "name": "theme",
+   "panel": "ThemePanel",
+   "kind": "typical",
+   "props": {
+    "mode": "live",
+    "loading": false,
+    "liveListed": true,
+    "touched": true,
+    "current": 1,
+    "live": [
+     {
+      "name": "koipond-natural-7",
+      "path": "/home/test/pond.mp4",
+      "thumb": "",
+      "current": true
+     }
+    ]
+   },
+   "set": [
+    [
+     "KoiRender",
+     "state",
+     "idle"
+    ],
+    [
+     "KoiRender",
+     "progress",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "theme/koipond-failed",
+   "name": "theme",
+   "panel": "ThemePanel",
+   "kind": "typical",
+   "props": {
+    "mode": "live",
+    "loading": false,
+    "liveListed": true,
+    "touched": true,
+    "current": 1
+   },
+   "set": [
+    [
+     "KoiRender",
+     "state",
+     "failed"
+    ],
+    [
+     "KoiRender",
+     "progress",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "theme/koipond-low-memory",
+   "name": "theme",
+   "panel": "ThemePanel",
+   "kind": "worst",
+   "props": {
+    "mode": "live",
+    "loading": false,
+    "liveListed": true,
+    "touched": true,
+    "current": 1
+   },
+   "set": [
+    [
+     "KoiRender",
+     "state",
+     "failed"
+    ],
+    [
+     "KoiRender",
+     "message",
+     "Not enough free memory to render the pond: 2.1 GB free, 4.5 GB needed. Close some apps and try again."
+    ]
+   ]
   },
   {
    "id": "theme/first-use",
@@ -20513,6 +20647,32 @@
    ]
   },
   {
+   "id": "lock/opening",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true,
+    "u": 0.99
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaper",
+     "/home/test/walls/bright.jpg"
+    ]
+   ],
+   "midway": true,
+   "needsShader": true
+  },
+  {
    "id": "voxring/window",
    "name": "voxring",
    "panel": "../voxtype/VoxTarget",
@@ -35964,8 +36124,8 @@
       {
        "id": "temp",
        "level": "warn",
-       "glyph": "\udb81\udd0f",
-       "title": "CPU at 96\u00b0",
+       "glyph": "󰔏",
+       "title": "CPU at 96°",
        "detail": "cooling"
       }
      ]
@@ -36114,6 +36274,71 @@
      "Caffeine",
      "until",
      0
+    ],
+    [
+     "Caffeine",
+     "news",
+     true
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/caffeine-quiet",
+   "set": [
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ],
+    [
+     "Caffeine",
+     "news",
+     false
     ]
    ]
   },
@@ -36222,6 +36447,11 @@
      "Caffeine",
      "until",
      0
+    ],
+    [
+     "Caffeine",
+     "news",
+     true
     ]
    ]
   },
@@ -36260,8 +36490,8 @@
       {
        "id": "temp",
        "level": "warn",
-       "glyph": "\udb81\udd0f",
-       "title": "CPU at 96\u00b0",
+       "glyph": "󰔏",
+       "title": "CPU at 96°",
        "detail": "cooling"
       }
      ]
@@ -36286,7 +36516,7 @@
      "now",
      {
       "kind": "focus",
-      "glyph": "\udb81\udd94",
+      "glyph": "󰖔",
       "label": "Do Not Disturb",
       "value": "On",
       "ring": -1,
@@ -42635,6 +42865,596 @@
    ]
   },
   {
+   "id": "settings/account-over-bright",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ],
+   "ground": "walls/bright.jpg"
+  },
+  {
+   "id": "settings/account-over-busy",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ],
+   "ground": "walls/busy.jpg"
+  },
+  {
+   "id": "settings/account-over-dark",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "account"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ],
+   "ground": "walls/night.jpg"
+  },
+  {
+   "id": "settings/account-after-switch",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "appearance"
+   },
+   "set": [
+    [
+     "Account",
+     "pinned",
+     true
+    ],
+    [
+     "Account",
+     "loaded",
+     true
+    ],
+    [
+     "Account",
+     "failed",
+     false
+    ],
+    [
+     "Account",
+     "info",
+     {
+      "user": "ada",
+      "uid": 1000,
+      "home": "/home/ada",
+      "realName": "Ada Lovelace",
+      "accounts": true,
+      "icon": "/var/lib/AccountsService/icons/ada",
+      "face": "/home/test/face.png",
+      "admin": true,
+      "groups": [
+       "ada",
+       "audio",
+       "docker",
+       "input",
+       "video",
+       "wheel"
+      ],
+      "disk": {
+       "total": 512000000000,
+       "free": 148000000000,
+       "used": 364000000000
+      },
+      "autologin": {
+       "on": false,
+       "where": ""
+      },
+      "keyring": {
+       "present": true,
+       "followsPam": false
+      },
+      "fingerprint": {
+       "service": true,
+       "reader": true,
+       "name": "Synaptics Sensors",
+       "enrolled": [
+        "right-index-finger"
+       ],
+       "pam": true,
+       "stages": 8,
+       "scan": "press"
+      },
+      "camera": true,
+      "chooser": true
+     }
+    ],
+    [
+     "Account",
+     "pictures",
+     [
+      {
+       "path": "/home/test/walls/bright.jpg",
+       "name": "bright.jpg"
+      },
+      {
+       "path": "/home/test/cover-sample.png",
+       "name": "cover-sample.png"
+      },
+      {
+       "path": "/home/test/face.png",
+       "name": "face.png"
+      }
+     ]
+    ],
+    [
+     "Account",
+     "picturesLoaded",
+     true
+    ],
+    [
+     "Account",
+     "draft",
+     ""
+    ],
+    [
+     "Account",
+     "countdown",
+     0
+    ],
+    [
+     "Account",
+     "pwOpen",
+     false
+    ],
+    [
+     "Account",
+     "pwOutcome",
+     null
+    ],
+    [
+     "Account",
+     "stagedForm",
+     null
+    ],
+    [
+     "Account",
+     "enrolling",
+     ""
+    ],
+    [
+     "Account",
+     "fingerNote",
+     ""
+    ],
+    [
+     "Account",
+     "pictureNote",
+     ""
+    ],
+    [
+     "Account",
+     "nameNote",
+     ""
+    ]
+   ],
+   "ground": "walls/busy.jpg",
+   "late": [
+    [
+     "Island",
+     "settingsPage",
+     "account"
+    ]
+   ],
+   "motion": true
+  },
+  {
+   "id": "settings/appearance-over-busy",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "appearance"
+   },
+   "ground": "walls/busy.jpg"
+  },
+  {
    "id": "settings/account-no-picture",
    "name": "settings",
    "panel": "SettingsPanel",
@@ -46676,6 +47496,403 @@
     "targets": "@screens",
     "engaged": "@notif:0"
    }
+  },
+  {
+   "id": "cleanup/caches-disks",
+   "name": "cleanup",
+   "panel": "CleanupPanel",
+   "kind": "typical",
+   "props": {
+    "view": "caches",
+    "storage": {
+     "at": 0,
+     "disk": {
+      "total": 511101108224,
+      "used": 384184824627,
+      "free": 126701535232
+     },
+     "items": [
+      {
+       "id": "pacman",
+       "label": "Package downloads (pacman)",
+       "bytes": 10522669875,
+       "tag": "check first",
+       "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+       "clearable": false
+      },
+      {
+       "id": "bun",
+       "label": "Bun downloads",
+       "bytes": 2899102924,
+       "tag": "comes back",
+       "why": "Bun fetches them again on the next install",
+       "clearable": true
+      },
+      {
+       "id": "npm",
+       "label": "npm downloads",
+       "bytes": 1503238553,
+       "tag": "comes back",
+       "why": "npm fetches them again on the next install",
+       "clearable": true
+      },
+      {
+       "id": "uv",
+       "label": "Python packages (uv)",
+       "bytes": 708669603,
+       "tag": "comes back",
+       "why": "uv downloads them again when a project needs them",
+       "clearable": true
+      },
+      {
+       "id": "go",
+       "label": "Go build cache",
+       "bytes": 644245094,
+       "tag": "comes back",
+       "why": "Go rebuilds it on the next build",
+       "clearable": true
+      },
+      {
+       "id": "trash",
+       "label": "Trash",
+       "bytes": 214748364,
+       "tag": "check first",
+       "why": "What you deleted: look before you empty it",
+       "clearable": false
+      }
+     ],
+     "disks": [
+      {
+       "mount": "/",
+       "name": "System",
+       "total": 194000000000,
+       "used": 162960000000,
+       "free": 31040000000,
+       "pct": 84,
+       "limit": 75,
+       "perWeek": 1288490188,
+       "days": null,
+       "state": ""
+      },
+      {
+       "mount": "/home/me/Depot",
+       "name": "Depot",
+       "total": 213000000000,
+       "used": 132060000000,
+       "free": 80940000000,
+       "pct": 62,
+       "limit": 80,
+       "perWeek": 3328599654,
+       "days": 12,
+       "state": ""
+      },
+      {
+       "mount": "/home/me/Storage",
+       "name": "Storage",
+       "total": 120000000000,
+       "used": 72000000000,
+       "free": 48000000000,
+       "pct": 60,
+       "limit": 80,
+       "perWeek": 0,
+       "days": null,
+       "state": ""
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "cleanup/caches-disks-worst",
+   "name": "cleanup",
+   "panel": "CleanupPanel",
+   "kind": "worst",
+   "props": {
+    "view": "caches",
+    "storage": {
+     "at": 0,
+     "disk": {
+      "total": 2047625658368,
+      "used": 2029372047360,
+      "free": 18253611008
+     },
+     "items": [
+      {
+       "id": "pacman",
+       "label": "Package downloads (pacman)",
+       "bytes": 51754355916,
+       "tag": "check first",
+       "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+       "clearable": false
+      },
+      {
+       "id": "paru",
+       "label": "AUR builds (paru)",
+       "bytes": 33822867456,
+       "tag": "check first",
+       "why": "Sources and builds of AUR packages; paru -Sc asks what to remove",
+       "clearable": false
+      },
+      {
+       "id": "bun",
+       "label": "Bun downloads",
+       "bytes": 24373939404,
+       "tag": "comes back",
+       "why": "Bun fetches them again on the next install",
+       "clearable": true
+      },
+      {
+       "id": "npm",
+       "label": "npm downloads",
+       "bytes": 15461882265,
+       "tag": "comes back",
+       "why": "npm fetches them again on the next install",
+       "clearable": true
+      },
+      {
+       "id": "pnpm",
+       "label": "pnpm store (unused)",
+       "bytes": 9771050598,
+       "tag": "comes back",
+       "why": "Only packages no project links to are removed",
+       "clearable": true
+      },
+      {
+       "id": "uv",
+       "label": "Python packages (uv)",
+       "bytes": 7086696038,
+       "tag": "comes back",
+       "why": "uv downloads them again when a project needs them",
+       "clearable": true
+      },
+      {
+       "id": "pip",
+       "label": "Python packages (pip)",
+       "bytes": 3543348019,
+       "tag": "comes back",
+       "why": "Downloads pip fetches again on the next install",
+       "clearable": true
+      },
+      {
+       "id": "go",
+       "label": "Go build cache",
+       "bytes": 2791728742,
+       "tag": "comes back",
+       "why": "Go rebuilds it on the next build",
+       "clearable": true
+      },
+      {
+       "id": "yarn",
+       "label": "Yarn downloads",
+       "bytes": 1288490188,
+       "tag": "comes back",
+       "why": "Yarn fetches them again on the next install",
+       "clearable": true
+      },
+      {
+       "id": "thumbnails",
+       "label": "Thumbnails",
+       "bytes": 966367641,
+       "tag": "comes back",
+       "why": "Previews file managers draw again when they need them",
+       "clearable": true
+      },
+      {
+       "id": "trash",
+       "label": "Trash",
+       "bytes": 12884901888,
+       "tag": "check first",
+       "why": "What you deleted: look before you empty it",
+       "clearable": false
+      }
+     ],
+     "disks": [
+      {
+       "mount": "/",
+       "name": "System",
+       "total": 2047000000000,
+       "used": 2047000000000,
+       "free": 0,
+       "pct": 100,
+       "limit": 75,
+       "perWeek": 979682040217,
+       "days": null,
+       "state": ""
+      },
+      {
+       "mount": "/mnt/a",
+       "name": "Samsung Portable SSD T9 Shield Backup Archive 2026",
+       "total": 4000000000000,
+       "used": 3160000000000,
+       "free": 840000000000,
+       "pct": 79,
+       "limit": 80,
+       "perWeek": 52076478464,
+       "days": 0,
+       "state": ""
+      },
+      {
+       "mount": "/mnt/b",
+       "name": "Depot",
+       "total": 213000000000,
+       "used": 25560000000,
+       "free": 187440000000,
+       "pct": 12,
+       "limit": 80,
+       "perWeek": 107374182,
+       "days": 2,
+       "state": ""
+      },
+      {
+       "mount": "/mnt/c",
+       "name": "Storage",
+       "total": 120000000000,
+       "used": 36000000000,
+       "free": 84000000000,
+       "pct": 30,
+       "limit": 80,
+       "perWeek": 0,
+       "days": null,
+       "state": ""
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/disk-quiet",
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "a",
+       "status": "running",
+       "title": "Refactor the notch"
+      },
+      {
+       "thread": "b",
+       "status": "running",
+       "title": "Pill states"
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "disk-trend:/",
+       "level": "warn",
+       "quiet": true,
+       "glyph": "󰋊",
+       "panel": "cleanup",
+       "title": "System disk at 84%, over its 75% limit",
+       "detail": "+1.2 GB a week · 28 GB free"
+      }
+     ]
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+1200000ms",
+       "end": "@now+3000000ms",
+       "title": "Standup",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/disk-soon-alone",
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "disk-trend:/d",
+       "level": "warn",
+       "quiet": true,
+       "glyph": "󰋊",
+       "panel": "cleanup",
+       "title": "Depot disk reaches its limit in 12 days",
+       "detail": "62% now · +3.3 GB a week"
+      }
+     ]
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ]
+   ]
   },
   {
    "id": "island/usage-card",

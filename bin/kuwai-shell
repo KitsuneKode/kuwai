@@ -79,11 +79,12 @@ fall_back() {
     relock
     local log=$1 why
     why=$(strings "$log" 2>/dev/null | grep -m3 'caused by' | sed 's/^[^c]*caused by //' | paste -sd ' ' | cut -c1-220)
+    why=${why:-it stopped unexpectedly}
     echo "kuwai-shell: the shell didn't load: $why" >&2
     local bar="Waybar is up meanwhile; "
     waybar_start || bar=""
     systemctl --user start hypridle.service 2>/dev/null
-    notify_critical "The island didn't load" "${why:-see the Quickshell log} · ${bar}saving a fixed QML file reloads the island"
+    notify_critical "The island didn't load" "$why · ${bar}saving a fixed QML file reloads the island"
 }
 
 broken() {
@@ -121,7 +122,11 @@ prune_runs() {
 
 prepare() {
     prune_runs
-    "$KUWAI/bin/kuwai-migrate"
+    local migration_status=0
+    timeout -k 1s 10s "$KUWAI/bin/kuwai-migrate" </dev/null || migration_status=$?
+    if [ "$migration_status" = 124 ] || [ "$migration_status" = 137 ]; then
+        echo "kuwai-shell: startup updates exceeded their deadline; starting the shell" >&2
+    fi
     if ! systemctl --user -q is-active kuwai-auth.service plasma-polkit-agent.service 2>/dev/null; then
         systemctl --user reset-failed kuwai-auth.service 2>/dev/null
         systemctl --user start kuwai-auth.service 2>/dev/null || systemctl --user start plasma-polkit-agent.service 2>/dev/null
@@ -212,10 +217,12 @@ start_unit() {
         log=$(newest_log)
         if failed_to_load "$log"; then
             echo "kuwai-shell: the shell didn't load (systemd retries it; after five tries Waybar takes over until the next save)" >&2
+            "$KUWAI/bin/kuwai-handoff-log" "${KUWAI_HANDOFF_ID:-unknown}" shell-failed 2>/dev/null
             exit 1
         fi
         if loaded "$log" && systemctl --user -q is-active "$UNIT"; then
             [ "$(owner_pid)" = "$(unit_pid)" ] || echo "kuwai-shell: running; notifications stay with pid $(owner_pid) until it exits" >&2
+            "$KUWAI/bin/kuwai-handoff-log" "${KUWAI_HANDOFF_ID:-unknown}" shell-loaded 2>/dev/null
             exit 0
         fi
         sleep 0.1

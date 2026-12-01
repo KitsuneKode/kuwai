@@ -74,7 +74,10 @@ def test_proc_socket_inodes_name_the_owner_without_ss(tmp_path, monkeypatch):
     ])
     net(proc, "tcp6", [tcp_line("00000000000000000000000001000000", 3000, 112, remote="0" * 32 + ":0000")])
 
-    rows = m.scan(str(proc))
+    try:
+        rows = m.scan(str(proc))
+    finally:
+        locked.chmod(0o700)
     assert rows == [
         {"port": 3000, "proc": "node", "what": "next dev", "project": "shop", "pid": 101, "start": 5000,
          "age": 100, "agent": "Codex", "parentApp": "", "memBytes": 0, "host": "127.0.0.1", "local": True, "cpu": 0.0}
@@ -271,3 +274,21 @@ def test_home_cwd_excludes_systemd_user_service_but_keeps_interactive_server(tmp
     net(proc, "tcp6", [])
     rows = m.scan(str(proc))
     assert [(r["pid"], r["port"]) for r in rows] == [(302, 8080)]
+
+
+def test_cpu_snapshot_pruning_is_scoped_to_stale_managed_names(tmp_path, monkeypatch):
+    ports = module()
+    monkeypatch.delenv("KUWAI_PORTS_STATE", raising=False)
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    parent = tmp_path / "kuwai/ports"
+    parent.mkdir(parents=True)
+    old = parent / "cpu-0123456789ab.json"
+    recent = parent / "cpu-0123456789ac.json"
+    other = parent / "other.json"
+    for path in (old, recent, other):
+        path.write_text("{}")
+    os.utime(old, (1, 1))
+    os.utime(other, (1, 1))
+    ports.cpu_percents({}, proc=tmp_path / "proc", up=2)
+    assert not old.exists()
+    assert recent.exists() and other.exists()

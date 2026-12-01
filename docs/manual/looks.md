@@ -55,6 +55,40 @@ kuwai-wall play NAME|FILE               # play one now
 
 Live wallpapers are stored in `~/Pictures/live-wallpapers/` (or a theme's `wallpapers/live/`). Step through them with **`Super+Ctrl+]`** and **`Super+Ctrl+[`**. They pause automatically when windows cover them and stay off on battery unless enabled in Settings.
 
+### Koi pond
+
+Select **Live → Koi pond → Render**. You can close the picker while it renders; the card shows its progress. Each render makes two films from the same frames: the day loop for the live wallpaper, and a darker night film for the screensaver, listed as **Screensaver → Night · Koi pond**. On battery the pond screensaver shows a still.
+
+```sh
+kuwai wall koipond
+kuwai wall koipond --look garden --seed 17
+kuwai wall koipond --look lagoon --seed 31 --seconds 60 --res 3840x2160 --fps 30
+```
+
+The default captures natural seed 7 at 2560×1440 and 60 fps for 75 seconds. The last 1.5 seconds blend into the opening, giving a seamless 73.5-second loop. Garden, lagoon and ink have their own default seeds. On an i5-13450HX with an RTX 4050 the default takes 6 to 8 minutes and makes a 186 MB day loop and an 80 MB night film. Rendering runs at idle CPU and I/O priority and needs hardware WebGL2 in Chromium or Google Chrome, Git, npm and FFmpeg. The first render downloads the pinned source and its build dependencies into the user cache.
+
+A render works in 10-second pieces. If the browser stops sending frames, only that piece is rendered again, up to twice. If it still fails, run the same command again: it continues from the last finished piece. The pond is the same, frame for frame, on every run, so the pieces join without a seam. A render won't start when free memory and swap together are short (about 4.5 GB at 2560×1440); it says how much is free.
+
+The pond and the picker preview use the work of the koipond contributors, copyright 2026, under the MIT licence. [Pinned source and licence](https://github.com/Himanshu-Sangshetti/koipond/blob/c651e3f4b17ed8900469607b3fade7da2722fc3f/LICENSE)
+
+#### What playing it costs
+
+Measured on one 2560×1440 screen on the same laptop. Power is the change in CPU package power, which is noisy:
+
+| Playing | Player CPU | Intel GPU | Power |
+| --- | --- | --- | --- |
+| Pond wallpaper, 60 fps | 59 % of a core | never idle | +5 W |
+| Pond wallpaper, 60 fps, two screens | 169 % | never idle | +20 W |
+| Pond wallpaper cut to 30 fps | 35 % | awake 59 % | — |
+| A 1440p 30 fps H.264 clip, for comparison | 17 % | awake 58 % | — |
+| Night pond screensaver, both screens | 23 % | never idle | +10 W, and it wakes the NVIDIA GPU (+8 W) |
+
+The pond costs about three times an ordinary clip because it is 60 fps and 10-bit, and every decoded frame is copied back from the GPU. `--fps 30` roughly halves it. The wallpaper pauses behind windows and stops on battery unless you allow it in Settings.
+
+#### Interaction
+
+koipond's own Linux wallpaper reacts to the pointer: wakes, splashes and feeding. It is not part of kuwai. It would keep a browser engine and the water simulation running on every screen while the desktop shows, which costs more than the most expensive line above, and it needs pointer input on the wallpaper layer. The screensaver can't use a tap ripple, because any input ends it. A ripple drawn over the wallpaper where you click an empty desktop would cost nothing at rest, but the fish wouldn't react, so it would read as a sticker on the water. Neither is planned.
+
 ## Screensavers
 
 Several styles are available in **`Themes → Screensaver`** or **`Settings → Screensaver`**:

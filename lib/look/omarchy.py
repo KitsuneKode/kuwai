@@ -191,6 +191,9 @@ def here(lib_dir):
 
 
 def current_colors(config_home):
+    state = os.path.expanduser("~/.local/state/omarchy/current/theme/colors.toml")
+    if os.path.isfile(state):
+        return state
     return os.path.join(config_home, "omarchy", "current", "theme", "colors.toml")
 
 

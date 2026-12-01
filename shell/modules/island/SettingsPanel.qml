@@ -251,10 +251,10 @@ FocusScope {
             height: sideCol.implicitHeight
             FluidHighlight {
                 z: 0
-                target: settings.query || settings.current < 0 ? null : settings.current === 0 ? meRow : sideRep.itemAt(settings.current - 1)
+                target: settings.query || settings.current < 0 ? null : settings.current === 0 ? meRow : sideRep.count > 0 ? sideRep.itemAt(settings.current - 1) : null
                 lit: target !== null
                 radius: Theme.r2
-                fill: Theme.wash(2)
+                fill: Theme.platter
                 glideKeys: true
             }
         Column {
@@ -323,7 +323,7 @@ FocusScope {
                     width: parent.width
                     height: Math.max(Theme.sp(44), resText.implicitHeight + 12)
                     radius: 9
-                    color: on ? Theme.wash(2) : resArea.containsMouse ? Theme.rowHover : "transparent"
+                    color: on ? Theme.platter : resArea.containsMouse ? Theme.rowHover : "transparent"
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                     Rectangle {
                         id: resChip
@@ -757,18 +757,7 @@ FocusScope {
             id: kbPage
             spacing: 18
             readonly property string kuwai: Paths.bin + "/kuwai"
-            property var kv: ({})
-            FileView {
-                path: Paths.stateHome + "/kuwai/state"
-                watchChanges: true
-                printErrors: false
-                onFileChanged: reload()
-                onLoaded: {
-                    const o = {};
-                    for (const l of text().split("\n")) { const i = l.indexOf("="); if (i > 0) o[l.slice(0, i)] = l.slice(i + 1); }
-                    kbPage.kv = o;
-                }
-            }
+            readonly property var kv: SessionState.values
             readonly property var layouts: String(kv.kb_layout || "us").split(",").filter(x => x)
             readonly property var choices: [
                 { id: "us", label: "English (US)" }, { id: "gb", label: "English (UK)" }, { id: "de", label: "German" },
@@ -879,18 +868,7 @@ FocusScope {
             id: ptCol
             spacing: 18
             readonly property string kuwai: Paths.bin + "/kuwai"
-            property var kv: ({})
-            FileView {
-                path: Paths.stateHome + "/kuwai/state"
-                watchChanges: true
-                printErrors: false
-                onFileChanged: reload()
-                onLoaded: {
-                    const o = {};
-                    for (const l of text().split("\n")) { const i = l.indexOf("="); if (i > 0) o[l.slice(0, i)] = l.slice(i + 1); }
-                    ptCol.kv = o;
-                }
-            }
+            readonly property var kv: SessionState.values
             readonly property var defaults: ({ speed: "-0.5", accel: "flat", "mouse-natural": "off", "trackpad-natural": "on", tap: "on", "trackpad-scroll": "0.7" })
             function get(k) { return kv["ptr." + k] || defaults[k]; }
             function set(k, v) { Quickshell.execDetached([kuwai, "pointer", k, String(v)]); }

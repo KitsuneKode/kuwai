@@ -17,6 +17,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.config
 import "authWords.mjs" as AuthWords
+import "newWindow.mjs" as NewWindow
 
 Singleton {
     id: root
@@ -76,23 +77,14 @@ Singleton {
     // kuwai's workspace model (features.lua `desktops`): "desktops" (every
     // screen switches together; one row of pills everywhere), "per_screen",
     // or "global". Read from kuwai's state file.
-    property string workspaceModel: "per_screen"
-    FileView {
-        path: Paths.stateHome + "/kuwai/state"
-        watchChanges: true; printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            const t = text();
-            const m = t.match(/^workspace_model=(\S+)/m);
-            root.workspaceModel = m ? m[1] : "per_screen";
-            // Each screen's workspace block, as kuwai assigned it (wsbase.DP-3=10).
-            const bases = {};
-            const rx = /^wsbase\.(\S+)=(\d+)$/gm;   // (no String.matchAll in QML's engine)
-            for (let b = rx.exec(t); b; b = rx.exec(t)) bases[b[1]] = Number(b[2]);
-            root.wsBases = bases;
+    readonly property string workspaceModel: SessionState.values.workspace_model || "per_screen"
+    readonly property var wsBases: {
+        const bases = {};
+        for (const [name, value] of Object.entries(SessionState.values)) {
+            if (name.startsWith("wsbase.") && /^\d+$/.test(value)) bases[name.slice(7)] = Number(value);
         }
+        return bases;
     }
-    property var wsBases: ({})
     readonly property bool desktops: workspaceModel === "desktops"
 
     // A password prompt is waiting (kuwai's polkit agent, shell-auth, writes
@@ -136,7 +128,7 @@ Singleton {
     property string authCgroup: ""
     Timer { interval: 4000; repeat: true; running: root.authWant !== ""; onTriggered: procFile.reload() }
     readonly property bool authLive: authWant !== "" && authAlive
-    FileView { id: summonFile; path: Paths.runtime + "/kuwai/auth-summon"; printErrors: false }
+    FileView { id: summonFile; atomicWrites: true; path: Paths.runtime + "/kuwai/auth-summon"; printErrors: false }
     function summonAuth(screenName) { summonFile.setText(screenName + "\n"); }
     // Minimal island: reveal the resting details for a moment (Super+Alt+I, or
     // the pointer nearing the top edge by the island).
@@ -255,15 +247,33 @@ Singleton {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name !== "openwindow" || !root.panel || root.panel === "switcher") return;
-            if (Date.now() - Math.max(Apps.lastLaunchAt, Apps.lastUserLaunchAt) > 5000) return;
+            if (event.name !== "openwindow") return;
+            if (root.notchMenu && !root.panel) {
+                const to = root.yieldsTo(event.data);
+                if (to) { root.closeNotchMenu(); root.giveFocus(to); }
+                return;
+            }
+            if (!root.panel || root.panel === "switcher") return;
+            const launched = Date.now() - Math.max(Apps.lastLaunchAt, Apps.lastUserLaunchAt) <= 5000;
+            const addr = launched ? NewWindow.parseOpen(event.data).address : root.keyless ? "" : root.yieldsTo(event.data);
+            if (!addr) return;
             root.close();
             // Give the new window the keyboard (the panel held it): Super+Q
             // and typing then go to the window you're looking at.
-            const addr = String(event.data || "").split(",")[0];
             root.giveFocus(addr);
         }
     }
+    function shownWorkspaces() {
+        const names = [];
+        for (const m of Hyprland.monitors.values) {
+            if (m.activeWorkspace) names.push(m.activeWorkspace.name);
+            const special = m.lastIpcObject && m.lastIpcObject.specialWorkspace;
+            if (special && special.name) names.push(special.name);
+        }
+        return names;
+    }
+    function yieldsTo(data) { return NewWindow.takesKeyboard(data, shownWorkspaces()); }
+    signal dismissed()
     // Give a window that just opened the keyboard, once the surface that held
     // it has let go (the island, the clipboard, the assistant).
     function giveFocus(addr) {
@@ -331,6 +341,7 @@ Singleton {
     property var uses: ({})
     FileView {
         id: usesFile
+        atomicWrites: true
         path: Paths.stateHome + "/kuwai/launcher.json"
         printErrors: false
         onLoaded: { try { const d = JSON.parse(text()); root.uses = d.counts || d || {}; } catch (e) { root.uses = {}; } }

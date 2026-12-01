@@ -18,12 +18,13 @@ import qs.components
 import qs.config
 import qs.services
 import qs.modules.lock
+import qs.modules.island
 
 ShellRoot {
     Window {
         id: scene
         visible: true
-        width: 480; height: 460
+        width: 480; height: 640
         color: Theme.glassSolid
         property int went: 0                  // times the row said it was leaving
 
@@ -38,6 +39,23 @@ ShellRoot {
             SwipeAway { id: swipe; span: row.width; onLeaving: scene.went++ }
         }
         LockNotifs { id: lockStack; x: 25; y: 120 }
+        Rectangle {
+            id: panelBox
+            x: 40; y: 470
+            width: 400; height: 140
+            color: Theme.pill
+            property int clicks: 0
+            MouseArea { anchors.fill: parent; onClicked: panelBox.clicks++ }
+            QtObject {
+                id: fakeBar
+                property real pull: 0
+                property int lets: 0
+                property real lastV: 0
+                function panelPull(up) { pull = up; }
+                function panelLet(v) { lets++; lastV = v; }
+            }
+            PanelEdgeSwipe { id: panelEdge; z: -1; bar: fakeBar; y: parent.height - height; width: parent.width; height: 36 }
+        }
         Component {
             id: note
             QtObject {
@@ -200,6 +218,24 @@ ShellRoot {
                 driver.wait(600);
                 if (Notifs.items.length !== 3) { scene.fail("a flick cleared a code on the lock screen"); return; }
                 Notifs.shareKnown = false;
+
+                const ex = panelBox.x + 200, ey = panelBox.y + panelBox.height - 18;
+                driver.mouseClick(scene.contentItem, ex, ey, Qt.LeftButton);
+                driver.wait(50);
+                if (panelBox.clicks !== 1 || fakeBar.lets !== 0) { scene.fail("a tap on a panel's edge did not reach the control under it"); return; }
+                driver.mousePress(scene.contentItem, ex, ey, Qt.LeftButton);
+                for (let i = 1; i <= 10; i++) driver.mouseMove(scene.contentItem, ex, ey - 6 * i, 20, Qt.LeftButton);
+                if (!scene.near(fakeBar.pull, 60, 1)) { scene.fail("60 px up a panel's edge did not pull the island 60 px (pulled " + fakeBar.pull + ")"); return; }
+                driver.mouseMove(scene.contentItem, ex, ey - 80, 20, Qt.LeftButton);
+                if (!scene.near(fakeBar.pull, 80, 1)) { scene.fail("20 more px of pointer did not pull 20 more px"); return; }
+                driver.wait(180);
+                driver.mouseRelease(scene.contentItem, ex, ey - 80, Qt.LeftButton);
+                if (fakeBar.lets !== 1 || Math.abs(fakeBar.lastV) > 0.05) { scene.fail("let go stopped, the edge did not hand over a still release"); return; }
+                if (panelBox.clicks !== 1) { scene.fail("a swipe on a panel's edge also clicked the control under it"); return; }
+                driver.mousePress(scene.contentItem, ex, ey, Qt.LeftButton);
+                for (let i = 1; i <= 4; i++) driver.mouseMove(scene.contentItem, ex, ey - 12 * i, 8, Qt.LeftButton);
+                driver.mouseRelease(scene.contentItem, ex, ey - 48, Qt.LeftButton);
+                if (fakeBar.lets !== 2 || fakeBar.lastV > -Theme.swipeFlick) { scene.fail("a flick up a panel's edge did not hand over its speed (" + fakeBar.lastV + " px/ms)"); return; }
 
                 scene.contentItem.grabToImage(result => {
                     console.log(result.saveToFile("/out/gestures.png") ? "UI_SMOKE_CAPTURED" : "UI_SMOKE_FAILED: capture failed");

@@ -205,7 +205,7 @@ Item {
         + (agentsMasked && agentsPresent ? 1 : 0)
         + (musicMasked && !!player ? 1 : 0)
         + (caffeineHidden && Caffeine.on ? 1 : 0)
-    property bool caffeineHidden: false
+    property bool caffeineHidden: !Caffeine.news
     Connections { target: Caffeine; function onOnChanged() { split.caffeineHidden = false; if (Caffeine.on) caffeineFold.restart(); } }
     Timer { id: caffeineFold; interval: 8000; onTriggered: split.caffeineHidden = true }
     readonly property bool hasHidden: hiddenCount > 0 || Island.rehearseHiddenMarks.length > 0

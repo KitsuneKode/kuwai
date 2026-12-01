@@ -32,12 +32,17 @@ Singleton {
 
     FileView { id: pamPassword; path: root.active ? "/etc/pam.d/omarchy-lock-password" : ""; blockLoading: true; printErrors: false }
     FileView { id: pamFinger; path: root.active ? "/etc/pam.d/omarchy-lock-fingerprint" : ""; blockLoading: true; printErrors: false }
-    property var lockPam: Contract.lockPam(pamPassword.loaded, pamFinger.loaded)
+    FileView {
+        path: root.active ? "/etc/pam.d" : ""
+        printErrors: false
+        watchChanges: true
+        onFileChanged: root.refreshPam()
+    }
+    readonly property var lockPam: Contract.lockPam(pamPassword.loaded, pamFinger.loaded)
     function refreshPam() {
         if (!active) return;
         pamPassword.reload();
         pamFinger.reload();
-        lockPam = Contract.lockPam(pamPassword.loaded, pamFinger.loaded);
     }
 
     function adaptNotif(hints, out) {

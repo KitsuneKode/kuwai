@@ -9,8 +9,7 @@
 //   KUWAI_GREETER_WALL     the picture behind it (default: the astronaut
 //                          SDDM theme's, which this replaces)
 //   KUWAI_GREETER_ACCENT   its accent (default: that picture's pink)
-//   KUWAI_SESSION          the session command (default: your login shell
-//                          starting Hyprland, as SDDM did)
+//   KUWAI_SESSION          the session command (default: Kuwai’s session launcher)
 //
 // Without greetd (run by hand) it opens as a window and logs nobody in.
 // KUWAI_GREETER_SHOT=file.png renders it to that file and quits; a "%d" in
@@ -32,7 +31,7 @@ import "services/faillock.mjs" as Faillock
 ShellRoot {
     id: root
 
-    readonly property string user: Quickshell.env("KUWAI_GREETER_USER") || Quickshell.env("USER") || ""
+    readonly property string user: Quickshell.env("KUWAI_GREETER_USER") || (Greetd.available ? "" : Quickshell.env("USER")) || ""
     readonly property string name: user
     readonly property string face: Quickshell.env("KUWAI_GREETER_FACE") || ""
     readonly property string wallpaper: Quickshell.env("KUWAI_GREETER_WALL") || desktopWall
@@ -43,6 +42,7 @@ ShellRoot {
     // cursor, and preserve startup diagnostics in the journal without
     // flashing compositor output between the login screen and desktop.
     readonly property string session: Quickshell.env("KUWAI_SESSION") || "exec '" + (Quickshell.shellDir + "/../session-start").replace(/'/g, "'\\''") + "'"
+    readonly property string greeterStart: Quickshell.shellDir + "/../start"
     readonly property string handoffId: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)
     function trace(phase) { console.info("kuwai-handoff", root.handoffId, phase); }
     readonly property string shot: Quickshell.env("KUWAI_GREETER_SHOT") || ""
@@ -84,7 +84,7 @@ ShellRoot {
             return;
         }
         if (checking) return;
-        if (!Greetd.available) { fail("greetd isn't running"); return; }
+        if (!Greetd.available || !user) { fail("Login is unavailable"); return; }
         error = "";
         note = "";
         held = password;
@@ -154,25 +154,18 @@ ShellRoot {
         function onLaunched() {
             launchAck.stop();
             root.trace("launched");
+            root.locked = false;
             endCompositor.running = true;
             quitAnyway.start();
         }
     }
-    // After the outro: unlock (quitting while locked would flash Hyprland's
-    // "lockscreen died" screen) and hand over to the session. The cover below
-    // already shows the outro's last frame, so the unlock changes nothing seen.
     Timer {
         id: handoff
         interval: 1100
         onTriggered: {
             root.trace("launch-request");
-            root.locked = false;
-            // greetd joins these with spaces into `sh -c "…profile…; exec <them>"`,
-            // so they're one shell line, quoted for that: separate argv words
-            // (sh -c 'script' sh arg) fall apart into `sh -c exec`, which
-            // ends the session at once, and greetd shows the login again.
-            Greetd.launch(['"${SHELL:-/bin/sh}"', "-l", "-c", "'" + root.session.replace(/'/g, "'\\''") + "'"], ["KUWAI_HANDOFF_ID=" + root.handoffId], false);
             launchAck.start();
+            Greetd.launch([root.session], ["KUWAI_HANDOFF_ID=" + root.handoffId], false);
         }
     }
     Timer { id: launchAck; interval: 8000; onTriggered: { root.trace("launch-timeout"); root.fail("Couldn't start your session. Try again"); } }
@@ -181,7 +174,7 @@ ShellRoot {
     // its ~1 s teardown, where quitting first left its black background.
     Process {
         id: endCompositor
-        command: ["hyprctl", "dispatch", "hl.dsp.exit()"]
+        command: [root.greeterStart, "--handoff"]
         onExited: Qt.quit()
     }
     // hyprctl didn't answer: quit the old way (greeter/start ends Hyprland).
@@ -202,7 +195,6 @@ ShellRoot {
                 WlrLayershell.namespace: "kuwai-greeter-cover"
                 color: Theme.desktop          // the desktop's ground under the wallpaper (none: that's what shows)
                 Image {
-                    id: coverWall
                     anchors.fill: parent
                     source: root.desktopWall ? "file://" + root.desktopWall : ""
                     sourceSize: Qt.size(width, height)
@@ -212,7 +204,6 @@ ShellRoot {
                 LoginWelcome {
                     anchors.centerIn: parent
                     name: root.name
-                    visible: coverWall.status === Image.Ready
                 }
             }
         }
@@ -245,6 +236,8 @@ ShellRoot {
     // The session lock: one surface per screen, keyboard on whichever has
     // the pointer, and nothing else drawn or reachable meanwhile.
     WlSessionLock {
+        onSecureChanged: if (secure && Quickshell.env("KUWAI_GREETER_RUN"))
+            Quickshell.execDetached([root.greeterStart, "--ready"])
         locked: Greetd.available && root.locked
         WlSessionLockSurface {
             color: "black"

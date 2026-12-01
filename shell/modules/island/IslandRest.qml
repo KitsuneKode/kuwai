@@ -78,7 +78,7 @@ Item {
     // the time (plus a privacy dot when one is lit). Anything alive (music,
     // a moment, a password, dictation, a recording) takes its place.
     readonly property bool mini: compact && activity === ""
-    readonly property bool marksOpen: !!bar && (bar.near || bar.hovered)
+    readonly property bool marksOpen: !!bar && !!(bar.near || bar.hovered)
     readonly property int markBudget: marksOpen ? 6 : 2
     readonly property bool privacyOn: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse)
     readonly property var miniMarks: {
@@ -93,7 +93,7 @@ Item {
         if (soonText !== "") want.push("soon");
         if (Notifs.missed.length > 0) want.push("missed");
         if (!!Display.hdrOn[bar.screenName]) want.push("hdr");
-        if (Caffeine.on && !Settings.islandSplit) want.push("caffeine");
+        if (Caffeine.on && Caffeine.news && !Settings.islandSplit) want.push("caffeine");
         return want;
     }
     readonly property var miniShown: miniMarks.slice(0, markBudget)
@@ -852,7 +852,7 @@ Item {
             }
         }
         Icon {
-            visible: Caffeine.on && !Settings.islandSplit && rest.shows("caffeine")
+            visible: Caffeine.on && !Settings.islandSplit && (rest.mini ? rest.shows("caffeine") : !rest.compact || Caffeine.news)
             anchors.verticalCenter: parent.verticalCenter
             name: "coffee"; size: Theme.sp(Theme.tSub)
             active: true

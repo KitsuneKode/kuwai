@@ -86,6 +86,11 @@ def test_targets_and_panel_size():
     assert "small-target" not in rules(frame(targets=[dict(small, box=[392, 12, 38, 38])]))
     half_scrolled = dict(box=[20, 150, 400, 44], how="area", clip=[20, 60, 400, 100], scroll=True, path="Row")
     assert "small-target" not in rules(frame(targets=[half_scrolled]))
+    notch = dict(box=[300, 0, 146, 8], how="area", clip=None, scroll=False, path="Item>MouseArea")
+    assert "small-target" in rules(frame(targets=[notch]))
+    assert "small-target" not in rules(frame(targets=[dict(notch, edge=True)]))
+    assert "small-target" in rules(frame(targets=[dict(notch, edge=True, box=[300, 20, 146, 8])]))
+    assert "small-target" in rules(frame(targets=[dict(notch, edge=True, box=[300, 0, 12, 8])]))
     assert "too-big" in rules(frame(wants=[440, 773]))
 
 
@@ -268,3 +273,14 @@ def test_a_shape_in_motion_never_cuts_text_still_at_full_strength():
     assert "cut-moving" not in rules(frame([text("09:41", (130, 8, 60, 18), clip=shape)], motion=True, midway=True))
     assert "cut-moving" not in rules(frame([cut], midway=True))
     assert "says-nothing" not in rules(dict(frame(), texts=[], motion=True, midway=True))
+
+
+def test_a_shader_that_did_not_compile_is_a_fault():
+    broken = [dict(status="error", log="ERROR: 0:12: 'min' : no matching overloaded function found", path="LockView>Item>ShaderEffect")]
+    assert "shader" in rules(dict(frame(), shaders=broken))
+    assert "shader" not in rules(dict(frame(), shaders=[dict(status="compiled", log="", path="LockView>Item>ShaderEffect")]))
+
+
+def test_a_scene_that_needs_its_shader_fails_without_it():
+    assert "shader" in rules(dict(frame(), shaders=[], needsShader=True))
+    assert "shader" not in rules(dict(frame(), shaders=[dict(status="compiled", log="", path="x")], needsShader=True))

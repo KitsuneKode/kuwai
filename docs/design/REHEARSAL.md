@@ -54,6 +54,12 @@ separate by design.
   ellipsis is the right answer; everywhere else it is a fault.
 - `props` are the panel's own properties; `"@date:2026-11-18T10:10:00"` pins a date.
 - `"@now-300s"`, `"@now+5400000ms"`, `"@now-60iso"` are moments relative to the run.
+- `ground` is a seeded picture behind the island (`walls/bright.jpg`,
+  `walls/busy.jpg`, `walls/night.jpg`); without it the island stands on white,
+  the brightest ground there is.
+- `motion: true` stages the scene once more with motion on (text at 100 %),
+  judged the same: a swap that stops half-way shows only there
+  (`settings/account-after-switch`: a page switched once Settings is up).
 - `seed` (top level) are files written into the private home before start;
   `running` are helpers whose stand-in stays up instead of exiting.
 - `screen: true` stages a whole screen instead of the island (the lock:
@@ -93,18 +99,18 @@ states nobody stages are where the slop lives.
 
 ## Caught in motion
 
-A scene marked `"motion": true` is staged with motion on (every other scene
-runs with Reduce motion, so it pictures where things land). Its `late` sets
-start the change, an exit as a rule (a panel closing, a peek, a card or a
-moment leaving, the rest going minimal, held capsules folding), and the
-picture is taken `lateSettle` ms later, half-way. The frame is judged like a
-`midway` one, plus one rule of its own, `cut-moving`: no text at full strength
-is cut by the shape it sits in. Content leaves before the shape closes and
-arrives once it fits; a word cut in half by a shrinking notch is the bug.
-The scenes are `island/fold-*`; on the sheet they read "(in motion)". The
-moment a frame is caught depends on the machine's speed, so a rule here holds
-at any moment of the change, never at one in particular. To watch a whole
-change frame by frame, film it in the session sandbox
+A `motion: true` scene that also gives `lateSettle` is caught half-way in its
+pass with motion on (`@x1-motion`): its `late` sets start the change, an exit
+as a rule (a panel closing, a peek, a card or a moment leaving, the rest going
+minimal, held capsules folding), and the picture is taken `lateSettle` ms
+later. That frame is judged like a `midway` one, plus one rule of its own,
+`cut-moving`: no text at full strength is cut by the shape it sits in. Content
+leaves before the shape closes and arrives once it fits; a word cut in half by
+a shrinking notch is the bug. In the passes without motion the same scenes
+picture where the change lands. They are `island/fold-*`. The moment a frame
+is caught depends on the machine's speed, so a rule here holds at any moment
+of the change, never at one in particular. To watch a whole change frame by
+frame, film it in the session sandbox
 (`kuwai-sandbox-session record`, `docs/AGENT-OS.md`).
 
 ## What is judged (`lib/rehearse/gate.py`)
@@ -128,6 +134,7 @@ Wrong, whoever looks (red on the sheet, fails the gate):
 | `hidden` | text that should read (its colour stands off its ground) leaves no stroke on the picture: something opaque is drawn over it (ScrollFade's mask once covered the whole Updates list, and white on that black passed as 21:1) |
 | `says-nothing` | fewer than three words on the panel |
 | `waits-forever` | loading placeholders beside a message that loading failed |
+| `shader` | a `ShaderEffect` on the frame reports an error, or a scene that says `needsShader: true` shows none (`lock/opening`: the lock's portal). Qt leaves a cached shader "uncompiled", so whether each pack compiles for NVIDIA's GLSL ES is `tests/shell/test_shader_portability.py` |
 
 To look at (amber, never fails by itself): `faint` (3:1 to 4.5:1), `empty-band`
 (a large stretch of nothing), `many-sizes` (more than six type sizes),
@@ -139,6 +146,8 @@ what the frame says about itself, never from a list of panel names. A surface
 that floats over its panel (a `ContextMenu`'s card) says `floats: true`; the
 frame records the box it covers, and what lies under it is judged in the
 scenes where nothing floats (its own texts and targets are judged as usual).
+A click target on the screen's top edge (the notch's close strip) says
+`screenEdge: true`: the pointer stops at the edge, so only its width is judged.
 A light with no words by design (the dictation ring) says `wordless: true`, and
 `says-nothing` passes it by. A scene whose point is that nothing shows (an
 ordinary message held back over a film) says `"wordless": true` itself, and
@@ -231,7 +240,16 @@ its ring glides on in `$XDG_RUNTIME_DIR/kuwai/voxtype-pill.json`.
 
 ```sh
 bin/kuwai-rehearse --pill ~/Projects/ai-agents/shussh/osd/kitsune-hud/KitsuneHud.qml --out DIR
+bin/kuwai-rehearse --pill …/KitsuneHud.qml --seats   # where it sits, judged
 ```
+
+`--seats` stages every kind of window (kitty, maximised kitty, T3 Code with a
+short and a long take in its composer, T3 maximised, a browser's chat box, a
+field at the very top, fullscreen, the window on another monitor) at text 1x
+and 2x in `sheet-pill-seats.png`, and fails a cell whose pill is over the
+field, in the wrong seat, first shown away from its seat or moved after it
+showed (from its track, every frame of the take), or whose tag is not at the
+window's top right, is over the window or under the pill.
 
 stages that file (`tests/ui/dictation.qml`, `bin/kuwai-ui-test --case
 dictation`) over a painted screen with this shell's own ring and caption, in a

@@ -1,8 +1,8 @@
 """Throwaway OpenPGP keys for the release tests, in a GNUPGHOME of their own (never yours).
 
 Every run also gets a temporary folder of its own (TMPDIR for the tests and what they start), which
-goes when the run ends, is interrupted, or is stopped with SIGTERM; a run whose tests fail keeps it
-a day so their files can be read. Leftovers of runs that were killed outright are reaped when the next run
+goes when the run ends, fails, is interrupted, or is stopped with SIGTERM (KUWAI_TEST_KEEP_FAILED=1
+keeps a failed run's folder for a day, to read its files). Leftovers of runs that were killed outright are reaped when the next run
 starts: their folders, their gpg-agents, and the agents' socket folders."""
 import atexit
 import os
@@ -38,15 +38,42 @@ def _end_run():
         os.environ["TMPDIR"] = _run["tmpdir"]
     tempfile.tempdir = None
     leftovers.stop_gnupg_homes(d, GNUPG_PREFIX)
-    if _run["failed"]:
+    if _run["failed"] and os.environ.get("KUWAI_TEST_KEEP_FAILED") == "1":
         (Path(d) / leftovers.FAILED).touch()
-    else:
-        shutil.rmtree(d, ignore_errors=True)
+        sys.stderr.write(f"kuwai tests: this failed run's files are kept in {d} (removed by a run a day from now)\n")
+    elif not leftovers.remove_tree(d):
+        sys.stderr.write(f"kuwai tests: could not remove {d}; remove it by hand\n")
 
 
 def _on_term(signum, frame):
     signal.signal(signal.SIGTERM, signal.SIG_DFL)
     raise KeyboardInterrupt("SIGTERM")
+
+
+LIVE_SESSION_VARS = ("HYPRLAND_INSTANCE_SIGNATURE", "WAYLAND_DISPLAY", "DISPLAY", "SWAYSOCK", "NIRI_SOCKET",
+                     "YDOTOOL_SOCKET", "KUWAI_HANDOFF_ID", "KUWAI_ENV_STAMP", "NOTIFY_SOCKET", "INVOCATION_ID",
+                     "JOURNAL_STREAM", "SYSTEMD_EXEC_PID", "MANAGERPID")
+
+
+def isolate_from_the_live_session(run_dir):
+    """Every test, and everything it starts, gets a runtime folder of its own and bus addresses that lead
+    nowhere. A helper a test forgot to fake then fails instead of reaching the owner's user manager
+    (systemctl --user, dbus-update-activation-environment), session or system bus (notify-send, busctl,
+    loginctl), compositor (hyprctl) or shell (qs ipc)."""
+    runtime = os.path.join(run_dir, "runtime")
+    os.makedirs(runtime, mode=0o700, exist_ok=True)
+    for name in LIVE_SESSION_VARS:
+        os.environ.pop(name, None)
+    os.environ["XDG_RUNTIME_DIR"] = runtime
+    os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={runtime}/bus"
+    os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = f"unix:path={runtime}/system_bus_socket"
+    for probe in (["systemctl", "--user", "show-environment"], ["busctl", "--user", "status"], ["busctl", "status"]):
+        if not shutil.which(probe[0]):
+            continue
+        reached = subprocess.run(probe, stdin=subprocess.DEVNULL, capture_output=True, timeout=10).returncode == 0
+        if reached:
+            raise pytest.UsageError(f"refusing to run: {' '.join(probe)} reached a live manager or bus from the "
+                                    "test environment (tests/conftest.py isolate_from_the_live_session)")
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -62,13 +89,24 @@ def pytest_configure(config):
     tempfile.tempdir = d
     if not config.option.basetemp:
         config.option.basetemp = os.path.join(d, "t")
+    _run["real_env"] = {k: os.environ.get(k, "") for k in ("PATH", "HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")}
+    _run["manager_before"] = leftovers.manager_test_vars(_run["real_env"])
+    isolate_from_the_live_session(d)
     atexit.register(_end_run)
     if signal.getsignal(signal.SIGTERM) in (signal.SIG_DFL, None):
         signal.signal(signal.SIGTERM, _on_term)
 
 
 def pytest_sessionfinish(session, exitstatus):
-    _run["failed"] = exitstatus == pytest.ExitCode.TESTS_FAILED
+    before = _run.get("manager_before")
+    after = leftovers.manager_test_vars(_run.get("real_env") or {}) if before is not None else None
+    gained = sorted((after or set()) - (before or set()))
+    if gained:
+        sys.stderr.write("\nkuwai tests: the live user manager gained a test's environment during this run:\n  "
+                         + "\n  ".join(line[:160] for line in gained)
+                         + "\n  (a helper ran unfaked: dbus-update-activation-environment or systemctl --user import-environment)\n")
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+    _run["failed"] = session.exitstatus == pytest.ExitCode.TESTS_FAILED
 
 
 def pytest_unconfigure(config):

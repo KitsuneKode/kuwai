@@ -46,17 +46,29 @@ Item {
     function ask() { asking = true; settle.restart(); entry.focusField(); stir(); }
     Timer { id: settle; interval: 12000; onTriggered: if (view.lock.password === "" && !view.lock.checking) view.asking = false }
     Connections { target: view.lock; function onPasswordChanged() { view.stir(); if (view.lock.password !== "") { view.asking = true; settle.restart(); } } }
-    Component.onCompleted: if (view.lock.password !== "") { asking = true; settle.restart(); }
 
     // Unlocking: the blur clears and the wallpaper settles to the desktop's
     // own size while everything on it lifts away; then the lock goes, onto
     // that same wallpaper (Lock.qml waits for this).
     readonly property real move: Theme.reduceMotion ? 0 : 1
-    property real u: 0
-    property real reveal: preview ? 1 : 0
-    NumberAnimation on reveal {
-        running: !view.preview
-        from: 0; to: 1; duration: Theme.pulseMs
+    property real u: preview ? 0 : 1
+    property bool entered: preview
+    function enter() {
+        if (entered || view.lock.leaving) return;
+        entered = true;
+        enterWait.stop();
+        enterAnim.restart();
+    }
+    Connections { target: view.lock; ignoreUnknownSignals: true; function onSecureChanged() { if (view.lock.secure) view.enter(); } }
+    Timer { id: enterWait; interval: Theme.lockClaimMs / 4; running: !view.preview; onTriggered: view.enter() }
+    Component.onCompleted: {
+        if (view.lock.password !== "") { asking = true; settle.restart(); }
+        if (!preview && view.lock.secure === true) Qt.callLater(view.enter);
+    }
+    NumberAnimation {
+        id: enterAnim
+        target: view; property: "u"; to: 0
+        duration: Theme.reduceMotion ? Theme.enterMs : Theme.lockEnterMs
         easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
     }
     SequentialAnimation {
@@ -67,7 +79,7 @@ Item {
             easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeDrawer
         }
     }
-    Connections { target: view.lock; function onLeavingChanged() { if (view.lock.leaving) unlockAnim.restart(); else { unlockAnim.stop(); view.u = 0; } } }
+    Connections { target: view.lock; function onLeavingChanged() { if (view.lock.leaving) { enterAnim.stop(); view.entered = true; unlockAnim.restart(); } else { unlockAnim.stop(); view.u = 0; } } }
 
     // ── Background ───────────────────────────────────────────────────────
     Item {
@@ -85,6 +97,7 @@ Item {
                 sourceSize: Qt.size(640, 360)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: false
+                cache: false
                 visible: false
             }
             MultiEffect { anchors.fill: parent; source: wall; blurEnabled: true; blur: 1; blurMax: 48; saturation: 0.55 }
@@ -106,19 +119,20 @@ Item {
                 sourceSize: Qt.size(256, 256)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
+                cache: false
                 visible: false
             }
             MultiEffect { anchors.fill: parent; source: lockArt; blurEnabled: true; blur: 1; blurMax: 64; saturation: 0.55; brightness: -0.18 }
         }
-        // The same picture sharp, decoded only for the unlock: doors onto the desktop.
+        // The same picture sharp: the lock closes out of it, and opens back onto it.
         Image {
             id: sharp
             anchors.fill: parent
             visible: false
-            source: view.asking || view.lock.checking || view.lock.leaving || view.lock.fingerReady || view.u > 0 ? wall.source : ""
+            source: !view.preview || view.u > 0 ? wall.source : ""
             sourceSize: Qt.size(view.width, view.height)
             fillMode: Image.PreserveAspectCrop
-            asynchronous: true
+            asynchronous: false
             cache: false
         }
         ShaderEffect {
@@ -162,14 +176,14 @@ Item {
     Item {
         id: content
         anchors.fill: parent
-        opacity: view.reveal * (1 - view.u)
-        transform: Translate { y: ((1 - view.reveal) * Theme.s2 - view.u * 40) * view.move }
+        opacity: 1 - view.u
+        transform: Translate { y: -view.u * 40 * view.move }
         scale: 1 + view.u * 0.03 * view.move
 
         // ── Status in the corner, a timer in the island ──────────────────────
         LockCorner {
             id: corner
-            shown: view.reveal
+            shown: 1 - view.u
         }
 
         // ── Date, time, glance ───────────────────────────────────────────────
@@ -265,7 +279,7 @@ Item {
     }
 
     // Above what lifts away: it says "Unlocked" until the lock goes.
-    LockIsland { lock: view.lock; preview: view.preview }
+    LockIsland { lock: view.lock; preview: view.preview; entered: view.entered }
 
     // Any click wakes the password pill too.
     TapHandler { onTapped: view.ask() }

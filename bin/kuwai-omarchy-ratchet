@@ -33,6 +33,9 @@ ADAPTER_FILES = {
     "shell/services/Omarchy.qml",
     "shell/services/omarchy.mjs",
     "lib/omarchy.sh",
+    "lib/omarchy-update-bin/omarchy-restart-shell",
+    "lib/omarchy-update-bin/omarchy-update-aur-pkgs",
+    "lib/omarchy-update-bin/omarchy-update-confirm",
     "lib/look/omarchy.py",
 }
 NAME_RE = re.compile(r"omarchy", re.I)
@@ -41,7 +44,7 @@ SEAM_USE = re.compile(
     r"|\bPlatform\.omarchy\b"
     r"|\bOmarchy\.[A-Za-z_]\w*"
     r"|\bplatform_is\s+omarchy\b"
-    r'|\bplatform\(\)\s*[=!]=\s*"omarchy"'
+    r'|\bplatform\([^()]*\)\s*[=!]=\s*"omarchy"'
     r'|"kuwai\.omarchy"'
     r"|\blook\.omarchy\b"
     r"|\bomarchy\.sh\b"

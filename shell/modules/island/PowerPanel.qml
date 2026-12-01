@@ -100,13 +100,16 @@ FocusScope {
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) letGo();
     }
 
-    FileView {
-        path: "/proc/uptime"
-        blockLoading: true          // read now: an async read finishing after the panel closed could crash
-        onLoaded: {
-            const s = Math.floor(parseFloat(text()));
-            const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-            power.uptime = Tr.t("up {time}", { time: (d ? Tr.t("{n}d", { n: d }) + " " : "") + (d || h ? Tr.t("{n}h", { n: h }) + " " : "") + Tr.t("{n}m", { n: m }) });
+    Process {
+        running: true
+        command: ["cat", "/proc/uptime"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const s = Math.floor(parseFloat(text));
+                if (!Number.isFinite(s)) return;
+                const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+                power.uptime = Tr.t("up {time}", { time: (d ? Tr.t("{n}d", { n: d }) + " " : "") + (d || h ? Tr.t("{n}h", { n: h }) + " " : "") + Tr.t("{n}m", { n: m }) });
+            }
         }
     }
 

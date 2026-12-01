@@ -328,3 +328,70 @@ def test_docker_and_journal_sit_with_the_other_caches_biggest_first(tmp_path):
     ids = [i["id"] for i in out["items"]]
     assert ids[0] == "docker" and {"docker", "journal", "thumbnails"} <= set(ids)
     assert [i["bytes"] for i in out["items"]] == sorted((i["bytes"] for i in out["items"]), reverse=True)
+
+
+DEPOT_OUT = {"at": 1, "disks": [
+    {"mount": "/", "size": 200 * 10**9, "used": 168 * 10**9, "free": 32 * 10**9, "pct": 84, "limit": 75, "gbWeek": 1.2, "days": -1},
+    {"mount": "/srv/depot", "size": 200 * 10**9, "used": 120 * 10**9, "free": 80 * 10**9, "pct": 60, "limit": 80, "gbWeek": 3.0, "days": 12},
+    {"mount": "/srv/storage", "size": 100 * 10**9, "used": 50 * 10**9, "free": 50 * 10**9, "pct": 50, "limit": 80, "gbWeek": 0.0, "days": -1},
+]}
+
+
+def fake_depot(tmp, body):
+    only = tools(tmp)
+    (only / "depot").write_text("#!/bin/sh\n" + body)
+    (only / "depot").chmod(0o755)
+    return only
+
+
+def test_disks_take_limits_and_pace_from_depot(tmp_path):
+    only = fake_depot(tmp_path, "[ \"$1 $2\" = 'trend --json' ] || exit 2\ncat <<'J'\n" + json.dumps(DEPOT_OUT) + "\nJ\n")
+    out = run(tmp_path, "disks", path=str(only))
+    assert out["source"] == "depot"
+    got = {d["name"]: d for d in out["disks"]}
+    assert got["System"]["state"] == "over" and got["System"]["days"] is None
+    assert got["depot"]["state"] == "soon" and got["depot"]["days"] == 12
+    assert got["depot"]["perWeek"] == 3 * (1 << 30)
+    assert got["storage"]["state"] == "ok"
+
+
+def test_disks_without_depot_list_home_and_root_with_no_limit(tmp_path):
+    out = run(tmp_path, "disks", path=str(tools(tmp_path)))
+    assert out["source"] == "plain"
+    assert out["disks"] and all(d["limit"] is None and d["state"] == "unknown" for d in out["disks"])
+
+
+def test_a_broken_depot_falls_back_to_plain(tmp_path):
+    for body in ("exit 1\n", "echo not json\n", "echo '{\"disks\": 3}'\n"):
+        out = run(tmp_path, "disks", path=str(fake_depot(tmp_path, body)))
+        assert out["source"] == "plain", body
+
+
+def test_bad_rows_from_depot_are_dropped(tmp_path):
+    rows = {"disks": [{"mount": "", "size": 1}, {"mount": "/x", "size": 0, "used": 0, "free": 0}, "junk",
+                      {"mount": "/ok", "size": 10, "used": 4, "free": 6, "limit": "eighty"}]}
+    only = fake_depot(tmp_path, "cat <<'J'\n" + json.dumps(rows) + "\nJ\n")
+    out = run(tmp_path, "disks", path=str(only))
+    assert [d["mount"] for d in out["disks"]] == ["/ok"]
+    assert out["disks"][0]["state"] == "unknown" and out["disks"][0]["pct"] == 40
+
+
+def test_disk_text_says_limit_and_pace_without_paths(tmp_path):
+    only = fake_depot(tmp_path, "cat <<'J'\n" + json.dumps(DEPOT_OUT) + "\nJ\n")
+    env = {"HOME": str(tmp_path), "PATH": str(only)}
+    text = subprocess.run([str(BIN), "disks", "--text"], capture_output=True, text=True, env=env, timeout=60).stdout
+    assert "System" in text and "over its limit" in text and "at its limit in 12 days" in text
+    assert "/srv" not in text
+
+
+def test_kuwai_disk_routes_to_the_text_table(tmp_path):
+    only = fake_depot(tmp_path, "cat <<'J'\n" + json.dumps(DEPOT_OUT) + "\nJ\n")
+    for tool in ("bash", "dirname", "readlink", "pwd"):
+        link = only / tool
+        if not link.exists():
+            link.symlink_to(subprocess.run(["sh", "-c", "command -v " + tool], capture_output=True, text=True).stdout.strip())
+    env = {"HOME": str(tmp_path), "PATH": str(only)}
+    r = subprocess.run([str(ROOT / "bin/kuwai"), "disk"], capture_output=True, text=True, env=env, timeout=60)
+    assert r.returncode == 0 and "limit 75%" in r.stdout
+    j = subprocess.run([str(ROOT / "bin/kuwai"), "disk", "--json"], capture_output=True, text=True, env=env, timeout=60)
+    assert json.loads(j.stdout)["source"] == "depot"

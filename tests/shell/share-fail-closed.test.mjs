@@ -46,10 +46,13 @@ describe("a saved meeting's words stay off a shared screen", () => {
 });
 
 describe("the share state is read where kuwai writes it", () => {
+  test("services/SessionState.qml", () => {
+    expect(src("services/SessionState.qml")).toContain('Paths.stateHome + "/kuwai/state"');
+  });
   for (const f of ["services/Notifs.qml", "services/Island.qml"])
     test(f, () => {
       expect(src(f)).not.toContain('"/.local/state');
-      expect(src(f)).toContain('Paths.stateHome + "/kuwai/state"');
+      expect(src(f)).toContain("SessionState.values");
     });
 });
 

@@ -32,7 +32,10 @@ ShellRoot {
         property var pill: null
         property var pillComp: null
         readonly property bool app: ctx !== "terminal" && ctx !== "maxterm"
+        readonly property bool web: ctx === "browser" || ctx === "topfield"
         readonly property bool preedit: app && style !== "words"
+        readonly property string cls: web ? "firefox" : app ? "com.t3tools.T3Code" : "kitty"
+        readonly property var webField: ctx === "topfield" ? { x: 150, y: 52, w: 700, h: 40 } : { x: 200, y: 520, w: 600, h: 56 }
         property bool moved: false
         readonly property var geo: ctx === "maximised" || ctx === "maxterm" ? { x: 0, y: 36, w: 1600, h: 964, fs: 1 }
             : ctx === "fullscreen" ? { x: 0, y: 0, w: 1600, h: 1000, fs: 2 }
@@ -48,10 +51,10 @@ ShellRoot {
         Process { id: files; onExited: stage.afterFiles() }
         function writeFiles(then) {
             afterFiles = then;
-            const cls = app ? "com.t3tools.T3Code" : "kitty";
             const win = JSON.stringify({ address: "0xa", class: cls, title: app ? "kuwai · dictation" : "~/Projects/kuwai", pid: 7 });
-            files.command = ["sh", "-c", 'mkdir -p /run/test/voxtype /run/test/kuwai /run/test/hypr; printf %s "$3" > /run/test/hypr/clients.json; printf %s "$4" > /run/test/hypr/monitors.json; printf %s "$1" > /run/test/voxtype/target_window; if [ "$2" = 1 ]; then : > /run/test/voxtype/live_in_field; else rm -f /run/test/voxtype/live_in_field; fi',
-                             "sh", win, preedit ? "1" : "0", JSON.stringify(client()), JSON.stringify(screenInfo())];
+            const box = web ? JSON.stringify(Object.assign({ address: "0xa", frame: { w: geo.w, h: geo.h } }, webField)) : "null";
+            files.command = ["sh", "-c", 'mkdir -p /run/test/voxtype /run/test/kuwai /run/test/hypr; printf %s "$3" > /run/test/hypr/clients.json; printf %s "$4" > /run/test/hypr/monitors.json; printf %s "$5" > /run/test/voxtype/field_box.json; printf %s "$1" > /run/test/voxtype/target_window; if [ "$2" = 1 ]; then : > /run/test/voxtype/live_in_field; else rm -f /run/test/voxtype/live_in_field; fi',
+                             "sh", win, preedit ? "1" : "0", JSON.stringify(client()), JSON.stringify(screenInfo()), box];
             files.running = true;
         }
         property var afterFiles: function() {}
@@ -106,8 +109,15 @@ ShellRoot {
             Text { x: 16; anchors.verticalCenter: parent.verticalCenter; text: "1  2  3"; color: "#a1a1aa"; font.pixelSize: 13 }
             Text { anchors.centerIn: parent; text: "21:40"; color: "#e4e4e7"; font.pixelSize: 13; font.weight: Font.DemiBold }
         }
+        Text {
+            visible: stage.ctx === "twomon"
+            anchors.centerIn: parent
+            text: "T3 Code is on the other monitor (its ring is there)"
+            color: "#d4d4d8"; font.pixelSize: 16
+        }
         Rectangle {
             id: win
+            visible: stage.ctx !== "twomon"
             x: stage.geo.x; y: stage.geo.y; width: stage.geo.w; height: stage.geo.h
             radius: stage.geo.fs === 2 ? 0 : 18
             color: stage.app ? "#0e0e11" : "#0b0b0e"
@@ -116,9 +126,40 @@ ShellRoot {
             clip: true
 
             Item {
+                id: webPage
+                anchors.fill: parent
+                visible: stage.web
+                Rectangle {
+                    width: parent.width; height: 40; color: "#1b1b20"
+                    Rectangle { x: 90; y: 7; width: parent.width - 180; height: 26; radius: 13; color: "#26262c"; Text { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "chat.example.org/room/kuwai"; color: "#a1a1aa"; font.pixelSize: 12 } }
+                }
+                Column {
+                    visible: stage.ctx === "browser"
+                    x: 200; y: 80; spacing: 12
+                    Repeater {
+                        model: ["Did the pill land above the box?", "It should sit right where the hint line is.", "And never cover what I type."]
+                        Rectangle { required property string modelData; width: msg.implicitWidth + 24; height: msg.implicitHeight + 14; radius: 12; color: "#202027"; Text { id: msg; anchors.centerIn: parent; text: parent.modelData; color: "#d4d4d8"; font.pixelSize: 14 } }
+                    }
+                }
+                Text { visible: stage.ctx === "topfield"; x: 150; y: 140; width: 700; wrapMode: Text.WordWrap; text: "Search results appear here. The search box sits right under the toolbar, with no room above it for the pill."; color: "#a1a1aa"; font.pixelSize: 14 }
+                Rectangle {
+                    x: stage.webField.x; y: stage.webField.y; width: stage.webField.w; height: stage.webField.h
+                    radius: 12; color: "#18181c"; border.width: 1; border.color: "#3a3a44"
+                    Text {
+                        x: 14; width: parent.width - 28; anchors.verticalCenter: parent.verticalCenter
+                        elide: Text.ElideLeft
+                        font.pixelSize: 14
+                        font.underline: stage.fieldPreedit && stage.fieldText !== ""
+                        color: stage.fieldText !== "" ? "#e4e4e7" : "#71717a"
+                        text: stage.fieldText !== "" ? stage.fieldText : stage.ctx === "topfield" ? "Search" : "Message #kuwai"
+                    }
+                }
+                Text { visible: stage.ctx === "browser"; x: stage.webField.x + 4; y: stage.webField.y - 22; text: "Ada is typing…"; color: "#71717a"; font.pixelSize: 12 }
+            }
+            Item {
                 id: t3
                 anchors.fill: parent
-                visible: stage.app
+                visible: stage.app && !stage.web
                 Rectangle {
                     id: side
                     width: 230; height: parent.height
@@ -152,23 +193,23 @@ ShellRoot {
                     }
                     Rectangle {
                         id: composer
-                        width: Math.min(720, main.width - 48)
+                        width: Math.min(918, main.width - 48)
                         x: (main.width - width) / 2
-                        height: Math.min(field.contentHeight, 6 * 19) + 26 + 40
-                        y: main.height - height - 18
+                        height: Math.max(54, Math.min(field.contentHeight + 8, 208)) + 92
+                        y: main.height - height - 16
                         radius: 18
                         color: "#18181c"
                         border.width: 1; border.color: "#2a2a30"
                         Item {
                             x: 16; y: 14; width: parent.width - 32
-                            height: Math.min(field.contentHeight, 6 * 19)
+                            height: Math.max(46, Math.min(field.contentHeight, 200))
                             clip: true
                             Text {
                                 id: field
                                 width: parent.width
                                 y: Math.min(0, parent.height - contentHeight)
                                 wrapMode: Text.WordWrap
-                                lineHeight: 19; lineHeightMode: Text.FixedHeight
+                                lineHeight: 23; lineHeightMode: Text.FixedHeight
                                 font.pixelSize: 14
                                 font.underline: stage.fieldPreedit && stage.fieldText !== ""
                                 color: stage.fieldText !== "" ? "#e4e4e7" : "#71717a"
@@ -224,15 +265,19 @@ ShellRoot {
         }
         function screenInfo() {
             return [{ id: 0, name: Quickshell.screens[0].name, x: 0, y: 0, width: 1600, height: 1000, scale: 1, transform: 0,
-                      reserved: [0, 36, 0, 0], activeWorkspace: { id: 1, name: "1" }, specialWorkspace: { name: "" } }];
+                      reserved: [0, 36, 0, 0], activeWorkspace: { id: 1, name: "1" }, specialWorkspace: { name: "" } },
+                    { id: 1, name: "HDMI-A-9", x: 1600, y: 0, width: 1600, height: 1000, scale: 1, transform: 0,
+                      reserved: [0, 36, 0, 0], activeWorkspace: { id: 2, name: "2" }, specialWorkspace: { name: "" } }];
         }
         function client() {
-            return [{ address: "0xa", mapped: true, hidden: false, monitor: 0, fullscreen: geo.fs,
-                      workspace: { id: 1, name: "1" }, at: [geo.x, geo.y], size: [geo.w, geo.h] }];
+            const there = ctx === "twomon";
+            return [{ address: "0xa", mapped: true, hidden: false, monitor: there ? 1 : 0, fullscreen: geo.fs, focusHistoryID: 0,
+                      workspace: there ? { id: 2, name: "2" } : { id: 1, name: "1" }, at: [geo.x + (there ? 1600 : 0), geo.y], size: [geo.w, geo.h] }];
         }
         function setVox(state, text) {
             Activities.voxState = state;
             Activities.voxInField = preedit;
+            Activities.voxChars = text.length;
             Activities.voxText = text.slice(-160);
         }
         function say(text) {
@@ -266,18 +311,29 @@ ShellRoot {
         }
         Timer { id: gap; interval: 450; onTriggered: stage.writeFiles(stage.begin) }
         function begin() {
-            setVox("streaming", "");
-            ring.read("0xa", client(), screenInfo(), { int: 18 }, { int: 2 });
             adoptLater.restart();
-            const props = { width: stage.width, height: stage.height, theme: fakeTheme, audio: fakeAudio };
+            const props = { width: stage.width, height: stage.height, theme: fakeTheme, audio: fakeAudio, screenName: Quickshell.screens[0].name };
             if (seat) props.insideSeat = seat;
             pill = pillComp.createObject(pillLayer, props);
             if (!pill) { fail("the pill did not start: " + pillComp.errorString()); return; }
             takeLater.restart();
         }
         Timer { id: takeLater; interval: 400; onTriggered: stage.take() }
+        property var track: []
+        Timer {
+            id: tracker
+            interval: 16; repeat: true
+            onTriggered: {
+                const card = stage.pill ? stage.find(stage.pill, c => c.fullW !== undefined && c.morph !== undefined) : null;
+                if (card && card.opacity > 0.02) stage.track.push([Date.now() - stage.t0, Math.round(card.opacity * 100) / 100].concat(stage.rect(card)));
+            }
+        }
         function take() {
             t0 = Date.now();
+            track = [];
+            tracker.restart();
+            DictationLive.app = web ? "Firefox" : app ? "T3 Code (Nightly)" : "kitty";
+            setVox("streaming", "");
             pill.daemonState = "streaming";
             const back = moment === "long" ? 124000 : moment === "quiet" || moment === "muted" ? 3200 : 0;
             if (back) pill.localStart = Date.now() - back;
@@ -306,9 +362,13 @@ ShellRoot {
             adoptRing();
             const name = tag || moment;
             const card = pill ? find(pill, c => c.fullW !== undefined && c.morph !== undefined) : null;
-            const fieldBox = app ? rect(composer) : ctx === "maxterm" ? rect(term.prompt) : rect(termLines);
-            console.log("PILL_FRAME " + JSON.stringify({ ctx: ctx, moment: name, style: style, seat: seat, pill: card && card.opacity > 0.02 ? rect(card) : null, field: fieldBox,
-                                                         window: [geo.x, geo.y, geo.w, geo.h], caption: Activities.voxListening }));
+            const fieldBox = web ? [geo.x + webField.x, geo.y + webField.y, webField.w, webField.h] : app ? rect(composer) : ctx === "maxterm" ? rect(term.prompt) : rect(termLines);
+            const tagBox = find(ringLayer, c => c.at !== undefined && c.shown !== undefined && c.radius !== undefined);
+            console.log("PILL_FRAME " + JSON.stringify({ ctx: ctx, moment: name, style: style, seat: seat, pill: card && card.opacity > 0.02 ? rect(card) : null, field: ctx === "twomon" ? null : fieldBox,
+                                                         window: ctx === "twomon" ? null : [geo.x, geo.y, geo.w, geo.h], caption: Activities.voxListening,
+                                                         hostSeat: pill ? pill.hostSeat : "", onField: pill ? !!pill.onField : false, seatTop: pill ? !!pill.seatTop : false,
+                                                         tag: tagBox && tagBox.opacity > 0.5 ? rect(tagBox) : null, track: more ? [] : track }));
+            if (!more) tracker.stop();
             stage.contentItem.grabToImage(result => {
                 if (!result.saveToFile("/out/" + ctx + "__" + name + ".png")) { stage.fail("capture failed: " + ctx + " " + name); return; }
                 if (!more) stage.next();
@@ -331,6 +391,7 @@ ShellRoot {
             Settings.set("textScale", Number(Quickshell.env("KUWAI_UI_TEXT_SCALE") || 1));
             Settings.set("dictationPill", style);
             Notifs.shareKnown = true;
+            Island.setReach(Quickshell.screens[0].name, 36);
         }
     }
 }
