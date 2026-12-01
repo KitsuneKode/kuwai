@@ -52,7 +52,7 @@ Item {
             name: parent.markGlyph
             nerd: parent.markGlyph !== "" ? "" : row.glyph
             size: Theme.sp(Theme.glyphS)
-            color: !row.can ? Theme.textTertiary : row.danger ? Theme.red : parent.markGlyph !== "" ? Theme.textPrimary : Theme.textSecondary
+            color: !row.can ? Theme.textDisabled : row.danger ? Theme.red : parent.markGlyph !== "" ? Theme.textPrimary : Theme.textSecondary
         }
         IconImage {
             visible: row.lead && !leadGlyph.visible && row.icon !== "" && row.kind === "item"

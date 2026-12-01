@@ -439,7 +439,7 @@ FocusScope {
                                                 text: noteWrap.modelData.detail
                                                 size: Theme.tFootnote
                                                 color: Theme.textSecondary
-                                                lineHeight: 1.35
+                                                lineHeight: Theme.leadRead
                                             }
                                         }
                                     }

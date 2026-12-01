@@ -493,6 +493,7 @@ FocusScope {
                 wrapMode: Text.Wrap
                 text: sc.summary ? sc.summary.text : ""
                 size: Theme.tSub
+                lineHeight: Theme.leadRead
             }
             Label {
                 visible: !Meeting.sharing && !!sc.summary && sc.summary.actions.length > 0
