@@ -24,7 +24,7 @@ def test_no_scope_launch_passes_an_exec_property():
 @pytest.mark.skipif(not shutil.which("luac"), reason="needs luac")
 def test_no_lua_global_is_shadowed_by_a_later_local():
     bad = []
-    for path in sorted((ROOT / "hypr").rglob("*.lua")):
+    for path in sorted(p for d in ("hypr", "greeter") for p in (ROOT / d).rglob("*.lua")):
         listing = subprocess.run(["luac", "-p", "-l", "-l", str(path)], capture_output=True, text=True).stdout
         text = path.read_text()
         for name in sorted(set(re.findall(r'_ENV "([A-Za-z_]\w*)"', listing))):
