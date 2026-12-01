@@ -452,10 +452,16 @@ Item {
                         }
                     }
                 }
+                Skeleton {
+                    visible: Display.outputs.length === 0 && !Display.outputsRead
+                    width: parent.width; height: 36; radius: 12
+                }
                 Label {
-                    visible: Display.outputs.length === 0
+                    visible: Display.outputs.length === 0 && Display.outputsRead
                     x: 4
-                    text: "Reading displays…"
+                    width: parent.width - 8
+                    wrapMode: Text.Wrap
+                    text: "These screens set their own brightness"
                     size: Theme.tSub
                     color: Theme.textTertiary
                 }

@@ -190,6 +190,17 @@ FocusScope {
 
     ScrollHint { flickable: list; inside: true }
 
+    SkeletonRows {
+        visible: !pal.loaded && !pal.failed
+        x: 8; y: 64
+        width: parent.width - 16
+        count: 8
+        rowH: 40
+        mark: 0
+        inset: 14
+        lines: [Theme.sp(200)]
+        trail: Theme.sp(90)
+    }
     ListView {
         id: list
         x: 8; y: 64

@@ -332,8 +332,7 @@ FocusScope {
                 text: "Loading your meetings…"
                 size: Theme.tFootnote; color: Theme.textTertiary
             }
-            Skeleton { visible: Meeting.listBusy && !Meeting.listLoaded; width: parent.width; height: Theme.sp(Theme.rowMin); radius: Theme.r2 }
-            Skeleton { visible: Meeting.listBusy && !Meeting.listLoaded; width: parent.width; height: Theme.sp(Theme.rowMin); radius: Theme.r2 }
+            SkeletonRows { visible: Meeting.listBusy && !Meeting.listLoaded; width: parent.width; count: 3; lines: [Theme.sp(170), Theme.sp(120)]; trail: Theme.sp(48) }
             Ui.Notice {
                 visible: Meeting.listFailed && !Meeting.listBusy && Meeting.enabledState !== "missing"
                 width: parent.width

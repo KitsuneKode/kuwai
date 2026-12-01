@@ -23,6 +23,7 @@ Singleton {
     readonly property string script: Paths.bin + "/kuwai-brightness"
 
     property var outputs: []                  // [{ name, value, internal, error }]
+    property bool outputsRead: false
     property int temperature: 6500            // K; 6500 = off (identity)
     readonly property bool nightOn: temperature < 6400
     property int nightWarmth: 4200            // what turning it on restores
@@ -306,6 +307,7 @@ Singleton {
     Process {
         id: status
         command: [root.script, "status"]
+        onExited: root.outputsRead = true
         stdout: StdioCollector {
             onStreamFinished: {
                 let d;

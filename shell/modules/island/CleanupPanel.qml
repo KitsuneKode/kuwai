@@ -55,19 +55,19 @@ FocusScope {
         reader.command = [Paths.bin + "/kuwai-cleanup", "--days", String(days)].concat(fresh ? ["--fresh"] : []);
         reader.running = true;
     }
-    Component.onCompleted: { takeView(); if (!report) load(false); else loading = false; watch(); }
-    onDaysChanged: { marked = ({}); confirm = false; load(false); }
+    Component.onCompleted: { takeView(); if (!report) report = PanelCache.get("cleanup-" + days); load(false); watch(); }
+    onDaysChanged: { marked = ({}); confirm = false; report = PanelCache.get("cleanup-" + days); load(false); }
 
     Process {
         id: reader
         stdout: StdioCollector {
             onStreamFinished: {
-                try { cp.report = JSON.parse(text); cp.sel = 0; }
-                catch (e) { cp.error = "Couldn't read the report"; }
+                try { const fresh = JSON.parse(text); if (!cp.report) cp.sel = 0; cp.report = fresh; PanelCache.put("cleanup-" + cp.days, fresh); }
+                catch (e) { if (!cp.report) cp.error = "Couldn't read the report"; }
                 cp.loading = false;
             }
         }
-        onExited: code => { if (code !== 0) { cp.error = "Couldn't look through your agents' skills"; cp.loading = false; } }
+        onExited: code => { if (code !== 0) { if (!cp.report) cp.error = "Couldn't look through your agents' skills"; cp.loading = false; } }
     }
     property var job: null
     property bool starting: false
@@ -258,7 +258,7 @@ FocusScope {
             visible: cp.view === "skills" && cp.phase === "loading"
             width: parent.width
             spacing: 2
-            Repeater { model: 4; Skeleton { width: parent.width; height: Theme.sp(44); radius: Theme.r2 } }
+            SkeletonRows { width: parent.width; count: 4; rowH: Theme.sp(44); mark: 0; inset: Theme.s2; lines: [Theme.sp(160), Theme.sp(110)]; trail: Theme.sp(64) }
         }
         ScrollFade { flickable: list }
         ScrollHint { flickable: list; inside: true }

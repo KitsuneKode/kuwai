@@ -62,13 +62,17 @@ Item {
         copied = part.id;
         copiedFor.restart();
     }
-    Component.onCompleted: { if (seed) { report = seed; loading = false; } else load(false); watch(); }
+    Component.onCompleted: {
+        report = seed || PanelCache.get("storage");
+        if (seed) loading = false; else load(false);
+        watch();
+    }
 
     Process {
         id: reader
         stdout: StdioCollector {
             onStreamFinished: {
-                try { cv.report = JSON.parse(text); } catch (e) { cv.failed = !cv.report; }
+                try { cv.report = JSON.parse(text); PanelCache.put("storage", cv.report); } catch (e) { cv.failed = !cv.report; }
                 cv.loading = false;
             }
         }
