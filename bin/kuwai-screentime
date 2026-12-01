@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Session-scoped Screen Time recorder and CLI reporter for kuwai."""
+import argparse
+import datetime as dt
+import json
+import os
+import select
+import signal
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from lib.screentime.identity import canonical_key, load_user_config
+from lib.screentime.reducer import ScreenTimeReducer, normalize_addr
+from lib.screentime.store import ScreenTimeStore, default_db_path, local_zone_name
+
+
+def now_clocks():
+    mono_us = time.clock_gettime_ns(time.CLOCK_MONOTONIC) // 1000
+    boot_us = time.clock_gettime_ns(time.CLOCK_BOOTTIME) // 1000
+    utc_us = time.time_ns() // 1000
+    return mono_us, boot_us, utc_us
+
+
+def boot_id():
+    try:
+        return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    except OSError:
+        return "unknown"
+
+
+def fmt_duration(seconds):
+    s = int(round(seconds))
+    h, rem = divmod(s, 3600)
+    m, sec = divmod(rem, 60)
+    if h:
+        return f"{h}h {m:02d}m"
+    if m:
+        return f"{m}m {sec:02d}s"
+    return f"{sec}s"
+
+
+def hypr_socket2_path():
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    rt = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    if not sig:
+        return None
+    for base in (Path(rt) / "hypr" / sig, Path("/tmp/hypr") / sig):
+        cand = base / ".socket2.sock"
+        if cand.exists():
+            return str(cand)
+    return None
+
+
+def hypr_snapshot(aliases):
+    addr_map = {}
+    focused = ""
+    try:
+        c = subprocess.run(["hyprctl", "clients", "-j"], capture_output=True, text=True, timeout=3)
+        if c.returncode == 0:
+            for item in json.loads(c.stdout or "[]"):
+                addr = normalize_addr(item.get("address", ""))
+                if addr:
+                    addr_map[addr] = canonical_key(item.get("class", ""), item.get("initialClass", ""), aliases)
+        a = subprocess.run(["hyprctl", "activewindow", "-j"], capture_output=True, text=True, timeout=3)
+        if a.returncode == 0:
+            data = json.loads(a.stdout or "{}")
+            focused = normalize_addr(data.get("address", ""))
+            if focused and focused not in addr_map:
+                addr_map[focused] = canonical_key(data.get("class", ""), data.get("initialClass", ""), aliases)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return addr_map, focused
+
+
+def pause_flag_path():
+    base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local/state")
+    return Path(base) / "kuwai" / "screentime.paused"
+
+
+def run_watch(db_path):
+    cfg = load_user_config()
+    aliases = cfg.get("aliases") or {}
+    overrides = cfg.get("categories") or {}
+    zone = cfg.get("zone") or local_zone_name()
+
+    store = ScreenTimeStore(db_path, overrides=overrides)
+    mono, boot, utc = now_clocks()
+    store.recover_open_span(utc)
+    store.prune(utc)
+    epoch_id = store.start_epoch(boot_id(), mono, utc, zone)
+    reducer = ScreenTimeReducer()
+    reducer.paused = pause_flag_path().exists()
+
+    pending_closed = []
+    pending_gaps = []
+    last_flush = mono
+    last_beat = mono
+    stop_flag = [False]
+
+    def on_stop(*_):
+        stop_flag[0] = True
+
+    signal.signal(signal.SIGINT, on_stop)
+    signal.signal(signal.SIGTERM, on_stop)
+
+    def flush_store(force=False):
+        nonlocal last_flush
+        m, _, _ = now_clocks()
+        if not force and not pending_closed and not pending_gaps and (m - last_flush) < 30_000_000:
+            return
+        store.commit_batch(epoch_id, pending_closed, pending_gaps, reducer.open_span)
+        pending_closed.clear()
+        pending_gaps.clear()
+        last_flush = m
+
+    def handle_hypr_line(line):
+        if ">>" not in line:
+            return
+        ev, payload = line.split(">>", 1)
+        m, b, u = now_clocks()
+        if ev == "activewindowv2":
+            c, g = reducer.focus_window(payload.strip(), None, m, u, b)
+            pending_closed.extend(c)
+            pending_gaps.extend(g)
+        elif ev == "openwindow":
+            parts = payload.split(",", 3)
+            if len(parts) >= 3:
+                key = canonical_key(parts[2], "", aliases)
+                c, g = reducer.open_window(parts[0], key, m, u, b)
+                pending_closed.extend(c)
+                pending_gaps.extend(g)
+        elif ev == "closewindow":
+            c, g = reducer.close_window(payload.strip(), m, u, b)
+            pending_closed.extend(c)
+            pending_gaps.extend(g)
+        elif ev == "dpms":
+            parts = payload.split(",", 1)
+            if len(parts) == 2 and parts[1].strip() in ("0", "1"):
+                c, g = reducer.set_gate("display_off", parts[1].strip() == "0", m, u, b)
+                pending_closed.extend(c)
+                pending_gaps.extend(g)
+
+    logind = None
+    try:
+        logind = subprocess.Popen(
+            ["setpriv", "--pdeathsig", "KILL", "--", "gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1,
+        )
+    except OSError:
+        logind = None
+
+    sock = None
+    buf = ""
+    try:
+        while not stop_flag[0]:
+            if sock is None:
+                spath = hypr_socket2_path()
+                if spath:
+                    try:
+                        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                        s.connect(spath)
+                        s.setblocking(False)
+                        sock = s
+                        buf = ""
+                        addr_map, focused = hypr_snapshot(aliases)
+                        m, b, u = now_clocks()
+                        c, g = reducer.resync(addr_map, focused, m, u, b)
+                        pending_closed.extend(c)
+                        pending_gaps.extend(g)
+                        flush_store(force=True)
+                    except OSError:
+                        sock = None
+                        time.sleep(1.0)
+                        continue
+                else:
+                    time.sleep(1.0)
+                    continue
+
+            fds = [sock]
+            if logind and logind.stdout:
+                fds.append(logind.stdout)
+            readable, _, _ = select.select(fds, [], [], 2.0)
+
+            for fd in readable:
+                if fd is sock:
+                    try:
+                        chunk = sock.recv(8192)
+                    except OSError:
+                        chunk = b""
+                    if not chunk:
+                        sock.close()
+                        sock = None
+                        m, b, u = now_clocks()
+                        pending_closed.extend(reducer.flush(m, "stream_lost"))
+                        flush_store(force=True)
+                        break
+                    buf += chunk.decode("utf-8", errors="replace")
+                    while "\n" in buf:
+                        line, buf = buf.split("\n", 1)
+                        handle_hypr_line(line)
+                elif logind and fd is logind.stdout:
+                    line = logind.stdout.readline()
+                    if not line:
+                        logind = None
+                        continue
+                    m, b, u = now_clocks()
+                    if "PrepareForSleep (true,)" in line:
+                        c, g = reducer.prepare_for_sleep(True, m, u, b)
+                        pending_closed.extend(c)
+                        pending_gaps.extend(g)
+                        flush_store(force=True)
+                    elif "PrepareForSleep (false,)" in line:
+                        c, g = reducer.prepare_for_sleep(False, m, u, b)
+                        pending_closed.extend(c)
+                        pending_gaps.extend(g)
+                    elif "Session.Lock ()" in line:
+                        c, g = reducer.set_gate("locked", True, m, u, b)
+                        pending_closed.extend(c)
+                        pending_gaps.extend(g)
+                        flush_store(force=True)
+                    elif "Session.Unlock ()" in line:
+                        c, g = reducer.set_gate("locked", False, m, u, b)
+                        pending_closed.extend(c)
+                        pending_gaps.extend(g)
+
+            m, b, u = now_clocks()
+            paused_now = pause_flag_path().exists()
+            if paused_now != reducer.paused:
+                c, g = reducer.set_gate("paused", paused_now, m, u, b)
+                pending_closed.extend(c)
+                pending_gaps.extend(g)
+                flush_store(force=True)
+            if (m - last_beat) >= 30_000_000:
+                c, g = reducer.heartbeat(m, u, b)
+                pending_closed.extend(c)
+                pending_gaps.extend(g)
+                last_beat = m
+                flush_store(force=True)
+            elif (pending_closed or pending_gaps) and (m - last_flush) >= 10_000_000:
+                flush_store(force=True)
+    finally:
+        m, _, _ = now_clocks()
+        pending_closed.extend(reducer.flush(m, "shutdown"))
+        flush_store(force=True)
+        if sock:
+            sock.close()
+        if logind:
+            logind.terminate()
+        store.close()
+    return 0
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="kuwai-screentime")
+    ap.add_argument("--db", default=None)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("watch")
+    p_today = sub.add_parser("today")
+    p_today.add_argument("--date", default=None)
+    p_today.add_argument("--json", action="store_true")
+    p_week = sub.add_parser("week")
+    p_week.add_argument("--days", type=int, default=7)
+    p_week.add_argument("--json", action="store_true")
+    p_cat = sub.add_parser("category")
+    p_cat.add_argument("app_key")
+    p_cat.add_argument("category_name")
+    sub.add_parser("pause")
+    sub.add_parser("resume")
+    p_status = sub.add_parser("status")
+    p_status.add_argument("--json", action="store_true")
+    p_clear = sub.add_parser("clear")
+    p_clear.add_argument("--yes", action="store_true")
+    args = ap.parse_args(argv)
+
+    db = Path(args.db) if args.db else default_db_path()
+    cfg = load_user_config()
+    zone = cfg.get("zone") or local_zone_name()
+
+    if args.cmd == "watch":
+        return run_watch(db)
+    if args.cmd == "pause":
+        p = pause_flag_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("paused\n")
+        return 0
+    if args.cmd == "resume":
+        pause_flag_path().unlink(missing_ok=True)
+        return 0
+    if args.cmd == "status":
+        paused = pause_flag_path().exists()
+        exists = db.exists()
+        size = db.stat().st_size if exists else 0
+        out = {"db": str(db), "exists": exists, "size_bytes": size, "paused": paused, "zone": zone}
+        if args.json:
+            print(json.dumps(out))
+        else:
+            print(f"screentime: {'paused' if paused else 'active'} · zone {zone} · db {size} B")
+        return 0
+
+    store = ScreenTimeStore(db, overrides=cfg.get("categories") or {})
+    try:
+        if args.cmd == "category":
+            store.set_category(args.app_key.lower(), args.category_name.lower())
+            return 0
+        if args.cmd == "clear":
+            if not args.yes:
+                print("kuwai-screentime: pass --yes to clear recorded history", file=sys.stderr)
+                return 2
+            store.clear_all()
+            return 0
+        if args.cmd == "today":
+            d = dt.date.fromisoformat(args.date) if args.date else dt.datetime.now(ZoneInfo(zone)).date()
+            summary = store.day_summary(d, zone)
+            if args.json:
+                print(json.dumps(summary, indent=2))
+            else:
+                print(f"Screen Time · {summary['date']} ({zone}) · {fmt_duration(summary['total_seconds'])}")
+                for a in summary["apps"][:10]:
+                    print(f"  {a['label']:22s} {fmt_duration(a['seconds']):>9s}  [{a['category']}]")
+                if summary["gaps"]:
+                    print(f"  ({len(summary['gaps'])} coverage gap(s) recorded)")
+            return 0
+        if args.cmd == "week":
+            d = dt.datetime.now(ZoneInfo(zone)).date()
+            summary = store.week_summary(d, zone, days=max(1, min(31, args.days)))
+            if args.json:
+                print(json.dumps(summary, indent=2))
+            else:
+                print(f"Screen Time · last {args.days}d ({zone}) · total {fmt_duration(summary['total_seconds'])} · avg {fmt_duration(summary['daily_average_seconds'])}/day")
+                for a in summary["apps"][:10]:
+                    print(f"  {a['label']:22s} {fmt_duration(a['seconds']):>9s}  [{a['category']}]")
+            return 0
+    finally:
+        store.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

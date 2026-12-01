@@ -1,0 +1,112 @@
+"""Unit tests for kuwai's Screen Time reducer, SQLite WAL store, DST/sleep boundaries, and CLI."""
+import datetime as dt
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from lib.screentime.identity import canonical_key, category_for
+from lib.screentime.reducer import ScreenTimeReducer
+from lib.screentime.store import ScreenTimeStore
+
+
+def test_reducer_coalesces_same_app_handles_pending_open_and_counts_real_switches():
+    r = ScreenTimeReducer()
+    c, g = r.focus_window("0x10", None, 1_000_000, 100_000_000, 1_000_000)
+    assert c == [] and r.open_span is None
+
+    c, g = r.open_window("0x10", "kitty", 2_000_000, 101_000_000, 2_000_000)
+    assert c == [] and r.open_span.app_key == "kitty" and r.open_span.start_us == 2_000_000
+
+    r.open_window("0x11", "kitty", 5_000_000, 104_000_000, 5_000_000)
+    c, g = r.focus_window("0x11", None, 6_000_000, 105_000_000, 6_000_000)
+    assert c == [] and r.open_span.start_us == 2_000_000
+
+    r.open_window("0x20", "google-chrome", 10_000_000, 109_000_000, 10_000_000)
+    c, g = r.focus_window("0x20", None, 10_000_000, 109_000_000, 10_000_000)
+    assert len(c) == 1 and c[0].app_key == "kitty" and c[0].end_us - c[0].start_us == 8_000_000
+
+    c, g = r.focus_window("0x11", None, 11_000_000, 110_000_000, 11_000_000)
+    assert len(c) == 1 and c[0].app_key == "google-chrome" and r.switch_count == 0
+
+    c, g = r.focus_window("0x20", None, 16_000_000, 115_000_000, 16_000_000)
+    assert len(c) == 1 and c[0].app_key == "kitty"
+    c = r.flush(22_000_000)
+    assert len(c) == 1 and c[0].app_key == "google-chrome" and r.switch_count == 1
+
+
+def test_reducer_closes_on_sleep_lock_idle_and_detects_unobserved_sleep_jump():
+    r = ScreenTimeReducer()
+    r.open_window("0x1", "code", 10_000_000, 1_000_000_000, 10_000_000)
+    r.focus_window("0x1", None, 10_000_000, 1_000_000_000, 10_000_000)
+
+    c, g = r.prepare_for_sleep(True, 20_000_000, 1_010_000_000, 20_000_000)
+    assert len(c) == 1 and c[0].end_reason == "sleep" and c[0].end_us == 20_000_000 and r.open_span is None
+
+    c, g = r.prepare_for_sleep(False, 21_000_000, 4_611_000_000, 3_621_000_000)
+    assert c == [] and g == [] and r.open_span.start_us == 21_000_000
+
+    r.heartbeat(31_000_000, 4_621_000_000, 3_631_000_000)
+    c, g = r.heartbeat(32_000_000, 8_222_000_000, 7_232_000_000)
+    assert len(c) == 1 and c[0].end_reason == "unobserved_sleep" and c[0].end_us == 31_000_000
+    assert len(g) == 1 and g[0].reason == "unobserved_sleep"
+
+
+def test_store_splits_midnight_and_dst_recovers_crash_and_regroups_categories(tmp_path):
+    db = tmp_path / "screentime.db"
+    store = ScreenTimeStore(db)
+    try:
+        assert oct(db.stat().st_mode & 0o777) == "0o600"
+        tz = ZoneInfo("America/New_York")
+        t0 = dt.datetime(2026, 11, 1, 0, 30, 0, tzinfo=tz)
+        anchor_utc = int(t0.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
+        epoch = store.start_epoch("boot-1", 0, anchor_utc, "America/New_York")
+
+        r = ScreenTimeReducer()
+        r.open_window("0x1", "kitty", 0, anchor_utc, 0)
+        r.focus_window("0x1", None, 0, anchor_utc, 0)
+        closed = r.flush(3 * 3_600_000_000, "done")
+        store.commit_batch(epoch, closed, [], None)
+
+        day = store.day_summary(dt.date(2026, 11, 1), "America/New_York")
+        assert len(day["hours"]) == 25
+        assert day["total_seconds"] == 10800.0
+        assert day["apps"][0]["key"] == "kitty" and day["apps"][0]["category"] == "development"
+
+        store.set_category("kitty", "engineering")
+        day2 = store.day_summary(dt.date(2026, 11, 1), "America/New_York")
+        assert "engineering" in day2["categories"]
+
+        r2 = ScreenTimeReducer()
+        r2.open_window("0x2", "zen", 11_000_000_000, anchor_utc + 11_000_000_000, 11_000_000_000)
+        r2.focus_window("0x2", None, 11_000_000_000, anchor_utc + 11_000_000_000, 11_000_000_000)
+        r2.heartbeat(11_060_000_000, anchor_utc + 11_060_000_000, 11_060_000_000)
+        store.commit_batch(epoch, [], [], r2.open_span)
+        assert store.recover_open_span(anchor_utc + 11_120_000_000) is True
+        day3 = store.day_summary(dt.date(2026, 11, 1), "America/New_York")
+        assert day3["total_seconds"] == 10860.0
+        assert len(day3["gaps"]) == 1 and day3["gaps"][0]["reason"] == "restart_or_crash"
+    finally:
+        store.close()
+
+
+def test_cli_reports_json_and_category_mapping_never_needs_titles(tmp_path):
+    assert canonical_key("Com.T3Tools.T3Code.desktop") == "com.t3tools.t3code"
+    assert category_for("com.t3tools.t3code") == "development"
+    assert category_for("steam_app_730") == "gaming"
+
+    env = dict(os.environ, XDG_STATE_HOME=str(tmp_path / "state"), XDG_CONFIG_HOME=str(tmp_path / "cfg"), TZ="UTC")
+    db = tmp_path / "st.db"
+    res = subprocess.run([str(ROOT / "bin/kuwai-screentime"), "--db", str(db), "today", "--json"], env=env, capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+    data = json.loads(res.stdout)
+    assert data["total_seconds"] == 0.0 and data["apps"] == []
+    assert subprocess.run([str(ROOT / "bin/kuwai-screentime"), "--db", str(db), "pause"], env=env).returncode == 0
+    st = json.loads(subprocess.run([str(ROOT / "bin/kuwai-screentime"), "--db", str(db), "status", "--json"], env=env, capture_output=True, text=True).stdout)
+    assert st["paused"] is True
+    assert subprocess.run([str(ROOT / "bin/kuwai-screentime"), "--db", str(db), "resume"], env=env).returncode == 0
