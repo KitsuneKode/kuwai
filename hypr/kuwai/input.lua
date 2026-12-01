@@ -125,6 +125,7 @@ K.config({
 		workspace_swipe_direction_lock = true,
 		workspace_swipe_direction_lock_threshold = 10,
 		workspace_swipe_create_new = true,
+		workspace_swipe_forever = true,
 	},
 
 	cursor = {
@@ -134,6 +135,8 @@ K.config({
 		zoom_disable_aa = true,
 		hotspot_padding = 1,
 		warp_on_toggle_special = 1,
+		inactive_timeout = 5,
+		persistent_warps = true,
 	},
 })
 
