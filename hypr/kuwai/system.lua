@@ -29,6 +29,7 @@ K.config({
 		allow_workspace_cycles = true,
 		movefocus_cycles_fullscreen = false,
 		drag_threshold = 10,
+		allow_pin_fullscreen = true,
 	},
 
 	layers = {
@@ -46,6 +47,7 @@ K.config({
 		cm_enabled = true,
 		cm_auto_hdr = 0,
 		send_content_type = true,
+		async_commit = true,
 	},
 
 	ecosystem = {
