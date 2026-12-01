@@ -454,7 +454,7 @@ Item {
                 }
                 Skeleton {
                     visible: Display.outputs.length === 0 && !Display.outputsRead
-                    width: parent.width; height: 36; radius: 12
+                    width: parent.width; height: 36; radius: Theme.r2
                 }
                 Label {
                     visible: Display.outputs.length === 0 && Display.outputsRead
