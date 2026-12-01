@@ -12824,6 +12824,47 @@
    }
   },
   {
+   "id": "settings/island-dnd-first",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "island"
+   },
+   "set": [
+    [
+     "Settings",
+     "call",
+     "set",
+     [
+      "quickPrimary",
+      "focus"
+     ]
+    ],
+    [
+     "Notifs",
+     "dnd",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "settings/notifications-dnd",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "notifs"
+   },
+   "set": [
+    [
+     "Notifs",
+     "dnd",
+     true
+    ]
+   ]
+  },
+  {
    "id": "settings/displays",
    "name": "settings",
    "panel": "SettingsPanel",

@@ -63,7 +63,7 @@ PanelWindow {
         Row {
             spacing: Theme.s2
             Tile { glyph: "\u{f0176}"; label: "Caffeine"; on: true }
-            Tile { glyph: "\u{f009b}"; label: "Focus"; on: false }
+            Tile { glyph: "\u{f0594}"; label: "Do Not Disturb"; on: false }
             Tile { glyph: "\u{f0594}"; label: "Night light"; on: false }
             Toggle { anchors.verticalCenter: parent.verticalCenter; on: true; label: "Example" }
             Toggle { anchors.verticalCenter: parent.verticalCenter; on: false; label: "Example" }

@@ -234,7 +234,7 @@ Item {
                     title: "Night Shift"
                     subtitle: Display.nightHeld ? "Paused · Accurate" : Display.nightOn ? Display.temperature + " K" : "Off"
                     on: Display.nightOn
-                    tone: Theme.orange
+                    tone: Theme.accent
                     onToggled: Display.toggleNight()
                 }
                 Tile {

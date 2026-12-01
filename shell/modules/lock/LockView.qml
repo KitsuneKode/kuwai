@@ -203,7 +203,7 @@ Item {
                 visible: SystemStats.weatherTemp !== "" || Notifs.muted
                 spacing: Theme.s5
                 ClockChip { visible: SystemStats.weatherTemp !== ""; glyph: SystemStats.weatherGlyph; text: SystemStats.weatherTemp; size: clockFace.lineSize; color: view.tint }
-                ClockChip { visible: Notifs.muted; glyph: "\u{f0594}"; text: "Focus"; size: clockFace.lineSize; color: view.tint }
+                ClockChip { visible: Notifs.muted; glyph: "\u{f0594}"; text: "Do Not Disturb"; size: clockFace.lineSize; color: view.tint }
             }
         }
 

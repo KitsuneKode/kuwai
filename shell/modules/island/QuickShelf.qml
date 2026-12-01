@@ -29,7 +29,7 @@ Item {
     id: shelf
     // [{ id, glyph, glyphOff, on, tone, offTone, tip, alert, toggle(), wheel(steps) }]
     property var items: []
-    readonly property string primaryId: Settings.quickPrimary || "caffeine"
+    readonly property string primaryId: (Settings.quickPrimary || "caffeine") === "focus" ? "dnd" : (Settings.quickPrimary || "caffeine")
     readonly property var primary: items.find(i => i.id === primaryId) || items[0] || null
     readonly property var alerts: items.filter(i => primary && i.id !== primary.id && i.alert)
     property bool open: false

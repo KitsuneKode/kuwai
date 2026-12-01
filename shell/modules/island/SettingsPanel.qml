@@ -1046,7 +1046,7 @@ FocusScope {
                     Toggle { on: Settings.islandProximity; onToggled: Settings.set("islandProximity", !Settings.islandProximity) }
                 }
                 SettingsRow {
-                    label: "Quick switch"; detail: "First in hover shelf: " + (Settings.quickPrimary || "caffeine") + " · hold another to swap"
+                    label: "Quick switch"; detail: "First in hover shelf: " + (({ caffeine: "Caffeine", dnd: "Do Not Disturb", focus: "Do Not Disturb", mic: "Microphone", speaker: "Sound", night: "Night Shift", display: "Display", assistant: "Assistant" })[Settings.quickPrimary || "caffeine"] || Settings.quickPrimary) + " · hold another to swap"
                 }
             }
             SettingsGroup {
