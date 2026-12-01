@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parse, index, trouble, off, unchecked, label, why, line, modelName, vendorOf, monogram, roomFor } from "../../shell/services/providers.mjs";
+import { parse, index, trouble, off, unchecked, label, why, line, modelName, vendorOf, monogram, roomFor, distinct } from "../../shell/services/providers.mjs";
 
 const claude = { id: "claudeAgent_2", driver: "claudeAgent", name: "Claude-2", accent: "#eb2575", enabled: true, status: "ready",
   reason: "", auth: "authenticated", plan: "Claude Pro Subscription", models: [["claude-opus-5-5", "Claude Opus 5.5"]] };
@@ -118,5 +118,33 @@ describe("room elsewhere", () => {
     expect(roomFor(list, [acct("Claude", 100)], "claudeAgent")).toBe(null);
     expect(roomFor(list, [acct("Pi", 0)], "claudeAgent")).toBe(null);
     expect(roomFor([], [], "x")).toBe(null);
+  });
+});
+
+describe("what the owner's T3 really reports", () => {
+  const raw = JSON.stringify({ state: "ok", providers: [
+    { id: "kiro_2", driver: "kiro", name: "Kiro-2", status: "ready", enabled: true, auth: "authenticated" },
+    { id: "kiro2", driver: "kiro", name: "Kiro 2", status: "error", enabled: true, auth: "unauthenticated" },
+    { id: "codex_2", driver: "codex", name: "Codex-2", status: "ready", enabled: true, auth: "authenticated" },
+    { id: "codex_20219caf", driver: "codex", name: "codex-2", status: "warning", enabled: true, auth: "unauthenticated" },
+    { id: "acp-model-options-104ecb4e", driver: null, name: null, status: "unavailable" },
+    { id: "codex-local-probe", status: "unavailable" },
+    { id: "gone", driver: "codex", name: "Old", status: "unavailable" },
+  ] });
+
+  test("T3's own probes are not counted as providers whose status is unavailable", () => {
+    const list = parse(raw).list;
+    expect(list.map(p => p.id)).not.toContain("codex-local-probe");
+    expect(list.map(p => p.id)).not.toContain("acp-model-options-104ecb4e");
+    expect(list.filter(p => p.status === "unavailable").map(p => p.id)).toEqual(["gone"]);
+  });
+
+  test("look-alike names are told apart by id; a unique name stays as it is", () => {
+    const list = parse(raw).list;
+    const names = list.map(p => label(p, ""));
+    expect(distinct("Kiro 2", "kiro2", names)).toBe("Kiro 2 (kiro2)");
+    expect(distinct("Kiro-2", "kiro_2", names)).toBe("Kiro-2 (kiro_2)");
+    expect(distinct("Old", "gone", names)).toBe("Old");
+    expect(line(trouble(list), () => "", names)).toStartWith("codex-2 (codex_20219caf): ");
   });
 });
