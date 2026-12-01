@@ -172,11 +172,11 @@ FocusScope {
         visible: sw.count === 0
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Theme.s5 }
         spacing: Theme.s1
-        Text {
+        Icon {
             anchors.horizontalCenter: parent.horizontalCenter
-            textFormat: Text.PlainText
-            text: "\u{f05b2}"
-            font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphL
+            name: "app-window"
+            style: "duotone"
+            size: Theme.sp(Theme.glyphL)
             color: Theme.textTertiary
         }
         Label {
