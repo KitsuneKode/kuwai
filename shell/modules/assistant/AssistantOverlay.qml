@@ -565,7 +565,7 @@ Scope {
                                     NumberAnimation {
                                         id: glideDown
                                         target: scroll; property: "contentY"
-                                        duration: Theme.reduceMotion ? 0 : 260
+                                        duration: Theme.reduceMotion ? 0 : Theme.durSettle
                                         easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
                                     }
                                     MouseArea {

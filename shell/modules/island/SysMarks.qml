@@ -86,7 +86,7 @@ Row {
         ParallelAnimation {
             id: limIn
             NumberAnimation { target: lim; property: "opacity"; from: 0; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-            NumberAnimation { target: limRow; property: "scale"; from: 0.92; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            NumberAnimation { target: limRow; property: "scale"; from: 0.95; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
         }
         anchors.verticalCenter: parent.verticalCenter
         implicitWidth: limRow.implicitWidth + 12
