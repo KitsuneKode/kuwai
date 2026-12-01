@@ -471,6 +471,12 @@ Singleton {
     readonly property int wallCutMs: 1400
     readonly property int wallFadeMs: 120
     readonly property int handoffMs: 30
+    readonly property var staggerSteps: [40, 30, 20]
+    function staggerAt(i) {
+        let t = 0;
+        for (let k = 0; k < Math.min(i, staggerSteps.length); k++) t += staggerSteps[k];
+        return t;
+    }
     readonly property int settleMs: durSettle
     readonly property int kickMs: durInstant
     readonly property int bumpBackMs: 300
