@@ -30,6 +30,10 @@ while IFS=$'\t' read -r time pid sig exe; do
     [ -n "$pid" ] || continue
     id="${time}-${pid}-${exe}"
     if jq -e --arg k "$id" '.[$k]' "$seen" >/dev/null 2>&1; then continue; fi
+    case $exe in */target/debug/*|*/target/release/*|*/target/*/debug/*|*/target/*/release/*|/usr/lib/qt6/bin/*)
+        remember
+        continue ;;
+    esac
     info=$(coredumpctl info "$pid" 2>/dev/null || true)
     unit=$(sed -n 's/^ *Unit: *//p' <<<"$info" | head -1)
     case $unit in docker-*|libpod-*|machine-*|*containerd*|systemd-nspawn*)
