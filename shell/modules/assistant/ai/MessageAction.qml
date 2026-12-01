@@ -12,7 +12,7 @@ Rectangle {
     width: 28; height: 28
     radius: Theme.r1
     color: Qt.rgba(1, 1, 1, abArea.containsMouse ? 0.08 : 0)
-    scale: abArea.pressed ? 0.97 : 1
+    scale: abArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
     Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     Icon { anchors.centerIn: parent; name: ab.icon; size: 15; color: abArea.containsMouse ? Theme.textPrimary : Theme.textTertiary }

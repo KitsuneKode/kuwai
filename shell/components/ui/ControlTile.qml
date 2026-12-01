@@ -46,7 +46,7 @@ Rectangle {
     color: area.containsMouse ? Theme.tileHover : Theme.tileRest
     border.width: 1
     border.color: Theme.edge(0)
-    scale: area.pressed ? 0.97 : 1
+    scale: area.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
     Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 

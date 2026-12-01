@@ -201,7 +201,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: secLabel.implicitWidth + 28; height: 40; radius: 20
             color: Qt.alpha(card.tone, secArea.containsMouse ? 0.34 : 0.24)
-            scale: secArea.pressed ? 0.96 : 1
+            scale: secArea.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             Label { id: secLabel; anchors.centerIn: parent; text: acts.a.secondary ? acts.a.secondary[0] : ""; size: Theme.tCallout; weight: Theme.wSemibold; color: card.tone }
@@ -219,7 +219,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 40; height: 40; radius: 20
             color: priArea.containsMouse ? Theme.knobHover : Theme.knob
-            scale: priArea.pressed ? 0.96 : 1
+            scale: priArea.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             Text {

@@ -18,7 +18,7 @@ Rectangle {
     implicitWidth: Math.max(138, tileRow.implicitWidth + 2 * Theme.s3)
     radius: Theme.r2
     color: on ? Qt.alpha(Theme.accent, 0.9) : area.containsMouse ? Theme.pillHover : Theme.pill
-    scale: area.pressed ? 0.97 : 1
+    scale: area.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
     Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 

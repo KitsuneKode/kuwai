@@ -143,7 +143,7 @@ FocusScope {
                             required property var modelData
                             width: Theme.sp(28); height: width; radius: width / 2
                             color: navArea.containsMouse ? Theme.pillHover : "transparent"
-                            scale: navArea.pressed ? 0.94 : 1
+                            scale: navArea.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
                             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                             Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                             Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: nav.modelData.g; font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphS); color: Theme.textSecondary }

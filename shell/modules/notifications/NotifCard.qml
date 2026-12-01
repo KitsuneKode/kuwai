@@ -592,7 +592,7 @@ Item {
         x: -6; y: -6
         opacity: hover.hovered && !card.behind ? 1 : 0
         visible: opacity > 0
-        scale: closeArea.pressed ? 0.94 : 1
+        scale: closeArea.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
         Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
         Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         color: closeArea.containsMouse ? Qt.rgba(0.30, 0.30, 0.33, 0.97) : Qt.rgba(0.18, 0.18, 0.20, 0.95)
