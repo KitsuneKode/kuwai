@@ -16,6 +16,7 @@ Background activity floats beside the notch in separate capsules (Settings → B
 
 - **Agents**: up to three overlapping provider marks, how many agents there are, and one dot for their state (orange: one needs you, red: one failed, blue: working, green: done). An agent that needs you is this dot, never a second capsule; ignored, the capsule's halo pulses about every 90 s. Hover fans the marks out into one short line per agent.
 - **Usage limits**: one mark for every account that is near, at or past a limit, with a live countdown to its reset; several take turns (1/3, 2/3…).
+  Hover it for every account's Session and Weekly windows, the most urgent account first: a bar each, how much is left and when it resets (six lines at most; click an account for Usage on it).
 - **System news** (updates available, high CPU/temperature/memory warning, or idle projects when `sweep` is installed).
 - **Minimised windows** (`Super+O`).
 
