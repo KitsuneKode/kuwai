@@ -54,6 +54,14 @@ export function plan({ auto, available, sit, previous, profile, prefs }) {
     return want === profile ? null : want;
 }
 
+export function step({ auto, available, sit, previous, profile, prefs }) {
+    if (!available || !SITUATIONS.includes(sit)) return { want: null, record: false };
+    return {
+        want: plan({ auto, available, sit, previous, profile, prefs }),
+        record: sit !== previous,
+    };
+}
+
 export function learn({ auto, available, sit, profile, prefs, ours }) {
     if (!auto || !available || ours || !PROFILES.includes(profile) || !SITUATIONS.includes(sit)) return null;
     return wanted(sit, prefs) === profile ? null : { key: SITUATION_KEYS[sit], value: profile };

@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -u
+fail=0
+warn=0
+ok()   { printf '  ✓ %s\n' "$1"; }
+note() { printf '  ! %s\n' "$1"; warn=$((warn + 1)); }
+bad()  { printf '  ✗ %s\n' "$1"; fail=$((fail + 1)); }
+
+krun=$(uname -r)
+if [ -d "/usr/lib/modules/$krun" ]; then
+    ok "kernel: $krun matches installed modules"
+else
+    note "kernel: running $krun, modules upgraded on disk (reboot pending)"
+fi
+
+if [ -r /sys/module/zswap/parameters/enabled ]; then
+    zs=$(cat /sys/module/zswap/parameters/enabled 2>/dev/null || echo N)
+    has_zram=$(awk '$1 ~ /zram/ {print 1; exit}' /proc/swaps 2>/dev/null || true)
+    if [ "$zs" = "Y" ] && [ -n "$has_zram" ]; then
+        bad "swap: zswap and zram are both active (double compression)"
+    elif [ "$zs" = "Y" ]; then
+        ok "swap: zswap active without zram"
+    elif [ -n "$has_zram" ]; then
+        ok "swap: zram active without zswap"
+    else
+        note "swap: neither zswap nor zram active"
+    fi
+fi
+
+thp_en=$(cat /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null || true)
+thp_df=$(cat /sys/kernel/mm/transparent_hugepage/defrag 2>/dev/null || true)
+if [[ $thp_en == *"[madvise]"* ]] && [[ $thp_df == *"[madvise]"* ]]; then
+    ok "thp: enabled=madvise defrag=madvise"
+else
+    note "thp: enabled=$thp_en defrag=$thp_df (want [madvise] for both)"
+fi
+
+mglru=$(cat /sys/kernel/mm/lru_gen/enabled 2>/dev/null || echo 0)
+if [ "$mglru" = "0x0007" ]; then
+    ok "mglru: enabled ($mglru)"
+else
+    note "mglru: $mglru (want 0x0007)"
+fi
+
+cc=$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || true)
+qd=$(sysctl -n net.core.default_qdisc 2>/dev/null || true)
+if [ "$cc" = "bbr" ] && [ "$qd" = "fq" ]; then
+    ok "network: tcp=$cc qdisc=$qd"
+else
+    note "network: tcp=${cc:-?} qdisc=${qd:-?} (want bbr + fq)"
+fi
+
+swp=$(sysctl -n vm.swappiness 2>/dev/null || true)
+if [ -n "$swp" ] && [ "$swp" -le 60 ] 2>/dev/null; then
+    ok "memory: vm.swappiness=$swp"
+else
+    note "memory: vm.swappiness=${swp:-?} (elevated for zswap+disk)"
+fi
+
+for p in /proc/driver/nvidia/gpus/*/power; do
+    [ -r "$p" ] || continue
+    d3=$(sed -n 's/^Runtime D3 status:[[:space:]]*//p' "$p")
+    case $d3 in
+        Enabled*) ok "nvidia: Runtime D3 $d3" ;;
+        *)        note "nvidia: Runtime D3 $d3" ;;
+    esac
+done
+
+uid=$(id -u)
+sweight=$(systemctl show -p CPUWeight --value "session-${XDG_SESSION_ID:-}.scope" 2>/dev/null || true)
+if [ -n "${XDG_SESSION_ID:-}" ] && [ -n "$sweight" ]; then
+    if [ "$sweight" != "[not set]" ] && [ "$sweight" -ge 500 ] 2>/dev/null; then
+        ok "session scope: CPUWeight=$sweight"
+    else
+        note "session scope: CPUWeight=$sweight (want >=500)"
+    fi
+fi
+
+uinput_mode=$(stat -c '%a' /dev/uinput 2>/dev/null || true)
+if [ "$uinput_mode" = "666" ]; then
+    bad "security: /dev/uinput is world-writable (0666)"
+elif [ -n "$uinput_mode" ]; then
+    ok "security: /dev/uinput mode 0$uinput_mode"
+fi
+
+if [ -r /etc/fstab ]; then
+    bad_fstab=$(awk 'NF > 0 && $1 !~ /^#/ && NF < 4 { print NR ": " $0 }' /etc/fstab)
+    if [ -n "$bad_fstab" ]; then
+        bad "fstab: malformed line(s): $bad_fstab"
+    else
+        ok "fstab: syntax clean"
+    fi
+fi
+
+printf 'summary: %d warnings, %d failures\n' "$warn" "$fail"
+[ "$fail" -eq 0 ]
