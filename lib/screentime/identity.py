@@ -1,14 +1,23 @@
-"""Canonical app identity, agent provider labels, and category mapping without storing window titles."""
+"""Canonical app identity, default window-class aliases, agent provider labels, and category mapping."""
 import json
 import os
 from pathlib import Path
 
 PRODUCTIVE_CATEGORIES = frozenset({"development", "design", "writing"})
 
+DEFAULT_ALIASES = {
+    "float-term": "kitty",
+    "drop-term": "kitty",
+    "t3code-nightly": "com.t3tools.t3code",
+    "t3code": "com.t3tools.t3code",
+    "zen-browser": "zen",
+    "code-oss": "code",
+    "vesktop": "discord",
+    "org.telegram.desktop": "telegram-desktop",
+}
+
 CURATED_CATEGORIES = {
     "kitty": "development",
-    "float-term": "development",
-    "drop-term": "development",
     "com.mitchellh.ghostty": "development",
     "foot": "development",
     "alacritty": "development",
@@ -16,14 +25,11 @@ CURATED_CATEGORIES = {
     "dev.warp.warp": "development",
     "warp": "development",
     "code": "development",
-    "code-oss": "development",
     "cursor": "development",
     "zed": "development",
     "dev.zed.zed": "development",
     "neovide": "development",
     "emacs": "development",
-    "t3code": "development",
-    "t3code-nightly": "development",
     "com.t3tools.t3code": "development",
     "antigravity": "development",
     "claude": "development",
@@ -39,7 +45,6 @@ CURATED_CATEGORIES = {
     "org.mozilla.firefox": "browsing",
     "librewolf": "browsing",
     "zen": "browsing",
-    "zen-browser": "browsing",
     "brave-browser": "browsing",
     "vivaldi-stable": "browsing",
     "helium": "browsing",
@@ -58,11 +63,9 @@ CURATED_CATEGORIES = {
     "libreoffice": "writing",
     "org.pwmt.zathura": "writing",
     "discord": "communication",
-    "vesktop": "communication",
     "slack": "communication",
     "zapzap": "communication",
     "telegram-desktop": "communication",
-    "org.telegram.desktop": "communication",
     "signal": "communication",
     "mpv": "media",
     "vlc": "media",
@@ -108,22 +111,16 @@ DESKTOP_CATEGORY_MAP = {
 
 FRIENDLY_LABELS = {
     "kitty": "Kitty",
-    "float-term": "Floating Terminal",
-    "drop-term": "Drop-down Terminal",
     "com.mitchellh.ghostty": "Ghostty",
     "google-chrome": "Chrome",
     "zen": "Zen",
-    "zen-browser": "Zen",
-    "t3code": "T3 Code",
-    "t3code-nightly": "T3 Code",
     "com.t3tools.t3code": "T3 Code",
     "code": "VS Code",
-    "code-oss": "VS Code",
     "cursor": "Cursor",
     "dev.zed.zed": "Zed",
     "obsidian": "Obsidian",
-    "vesktop": "Discord",
     "discord": "Discord",
+    "telegram-desktop": "Telegram",
     "zapzap": "WhatsApp",
     "com.gabm.satty": "Satty",
     "dev.kuwai.recorder": "Kuwai Recorder",
@@ -180,6 +177,20 @@ def load_user_config(path=None):
     return {}
 
 
+def effective_aliases(aliases=None):
+    merged = dict(DEFAULT_ALIASES)
+    if aliases:
+        for k, v in aliases.items():
+            kk = str(k or "").strip().lower()
+            vv = str(v or "").strip().lower()
+            if kk:
+                if vv:
+                    merged[kk] = vv
+                else:
+                    merged.pop(kk, None)
+    return merged
+
+
 def canonical_key(app_class, initial_class="", aliases=None):
     raw = (app_class or "").strip() or (initial_class or "").strip()
     if not raw:
@@ -187,8 +198,9 @@ def canonical_key(app_class, initial_class="", aliases=None):
     key = raw.lower()
     if key.endswith(".desktop"):
         key = key[:-8]
-    if aliases and key in aliases:
-        return str(aliases[key]).strip().lower() or key
+    table = effective_aliases(aliases)
+    if key in table:
+        return table[key]
     return key
 
 
@@ -231,13 +243,14 @@ def desktop_category_for(key, desktop_dirs=None):
 def category_for(key, overrides=None, desktop_dirs=None):
     if overrides and key in overrides:
         return str(overrides[key])
-    if key in CURATED_CATEGORIES:
-        return CURATED_CATEGORIES[key]
-    if key.startswith("steam_app_"):
+    canonical = DEFAULT_ALIASES.get(key, key)
+    if canonical in CURATED_CATEGORIES:
+        return CURATED_CATEGORIES[canonical]
+    if canonical.startswith("steam_app_"):
         return "gaming"
-    if key.startswith("jetbrains-"):
+    if canonical.startswith("jetbrains-"):
         return "development"
-    found = desktop_category_for(key, desktop_dirs=desktop_dirs)
+    found = desktop_category_for(canonical, desktop_dirs=desktop_dirs)
     if found:
         return found
     return "uncategorized"

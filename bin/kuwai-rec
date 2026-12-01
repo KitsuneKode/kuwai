@@ -107,7 +107,15 @@ resolve_window() {
         args=(-region "$geo")
     elif [ "$target" = monitor ]; then
         window=$(hyprctl monitors -j | jq -er 'map(select(.focused == true)) | if length == 1 then .[0].name else empty end') || return 1
-    elif [ "$target" = focused ] || [ "$target" = portal ]; then
+    elif [ "$target" = focused ]; then
+        local geo
+        geo=$(hyprctl activewindow -j | jq -er 'select(.size[0] > 0 and .size[1] > 0) | "\(.size[0])x\(.size[1])+\(.at[0])+\(.at[1])"') || {
+            echo "kuwai-rec: no focused window found" >&2
+            return 1
+        }
+        window=region
+        args=(-region "$geo")
+    elif [ "$target" = portal ]; then
         window=$target
     else
         window=$target
@@ -143,6 +151,12 @@ stop() {
 
 pause_toggle() {
     running || { echo "kuwai-rec: not recording" >&2; return 1; }
+    local comm=""
+    [ -r "/proc/$rec_pid/comm" ] && comm=$(tr -d '\n' < "/proc/$rec_pid/comm")
+    if [[ "$comm" != gpu-screen-rec* ]]; then
+        echo "kuwai-rec: pause is only supported with gpu-screen-recorder" >&2
+        return 1
+    fi
     kill -USR2 "$rec_pid" 2>/dev/null || { echo "kuwai-rec: couldn't signal recorder" >&2; return 1; }
     if [ -r "${state}.meta.json" ]; then
         local tmp
@@ -275,7 +289,7 @@ replay_cmd() {
             resolve_window "$target" || return 1
             local rdir="$dir/Replays"
             mkdir -p "$rdir" || return 1
-            local gsr=(-w "$window" "${args[@]}" -f "$fps" -r "$secs" -replay-storage ram -bm cbr -q "$p_quality" -cr "$p_color" -fm "$p_fm" -c "$p_ext")
+            local gsr=(-w "$window" "${args[@]}" -f "$fps" -r "$secs" -replay-storage ram -bm qp -q "$p_quality" -cr "$p_color" -fm "$p_fm" -c "$p_ext")
             [ "$p_codec" != auto ] && gsr+=(-k "$p_codec")
             [ -n "$p_pixfmt" ] && gsr+=(-pixfmt "$p_pixfmt")
             [ ${#aud[@]} -gt 0 ] && gsr+=("${aud[@]}" -ac "$p_acodec")
@@ -356,9 +370,12 @@ capabilities_cmd() {
     local backend=none monitors="[]" audio_devs="[]" app_audio="[]"
     if command -v gpu-screen-recorder >/dev/null; then
         backend=gpu-screen-recorder
-        monitors=$(gpu-screen-recorder --list-monitors 2>/dev/null | jq -R . | jq -s 'map(select(length > 0))' 2>/dev/null || echo '[]')
-        audio_devs=$(gpu-screen-recorder --list-audio-devices 2>/dev/null | jq -R . | jq -s 'map(select(length > 0))' 2>/dev/null || echo '[]')
-        app_audio=$(gpu-screen-recorder --list-application-audio 2>/dev/null | jq -R . | jq -s 'map(select(length > 0))' 2>/dev/null || echo '[]')
+        monitors=$( (gpu-screen-recorder --list-monitors 2>/dev/null || true) | jq -R . | jq -s 'map(select(length > 0))' )
+        audio_devs=$( (gpu-screen-recorder --list-audio-devices 2>/dev/null || true) | jq -R . | jq -s 'map(select(length > 0))' )
+        app_audio=$( (gpu-screen-recorder --list-application-audio 2>/dev/null || true) | jq -R . | jq -s 'map(select(length > 0))' )
+        [ -n "$monitors" ] || monitors="[]"
+        [ -n "$audio_devs" ] || audio_devs="[]"
+        [ -n "$app_audio" ] || app_audio="[]"
     elif command -v wf-recorder >/dev/null; then
         backend=wf-recorder
     fi
