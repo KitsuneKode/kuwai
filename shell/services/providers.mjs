@@ -90,22 +90,44 @@ export function label(p, brand) {
     return /^\d+(?:st|nd|rd|th)?$/i.test(n) && brand ? brand + " " + n : n;
 }
 
-/** @param {Provider} p @returns {string} */
+const SIGNED_OUT = /\b(?:sign(?:ed)?[ -]?in|log(?:ged)?[ -]?in|login|sign(?:ed)? out|logged out|not authenticated|unauthenticated|expired)\b/i;
+const MISSING = /\b(?:not installed|not found|isn't installed|is missing)\b/i;
+
+/**
+ * What is wrong, in a word or two: never the provider's own sentence (that is `detail`, for a tip).
+ * @param {Provider} p @returns {string}
+ */
 export function why(p) {
-    if (p.reason) return p.reason;
-    if (p.auth === "unauthenticated") return "Signed out";
+    if (p.auth === "unauthenticated" || SIGNED_OUT.test(p.reason || "")) return "Signed out";
+    if (MISSING.test(p.reason || "")) return "Not installed";
     return p.status === "disabled" ? "Turned off" : "Needs attention";
 }
 
+/** @param {Provider} p @returns {string} */
+export function detail(p) {
+    return String(p.reason || "").replace(/`/g, "").trim();
+}
+
 /**
- * The Agents footer's one line: the first that needs you, and how many more.
+ * What its row offers: signing in where that is the trouble, else T3 Code, where providers are set up.
+ * @param {Provider} p @returns {string}
+ */
+export function action(p) {
+    return why(p) === "Signed out" ? "Sign in" : "Open T3 Code";
+}
+
+/**
+ * The Agents panel's door to Usage: who needs you, in words; how many when there are more.
  * @param {Provider[]} list from trouble() @param {(p: Provider) => string} brand @returns {string}
  */
 export function line(list, brand) {
     if (!list || !list.length) return "";
+    if (list.length > 1) return list.length + " providers need you";
     const first = list[0];
-    const more = list.length - 1;
-    return label(first, brand(first)) + ": " + why(first).replace(/\.$/, "") + (more > 0 ? " · " + more + " more in Usage" : "");
+    const word = why(first);
+    const name = label(first, brand(first));
+    return word === "Signed out" ? name + " is signed out" : word === "Turned off" ? name + " is turned off"
+        : word === "Not installed" ? name + " isn't installed" : name + " needs you";
 }
 
 /**
