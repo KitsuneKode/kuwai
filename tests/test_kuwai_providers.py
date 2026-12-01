@@ -148,3 +148,22 @@ def test_a_corrupt_own_cache_is_read_past(tmp_path):
     (cache / "kuwai" / "providers.json").write_text("{nope")
     doc, _ = run(tmp_path, {"pi.json": PI_OFF}, cache_home=cache)
     assert by_id(doc)["pi"]["name"] == "Pi"
+
+
+def test_a_removed_instance_left_in_the_caches_is_not_shown(tmp_path):
+    settings = tmp_path / "t3" / "userdata"
+    settings.mkdir(parents=True)
+    (settings / "settings.json").write_text(json.dumps({"providerInstances": {"claudeAgent_2": {"driver": "claudeAgent"}}}))
+    ghost = dict(CODEX_SIGNED_OUT, instanceId="codex_20219caf", displayName="codex-2")
+    probe = {"status": "unavailable"}
+    doc, _ = run(tmp_path, files={"claudeAgent_2.json": CLAUDE, "codex_20219caf.json": ghost, "pi.json": PI_OFF,
+                                  "codex-local-probe.json": probe})
+    assert sorted(by_id(doc)) == ["claudeAgent_2", "pi"], "the configured one and T3's built-in stay; the ghost and probe go"
+
+
+def test_without_readable_settings_every_cache_is_shown(tmp_path):
+    settings = tmp_path / "t3" / "userdata"
+    settings.mkdir(parents=True)
+    (settings / "settings.json").write_text("{not json")
+    doc, _ = run(tmp_path, files={"claudeAgent_2.json": CLAUDE, "codex_2.json": CODEX_SIGNED_OUT})
+    assert sorted(by_id(doc)) == ["claudeAgent_2", "codex_2"]
