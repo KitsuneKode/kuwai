@@ -41,5 +41,19 @@ class ShaderPacks(unittest.TestCase):
                     self.assertEqual(run.returncode, 0, f"{pack.name} as GLSL {version}:\n{run.stdout}{run.stderr}")
 
 
+class LockShader(unittest.TestCase):
+    def test_the_lock_portal_compiles_for_every_gl_the_shell_can_get(self):
+        self.assertTrue(QSB and GLSLANG, "qsb and glslangValidator are needed to prove the lock's shader compiles")
+        pack = SHADERS / "portal.frag.qsb"
+        with tempfile.TemporaryDirectory() as tmp:
+            for version in ("100 es", "120", "150"):
+                out = Path(tmp) / "portal.frag"
+                subprocess.run([QSB, "-x", f"glsl,{version}", "-o", str(out), str(pack)], check=True, capture_output=True)
+                run = subprocess.run([GLSLANG, "-S", "frag", str(out)], capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, f"the lock's portal as GLSL {version}:\n{run.stdout}{run.stderr}")
+        view = (ROOT / "shell/modules/lock/LockView.qml").read_text()
+        self.assertIn('fragmentShader: Qt.resolvedUrl("../../shaders/portal.frag.qsb")', view)
+
+
 if __name__ == "__main__":
     unittest.main()

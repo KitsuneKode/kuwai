@@ -19,6 +19,7 @@ Item {
     id: island
     required property var lock
     property bool preview: false
+    property bool entered: true
     anchors.horizontalCenter: parent.horizontalCenter
     y: Settings.islandStyle === "notch" ? -20 : 10
     width: pill.width; height: pill.height
@@ -27,7 +28,9 @@ Item {
     // ── What it shows ────────────────────────────────────────────────────
     property bool locking: false
     Timer { id: lockedFor; interval: 1500; onTriggered: island.locking = false }
-    Component.onCompleted: if (!preview) { locking = true; shackleDown.restart(); lockedFor.restart(); }
+    function lockMoment() { if (preview || !entered || lock && lock.leaving) return; locking = true; shackleDown.restart(); lockedFor.restart(); }
+    onEnteredChanged: lockMoment()
+    Component.onCompleted: lockMoment()
     readonly property bool unlocking: !!lock && lock.leaving
 
     property var done: null

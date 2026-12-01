@@ -20513,6 +20513,32 @@
    ]
   },
   {
+   "id": "lock/opening",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true,
+    "u": 0.99
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaper",
+     "/home/test/walls/bright.jpg"
+    ]
+   ],
+   "midway": true,
+   "needsShader": true
+  },
+  {
    "id": "voxring/window",
    "name": "voxring",
    "panel": "../voxtype/VoxTarget",
@@ -36114,6 +36140,71 @@
      "Caffeine",
      "until",
      0
+    ],
+    [
+     "Caffeine",
+     "news",
+     true
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/caffeine-quiet",
+   "set": [
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ],
+    [
+     "Caffeine",
+     "news",
+     false
     ]
    ]
   },
@@ -36222,6 +36313,11 @@
      "Caffeine",
      "until",
      0
+    ],
+    [
+     "Caffeine",
+     "news",
+     true
     ]
    ]
   },

@@ -111,6 +111,7 @@ Wrong, whoever looks (red on the sheet, fails the gate):
 | `hidden` | text that should read (its colour stands off its ground) leaves no stroke on the picture: something opaque is drawn over it (ScrollFade's mask once covered the whole Updates list, and white on that black passed as 21:1) |
 | `says-nothing` | fewer than three words on the panel |
 | `waits-forever` | loading placeholders beside a message that loading failed |
+| `shader` | a `ShaderEffect` on the frame reports an error, or a scene that says `needsShader: true` shows none (`lock/opening`: the lock's portal). Qt leaves a cached shader "uncompiled", so whether each pack compiles for NVIDIA's GLSL ES is `tests/shell/test_shader_portability.py` |
 
 To look at (amber, never fails by itself): `faint` (3:1 to 4.5:1), `empty-band`
 (a large stretch of nothing), `many-sizes` (more than six type sizes),
