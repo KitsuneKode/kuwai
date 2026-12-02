@@ -12,7 +12,16 @@ Hyprland does the blur, the surface draws the material (`components/GlassCard.qm
 - **Sheen & rim (single-pass SDF):** `GlassCard` draws the base tint, 1px
   outer dark ring, top-down sheen, bottom shade, directional specular rim
   (brightest top-left, softer bounce bottom-right), and optional procedural
-  grain in one `ShaderEffect` pass (`shaders/glasscard.frag`).
+  grain in one `ShaderEffect` pass (`shaders/glasscard.frag`). `edgeColor`
+  adds a crisp 1px line over the dark ring.
+- **Where glass goes:** floating containers only. Menus, tooltips, hover cards
+  and confirmations are `GlassCard { level: "menu" }`: the island's tint with a
+  0.12 sheen and a `menuEdge` line, the lightest glass whose tertiary text still
+  reads 4.5:1 over a white window with nothing blurred (`elevated` falls under
+  it near the top). The lock's cards are glass with their plate folded into the
+  tint (`Theme.plated`), no sheen. The resting notch stays deep; once it opens
+  the body fades to `notchGlassMid` 80% and `notchGlassBottom` 79% (97% / 96% in
+  high contrast). Chips, `RaisedButton` and alert banners stay solid.
 - **Hyprland side:** every surface is a layer named `kuwai-*`, with blur,
   `ignore_alpha 0.3` (blur only under the card, not the clear margins),
   `xray 0` (blur real windows), and `no_anim` (the surface animates itself).

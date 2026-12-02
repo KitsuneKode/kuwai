@@ -34,9 +34,7 @@ FocusScope {
         firstEntryDone = true;
         activeGroup = name;
         flick.contentY = 0;
-        if (Theme.reduceMotion) return;
-        swapSpring.value = Math.min(swapSpring.value, 0.4);
-        swapSpring.target = 1;
+        swapSpring.replay(0.4);
     }
 
     Component.onCompleted: {

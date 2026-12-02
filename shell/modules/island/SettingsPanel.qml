@@ -125,7 +125,7 @@ FocusScope {
         pageFlick.contentY = 0;
         if (!query) sideFlick.reveal(current);
         markLater.restart();
-        if (!Theme.reduceMotion) { pageSpring.value = Math.min(pageSpring.value, 0.4); pageSpring.target = 1; }
+        pageSpring.replay(0.4);
     }
     // A control reached with Tab scrolls into view.
     readonly property Item focusedItem: Window.activeFocusItem

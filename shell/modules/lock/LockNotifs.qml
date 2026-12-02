@@ -144,18 +144,14 @@ Column {
                 visible: card.stacked
                 anchors { left: parent.left; right: parent.right; top: face.bottom; bottom: parent.bottom }
                 clip: true
-                Rectangle {
+                GlassCard {
                     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
                     width: parent.width - 24; height: 30
                     radius: Theme.r3
-                    color: Qt.alpha(Theme.glassBlack, stack.plate)
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: parent.radius
-                        color: Theme.wash(2)
-                        border.width: 1
-                        border.color: Theme.edge(1)
-                    }
+                    tint: Theme.plated(stack.plate, Theme.wash(2).a)
+                    sheen: 0
+                    darkRing: 0
+                    edgeColor: Theme.edge(1)
                 }
             }
             Item {
@@ -163,20 +159,16 @@ Column {
                 width: parent.width
                 height: Math.max(64, words.implicitHeight + 27)
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: faceBg.radius
-                    visible: stack.plate > 0.005
-                    color: Qt.alpha(Theme.glassBlack, stack.plate)
-                }
-                Rectangle {
+                GlassCard {
                     id: faceBg
                     anchors.fill: parent
                     radius: 20
-                    color: Qt.rgba(1, 1, 1, over.hovered ? 0.2 : 0.15)
-                    border.width: 1
-                    border.color: card.loud ? Qt.alpha(card.tone, 0.55) : Theme.edge(3)
-                    Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                    property real frost: over.hovered ? Theme.wash(4).a : Theme.platter.a
+                    Behavior on frost { NumberAnimation { duration: Theme.colorMs } }
+                    tint: Theme.plated(stack.plate, frost)
+                    sheen: 0
+                    darkRing: 0
+                    edgeColor: card.loud ? Qt.alpha(card.tone, 0.55) : Theme.edge(3)
                 }
                 Item {
                     id: iconBox
@@ -319,13 +311,11 @@ Column {
             }
         }
     }
-    Rectangle {
+    Item {
         anchors.horizontalCenter: parent.horizontalCenter
         visible: stack.groups.length > stack.shownGroups.length
         width: more.width + Theme.s5; height: more.height + Theme.s2
-        radius: height / 2
-        color: Qt.alpha(Theme.glassBlack, stack.plate)
-        Rectangle { anchors.fill: parent; radius: parent.radius; color: Theme.platter }
+        GlassCard { anchors.fill: parent; radius: height / 2; tint: Theme.plated(stack.plate, Theme.platter.a); sheen: 0; darkRing: 0 }
         Label {
             id: more
             anchors.centerIn: parent

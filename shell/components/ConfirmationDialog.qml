@@ -47,11 +47,10 @@ QC.Dialog {
             color: Theme.cardDrop
         }
     }
-    background: Rectangle {
+    background: GlassCard {
+        level: "menu"
         radius: Theme.r4
-        color: Theme.glassSolid
-        border.width: 1
-        border.color: Theme.menuEdge
+        edgeColor: Theme.menuEdge
     }
     contentItem: Column {
         spacing: Theme.s1

@@ -11,6 +11,7 @@ layout(std140, binding = 0) uniform buf {
     float sheen;
     float darkRing;
     float grain;
+    vec4 edgeColor;
 };
 
 float sdBox(vec2 p, vec2 b, float r) {
@@ -35,17 +36,17 @@ void main() {
     vec2 hs = s * 0.5;
     float r = clamp(radius, 0.0, min(hs.x, hs.y));
     float d = sdBox(px - hs, hs, r);
-    float aa = smoothstep(0.5, -0.5, d);
+    float aa = 1.0 - smoothstep(-0.5, 0.5, d);
     if (aa <= 0.0001) {
         fragColor = vec4(0.0);
         return;
     }
 
-    vec4 dst = vec4(tint.rgb * tint.a, tint.a);
+    vec4 dst = tint;
 
     float yFrac = clamp(px.y / s.y, 0.0, 1.0);
-    float lip = smoothstep(3.0, 1.0, px.y) * sheen;
-    float glow = smoothstep(0.40, 0.0, yFrac) * sheen * 0.45;
+    float lip = (1.0 - smoothstep(1.0, 3.0, px.y)) * sheen;
+    float glow = (1.0 - smoothstep(0.0, 0.40, yFrac)) * sheen * 0.45;
     float sa = clamp(lip + glow, 0.0, 0.45);
     dst = over(vec4(vec3(sa), sa), dst);
 
@@ -60,9 +61,11 @@ void main() {
     vec2 lightDir = vec2(-0.62, -0.78);
     float key = pow(max(0.0, dot(n, lightDir)), 1.7);
     float bounce = pow(max(0.0, dot(n, -lightDir)), 2.2) * 0.42;
-    float rimBand = smoothstep(1.15, 0.15, abs(d + 1.45)) * smoothstep(-0.3, -1.0, d);
-    float ra = clamp(rimColor.a * (0.65 + 1.55 * key + 0.65 * bounce) * rimBand, 0.0, 0.65);
-    dst = over(vec4(rimColor.rgb * ra, ra), dst);
+    float rimBand = (1.0 - smoothstep(0.15, 1.15, abs(d + 1.45))) * (1.0 - smoothstep(-1.0, -0.3, d));
+    if (rimColor.a > 0.001) {
+        float ra = clamp(rimColor.a * (0.65 + 1.55 * key + 0.65 * bounce) * rimBand, 0.0, 0.65);
+        dst = over(vec4(rimColor.rgb * (ra / rimColor.a), ra), dst);
+    }
 
     if (grain > 0.001) {
         float g = (fract(sin(dot(floor(px), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * min(0.05, grain);
@@ -70,8 +73,12 @@ void main() {
     }
 
     float ring = smoothstep(-1.35, -0.55, d);
-    vec4 ringCol = vec4(0.0, 0.0, 0.0, darkRing);
-    dst = mix(dst, ringCol, ring);
+    if (darkRing > 0.001) {
+        vec4 ringCol = over(edgeColor, vec4(0.0, 0.0, 0.0, darkRing));
+        dst = mix(dst, ringCol, ring);
+    } else if (edgeColor.a > 0.001) {
+        dst = over(edgeColor * ring, dst);
+    }
 
     fragColor = dst * aa * qt_Opacity;
 }

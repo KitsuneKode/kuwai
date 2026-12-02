@@ -994,18 +994,6 @@
       "restartScope": "live"
     },
     {
-      "key": "agentGlow",
-      "type": "boolean",
-      "default": true,
-      "section": "bar",
-      "label": "Glow on working agents",
-      "detail": "A working agent's card in the Agents panel glows softly in its color",
-      "group": "",
-      "searchTerms": "glow working agents card color colour light ambient",
-      "requires": [],
-      "restartScope": "live"
-    },
-    {
       "key": "agentServers",
       "type": "boolean",
       "default": true,

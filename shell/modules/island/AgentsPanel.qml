@@ -31,7 +31,6 @@ import "../../services/approvals.mjs" as Ap
 
 FocusScope {
     id: ap
-    HoverHandler { id: panelHover }
     focus: true
     implicitWidth: Theme.panelS
     implicitHeight: col.implicitHeight + 36
@@ -233,7 +232,6 @@ FocusScope {
     function tone(s) {
         return s === "needs" ? Theme.orange : s === "error" || s === "limited" ? Theme.red : s === "done" ? Theme.green : s === "working" ? Theme.cyan : Theme.textTertiary;
     }
-    function brandOf(agent) { return Theme.brandTint[String(Kittymux.brand(agent)).replace(/^.*\//, "").replace(/\.svg$/, "")] || Theme.accent; }
     function pillText(r) {
         const age = ago(r.t);
         if (r.state === "done") return "Done" + (age && age !== "now" ? " " + age : "");
@@ -241,7 +239,6 @@ FocusScope {
         if (r.state === "idle") return age || "Idle";
         return r.word || word(r.state);
     }
-    function dotOf(r) { return r.state === "working" ? brandOf(r.agent) : tone(r.state); }
 
     function letGoHold() { for (let i = 0; i < rows.length; i++) { const it = list.itemAtIndex(i); if (it) it.answerBox.holdEnd(); } }
     onActiveFocusChanged: if (!activeFocus) letGoHold()
@@ -424,13 +421,6 @@ FocusScope {
                     border.color: row.tinted ? Qt.alpha(Theme.orange, Theme.edgeAsk) : Theme.cardEdge
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                     Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
-                    AmbientGlow {
-                        visible: row.modelData.state === "working" && Settings.agentGlow
-                        tint: ap.brandOf(row.modelData.agent)
-                        radius: Theme.r3
-                        breathing: true
-                        calm: panelHover.hovered
-                    }
                 }
                 // Swipe away sideways (or ×, or ⌫ on the selected row): it slides
                 // out, then goes; the rest close the gap.
@@ -495,7 +485,7 @@ FocusScope {
                         t3: row.modelData.src === "t3"
                     }
                     title: row.modelData.title
-                    trail: StatusPill { text: ap.pillText(row.modelData); dot: ap.dotOf(row.modelData) }
+                    trail: StatusPill { text: ap.pillText(row.modelData); dot: ap.tone(row.modelData.state) }
                     // The × takes its place on hover (a removable row).
                     trailOpacity: row.dismissable && rowHover.hovered ? 0 : 1
                     subFormat: Text.StyledText
@@ -532,7 +522,7 @@ FocusScope {
                                     textFormat: Text.PlainText
                                     text: stepRow.newest ? "\u{f0142}" : "\u{f012c}"
                                     font.family: Theme.fontGlyph; font.pixelSize: Theme.tFootnote
-                                    color: stepRow.newest ? ap.brandOf(row.modelData.agent) : Theme.textTertiary
+                                    color: stepRow.newest ? ap.tone("working") : Theme.textTertiary
                                 }
                                 Label {
                                     anchors.verticalCenter: parent.verticalCenter
