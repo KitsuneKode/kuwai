@@ -16,6 +16,8 @@ Singleton {
         }
         return result;
     }
+    readonly property bool trackpadNatural: (values["ptr.trackpad-natural"] || "on") === "on"
+    readonly property bool mouseNatural: (values["ptr.mouse-natural"] || "off") === "on"
 
     function reload() { stateFile.reload(); }
 

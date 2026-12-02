@@ -15,6 +15,7 @@ import qs.config
 import qs.components
 import qs.services
 import "islandGestures.mjs" as IslandGestures
+import "panelSwipe.mjs" as PanelSwipe
 
 Item {
     id: rest
@@ -1117,10 +1118,11 @@ Item {
         acceptedDevices: PointerDevice.TouchPad
         property real sum: 0
         onWheel: event => {
-            const down = -(event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
+            const down = -PanelSwipe.wheelUpDelta(event.pixelDelta.y, event.angleDelta.y, event.inverted, SessionState.trackpadNatural);
             sum = down > 0 ? sum + down : 0;
             if (sum < 60) return;
             sum = 0;
+            if (rest.activity === "auth") { Island.summonAuth(rest.bar.screenName); return; }
             if (!Notifs.centerOpen) Notifs.toggleCenter(point.position.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
         }
     }

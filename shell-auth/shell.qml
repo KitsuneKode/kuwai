@@ -19,6 +19,7 @@ ShellRoot {
     readonly property var flow: agent.flow
 
     property bool open: false
+    property bool tucked: false
     property string screenName: ""
     property string message: ""
     property string actionId: ""
@@ -34,17 +35,29 @@ ShellRoot {
 
     function begin() {
         const f = agent.flow;
+        tucked = false;
         succeeded = false; wrong = false; busy = false;
         message = f ? (f.message || "") : "";
         actionId = f ? (f.actionId || "") : "";
+        Theme.reloadColors();
         selectMe();
         syncPrompt();
         faillock.running = true;
         capsProbe.running = true;
         where.running = true;
     }
+    function syncPending() {
+        if (open) pendingFile.setText(describe(actionId) + "\n" + screenName + "\n" + myPid + "\n" + (tucked ? "tucked" : "open") + "\n");
+        else pendingFile.setText("");
+    }
+    function tuck() {
+        if (!open || tucked || succeeded || busy) return;
+        tucked = true;
+        syncPending();
+    }
     function finish() {
         open = false;
+        tucked = false;
         busy = false;
         pendingFile.setText("");
         Qt.callLater(() => { if (agent.flow && !agent.flow.isCompleted && !root.open) root.begin(); });
@@ -56,16 +69,18 @@ ShellRoot {
         command: ["sh", "-c", "echo $PPID"]
         stdout: StdioCollector { onStreamFinished: { root.myPid = text.trim(); pendingFile.setText(""); } }
     }
-    onOpenChanged: if (open) pendingFile.setText(describe(actionId) + "\n" + screenName + "\n" + myPid + "\n")
+    onOpenChanged: syncPending()
     FileView {
         path: root.runtime + "/kuwai/auth-summon"
         watchChanges: true; printErrors: false
         onFileChanged: reload()
         onLoaded: {
-            const n = text().trim();
-            if (root.open && n && Quickshell.screens.some(s => s.name === n) && n !== root.screenName) {
+            const n = (text().split("\n")[0] || "").trim();
+            if (root.open && n && Quickshell.screens.some(s => s.name === n) && (root.tucked || n !== root.screenName)) {
                 root.screenName = n;
-                pendingFile.setText(root.describe(root.actionId) + "\n" + n + "\n" + root.myPid + "\n");
+                root.tucked = false;
+                Theme.reloadColors();
+                root.syncPending();
             }
         }
     }
@@ -239,7 +254,7 @@ ShellRoot {
             id: win
             required property ShellScreen modelData
             screen: modelData
-            readonly property bool here: root.open && root.screenName === modelData.name
+            readonly property bool here: root.open && !root.tucked && root.screenName === modelData.name
             readonly property var rest: root.shapes[modelData.name] || ({ w: 210, h: 34, top: 6, notch: false })
             visible: here || g.value > 0.002
             color: "transparent"
@@ -249,8 +264,25 @@ ShellRoot {
             WlrLayershell.namespace: "kuwai-auth"
             WlrLayershell.keyboardFocus: here ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+            property real pullY: 0
+            property bool swiping: false
+            property real wheelSum: 0
+            Behavior on pullY { enabled: !win.swiping && !wheelSnap.running; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            Timer {
+                id: wheelSnap
+                interval: 80
+                onTriggered: {
+                    if (win.pullY >= Theme.swipeThreshold) root.tuck();
+                    win.pullY = 0;
+                    win.wheelSum = 0;
+                }
+            }
             onHereChanged: {
                 field.text = "";
+                pullY = 0;
+                swiping = false;
+                wheelSum = 0;
+                wheelSnap.stop();
                 if (here) field.forceActiveFocus();
             }
 
@@ -262,11 +294,19 @@ ShellRoot {
                 target: win.here ? 1 : 0
             }
             readonly property real p: Math.max(0, Math.min(1.08, g.value))
+            readonly property real dragK: Math.max(0, Math.min(1, win.pullY / Math.max(1, card.fullH - win.rest.h)))
 
             Rectangle {
                 anchors.fill: parent
-                color: Qt.rgba(0, 0, 0, 0.36 * Math.min(1, win.p))
-                MouseArea { anchors.fill: parent; enabled: win.here }
+                color: Qt.rgba(0, 0, 0, 0.36 * Math.min(1, win.p) * (1 - win.dragK * 0.7))
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: win.here
+                    onClicked: root.tuck()
+                }
+                Accessible.role: Accessible.Button
+                Accessible.name: "Hide password prompt to notch"
+                Accessible.onPressAction: root.tuck()
             }
 
             Repeater {
@@ -286,30 +326,105 @@ ShellRoot {
                 x: card.x - ear + shake.x
                 y: card.y
                 w: card.width; h: card.height
-                ear: 9
+                ear: 9 + 5 * Math.min(1, win.p)
                 radius: 14 + 16 * Math.min(1, win.p)
-                fill: Qt.rgba(0, 0, 0, 0.94)
+                fill: "black"
+                expand: Math.min(1, win.p)
+                capH: win.rest.h
                 opacity: card.opacity
             }
 
             Item {
                 id: card
                 readonly property real fullW: Math.min(win.width - Theme.s6 * 2, Theme.sp(432))
-                readonly property real fullH: content.implicitHeight + Theme.s5 * 2
+                readonly property real fullH: content.implicitHeight + Theme.s5 * 2 + Theme.s2
                 width: win.rest.w + (fullW - win.rest.w) * win.p
-                height: win.rest.h + (fullH - win.rest.h) * win.p
+                height: Math.max(win.rest.h, win.rest.h + (fullH - win.rest.h) * win.p - win.pullY)
                 x: Math.round((win.width - width) / 2)
                 y: win.rest.top
                 readonly property real radius: Math.min(height / 2, win.rest.h / 2 + (30 - win.rest.h / 2) * Math.min(1, win.p))
                 opacity: Math.min(1, win.p * 5)
                 transform: Translate { id: shake; x: 0 }
-                clip: win.p < 0.98
+                clip: win.p < 0.98 || win.pullY > 0.5
 
                 GlassCard {
                     visible: !win.rest.notch
                     anchors.fill: parent
                     radius: card.radius
                     tint: Qt.rgba(0, 0, 0, 0.9)
+                }
+
+                WheelHandler {
+                    enabled: win.here
+                    acceptedDevices: PointerDevice.TouchPad
+                    blocking: false
+                    onWheel: event => {
+                        const raw = event.pixelDelta.y || event.angleDelta.y || 0;
+                        const up = (event.inverted || Theme.trackpadNatural ? -1 : 1) * raw;
+                        if (up > 0 || win.pullY > 0) {
+                            event.accepted = true;
+                            win.wheelSum = Math.max(0, win.wheelSum + up);
+                            win.pullY = Math.min(win.wheelSum, Math.max(0, card.fullH - win.rest.h));
+                            wheelSnap.restart();
+                        } else {
+                            event.accepted = false;
+                        }
+                    }
+                }
+                Item {
+                    anchors.fill: parent
+                    z: -1
+                    DragHandler {
+                        enabled: win.here
+                        target: null
+                        xAxis.enabled: false
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
+                        onActiveChanged: {
+                            win.swiping = active;
+                            if (!active) {
+                                if (win.pullY >= Theme.swipeThreshold) root.tuck();
+                                win.pullY = 0;
+                            }
+                        }
+                        onTranslationChanged: if (active) {
+                            const up = -translation.y;
+                            win.pullY = up > 0 ? Math.min(up, Math.max(0, card.fullH - win.rest.h)) : 0;
+                        }
+                    }
+                }
+                Item {
+                    id: tuckGrabber
+                    z: 50
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height - height
+                    width: 112; height: 18
+                    visible: win.here && win.p > 0.7
+                    DragHandler {
+                        enabled: win.here
+                        target: null
+                        xAxis.enabled: false
+                        dragThreshold: 4
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
+                        onActiveChanged: {
+                            win.swiping = active;
+                            if (!active) {
+                                if (win.pullY >= Theme.swipeThreshold) root.tuck();
+                                win.pullY = 0;
+                            }
+                        }
+                        onTranslationChanged: if (active) {
+                            const up = -translation.y;
+                            win.pullY = up > 0 ? Math.min(up, Math.max(0, card.fullH - win.rest.h)) : 0;
+                        }
+                    }
+                    HoverHandler { id: grabHover }
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height - height - Theme.s1 - 2
+                        width: 32; height: 3; radius: 1.5
+                        color: Qt.rgba(1, 1, 1, grabHover.hovered ? 0.34 : 0.16)
+                        Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                    }
                 }
 
                 SequentialAnimation {
@@ -335,9 +450,9 @@ ShellRoot {
                     x: Theme.s5; y: Theme.s5
                     width: card.fullW - Theme.s5 * 2
                     spacing: 0
-                    opacity: win.here ? Math.max(0, Math.min(1, (win.p - 0.55) / 0.4))
-                                      : Math.max(0, Math.min(1, (win.p - 0.7) / 0.3))
-                    transform: Translate { y: (1 - content.opacity) * 6 }
+                    opacity: (win.here ? Math.max(0, Math.min(1, (win.p - 0.55) / 0.4))
+                                       : Math.max(0, Math.min(1, (win.p - 0.7) / 0.3))) * (1 - win.dragK * 0.75)
+                    transform: Translate { y: (1 - content.opacity) * 6 - Math.min(10, win.pullY * 0.14) }
 
                     Row {
                         width: parent.width
@@ -386,7 +501,7 @@ ShellRoot {
                             }
                         }
                         Column {
-                            width: parent.width - avatarSlot.width - Theme.s3 - Theme.s1 / 2
+                            width: parent.width - avatarSlot.width - (tuckBtn.visible ? tuckBtn.width + (Theme.s3 + Theme.s1 / 2) * 2 : (Theme.s3 + Theme.s1 / 2))
                             spacing: 3
                             anchors.verticalCenter: parent.verticalCenter
                             Label {
@@ -409,6 +524,35 @@ ShellRoot {
                                     size: Theme.tFootnote; color: Theme.textSecondary
                                 }
                             }
+                        }
+                        Rectangle {
+                            id: tuckBtn
+                            width: Theme.sp(28); height: width; radius: width / 2
+                            anchors.top: parent.top
+                            visible: !root.succeeded && !root.busy
+                            color: tuckArea.containsMouse ? Theme.pillHover : Theme.wash(2)
+                            border.width: 1; border.color: Theme.edge(1)
+                            scale: tuckArea.pressed ? Theme.pressScaleSmall : 1
+                            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                            Behavior on scale { NumberAnimation { duration: tuckArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                            Text {
+                                textFormat: Text.PlainText
+                                anchors.centerIn: parent
+                                text: "\u{f0143}"
+                                font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.tBody)
+                                color: Theme.textSecondary
+                            }
+                            MouseArea {
+                                id: tuckArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.tuck()
+                            }
+                            Accessible.role: Accessible.Button
+                            Accessible.name: "Hide to notch"
+                            Accessible.description: "Keeps the password request waiting in the island so you can pull it back later"
+                            Accessible.onPressAction: root.tuck()
                         }
                     }
 

@@ -17,6 +17,7 @@ import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.services
+import "panelSwipe.mjs" as PanelSwipe
 
 Item {
     id: glance
@@ -147,8 +148,8 @@ Item {
         acceptedDevices: PointerDevice.TouchPad
         blocking: false
         onWheel: event => {
-            const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
-            if (up > 0 || glance.bar.glanceDragging) {
+            const up = PanelSwipe.wheelUpDelta(event.pixelDelta.y, event.angleDelta.y, event.inverted, SessionState.trackpadNatural);
+            if (up !== 0 || glance.bar.glanceDragging) {
                 event.accepted = true;
                 glance.bar.glanceWheel(up);
             } else {

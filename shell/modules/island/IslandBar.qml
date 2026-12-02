@@ -590,7 +590,7 @@ Scope {
             property real pull: 0
             property bool committing: false
             property bool pushed: false
-            Behavior on pull { enabled: !pushDrag.active && !win.committing && !win.glanceDragging && !win.panelTracking; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            Behavior on pull { enabled: !pushDrag.active && !win.committing && !win.glanceDragging && !win.panelTracking && !cardWheelLet.running; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             function rubber(d, dim) { return d * dim * 0.55 / (dim + 0.55 * d); }
             function pushBack(v) {
                 committing = true;
@@ -632,9 +632,19 @@ Scope {
                 panelTracking = false;
                 if (had) pull = 0;
             }
+            function hasScrollable(item, x, y) {
+                if (!item || !item.visible || x < 0 || y < 0 || x > item.width || y > item.height) return false;
+                if (item.contentHeight !== undefined && item.contentHeight > item.height + 1 && item.interactive !== false) return true;
+                const ch = item.children;
+                for (let i = ch.length - 1; i >= 0; i--) {
+                    const c = ch[i];
+                    if (c && c.visible && hasScrollable(c, x - c.x, y - c.y)) return true;
+                }
+                return false;
+            }
             Timer {
                 id: wheelLet
-                interval: 120
+                interval: 80
                 onTriggered: {
                     if (!win.panelHere || win.wheelSeq !== win.panelSeq) { win.resetPanelWheel(); return; }
                     const v = win.wheelV;
@@ -698,7 +708,7 @@ Scope {
             }
             Timer {
                 id: glanceWheelLet
-                interval: 120
+                interval: 80
                 onTriggered: {
                     if (!win.grown || win.panelHere || win.glanceWheelSeq !== win.glanceSeq) { win.resetGlanceWheel(); return; }
                     const d = -win.glanceWheelUp, v = win.glanceWheelV;
@@ -710,12 +720,12 @@ Scope {
             function glanceWheel(up) {
                 if (!grown || panelHere) return;
                 if (!glanceDragging) {
-                    if (up <= 0) return;
+                    if (up === 0 || (hoverFull && up < 0)) return;
                     glanceWheelUp = 0;
                     glanceWheelFling.reset();
                 }
                 glanceWheelSeq = glanceSeq;
-                glanceWheelUp = Math.max(0, glanceWheelUp + up);
+                glanceWheelUp = hoverFull ? Math.max(0, glanceWheelUp + up) : glanceWheelUp + up;
                 glanceWheelFling.add(0, -glanceWheelUp);
                 glanceWheelV = glanceWheelFling.vy();
                 glancePull(-glanceWheelUp);
@@ -1053,9 +1063,11 @@ Scope {
                     blocking: false
                     onWheel: event => {
                         const fullH = Math.max(frame.height, sh.value);
-                        const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
+                        const up = PanelSwipe.wheelUpDelta(event.pixelDelta.y, event.angleDelta.y, event.inverted, SessionState.trackpadNatural);
                         const localY = point.position.y - win.top;
-                        if (win.panelTracking || (up > 0 && PanelSwipe.fromEdge(localY, fullH, Math.max(win.backH, 30), 22))) {
+                        const atEdge = PanelSwipe.fromEdge(localY, fullH, Math.max(win.backH, 36), 36);
+                        const freeBody = !atEdge && up > 0 && !win.hasScrollable(panelLoader.item, point.position.x - panelScope.x, localY - win.backH);
+                        if (win.panelTracking || (up > 0 && (atEdge || freeBody))) {
                             event.accepted = true;
                             win.wheelSwipe(up);
                         } else {
@@ -1151,15 +1163,29 @@ Scope {
                         OllamaService.openSession(d ? d.sessionId : (OllamaService.streaming ? OllamaService.draftSessionId : ""));
                     }
                 }
+                Timer {
+                    id: cardWheelLet
+                    interval: 80
+                    onTriggered: {
+                        if (!win.cardHere) { cardWheel.sum = 0; return; }
+                        if (win.pull >= Theme.swipeThreshold * 0.65) win.pushBack(-600);
+                        else win.pull = 0;
+                        cardWheel.sum = 0;
+                    }
+                }
                 WheelHandler {
+                    id: cardWheel
                     enabled: win.cardHere
                     property real sum: 0
-                    // Upward only (the wheel rolled up, or two fingers swiped up,
-                    // whichever way natural scrolling flips the delta).
+                    onEnabledChanged: if (!enabled) { cardWheelLet.stop(); sum = 0; }
                     onWheel: event => {
-                        const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
-                        sum = up > 0 ? sum + up : 0;
-                        if (sum >= 60) { sum = 0; win.pushBack(-600); }
+                        const nat = event.device.type === PointerDevice.TouchPad ? SessionState.trackpadNatural : SessionState.mouseNatural;
+                        const up = PanelSwipe.wheelUpDelta(event.pixelDelta.y, event.angleDelta.y, event.inverted, nat);
+                        sum = Math.max(0, sum + up);
+                        if (sum > 0) {
+                            win.pull = PanelSwipe.pullFor(sum, sh.value);
+                            cardWheelLet.restart();
+                        }
                     }
                 }
                 TapHandler { enabled: win.cardHere; acceptedButtons: Qt.RightButton; onTapped: win.pushBack(0) }
@@ -1439,14 +1465,15 @@ Scope {
                         opacity: leaving ? PanelSwipe.exitOpacity(pv.value, frame.height, height) : k * win.fitIn(width, height).shown
                         // Reduce motion: the shape jumps, the content fades (fades only).
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                        scale: Theme.reduceMotion ? 1 : leaving ? 0.95 + 0.05 * k : 0.96 + 0.04 * k * Math.min(1, win.fitIn(width, height).w)
+                        readonly property real dragK: win.panelTracking && win.pull > 0 ? Math.min(1, win.pull / Math.max(1, height)) : 0
+                        scale: Theme.reduceMotion ? 1 : (leaving ? 0.95 + 0.05 * k : 0.96 + 0.04 * k * Math.min(1, win.fitIn(width, height).w)) * (1 - 0.03 * dragK)
                         transformOrigin: Item.Top
                         visible: opacity > 0.01 || win.panelHere
                         // Materialize: the content comes into focus while it drops the
                         // last few pixels out of the island, and goes back the same
                         // way. The blur layer exists only mid-transition (never at
                         // rest, so no offscreen texture while you use the panel).
-                        transform: Translate { y: Theme.reduceMotion ? 0 : (panelScope.leaving ? -12 : -8) * (1 - panelScope.k) }
+                        transform: Translate { y: Theme.reduceMotion ? 0 : (panelScope.leaving ? -12 : -8) * (1 - panelScope.k) - Math.min(10, win.panelTracking && win.pull > 0 ? win.pull * 0.12 : 0) }
                         // Not from the keyboard: the launcher, settings and the switcher open
                         // dozens of times a day there, and a full-panel blur pass each time
                         // buys nothing at the keyed spring's speed (fade and drop remain).
@@ -1585,7 +1612,7 @@ Scope {
                             bar: win
                             enabled: win.panelHere
                             width: parent.width
-                            height: Math.max(win.backH, 30)
+                            height: Math.max(win.backH, 36)
                         }
                         PanelEdgeSwipe {
                             z: -1
@@ -1593,7 +1620,7 @@ Scope {
                             enabled: win.panelHere
                             y: parent.height - height
                             width: parent.width
-                            height: 22
+                            height: 36
                         }
                         PanelEdgeSwipe {
                             z: 50
@@ -1602,7 +1629,7 @@ Scope {
                             grabber: true
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: parent.height - height
-                            width: Math.min(parent.width - 40, 96)
+                            width: Math.min(parent.width - 40, 112)
                             height: 12
                         }
                         // Right click (anywhere a control doesn't take it) or the mouse's back button: back.

@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { pullFor, closes, fromEdge } from '../../shell/modules/island/panelSwipe.mjs';
+import { pullFor, closes, fromEdge, wheelUpDelta } from '../../shell/modules/island/panelSwipe.mjs';
 
 const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
 const edge = readFileSync(new URL('../../shell/modules/island/PanelEdgeSwipe.qml', import.meta.url), 'utf8');
@@ -40,7 +40,7 @@ test('the island wires the swipe 1:1, hands its speed to the shape, and the card
   expect(edge).toMatch(/edge\.bar\.panelPull\(-dy\)/);
   expect(edge).toMatch(/edge\.bar\.panelLet\(fling\.vy\(\)\)/);
   expect(bar).toMatch(/sh\.velocity = Math\.min\(0, vy \* 1000\)/);
-  expect(bar).toMatch(/!win\.panelTracking; NumberAnimation/);
+  expect(bar).toMatch(/!win\.panelTracking && !cardWheelLet\.running; NumberAnimation/);
   expect(bar).toMatch(/v < Theme\.swipeFlick && \(win\.pull >= Theme\.swipeThreshold \|\| v < -Theme\.swipeFlick\)/);
   expect(bar).not.toMatch(/translation\.y < -60/);
 });
@@ -85,4 +85,14 @@ test('a click on the notch closes the open panel, and the notch takes input whil
   expect(band).toMatch(/onClicked: Island\.close\(\)/);
   expect(band).toMatch(/Accessible\.role: Accessible\.Button/);
   expect(bar).toMatch(/Region \{ item: notchBand\.visible \? notchBand : null \}/);
+});
+
+test('wheelUpDelta respects Wayland natural scrolling so swiping two fingers UP closes surfaces', () => {
+  expect(wheelUpDelta(-18, 0, false, true)).toBe(18);
+  expect(wheelUpDelta(18, 0, false, true)).toBe(-18);
+  expect(wheelUpDelta(18, 0, false, false)).toBe(18);
+  expect(wheelUpDelta(-18, 0, true, false)).toBe(18);
+  expect(wheelUpDelta(0, -120, false, true)).toBe(120);
+  expect(bar).toMatch(/PanelSwipe\.wheelUpDelta\(/);
+  expect(bar).toMatch(/win\.hasScrollable\(panelLoader\.item/);
 });

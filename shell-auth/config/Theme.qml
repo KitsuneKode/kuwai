@@ -25,6 +25,8 @@ Singleton {
     readonly property color glassRim2: Qt.rgba(1, 1, 1, 0.03)
     readonly property color glassRim3: Qt.rgba(1, 1, 1, 0.0)
     readonly property color glassBorder: Qt.rgba(1, 1, 1, 0.07)
+    readonly property color notchGlassMid: Qt.rgba(0.055, 0.055, 0.068, 0.78)
+    readonly property color notchGlassBottom: Qt.rgba(0.068, 0.068, 0.082, 0.76)
 
     readonly property int s1: 4
     readonly property int s2: 8
@@ -122,7 +124,15 @@ Singleton {
         if (!a && wallDcol.ok) a = dcolAccent(wallDcol.text());
         if (a) accent = vivid(a);
     }
+    function reloadColors() {
+        kuwaiLook.reload();
+        statercFile.reload();
+        wallDcol.reload();
+        prefsFile.reload();
+        stateFile.reload();
+    }
     FileView {
+        id: statercFile
         path: root.home + "/.local/state/hyde/staterc"
         watchChanges: true
         printErrors: false
@@ -241,22 +251,29 @@ Singleton {
     readonly property var easeOut: [0.23, 1, 0.32, 1, 1, 1]
     readonly property var easeInOut: [0.65, 0, 0.35, 1, 1, 1]
     readonly property int pressMs: 140
+    readonly property int pressReleaseMs: 200
     readonly property int colorMs: 140
     readonly property int uiMs: 160
+    readonly property int hoverMs: 120
+    readonly property int settleMs: 260
+    readonly property int swipeThreshold: 48
     readonly property int pulseFastMs: 90
     readonly property int pulseFadeMs: 220
     readonly property int shakeStepMs: 65
     readonly property int sweepMs: 620
     readonly property int dotWaveMs: 28
     readonly property int artMs: 400
-    readonly property real pressScaleSmall: 0.97
+    readonly property real pressScale: reduceMotion ? 1 : 0.97
+    readonly property real pressScaleSmall: reduceMotion ? 1 : 0.96
     readonly property var springFast: ({ stiffness: 13300, damping: 231, exitMs: 60 })
     readonly property var springModerate: ({ stiffness: 3329, damping: 115, exitMs: 120 })
     readonly property var springSlow: ({ stiffness: 1069, damping: 57.5, exitMs: 160 })
 
     readonly property bool reduceMotion: prefsReduce || Quickshell.env("KUWAI_REDUCE_MOTION") === "1"
     property bool prefsReduce: false
+    property bool trackpadNatural: true
     FileView {
+        id: prefsFile
         path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/kuwai/prefs.json"
         watchChanges: true
         printErrors: false
@@ -268,6 +285,20 @@ Singleton {
                 const s = Number(d.textScale);
                 root.prefsTextScale = Number.isFinite(s) ? s : 1;
             } catch (e) {}
+        }
+    }
+    FileView {
+        id: stateFile
+        path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/kuwai/state"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            let nat = "on";
+            for (const line of text().split("\n")) {
+                if (line.startsWith("ptr.trackpad-natural=")) nat = line.slice("ptr.trackpad-natural=".length).trim();
+            }
+            root.trackpadNatural = nat === "on";
         }
     }
 }

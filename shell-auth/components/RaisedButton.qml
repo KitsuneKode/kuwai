@@ -27,8 +27,8 @@ Item {
     Item {
         id: plate
         anchors.fill: parent
-        scale: b.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
-        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        scale: b.pressed ? Theme.pressScaleSmall : 1
+        Behavior on scale { NumberAnimation { duration: b.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
         Repeater {
             model: b.solid ? 3 : 1

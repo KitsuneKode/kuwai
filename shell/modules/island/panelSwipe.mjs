@@ -24,6 +24,20 @@ export function closes(pull, vy, threshold, flick) {
 }
 
 /**
+ * Physical finger-up delta from a touchpad/wheel event. On Wayland (Hyprland),
+ * natural_scroll inverts the axis before Qt sees it without setting
+ * event.inverted, so swiping fingers UP arrives as a negative delta.
+ * @param {number} pixelY
+ * @param {number} angleY
+ * @param {boolean} inverted
+ * @param {boolean} trackpadNatural
+ */
+export function wheelUpDelta(pixelY, angleY, inverted, trackpadNatural) {
+    const raw = pixelY || angleY || 0;
+    return (inverted || trackpadNatural ? -1 : 1) * raw;
+}
+
+/**
  * @param {number} y
  * @param {number} height
  * @param {number} head

@@ -29,6 +29,7 @@ import qs.components.ui
 import qs.components
 import qs.services
 import "state.mjs" as OsdState
+import "../island/panelSwipe.mjs" as PanelSwipe
 
 Scope {
     id: root
@@ -707,9 +708,12 @@ Scope {
         GlassCard {
             id: card
             property real reveal: 0
+            property real pullY: 0
+            Behavior on pullY { enabled: !cardArea.swiping; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            onRevealChanged: if (reveal <= 0.01) pullY = 0
             // In the island it grows out of the pill (≈ its rest size) instead of dropping in.
             width: hud.inIsland ? hud.islandW + (hud.cardW - hud.islandW) * reveal : hud.cardW
-            height: hud.inIsland ? 34 + (hud.cardH - 34) * reveal : hud.cardH
+            height: Math.max(34, (hud.inIsland ? 34 + (hud.cardH - 34) * reveal : hud.cardH) - Math.max(0, pullY))
             radius: hud.inIsland ? 14 + (30 - 14) * reveal : height / 2.9
             tint: hud.notch ? "transparent" : hud.inIsland ? Qt.rgba(0, 0, 0, 0.9) : Theme.glassTint
             rimColor: hud.notch ? "transparent" : spec.rim
@@ -759,8 +763,24 @@ Scope {
                 // at once; a plain click opens the full page.
                 property real pressY: 0
                 property bool flicked: false
-                onPressed: mouse => { pressY = mouse.y; flicked = false; }
-                onPositionChanged: mouse => { if (pressed && !dragging && pressY - mouse.y > 16) { flicked = true; hud.dismiss(); } }
+                property bool swiping: false
+                onPressed: mouse => { pressY = mouse.y; flicked = false; swiping = false; }
+                onPositionChanged: mouse => {
+                    if (!pressed || dragging) return;
+                    const up = pressY - mouse.y;
+                    if (up > 6) {
+                        swiping = true;
+                        flicked = true;
+                        card.pullY = PanelSwipe.pullFor(up, hud.cardH - 34);
+                    }
+                }
+                onReleased: {
+                    if (!swiping) return;
+                    swiping = false;
+                    if (card.pullY >= 24) hud.dismiss();
+                    else card.pullY = 0;
+                }
+                onCanceled: { swiping = false; card.pullY = 0; }
                 onClicked: mouse => {
                     if (flicked) return;
                     if (mouse.button === Qt.RightButton) hud.dismiss();
@@ -772,6 +792,15 @@ Scope {
                 Accessible.description: "Opens the full page"
                 Accessible.onPressAction: root.openPage()
                 onWheel: wheel => {
+                    if (!root.showTrack) {
+                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural);
+                        if (up > 0) {
+                            card.pullY = PanelSwipe.pullFor(card.pullY + up, hud.cardH - 34);
+                            if (card.pullY >= 28) hud.dismiss();
+                            else osdWheelSnap.restart();
+                        }
+                        return;
+                    }
                     const d = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : -wheel.angleDelta.x;
                     wheelAcc += d;
                     while (Math.abs(wheelAcc) >= 120) {
@@ -779,6 +808,7 @@ Scope {
                         wheelAcc -= wheelAcc > 0 ? 120 : -120;
                     }
                 }
+                Timer { id: osdWheelSnap; interval: 80; onTriggered: if (!cardArea.swiping) card.pullY = 0 }
             }
 
             // Glyph platter

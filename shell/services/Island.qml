@@ -93,6 +93,7 @@ Singleton {
     // to that screen (auth-summon).
     readonly property string authPending: authLive ? AuthWords.believed(authWant, authCmd, authCgroup, Paths.root + "/shell-auth") : ""
     property string authScreen: ""
+    property bool authTucked: false
     FileView {
         path: Paths.runtime + "/kuwai/auth-pending"
         watchChanges: true; printErrors: false
@@ -102,8 +103,9 @@ Singleton {
             root.authWant = (l[0] || "").trim();
             root.authScreen = (l[1] || "").trim();
             root.authPid = (l[2] || "").trim();
+            root.authTucked = (l[3] || "").trim() === "tucked";
         }
-        onLoadFailed: { root.authWant = ""; root.authScreen = ""; root.authPid = ""; }
+        onLoadFailed: { root.authWant = ""; root.authScreen = ""; root.authPid = ""; root.authTucked = false; }
     }
     // Only believe it while that prompt process is alive (a crash mid-request
     // must not leave a lock in the island for good).
@@ -129,7 +131,7 @@ Singleton {
     Timer { interval: 4000; repeat: true; running: root.authWant !== ""; onTriggered: procFile.reload() }
     readonly property bool authLive: authWant !== "" && authAlive
     FileView { id: summonFile; atomicWrites: true; path: Paths.runtime + "/kuwai/auth-summon"; printErrors: false }
-    function summonAuth(screenName) { summonFile.setText(screenName + "\n"); }
+    function summonAuth(screenName) { summonFile.setText(screenName + "\n" + Date.now() + "\n"); }
     // Minimal island: reveal the resting details for a moment (Super+Alt+I, or
     // the pointer nearing the top edge by the island).
     // Super+Alt+I: on the screen you're looking at, the island opens its
