@@ -1056,6 +1056,8 @@ Scope {
 
                 Item {
                     id: body
+                    readonly property real surfaceRadius: win.notch ? win.shapeRadius * 1.2 : Math.min(frame.height / 2, 30)
+                    readonly property bool surfaceFlushTop: win.notch
                     x: win.ear
                     width: win.shapeW
                     height: frame.height

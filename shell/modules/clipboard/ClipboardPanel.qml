@@ -853,6 +853,7 @@ Scope {
                             sourceSize: Qt.size(64, 64)
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
+                            cache: false
                         }
                         ImageEdge { radius: 7; visible: toastRow.e && toastRow.e.kind === "image" }
                         Text {

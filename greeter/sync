@@ -27,6 +27,11 @@ copy() {
     cp -fL "$HOME/$1" "$H/$1"
 }
 copy .local/state/kuwai/wallpaper
+if [ -e "$HOME/.local/state/kuwai/lock-wallpaper" ]; then
+    copy .local/state/kuwai/lock-wallpaper
+else
+    rm -f "$H/.local/state/kuwai/lock-wallpaper"
+fi
 copy .local/state/kuwai/look/current/palette.json
 copy .local/state/kuwai/look/state.json
 copy .cache/hyde/wall.set

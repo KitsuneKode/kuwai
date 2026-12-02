@@ -126,7 +126,7 @@ def build_ansi(bg, fg, accent, secondary=None, tertiary=None, dark=True):
         mix(bg, fg, 0.82),
     ]
     bright = [
-        mix(bg, fg, 0.34),
+        ensure_contrast(mix(bg, fg, 0.34), bg, 4.5, dark=dark),
         mix(base[1], fg, 0.18),
         mix(base[2], fg, 0.18),
         mix(base[3], fg, 0.18),
@@ -153,7 +153,7 @@ def build_palette(raw, source, generation, mode="dark"):
     surface = mix(bg, "#ffffff" if dark else "#000000", 0.06)
     fg = ensure_contrast(norm_hex(raw.get("fg"), "#f4f4f6" if dark else "#111114"), bg, 7.0, dark=dark)
     fg_dim = ensure_contrast(mix(bg, fg, 0.68), bg, 4.5, dark=dark)
-    accent = ensure_contrast(vivid_accent(norm_hex(raw.get("accent"), "#66c7ff"), dark=dark), bg, 3.5, dark=dark)
+    accent = ensure_contrast(vivid_accent(norm_hex(raw.get("accent"), "#66c7ff"), dark=dark), bg, 4.5, dark=dark)
     accent_soft = mix(bg, accent, 0.55)
     on_accent = best_ink(accent)
     border = mix(bg, fg, 0.22)

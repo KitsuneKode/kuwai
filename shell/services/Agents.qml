@@ -55,7 +55,7 @@ Singleton {
     Component.onCompleted: desktopInit.running = true
     Timer {
         interval: 20000; repeat: true
-        running: !root.desktopPinned && root.desktopFeed.some(d => d && ["working", "waiting", "needs"].includes(d.state))
+        running: !Saver.screensOff && !root.desktopPinned && root.desktopFeed.some(d => d && ["working", "waiting", "needs"].includes(d.state))
         onTriggered: if (!desktopInit.running) desktopInit.running = true
     }
 

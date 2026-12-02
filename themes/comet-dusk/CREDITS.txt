@@ -1,0 +1,8 @@
+Comet Dusk wallpapers: picked from wallhaven.cc (2560x1440 or larger, a calm dark strip along the top for the island),
+checked by eye. Each belongs to its author; the page for each is below. kuwai does not ship them:
+`kuwai-theme install` downloads them to your machine for personal use.
+
+  https://wallhaven.cc/w/yjr3lk   CoMix Wave Films / Makoto Shinkai
+  https://wallhaven.cc/w/8x16oj   CoMix Wave Films / Makoto Shinkai
+  https://wallhaven.cc/w/lq7vor   CoMix Wave Films / Makoto Shinkai
+  https://wallhaven.cc/w/8x16mo   CoMix Wave Films / Makoto Shinkai

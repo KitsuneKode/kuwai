@@ -28,8 +28,17 @@ Singleton {
     readonly property var sinkNodes: PwState.nodes.filter(n => n && n.type === PwNodeType.AudioSink && !n.isStream && !O.isEffects(n.name))
     PwObjectTracker { objects: root.sinkNodes.concat([Pipewire.defaultAudioSink, Pipewire.preferredDefaultAudioSink]).filter(n => n) }
 
-    readonly property var live: sinkNodes.filter(n => n.ready).map(n => describe(n))
+    readonly property var readySinks: sinkNodes.filter(n => n.ready)
+    readonly property int liveSignature: readySinks.reduce((acc, n) => acc + (n.audio ? Math.round((n.audio.volume || 0) * 100) + (n.audio.muted ? 1 : 0) : 0), readySinks.length)
+    property var live: []
     onLiveChanged: if (!pinned) settle.restart()
+    function syncLive() {
+        if (pinned) return;
+        live = readySinks.map(n => describe(n));
+    }
+    onReadySinksChanged: syncLive()
+    onLiveSignatureChanged: syncLive()
+    onReportChanged: syncLive()
     readonly property string liveDefault: Pipewire.defaultAudioSink ? Pipewire.defaultAudioSink.name || "" : ""
     onLiveDefaultChanged: if (!pinned) settle.restart()
     readonly property string configured: Pipewire.preferredDefaultAudioSink ? Pipewire.preferredDefaultAudioSink.name || "" : ""

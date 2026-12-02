@@ -32,6 +32,7 @@ Item {
         sourceSize: Qt.size(Math.round(art.px * 1.78), 0)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
+        cache: false
     }
     // A video frame, cropped to the slot like a cover (centred, never
     // stretched; the slot's ClippingRectangle cuts the sides).

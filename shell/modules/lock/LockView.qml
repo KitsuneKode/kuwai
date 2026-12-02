@@ -29,6 +29,7 @@ Item {
     id: view
     required property var lock
     property bool preview: false
+    property string previewWall: ""
 
     readonly property string home: Quickshell.env("HOME")
     readonly property date now: clockFace.now
@@ -81,6 +82,8 @@ Item {
     }
     Connections { target: view.lock; function onLeavingChanged() { if (view.lock.leaving) { enterAnim.stop(); view.entered = true; unlockAnim.restart(); } else { unlockAnim.stop(); view.u = 0; } } }
 
+    readonly property string desktopSource: Hyde.wallpaper ? "file://" + Hyde.wallpaper : ""
+
     // ── Background ───────────────────────────────────────────────────────
     Item {
         anchors.fill: parent
@@ -93,7 +96,8 @@ Item {
             Image {
                 id: wall
                 anchors.fill: parent
-                source: Hyde.wallpaper ? "file://" + Hyde.wallpaper : ""      // none: the desktop's ground below (Theme.desktop)
+                source: view.preview && view.previewWall !== "" ? "file://" + view.previewWall
+                    : Hyde.lockWallpaper ? "file://" + Hyde.lockWallpaper : view.desktopSource      // none: the desktop's ground below (Theme.desktop)
                 sourceSize: Qt.size(640, 360)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: false
@@ -108,7 +112,7 @@ Item {
         // when the track changes. It goes with the blur on unlock.
         Item {
             anchors.fill: parent
-            layer.enabled: true
+            layer.enabled: visible
             opacity: (view.artShown ? 1 : 0) * (1 - view.u)
             visible: opacity > 0.01
             Behavior on opacity { NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
@@ -129,7 +133,7 @@ Item {
             id: sharp
             anchors.fill: parent
             visible: false
-            source: !view.preview || view.u > 0 ? wall.source : ""
+            source: !view.preview || view.u > 0 ? view.desktopSource : ""
             sourceSize: Qt.size(view.width, view.height)
             fillMode: Image.PreserveAspectCrop
             asynchronous: false

@@ -538,7 +538,7 @@ Scope {
 
                                 // Scroll fade (AI Elements' utility): the edges fade out only when
                                 // there's more to scroll that way, so text never meets a hard cut.
-                                ScrollFade { flickable: scroll; reach: Theme.sp(28) }
+                                ScrollFade { flickable: scroll; reach: Theme.sp(20) }
                                 ScrollHint { flickable: scroll; inside: true }
 
                                 // Scrolled up: a way back to the newest message (prompt-kit's scroll button).

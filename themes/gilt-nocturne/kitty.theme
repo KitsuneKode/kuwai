@@ -1,0 +1,51 @@
+$HOME/.config/kitty/theme.conf|killall -SIGUSR1 kitty
+# vim:ft=kitty
+
+## name: Gilt Nocturne
+## author: kuwai
+## license: GPL-3.0-or-later
+## blurb: Velvet obsidian, antique gold leaf, and a crimson rose. For WLOP and Nixeu chiaroscuro.
+
+foreground                      #efe6dc
+background                      #120d10
+selection_foreground            #efe6dc
+selection_background            #3d2c1c
+cursor                          #d6a656
+cursor_text_color               #120d10
+url_color                       #7fbcb4
+active_tab_foreground           #120d10
+active_tab_background           #d6a656
+inactive_tab_foreground         #938385
+inactive_tab_background         #120d10
+
+#: black
+color0  #1e171a
+color8  #938385
+
+#: red
+color1  #e05a6a
+color9  #f08592
+
+#: green
+color2  #93b894
+color10  #b3d3b4
+
+#: yellow
+color3  #e9d49a
+color11  #f3e3b8
+
+#: blue
+color4  #d6a656
+color12  #e8c07c
+
+#: magenta
+color5  #cf8fb6
+color13  #e3b3cf
+
+#: cyan
+color6  #7fbcb4
+color14  #a3d6cf
+
+#: white
+color7  #cfc3b8
+color15  #faf4ec

@@ -1,0 +1,15 @@
+schema = 1
+slug = "comet-dusk"
+name = "Comet Dusk"
+mode = "dark"
+accent = "#8aa8ff"
+personal = true
+
+[wallpapers]
+band = [14, 58]
+
+# paired live wallpapers, Night screensaver clip, and calm lock/login frame
+[pair]
+live = ["26-galaxy-eye-anime-girl", "25-shibuya-after-dark", "39-moonlit-waves"]
+saver = "shibuya-after-dark"
+lock = "02-cloud-sea-lock"

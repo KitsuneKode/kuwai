@@ -65,7 +65,7 @@ class LockEntrance(unittest.TestCase):
         self.assertRegex(view, r"id: enterAnim\n\s+target: view; property: \"u\"; to: 0\n\s+duration: Theme\.reduceMotion \? Theme\.enterMs : Theme\.lockEnterMs")
         self.assertRegex(view, r"Timer \{ id: enterWait;[^}]*onTriggered: view\.enter\(\) \}")
         self.assertNotRegex(view, r"NumberAnimation on (reveal|u) \{", "no clock that starts when the view is made")
-        self.assertRegex(view, r"source: !view\.preview \|\| view\.u > 0 \? wall\.source : \"\"\n[^\n]*\n[^\n]*\n\s+asynchronous: false")
+        self.assertRegex(view, r"source: !view\.preview \|\| view\.u > 0 \? view\.desktopSource : \"\"\n[^\n]*\n[^\n]*\n\s+asynchronous: false")
         island = read("shell/modules/lock/LockIsland.qml")
         self.assertIn("onEnteredChanged: lockMoment()", island)
         self.assertIn("LockIsland { lock: view.lock; preview: view.preview; entered: view.entered }", view)

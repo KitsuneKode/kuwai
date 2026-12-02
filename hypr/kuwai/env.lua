@@ -20,8 +20,10 @@ if qt_theme then
 	set("QT_QPA_PLATFORMTHEME", qt_theme)
 end
 set("GDK_SCALE", "1")
-set("ACCESSIBILITY_ENABLED", "1")
-set("QT_LINUX_ACCESSIBILITY_ALWAYS_ON", "1")
+if K.state["a11y"] == "1" then
+	set("ACCESSIBILITY_ENABLED", "1")
+	set("QT_LINUX_ACCESSIBILITY_ALWAYS_ON", "1")
+end
 
 local default_cursor = (K.exists(K.data_home .. "/icons/macOS/index.theme") or K.exists("/usr/share/icons/macOS/index.theme")) and "macOS" or "Adwaita"
 local cursor_theme = K.state["cursor_theme"] or default_cursor

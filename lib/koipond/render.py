@@ -18,6 +18,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 REVISION = "c651e3f4b17ed8900469607b3fade7da2722fc3f"
 UPSTREAM = "https://github.com/Himanshu-Sangshetti/koipond.git"
 LOOKS = {"natural": 7, "garden": 17, "lagoon": 31, "ink": 43}
+PROFILES = {
+    "quality": ("2560x1440", 60),
+    "balanced": ("1920x1080", 30),
+    "laptop-165": ("1920x1080", 33),
+}
 SOURCE = Path(__file__).with_name("capture.jsx")
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
 LIBRARY = Path.home() / "Pictures/live-wallpapers"
@@ -31,8 +36,8 @@ CONVERT = "scale=out_color_matrix=bt709:out_range=tv,format=yuv444p10le"
 NIGHT = ("vignette=angle=PI/6:eval=init,format=rgb48le,"
          "colorchannelmixer=rr=0.8268:rg=0.1573:rb=0.0159:gr=0.0468:gg=0.9373:gb=0.0159:br=0.0468:bg=0.1573:bb=0.7959,"
          "curves=master='0/0 0.2/0.05 0.45/0.16 0.7/0.33 1/0.55':red='0/0 0.5/0.45 1/0.9':blue='0/0.015 0.5/0.54 1/1'")
-TAGS = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-bsf:v",
-        "hevc_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0"]
+TAGS = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+METADATA = "colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0"
 CHROME_FLAGS = ["--headless", "--ozone-platform=headless", "--enable-gpu", "--ignore-gpu-blocklist",
                 "--disable-software-rasterizer", "--no-first-run", "--disable-background-networking",
                 "--disable-extensions", "--disable-sync", "--disable-background-timer-throttling",
@@ -59,7 +64,7 @@ def emit(**fields):
     print(json.dumps(fields), flush=True)
 
 
-def bundle(cache):
+def build_tools(cache):
     source = cache / "source" / REVISION
     source.mkdir(parents=True, exist_ok=True)
     revision = subprocess.run(["git", "-C", source, "rev-parse", "HEAD"], capture_output=True, text=True)
@@ -73,14 +78,20 @@ def bundle(cache):
     if not (installed.is_file() and esbuild.is_file()):
         run("npm", "ci", "--ignore-scripts", "--no-fund", "--no-audit", cwd=demo)
         installed.touch()
+    return esbuild, source, {**os.environ, "NODE_PATH": str(demo / "node_modules")}
+
+
+def bundle(cache, entry=SOURCE, aliases=()):
+    esbuild, source, env = build_tools(cache)
     result = subprocess.run([esbuild, "--bundle", "--loader=tsx", "--jsx=automatic",
-                             "--define:process.env.NODE_ENV=\"production\"", "--minify"],
-                            cwd=source, input=SOURCE.read_bytes(), stdout=subprocess.PIPE, check=True,
-                            env={**os.environ, "NODE_PATH": str(demo / "node_modules")})
+                             "--define:process.env.NODE_ENV=\"production\"", "--minify", *aliases],
+                            cwd=source, input=entry.read_bytes(), stdout=subprocess.PIPE, check=True, env=env)
     return result.stdout
 
 
-def encoder():
+def encoder(profile):
+    if profile != "quality":
+        return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-threads", "3", "-pix_fmt", "yuv420p"]
     gpu = ["-c:v", "hevc_nvenc", "-preset", "p6", "-rc", "vbr", "-cq", "19", "-b:v", "0",
            "-profile:v", "main10", "-pix_fmt", "p010le"]
     probe = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i",
@@ -112,19 +123,22 @@ def plan(frames, fade, size):
 def chunk_command(config, codec, seam, head, day, night):
     fps, fade = config["fps"], config["fade"]
     size = f"{config['width']}x{config['height']}"
+    quality = config.get("profile", "quality") == "quality"
+    pixel_format = "yuv420p10le" if quality else "yuv420p"
+    color_metadata = f"{'hevc' if quality else 'h264'}_metadata={METADATA}"
     if seam:
         mix = f"xfade=duration={fade / fps}:offset=0"
         graph = (f"[0:v]vflip,split[a][b];[1:v]split[c][d];"
-                 f"[a]{CONVERT}[ad];[c]{CONVERT}[cd];[ad][cd]{mix},format=yuv420p10le[day];"
-                 f"[b]{NIGHT},{CONVERT}[bn];[d]{NIGHT},{CONVERT}[dn];[bn][dn]{mix},format=yuv420p10le[night]")
+                 f"[a]{CONVERT}[ad];[c]{CONVERT}[cd];[ad][cd]{mix},format={pixel_format}[day];"
+                 f"[b]{NIGHT},{CONVERT}[bn];[d]{NIGHT},{CONVERT}[dn];[bn][dn]{mix},format={pixel_format}[night]")
         extra = ["-f", "image2pipe", "-c:v", "png", "-framerate", str(fps), "-i", str(head)]
     else:
-        graph = (f"[0:v]vflip,split[a][b];[a]{CONVERT},format=yuv420p10le[day];"
-                 f"[b]{NIGHT},{CONVERT},format=yuv420p10le[night]")
+        graph = (f"[0:v]vflip,split[a][b];[a]{CONVERT},format={pixel_format}[day];"
+                 f"[b]{NIGHT},{CONVERT},format={pixel_format}[night]")
         extra = []
     out = []
     for label, path in (("day", day), ("night", night)):
-        out += ["-map", f"[{label}]", "-an", *codec, *TAGS, "-f", "matroska", str(path)]
+        out += ["-map", f"[{label}]", "-an", *codec, *TAGS, "-bsf:v", color_metadata, "-f", "matroska", str(path)]
     return ["ffmpeg", "-y", "-nostdin", "-v", "error", "-filter_complex_threads", "2",
             "-f", "rawvideo", "-pixel_format", "rgba", "-video_size", size, "-framerate", str(fps), "-i", "-",
             *extra, "-filter_complex", graph, *out]
@@ -206,15 +220,15 @@ class Chunks:
     def kill(self):
         movie = self.movie
         if movie and movie.poll() is None:
-            os.killpg(movie.pid, signal.SIGKILL)
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(movie.pid, signal.SIGKILL)
 
     def abort(self):
         if self.opening:
             self.opening.close()
             self.opening = None
         if self.movie:
-            if self.movie.poll() is None:
-                os.killpg(self.movie.pid, signal.SIGKILL)
+            self.kill()
             self.movie.wait()
             with contextlib.suppress(OSError):
                 self.movie.stdin.close()
@@ -308,8 +322,15 @@ def capture(config, script, browser, work, start, sink, kill, report):
         def handle_error(self, request, client_address):
             pass
 
+    def cancel_pending_frame():
+        if frame < config["frames"]:
+            kill()
+            if order.acquire(timeout=STALL_SECONDS):
+                order.release()
+
     stall = None
     with contextlib.ExitStack() as stack:
+        stack.callback(cancel_pending_frame)
         server = stack.enter_context(Server(("127.0.0.1", 0), Handler))
         server.timeout = 1
         url = f"http://127.0.0.1:{server.server_port}{token}"
@@ -328,9 +349,6 @@ def capture(config, script, browser, work, start, sink, kill, report):
                 break
             server.handle_request()
     if stall:
-        kill()
-        if order.acquire(timeout=STALL_SECONDS):
-            order.release()
         raise stall
 
 
@@ -360,14 +378,18 @@ def render(config, script, browser, work, codec):
                 emit(retry=tries[index], chunk=index)
                 if tries[index] > RETRIES:
                     raise RuntimeError(f"Gave up after {RETRIES} retries: {error}") from None
+            except BaseException:
+                chunks.abort()
+                raise
     return [chunks.paths(i) for i in range(len(chunks.plan))]
 
 
-def join(parts, output):
+def join(parts, output, *, profile="quality"):
     listing = output.with_suffix(".txt")
     listing.write_text("".join(f"file '{p}'\n" for p in parts))
     run("ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", listing,
-        "-c", "copy", "-tag:v", "hvc1", "-movflags", "+faststart", "-f", "mp4", output)
+        "-c", "copy", "-tag:v", "hvc1" if profile == "quality" else "avc1",
+        "-movflags", "+faststart", "-f", "mp4", output)
     listing.unlink()
 
 
@@ -423,14 +445,17 @@ def main():
     parser.add_argument("--look", choices=LOOKS, default="natural")
     parser.add_argument("--seed", type=int, metavar="N")
     parser.add_argument("--seconds", type=int, default=75, metavar="N")
-    parser.add_argument("--res", choices=["1280x720", "1920x1080", "2560x1440", "3840x2160"], default="2560x1440")
-    parser.add_argument("--fps", type=int, choices=[30, 60], default=60)
+    parser.add_argument("--profile", choices=PROFILES, default="quality")
+    parser.add_argument("--res", choices=["1280x720", "1920x1080", "2560x1440", "3840x2160"])
+    parser.add_argument("--fps", type=int, choices=[30, 33, 60])
     args = parser.parse_args()
     if args.seed is not None and not 0 <= args.seed < 2**31:
         parser.error("--seed must be between 0 and 2147483647")
     if not 4 <= args.seconds <= 300:
         parser.error("--seconds must be between 4 and 300")
-    width, height = map(int, args.res.split("x"))
+    resolution, default_fps = PROFILES[args.profile]
+    width, height = map(int, (args.res or resolution).split("x"))
+    fps = args.fps or default_fps
     have, need = free_memory(), needed_memory(width, height)
     if have < need:
         raise Refusal(f"Not enough free memory to render the pond: {have / GIB:.1f} GB free, "
@@ -443,15 +468,15 @@ def main():
     cache = CACHE / "kw/koipond"
     cache.mkdir(parents=True, exist_ok=True)
     seed = LOOKS[args.look] if args.seed is None else args.seed
-    config = dict(width=width, height=height, look=args.look, seed=seed, fps=args.fps,
-                  frames=args.seconds * args.fps, fade=args.fps * 3 // 2)
+    config = dict(width=width, height=height, look=args.look, seed=seed, fps=fps,
+                  frames=args.seconds * fps, fade=fps * 3 // 2, profile=args.profile)
     with (cache / "render.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise Refusal("A pond is already rendering.") from None
         script = bundle(cache)
-        codec = encoder()
+        codec = encoder(args.profile)
         work = work_dir(cache, config, codec)
         parts = render(config, script, browser, work, codec)
         LIBRARY.mkdir(parents=True, exist_ok=True)
@@ -459,8 +484,8 @@ def main():
         with tempfile.TemporaryDirectory(dir=LIBRARY, prefix=".pond-") as day_stage, \
                 tempfile.TemporaryDirectory(dir=SAVERS, prefix=".pond-") as night_stage:
             day, night = Path(day_stage) / "loop.mp4", Path(night_stage) / "night.mp4"
-            join([p[0] for p in parts], day)
-            join([p[1] for p in parts], night)
+            join([p[0] for p in parts], day, profile=args.profile)
+            join([p[1] for p in parts], night, profile=args.profile)
             thumb, poster = Path(day_stage) / "preview.jpg", Path(night_stage) / "still.jpg"
             at = str((args.seconds - 1.5) / 3)
             run("ffmpeg", "-nostdin", "-v", "error", "-ss", at, "-i", day,

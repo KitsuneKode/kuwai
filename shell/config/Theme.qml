@@ -234,9 +234,11 @@ Singleton {
             const p = l.trim().split(/\s+/);
             if (p.length >= 2 && /^#[0-9A-Fa-f]{6}$/.test(p[1])) v[p[0]] = p[1];
         }
-        if (!v.color4) return null;
-        const c4 = Qt.color(v.color4);
-        const c = { accent: vivid(v.color4), accentSoft: Qt.rgba(c4.r, c4.g, c4.b, 0.5),
+        const tab = v.active_tab_background;
+        const pick = (tab && tab.toLowerCase() !== (v.background || "").toLowerCase() && tab.toLowerCase() !== (v.foreground || "").toLowerCase()) ? tab : v.color4;
+        if (!pick) return null;
+        const c4 = Qt.color(pick);
+        const c = { accent: vivid(pick), accentSoft: Qt.rgba(c4.r, c4.g, c4.b, 0.5),
                     palette: ["background", "color1", "color3", "color2", "color6", "color4", "color5"].filter(k => v[k]).map(k => v[k]) };
         if (v.background) c.themeBg = Qt.color(v.background);
         if (v.foreground) c.themeFg = Qt.color(v.foreground);
@@ -247,7 +249,9 @@ Singleton {
             const d = JSON.parse(text);
             if (!d || d.schema !== 1 || !d.role || !d.role.accent) return null;
             const m = d.mode || "dark";
-            const c = { accent: Qt.color(d.role.accent), colorMode: m === "theme" ? 0 : m === "auto" ? 1 : m === "light" ? 3 : 2 };
+            const c = { accent: m === "light" ? vivid(d.role.accent) : Qt.color(d.role.accent),
+                        colorMode: m === "theme" ? 0 : m === "auto" ? 1 : m === "light" ? 3 : 2,
+                        kind: d.source && d.source.kind ? String(d.source.kind) : "" };
             if (d.role.accentSoft) c.accentSoft = Qt.color(d.role.accentSoft);
             if (d.role.bg) c.themeBg = Qt.color(d.role.bg);
             if (d.role.fg) c.themeFg = Qt.color(d.role.fg);
@@ -265,7 +269,7 @@ Singleton {
     }
     function colours() {
         const look = kuwaiPalette.loaded ? fromKuwaiLook(kuwaiPalette.text()) : null;
-        if (look) return look;
+        if (look && !(colorMode === 0 && themeName && look.kind === "wallpaper")) return look;
         if (colorMode === 0 && themeName) {
             const dcol = themeDcol.loaded ? fromDcol(parseDcol(themeDcol.text())) : null;
             if (dcol) return dcol;

@@ -1,0 +1,31 @@
+$HOME/.config/ghostty/themes/hyde-active
+# Generated from the kitty palette beside it.
+
+## name: Kuwai Night
+## author: kuwai
+## license: GPL-3.0-or-later
+## blurb: Near-black ink with cool ice-blue accent, kuwai's default dark look.
+
+foreground = #f4f4f6
+background = #111114
+selection-foreground = #f4f4f6
+selection-background = #243d4d
+cursor-color = #66c7ff
+cursor-text = #111114
+
+palette = 0=#1f1f24
+palette = 1=#ff7a98
+palette = 2=#86e0b4
+palette = 3=#f9e2af
+palette = 4=#66c7ff
+palette = 5=#c792ea
+palette = 6=#74c7ec
+palette = 7=#d4d5dc
+palette = 8=#8c8e99
+palette = 9=#ffa1b6
+palette = 10=#aae9ca
+palette = 11=#fbecc7
+palette = 12=#8cd6ff
+palette = 13=#dcb0f2
+palette = 14=#9ad8f3
+palette = 15=#f4f4f6

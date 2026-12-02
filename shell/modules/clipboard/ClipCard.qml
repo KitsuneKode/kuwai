@@ -346,7 +346,7 @@ Item {
         onTriggered: {
             const key = card.previewKey;
             Clipboard.render(card.e, d => {
-                if (card.previewKey === key && (d.kind === "code" || d.kind === "markdown")) card.rendered = d.html;
+                if (card && card.previewKey === key && (d.kind === "code" || d.kind === "markdown")) card.rendered = d.html;
             });
         }
     }

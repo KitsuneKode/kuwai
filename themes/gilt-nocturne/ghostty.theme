@@ -1,0 +1,31 @@
+$HOME/.config/ghostty/themes/hyde-active
+# Generated from the kitty palette beside it.
+
+## name: Gilt Nocturne
+## author: kuwai
+## license: GPL-3.0-or-later
+## blurb: Velvet obsidian, antique gold leaf, and a crimson rose. For WLOP and Nixeu chiaroscuro.
+
+foreground = #efe6dc
+background = #120d10
+selection-foreground = #efe6dc
+selection-background = #3d2c1c
+cursor-color = #d6a656
+cursor-text = #120d10
+
+palette = 0=#1e171a
+palette = 1=#e05a6a
+palette = 2=#93b894
+palette = 3=#e9d49a
+palette = 4=#d6a656
+palette = 5=#cf8fb6
+palette = 6=#7fbcb4
+palette = 7=#cfc3b8
+palette = 8=#938385
+palette = 9=#f08592
+palette = 10=#b3d3b4
+palette = 11=#f3e3b8
+palette = 12=#e8c07c
+palette = 13=#e3b3cf
+palette = 14=#a3d6cf
+palette = 15=#faf4ec

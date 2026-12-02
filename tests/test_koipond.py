@@ -69,6 +69,30 @@ def starts(tmp_path):
     return [int(x) for x in (tmp_path / "launches").read_text().split()]
 
 
+def test_interrupted_render_reaps_encoder_and_removes_partial_output(small, monkeypatch):
+    config, browser, work = small
+    encoder = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"],
+                               stdin=subprocess.PIPE, start_new_session=True)
+    partial = work / "chunk-000.day.part"
+    partial.touch()
+
+    def interrupt(_config, _script, _browser, _work, _start, sink, _kill, _report):
+        sink.__self__.movie = encoder
+        raise SystemExit(143)
+
+    monkeypatch.setattr(pond, "capture", interrupt)
+    try:
+        with pytest.raises(SystemExit):
+            pond.render(config, b"", str(browser), work, CODEC)
+        assert encoder.poll() is not None
+        assert not partial.exists()
+    finally:
+        if encoder.poll() is None:
+            encoder.kill()
+            encoder.wait()
+        encoder.stdin.close()
+
+
 def test_invalid_seed_is_rejected_before_fetch(tmp_path):
     result = subprocess.run([ROOT / "bin/kuwai-wall", "koipond", "--seed", "-1"],
                             env={**os.environ, "HOME": str(tmp_path)}, capture_output=True, timeout=5)
@@ -90,6 +114,20 @@ def test_chunks_cover_the_loop_once_and_end_on_the_seam():
     assert chunks[0][0] == 90 and chunks[-1] == (4410, 4500, True)
     assert all(b == c for (_, b, _), (c, _, _) in zip(chunks, chunks[1:]))
     assert all(b - a <= 600 for a, b, _ in chunks)
+
+
+def test_laptop_profile_joins_a_33_fps_h264_day_and_night_loop(small):
+    config, browser, work = small
+    config.update(profile="laptop-165", fps=33, frames=132, fade=49)
+    codec = pond.encoder("laptop-165")
+    parts = pond.render(config, b"", str(browser), work, codec)
+    for index, name in enumerate(("day", "night")):
+        path = work / f"{name}.mp4"
+        pond.join([part[index] for part in parts], path, profile="laptop-165")
+        video = frames_in(path)
+        assert (video["codec_name"], video["codec_tag_string"], video["pix_fmt"]) == ("h264", "avc1", "yuv420p")
+        assert video["r_frame_rate"] == "33/1"
+        assert video["nb_read_frames"] == "83"
 
 
 def test_a_stalled_chunk_is_retried_alone_and_the_loop_joins_whole(small, tmp_path, monkeypatch):

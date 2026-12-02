@@ -1,0 +1,15 @@
+schema = 1
+slug = "gilt-nocturne"
+name = "Gilt Nocturne"
+mode = "dark"
+accent = "#d6a656"
+personal = true
+
+[wallpapers]
+band = [8, 62]
+
+# paired live wallpapers, Night screensaver clip, and calm lock/login frame
+[pair]
+live = ["48-winter-gothic-castle", "21-red-eyed-white-haired-girl", "20-black-angel"]
+saver = "black-angel"
+lock = "02-velvet-crown-lock"

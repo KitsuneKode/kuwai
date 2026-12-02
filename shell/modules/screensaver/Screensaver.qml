@@ -58,15 +58,7 @@ Scope {
     }
 
     // What to play: the live wallpaper's pick, else the still wallpaper.
-    readonly property string stateDir: Paths.stateHome
     property string video: ""
-    FileView {
-        path: root.stateDir + "/live-wallpaper/last"
-        watchChanges: true; printErrors: false
-        onFileChanged: reload()
-        onLoaded: root.video = text().trim()
-        onLoadFailed: root.video = ""
-    }
     readonly property bool useVideo: video !== "" && (!UPower.onBattery || Settings.liveOnBattery)
     readonly property string style: Idle.saverLook === "still" ? "still" : Settings.screensaverStyle || "still"
     // Night: a dark film from ~/.local/share/kuwai-data/screensavers (seamless
@@ -232,6 +224,10 @@ Scope {
             ? ["sh", "-c", 'test -r "$KUWAI_SAVER_FILE" || exit 66; '
                 + 'if command -v ffprobe >/dev/null; then ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$KUWAI_SAVER_FILE" 2>/dev/null | grep -q . || exit 65; fi; '
                 + 'home="${XDG_RUNTIME_DIR:?}/kuwai/saver-mpv"; (umask 077; mkdir -p "$home") || exit 1; '
+                + 'for rn in /dev/dri/renderD*; do [ -e "$rn" ] || continue; '
+                + 'v=$(cat "/sys/class/drm/$(basename "$rn")/device/vendor" 2>/dev/null || true); '
+                + 'case "$v" in 0x8086) export LIBVA_DRIVER_NAME=iHD CUDA_VISIBLE_DEVICES=""; printf "vaapi-device=%s\\n" "$rn" > "$home/mpv.conf"; break;; '
+                + '0x1002) export LIBVA_DRIVER_NAME=radeonsi CUDA_VISIBLE_DEVICES=""; printf "vaapi-device=%s\\n" "$rn" > "$home/mpv.conf"; break;; esac; done; '
                 + 'MPV_HOME="$home" exec setpriv --pdeathsig KILL mpvpaper -l top -o "$1" "*" "$KUWAI_SAVER_FILE" </dev/null >/dev/null 2>&1', "kuwai-saver", root.mpvOptions]
             : ["sh", "-c", 'test -r "$KUWAI_SAVER_FILE" || exit 66; exec setpriv --pdeathsig KILL qs -p "$1"', "kuwai-saver", Quickshell.shellDir + "/../shell-saver"]
         onStarted: {

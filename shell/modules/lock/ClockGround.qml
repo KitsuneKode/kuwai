@@ -70,11 +70,28 @@ Item {
         opacity: 0                       // painted (a hidden canvas is not), never seen
         renderStrategy: Canvas.Immediate
         property string held: ""
-        function again() { if (held && isImageLoaded(held)) requestPaint(); }
+        property var sampled: null
+        function sample() {
+            if (!sampled) return;
+            const z = ground.zone;
+            const x0 = Math.floor(z.x * width), y0 = Math.floor(z.y * height);
+            const rw = Math.max(1, Math.ceil(z.width * width)), rh = Math.max(1, Math.ceil(z.height * height));
+            const tones = [];
+            for (let y = y0; y < Math.min(height, y0 + rh); y++) {
+                for (let x = x0; x < Math.min(width, x0 + rw); x++) {
+                    const i = (y * width + x) * 4;
+                    tones.push(Math.max(sampled[i], sampled[i + 1], sampled[i + 2]) / 255);
+                }
+            }
+            tones.sort((a, b) => a - b);
+            ground.bright = tones.length ? tones[Math.min(tones.length - 1, Math.floor(tones.length * 0.95))] : 0;
+        }
+        function again() { if (sampled) sample(); else if (held && isImageLoaded(held)) requestPaint(); }
         function take() {
             const src = String(ground.source);
             if (held && held !== src) unloadImage(held);
             held = src;
+            sampled = null;
             if (!src) { ground.bright = 0; return; }
             if (isImageLoaded(src)) requestPaint(); else loadImage(src);
         }
@@ -83,14 +100,11 @@ Item {
             if (!held || !isImageLoaded(held)) return;
             const ctx = getContext("2d");
             ctx.drawImage(held, 0, 0, width, height);
-            const z = ground.zone;
-            const d = ctx.getImageData(Math.floor(z.x * width), Math.floor(z.y * height),
-                                       Math.max(1, Math.ceil(z.width * width)), Math.max(1, Math.ceil(z.height * height))).data;
-            const tones = [];
-            for (let i = 0; i < d.length; i += 4) tones.push(Math.max(d[i], d[i + 1], d[i + 2]) / 255);
-            tones.sort((a, b) => a - b);
-            ground.bright = tones.length ? tones[Math.min(tones.length - 1, Math.floor(tones.length * 0.95))] : 0;
+            sampled = ctx.getImageData(0, 0, width, height).data;
+            unloadImage(held);
+            sample();
         }
+        Component.onDestruction: if (held) unloadImage(held)
     }
     onSourceChanged: probe.take()
     Component.onCompleted: probe.take()
