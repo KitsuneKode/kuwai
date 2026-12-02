@@ -3,7 +3,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
-import qs.components
 import "bluetooth.mjs" as Bt
 
 Singleton {
@@ -195,8 +194,19 @@ Singleton {
         }
     }
 
+    property var settledDevices: []
+    function takeDevices() {
+        const list = Bluetooth.devices && Bluetooth.devices.values ? Bluetooth.devices.values : [];
+        root.settledDevices = Array.prototype.filter.call(list, d => d !== null && d !== undefined);
+    }
+    Connections {
+        target: Bluetooth.devices
+        function onValuesChanged() { Qt.callLater(root.takeDevices); }
+    }
+    Component.onCompleted: takeDevices()
+
     Variants {
-        model: SettledModel { source: Bluetooth.devices.values; comparisonMode: ObjectComparison.Identity }
+        model: root.settledDevices
         QtObject {
             required property var modelData
             readonly property var dev: modelData

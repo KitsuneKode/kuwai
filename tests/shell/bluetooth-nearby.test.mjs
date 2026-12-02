@@ -97,7 +97,7 @@ test("BluetoothState retries transient NotReady failures, trusts only after pair
 
   expect(btStateSrc).toContain("if (!wantScan)");
   expect(btStateSrc).toContain("if (ownedStart && adapter)");
-  expect(btStateSrc).toContain("source: Bluetooth.devices.values");
+  expect(btStateSrc).toContain("model: root.settledDevices");
   expect(btSrc).toContain("function rescan()");
   expect(btSrc).toContain('Show " + bt.unnamedNearby.length + " unnamed');
   expect(btSrc).toContain("Keys.onEnterPressed: bt.rescan()");
