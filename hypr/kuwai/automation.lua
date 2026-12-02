@@ -40,9 +40,15 @@ if K.feature("screenshare_privacy") then
 	local HOLD_TTL = 15
 	local slots = {}
 	local function shell_alive()
+		if type(K.shell_alive) == "function" then
+			return not not K.shell_alive()
+		end
 		local pid = tostring(K.state.shell_pid or "")
+		if not pid:match("^%d+$") and type(K.read_line) == "function" and type(K.runtime) == "string" then
+			pid = tostring(K.read_line(K.runtime .. "/kuwai/shell.pid") or "")
+		end
 		if not pid:match("^%d+$") then
-			return true
+			return false
 		end
 		local f = io.open("/proc/" .. pid .. "/cmdline", "rb")
 		if not f then
@@ -71,19 +77,7 @@ if K.feature("screenshare_privacy") then
 		if type(K.live_capture_active) == "function" then
 			return not not K.live_capture_active()
 		end
-		if type(io) ~= "table" or type(io.popen) ~= "function" then
-			return false
-		end
-		local p = io.popen("pw-link -o 2>/dev/null")
-		if not p then
-			return false
-		end
-		local out = p:read("*a") or ""
-		p:close()
-		local low = out:lower()
-		return low:find("xdg-desktop-portal", 1, true) ~= nil
-			or low:find("screencast", 1, true) ~= nil
-			or low:find("hyprland", 1, true) ~= nil
+		return true
 	end
 	function kuwai.capture_reset()
 		slots = {}
@@ -131,8 +125,8 @@ if K.feature("screenshare_privacy") then
 		hl.exec_cmd(K.bin .. "/kuwai notifs " .. (engaged and "mute-on" or "mute-off"))
 		return hl.dsp.no_op()
 	end
-	function kuwai.privacy_clear()
-		if shares > 0 and live_capture_active() then
+	function kuwai.privacy_clear(force)
+		if not force and shares > 0 and live_capture_active() then
 			privacy(true)
 			return hl.dsp.no_op()
 		end

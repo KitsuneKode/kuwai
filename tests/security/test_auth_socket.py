@@ -12,10 +12,18 @@ ROOT = Path(__file__).resolve().parents[2]
 CTL = ROOT / "bin/kuwai-auth-ctl"
 
 
+def _clean_env(sock):
+    return {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HOME": str(sock.parent),
+        "KUWAI_AUTH_SOCK": str(sock),
+    }
+
+
 def test_auth_ctl_socket_0600_peercred_status_watch_and_summon(tmp_path):
     sock_dir = tmp_path / "kuwai"
     sock = sock_dir / "auth.sock"
-    env = {**os.environ, "KUWAI_AUTH_SOCK": str(sock)}
+    env = _clean_env(sock)
     srv = subprocess.Popen(
         [str(CTL), "serve"],
         stdin=subprocess.PIPE,
@@ -65,10 +73,77 @@ def test_auth_ctl_socket_0600_peercred_status_watch_and_summon(tmp_path):
     assert not sock.exists(), "socket must be unlinked on clean shutdown"
 
 
+def test_auth_ctl_second_server_does_not_steal_or_unlink_live_socket(tmp_path):
+    sock = tmp_path / "kuwai" / "auth.sock"
+    env = _clean_env(sock)
+    srv = subprocess.Popen(
+        [str(CTL), "serve"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+    )
+    try:
+        assert json.loads(srv.stdout.readline())["event"] == "ready"
+        second = subprocess.run(
+            [str(CTL), "serve"],
+            input="",
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=5,
+        )
+        assert second.returncode == 3
+        r = subprocess.run([str(CTL), "status"], capture_output=True, text=True, env=env, timeout=5)
+        assert r.returncode == 0, r.stderr
+    finally:
+        srv.stdin.close()
+        srv.wait(timeout=5)
+
+
+def test_auth_ctl_watch_rejects_forged_pid_and_accepts_parent_pid(tmp_path):
+    sock = tmp_path / "kuwai" / "auth.sock"
+    env = _clean_env(sock)
+    srv = subprocess.Popen(
+        [str(CTL), "serve"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+    )
+    watcher = subprocess.Popen(
+        [str(CTL), "watch"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+    )
+    try:
+        assert json.loads(srv.stdout.readline())["event"] == "ready"
+        first = json.loads(watcher.stdout.readline())
+        assert first["pid"] == str(os.getpid())
+        srv.stdin.write(json.dumps({
+            "pending": "Install updates",
+            "screen": "DP-3",
+            "pid": "1",
+            "state": "open",
+        }) + "\n")
+        srv.stdin.flush()
+        forged = json.loads(watcher.stdout.readline())
+        assert forged["pending"] == ""
+    finally:
+        watcher.terminate()
+        watcher.wait(timeout=5)
+        srv.stdin.close()
+        srv.wait(timeout=5)
+
+
 def test_auth_ctl_refuses_world_readable_socket(tmp_path):
     sock_dir = tmp_path / "kuwai"
     sock = sock_dir / "auth.sock"
-    env = {**os.environ, "KUWAI_AUTH_SOCK": str(sock)}
+    env = _clean_env(sock)
     srv = subprocess.Popen(
         [str(CTL), "serve"],
         stdin=subprocess.PIPE,
@@ -92,6 +167,6 @@ def test_shell_auth_has_no_auth_pending_or_summon_files():
     src = (ROOT / "shell-auth/shell.qml").read_text()
     assert "auth-pending" not in src
     assert "auth-summon" not in src
-    assert 'command: [root.ctlBin, "serve"]' in src
+    assert 'command: ["setpriv", "--pdeathsig", "TERM", "--", root.ctlBin, "serve"]' in src
     theme = (ROOT / "shell-auth/config/Theme.qml").read_text()
     assert "../assets/fonts/" in theme

@@ -143,6 +143,7 @@ run() {
     KUWAI_REVISION=$(git -C "$KUWAI" describe --always --dirty 2>/dev/null || printf unknown)
     export KUWAI_REVISION
     if [ -n "${KUWAI_SHELL_ENV:-}" ]; then read -ra extra <<<"$KUWAI_SHELL_ENV"; export "${extra[@]}"; fi
+    printf '%s\n' "$$" > "$RT/kuwai/shell.pid.new" && mv -f -- "$RT/kuwai/shell.pid.new" "$RT/kuwai/shell.pid"
     exec qs -p "$SHELL_DIR"
 }
 
@@ -257,6 +258,7 @@ start_legacy() {
             pid=$(owner_pid)
             [ -n "$pid" ] && [ "$(cat /proc/"$pid"/comm 2>/dev/null)" = "dunst" ] && pkill -x dunst
             if [ -n "$pid" ] && shell_pids | grep -qx "$pid"; then
+                printf '%s\n' "$pid" > "$RT/kuwai/shell.pid.new" && mv -f -- "$RT/kuwai/shell.pid.new" "$RT/kuwai/shell.pid"
                 "$KUWAI/bin/kuwai" bar apply
                 exit 0
             fi

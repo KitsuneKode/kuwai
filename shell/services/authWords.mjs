@@ -1,9 +1,8 @@
 /**
- * What a waiting password prompt may say in the island. shell-auth writes one
- * of these (its describe()) to $XDG_RUNTIME_DIR/kuwai/auth-pending; any other
- * program running as you can write that file too, so the island shows only
- * these words, never what a file says. tests/shell/auth-words.test.mjs keeps
- * this list equal to describe()'s.
+ * What a waiting password prompt may say in the island. shell-auth serves one
+ * of these (its describe()) over the 0600 SO_PEERCRED kuwai-auth-ctl socket;
+ * the island still shows only these words and verifies the server's /proc PID
+ * and cgroup. tests/shell/auth-words.test.mjs keeps this list equal to describe()'s.
  * @type {string[]}
  */
 export const WORDS = [

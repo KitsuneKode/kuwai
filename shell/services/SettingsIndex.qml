@@ -17,7 +17,7 @@ Singleton {
         { id: "account", keys: "account user profile picture photo avatar face name full name password change login keyring fingerprint fprint touch enrol enroll auto-login automatic login groups docker wheel admin administrator home folder disk", label: "Account", glyph: "user-circle", tint: Theme.gray },
         { id: "bar", keys: "top bar waybar notch shape workspaces at rest battery signal music weather hover delay now playing", label: "Bar & Island", glyph: "pill", tint: Theme.blue },
         { id: "clock", keys: "clock 24-hour time seconds date", label: "Clock & Date", glyph: "clock", tint: Theme.orange },
-        { id: "notifs", keys: "notifications do not disturb dnd focus toast where they appear clear seen", label: "Notifications", glyph: "bell", tint: Theme.red },
+        { id: "notifs", keys: "notifications toast where they appear clear seen", label: "Notifications", glyph: "bell", tint: Theme.red },
         { id: "assistant", keys: "assistant ai agent opt in local ollama diagnose crash", label: "Assistant", glyph: "robot", tint: Theme.indigo },
         { id: "appearance", keys: "appearance typography font typeface ui clock mono geist sf inter text", label: "Appearance", glyph: "palette", tint: Theme.blue },
         { id: "motion", keys: "reduce motion animation accessibility contrast transparency text size larger bigger", label: "Accessibility & Motion", glyph: "person-arms-spread", tint: Theme.purple },

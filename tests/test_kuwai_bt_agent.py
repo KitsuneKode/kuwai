@@ -48,3 +48,7 @@ def test_bt_agent_helpers_format_and_validate():
     assert mod.parse_reply('{"id": true, "accept": true}') is None
     assert mod.parse_reply('{"id": 0, "accept": true}') is None
     assert mod.parse_reply("not json") is None
+    assert mod.is_hid_uuid("00001124-0000-1000-8000-00805f9b34fb") is True
+    assert mod.is_hid_uuid("00001812-0000-1000-8000-00805f9b34fb") is True
+    assert mod.is_hid_uuid("0000110b-0000-1000-8000-00805f9b34fb") is False
+    assert mod.PROMPT_TIMEOUT_S < 60

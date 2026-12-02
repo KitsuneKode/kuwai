@@ -912,7 +912,9 @@ function onPanelClosed() {
     }
 
         // ── T3 Code-Style Window Snapshotting ─────────────────────────────
-    function snapshotActiveWindow() {
+    property bool snapIncludeClipboard: true
+    function snapshotActiveWindow(includeClipboard) {
+        root.snapIncludeClipboard = includeClipboard !== false;
         Assistant.sniping = true;
         Assistant.hide();
         snapWinTimer.restart();
@@ -946,7 +948,8 @@ function onPanelClosed() {
                         root.pendingContext = {
                             app: data.app || "", title: data.title || "", workspace: data.workspace || "",
                             cwd: data.cwd || "", git: data.git || null, terminal: data.terminal || null,
-                            selection: data.selection || "", clipboard: data.clipboard || ""
+                            selection: root.snapIncludeClipboard ? (data.selection || "") : "",
+                            clipboard: root.snapIncludeClipboard ? (data.clipboard || "") : ""
                         };
                         root.pendingAppTitle = (data.app || "App") + (data.title ? ": " + data.title : "");
                     }

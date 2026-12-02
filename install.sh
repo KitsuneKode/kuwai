@@ -425,6 +425,10 @@ install_all() {
         do_ mkdir -p "$CFG/systemd/user"
         [ $DRY = 1 ] || for u in "${UNITS[@]}"; do ORIG unit "$u"; done
         for u in "${UNITS[@]}"; do
+            if [ "$u" = "kuwai-auth.service" ] && [ -f /etc/systemd/user/kuwai-auth.service ]; then
+                ok "$u pinned in /etc/systemd/user"
+                continue
+            fi
             local dst=$CFG/systemd/user/$u src=$STABLE/systemd/$u
             [ -f "$src" ] || src=$REPO/systemd/$u
             if [ "$(readlink -f "$dst" 2>/dev/null)" = "$(readlink -f "$src")" ]; then ok "$u linked"

@@ -38,10 +38,11 @@ Item {
     readonly property bool iwd: NetExtras.backend === "iwd"
     readonly property var vpnOn: NetExtras.vpns.filter(v => v.active)
     Binding { target: Display; property: "watching"; value: view.shown; when: view.hosting }
+    function validModule(m) { return m === "wifi" || m === "bluetooth" || m === "vpn" || m === "printers" ? m : ""; }
     Component.onCompleted: {
         Hyprland.refreshMonitors();
         if (shown) PowerMode.recheck();
-        if (Notifs.centerModule) { module = Notifs.centerModule; Notifs.centerModule = ""; }
+        if (Notifs.centerModule) { module = validModule(Notifs.centerModule); Notifs.centerModule = ""; }
     }
 
     // The keyboard: ↓ or ⇥ from the search field enters the tiles, sliders
@@ -62,10 +63,10 @@ Item {
     }
     readonly property Item focusedItem: Window.activeFocusItem
     onFocusedItemChanged: if (focusedItem && keys.owns(focusedItem)) keys.reveal(focusedItem)
-    function reset() { flick.contentY = 0; module = Notifs.centerModule; Notifs.centerModule = ""; }
+    function reset() { flick.contentY = 0; module = validModule(Notifs.centerModule); Notifs.centerModule = ""; }
     Connections {
         target: Notifs
-        function onCenterModuleChanged() { if (Notifs.centerModule && view.shown) { view.module = Notifs.centerModule; Notifs.centerModule = ""; } }
+        function onCenterModuleChanged() { if (Notifs.centerModule && view.shown) { view.module = view.validModule(Notifs.centerModule); Notifs.centerModule = ""; } }
     }
     function selectFirst() {}
     // Esc: the password field, then the network list, then (false) close.

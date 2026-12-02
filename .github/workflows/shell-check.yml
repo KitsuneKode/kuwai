@@ -72,7 +72,7 @@ jobs:
       matrix:
         include:
           - shard: install
-            packages: python python-pytest python-pytest-xdist diffutils ripgrep bash git rsync fontconfig sudo
+            packages: python python-pytest python-pytest-xdist diffutils ripgrep bash git jq rsync fontconfig sudo
             pytest_args: tests/install tests/fresh
           - shard: agent-ops
             packages: python python-pytest python-pytest-xdist python-pillow python-numpy diffutils ripgrep lua bash git openssh jq socat rsync fontconfig sudo

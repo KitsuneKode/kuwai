@@ -222,7 +222,6 @@ Item {
         + (updatesMasked && updatesPresent ? 1 : 0)
         + (agentsMasked && agentsPresent ? 1 : 0)
         + (musicMasked && !!player ? 1 : 0)
-        + (caffeineHidden && Caffeine.on ? 1 : 0)
     property bool caffeineHidden: !Caffeine.news
     Connections { target: Caffeine; function onOnChanged() { split.caffeineHidden = false; if (Caffeine.on) caffeineFold.restart(); } }
     Timer { id: caffeineFold; interval: 8000; onTriggered: split.caffeineHidden = true }
@@ -234,7 +233,6 @@ Item {
         updatesHidden = "";
         agentsHiddenKey = "";
         musicHiddenKey = "";
-        if (caffeineHidden) { caffeineHidden = false; caffeineFold.restart(); }
         if (Island.rehearseHiddenMarks.length) Island.rehearseHiddenMarks = [];
         return had;
     }
@@ -491,7 +489,7 @@ Item {
                 if (split.limitActive && split.limitActive.id) Limits.usageTab = split.limitActive.id;
                 Island.open("usage", split.bar.screenName, how);
             } else if (name === "custom") UserCapsules.activate();
-            else if (name === "caffeine") Notifs.openControls("display", how, split.bar.screenName);
+            else if (name === "caffeine") Notifs.openControls("", how, split.bar.screenName);
             else if (panel) openPanel(how);
             else if (name === "min") split.bringBack(split.minimized[split.minimized.length - 1]);
         }
@@ -1351,7 +1349,6 @@ Item {
                                 height: 4
                                 value: fanRow.modelData.bar || 0
                                 tone: fanRow.modelData.tone
-                                delay: fanRow.index * Theme.handoffMs * 2
                             }
                             AskLine {
                                 id: askLine

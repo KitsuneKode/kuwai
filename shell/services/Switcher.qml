@@ -168,6 +168,12 @@ Singleton {
             Island.open("switcher", "", "key");
         }
     }
+    Timer {
+        interval: 5000
+        repeat: true
+        running: root.shown
+        onTriggered: Hyprland.dispatch("kuwai.capture_hold(true, \"switcher\")")
+    }
     // If the island closes the panel (click outside, Esc), the switch is off.
     Connections {
         target: Island

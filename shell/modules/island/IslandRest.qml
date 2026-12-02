@@ -373,6 +373,7 @@ Item {
         opacity: rest.chromeReveal * rest.actReveal
         scale: 0.97 + 0.03 * rest.actReveal
         layer.enabled: rest.actReveal < 0.999
+        layer.smooth: true
         layer.effect: MultiEffect { blurEnabled: true; blurMax: 12; blur: (1 - rest.actReveal) * 0.25; autoPaddingEnabled: true }
         anchors.verticalCenter: parent.verticalCenter
         spacing: 7
@@ -1105,7 +1106,6 @@ Item {
             const down = d > 28 || vy > Theme.swipeFlick, up = d < -22 || vy < -Theme.swipeFlick;
             if (m && down) { Moments.dismissNow(); if (m.list) m.list(rest.bar.screenName); }
             else if (m && up) { if (m.dismiss) m.dismiss(); Moments.dismissNow(); }
-            else if (!m && down && rest.bar.splitHasHidden) rest.bar.restoreSplit();
             else if (!m && down && !Notifs.centerOpen)
                 Notifs.toggleCenter(centroid.pressPosition.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
             pull.velocity = Theme.reduceMotion ? 0 : vy * 1000;
@@ -1122,7 +1122,7 @@ Item {
     }
 
     TapHandler {
-        enabled: rest.activity === "" && !rest.agentMoment
+        enabled: !rest.agentMoment && rest.activity !== "timer" && rest.activity !== "meet" && rest.activity !== "vox"
         acceptedButtons: Qt.RightButton
         onTapped: rest.bar.toggleNotchMenu()
     }
@@ -1155,7 +1155,6 @@ Item {
             sum = 0;
             sumX = 0;
             if (rest.activity === "auth") { Island.summonAuth(rest.bar.screenName); return; }
-            if (rest.bar.splitHasHidden) { rest.bar.restoreSplit(); return; }
             if (!Notifs.centerOpen) Notifs.toggleCenter(wheel.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
         }
     }

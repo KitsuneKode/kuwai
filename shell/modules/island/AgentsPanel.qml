@@ -614,7 +614,7 @@ FocusScope {
             height: Theme.sp(30); size: Theme.tFootnote
             text: Providers.troubleLine + " ›"
             onClicked: Island.open("usage", Island.screen, "pointer")
-            Accessible.name: Providers.troubleLine + ". Open Usage to sign in"
+            Accessible.name: Providers.troubleLine + ". Open Usage"
         }
         Row {
             id: footRow

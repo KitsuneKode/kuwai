@@ -267,7 +267,7 @@ Item {
                         required property var modelData
                         width: Theme.sp(26); height: width; radius: Theme.r1
                         color: qa.containsMouse ? (q.modelData.a === "delete" ? Qt.alpha(Theme.red, 0.9) : Qt.rgba(0.25, 0.25, 0.28, 0.98)) : Qt.rgba(0.12, 0.12, 0.14, 0.92)
-                        scale: qa.pressed ? 0.92 : 1
+                        scale: qa.pressed ? Theme.pressScaleHold : 1
                         Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         Icon {
                             anchors.centerIn: parent

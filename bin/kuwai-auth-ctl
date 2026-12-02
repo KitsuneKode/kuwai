@@ -28,6 +28,9 @@ import time
 SO_PEERCRED = getattr(socket, "SO_PEERCRED", 17)
 SCREEN_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 MAX_LINE = 4096
+MAX_CLIENTS = 32
+CLIENT_IDLE_S = 2.0
+EMFILE_PAUSE_S = 1.0
 
 
 def runtime_dir():
@@ -75,6 +78,18 @@ def bind_server_socket(path):
         st = os.lstat(path)
         if not stat.S_ISSOCK(st.st_mode) or st.st_uid != os.getuid():
             raise PermissionError(f"refusing to replace non-socket path: {path}")
+        probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            probe.settimeout(0.5)
+            probe.connect(path)
+            return None, None
+        except OSError:
+            pass
+        finally:
+            try:
+                probe.close()
+            except OSError:
+                pass
         os.unlink(path)
     old_umask = os.umask(0o177)
     try:
@@ -83,9 +98,26 @@ def bind_server_socket(path):
         os.chmod(path, 0o600)
         srv.listen(16)
         srv.setblocking(False)
-        return srv
+        bound = os.lstat(path)
+        return srv, (bound.st_dev, bound.st_ino)
     finally:
         os.umask(old_umask)
+
+
+def server_peer_info(spid):
+    """Verify via /proc/<spid> that the SO_PEERCRED server is kuwai-auth-ctl serve
+    and return its kernel-attested parent PID (shell-auth), or None if not."""
+    try:
+        with open(f"/proc/{spid}/cmdline", "rb") as f:
+            parts = [p.decode("utf-8", errors="replace") for p in f.read(4096).split(b"\0") if p]
+        with open(f"/proc/{spid}/status", "r", encoding="utf-8", errors="replace") as f:
+            status = f.read(4096)
+    except OSError:
+        return None
+    if "serve" not in parts or not any(os.path.basename(p) == "kuwai-auth-ctl" for p in parts):
+        return None
+    m = re.search(r"^PPid:\s*(\d+)\s*$", status, re.M)
+    return int(m.group(1)) if m else None
 
 
 def sanitize_state(doc, default_pid):
@@ -106,9 +138,13 @@ def sanitize_state(doc, default_pid):
 
 def serve():
     path = socket_path()
-    srv = bind_server_socket(path)
+    srv, sock_id = bind_server_socket(path)
+    if srv is None:
+        print(f"kuwai-auth-ctl: another server is already listening on {path}", file=sys.stderr)
+        return 3
     sel = selectors.DefaultSelector()
     sel.register(srv, selectors.EVENT_READ, ("accept", None))
+    accept_paused_until = 0.0
     stdin_fd = sys.stdin.fileno()
     os.set_blocking(stdin_fd, False)
     sel.register(stdin_fd, selectors.EVENT_READ, ("stdin", None))
@@ -117,6 +153,7 @@ def serve():
     state = {"pending": "", "screen": "", "pid": str(default_pid), "state": ""}
     watchers = set()
     buffers = {}
+    client_since = {}
     stdin_buf = b""
     stop = False
 
@@ -130,6 +167,7 @@ def serve():
     def drop_client(conn):
         watchers.discard(conn)
         buffers.pop(conn, None)
+        client_since.pop(conn, None)
         try:
             sel.unregister(conn)
         except (KeyError, ValueError):
@@ -169,6 +207,7 @@ def serve():
             drop_client(conn)
         elif op == "watch":
             watchers.add(conn)
+            client_since.pop(conn, None)
             try:
                 conn.sendall((json.dumps(state) + "\n").encode())
             except OSError:
@@ -195,8 +234,18 @@ def serve():
     emit_event({"event": "ready", "socket": path, "pid": default_pid})
     try:
         while not stop:
+            now = time.monotonic()
+            if accept_paused_until and now >= accept_paused_until:
+                accept_paused_until = 0.0
+                try:
+                    sel.register(srv, selectors.EVENT_READ, ("accept", None))
+                except (KeyError, ValueError):
+                    pass
+            for conn, started in list(client_since.items()):
+                if conn not in watchers and now - started >= CLIENT_IDLE_S:
+                    drop_client(conn)
             try:
-                events = sel.select(timeout=1.0)
+                events = sel.select(timeout=0.5)
             except InterruptedError:
                 continue
             for key, _ in events:
@@ -204,8 +253,21 @@ def serve():
                 if kind == "accept":
                     try:
                         conn, _ = srv.accept()
-                    except OSError:
+                    except OSError as ex:
+                        if ex.errno in (24, 23):
+                            try:
+                                sel.unregister(srv)
+                            except (KeyError, ValueError):
+                                pass
+                            accept_paused_until = time.monotonic() + EMFILE_PAUSE_S
                         continue
+                    if len(buffers) >= MAX_CLIENTS:
+                        oldest = next((c for c in list(client_since) if c not in watchers), None)
+                        if oldest is not None:
+                            drop_client(oldest)
+                        else:
+                            conn.close()
+                            continue
                     try:
                         ppid, puid, _pgid = peer_cred(conn)
                     except OSError:
@@ -216,6 +278,7 @@ def serve():
                         continue
                     conn.setblocking(False)
                     buffers[conn] = b""
+                    client_since[conn] = time.monotonic()
                     sel.register(conn, selectors.EVENT_READ, ("client", ppid))
                 elif kind == "stdin":
                     try:
@@ -276,8 +339,10 @@ def serve():
         except OSError:
             pass
         try:
-            if os.path.lexists(path) and stat.S_ISSOCK(os.lstat(path).st_mode):
-                os.unlink(path)
+            if os.path.lexists(path):
+                cur = os.lstat(path)
+                if stat.S_ISSOCK(cur.st_mode) and (cur.st_dev, cur.st_ino) == sock_id:
+                    os.unlink(path)
         except OSError:
             pass
     return 0
@@ -333,6 +398,11 @@ def watch():
             time.sleep(1.0)
             continue
         try:
+            parent_pid = server_peer_info(spid)
+            if parent_pid is None:
+                emit(empty)
+                time.sleep(1.0)
+                continue
             sock.settimeout(None)
             sock.sendall(b'{"op":"watch"}\n')
             buf = b""
@@ -350,6 +420,9 @@ def watch():
                     except (UnicodeDecodeError, json.JSONDecodeError):
                         continue
                     if isinstance(doc, dict):
+                        if str(doc.get("pid") or "").strip() != str(parent_pid):
+                            emit(empty)
+                            continue
                         doc["peerPid"] = spid
                         emit(doc)
         except OSError:

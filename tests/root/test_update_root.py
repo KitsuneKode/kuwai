@@ -477,6 +477,10 @@ def test_polkit_policy_defines_per_operation_actions_and_action_scopes(ur):
     actions = {}
     for act in tree.findall(".//action"):
         aid = act.attrib["id"]
+        for tag in ("allow_any", "allow_inactive", "allow_active"):
+            val = (act.findtext(f"defaults/{tag}") or "").strip()
+            assert "_keep" not in val, f"{aid} must not keep Polkit authorisation ({tag}={val})"
+            assert val == "auth_admin", f"{aid} {tag} must be auth_admin, got {val}"
         exec_path = next(
             (a.text for a in act.findall("annotate") if a.attrib.get("key") == "org.freedesktop.policykit.exec.path"),
             "",
@@ -488,6 +492,25 @@ def test_polkit_policy_defines_per_operation_actions_and_action_scopes(ur):
         "org.kuwai.update.repo": "/usr/local/lib/kuwai/ops/repo",
         "org.kuwai.update.cache": "/usr/local/lib/kuwai/ops/cache",
     }
+    loader = importlib.machinery.SourceFileLoader("kuwai_update_mod_pol", str(ROOT / "bin" / "kuwai-update"))
+    spec = importlib.util.spec_from_loader("kuwai_update_mod_pol", loader)
+    ku = importlib.util.module_from_spec(spec)
+    loader.exec_module(ku)
+    repo_b = {"name": "cider", "server": "https://repo.example.org/$arch", "key": KEY}
+    shapes = [
+        {"pacnew": True},
+        {"clean-cache": 2},
+        {"repo": repo_b},
+        {"upgrade": f"3:{'a' * 64}"},
+        {"upgrade": f"2:{'b' * 64}", "install": ["foo"], "aurdeps": ["foo"]},
+        {"repo": repo_b, "add": ["cider"]},
+        {"repo": repo_b, "upgrade": f"1:{'c' * 64}"},
+    ]
+    for binding in shapes:
+        args = ku.prompt_args(binding)
+        action = ku.polkit_action_for(binding)
+        assert ur.prompt_terms(args, action=action) is not None, (binding, action, args)
+    assert ku.polkit_action_for({"repo": repo_b, "add": ["cider"]}) is None
     assert ur.prompt_terms(["pacnew"], action="pacnew") == {"pacnew": True}
     assert ur.prompt_terms(["pacnew"], action="cache") is None
     assert ur.prompt_terms(["clean-cache=2"], action="cache") == {"clean-cache": 2}

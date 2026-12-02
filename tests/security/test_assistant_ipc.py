@@ -38,3 +38,4 @@ def test_assistant_ipc_keeps_window_control_only():
     body = _ipc_block(ROOT / "shell/services/Assistant.qml", "assistant")
     funcs = set(re.findall(r"function\s+([A-Za-z0-9_]+)\s*\(", body))
     assert funcs == {"toggle", "open", "close", "state", "here"}
+    assert "snapshotActiveWindow(false)" in body

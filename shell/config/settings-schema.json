@@ -1252,13 +1252,6 @@
       "words": "top bar the island replaces waybar; switch back any time waybar island "
     },
     {
-      "page": "notifs",
-      "label": "Do Not Disturb",
-      "detail": "Only critical alerts show",
-      "group": "",
-      "words": "do not disturb only critical alerts show  "
-    },
-    {
       "page": "assistant",
       "label": "Local assistant",
       "detail": "Super+Ctrl+Shift+A opens the overlay (Ollama)",

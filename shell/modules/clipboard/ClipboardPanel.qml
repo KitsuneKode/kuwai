@@ -1126,7 +1126,7 @@ Scope {
                     anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
                     width: Theme.sp(30); height: width; radius: width / 2
                     color: closeArea.containsMouse ? Qt.alpha(Theme.red, 0.85) : Theme.pill
-                    scale: closeArea.pressed ? 0.92 : 1
+                    scale: closeArea.pressed ? Theme.pressScaleHold : 1
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                     Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     Icon { anchors.centerIn: parent; name: "x"; style: "bold"; size: Theme.sp(Theme.glyphS); color: closeArea.containsMouse ? Theme.textPrimary : Theme.textSecondary }

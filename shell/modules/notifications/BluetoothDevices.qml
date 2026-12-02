@@ -243,41 +243,77 @@ Item {
         width: parent.width
         spacing: Theme.s2
 
-        Rectangle {
+        FocusScope {
             id: pairingCard
             visible: bt.on && !!bt.pairingPrompt
             width: parent.width
             implicitHeight: pairingCol.implicitHeight + Theme.s4 * 2
             height: visible ? implicitHeight : 0
-            radius: Theme.r2
-            color: Theme.wash(2)
-            border.width: 1
-            border.color: Theme.edge(3)
             readonly property var prompt: bt.pairingPrompt || ({})
             readonly property bool needsInput: prompt.mode === "prompt" && (prompt.kind === "pin" || prompt.kind === "passkey")
             readonly property bool isDisplay: prompt.mode === "display"
+            readonly property bool isService: prompt.kind === "authorize" && !!prompt.uuid
+            readonly property bool inputValid: !needsInput || (prompt.kind === "passkey" ? /^\d{1,6}$/.test(pairingInput.text.trim()) : pairingInput.text.trim().length > 0)
+            readonly property int promptKey: Number(prompt.id || 0)
+            Spring {
+                id: cardIn
+                tier: Theme.springModerate
+                target: 1
+                epsilon: 0.005
+                Component.onCompleted: settle()
+            }
+            onPromptKeyChanged: {
+                pairingInput.clear();
+                if (visible) cardIn.replay(0.0);
+                if (visible && prompt.initiated && !needsInput) primaryBtn.forceActiveFocus();
+            }
             onVisibleChanged: if (visible) {
-                pairingInput.text = "";
-                if (needsInput) pairingInput.forceActiveFocus();
+                cardIn.replay(0.0);
+                if (prompt.initiated && !needsInput) primaryBtn.forceActiveFocus();
+            }
+            opacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, cardIn.value))
+            transform: Translate { y: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, cardIn.value))) * Theme.s1 }
+            Keys.onReturnPressed: if (!isDisplay && inputValid) bt.replyPairing(true, pairingInput.text)
+            Keys.onEnterPressed: if (!isDisplay && inputValid) bt.replyPairing(true, pairingInput.text)
+            Keys.onEscapePressed: bt.dismissPairing()
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: pairingTitle.text + (prompt.code ? ", code " + prompt.code : "")
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.r2
+                color: Theme.wash(2)
+                border.width: 1
+                border.color: Theme.edge(3)
             }
             Column {
                 id: pairingCol
                 x: Theme.s4; y: Theme.s4
                 width: parent.width - Theme.s4 * 2
                 spacing: Theme.s2
-                Label {
+                Item {
                     width: parent.width
-                    elide: Text.ElideRight
-                    text: "Pair with " + (pairingCard.prompt.name || "Bluetooth device")
-                    size: Theme.tBody; weight: Theme.wSemibold
+                    height: pairingTitle.implicitHeight
+                    Label {
+                        id: pairingTitle
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: pairingCard.isService
+                            ? (pairingCard.prompt.name || "Bluetooth device")
+                            : "Pair with " + (pairingCard.prompt.name || "Bluetooth device")
+                        size: Theme.tBody; weight: Theme.wSemibold
+                    }
+                    HoverHandler { id: titleHover }
+                    Tip { text: pairingTitle.text; shown: titleHover.hovered && pairingTitle.truncated; below: true }
                 }
                 Label {
                     width: parent.width
                     wrapMode: Text.Wrap
                     text: pairingCard.prompt.kind === "confirm" ? "Confirm this passkey matches on the device:"
-                        : pairingCard.isDisplay ? "Enter this code on the device:"
+                        : pairingCard.isDisplay ? (Number(pairingCard.prompt.entered || 0) > 0
+                            ? "Type this code on the device (" + pairingCard.prompt.entered + " of " + String(pairingCard.prompt.code || "").length + " entered):"
+                            : "Type this code on the device:")
                         : pairingCard.needsInput ? "Enter the pairing code for this device:"
-                        : "Allow this Bluetooth device to pair and connect?"
+                        : Bt.serviceCopy(pairingCard.prompt.uuid, pairingCard.prompt.name || "this device")
                     size: Theme.tSub; color: Theme.textSecondary
                 }
                 Label {
@@ -287,42 +323,31 @@ Item {
                         return c.length === 6 ? (c.slice(0, 3) + " " + c.slice(3)) : c;
                     }
                     size: Theme.tTitle2; weight: Theme.wSemibold; tabular: true
-                    color: Theme.accent
+                    color: Theme.textPrimary
                 }
-                Rectangle {
+                Ui.Field {
+                    id: pairingInput
                     visible: pairingCard.needsInput
                     width: parent.width
-                    height: Theme.sp(34)
-                    radius: Theme.r1
-                    color: Theme.wash(1)
-                    border.width: 1
-                    border.color: pairingInput.activeFocus ? Theme.accent : Theme.edge(2)
-                    TextInput {
-                        id: pairingInput
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.s3
-                        anchors.rightMargin: Theme.s3
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: Theme.textPrimary
-                        selectionColor: Theme.accent
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.tBody * Theme.textScale
-                        maximumLength: pairingCard.prompt.kind === "passkey" ? 6 : 16
-                        Keys.onReturnPressed: bt.replyPairing(true, text)
-                        Keys.onEnterPressed: bt.replyPairing(true, text)
-                        Keys.onEscapePressed: bt.dismissPairing()
-                        Accessible.role: Accessible.EditableText
-                        Accessible.name: "Bluetooth pairing code"
-                    }
+                    mono: true
+                    placeholder: pairingCard.prompt.kind === "passkey" ? "6-digit passkey" : "Pairing PIN"
+                    name: "Bluetooth pairing code"
+                    maximumLength: pairingCard.prompt.kind === "passkey" ? 6 : 16
+                    inputMethodHints: pairingCard.prompt.kind === "passkey" ? Qt.ImhDigitsOnly : Qt.ImhNoAutoUppercase
+                    validator: pairingCard.prompt.kind === "passkey" ? passkeyVal : null
+                    onAccepted: if (pairingCard.inputValid) bt.replyPairing(true, text)
+                    onEscaped: bt.dismissPairing()
+                    RegularExpressionValidator { id: passkeyVal; regularExpression: /^\d{0,6}$/ }
                 }
                 Row {
                     width: parent.width
                     spacing: Theme.s2
                     RaisedButton {
+                        id: primaryBtn
                         visible: !pairingCard.isDisplay
                         text: pairingCard.prompt.kind === "authorize" ? "Allow" : "Pair"
                         kind: "primary"
-                        enabled: !pairingCard.needsInput || pairingInput.text.trim().length > 0
+                        enabled: pairingCard.inputValid
                         onClicked: bt.replyPairing(true, pairingInput.text)
                     }
                     RaisedButton {

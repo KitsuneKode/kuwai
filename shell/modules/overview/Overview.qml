@@ -44,6 +44,12 @@ Scope {
         holding = on;
         Hyprland.dispatch("kuwai.capture_hold(" + on + ", \"overview\")");
     }
+    Timer {
+        interval: 5000
+        repeat: true
+        running: root.holding
+        onTriggered: Hyprland.dispatch("kuwai.capture_hold(true, \"overview\")")
+    }
     Component.onCompleted: Hyprland.dispatch("kuwai.capture_reset()")
     onOpenChanged: {
         cycled = false;

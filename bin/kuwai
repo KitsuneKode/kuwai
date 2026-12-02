@@ -423,7 +423,7 @@ auth_audit() {
     if [ -n "$talk" ]; then bad "shell-auth config/ or components/ talk to other programs: $talk"; bad_=1; fi
     if grep -E 'execDetached|XMLHttpRequest|IpcHandler|Socket\s*\{|Qt\.openUrlExternally|qs\.services|qs\.modules|\.command\s*=|setText\([^)]*field\.text' "$A/shell.qml" >/dev/null; then bad "shell-auth/shell.qml uses IPC, sockets, URL open, dynamic command, password write, or the shell's services"; bad_=1; fi
     local unknown
-    unknown=$(grep -E '^\s*command:' "$A/shell.qml" | grep -vE '"hyprctl", "repl", "return kuwai.where\(\)"|"hyprctl", "devices", "-j"|"faillock", "--user", root\.me|"sh", "-c", .f="\$HOME/\.face"|root\.ctlBin, "serve"' )
+    unknown=$(grep -E '^\s*command:' "$A/shell.qml" | grep -vE '"hyprctl", "repl", "return kuwai.where\(\)"|"hyprctl", "devices", "-j"|"faillock", "--user", root\.me|"sh", "-c", .f="\$HOME/\.face"|"setpriv", "--pdeathsig", "TERM", "--", root\.ctlBin, "serve"' )
     if [ -n "$unknown" ]; then bad "shell-auth/shell.qml runs a command not on its list:"; printf '      %s\n' "$unknown"; bad_=1; fi
     local udir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
     if [ -f "$AUTH_PINNED/shell.qml" ]; then
@@ -433,6 +433,27 @@ auth_audit() {
         fi
         if [ -d "$udir/kuwai-auth.service.d" ] && [ -n "$(find "$udir/kuwai-auth.service.d" -mindepth 1 -maxdepth 1 2>/dev/null)" ]; then
             bad "user systemd drop-ins can override pinned kuwai-auth: $udir/kuwai-auth.service.d"
+            bad_=1
+        fi
+        local frag drops execs envs
+        frag=$(systemctl --user show kuwai-auth.service -p FragmentPath --value 2>/dev/null || true)
+        drops=$(systemctl --user show kuwai-auth.service -p DropInPaths --value 2>/dev/null || true)
+        execs=$(systemctl --user show kuwai-auth.service -p ExecStart --value 2>/dev/null || true)
+        envs=$(systemctl --user show kuwai-auth.service -p Environment --value 2>/dev/null || true)
+        if [ -n "$frag" ] && [ "$frag" != "$AUTH_UNIT" ] && [ -f "$AUTH_UNIT" ]; then
+            bad "systemd loaded kuwai-auth from $frag instead of $AUTH_UNIT"
+            bad_=1
+        fi
+        if [ -n "$drops" ]; then
+            bad "systemd drop-ins apply to kuwai-auth.service: $drops"
+            bad_=1
+        fi
+        if [ -n "$execs" ] && ! printf '%s' "$execs" | grep -q "/usr/local/share/kuwai/shell-auth"; then
+            bad "kuwai-auth.service ExecStart does not point at $AUTH_PINNED"
+            bad_=1
+        fi
+        if printf '%s' "$envs" | grep -qE 'LD_PRELOAD|LD_LIBRARY_PATH|QML2_IMPORT_PATH|QML_IMPORT_PATH'; then
+            bad "kuwai-auth.service has loader override in Environment"
             bad_=1
         fi
         if [ ! -f "$AUTH_UNIT" ] || [ "$(stat -c %u "$AUTH_UNIT" 2>/dev/null)" != 0 ]; then
@@ -483,8 +504,9 @@ cmd_auth() {
             cp "$tmp/bin/kuwai-auth-ctl" "$tmp/shell-auth/kuwai-auth-ctl"
             chmod 0755 "$tmp/shell-auth/kuwai-auth-ctl"
             sed 's|^ExecStart=.*$|ExecStart=/usr/bin/qs -p /usr/local/share/kuwai/shell-auth|' "$tmp/systemd/kuwai-auth.service" > "$tmp/kuwai-auth.service"
-            local sum
+            local sum usum
             sum=$(cd "$tmp/shell-auth" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64)
+            usum=$(sha256sum "$tmp/kuwai-auth.service" | cut -c1-64)
             echo "Copies the password prompt (shell-auth/ at $(git -C "$ROOT" rev-parse --short HEAD), tree sha256 $sum) to $AUTH_PINNED and $AUTH_UNIT,"
             echo "owned by root, so the code, fonts, socket helper and systemd unit aren't writable by your account. sudo asks once."
             sudo sh -c 'set -e; rm -rf "$1.new"; mkdir -p "$(dirname "$1")" "$(dirname "$4")"; cp -RP --no-preserve=all "$2/shell-auth" "$1.new"
@@ -492,8 +514,10 @@ cmd_auth() {
                         chown -R root:root "$1.new"; chmod -R u=rwX,go=rX "$1.new"; chmod 0755 "$1.new/kuwai-auth-ctl"
                         got=$(cd "$1.new" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64)
                         [ "$got" = "$3" ] || { rm -rf "$1.new"; echo "the copy changed after it was checked; nothing pinned" >&2; exit 1; }
-                        install -o root -g root -m 0644 "$2/kuwai-auth.service" "$4"
-                        rm -rf "$1"; mv "$1.new" "$1"' sh "$AUTH_PINNED" "$tmp" "$sum" "$AUTH_UNIT"
+                        u=$(mktemp) && cp -P -- "$2/kuwai-auth.service" "$u"
+                        [ "$(sha256sum "$u" | cut -c1-64)" = "$5" ] || { rm -rf "$1.new" "$u"; echo "unit changed after check; nothing pinned" >&2; exit 1; }
+                        install -o root -g root -m 0644 "$u" "$4"; rm -f "$u"
+                        rm -rf "$1"; mv "$1.new" "$1"' sh "$AUTH_PINNED" "$tmp" "$sum" "$AUTH_UNIT" "$usum"
             st=$?; rm -rf "$tmp"
             [ $st = 0 ] || { echo "not pinned" >&2; return 1; }
             local uunit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/kuwai-auth.service"
@@ -560,7 +584,7 @@ cmd_rescue() {
     if grep -qx feeds=on "$consent" 2>/dev/null; then
         systemctl --user restart kuwai-feeds.service && echo "  ✓ GitHub and Gmail notifications restarted"
     else echo "  • GitHub and Gmail notifications are off (kuwai collect feeds on)"; fi
-    rm -f "$rt/auth-pending" "$rt/auth-summon" "$rt/auth.sock" 2>/dev/null
+    rm -f "$rt/auth-pending" "$rt/auth-summon" 2>/dev/null
     "$ROOT/bin/kuwai-shell" >/dev/null 2>&1 && echo "  ✓ island shell restarted"
     echo "  • idle ownership is reconciled by the shell (see Power & Idle for errors)"
     if [ "$(faillock --user "$USER" 2>/dev/null | grep -c ' V$')" -gt 0 ]; then echo "  • failed password tries recorded: kuwai auth reset-tries clears them"; fi

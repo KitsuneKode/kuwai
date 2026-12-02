@@ -93,10 +93,24 @@ Singleton {
     readonly property string authPending: authLive ? AuthWords.believed(authWant, authCmd, authCgroup, Paths.root + "/shell-auth") : ""
     property string authScreen: ""
     property bool authTucked: false
+    property int authWatchBackoffMs: 1000
+    Timer {
+        id: authWatchRestart
+        interval: root.authWatchBackoffMs
+        onTriggered: authWatcher.running = true
+    }
     Process {
         id: authWatcher
         running: true
         command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-auth-ctl", "watch"]
+        onStarted: root.authWatchBackoffMs = 1000
+        onExited: {
+            root.authWant = "";
+            root.authAlive = false;
+            authWatchRestart.interval = root.authWatchBackoffMs;
+            root.authWatchBackoffMs = Math.min(15000, root.authWatchBackoffMs * 2);
+            authWatchRestart.restart();
+        }
         stdout: SplitParser {
             splitMarker: "\n"
             onRead: line => {
@@ -392,12 +406,12 @@ Singleton {
         target: "island"
         function toggle(panel: string): void { root.toggle(panel, "", "key"); }
         function open(panel: string): void { root.open(panel, "", "key"); }
-        // The launcher with text already in it: launch "= 20 usd to yen", launch ">set".
         function launch(text: string): void { root.openWith(text); }
         function close(): void { root.close(); }
         function back(): void { root.back(); }
         function settings(page: string): void { root.openSettings(page); }
         function themes(mode: string): void { root.themes(mode || "themes"); }
+        function menu(): void { root.toggleNotchMenu(""); }
         function state(): string { return root.panel ? root.panel + " " + root.screen : "none"; }
     }
 

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { functions } from "../helpers/qml.mjs";
-import { label, named, searchText } from "../../shell/services/bluetooth.mjs";
+import { hasHidUuid, isHidUuid, label, mayAutoTrust, named, searchText, serviceCopy } from "../../shell/services/bluetooth.mjs";
 
 const root = resolve(import.meta.dir, "../..");
 const btSrc = readFileSync(resolve(root, "shell/modules/notifications/BluetoothDevices.qml"), "utf8");
@@ -42,7 +42,8 @@ test("BluetoothState retries transient NotReady failures, trusts only after pair
   const fns = functions("shell/services/BluetoothState.qml", ["syncScan", "act", "handlePaired", "handlePairing", "setError", "setWantConnect", "busy"], Object.assign(scope, {
     wantConnect: {},
     errors: {},
-    Bt: {},
+    deviceUuids: {},
+    Bt: { mayAutoTrust, serviceCopy, isHidUuid, hasHidUuid },
     BluetoothDeviceState: { Connecting: 1, Disconnecting: 2, Disconnected: 0 },
   }));
   fns.syncScan();
@@ -94,6 +95,26 @@ test("BluetoothState retries transient NotReady failures, trusts only after pair
   kb.paired = true;
   fns.handlePaired(kb);
   expect(kb.trusted).toBe(false);
+
+  const spoofedAudioHid = {
+    address: "AA:BB:CC:DD:EE:02",
+    icon: "audio-headphones",
+    uuids: ["0000110b-0000-1000-8000-00805f9b34fb", "00001812-0000-1000-8000-00805f9b34fb"],
+    paired: false,
+    pairing: false,
+    connected: false,
+    trusted: false,
+    state: 0,
+    pair() { this.pairing = true; },
+    connect() {},
+  };
+  fns.act(spoofedAudioHid);
+  spoofedAudioHid.pairing = false;
+  spoofedAudioHid.paired = true;
+  fns.handlePaired(spoofedAudioHid);
+  expect(spoofedAudioHid.trusted).toBe(false);
+  expect(serviceCopy("00001124-0000-1000-8000-00805f9b34fb", "AirPods")).toContain("keyboard or mouse");
+  expect(serviceCopy("0000110b-0000-1000-8000-00805f9b34fb", "Sony CF")).toContain("play or record audio");
 
   expect(btStateSrc).toContain("if (!wantScan)");
   expect(btStateSrc).toContain("if (ownedStart && adapter)");

@@ -44,7 +44,7 @@ def test_c7_resilience_debounces_lid_and_rechecks_on_monitor_added():
 def test_d3_d4_privacy_grace_and_clear_wired():
     auto = (ROOT / "hypr/kuwai/automation.lua").read_text()
     assert "if shares > held_count() then" in auto
-    assert "if shares > 0 and live_capture_active() then" in auto
+    assert "if not force and shares > 0 and live_capture_active() then" in auto
     assert "grace" not in auto
     notifs = (ROOT / "shell/services/Notifs.qml").read_text()
     view = (ROOT / "shell/modules/notifications/NotificationsView.qml").read_text()

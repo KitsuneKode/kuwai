@@ -18,6 +18,7 @@ local function setup(enabled)
         config=function() end, read_line=function() return nil end, notify=function() end,
         state=state, set_state=function(k, v) state[k]=v end,
         live_capture_active=function() return false end,
+        shell_alive=function() return true end,
     }
     dofile('hypr/kuwai/automation.lua')
 end
@@ -96,7 +97,11 @@ table.remove(timers, 1)()
 assert(state.sharing == '1', 'share engaged')
 kuwai.privacy_clear()
 assert(rules_on == true and state.sharing == '1', 'privacy_clear fails closed while a live capture is active')
-package.loaded['kuwai.core'].live_capture_active = function() return false end
-kuwai.privacy_clear()
-assert(rules_on == false and state.sharing == '0', 'privacy_clear succeeds once no live capture remains')
+kuwai.privacy_clear(true)
+assert(rules_on == false and state.sharing == '0', 'forced privacy_clear overrides stuck state when requested')
+setup(true)
+package.loaded['kuwai.core'].shell_alive = nil
+kuwai.capture_hold(true, 'overview')
+handlers['screenshare.state'](true)
+assert(rules_on == true, 'unknown shell_pid fails closed and refuses capture_hold')
 print('privacy fail-closed fixtures pass')

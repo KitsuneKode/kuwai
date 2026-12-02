@@ -83,14 +83,25 @@ ShellRoot {
     }
     readonly property string ctlBin: Theme.pinnedRoot
         ? "/usr/local/share/kuwai/shell-auth/kuwai-auth-ctl"
-        : String(Qt.resolvedUrl("../bin/kuwai-auth-ctl")).replace(/^file:\/\//, "")
+        : decodeURIComponent(String(Qt.resolvedUrl("../bin/kuwai-auth-ctl")).replace(/^file:\/\//, ""))
     property string myPid: ""
+    property int ctlBackoffMs: 1000
+    Timer {
+        id: authCtlRestart
+        interval: root.ctlBackoffMs
+        onTriggered: authCtl.running = true
+    }
     Process {
         id: authCtl
         running: true
         stdinEnabled: true
-        command: [root.ctlBin, "serve"]
-        onStarted: root.syncPending()
+        command: ["setpriv", "--pdeathsig", "TERM", "--", root.ctlBin, "serve"]
+        onStarted: { root.ctlBackoffMs = 1000; root.syncPending(); }
+        onExited: {
+            authCtlRestart.interval = root.ctlBackoffMs;
+            root.ctlBackoffMs = Math.min(15000, root.ctlBackoffMs * 2);
+            authCtlRestart.restart();
+        }
         stdout: SplitParser {
             splitMarker: "\n"
             onRead: line => {
@@ -485,8 +496,8 @@ ShellRoot {
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: parent.height - height - Theme.s1 - 2
-                        width: 32; height: 3; radius: 1.5
-                        color: Qt.rgba(1, 1, 1, grabHover.hovered ? 0.34 : 0.16)
+                        width: Theme.sp(32); height: Theme.s1 - 1; radius: height / 2
+                        color: grabHover.hovered ? Theme.edge(4) : Theme.edge(2)
                         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                     }
                 }
@@ -633,7 +644,7 @@ ShellRoot {
                         width: parent.width; height: Theme.sp(44); radius: height / 2
                         color: field.activeFocus ? Theme.wash(2) : Theme.wash(1)
                         border.width: 1
-                        border.color: root.wrong ? Qt.rgba(1, 0.27, 0.23, 0.7)
+                        border.color: root.wrong ? Qt.alpha(Theme.red, 0.7)
                                     : field.activeFocus ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.75)
                                     : Theme.edge(1)
                         Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
@@ -713,7 +724,7 @@ ShellRoot {
                             visible: width > 0
                             color: Qt.alpha(Theme.orange, 0.16)
                             clip: true
-                            Behavior on width { NumberAnimation { duration: Theme.uiMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                            Behavior on width { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.uiMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                             Row {
                                 id: capsRow
                                 anchors.centerIn: parent

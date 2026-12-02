@@ -25,8 +25,16 @@ Singleton {
     readonly property bool retrying: retryScan.running
     property var wantConnect: ({})
     property var errors: ({})
+    property var deviceUuids: ({})
     property var pairingPrompt: null
     property bool agentReady: false
+    property int agentBackoffMs: 1000
+
+    Timer {
+        id: btAgentRestart
+        interval: root.agentBackoffMs
+        onTriggered: if (root.on) btAgent.running = true
+    }
 
     Process {
         id: btAgent
@@ -36,6 +44,11 @@ Singleton {
         onExited: {
             root.agentReady = false;
             root.pairingPrompt = null;
+            if (root.on) {
+                btAgentRestart.interval = root.agentBackoffMs;
+                root.agentBackoffMs = Math.min(30000, root.agentBackoffMs * 2);
+                btAgentRestart.restart();
+            }
         }
         stdout: SplitParser {
             splitMarker: "\n"
@@ -45,22 +58,55 @@ Singleton {
                 if (!ev || typeof ev !== "object") return;
                 if (ev.event === "ready") {
                     root.agentReady = true;
+                    root.agentBackoffMs = 1000;
                 } else if (ev.event === "prompt" || ev.event === "display") {
+                    const addr = String(ev.address || "");
+                    const uuids = Array.isArray(ev.uuids) ? ev.uuids.map(u => String(u).toLowerCase()) : [];
+                    if (addr && uuids.length) {
+                        const nextU = Object.assign({}, root.deviceUuids);
+                        nextU[addr] = uuids;
+                        root.deviceUuids = nextU;
+                    }
+                    const initiated = !!(addr && root.wantConnect[addr]);
                     root.pairingPrompt = {
                         id: Number(ev.id || 0),
                         mode: ev.event,
                         kind: String(ev.kind || "confirm"),
-                        address: String(ev.address || ""),
-                        name: String(ev.name || ev.address || "Bluetooth device"),
+                        address: addr,
+                        name: String(ev.name || addr || "Bluetooth device"),
                         code: String(ev.code || ""),
-                        uuid: String(ev.uuid || "")
+                        entered: Number(ev.entered || 0),
+                        uuid: String(ev.uuid || ""),
+                        uuids: uuids,
+                        paired: !!ev.paired,
+                        initiated: initiated
                     };
-                    if (ev.address) root.setError(String(ev.address), "");
-                    if (!Notifs.centerOpen || Notifs.centerTab !== "controls")
+                    if (addr) root.setError(addr, "");
+                    if (initiated) {
                         Notifs.openControls("bluetooth", "pointer", Screens.focusedName);
+                    } else if (typeof Moments !== "undefined") {
+                        Moments.show({
+                            kind: "device",
+                            glyph: "\u{f00af}",
+                            label: root.pairingPrompt.name,
+                            value: ev.uuid ? "Wants access" : "Wants to pair",
+                            ring: -1,
+                            tone: Theme.blue,
+                            go: () => Notifs.openControls("bluetooth", "pointer", Screens.focusedName)
+                        }, 12000);
+                    }
+                } else if (ev.event === "invalid") {
+                    const addr = root.pairingPrompt ? root.pairingPrompt.address : "";
+                    if (addr) root.setError(addr, "That pairing code wasn't valid — try again");
                 } else if (ev.event === "cancel") {
-                    if (!ev.id || (root.pairingPrompt && root.pairingPrompt.id === Number(ev.id)))
+                    const prev = root.pairingPrompt;
+                    const match = !ev.id || (prev && prev.id === Number(ev.id));
+                    if (match) {
+                        const addr = String(ev.address || (prev ? prev.address : "") || "");
+                        if (addr && ev.reason === "timeout") root.setError(addr, "Pairing timed out");
+                        else if (addr && ev.reason === "cancelled") root.setError(addr, "Cancelled on the device");
                         root.pairingPrompt = null;
+                    }
                 }
             }
         }
@@ -222,17 +268,21 @@ Singleton {
         }
     }
     function handlePaired(d) {
+        if (d && d.paired && typeof pairingPrompt !== "undefined" && pairingPrompt && pairingPrompt.address === d.address)
+            pairingPrompt = null;
         if (d && d.paired && wantConnect[d.address]) {
-            if (typeof pairingPrompt !== "undefined" && pairingPrompt && pairingPrompt.address === d.address) pairingPrompt = null;
-            if (!/(input|keyboard|mouse|hid)/i.test(String(d.icon || ""))) d.trusted = true;
+            const knownUuids = typeof deviceUuids !== "undefined" ? deviceUuids[d.address] : null;
+            if (Bt.mayAutoTrust(d, knownUuids)) d.trusted = true;
             setError(d.address, "");
             if (!d.connected) d.connect();
         }
     }
     function handlePairing(d) {
+        if (d && !d.pairing && typeof pairingPrompt !== "undefined" && pairingPrompt && pairingPrompt.address === d.address)
+            pairingPrompt = null;
         if (d && !d.pairing && !d.paired && wantConnect[d.address]) {
             setWantConnect(d.address, false);
-            setError(d.address, "Couldn't pair — put it in pairing mode");
+            if (!errors[d.address]) setError(d.address, "Couldn't pair — put it in pairing mode");
         }
     }
     function handleConnected(d) {

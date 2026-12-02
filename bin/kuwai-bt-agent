@@ -15,7 +15,8 @@ import sys
 
 AGENT_PATH = "/org/kuwai/BluetoothAgent"
 AGENT_CAPABILITY = "KeyboardDisplay"
-PROMPT_TIMEOUT_S = 60
+PROMPT_TIMEOUT_S = 55
+HID_UUID_PREFIXES = ("00001124-", "00001812-")
 
 AGENT_XML = """
 <node>
@@ -90,9 +91,16 @@ def emit(doc):
         pass
 
 
+def is_hid_uuid(uuid):
+    u = str(uuid or "").strip().lower()
+    return any(u.startswith(p) for p in HID_UUID_PREFIXES)
+
+
 def device_info(bus, device_path):
     addr = address_from_path(device_path)
     name = addr or "Bluetooth device"
+    uuids = []
+    paired = False
     try:
         from gi.repository import Gio, GLib
         res = bus.call_sync(
@@ -109,9 +117,13 @@ def device_info(bus, device_path):
         props = res.unpack()[0]
         addr = str(props.get("Address") or addr)
         name = str(props.get("Alias") or props.get("Name") or addr or name)
+        raw_uuids = props.get("UUIDs")
+        if isinstance(raw_uuids, (list, tuple)):
+            uuids = [str(x).lower() for x in raw_uuids]
+        paired = bool(props.get("Paired", False))
     except Exception:
         pass
-    return addr, name
+    return addr, name, uuids, paired
 
 
 def run_agent():
@@ -124,138 +136,29 @@ def run_agent():
     pending = {}
     seq = [0]
     registered = [False]
-    stdin_buf = [""]
+    bluez_owner = [""]
+    stdin_buf = [b""]
 
-    def clear_pending(req_id, error_name=None, error_msg=None):
-        entry = pending.pop(req_id, None)
-        if not entry:
-            return
-        inv, _kind, timer_id = entry
-        if timer_id:
-            GLib.source_remove(timer_id)
-        if error_name:
-            try:
-                inv.return_dbus_error(error_name, error_msg or "Cancelled")
-            except Exception:
-                pass
-
-    def cancel_all(reason="Cancelled"):
-        for rid in list(pending):
-            clear_pending(rid, "org.bluez.Error.Canceled", reason)
-        emit({"event": "cancel"})
-
-    def add_prompt(inv, kind, device_path, code="", uuid=""):
-        cancel_all("Superseded by newer pairing request")
-        seq[0] += 1
-        req_id = seq[0]
-        addr, name = device_info(bus, device_path)
-
-        def on_timeout():
-            if req_id in pending:
-                clear_pending(req_id, "org.bluez.Error.Canceled", "Pairing prompt timed out")
-                emit({"event": "cancel", "id": req_id})
-            return False
-
-        tid = GLib.timeout_add_seconds(PROMPT_TIMEOUT_S, on_timeout)
-        pending[req_id] = (inv, kind, tid)
-        emit({
-            "event": "prompt",
-            "id": req_id,
-            "kind": kind,
-            "address": addr,
-            "name": name,
-            "code": code,
-            "uuid": uuid,
-        })
-
-    def on_method_call(_conn, _sender, _obj_path, _iface_name, method_name, params, inv):
-        args = params.unpack() if params else ()
-        if method_name == "Release":
-            cancel_all("Agent released")
-            inv.return_value(None)
-            loop.quit()
-        elif method_name == "Cancel":
-            cancel_all("Pairing cancelled")
-            inv.return_value(None)
-        elif method_name == "DisplayPinCode":
-            addr, name = device_info(bus, args[0])
-            emit({"event": "display", "kind": "pin", "address": addr, "name": name, "code": str(args[1])})
-            inv.return_value(None)
-        elif method_name == "DisplayPasskey":
-            addr, name = device_info(bus, args[0])
-            emit({
-                "event": "display",
-                "kind": "passkey",
-                "address": addr,
-                "name": name,
-                "code": format_passkey(args[1]),
-                "entered": int(args[2]),
-            })
-            inv.return_value(None)
-        elif method_name == "RequestConfirmation":
-            add_prompt(inv, "confirm", args[0], code=format_passkey(args[1]))
-        elif method_name == "RequestPinCode":
-            add_prompt(inv, "pin", args[0])
-        elif method_name == "RequestPasskey":
-            add_prompt(inv, "passkey", args[0])
-        elif method_name == "RequestAuthorization":
-            add_prompt(inv, "authorize", args[0])
-        elif method_name == "AuthorizeService":
-            add_prompt(inv, "authorize", args[0], uuid=str(args[1]))
-        else:
-            inv.return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod", f"Unknown method {method_name}")
-
-    def handle_reply(line):
-        dec = parse_reply(line)
-        if not dec:
-            return
-        entry = pending.pop(dec["id"], None)
-        if not entry:
-            return
-        inv, kind, timer_id = entry
-        if timer_id:
-            GLib.source_remove(timer_id)
-        if not dec["accept"]:
-            inv.return_dbus_error("org.bluez.Error.Rejected", "Pairing rejected by user")
-            return
-        if kind == "pin":
-            val = dec["value"].strip()
-            if not val or len(val) > 16:
-                inv.return_dbus_error("org.bluez.Error.Rejected", "Invalid PIN")
-                return
-            inv.return_value(GLib.Variant("(s)", (val,)))
-        elif kind == "passkey":
-            digits = re.sub(r"\D+", "", dec["value"])
-            if not digits or len(digits) > 6:
-                inv.return_dbus_error("org.bluez.Error.Rejected", "Invalid passkey")
-                return
-            inv.return_value(GLib.Variant("(u)", (int(digits),)))
-        else:
-            inv.return_value(None)
-
-    def on_stdin(_source, condition):
-        if condition & (GLib.IO_HUP | GLib.IO_ERR):
-            loop.quit()
-            return False
+    def resolve_bluez_owner():
         try:
-            chunk = os.read(sys.stdin.fileno(), 4096)
-        except BlockingIOError:
-            return True
-        except OSError:
-            loop.quit()
-            return False
-        if not chunk:
-            loop.quit()
-            return False
-        stdin_buf[0] += chunk.decode("utf-8", errors="replace")
-        while "\n" in stdin_buf[0]:
-            line, stdin_buf[0] = stdin_buf[0].split("\n", 1)
-            if line.strip():
-                handle_reply(line)
-        return True
+            res = bus.call_sync(
+                "org.freedesktop.DBus",
+                "/org/freedesktop/DBus",
+                "org.freedesktop.DBus",
+                "GetNameOwner",
+                GLib.Variant("(s)", ("org.bluez",)),
+                GLib.VariantType("(s)"),
+                Gio.DBusCallFlags.NONE,
+                1000,
+                None,
+            )
+            bluez_owner[0] = str(res.unpack()[0] or "")
+        except Exception:
+            bluez_owner[0] = ""
+        return bluez_owner[0]
 
-    reg_id = bus.register_object(AGENT_PATH, iface_info, on_method_call, None, None)
-    try:
+    def register_with_bluez():
+        resolve_bluez_owner()
         bus.call_sync(
             "org.bluez",
             "/org/bluez",
@@ -282,8 +185,182 @@ def run_agent():
             )
         except Exception:
             pass
+        emit({"event": "ready", "path": AGENT_PATH, "capability": AGENT_CAPABILITY})
+
+    def clear_pending(req_id, error_name=None, error_msg=None):
+        entry = pending.pop(req_id, None)
+        if not entry:
+            return
+        inv, _kind, timer_id = entry
+        if timer_id:
+            GLib.source_remove(timer_id)
+        if error_name:
+            try:
+                inv.return_dbus_error(error_name, error_msg or "Cancelled")
+            except Exception:
+                pass
+
+    def cancel_all(reason="cancelled", msg="Cancelled"):
+        for rid in list(pending):
+            clear_pending(rid, "org.bluez.Error.Canceled", msg)
+        emit({"event": "cancel", "reason": reason})
+
+    def add_prompt(inv, kind, device_path, code="", uuid=""):
+        cancel_all("superseded", "Superseded by newer pairing request")
+        seq[0] += 1
+        req_id = seq[0]
+        addr, name, uuids, paired = device_info(bus, device_path)
+
+        def on_timeout():
+            if req_id in pending:
+                clear_pending(req_id, "org.bluez.Error.Canceled", "Pairing prompt timed out")
+                emit({"event": "cancel", "id": req_id, "address": addr, "reason": "timeout"})
+            return False
+
+        tid = GLib.timeout_add_seconds(PROMPT_TIMEOUT_S, on_timeout)
+        pending[req_id] = (inv, kind, tid)
+        emit({
+            "event": "prompt",
+            "id": req_id,
+            "kind": kind,
+            "address": addr,
+            "name": name,
+            "code": code,
+            "uuid": uuid,
+            "uuids": uuids,
+            "paired": paired,
+        })
+
+    def on_method_call(_conn, sender, _obj_path, _iface_name, method_name, params, inv):
+        owner = bluez_owner[0] or resolve_bluez_owner()
+        if owner and sender and sender != owner:
+            inv.return_dbus_error("org.freedesktop.DBus.Error.AccessDenied", "Only org.bluez may invoke Agent1")
+            return
+        args = params.unpack() if params else ()
+        if method_name == "Release":
+            cancel_all("released", "Agent released")
+            registered[0] = False
+            inv.return_value(None)
+            loop.quit()
+        elif method_name == "Cancel":
+            cancel_all("cancelled", "Pairing cancelled")
+            inv.return_value(None)
+        elif method_name == "DisplayPinCode":
+            addr, name, uuids, paired = device_info(bus, args[0])
+            emit({"event": "display", "kind": "pin", "address": addr, "name": name, "code": str(args[1]), "uuids": uuids, "paired": paired})
+            inv.return_value(None)
+        elif method_name == "DisplayPasskey":
+            addr, name, uuids, paired = device_info(bus, args[0])
+            emit({
+                "event": "display",
+                "kind": "passkey",
+                "address": addr,
+                "name": name,
+                "code": format_passkey(args[1]),
+                "entered": int(args[2]),
+                "uuids": uuids,
+                "paired": paired,
+            })
+            inv.return_value(None)
+        elif method_name == "RequestConfirmation":
+            add_prompt(inv, "confirm", args[0], code=format_passkey(args[1]))
+        elif method_name == "RequestPinCode":
+            add_prompt(inv, "pin", args[0])
+        elif method_name == "RequestPasskey":
+            add_prompt(inv, "passkey", args[0])
+        elif method_name == "RequestAuthorization":
+            add_prompt(inv, "authorize", args[0])
+        elif method_name == "AuthorizeService":
+            svc_uuid = str(args[1])
+            addr, _name, _uuids, paired = device_info(bus, args[0])
+            if is_hid_uuid(svc_uuid) and not paired:
+                inv.return_dbus_error("org.bluez.Error.Rejected", "Unpaired HID service rejected")
+                return
+            add_prompt(inv, "authorize", args[0], uuid=svc_uuid)
+        else:
+            inv.return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod", f"Unknown method {method_name}")
+
+    def handle_reply(line):
+        dec = parse_reply(line)
+        if not dec:
+            return
+        entry = pending.pop(dec["id"], None)
+        if not entry:
+            return
+        inv, kind, timer_id = entry
+        if timer_id:
+            GLib.source_remove(timer_id)
+        if not dec["accept"]:
+            inv.return_dbus_error("org.bluez.Error.Rejected", "Pairing rejected by user")
+            return
+        if kind == "pin":
+            val = dec["value"].strip()
+            if not val or len(val.encode("utf-8")) > 16:
+                inv.return_dbus_error("org.bluez.Error.Rejected", "Invalid PIN")
+                emit({"event": "invalid", "id": dec["id"], "kind": "pin"})
+                return
+            inv.return_value(GLib.Variant("(s)", (val,)))
+        elif kind == "passkey":
+            digits = re.sub(r"\D+", "", dec["value"])
+            if not digits or len(digits) > 6:
+                inv.return_dbus_error("org.bluez.Error.Rejected", "Invalid passkey")
+                emit({"event": "invalid", "id": dec["id"], "kind": "passkey"})
+                return
+            inv.return_value(GLib.Variant("(u)", (int(digits),)))
+        else:
+            inv.return_value(None)
+
+    def on_stdin(_source, condition):
+        if condition & (GLib.IO_HUP | GLib.IO_ERR):
+            loop.quit()
+            return False
+        try:
+            chunk = os.read(sys.stdin.fileno(), 4096)
+        except BlockingIOError:
+            return True
+        except OSError:
+            loop.quit()
+            return False
+        if not chunk:
+            loop.quit()
+            return False
+        stdin_buf[0] += chunk
+        while b"\n" in stdin_buf[0]:
+            raw_line, stdin_buf[0] = stdin_buf[0].split(b"\n", 1)
+            line = raw_line.decode("utf-8", errors="replace").strip()
+            if line:
+                handle_reply(line)
+        return True
+
+    def on_name_owner_changed(_conn, _sender, _path, _iface, _signal, params):
+        name, _old_owner, new_owner = params.unpack()
+        if name != "org.bluez":
+            return
+        bluez_owner[0] = str(new_owner or "")
+        if not new_owner:
+            registered[0] = False
+            cancel_all("cancelled", "Bluetooth service restarted")
+        else:
+            try:
+                register_with_bluez()
+            except Exception as ex:
+                emit({"event": "error", "message": str(ex)})
+
+    reg_id = bus.register_object(AGENT_PATH, iface_info, on_method_call, None, None)
+    sub_id = bus.signal_subscribe(
+        "org.freedesktop.DBus",
+        "org.freedesktop.DBus",
+        "NameOwnerChanged",
+        "/org/freedesktop/DBus",
+        "org.bluez",
+        Gio.DBusSignalFlags.NONE,
+        on_name_owner_changed,
+    )
+    try:
+        register_with_bluez()
     except Exception as ex:
         emit({"event": "error", "message": str(ex)})
+        bus.signal_unsubscribe(sub_id)
         bus.unregister_object(reg_id)
         return 1
 
@@ -296,11 +373,11 @@ def run_agent():
     signal.signal(signal.SIGTERM, stop_sig)
     signal.signal(signal.SIGINT, stop_sig)
 
-    emit({"event": "ready", "path": AGENT_PATH, "capability": AGENT_CAPABILITY})
     try:
         loop.run()
     finally:
-        cancel_all("Agent exiting")
+        cancel_all("cancelled", "Agent exiting")
+        bus.signal_unsubscribe(sub_id)
         if registered[0]:
             try:
                 bus.call_sync(

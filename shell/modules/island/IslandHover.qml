@@ -849,7 +849,7 @@ Item {
                 visible: hover.bar.splitHasHidden
                 anchors.verticalCenter: parent.verticalCenter
                 height: Theme.sp(24); radius: Theme.r2
-                width: hiddenChipRow.implicitWidth + 14
+                width: hiddenChipRow.implicitWidth + Theme.s3 + 2
                 scale: hiddenChipArea.pressed ? Theme.pressScaleSmall : 1
                 Behavior on scale { NumberAnimation { duration: hiddenChipArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 readonly property bool hot: hiddenChipArea.containsMouse
@@ -858,10 +858,10 @@ Item {
                 Row {
                     id: hiddenChipRow
                     anchors.centerIn: parent
-                    spacing: 5
+                    spacing: Theme.s1
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
-                        name: "eye"; size: 13
+                        name: "eye"; size: Theme.sp(Theme.tSub)
                         color: hiddenChip.hot ? Theme.textPrimary : Theme.textSecondary
                     }
                     Label {
@@ -878,6 +878,7 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: hover.bar.restoreSplit()
                 }
+                FocusRing { cornerRadius: Theme.r2 }
                 activeFocusOnTab: visible
                 Keys.onReturnPressed: hover.bar.restoreSplit()
                 Keys.onEnterPressed: hover.bar.restoreSplit()
@@ -886,7 +887,7 @@ Item {
                 Accessible.name: hover.bar.splitHiddenCount + (hover.bar.splitHiddenCount === 1 ? " hidden capsule, show" : " hidden capsules, show")
                 Accessible.onPressAction: hover.bar.restoreSplit()
                 Tip {
-                    text: "Show " + (hover.bar.splitHiddenCount === 1 ? "hidden capsule" : hover.bar.splitHiddenCount + " hidden capsules") + " · or drag down from the notch"
+                    text: "Show " + (hover.bar.splitHiddenCount === 1 ? "hidden capsule" : hover.bar.splitHiddenCount + " hidden capsules") + " · or swipe sideways on the notch"
                     shown: hiddenChipArea.containsMouse
                     below: true
                 }
