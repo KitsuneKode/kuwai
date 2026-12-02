@@ -333,13 +333,13 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             // Keyboard goes to the center while it's open: it was opened on
             // purpose, and Esc or any click elsewhere hands it straight back.
-            WlrLayershell.keyboardFocus: up && root.open && !root.capturing && !root.peeking ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: up && root.open && !root.capturing && !root.peeking && !Island.authShowing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             mask: Region { item: win.up ? frame : null }
 
             HyprlandFocusGrab {
                 windows: [win]
-                active: win.up && root.open && root.armed && !root.capturing && !root.peeking
+                active: win.up && root.open && root.armed && !root.capturing && !root.peeking && !Island.authShowing
                 onCleared: root.grabCleared()
             }
 

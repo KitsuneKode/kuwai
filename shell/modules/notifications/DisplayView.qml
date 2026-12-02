@@ -98,7 +98,6 @@ Item {
             const bt = Bluetooth.devices.values.some(d => view.center.matchesText(Bt.searchText(d)));
             const wifi = !!view.wifiDevice && view.wifiDevice.networks.values.some(n => view.center.matchesText(n.name));
             if (view.module === "bluetooth" && (bt || !wifi)) return;
-            if (!bt && !wifi) return;
             view.quietSwap = true;
             view.module = bt && !wifi ? "bluetooth" : "wifi";
             view.quietSwap = false;

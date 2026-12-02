@@ -768,12 +768,12 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "kuwai-island"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: up && root.expanded ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: up && root.expanded && !Island.authShowing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             mask: Region { item: win.up && (root.expanded || root.toasting || root.recording || root.saved) ? frame : null }
 
             HyprlandFocusGrab {
                 windows: [win]
-                active: win.up && root.expanded && root.surfaceOut.grabActive
+                active: win.up && root.expanded && root.surfaceOut.grabActive && !Island.authShowing
                 onCleared: root.dispatchSurface({ type: "grabCleared" })
             }
             HoverHandler { onHoveredChanged: if (win.hosts) root.pointerIn = hovered }

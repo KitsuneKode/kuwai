@@ -67,7 +67,11 @@ Singleton {
     }
     function bringBack(entry) {
         const b = Match.bringBack(entry, world());
-        if (b.how === "focus") { Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + String(b.window.address).replace(/^0x/, "") + "'})"); return "focus"; }
+        if (b.how === "focus") {
+            const addr = String(b.window.address || "").replace(/^0x/i, "");
+            if (/^[0-9a-fA-F]+$/.test(addr)) Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})");
+            return "focus";
+        }
         if (b.how === "tray") { b.item.activate(); return "tray"; }
         if (b.how === "raise") { b.player.player.raise(); return "raise"; }
         return "";

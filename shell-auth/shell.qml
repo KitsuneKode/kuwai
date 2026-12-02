@@ -31,18 +31,34 @@ ShellRoot {
     property bool succeeded: false
     property bool switching: false
     property bool caps: false
+    property bool sessionLocked: false
+    property real openedAt: 0
+    property real lastSummonTs: 0
     readonly property string me: Quickshell.env("USER") || ""
+    readonly property bool meValid: /^[a-z_][a-z0-9_-]*[$]?$/i.test(me)
+    readonly property string hyprSig: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || ""
+
+    FileView {
+        id: lockFlag
+        path: root.hyprSig ? root.runtime + "/kuwai/locked-" + root.hyprSig : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.sessionLocked = true
+        onLoadFailed: root.sessionLocked = false
+    }
 
     function begin() {
         const f = agent.flow;
         tucked = false;
+        openedAt = Date.now();
         succeeded = false; wrong = false; busy = false;
         message = f ? (f.message || "") : "";
         actionId = f ? (f.actionId || "") : "";
         Theme.reloadColors();
         selectMe();
         syncPrompt();
-        faillock.running = true;
+        if (root.meValid) faillock.running = true;
         capsProbe.running = true;
         where.running = true;
     }
@@ -67,7 +83,7 @@ ShellRoot {
     Process {
         running: true
         command: ["sh", "-c", "echo $PPID"]
-        stdout: StdioCollector { onStreamFinished: { root.myPid = text.trim(); pendingFile.setText(""); } }
+        stdout: StdioCollector { onStreamFinished: { root.myPid = text.trim(); root.syncPending(); } }
     }
     onOpenChanged: syncPending()
     property bool summonReading: false
@@ -83,8 +99,12 @@ ShellRoot {
         }
         onLoaded: {
             root.summonReading = false;
-            const n = (text().split("\n")[0] || "").trim();
-            if (root.open && n && Quickshell.screens.some(s => s.name === n) && (root.tucked || n !== root.screenName)) {
+            const lines = text().split("\n");
+            const n = (lines[0] || "").trim();
+            const ts = Number((lines[1] || "").trim());
+            const fresh = Number.isFinite(ts) && ts > 0 ? (ts >= root.openedAt && ts > root.lastSummonTs) : false;
+            if (root.open && !root.sessionLocked && fresh && n && Quickshell.screens.some(s => s.name === n) && (root.tucked || n !== root.screenName)) {
+                root.lastSummonTs = ts;
                 root.screenName = n;
                 root.tucked = false;
                 Theme.reloadColors();
@@ -124,7 +144,7 @@ ShellRoot {
     }
     function submit(value) {
         const f = agent.flow;
-        if (!f || !f.isResponseRequired || !value || busy || lockLeft > 0) return false;
+        if (!f || !f.isResponseRequired || !value || busy || lockLeft > 0 || lockedPermanent) return false;
         busy = true;
         wrong = false;
         f.submit(value);
@@ -142,7 +162,7 @@ ShellRoot {
             if (root.switching) return;
             root.wrong = true;
             root.busy = false;
-            faillock.running = true;
+            if (root.meValid) faillock.running = true;
         }
         function onAuthenticationSucceeded() {
             root.succeeded = true;
@@ -191,6 +211,7 @@ ShellRoot {
     property int unlockTime: 600
     property int fails: 0
     property real lockedUntil: 0
+    property bool lockedPermanent: false
     property real now: Date.now()
     readonly property int left: Math.max(0, deny - fails)
     readonly property int lockLeft: Math.max(0, Math.ceil((lockedUntil - now) / 1000))
@@ -213,13 +234,14 @@ ShellRoot {
                 const t = Date.now();
                 let n = 0, last = 0;
                 for (const l of text.split("\n")) {
-                    const m = l.match(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)\s+\S+\s+\S+\s+V\s*$/);
+                    const m = l.match(/^\s*(\d{4})-(\d\d)-(\d\d)\s+(\d\d):(\d\d):(\d\d)\s+\S+(?:\s+\S+)?\s+V\s*$/);
                     if (!m) continue;
-                    const at = new Date(m[1] + "T" + m[2]).getTime();
+                    const at = new Date(parseInt(m[1]), parseInt(m[2]) - 1, parseInt(m[3]), parseInt(m[4]), parseInt(m[5]), parseInt(m[6])).getTime();
                     if (t - at <= root.failInterval * 1000) { n++; last = Math.max(last, at); }
                 }
                 root.now = t;
                 root.fails = n;
+                root.lockedPermanent = n >= root.deny && root.unlockTime === 0;
                 root.lockedUntil = n >= root.deny && root.unlockTime > 0 ? last + root.unlockTime * 1000 : 0;
             }
         }
@@ -249,11 +271,14 @@ ShellRoot {
             "org.freedesktop.hostname1.set-hostname": "Rename this computer"
         };
         if (id === "org.freedesktop.policykit.exec") {
-            const m = /^Authentication is needed to run `\/usr\/local\/lib\/kuwai\/kuwai-update-root((?: (?:upgrade|deps|install|clean-cache|pacnew))+)' as the super user$/.exec(root.message);
+            const m = /^Authentication is needed to run `\/usr\/local\/lib\/kuwai\/kuwai-update-root ((?:[^\s'`";|&<>\\]+(?:\s+[^\s'`";|&<>\\]+)*))' as the super user$/.exec(root.message);
             if (!m) return "Run a command as administrator";
-            const ops = m[1].trim().split(" ");
-            return ops.some(o => o === "upgrade" || o === "install" || o === "deps") ? "Install updates"
-                : ops.indexOf("pacnew") >= 0 ? "Replace config files" : "Clean the package cache";
+            const tokens = m[1].trim().split(/\s+/);
+            const okToken = tok => /^(?:upgrade(?:=\d{1,4}:[0-9a-f]{64})?|steady=\d{4}\/\d{2}\/\d{2}|(?:hold|security|deps|install|aurdeps|add|remove)(?:=[a-z0-9@._+,-]+)?|repo=[a-z0-9][a-z0-9_-]{0,39}|server=https:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:\/(?:[A-Za-z0-9._~%+-]|\$repo|\$arch)*)*|key=[0-9A-F]{40}|clean-cache(?:=[0-5])?|pacnew)$/.test(tok);
+            if (!tokens.length || !tokens.every(okToken)) return "Run a command as administrator";
+            const kinds = tokens.map(tok => tok.split("=")[0]);
+            return kinds.some(o => o === "upgrade" || o === "install" || o === "deps" || o === "aurdeps" || o === "add" || o === "remove" || o === "repo") ? "Install updates"
+                : kinds.indexOf("pacnew") >= 0 ? "Replace config files" : "Clean the package cache";
         }
         return m[id] || "Administrator access";
     }
@@ -273,7 +298,7 @@ ShellRoot {
             id: win
             required property ShellScreen modelData
             screen: modelData
-            readonly property bool here: root.open && !root.tucked && root.screenName === modelData.name
+            readonly property bool here: root.open && !root.tucked && !root.sessionLocked && root.screenName === modelData.name
             readonly property var rest: root.shapes[modelData.name] || ({ w: 210, h: 34, top: 6, notch: false })
             visible: here || g.value > 0.002
             color: "transparent"
@@ -386,9 +411,9 @@ ShellRoot {
                         const devType = wheel.device ? wheel.device.type : 0;
                         const phased = wheel.phase !== Qt.NoScrollPhase;
                         const touch = devType === PointerDevice.TouchPad || phased || ((wheel.pixelDelta.y !== 0 || wheel.pixelDelta.x !== 0) && wheel.angleDelta.y === 0 && wheel.angleDelta.x === 0);
-                        const raw = phased ? (wheel.pixelDelta.y || 0) : (touch && wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y : (wheel.angleDelta.y || 0) / 3);
-                        const nat = touch ? Theme.trackpadNatural : Theme.mouseNatural;
-                        const up = (wheel.inverted || nat ? -1 : 1) * raw;
+                        if (!touch) { wheel.accepted = false; return; }
+                        const raw = phased ? (wheel.pixelDelta.y || 0) : (wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y : (wheel.angleDelta.y || 0) / 3);
+                        const up = (wheel.inverted || Theme.trackpadNatural ? -1 : 1) * raw;
                         if (up === 0) { wheel.accepted = win.wheelSum > 0; return; }
                         if (win.wheelSum === 0 && msgFlick.contentHeight > msgFlick.height + 1 && !msgFlick.atYEnd) {
                             const mp = msgFlick.mapFromItem(authWheel, wheel.x, wheel.y);
@@ -561,7 +586,7 @@ ShellRoot {
                                     id: whole
                                     width: parent.width
                                     wrapMode: Text.WrapAnywhere
-                                    text: root.message
+                                    text: root.message.replace(/[\u202A-\u202E\u2066-\u2069\u200E\u200F]/g, "")
                                     size: Theme.tFootnote; color: Theme.textSecondary
                                 }
                             }
@@ -627,7 +652,7 @@ ShellRoot {
                             anchors { left: keyGlyph.right; leftMargin: Theme.s2 + Theme.s1 / 2; right: capsTag.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                             height: parent.height
                             verticalAlignment: TextInput.AlignVCenter
-                            enabled: !root.busy && !root.succeeded && root.lockLeft === 0
+                            enabled: !root.busy && !root.succeeded && root.lockLeft === 0 && !root.lockedPermanent
                             echoMode: root.echo ? TextInput.Normal : TextInput.NoEcho
                             Accessible.role: Accessible.EditableText
                             Accessible.passwordEdit: !root.echo
@@ -723,6 +748,7 @@ ShellRoot {
                         size: Theme.tFootnote
                         readonly property string pam: root.flow && root.flow.supplementaryMessage ? root.flow.supplementaryMessage : ""
                         text: {
+                            if (root.lockedPermanent) return "Too many tries. Account locked until reset by an administrator.";
                             if (root.lockLeft > 0) return `Too many tries. Locked for ${root.mmss(root.lockLeft)}.`;
                             if (pam && root.flow.supplementaryIsError) return pam;
                             const n = root.left;
@@ -755,7 +781,7 @@ ShellRoot {
                             RaisedButton { width: Theme.sp(96); height: Theme.sp(36); kind: "secondary"; text: "Cancel"; onClicked: root.cancel() }
                             RaisedButton {
                                 width: Theme.sp(128); height: Theme.sp(36)
-                                enabled: !!field.text && !root.busy && root.lockLeft === 0
+                                enabled: !!field.text && !root.busy && root.lockLeft === 0 && !root.lockedPermanent
                                 text: root.busy ? "Checking…" : "Authenticate"
                                 onClicked: win.submit()
                             }

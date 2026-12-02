@@ -816,7 +816,7 @@ function onPanelClosed() {
     readonly property string notifyBin: Paths.bin + "/kuwai-notify"
     function notify(title, body, urgency) {
         const p = notifyComponent.createObject(root, { command: ["sh", "-c",
-            'r=$("$6" -a Assistant -i chat-bubbles -u "$3" -w -A open=Open -- "$1" "$2"); [ "$r" = open ] && "$5" assistant open',
+            'r=$("$5" -a Assistant -i chat-bubbles -u "$3" -w -A open=Open -- "$1" "$2"); [ "$r" = open ] && "$4" assistant open',
             "sh", title, body, urgency || "normal", root.kuwaiBin, root.notifyBin] });
         p.running = true;
     }

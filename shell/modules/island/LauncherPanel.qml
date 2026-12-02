@@ -622,7 +622,8 @@ FocusScope {
         } else if (r.kind === "web") {
             Apps.open("https://duckduckgo.com/?q=" + encodeURIComponent(query.trim()));
         } else if (r.kind === "window") {
-            Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + r.toplevel.address + "'})");
+            const addr = String(r.toplevel && r.toplevel.address || "").replace(/^0x/i, "");
+            if (/^[0-9a-fA-F]+$/.test(addr)) Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})");
         } else if (r.kind === "action") {
             used("action:" + r.name);
             if (!r.action.keep) Island.close();

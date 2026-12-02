@@ -468,6 +468,11 @@ Singleton {
     }
     function updateUpdater() {
         if (helperProc.running) return;
+        if (helperInfo.trust === "mismatch") {
+            helperState = "failed";
+            helperError = "Your copy of kuwai-update-root differs from the signed release on this computer. Run 'kuwai update install-helper --trust-clone' in a terminal if you edited it on purpose.";
+            return;
+        }
         helperState = "working";
         helperError = "";
         helperProc.command = [bin, "install-helper"].concat(helperInfo.trust === "clone" ? ["--trust-clone"] : []);

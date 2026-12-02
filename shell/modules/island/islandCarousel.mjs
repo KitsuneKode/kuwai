@@ -119,13 +119,6 @@ export function agentStackSummary(sessions, doneCount) {
         avatars.push({ agent: it.agent, state: it.state, key: it.key });
         if (avatars.length >= 3) break;
     }
-    if (avatars.length < 3) {
-        for (const it of items) {
-            if (avatars.some(a => a.key === it.key && it.key !== "")) continue;
-            avatars.push({ agent: it.agent, state: it.state, key: it.key });
-            if (avatars.length >= 3) break;
-        }
-    }
     if (avatars.length === 0 && extraDone > 0) {
         avatars.push({ agent: "agent", state: "done", key: "done:0" });
     }

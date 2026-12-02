@@ -201,7 +201,7 @@ Scope {
             // high-scale output); panels then fit inside it (panelSize).
             readonly property real maxWinW: Math.min(1120, Theme.screenSize(modelData, "width", 1120))
             readonly property real maxWinH: Math.min(640, Theme.screenSize(modelData, "height", 664) - 24)
-            readonly property bool splitActive: Object.keys(split.demand).some(k => split.demand[k]) || split.pills.some(p => p.visible)
+            readonly property bool splitActive: Object.keys(split.demand).some(k => split.demand[k]) || split.pills.some(p => p.visible) || split.hasHidden
             readonly property bool notchMenuOpen: Island.notchMenu && (Island.notchMenuScreen === "" || Island.notchMenuScreen === screenName) && !Saver.showing && !Saver.locked && !Saver.screensOff
             readonly property bool expandWanted: panelHere || bannerHere || peekHere || deviceHere || grown || notchMenuOpen || split.hoverCardOut
                 || m.value > 0.005 || pv.value > 0.005 || bv.value > 0.005 || nv.value > 0.005 || dv.value > 0.005 || wv.value > 0.005 || voxWords
@@ -236,7 +236,7 @@ Scope {
             // resting the pointer on the notch stole typing from the window,
             // and a window that opened then (Satty) came up without focus.
             // (And for its card while you asked for it: Super+Ctrl+↵, Island.cardKeys.)
-            WlrLayershell.keyboardFocus: (panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere)) || notchMenuOpen
+            WlrLayershell.keyboardFocus: !Island.authShowing && ((panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere)) || notchMenuOpen)
                 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             mask: Region {
                 item: frame.visible && frame.opacity > 0.01 ? frame : null
@@ -245,6 +245,7 @@ Scope {
                 Region { item: frame.visible && win.hovered ? slop : null }
                 Region { item: notchMenuLoader.item ? notchMenuLoader.item : null }
                 Region { item: split.hoverCardItem }
+                Region { item: split.hiddenCueItem }
                 // The split island's pills (IslandSplit), while out.
                 Region { item: split.pills.length > 0 && split.pills[0].visible && split.pills[0].enabled ? split.pills[0].inputTarget : null }
                 Region { item: split.pills.length > 1 && split.pills[1].visible && split.pills[1].enabled ? split.pills[1].inputTarget : null }
@@ -364,12 +365,12 @@ Scope {
             Timer { id: arm; property int seq: 0; interval: 160; onTriggered: if (win.panelHere && seq === win.armSeq) win.armed = true }
             HyprlandFocusGrab {
                 windows: [win]
-                active: win.panelHere && win.armed && !Island.keyless
+                active: win.panelHere && win.armed && !Island.keyless && !Island.authShowing
                 onCleared: if (win.panelHere) Island.close()
             }
             HyprlandFocusGrab {
                 windows: [win]
-                active: win.notchMenuOpen && !win.panelHere
+                active: win.notchMenuOpen && !win.panelHere && !Island.authShowing
                 onCleared: {
                     if (notchMenuLoader.item) notchMenuLoader.item.shown = false;
                     else Island.closeNotchMenu();
@@ -1071,8 +1072,9 @@ Scope {
                     onWheel: wheel => {
                         const devType = wheel.device ? wheel.device.type : 0;
                         const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
+                        if (!touch) { wheel.accepted = false; return; }
                         const phased = wheel.phase !== Qt.NoScrollPhase;
-                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, touch ? SessionState.trackpadNatural : SessionState.mouseNatural, phased, touch);
+                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
                         if (up === 0) { wheel.accepted = win.panelTracking; return; }
                         const fullH = Math.max(frame.height, sh.value);
                         const localY = wheel.y - win.top;
@@ -1201,9 +1203,9 @@ Scope {
                     onWheel: wheel => {
                         const devType = wheel.device ? wheel.device.type : 0;
                         const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
+                        if (!touch) { wheel.accepted = false; return; }
                         const phased = wheel.phase !== Qt.NoScrollPhase;
-                        const nat = touch ? SessionState.trackpadNatural : SessionState.mouseNatural;
-                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, nat, phased, touch);
+                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
                         if (up === 0) { wheel.accepted = sum > 0; return; }
                         sum = Math.max(0, sum + up);
                         if (sum > 0) {

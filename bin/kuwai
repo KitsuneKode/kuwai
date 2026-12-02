@@ -421,7 +421,7 @@ auth_audit() {
     local talk
     talk=$(grep -rnE 'Process|Socket|execDetached|XMLHttpRequest|IpcHandler|Quickshell\.Hyprland|Quickshell\.Services|qs\.services|qs\.modules' "$A/config" "$A/components" 2>/dev/null | grep -vE '^[^:]+:[0-9]+:\s*//' | cut -d: -f1 | sort -u | sed "s|$A/||" | tr '\n' ' ')
     if [ -n "$talk" ]; then bad "shell-auth config/ or components/ talk to other programs: $talk"; bad_=1; fi
-    if grep -E 'execDetached|XMLHttpRequest|IpcHandler|Socket \{|qs\.services|qs\.modules' "$A/shell.qml" >/dev/null; then bad "shell-auth/shell.qml uses IPC, sockets or the shell's services"; bad_=1; fi
+    if grep -E 'execDetached|XMLHttpRequest|IpcHandler|Socket\s*\{|Qt\.openUrlExternally|qs\.services|qs\.modules|\.command\s*=|setText\([^)]*field\.text' "$A/shell.qml" >/dev/null; then bad "shell-auth/shell.qml uses IPC, sockets, URL open, dynamic command, password write, or the shell's services"; bad_=1; fi
     local unknown
     unknown=$(grep -E '^\s*command:' "$A/shell.qml" | grep -vE '"hyprctl", "repl", "return kuwai.where\(\)"|"hyprctl", "devices", "-j"|"faillock", "--user", root\.me|"sh", "-c", .f="\$HOME/\.face"|"sh", "-c", "echo \$PPID"' )
     if [ -n "$unknown" ]; then bad "shell-auth/shell.qml runs a command not on its list:"; printf '      %s\n' "$unknown"; bad_=1; fi
@@ -463,7 +463,8 @@ cmd_auth() {
             sum=$(cd "$tmp/shell-auth" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64)
             echo "Copies the password prompt (shell-auth/ at $(git -C "$ROOT" rev-parse --short HEAD), tree sha256 $sum) to $AUTH_PINNED,"
             echo "owned by root, so the code that reads your password isn't code your account can change. sudo asks once."
-            sudo sh -c 'set -e; rm -rf "$1.new"; mkdir -p "$(dirname "$1")"; cp -R --no-preserve=all "$2/shell-auth" "$1.new"
+            sudo sh -c 'set -e; rm -rf "$1.new"; mkdir -p "$(dirname "$1")"; cp -RP --no-preserve=all "$2/shell-auth" "$1.new"
+                        if [ -n "$(find "$1.new" ! -type f ! -type d)" ]; then rm -rf "$1.new"; echo "copy contained non-regular files; nothing pinned" >&2; exit 1; fi
                         chown -R root:root "$1.new"; chmod -R u=rwX,go=rX "$1.new"
                         got=$(cd "$1.new" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64)
                         [ "$got" = "$3" ] || { rm -rf "$1.new"; echo "the copy changed after it was checked; nothing pinned" >&2; exit 1; }
@@ -498,7 +499,7 @@ cmd_auth() {
             local rt="${XDG_RUNTIME_DIR:-/run/user/$UID}/kuwai" s=${2:-}
             [ -n "$s" ] || s=$(hyprctl repl 'return kuwai.where()' 2>/dev/null | tail -1 | jq -r '.looking // empty' 2>/dev/null)
             [ -n "$s" ] || s=$(hyprctl monitors -j | jq -r '.[]|select(.focused).name')
-            mkdir -p "$rt" && echo "$s" > "$rt/auth-summon" && echo "prompt → $s" ;;
+            mkdir -p "$rt" && printf '%s\n%s000\n' "$s" "$(date +%s)" > "$rt/auth-summon" && echo "prompt → $s" ;;
         restart)
             systemctl --user reset-failed kuwai-auth.service 2>/dev/null; systemctl --user restart kuwai-auth.service && echo "password prompt restarted" ;;
         fallback)
@@ -574,7 +575,9 @@ case ${1:-info} in
         esac ;;
     focus) shift; case ${1:-} in
                stop) lua 'return kuwai.focus and kuwai.focus() or "focus_sessions is off"' ;;
-               *) lua "return kuwai.focus and kuwai.focus(${1:-25}) or 'focus_sessions is off'" ;;
+               "") lua "return kuwai.focus and kuwai.focus(25) or 'focus_sessions is off'" ;;
+               *[!0-9]*) echo "kuwai focus: minutes must be a positive integer" >&2; exit 2 ;;
+               *) lua "return kuwai.focus and kuwai.focus($1) or 'focus_sessions is off'" ;;
            esac; echo ;;
     reload) hyprctl reload ;;
     -h|--help|help) usage

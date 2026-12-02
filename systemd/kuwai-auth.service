@@ -14,6 +14,8 @@ OnFailure=plasma-polkit-agent.service
 StartLimitIntervalSec=0
 
 [Service]
+# Don't inherit loader or Qt search overrides from the user manager.
+UnsetEnvironment=LD_PRELOAD LD_LIBRARY_PATH QML_IMPORT_PATH QML2_IMPORT_PATH QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH QS_CONFIG_PATH
 # No crash handler: it writes a memory dump (which could hold what you typed)
 # and relaunches on its own. systemd restarts it instead.
 Environment=QS_DISABLE_CRASH_HANDLER=1

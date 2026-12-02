@@ -1124,8 +1124,10 @@ def helper_state():
         state = "ok"
     else:
         state = "stale" if os.path.lexists(HELPER) else "missing"
-    release = os.path.isfile(RELEASE_VERIFY) and not release_helper_differs()
-    return {"state": state, "trust": "release" if release else "clone"}
+    has_release = os.path.isfile(RELEASE_VERIFY)
+    if has_release and release_helper_differs():
+        return {"state": state, "trust": "mismatch"}
+    return {"state": state, "trust": "release" if has_release else "clone"}
 
 
 def guard_ok():

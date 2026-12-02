@@ -79,6 +79,7 @@ export function notchSwipeOutcome(p) {
     }
     if (left) {
         if (p.splitOn && p.mediaOnStage && !p.mediaDetached) return "detachMedia";
+        if (p.hasHidden) return "restoreHidden";
         if (p.askCarousel) return "prevAsk";
         if (p.usageCarousel) return "prevUsage";
         return "none";

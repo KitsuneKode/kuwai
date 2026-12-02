@@ -121,6 +121,15 @@ describe("islandCarousel", () => {
 
         const doneOnly = agentStackSummary([{ key: "d1", agent: "claude", state: "done", title: "Done" }], 1);
         expect(doneOnly.status).toBe("done");
+
+        const dupes = agentStackSummary([
+            { key: "a1", agent: "antigravity", state: "needs", title: "One" },
+            { key: "a2", agent: "antigravity", state: "working", title: "Two" }
+        ], 0);
+        expect(dupes.avatars.map(a => a.agent)).toEqual(["antigravity"]);
+
+        const splitSrc = readFileSync(resolve(ROOT, "shell/modules/island/IslandSplit.qml"), "utf8");
+        expect(splitSrc).not.toContain("id: agentCount");
     });
 
     test("agentFanRows sorts needs-you first with concise labels", () => {

@@ -133,7 +133,10 @@ Singleton {
         else focus(t.address);
     }
     property string pendingFocus: ""
-    function focus(address) { Hyprland.dispatch(`hl.dsp.focus({window = 'address:0x${address}'})`); }
+    function focus(address) {
+        const addr = String(address || "").replace(/^0x/i, "");
+        if (/^[0-9a-fA-F]+$/.test(addr)) Hyprland.dispatch(`hl.dsp.focus({window = 'address:0x${addr}'})`);
+    }
     // Twice: the island's keyboard release isn't on a fixed clock, and focusing
     // the already-focused window again is harmless.
     Timer { id: focusLater; interval: 60; onTriggered: { if (root.pendingFocus) root.focus(root.pendingFocus); focusAgain.restart(); } }
@@ -141,7 +144,8 @@ Singleton {
     function cancel() { if (active) finish(); }
     function closeSelected() {
         const t = selected;
-        if (t) Hyprland.dispatch(`hl.dsp.window.close({window = 'address:0x${t.address}'})`);
+        const addr = t ? String(t.address || "").replace(/^0x/i, "") : "";
+        if (addr && /^[0-9a-fA-F]+$/.test(addr)) Hyprland.dispatch(`hl.dsp.window.close({window = 'address:0x${addr}'})`);
     }
     function toggleWorkspaceOnly() { workspaceOnly = !workspaceOnly; index = 0; }
     function finish() {

@@ -40,8 +40,63 @@ CHAT = ""
 MODE = "agent"
 OFFERED = None
 PRIVATE = False
+TAINTED_CHATS = set()
 OUTBOUND = {"web_search", "shop_search", "web_fetch", "sandbox_run", "open_url"}
 PRIVATE_READS = {"read_clipboard", "read_selection", "system_audit"}
+_TAINT_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+def _taint_marker(chat_id):
+    if not chat_id or not _TAINT_ID.match(chat_id):
+        return None
+    sb = os.environ.get("KUWAI_SANDBOX_DIR")
+    if sb:
+        base = Path(sb) / ".taint"
+    else:
+        base = Path(os.environ.get("XDG_STATE_HOME") or (Path.home() / ".local" / "state")) / "kuwai" / "assistant" / "taint"
+    return base / chat_id
+
+
+def _mark_tainted(chat_id):
+    if not chat_id:
+        return
+    TAINTED_CHATS.add(chat_id)
+    marker = _taint_marker(chat_id)
+    if marker is None:
+        return
+    try:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        os.chmod(marker.parent, 0o700)
+        if not marker.is_symlink():
+            marker.write_text("1\n")
+    except OSError:
+        pass
+
+
+def _has_private_context(req):
+    if not isinstance(req, dict):
+        return False
+    if req.get("tainted"):
+        return True
+    chat = str(req.get("chat") or "")
+    if chat in TAINTED_CHATS:
+        return True
+    marker = _taint_marker(chat)
+    if marker is not None and not marker.is_symlink() and marker.is_file():
+        return True
+    for m in req.get("messages") or []:
+        if not isinstance(m, dict):
+            continue
+        if m.get("image"):
+            return True
+        ctx = m.get("context")
+        if isinstance(ctx, dict):
+            if ctx.get("clipboard") or ctx.get("selection") or ctx.get("files"):
+                return True
+            term = ctx.get("terminal")
+            if isinstance(term, dict) and (term.get("running") or term.get("last_command") or term.get("last_output")):
+                return True
+    return False
 NUM_PREDICT = 2048
 
 
@@ -1705,6 +1760,7 @@ def run_tool(ids, name, raw_args):
                 status, output = "completed", tool["run"](args)
                 if name in PRIVATE_READS or (name in HOST_READS and _host_read_request(args, default=str(kuwai_files.home_dir()) if HOST_READS[name] else "")):
                     globals()["PRIVATE"] = True
+                    _mark_tainted(CHAT)
             except ToolError as e:
                 status, output = "failed", str(e)
             except Interrupted:
@@ -1831,7 +1887,9 @@ def run_turn(req):
     MODE = mode
     offered = route_tools(raw_msgs, any((m.get("context") or {}).get("files") for m in raw_msgs[-2:] if isinstance(m.get("context"), dict)), mode)
     OFFERED = set(offered)
-    PRIVATE = False
+    PRIVATE = _has_private_context(req)
+    if PRIVATE:
+        _mark_tainted(CHAT)
     tools = [t["schema"] for n, t in TOOLS.items() if n in offered and (not t.get("sandbox") or sandbox_ready())]
     if os.environ.get("KUWAI_AGENT_CONTEXT") != "off":
         last = next((m for m in reversed(raw_msgs) if m.get("role") == "user"), {})

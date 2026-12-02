@@ -136,7 +136,7 @@ Scope {
             anchors { top: true; bottom: true; left: true; right: true }
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "kuwai-overview"
-            WlrLayershell.keyboardFocus: here ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: here && !Island.authShowing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             onHereChanged: if (here) start()
             function start() { viewWs = activeWs; picked = 0; zone = "windows"; filter = ""; keys.forceActiveFocus(); }

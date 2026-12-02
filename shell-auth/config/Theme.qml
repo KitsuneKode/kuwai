@@ -142,8 +142,9 @@ Singleton {
             const t = text();
             const m = t.match(/^enableWallDcol="?(\d)"?/m);
             const n = t.match(/^HYDE_THEME="?([^"\n]+)"?/m);
+            const rawTheme = n ? n[1].trim() : "";
             root.colorMode = m ? parseInt(m[1]) : 0;
-            root.themeName = n ? n[1] : "";
+            root.themeName = rawTheme && /^[A-Za-z0-9 ._+-]+$/.test(rawTheme) && rawTheme.indexOf("..") < 0 ? rawTheme : "";
             root.recolor();
         }
     }

@@ -123,14 +123,14 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             // Yielded (a window opened over it): on demand, so a click in the
             // assistant takes the keyboard back.
-            WlrLayershell.keyboardFocus: !up || Assistant.sniping ? WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: !up || Assistant.sniping || Island.authShowing ? WlrKeyboardFocus.None
                 : Assistant.yielded ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
 
             mask: Region { item: win.up ? frame : null }
 
             HyprlandFocusGrab {
                 windows: [win]
-                active: win.up && root.armed && !Assistant.sniping && !Assistant.yielded
+                active: win.up && root.armed && !Assistant.sniping && !Assistant.yielded && !Island.authShowing
                 onCleared: Assistant.hide()
             }
 
@@ -285,8 +285,9 @@ Scope {
                     onWheel: wheel => {
                         const devType = wheel.device ? wheel.device.type : 0;
                         const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
+                        if (!touch) { wheel.accepted = false; return; }
                         const phased = wheel.phase !== Qt.NoScrollPhase;
-                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, touch ? SessionState.trackpadNatural : SessionState.mouseNatural, phased, touch);
+                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
                         if (up === 0) { wheel.accepted = win.wheelSum > 0; return; }
                         const atEdge = PanelSwipe.fromEdge(wheel.y, frame.height, 42, 32);
                         if (win.wheelSum > 0 || (up > 0 && atEdge)) {

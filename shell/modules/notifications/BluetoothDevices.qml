@@ -108,7 +108,7 @@ Item {
                 ignoreUnknownSignals: true
                 function onPairedChanged() {
                     if (dev.paired && bt.localWantConnect[dev.address]) {
-                        dev.trusted = true;
+                        if (!/(input|keyboard|mouse|hid)/i.test(String(dev.icon || ""))) dev.trusted = true;
                         bt.setLocalError(dev.address, "");
                         if (!dev.connected) dev.connect();
                     }

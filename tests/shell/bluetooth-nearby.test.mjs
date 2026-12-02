@@ -78,6 +78,23 @@ test("BluetoothState retries transient NotReady failures, trusts only after pair
   expect(dev.trusted).toBe(true);
   expect(connectCalls).toBe(1);
 
+  const kb = {
+    address: "AA:BB:CC:DD:EE:01",
+    icon: "input-keyboard",
+    paired: false,
+    pairing: false,
+    connected: false,
+    trusted: false,
+    state: 0,
+    pair() { this.pairing = true; },
+    connect() {},
+  };
+  fns.act(kb);
+  kb.pairing = false;
+  kb.paired = true;
+  fns.handlePaired(kb);
+  expect(kb.trusted).toBe(false);
+
   expect(btStateSrc).toContain("if (!wantScan)");
   expect(btStateSrc).toContain("if (ownedStart && adapter)");
   expect(btStateSrc).toContain("model: Bluetooth.devices.values");

@@ -130,6 +130,7 @@ Singleton {
     property string authCgroup: ""
     Timer { interval: 4000; repeat: true; running: root.authWant !== ""; onTriggered: procFile.reload() }
     readonly property bool authLive: authWant !== "" && authAlive
+    readonly property bool authShowing: authLive && !authTucked
     FileView { id: summonFile; atomicWrites: true; path: Paths.runtime + "/kuwai/auth-summon"; printErrors: false }
     function summonAuth(screenName) { summonFile.setText(screenName + "\n" + Date.now() + "\n"); }
     // Minimal island: reveal the resting details for a moment (Super+Alt+I, or

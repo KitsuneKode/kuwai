@@ -34,6 +34,7 @@ describe("islandGestures", () => {
         expect(notchSwipeOutcome({ ...base, rawX: -30 })).toBe("detachMedia");
         expect(notchSwipeOutcome({ ...base, rawX: -30, splitOn: false })).toBe("none");
         expect(notchSwipeOutcome({ ...base, rawX: 30, hasHidden: true, mediaDetached: true })).toBe("restoreHidden");
+        expect(notchSwipeOutcome({ ...base, rawX: -30, hasHidden: true, mediaOnStage: false })).toBe("restoreHidden");
         expect(notchSwipeOutcome({ ...base, rawX: 30, hasHidden: false, mediaDetached: true })).toBe("attachMedia");
         expect(notchSwipeOutcome({ ...base, axis: "y", rawX: 60, hasHidden: true })).toBe("none");
     });

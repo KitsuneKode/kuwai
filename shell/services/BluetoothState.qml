@@ -170,7 +170,7 @@ Singleton {
     }
     function handlePaired(d) {
         if (d && d.paired && wantConnect[d.address]) {
-            d.trusted = true;
+            if (!/(input|keyboard|mouse|hid)/i.test(String(d.icon || ""))) d.trusted = true;
             setError(d.address, "");
             if (!d.connected) d.connect();
         }

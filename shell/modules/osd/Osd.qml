@@ -799,9 +799,9 @@ Scope {
                     if (!root.showTrack) {
                         const devType = wheel.device ? wheel.device.type : 0;
                         const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
+                        if (!touch) return;
                         const phased = wheel.phase !== Qt.NoScrollPhase;
-                        const nat = touch ? SessionState.trackpadNatural : SessionState.mouseNatural;
-                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, nat, phased, touch);
+                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
                         if (up === 0) return;
                         wheelSum = Math.max(0, wheelSum + up);
                         if (wheelSum > 0) {

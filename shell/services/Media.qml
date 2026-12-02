@@ -175,7 +175,8 @@ Singleton {
         p = p || active;
         if (!p) return;
         const t = windowOf(p);
-        if (t) Hyprland.dispatch(`hl.dsp.focus({window = 'address:0x${t.address}'})`);
+        const addr = t ? String(t.address || "").replace(/^0x/i, "") : "";
+        if (addr && /^[0-9a-fA-F]+$/.test(addr)) Hyprland.dispatch(`hl.dsp.focus({window = 'address:0x${addr}'})`);
         else if (p.canRaise) p.raise();
     }
     // The window showing this player's track (a browser tab: "ADDICTED - YouTube"),
