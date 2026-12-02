@@ -428,8 +428,9 @@ def main(argv):
         return launch(["sh", "-c", script, "kuwai-themes", os.path.join(run, "kuwai-wallpaper.lock"),
                        os.path.join(LIB, "wallpaper.sh"), argv[1], look, mode], wait)
     elif cmd == "colormode" and len(argv) == 2 and argv[1] in MODES:
-        script = 'eval "$(hyde-shell init)"; set_conf enableWallDcol "$1"; "$LIB_DIR/hyde/theme.switch.sh"'
-        return bar_after(launch(["bash", "-c", script, "kuwai-themes", str(MODES.index(argv[1]))], wait), wait)
+        sync_bin = os.path.join(ROOT, "greeter", "sync")
+        script = 'eval "$(hyde-shell init)"; set_conf enableWallDcol "$1"; "$LIB_DIR/hyde/theme.switch.sh"; rc=$?; [ -x "$2" ] && "$2" >/dev/null 2>&1 || true; exit $rc'
+        return bar_after(launch(["bash", "-c", script, "kuwai-themes", str(MODES.index(argv[1])), sync_bin], wait), wait)
     else:
         print(__doc__.strip(), file=sys.stderr)
         return 2

@@ -24,6 +24,7 @@ import qs.components
 import qs.components.ui
 import qs.services
 import "../../services/sizes.mjs" as Sizes
+import "../../services/diskHealth.mjs" as DiskHealth
 
 FocusScope {
     id: sys
@@ -112,6 +113,7 @@ FocusScope {
     // card and the switches is the readings' room.
     readonly property bool hasNvidia: SystemStats.gpuState !== ""
     readonly property bool hasIntel: SystemStats.igpuMax > 0
+    readonly property var disks: DiskHealth.rows(Alerts.trend)
     readonly property real ceiling: Math.min(640, Theme.screenSize(Screen, "height", 1080) - 24) - 40 - Theme.sp(34)
     readonly property real room: Math.max(120, ceiling - 40 - head.height - tabs.height - cpuCard.height - tiles.height
         - (SystemStats.updates > 0 ? upd.height + col.spacing : 0) - col.spacing * 4)
@@ -307,6 +309,90 @@ FocusScope {
         }
 
         }   // the GPU row
+
+        // ── Storage: every watched disk with free space, limit tick and pace ──
+        Card {
+            visible: sys.disks.length > 0
+            spacing: Theme.s2 + 2
+            Item {
+                width: parent.width
+                height: Math.max(storageTitle.implicitHeight, cleanupLink.implicitHeight)
+                Label {
+                    id: storageTitle
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Storage"
+                    size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary
+                }
+                Label {
+                    id: cleanupLink
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    text: "Cleanup ›"
+                    size: Theme.tFootnote; weight: Theme.wMedium
+                    color: cleanupArea.containsMouse ? Theme.textPrimary : Theme.accent
+                    MouseArea {
+                        id: cleanupArea
+                        anchors.fill: parent
+                        anchors.margins: -4
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Island.switchTo("cleanup")
+                    }
+                }
+            }
+            Repeater {
+                model: sys.disks
+                Column {
+                    id: drow
+                    required property var modelData
+                    readonly property bool crit: modelData.pct >= DiskHealth.LOUD_PCT
+                    readonly property bool near: modelData.state === "over" || modelData.state === "soon"
+                    width: parent.width
+                    spacing: Theme.s1
+                    Item {
+                        width: parent.width
+                        height: dname.implicitHeight
+                        Label {
+                            id: dname
+                            anchors { left: parent.left; right: dvals.left; rightMargin: Theme.s2 }
+                            elide: Text.ElideRight
+                            text: drow.modelData.name
+                            size: Theme.tSub; weight: Theme.wMedium
+                        }
+                        Label {
+                            id: dvals
+                            anchors.right: parent.right
+                            text: drow.modelData.pct + "% · " + SystemStats.bytes(drow.modelData.free) + " free"
+                            size: Theme.tFootnote; tabular: true
+                            color: drow.crit ? Theme.red : drow.near ? Theme.orange : Theme.textSecondary
+                        }
+                    }
+                    Item {
+                        width: parent.width
+                        height: dbar.implicitHeight
+                        LevelBar {
+                            id: dbar
+                            width: parent.width
+                            value: drow.modelData.pct / 100
+                            fillColor: drow.crit ? Theme.red : drow.near ? Theme.orange : Theme.accent
+                        }
+                        Rectangle {
+                            visible: drow.modelData.limit !== null
+                            width: 2; height: parent.height + 4; y: -2; radius: 1
+                            x: parent.width * (drow.modelData.limit || 0) / 100 - width / 2
+                            color: Theme.textSecondary
+                        }
+                    }
+                    Label {
+                        visible: drow.near || drow.modelData.perWeek > 0
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: DiskHealth.line(drow.modelData)
+                        size: Theme.tFootnote
+                        color: drow.crit ? Theme.red : drow.near ? Theme.orange : Theme.textTertiary
+                    }
+                }
+            }
+        }
         }   // readCol
         }   // readings
         ScrollFade { flickable: readings }

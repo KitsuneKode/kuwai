@@ -582,11 +582,23 @@ case ${1:-} in
                 trap 'rm -f -- "$stage/film.mp4" "$stage/still.jpg"; rmdir -- "$stage"' EXIT
                 trim=()
                 [ "$secs" -gt 0 ] && trim=(-t "$secs")
+                src_dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 -- "$src" 2>/dev/null || true)
+                eff_dur=$(awk -v d="${src_dur:-0}" -v s="$secs" 'BEGIN{if(s>0 && (d<=0 || s<d)) d=s; printf "%.3f", d*2.0}')
+                fade_s=1.5
+                if awk -v d="$eff_dur" -v f="$fade_s" 'BEGIN{exit !(d > 2*f + 1.0)}'; then
+                    off=$(awk -v d="$eff_dur" -v f="$fade_s" 'BEGIN{printf "%.3f", d - 2*f}')
+                    sfilt="[0:v]scale='min(2560,iw)':-2,setpts=2.0*PTS,fps=24,eq=brightness=-0.03:saturation=0.9,split[x][y];[x]trim=start=${fade_s},setpts=PTS-STARTPTS[a];[y]trim=end=${fade_s},setpts=PTS-STARTPTS[b];[a][b]xfade=transition=fade:duration=${fade_s}:offset=${off},format=yuv420p[v]"
+                else
+                    sfilt="[0:v]scale='min(2560,iw)':-2,setpts=2.0*PTS,fps=24,eq=brightness=-0.03:saturation=0.9,format=yuv420p[v]"
+                fi
                 echo "making $dir/$name.mp4 (a seamless half-speed loop)…"
-                ffmpeg -nostdin -v error -y "${trim[@]}" -i "$src" -filter_complex \
-                    "[0:v]scale='min(2560,iw)':-2,setpts=2.0*PTS,fps=24,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1,eq=brightness=-0.03:saturation=0.9,format=yuv420p[v]" \
+                ffmpeg -nostdin -v error -y "${trim[@]}" -i "$src" -filter_complex "$sfilt" \
                     -map "[v]" -an -c:v libx264 -preset slow -crf 23 -maxrate 7M -bufsize 14M -g 48 -movflags +faststart "$stage/film.mp4" \
-                    && ffmpeg -nostdin -v error -y -ss 4 -i "$stage/film.mp4" -frames:v 1 -vf scale=480:-2 -q:v 3 "$stage/still.jpg" \
+                    && {
+                        out_dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 -- "$stage/film.mp4" 2>/dev/null || true)
+                        seek=$(awk -v d="${out_dur:-0}" 'BEGIN{s=d/3.0; if(s>4) s=4; if(s<0) s=0; printf "%.2f", s}')
+                        ffmpeg -nostdin -v error -y -ss "$seek" -i "$stage/film.mp4" -frames:v 1 -vf scale=480:-2 -q:v 3 "$stage/still.jpg"
+                    } \
                     && mv -fT -- "$stage/film.mp4" "$dir/$name.mp4" \
                     && { [ ! -s "$stage/still.jpg" ] || mv -fT -- "$stage/still.jpg" "$dir/$name.jpg"; } \
                     && echo "✓ $name: pick it in Themes → Screensaver (or: kuwai set screensaverClip $name; kuwai set screensaverStyle night)" ;;

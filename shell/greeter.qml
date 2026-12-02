@@ -222,9 +222,20 @@ ShellRoot {
     IdleMonitor {
         enabled: root.watchIdle
         timeout: 60
+        property bool dpmsOff: false
         onIsIdleChanged: {
-            if (isIdle) root.password = "";
-            Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.dpms({ action = "${isIdle ? "disable" : "enable"}" })`]);
+            if (isIdle && enabled) {
+                dpmsOff = true;
+                root.password = "";
+                Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.dpms({ action = "disable" })']);
+            } else if (dpmsOff) {
+                dpmsOff = false;
+                Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.dpms({ action = "enable" })']);
+            }
+        }
+        onEnabledChanged: if (!enabled && dpmsOff) {
+            dpmsOff = false;
+            Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.dpms({ action = "enable" })']);
         }
     }
     IdleMonitor {

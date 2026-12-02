@@ -963,6 +963,32 @@ def cmd_apply_variant(path, apply_live=True, mode=None, boundary=None):
     return 0
 
 
+def theme_pair(theme_dir):
+    import tomllib
+    for fn in ("kuwai.toml", "theme.toml"):
+        p = os.path.join(theme_dir, fn)
+        if not os.path.isfile(p):
+            continue
+        try:
+            with open(p, "rb") as fh:
+                data = tomllib.load(fh)
+        except (OSError, tomllib.TOMLDecodeError):
+            return {}
+        pair = data.get("pair")
+        if not isinstance(pair, dict):
+            return {}
+        out = {}
+        live = pair.get("live")
+        if isinstance(live, list):
+            out["live"] = [str(x) for x in live if isinstance(x, str) and x]
+        for key in ("saver", "lock"):
+            val = pair.get(key)
+            if isinstance(val, str) and val:
+                out[key] = val
+        return out
+    return {}
+
+
 def cmd_list(include_personal=False):
     state = load_json(os.path.join(LOOK_DIR, "state.json"), {})
     cur_theme = state.get("theme") or ""
@@ -986,7 +1012,7 @@ def cmd_list(include_personal=False):
         ansi = raw.get("ansi")
         swatch = [bg, ansi[1], ansi[3], ansi[2], ansi[6], ansi[4], ansi[5], fg] if ansi and len(ansi) >= 7 else [bg, accent, raw.get("secondary") or accent, raw.get("tertiary") or accent, fg]
         thumb = find_theme_wall(name, full)
-        themes.append({
+        entry = {
             "name": name,
             "path": full,
             "thumb": thumb,
@@ -996,7 +1022,11 @@ def cmd_list(include_personal=False):
             "fg": fg,
             "accent": accent,
             "palette": swatch,
-        })
+        }
+        pair = theme_pair(full)
+        if pair:
+            entry["pair"] = pair
+        themes.append(entry)
 
     walls = []
     seen = set()

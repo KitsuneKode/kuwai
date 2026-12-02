@@ -56,7 +56,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed python python-pytest python-pytest-xdist python-pillow python-numpy python-scipy python-fonttools diffutils ripgrep lua bash git openssh jq ffmpeg nodejs socat rsync fontconfig sudo
+        run: pacman -Syu --noconfirm --needed python python-pytest python-pytest-xdist python-pillow python-numpy python-scipy python-fonttools python-gobject qt6-shadertools glslang diffutils ripgrep lua bash git openssh jq ffmpeg nodejs socat rsync fontconfig sudo
       - uses: actions/checkout@v4
       - name: Python tests (as an ordinary user, parallel)
         run: |

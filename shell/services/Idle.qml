@@ -69,6 +69,13 @@ Singleton {
     readonly property bool dictating: Activities.voxBusy && dictationLive
     readonly property bool fullscreen: Hyprland.workspaces.values.some(w => w.hasFullscreen
         && Hyprland.monitors.values.some(m => m.activeWorkspace === w))
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "fullscreen" || event.name === "workspace" || event.name === "workspacev2")
+                Hyprland.refreshWorkspaces();
+        }
+    }
     readonly property bool inCall: Activities.micInUse || Activities.camInUse
     readonly property bool awake: dictating || fullscreen || inCall || appHeld || (Platform.omarchy && Omarchy.stayAwake)
     readonly property bool held: Caffeine.on || awake

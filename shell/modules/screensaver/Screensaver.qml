@@ -330,26 +330,9 @@ Scope {
                         active: !stage.filmHere && !stage.stillHere && !stage.photosHere && !stage.flowHere && !root.longDark
                         readonly property string scene: root.style === "borealis" ? "borealis" : "dusk"
                         sourceComponent: scene === "dusk" ? duskC : borealisC
-                        onLoaded: sceneFrame.scheduleUpdate()
-                        onWidthChanged: sceneFrame.scheduleUpdate()
-                        onHeightChanged: sceneFrame.scheduleUpdate()
                     }
-                    ShaderEffectSource {
-                        id: sceneFrame
-                        anchors.fill: parent
-                        visible: sceneLoader.active
-                        sourceItem: sceneLoader
-                        hideSource: true
-                        live: false
-                        readonly property int frameMs: 66
-                        Timer {
-                            interval: sceneFrame.frameMs; repeat: true
-                            running: root.showing && sceneLoader.active && !Theme.reduceMotion
-                            onTriggered: sceneFrame.scheduleUpdate()
-                        }
-                    }
-                    Component { id: duskC; DuskScene { running: root.showing } }
-                    Component { id: borealisC; BorealisScene { running: root.showing } }
+                    Component { id: duskC; DuskScene { running: root.showing && !root.longBlack } }
+                    Component { id: borealisC; BorealisScene { running: root.showing && !root.longBlack } }
                     Loader {
                         anchors.fill: parent
                         active: stage.flowHere && !root.longDark

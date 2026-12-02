@@ -136,7 +136,7 @@ Item {
             anchors.fill: parent
             visible: false
             source: !view.preview || view.u > 0 ? view.desktopSource : ""
-            sourceSize: Qt.size(view.width, view.height)
+            sourceSize: Qt.size(Math.round(view.width * Screen.devicePixelRatio), Math.round(view.height * Screen.devicePixelRatio))
             fillMode: Image.PreserveAspectCrop
             asynchronous: false
             cache: false
@@ -157,7 +157,7 @@ Item {
     Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.22 * (1 - view.u)) }
     // Under the date and clock, as much darker as this wallpaper needs (none
     // over a dark one). It goes with the scrim on unlock.
-    ClockGround { anchors.fill: parent; source: wall.source; ink: view.tint; base: 0.22; face: clockFace; opacity: 1 - view.u }
+    ClockGround { anchors.fill: parent; source: view.artShown ? lockArt.source : wall.source; ink: view.tint; base: 0.22; face: clockFace; opacity: 1 - view.u }
     readonly property bool artShown: Media.playing && lockArt.status === Image.Ready
     WallTone {
         id: tones
