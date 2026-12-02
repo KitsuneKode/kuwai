@@ -106,7 +106,7 @@ Scope {
             readonly property string path: selection.path || ""
             property string video: ""
             onPathChanged: resolve()
-            Component.onCompleted: resolve()
+            Component.onCompleted: { resolve(); syncPondProc(); }
 
             function resolve() {
                 if (path === "") { video = ""; return; }
@@ -186,7 +186,6 @@ Scope {
                 pondSleep.stop(); pondSleepStop.stop();
             }
             onWantInteractiveChanged: syncPondProc()
-            Component.onCompleted: syncPondProc()
             onPondPausedChanged: {
                 if (!pondPaused) {
                     pondSleeping = false;
