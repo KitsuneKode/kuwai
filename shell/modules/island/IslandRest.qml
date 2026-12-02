@@ -147,7 +147,7 @@ Item {
     readonly property bool joined: !compact && ["update", "meet", "auth", "rec", "timer"].indexOf(activity) >= 0
     // Paused a while (10 min): the music leaves the notch until it plays
     // again (a dim cover and a still waveform sat there all afternoon).
-    readonly property bool musicInPill: Settings.islandSplit && (bar.mediaDetached || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
+    readonly property bool musicInPill: Settings.islandSplit && (!!bar.mediaAside || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
     readonly property bool restMusic: bar.player && Settings.restMedia && !!Media.active && !musicInPill && (Media.playing || !pauseStale)
     property bool pauseStale: false
     Timer { id: pauseStaleT; interval: 600000; onTriggered: rest.pauseStale = true }
@@ -230,7 +230,7 @@ Item {
         : Timers.next ? "timer"
         : Updates.running ? "update"
         : (Activities.shazamListening || Activities.shazamFound) ? "shazam"
-        : bar.player && bar.player.isPlaying && Settings.restMedia && !(bar.mediaDetached && Settings.islandSplit) ? "media"
+        : bar.player && bar.player.isPlaying && Settings.restMedia && !bar.mediaAside ? "media"
         // A warning never takes the stage: it's a mark with its value
         // (SysMarks, e.g. 🌡 96°) beside the time or the music. Alone on the
         // stage it left an icon at one end and a number at the other with
@@ -1070,6 +1070,7 @@ Item {
                     usageCarousel: rest.bar.usageCarousel,
                     mediaOnStage: rest.musicSides,
                     mediaDetached: rest.bar.mediaDetached,
+                    canAttach: !!rest.bar.canAttachMedia,
                     splitOn: Settings.islandSplit,
                     swipeThreshold: Theme.swipeThreshold,
                     swipeFlick: Theme.swipeFlick
@@ -1079,8 +1080,8 @@ Item {
                 else if (act === "prevAsk") rest.bar.stepAsk(-1);
                 else if (act === "nextUsage") rest.bar.stepLimit(1);
                 else if (act === "prevUsage") rest.bar.stepLimit(-1);
-                else if (act === "detachMedia") rest.bar.mediaDetached = true;
-                else if (act === "attachMedia") rest.bar.mediaDetached = false;
+                else if (act === "detachMedia") rest.bar.detachMedia();
+                else if (act === "attachMedia") rest.bar.attachMedia();
                 nudgeX.velocity = Theme.reduceMotion ? 0 : vx;
                 nudgeX.target = 0;
                 pull.target = 0;

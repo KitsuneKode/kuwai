@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { lockAxis, notchSwipeOutcome, pillSwipeOutcome } from "../../shell/modules/island/islandGestures.mjs";
+import { lockAxis, notchSwipeOutcome, pillSwipeOutcome, mediaAside, canAttachMedia, mediaFolds, MEDIA_FOLD_MS } from "../../shell/modules/island/islandGestures.mjs";
 
 const root = resolve(import.meta.dir, "../..");
 
@@ -51,5 +51,62 @@ describe("islandGestures", () => {
         expect(rest).toContain("IslandGestures.notchSwipeOutcome");
         expect(rest).toContain("bar.restoreSplit()");
         expect(rest).toContain("bar.mediaDetached");
+    });
+
+    test("the music capsule: swipe left merges it into the notch, up hides it, down opens Now Playing", () => {
+        const base = { axis: "x", rawX: 0, rawY: 0, pullY: 0, vx: 0, vy: 0, pullLine: 32, dismissible: true, mergeable: true, swipeThreshold: 40, swipeFlick: 0.45 };
+        expect(pillSwipeOutcome({ ...base, rawX: -30 })).toBe("merge");
+        expect(pillSwipeOutcome({ ...base, vx: -300 })).toBe("merge");
+        expect(pillSwipeOutcome({ ...base, carousel: true, rawX: -30 })).toBe("merge");
+        expect(pillSwipeOutcome({ ...base, carousel: true, rawX: 30 })).toBe("next");
+        expect(pillSwipeOutcome({ ...base, mergeable: false, rawX: -30 })).toBe("dismiss");
+        expect(pillSwipeOutcome({ ...base, axis: "y", rawY: -24 })).toBe("dismissUp");
+        expect(pillSwipeOutcome({ ...base, axis: "y", pullY: 36 })).toBe("open");
+    });
+
+    test("the notch only takes the music back where it can stay (the screen you're on)", () => {
+        const base = { axis: "x", rawX: 30, vx: 0, hasHidden: false, mediaOnStage: false, mediaDetached: true, splitOn: true, swipeThreshold: 40, swipeFlick: 0.45 };
+        expect(notchSwipeOutcome({ ...base, canAttach: true })).toBe("attachMedia");
+        expect(notchSwipeOutcome({ ...base, canAttach: false })).toBe("none");
+    });
+
+    test("a screen you aren't on keeps its notch for the time: its music is always in the capsule", () => {
+        expect(mediaAside({ split: true, detached: false, focused: false })).toBe(true);
+        expect(mediaAside({ split: true, detached: false, focused: true })).toBe(false);
+        expect(mediaAside({ split: true, detached: true, focused: true })).toBe(true);
+        expect(mediaAside({ split: false, detached: true, focused: false })).toBe(false);
+        expect(canAttachMedia({ split: true, detached: true, focused: false })).toBe(false);
+        expect(canAttachMedia({ split: true, detached: true, focused: true })).toBe(true);
+    });
+
+    test("playing in the focused notch, the music hands itself aside after 10 s, waiting while you're on it", () => {
+        const on = { split: true, focused: true, onStage: true, hovered: false, panel: false, grown: false, stale: false };
+        expect(MEDIA_FOLD_MS).toBe(10000);
+        expect(mediaFolds(on)).toBe(true);
+        for (const k of ["hovered", "panel", "grown", "stale"]) expect(mediaFolds({ ...on, [k]: true })).toBe(false);
+        for (const k of ["split", "focused", "onStage"]) expect(mediaFolds({ ...on, [k]: false })).toBe(false);
+        const bar = readFileSync(resolve(root, "shell/modules/island/IslandBar.qml"), "utf8");
+        expect(bar).toMatch(/interval: IslandGestures\.MEDIA_FOLD_MS/);
+        expect(bar).toMatch(/running: IslandGestures\.mediaFolds\(/);
+        expect(bar).toMatch(/onTriggered: win\.detachMedia\(\)/);
+        expect(bar).toMatch(/readonly property bool mediaAside: IslandGestures\.mediaAside\(\{ split: Settings\.islandSplit, detached: mediaDetached, focused: focusedHere \}\)/);
+        const rest = readFileSync(resolve(root, "shell/modules/island/IslandRest.qml"), "utf8");
+        expect(rest).toMatch(/musicInPill: Settings\.islandSplit && \(!!bar\.mediaAside/);
+        expect(rest).toMatch(/!bar\.mediaAside \? "media"/);
+        const split = readFileSync(resolve(root, "shell/modules/island/IslandSplit.qml"), "utf8");
+        expect(split).toMatch(/mergeable: !!split\.bar\.canAttachMedia/);
+        expect(split).toMatch(/onMerged: if \(split\.bar\.attachMedia\) split\.bar\.attachMedia\(\)/);
+    });
+
+    test("the hover view folds on a swipe up or two fingers up, from anywhere on it", () => {
+        const hover = readFileSync(resolve(root, "shell/modules/island/IslandHover.qml"), "utf8");
+        const fold = hover.slice(hover.indexOf("id: foldSwipe"));
+        expect(fold).toMatch(/z: 1000/);
+        expect(fold).toMatch(/hover\.bar\.glanceRelease\(translation\.y, foldFling\.vy\(\)\)/);
+        expect(fold).toMatch(/hover\.bar\.glancePull\(translation\.y\)/);
+        expect(fold).toMatch(/width: 32; height: 3; radius: 1\.5/);
+        expect(hover).toMatch(/onWheel: event => hover\.bar\.glanceWheel\(/);
+        const bar = readFileSync(resolve(root, "shell/modules/island/IslandBar.qml"), "utf8");
+        expect(bar).toMatch(/function glanceWheel\(up\)/);
     });
 });

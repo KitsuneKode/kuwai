@@ -161,3 +161,111 @@ export function agentFanRows(sessions, nowMs, maxRows) {
     });
     return { rows, more: Math.max(0, sum.items.length - cap) };
 }
+
+
+/**
+ * @typedef {{ members: string[], front: string, index: number }} SlotStack
+ * @typedef {{ sides: Record<string, number>, stacks: Record<string, SlotStack>, overflow: string[] }} SlotPlan
+ */
+
+/**
+ * @param {string[]} keys  what's out, most urgent first
+ * @param {Record<string, number>} preferred  each one's side: -1 left, 1 right
+ * @param {number} leftSlots  how many capsules fit on the left
+ * @param {number} rightSlots  and on the right
+ * @param {number} perSide  the most either side shows
+ * @param {Record<string, string>} [fronts]  per side ("-1", "0", "1"), the stack member in front
+ * @returns {SlotPlan}
+ */
+export function arrangeStacks(keys, preferred, leftSlots, rightSlots, perSide, fronts) {
+    const most = Math.max(0, Math.trunc(perSide || 0));
+    /** @type {Record<string, number>} */
+    const cap = { "-1": Math.max(0, Math.min(most, Math.trunc(leftSlots || 0))), "1": Math.max(0, Math.min(most, Math.trunc(rightSlots || 0))) };
+    /** @type {Record<string, string[]>} */
+    const lanes = { "-1": [], "1": [] };
+    /** @type {Record<string, string[]>} */
+    const spill = { "-1": [], "0": [], "1": [] };
+    for (const key of Array.isArray(keys) ? keys : []) {
+        const pref = (preferred && preferred[key]) === 1 ? 1 : -1;
+        if (lanes[pref].length < cap[pref]) lanes[pref].push(key);
+        else if (lanes[-pref].length < cap[-pref]) lanes[-pref].push(key);
+        else spill[cap[pref] > 0 ? pref : cap[-pref] > 0 ? -pref : 0].push(key);
+    }
+    /** @type {Record<string, number>} */
+    const sides = {};
+    /** @type {Record<string, SlotStack>} */
+    const stacks = {};
+    /** @type {string[]} */
+    const overflow = [];
+    for (const side of [-1, 1]) {
+        const members = spill[side].length ? [/** @type {string} */ (lanes[side].pop())].concat(spill[side]) : [];
+        for (const k of lanes[side]) sides[k] = side;
+        if (members.length) stacks[side] = stackFrom(members, fronts && fronts[side]);
+    }
+    if (spill[0].length) stacks[0] = stackFrom(spill[0], fronts && fronts[0]);
+    for (const side of Object.keys(stacks)) {
+        const st = stacks[side];
+        sides[st.front] = Number(side);
+        for (const k of st.members) if (k !== st.front) overflow.push(k);
+    }
+    return { sides, stacks, overflow };
+}
+
+/** @param {string[]} members @param {string | undefined} want @returns {SlotStack} */
+function stackFrom(members, want) {
+    const index = Math.max(0, want ? members.indexOf(want) : 0);
+    return { members, front: members[index], index };
+}
+
+/** The stack (and its side) a capsule is in, or null. @param {SlotPlan} plan @param {string} key */
+export function stackOf(plan, key) {
+    const stacks = plan && plan.stacks ? plan.stacks : {};
+    for (const side of Object.keys(stacks)) {
+        const st = stacks[side];
+        if (st.members.indexOf(key) >= 0) return { side: Number(side), members: st.members, front: st.front, index: st.index };
+    }
+    return null;
+}
+
+/** Who comes to the front next (wrapping). @param {string[]} members @param {string} front @param {number} delta */
+export function nextFront(members, front, delta) {
+    if (!Array.isArray(members) || !members.length) return "";
+    const at = Math.max(0, members.indexOf(front));
+    return members[stepIndex(at, delta >= 0 ? 1 : -1, members.length)];
+}
+
+export const STACK_ROUTINE_MS = 4500;
+export const STACK_PRIORITY_MS = 9000;
+/** @param {string} key @param {string[]} urgent */
+export function stackDwell(key, urgent) {
+    return Array.isArray(urgent) && urgent.indexOf(key) >= 0 ? STACK_PRIORITY_MS : STACK_ROUTINE_MS;
+}
+
+/**
+ * The stack takes turns only while nobody's looking at it closely and the
+ * screen is seen: not under the pointer, not with its card out, not locked,
+ * off or under the saver, and never with reduced motion.
+ * @param {{ on: boolean, atRest: boolean, hovered: boolean, card: boolean, locked: boolean, off: boolean, saver: boolean, reduceMotion: boolean, rehearsing?: boolean }} p
+ */
+export function stackTurns(p) {
+    return !!p.on && !!p.atRest && !p.hovered && !p.card && !p.locked && !p.off && !p.saver && !p.reduceMotion && !p.rehearsing;
+}
+
+/**
+ * The music capsule's edge, from its album art: a cool glass tint, never a
+ * white ring. Bright art is pulled further toward the glass and its alpha
+ * capped (0.32 down to 0.26); the halo stays off (music isn't asking).
+ * @param {number} r @param {number} g @param {number} b  0..1
+ * @returns {{ r: number, g: number, b: number, a: number }}
+ */
+export function calmTone(r, g, b) {
+    const c = [r, g, b].map(v => Math.max(0, Math.min(1, Number(v) || 0)));
+    const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    const bright = Math.max(0, Math.min(1, (lum - 0.5) / 0.5));
+    const glass = [0.56, 0.62, 0.72];
+    const t = 0.35 + 0.4 * bright;
+    const mixed = c.map((v, i) => v + (glass[i] - v) * t);
+    const top = Math.max(mixed[0], mixed[1], mixed[2]);
+    const k = top > 0.8 ? 0.8 / top : 1;
+    return { r: mixed[0] * k, g: mixed[1] * k, b: mixed[2] * k, a: 0.32 - 0.06 * bright };
+}

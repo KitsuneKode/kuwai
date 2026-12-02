@@ -1,5 +1,5 @@
 // Updates waiting and a warning, as marks (components/RestMark): in the
-// rest row (IslandRest), or in a pill of their own (IslandSplit).
+// rest row (IslandRest), or as two pills, news and warnings (IslandSplit).
 import QtQuick
 import qs.config
 import qs.components
@@ -17,14 +17,18 @@ Row {
     // notch said nothing while the panel showed Build / Install.
     property bool updateOffStage: false
     property bool showLimit: true
+    property bool showUpdates: true
+    property bool showWarn: true
     spacing: 2
     // From the data, not the children's `visible`: a hidden parent makes
     // every child report invisible, so `any` could never turn on.
-    readonly property bool any: (Updates.fresh && !Updates.running && !quiet) || (Sweep.fresh && !quiet) || Alerts.active.length > 0 || (showLimit && Limits.markShown) || updateOffStage
+    readonly property bool news: showUpdates && ((Updates.fresh && !Updates.running && !quiet) || (Sweep.fresh && !quiet) || updateOffStage)
+    readonly property bool warns: showWarn && Alerts.active.length > 0
+    readonly property bool any: news || warns || (showLimit && Limits.markShown)
     readonly property bool hovered: upd.hovered || swp.hovered || warn.hovered || (showLimit && lim.hovered) || updRun.hovered
     RestMark {
         id: updRun
-        visible: sys.updateOffStage
+        visible: sys.showUpdates && sys.updateOffStage
         anchors.verticalCenter: parent.verticalCenter
         glyph: "\u{f06b0}"
         value: String(Math.round(Math.max(0, Math.min(0.99, Updates.progress)) * 100))
@@ -38,7 +42,7 @@ Row {
         id: upd
         // Only while this set is new to you: once you've looked, it steps
         // back (the hover view and Super+Ctrl+Shift+U still have it).
-        visible: Updates.fresh && !Updates.running && !sys.quiet
+        visible: sys.showUpdates && Updates.fresh && !Updates.running && !sys.quiet
         anchors.verticalCenter: parent.verticalCenter
         glyph: "\u{f06b0}"
         value: Updates.total > 9 ? "9+" : String(Updates.total)
@@ -48,7 +52,7 @@ Row {
     }
     RestMark {
         id: swp
-        visible: Sweep.fresh && !sys.quiet
+        visible: sys.showUpdates && Sweep.fresh && !sys.quiet
         anchors.verticalCenter: parent.verticalCenter
         glyph: "\u{f00e2}"
         value: Sweep.compact
@@ -59,7 +63,7 @@ Row {
     }
     RestMark {
         id: warn
-        visible: Alerts.active.length > 0
+        visible: sys.warns
         anchors.verticalCenter: parent.verticalCenter
         glyph: Alerts.active.length ? Alerts.active[0].glyph : ""
         // The number that matters (96°, 91 %), when the title has one.

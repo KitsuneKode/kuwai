@@ -45,12 +45,24 @@ test('the island wires the swipe 1:1, hands its speed to the shape, and the card
   expect(bar).not.toMatch(/translation\.y < -60/);
 });
 
-test('the edges sit under the panel content: a control there still takes its tap, and the swipe still takes a drag from it', () => {
+test('the edges sit over the panel content, so a list there cannot swallow the drag, yet take no tap from a control under them', () => {
   const edges = bar.match(/PanelEdgeSwipe \{[^}]*\}/g) || [];
   expect(edges.length).toBe(2);
-  for (const e of edges) { expect(e).toMatch(/z: -1/); expect(e).toMatch(/enabled: win\.panelHere/); }
+  for (const e of edges) { expect(e).toMatch(/z: 50/); expect(e).toMatch(/enabled: win\.panelHere/); }
   expect(edge).not.toMatch(/MouseArea/);
-  expect(readFileSync(new URL('../ui/gestures.qml', import.meta.url), 'utf8')).toMatch(/PanelEdgeSwipe \{ id: panelEdge; z: -1;/);
+  expect(edge).toMatch(/DragHandler \{/);
+});
+
+test('the bottom edge is a 22 px grabber with a faint 32 x 3 handle; two fingers up track from either edge', () => {
+  const edges = bar.match(/PanelEdgeSwipe \{[^}]*\}/g) || [];
+  const bottom = edges.find(e => /grabber: true/.test(e));
+  expect(bottom).toBeDefined();
+  expect(bottom).toMatch(/height: 22/);
+  expect(bottom).toMatch(/y: parent\.height - height/);
+  expect(edge).toMatch(/property bool grabber: false/);
+  expect(edge).toMatch(/width: 32; height: 3; radius: 1\.5/);
+  expect(edge).toMatch(/acceptedDevices: PointerDevice\.TouchPad/);
+  expect(edge).toMatch(/edge\.bar\.wheelSwipe\(up\)/);
 });
 
 test('a two-finger swipe tracks too (no 90 px dead zone), from the panel edge or the notch', () => {

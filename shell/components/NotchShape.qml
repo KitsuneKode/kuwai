@@ -18,8 +18,11 @@ Shape {
     property color edge: Theme.edge(0)
     property real expand: 0
     property real capH: 34
+    property bool drawStroke: true
+    property real strokeLevel: 1
     function mix(a, b, t) { return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t); }
     readonly property real t: Math.max(0, Math.min(1, expand))
+    readonly property color line: mix(edge, Theme.contrast ? Theme.edge(3) : Theme.edge(1), t)
     property LinearGradient glass: LinearGradient {
         x1: 0; y1: 0; x2: 0; y2: notch.h
         GradientStop { position: 0; color: notch.fill }
@@ -59,8 +62,8 @@ Shape {
     }
     ShapePath {
         fillColor: "transparent"
-        strokeColor: notch.mix(notch.edge, Theme.contrast ? Theme.edge(3) : Theme.edge(1), notch.t)
-        strokeWidth: 1
+        strokeColor: notch.drawStroke ? Qt.alpha(notch.line, notch.line.a * Math.max(0, Math.min(1, notch.strokeLevel))) : "transparent"
+        strokeWidth: notch.drawStroke ? 1 : -1
         startX: 0; startY: 0
         PathCubic { x: notch.e; y: notch.e; control1X: notch.e * 0.62; control1Y: 0; control2X: notch.e; control2Y: notch.e * 0.38 }
         PathLine { x: notch.e; y: notch.h - notch.k }

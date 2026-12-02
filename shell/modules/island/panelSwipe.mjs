@@ -32,3 +32,40 @@ export function closes(pull, vy, threshold, flick) {
 export function fromEdge(y, height, head, foot) {
     return y < head || y > height - foot;
 }
+
+/**
+ * Where a closing panel lands. Straight home to the resting notch, every
+ * time (a click outside, Esc, the notch, a swipe up), except one: Back
+ * clicked on a panel opened from the island, with the pointer inside the
+ * box the island's hover view grows into — then the hover view it came from.
+ * Merely being over the panel's big box must never turn a close into a
+ * stop at the hover size (it grew to 720×148, stalled, then shrank).
+ * @param {{ backHome: boolean, hovered: boolean, inHoverBox: boolean }} p
+ * @returns {"hover" | "rest"}
+ */
+export function closeLanding(p) {
+    return p.backHome && p.hovered && p.inHoverBox ? "hover" : "rest";
+}
+
+/**
+ * The panel's content as it closes, from its spring pv (1 open → 0 shut):
+ * it fades over the first two thirds of the way home, in step with the shape
+ * (same spring tier), so it is never cut off by a shape that already left
+ * it, nor left floating at full strength in one that is nearly home.
+ * @param {number} pv
+ */
+export function exitReveal(pv) {
+    const t = Math.max(0, Math.min(1, (pv - 0.34) / 0.66));
+    return t * t * (3 - 2 * t);
+}
+
+/**
+ * The window keeps its expanded size until everything has come home: every
+ * spring settled and the panel unloaded, then `hold` ms more, so the surface
+ * never resizes (and re-centres) under a shape still moving.
+ * @param {{ wanted: boolean, settled: boolean, loaded: boolean }} p
+ */
+export function holdsExpanded(p) {
+    return !!p.wanted || !p.settled || !!p.loaded;
+}
+export const COLLAPSE_HOLD_MS = 120;
