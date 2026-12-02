@@ -148,7 +148,7 @@ FocusScope {
                     text: rp.body
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
-                    size: Theme.tBody; lineHeight: 1.35
+                    size: Theme.tBody; lineHeight: Theme.leadRead
                     color: Theme.textSecondary
                 }
                 Column {
@@ -250,7 +250,7 @@ FocusScope {
                                     text: mcard.text
                                     textFormat: Text.PlainText
                                     wrapMode: Text.Wrap
-                                    size: Theme.tBody; lineHeight: 1.35
+                                    size: Theme.tBody; lineHeight: Theme.leadRead
                                     color: Theme.textSecondary
                                 }
                             }

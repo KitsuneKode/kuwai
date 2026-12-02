@@ -80,16 +80,24 @@ Item {
     readonly property bool wifiOpen: module === "wifi"
     readonly property bool btOpen: module === "bluetooth"
     function openModule(m) { module = module === m ? "" : m; }
-    property real swap: 1
-    onModuleChanged: { flick.contentY = 0; swapIn.restart(); }
-    NumberAnimation { id: swapIn; target: view; property: "swap"; from: Theme.reduceMotion ? 1 : 0; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    property bool quietSwap: false
+    readonly property real swap: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, swapSpring.value))
+    Spring { id: swapSpring; tier: Theme.springModerate; target: 1; epsilon: 0.005; Component.onCompleted: settle() }
+    onModuleChanged: {
+        flick.contentY = 0;
+        if (Theme.reduceMotion || quietSwap) { swapSpring.settle(); return; }
+        swapSpring.value = Math.min(swapSpring.value, 0.4);
+        swapSpring.settled = false;
+    }
     Connections {
         target: view.center
         function onQueryChanged() {
             if (!view.shown || view.center.query === "") return;
             const bt = view.btDevices.some(d => view.center.matchesText(d.name));
             const wifi = !!view.wifiDevice && view.wifiDevice.networks.values.some(n => view.center.matchesText(n.name));
+            view.quietSwap = true;
             view.module = bt && !wifi ? "bluetooth" : "wifi";
+            view.quietSwap = false;
         }
     }
 
@@ -161,7 +169,7 @@ Item {
                 transformOrigin: Item.Top
 
                 Tile {
-                    glyph: (view.iwd ? NetExtras.iwdPowered : Networking.wifiEnabled) ? "\u{f05a9}" : "\u{f05aa}"
+                    icon: (view.iwd ? NetExtras.iwdPowered : Networking.wifiEnabled) ? "wifi-high" : "wifi-slash"
                     title: "Wi‑Fi"
                     subtitle: view.iwd ? (!NetExtras.iwdPowered ? "Off" : NetExtras.iwdNetwork || "Not connected")
                             : !Networking.wifiEnabled ? "Off" : view.wifiNetwork ? view.wifiNetwork.name : "Not connected"
@@ -173,7 +181,7 @@ Item {
                     onOpened: if (view.iwd) NetExtras.iwdPicker(); else view.openModule("wifi")
                 }
                 Tile {
-                    glyph: view.adapter && view.adapter.enabled ? "\u{f00af}" : "\u{f00b2}"
+                    icon: view.adapter && view.adapter.enabled ? "bluetooth" : "bluetooth-x"
                     title: "Bluetooth"
                     subtitle: !(view.adapter && view.adapter.enabled) ? "Off"
                             : view.btConnected.length === 1 ? view.btConnected[0].name
@@ -187,7 +195,7 @@ Item {
                 }
                 Tile {
                     visible: NetExtras.vpns.length > 0
-                    glyph: "\u{f0582}"
+                    icon: "shield-check"
                     title: "VPN"
                     subtitle: view.vpnOn.length ? view.vpnOn.map(v => v.name).join(", ") : "Off"
                     on: view.vpnOn.length > 0
@@ -202,7 +210,7 @@ Item {
                 }
                 Tile {
                     visible: NetExtras.printers.length > 0
-                    glyph: "\u{f042a}"
+                    icon: "printer"
                     title: "Printers"
                     subtitle: NetExtras.jobs.length ? NetExtras.jobs.length + (NetExtras.jobs.length === 1 ? " job printing" : " jobs printing")
                             : ((NetExtras.printers.find(p => p.default) || NetExtras.printers[0] || {}).name || "").replace(/_/g, " ")
@@ -214,7 +222,7 @@ Item {
                     onOpened: view.openModule("printers")
                 }
                 Tile {
-                    glyph: "\u{f0594}"
+                    icon: "moon-stars"
                     title: "Do Not Disturb"
                     subtitle: Notifs.dnd ? "On" : "Off"
                     on: Notifs.dnd
@@ -222,15 +230,15 @@ Item {
                     onToggled: Notifs.toggleUserDnd()
                 }
                 Tile {
-                    glyph: Display.nightOn ? "\u{f0599}" : "\u{f05a8}"
+                    icon: "sun-horizon"
                     title: "Night Shift"
                     subtitle: Display.nightHeld ? "Paused · Accurate" : Display.nightOn ? Display.temperature + " K" : "Off"
                     on: Display.nightOn
-                    tone: Theme.orange
+                    tone: Theme.accent
                     onToggled: Display.toggleNight()
                 }
                 Tile {
-                    glyph: "\u{f0176}"                                   // coffee
+                    icon: "coffee"                                   // coffee
                     title: "Caffeine"
                     subtitle: Caffeine.on ? "On, " + Caffeine.endsText : "Off"
                     on: Caffeine.on
@@ -238,7 +246,7 @@ Item {
                     onToggled: Caffeine.toggle()
                 }
                 Tile {
-                    glyph: view.micMuted ? "\u{f036d}" : "\u{f036c}"
+                    icon: view.micMuted ? "microphone-slash" : "microphone"
                     title: "Microphone"
                     subtitle: view.micMuted ? "Muted" : (view.mic ? (view.mic.nickname || view.mic.description || "On") : "None")
                     on: !view.micMuted && view.mic !== null
@@ -246,7 +254,7 @@ Item {
                     onToggled: if (view.mic && view.mic.audio) view.mic.audio.muted = !view.mic.audio.muted
                 }
                 Tile {
-                    glyph: "\u{f04c5}"                                  // speedometer (f1b35 isn't in the font)
+                    icon: "speedometer"                                  // speedometer (f1b35 isn't in the font)
                     title: "Reduce Motion"
                     subtitle: Theme.reduceMotion ? (Theme.envReduce || Theme.hyprStill ? "On (system)" : "On") : "Off"
                     on: Theme.reduceMotion
@@ -255,8 +263,8 @@ Item {
                 }
                 Tile {
                     visible: view.profilesAvailable
-                    glyph: PowerProfiles.profile === PowerProfile.Performance ? "\u{f04c5}"
-                         : PowerProfiles.profile === PowerProfile.PowerSaver ? "\u{f032a}" : "\u{f0a7a}"
+                    icon: PowerProfiles.profile === PowerProfile.Performance ? "speedometer"
+                         : PowerProfiles.profile === PowerProfile.PowerSaver ? "leaf" : "scales"
                     title: "Power"
                     subtitle: view.profileLabel
                     on: PowerProfiles.profile !== PowerProfile.Balanced
@@ -279,7 +287,7 @@ Item {
                     id: moduleBack
                     anchors { left: parent.left; leftMargin: Theme.s1; verticalCenter: parent.verticalCenter }
                     kind: "quiet"
-                    glyph: "\u{f0141}"
+                    icon: "caret-left"
                     label: "Back to Controls"
                     onClicked: view.module = ""
                 }
@@ -401,7 +409,7 @@ Item {
                     from: 0; to: 1; stepSize: 0.01
                     value: view.sinkAudio ? view.sinkAudio.volume : 0
                     dim: view.sinkAudio ? view.sinkAudio.muted : false
-                    glyph: dim ? "\u{f075f}" : "\u{f057e}"
+                    icon: dim ? "speaker-none" : "speaker-high"
                     label: view.sink ? (view.sink.nickname || view.sink.description || view.sink.name) : "Output"
                     valueText: dim ? "Muted" : Math.round(value * 100) + "%"
                     fillColor: Qt.rgba(1, 1, 1, 0.42)
@@ -427,7 +435,7 @@ Item {
                             width: parent.width
                             from: 0; to: 100; stepSize: 1
                             value: out.modelData.value
-                            glyph: out.modelData.internal ? "\u{f0322}" : "\u{f0379}"     // laptop / monitor
+                            icon: out.modelData.internal ? "laptop" : "monitor"     // laptop / monitor
                             label: out.modelData.internal ? "Built-in Display" : (view.modelOf(out.modelData.name) || out.modelData.name)
                             valueText: Math.round(out.modelData.value) + "%"
                             fillColor: Qt.rgba(1, 1, 1, 0.42)   // white you can see, like the Warmth fill's weight
@@ -444,10 +452,16 @@ Item {
                         }
                     }
                 }
+                Skeleton {
+                    visible: Display.outputs.length === 0 && !Display.outputsRead
+                    width: parent.width; height: 36; radius: Theme.r2
+                }
                 Label {
-                    visible: Display.outputs.length === 0
+                    visible: Display.outputs.length === 0 && Display.outputsRead
                     x: 4
-                    text: "Reading displays…"
+                    width: parent.width - 8
+                    wrapMode: Text.Wrap
+                    text: "These screens set their own brightness"
                     size: Theme.tSub
                     color: Theme.textTertiary
                 }
@@ -456,7 +470,7 @@ Item {
                     // Warmer to the right; 6500K is neutral (Night Shift off).
                     from: 6500; to: 2500; stepSize: 100
                     value: Display.temperature
-                    glyph: "\u{f0599}"
+                    icon: "sun"
                     label: "Warmth"
                     valueText: Display.nightOn ? Display.temperature + " K" : "Off"
                     fillColor: Qt.alpha(Theme.orange, 0.28 + 0.4 * Math.max(0, (6500 - Display.temperature) / 4000))

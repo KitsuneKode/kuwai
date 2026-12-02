@@ -566,6 +566,60 @@
    ]
   },
   {
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-11-18T10:10:00",
+    "now": "@date:2026-11-18T10:10:00"
+   },
+   "id": "calendar/loading",
+   "late": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "read",
+     false
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-11-18T10:10:00",
+    "now": "@date:2026-11-18T10:10:00"
+   },
+   "id": "calendar/empty-day",
+   "late": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "read",
+     true
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ]
+   ]
+  },
+  {
    "id": "power/new-machine",
    "name": "power",
    "panel": "PowerPanel"
@@ -756,6 +810,18 @@
    "name": "commands",
    "panel": "CommandsPanel",
    "set": [
+    [
+     "VoiceCommands",
+     "groups",
+     []
+    ],
+    [
+     "VoiceCommands",
+     "state",
+     "loading"
+    ]
+   ],
+   "late": [
     [
      "VoiceCommands",
      "groups",
@@ -1311,6 +1377,490 @@
      "unusedTokens": 8586
     }
    }
+  },
+  {
+   "id": "cleanup/cached-refreshing",
+   "name": "cleanup",
+   "panel": "CleanupPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "cleanup-30",
+      {
+       "unused": [
+        {
+         "name": "agent-browser",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 2,
+         "tokens": 240
+        },
+        {
+         "name": "chrome-extensions",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 237
+        },
+        {
+         "name": "context-doctor",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 234
+        },
+        {
+         "name": "unslop-ui",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 231
+        },
+        {
+         "name": "gsap-scrolltrigger",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 228
+        },
+        {
+         "name": "vercel-functions",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 2,
+         "tokens": 225
+        },
+        {
+         "name": "agent-browser-6",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 222
+        },
+        {
+         "name": "chrome-extensions-7",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 219
+        },
+        {
+         "name": "context-doctor-8",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 216
+        },
+        {
+         "name": "unslop-ui-9",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 213
+        },
+        {
+         "name": "gsap-scrolltrigger-10",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 2,
+         "tokens": 210
+        },
+        {
+         "name": "vercel-functions-11",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 207
+        },
+        {
+         "name": "agent-browser-12",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 204
+        },
+        {
+         "name": "chrome-extensions-13",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 201
+        },
+        {
+         "name": "context-doctor-14",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 198
+        },
+        {
+         "name": "unslop-ui-15",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 2,
+         "tokens": 195
+        },
+        {
+         "name": "gsap-scrolltrigger-16",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 192
+        },
+        {
+         "name": "vercel-functions-17",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 189
+        },
+        {
+         "name": "agent-browser-18",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 186
+        },
+        {
+         "name": "chrome-extensions-19",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 183
+        },
+        {
+         "name": "context-doctor-20",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 2,
+         "tokens": 180
+        },
+        {
+         "name": "unslop-ui-21",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 177
+        },
+        {
+         "name": "gsap-scrolltrigger-22",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 174
+        },
+        {
+         "name": "vercel-functions-23",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 171
+        },
+        {
+         "name": "agent-browser-24",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 168
+        },
+        {
+         "name": "chrome-extensions-25",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 2,
+         "tokens": 165
+        },
+        {
+         "name": "context-doctor-26",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 162
+        },
+        {
+         "name": "unslop-ui-27",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 159
+        },
+        {
+         "name": "gsap-scrolltrigger-28",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 156
+        },
+        {
+         "name": "vercel-functions-29",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 153
+        },
+        {
+         "name": "agent-browser-30",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 2,
+         "tokens": 150
+        },
+        {
+         "name": "chrome-extensions-31",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 147
+        },
+        {
+         "name": "context-doctor-32",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 144
+        },
+        {
+         "name": "unslop-ui-33",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 141
+        },
+        {
+         "name": "gsap-scrolltrigger-34",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 138
+        },
+        {
+         "name": "vercel-functions-35",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 2,
+         "tokens": 135
+        },
+        {
+         "name": "agent-browser-36",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 132
+        },
+        {
+         "name": "chrome-extensions-37",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 129
+        },
+        {
+         "name": "context-doctor-38",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 126
+        },
+        {
+         "name": "unslop-ui-39",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 123
+        },
+        {
+         "name": "gsap-scrolltrigger-40",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 2,
+         "tokens": 120
+        },
+        {
+         "name": "vercel-functions-41",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 117
+        },
+        {
+         "name": "agent-browser-42",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 114
+        },
+        {
+         "name": "chrome-extensions-43",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 111
+        },
+        {
+         "name": "context-doctor-44",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 108
+        },
+        {
+         "name": "unslop-ui-45",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 2,
+         "tokens": 105
+        },
+        {
+         "name": "gsap-scrolltrigger-46",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 102
+        },
+        {
+         "name": "vercel-functions-47",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 99
+        },
+        {
+         "name": "agent-browser-48",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 96
+        },
+        {
+         "name": "chrome-extensions-49",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 93
+        },
+        {
+         "name": "context-doctor-50",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 2,
+         "tokens": 90
+        },
+        {
+         "name": "unslop-ui-51",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 87
+        },
+        {
+         "name": "gsap-scrolltrigger-52",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 84
+        }
+       ],
+       "listTokens": 14032,
+       "skills": 135,
+       "leftovers": [],
+       "days": 30,
+       "unusedTokens": 8586
+      }
+     ]
+    ]
+   ]
   },
   {
    "id": "cleanup/worst",
@@ -3700,6 +4250,173 @@
        "status": "disabled",
        "reason": "Muse Code is disabled in T3 Code settings.",
        "auth": "unknown",
+       "plan": "",
+       "models": []
+      }
+     ]
+    ],
+    [
+     "Limits",
+     "loaded",
+     true
+    ],
+    [
+     "Limits",
+     "source",
+     "t3"
+    ],
+    [
+     "Limits",
+     "checkedAt",
+     "@now-240000ms"
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "claude:Work",
+         "driver": "claude",
+         "name": "Work",
+         "email": "ada@example.com",
+         "plan": "Max 20x",
+         "accent": null,
+         "note": null,
+         "credits": 0,
+         "checkedAt": "@now-240000ms",
+         "windows": [
+          {
+           "id": "session",
+           "kind": "session",
+           "label": "Session",
+           "used": 38,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "weekly",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 61,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "codex:Personal",
+         "driver": "codex",
+         "name": "Personal",
+         "email": "ada@example.com",
+         "plan": "Pro",
+         "accent": null,
+         "note": null,
+         "credits": 0,
+         "checkedAt": "@now-240000ms",
+         "windows": [
+          {
+           "id": "session",
+           "kind": "session",
+           "label": "Session",
+           "used": 12,
+           "resetsAt": "@now+14400000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "weekly",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 27,
+           "resetsAt": "@now+432000000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Limits",
+     "fails",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "usage/sign-in",
+   "name": "usage",
+   "panel": "UsagePanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Providers",
+     "pinned",
+     true
+    ],
+    [
+     "Providers",
+     "availability",
+     "ok"
+    ],
+    [
+     "Providers",
+     "instances",
+     [
+      {
+       "id": "claudeAgent_2",
+       "driver": "claudeAgent",
+       "name": "Claude-2",
+       "accent": "#eb2575",
+       "enabled": true,
+       "status": "ready",
+       "reason": "",
+       "auth": "authenticated",
+       "plan": "Claude Pro Subscription",
+       "models": [
+        [
+         "claude-opus-5-5",
+         "Claude Opus 5.5"
+        ],
+        [
+         "claude-sonnet-5-5",
+         "Claude Sonnet 5.5"
+        ]
+       ]
+      },
+      {
+       "id": "grok",
+       "driver": "grok",
+       "name": "Grok",
+       "accent": "",
+       "enabled": true,
+       "status": "warning",
+       "reason": "Grok CLI is installed but not logged in. Run `grok login`.",
+       "auth": "unknown",
+       "plan": "",
+       "models": []
+      },
+      {
+       "id": "codex_9",
+       "driver": "codex",
+       "name": "codex-2",
+       "accent": "",
+       "enabled": true,
+       "status": "warning",
+       "reason": "Sign in with ChatGPT to use Codex.",
+       "auth": "unauthenticated",
        "plan": "",
        "models": []
       }
@@ -7281,7 +7998,8 @@
      ]
     ]
    ],
-   "kind": "worst"
+   "kind": "worst",
+   "motion": true
   },
   {
    "id": "agents/row-extras",
@@ -8569,24 +9287,49 @@
       "context": 350000,
       "window": 475000
      }
-    },
-    "ports": [
-     {
-      "port": 3000,
-      "proc": "node",
-      "project": "marketplace",
-      "pid": 1,
-      "local": true
-     },
-     {
-      "port": 5173,
-      "proc": "bun",
-      "project": "portfolio",
-      "pid": 2,
-      "local": true
-     }
+    }
+   },
+   "late": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       }
+      ]
+     ]
     ]
-   }
+   ]
   },
   {
    "id": "agents/worst",
@@ -8810,6 +9553,162 @@
          "GPT-6.1-Sol"
         ]
        ]
+      }
+     ]
+    ],
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-4",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Port detection for the island",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       },
+       {
+        "key": "fx-3",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Write the rehearsal notes",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "done",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "rawFinished",
+     0
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "t-a",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "claudeAgent_2",
+       "title": "Approve the migration plan",
+       "at": "@now-480000iso",
+       "request": {
+        "id": "req-m",
+        "kind": "command",
+        "prompt": "bun run migrate --plan plans/0042.sql"
+       },
+       "project": "rice"
+      },
+      {
+       "thread": "t-b",
+       "status": "running",
+       "provider": "codex_2nd",
+       "title": "Port the greeter",
+       "project": "rice",
+       "at": "@now-1800000iso"
+      }
+     ]
+    ]
+   ],
+   "kind": "typical"
+  },
+  {
+   "id": "agents/sign-in-door",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "set": [
+    [
+     "Providers",
+     "pinned",
+     true
+    ],
+    [
+     "Providers",
+     "availability",
+     "ok"
+    ],
+    [
+     "Providers",
+     "instances",
+     [
+      {
+       "id": "claudeAgent_2",
+       "driver": "claudeAgent",
+       "name": "Claude-2",
+       "accent": "#eb2575",
+       "enabled": true,
+       "status": "ready",
+       "reason": "",
+       "auth": "authenticated",
+       "plan": "Claude Pro Subscription",
+       "models": [
+        [
+         "claude-opus-5-5",
+         "Claude Opus 5.5"
+        ],
+        [
+         "claude-sonnet-5-5",
+         "Claude Sonnet 5.5"
+        ]
+       ]
+      },
+      {
+       "id": "codex_2nd",
+       "driver": "codex",
+       "name": "2nd",
+       "accent": "",
+       "enabled": true,
+       "status": "ready",
+       "reason": "",
+       "auth": "authenticated",
+       "plan": "ChatGPT Plus Subscription",
+       "models": [
+        [
+         "gpt-6.1-sol",
+         "GPT-6.1-Sol"
+        ]
+       ]
+      },
+      {
+       "id": "grok",
+       "driver": "grok",
+       "name": "Grok",
+       "accent": "",
+       "enabled": true,
+       "status": "warning",
+       "reason": "Grok CLI is installed but not logged in. Run `grok login`.",
+       "auth": "unknown",
+       "plan": "",
+       "models": []
       }
      ]
     ],
@@ -10119,7 +11018,8 @@
      }
     ],
     "view": "pkgs"
-   }
+   },
+   "motion": true
   },
   {
    "id": "updates/packages-worst",
@@ -12356,7 +13256,8 @@
       ]
      ]
     ]
-   ]
+   ],
+   "motion": true
   },
   {
    "id": "notifications/worst",
@@ -12797,6 +13698,48 @@
    "props": {
     "initialPage": "pointer"
    }
+  },
+  {
+   "id": "settings/island-dnd-first",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "island"
+   },
+   "set": [
+    [
+     "Settings",
+     "call",
+     "set",
+     [
+      "quickPrimary",
+      "focus"
+     ]
+    ],
+    [
+     "Notifs",
+     "dnd",
+     true
+    ]
+   ],
+   "motion": true
+  },
+  {
+   "id": "settings/notifications-dnd",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "notifs"
+   },
+   "set": [
+    [
+     "Notifs",
+     "dnd",
+     true
+    ]
+   ]
   },
   {
    "id": "settings/displays",
@@ -14319,7 +15262,8 @@
      "centerModule",
      "vpn"
     ]
-   ]
+   ],
+   "motion": true
   },
   {
    "id": "controls/printers-list",
@@ -15043,6 +15987,374 @@
    }
   },
   {
+   "id": "cleanup/projects",
+   "name": "cleanup",
+   "panel": "CleanupPanel",
+   "kind": "typical",
+   "props": {
+    "view": "projects"
+   },
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-2700s",
+      "stale": false,
+      "root": "/home/ada/Projects",
+      "reclaimable": 36000000000.0,
+      "safe": 29000000000.0,
+      "caution": 7000000000.0,
+      "protected": 12,
+      "idle": {
+       "days": 30,
+       "projects": 5,
+       "bytes": 31800000000.0,
+       "kinds": [
+        {
+         "kind": "node_modules",
+         "bytes": 22000000000.0,
+         "count": 19
+        },
+        {
+         "kind": "target",
+         "bytes": 6100000000.0,
+         "count": 4
+        },
+        {
+         "kind": ".next",
+         "bytes": 2400000000.0,
+         "count": 6
+        },
+        {
+         "kind": "dist",
+         "bytes": 900000000.0,
+         "count": 11
+        },
+        {
+         "kind": ".venv",
+         "bytes": 400000000.0,
+         "count": 2
+        }
+       ]
+      },
+      "kinds": [
+       {
+        "kind": "node_modules",
+        "bytes": 22000000000.0,
+        "count": 19
+       },
+       {
+        "kind": "target",
+        "bytes": 6100000000.0,
+        "count": 4
+       },
+       {
+        "kind": ".next",
+        "bytes": 2400000000.0,
+        "count": 6
+       },
+       {
+        "kind": "dist",
+        "bytes": 900000000.0,
+        "count": 11
+       },
+       {
+        "kind": ".venv",
+        "bytes": 400000000.0,
+        "count": 2
+       }
+      ],
+      "projects": [
+       {
+        "name": "old-shop",
+        "path": "/home/ada/Projects/old-shop",
+        "bytes": 9400000000.0,
+        "idleDays": 212
+       },
+       {
+        "name": "sweep-ui",
+        "path": "/home/ada/Projects/kuwai/.worktrees/sweep-ui",
+        "bytes": 6300000000.0,
+        "idleDays": 44
+       },
+       {
+        "name": "rust-raytracer",
+        "path": "/home/ada/Projects/rust-raytracer",
+        "bytes": 6100000000.0,
+        "idleDays": 130
+       },
+       {
+        "name": "hackathon-2025",
+        "path": "/home/ada/Projects/hackathon-2025",
+        "bytes": 3800000000.0,
+        "idleDays": 340
+       },
+       {
+        "name": "blog",
+        "path": "/home/ada/Projects/blog",
+        "bytes": 1200000000.0,
+        "idleDays": 61
+       }
+      ]
+     }
+    ]
+   ],
+   "motion": true
+  },
+  {
+   "id": "cleanup/caches-build",
+   "name": "cleanup",
+   "panel": "CleanupPanel",
+   "kind": "typical",
+   "props": {
+    "view": "caches",
+    "storage": {
+     "at": 0,
+     "disk": {
+      "total": 511101108224,
+      "used": 384184824627,
+      "free": 126701535232
+     },
+     "items": [
+      {
+       "id": "pacman",
+       "label": "Package downloads (pacman)",
+       "bytes": 10522669875,
+       "tag": "check first",
+       "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+       "clearable": false
+      },
+      {
+       "id": "bun",
+       "label": "Bun downloads",
+       "bytes": 2899102924,
+       "tag": "comes back",
+       "why": "Bun fetches them again on the next install",
+       "clearable": true
+      },
+      {
+       "id": "npm",
+       "label": "npm downloads",
+       "bytes": 1503238553,
+       "tag": "comes back",
+       "why": "npm fetches them again on the next install",
+       "clearable": true
+      },
+      {
+       "id": "uv",
+       "label": "Python packages (uv)",
+       "bytes": 708669603,
+       "tag": "comes back",
+       "why": "uv downloads them again when a project needs them",
+       "clearable": true
+      },
+      {
+       "id": "go",
+       "label": "Go build cache",
+       "bytes": 644245094,
+       "tag": "comes back",
+       "why": "Go rebuilds it on the next build",
+       "clearable": true
+      },
+      {
+       "id": "trash",
+       "label": "Trash",
+       "bytes": 214748364,
+       "tag": "check first",
+       "why": "What you deleted: look before you empty it",
+       "clearable": false
+      }
+     ]
+    }
+   },
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-2700s",
+      "stale": false,
+      "root": "/home/ada/Projects",
+      "reclaimable": 36000000000.0,
+      "safe": 29000000000.0,
+      "caution": 7000000000.0,
+      "protected": 12,
+      "idle": {
+       "days": 30,
+       "projects": 5,
+       "bytes": 31800000000.0,
+       "kinds": [
+        {
+         "kind": "node_modules",
+         "bytes": 22000000000.0,
+         "count": 19
+        },
+        {
+         "kind": "target",
+         "bytes": 6100000000.0,
+         "count": 4
+        },
+        {
+         "kind": ".next",
+         "bytes": 2400000000.0,
+         "count": 6
+        },
+        {
+         "kind": "dist",
+         "bytes": 900000000.0,
+         "count": 11
+        },
+        {
+         "kind": ".venv",
+         "bytes": 400000000.0,
+         "count": 2
+        }
+       ]
+      },
+      "kinds": [
+       {
+        "kind": "node_modules",
+        "bytes": 22000000000.0,
+        "count": 19
+       },
+       {
+        "kind": "target",
+        "bytes": 6100000000.0,
+        "count": 4
+       },
+       {
+        "kind": ".next",
+        "bytes": 2400000000.0,
+        "count": 6
+       },
+       {
+        "kind": "dist",
+        "bytes": 900000000.0,
+        "count": 11
+       },
+       {
+        "kind": ".venv",
+        "bytes": 400000000.0,
+        "count": 2
+       }
+      ],
+      "projects": [
+       {
+        "name": "old-shop",
+        "path": "/home/ada/Projects/old-shop",
+        "bytes": 9400000000.0,
+        "idleDays": 212
+       },
+       {
+        "name": "sweep-ui",
+        "path": "/home/ada/Projects/kuwai/.worktrees/sweep-ui",
+        "bytes": 6300000000.0,
+        "idleDays": 44
+       },
+       {
+        "name": "rust-raytracer",
+        "path": "/home/ada/Projects/rust-raytracer",
+        "bytes": 6100000000.0,
+        "idleDays": 130
+       },
+       {
+        "name": "hackathon-2025",
+        "path": "/home/ada/Projects/hackathon-2025",
+        "bytes": 3800000000.0,
+        "idleDays": 340
+       },
+       {
+        "name": "blog",
+        "path": "/home/ada/Projects/blog",
+        "bytes": 1200000000.0,
+        "idleDays": 61
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "cleanup/caches-cached-refreshing",
+   "name": "cleanup",
+   "panel": "CleanupPanel",
+   "kind": "typical",
+   "props": {
+    "view": "caches"
+   },
+   "set": [
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "storage",
+      {
+       "at": 0,
+       "disk": {
+        "total": 511101108224,
+        "used": 384184824627,
+        "free": 126701535232
+       },
+       "items": [
+        {
+         "id": "pacman",
+         "label": "Package downloads (pacman)",
+         "bytes": 10522669875,
+         "tag": "check first",
+         "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+         "clearable": false
+        },
+        {
+         "id": "bun",
+         "label": "Bun downloads",
+         "bytes": 2899102924,
+         "tag": "comes back",
+         "why": "Bun fetches them again on the next install",
+         "clearable": true
+        },
+        {
+         "id": "npm",
+         "label": "npm downloads",
+         "bytes": 1503238553,
+         "tag": "comes back",
+         "why": "npm fetches them again on the next install",
+         "clearable": true
+        },
+        {
+         "id": "uv",
+         "label": "Python packages (uv)",
+         "bytes": 708669603,
+         "tag": "comes back",
+         "why": "uv downloads them again when a project needs them",
+         "clearable": true
+        },
+        {
+         "id": "go",
+         "label": "Go build cache",
+         "bytes": 644245094,
+         "tag": "comes back",
+         "why": "Go rebuilds it on the next build",
+         "clearable": true
+        },
+        {
+         "id": "trash",
+         "label": "Trash",
+         "bytes": 214748364,
+         "tag": "check first",
+         "why": "What you deleted: look before you empty it",
+         "clearable": false
+        }
+       ]
+      }
+     ]
+    ]
+   ]
+  },
+  {
    "id": "cleanup/caches-worst",
    "name": "cleanup",
    "panel": "CleanupPanel",
@@ -15693,34 +17005,81 @@
    ],
    "kind": "worst",
    "props": {
-    "ports": [
-     {
-      "port": 3000,
-      "proc": "node",
-      "what": "next dev",
-      "project": "my-site",
-      "pid": 4242,
-      "start": 123,
-      "age": 86400,
-      "agent": "Codex",
-      "local": true
-     },
-     {
-      "port": 5173,
-      "proc": "node",
-      "what": "vite",
-      "project": "a-much-longer-project-name-for-the-dashboard",
-      "pid": 4343,
-      "start": 124,
-      "age": 1800,
-      "agent": "Claude",
-      "local": false
-     }
-    ],
     "forcePid": 4242,
     "forceStart": "123",
     "stopNote": ":3000 didn't stop · Force stop ends it"
-   }
+   },
+   "late": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       },
+       {
+        "port": 5432,
+        "host": "192.168.1.20",
+        "proc": "postgres",
+        "what": "postgres",
+        "project": "household",
+        "pid": 4303,
+        "start": 1003,
+        "age": 172800,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 92600000,
+        "cpu": 0.4,
+        "local": false
+       },
+       {
+        "port": 8080,
+        "host": "0.0.0.0",
+        "proc": "python",
+        "what": "uvicorn api",
+        "project": "shopfront",
+        "pid": 4304,
+        "start": 1004,
+        "age": 540,
+        "agent": "agy",
+        "parentApp": "Kitty",
+        "memBytes": 145000000,
+        "cpu": 5.7,
+        "local": false
+       }
+      ]
+     ]
+    ]
+   ]
   },
   {
    "id": "lock/rest",

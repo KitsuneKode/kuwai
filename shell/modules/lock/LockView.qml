@@ -94,6 +94,7 @@ Item {
             anchors.fill: parent
             opacity: sharp.status === Image.Ready ? 1 : 1 - view.u
             layer.enabled: true
+            layer.smooth: true
             Image {
                 id: wall
                 anchors.fill: parent
@@ -114,6 +115,7 @@ Item {
         Item {
             anchors.fill: parent
             layer.enabled: visible
+            layer.smooth: true
             property real artFade: view.artShown ? 1 : 0
             Behavior on artFade { NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
             opacity: artFade * (1 - view.u)
@@ -207,7 +209,7 @@ Item {
                 visible: SystemStats.weatherTemp !== "" || Notifs.muted
                 spacing: Theme.s5
                 ClockChip { visible: SystemStats.weatherTemp !== ""; glyph: SystemStats.weatherGlyph; text: SystemStats.weatherTemp; size: clockFace.lineSize; color: view.tint }
-                ClockChip { visible: Notifs.muted; glyph: "\u{f0594}"; text: "Focus"; size: clockFace.lineSize; color: view.tint }
+                ClockChip { visible: Notifs.muted; glyph: "\u{f0594}"; text: "Do Not Disturb"; size: clockFace.lineSize; color: view.tint }
             }
         }
 

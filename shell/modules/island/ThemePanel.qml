@@ -684,12 +684,11 @@ FocusScope {
                 visible: picker.mode === "themes" && !!preview.it && !preview.it.thumb
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Theme.s4 }
                 spacing: Theme.s2
-                Text {
+                Icon {
                     visible: Theme.textScale <= 1.25
-                    textFormat: Text.PlainText
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "\u{f01da}"
-                    font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphL
+                    name: "palette"
+                    size: Theme.glyphL
                     color: Theme.textSecondary
                 }
                 Label {
@@ -745,12 +744,12 @@ FocusScope {
             }
             Timer { id: previewDwell; property bool ready: false; interval: 250; onTriggered: ready = true }
             Connections { target: picker; function onCurrentChanged() { previewDwell.ready = false; previewDwell.restart(); } function onModeChanged() { previewDwell.ready = false; previewDwell.restart(); } }
-            Text {
+            Row {
                 visible: !!preview.it && !!preview.it.off
                 anchors.centerIn: parent
-                text: "\u{f0e09}  Still wallpaper"
-                font.family: Theme.fontGlyph; font.pixelSize: 15
-                color: Theme.textSecondary
+                spacing: Theme.s2
+                Icon { anchors.verticalCenter: parent.verticalCenter; name: "image"; size: Theme.sp(15); color: Theme.textSecondary }
+                Label { anchors.verticalCenter: parent.verticalCenter; text: "Still wallpaper"; size: Theme.tCallout; color: Theme.textSecondary }
             }
         }
         // Loading: the picture, the name and the palette strip, where they'll be.
@@ -805,11 +804,10 @@ FocusScope {
                 spacing: 6
                 Accessible.role: Accessible.StatusBar
                 Accessible.name: words
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: applyLine.busy ? "\u{f0772}" : picker.applyError !== "" ? "\u{f0026}" : "\u{f012c}"      // turning · alert · check
-                    font.family: Theme.fontGlyph; font.pixelSize: Theme.tCallout
+                    name: applyLine.busy ? "spinner" : picker.applyError !== "" ? "warning" : "check"
+                    size: Theme.sp(Theme.tCallout)
                     color: picker.applyError !== "" && !applyLine.busy ? Theme.orange : applyLine.busy ? Theme.textSecondary : Theme.green
                     RotationAnimation on rotation { running: applyLine.busy && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
                     onVisibleChanged: rotation = 0
@@ -1019,22 +1017,22 @@ FocusScope {
                 height: Math.round(width * 0.5625)
                 radius: Theme.r2
                 color: card.modelData.bg || Theme.pill
-                Text {
+                Icon {
                     visible: !!card.modelData.off
                     anchors.centerIn: parent
-                    text: "\u{f0e09}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphL
                     color: Theme.textTertiary
+                    name: "image"
+                    size: Theme.glyphL
                 }
                 Column {
                     visible: !card.modelData.off && picker.mode === "themes" && !card.modelData.thumb
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Theme.s2; verticalCenterOffset: -2 }
                     spacing: Theme.s1
-                    Text {
+                    Icon {
                         visible: Theme.textScale <= 1.25
-                        textFormat: Text.PlainText
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: "\u{f01da}"
-                        font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphS
+                        name: "palette"
+                        size: Theme.glyphS
                         color: Theme.textSecondary
                     }
                     Label {
@@ -1099,8 +1097,8 @@ FocusScope {
                         Rectangle { required property var modelData; width: shot.width / card.modelData.palette.length; height: 5; color: modelData }
                     }
                 }
-                scale: cardArea.pressed ? 0.97 : 1
-                Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                scale: cardArea.pressed ? Theme.pressScale : 1
+                Behavior on scale { NumberAnimation { duration: cardArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             }
             // Selection ring (keyboard / pointer) and the current one's check.
             Rectangle {
@@ -1116,10 +1114,9 @@ FocusScope {
                 anchors { right: shot.right; top: shot.top; margins: 8 }
                 width: 22; height: 22; radius: 11
                 color: Theme.chip
-                Text {
+                Icon {
                     id: spinGlyph
-                    textFormat: Text.PlainText
-                    anchors.centerIn: parent; text: "\u{f0772}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.tBody; color: Theme.textPrimary
+                    anchors.centerIn: parent; name: "spinner"; size: Theme.sp(Theme.tBody); color: Theme.textPrimary
                     // By id: `parent` went null while a closing panel tore the cards down (81 warnings a close).
                     RotationAnimation on rotation { running: spinGlyph.visible && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
                 }
@@ -1129,7 +1126,7 @@ FocusScope {
                 anchors { right: shot.right; top: shot.top; margins: 8 }
                 width: 22; height: 22; radius: 11
                 color: Theme.accent
-                Text { anchors.centerIn: parent; text: "\u{f012c}"; font.family: Theme.fontGlyph; font.pixelSize: 13; color: Theme.onAccent }
+                Icon { anchors.centerIn: parent; color: Theme.onAccent; name: "check"; size: 13 }
             }
             Row {
                 anchors { left: shot.left; leftMargin: 2; top: shot.bottom; topMargin: 8 }
@@ -1149,11 +1146,11 @@ FocusScope {
                     visible: picker.mode === "themes"
                     anchors.verticalCenter: parent.verticalCenter
                     width: 24; height: 24
-                    Text {
-                        textFormat: Text.PlainText
+                    Icon {
                         anchors.centerIn: parent
-                        text: picker.favs.includes(card.modelData.name) ? "\u{f04ce}" : "\u{f04d2}"
-                        font.family: Theme.fontGlyph; font.pixelSize: Theme.tSub
+                        name: "star"
+                        style: picker.favs.includes(card.modelData.name) ? "fill" : "auto"
+                        size: Theme.sp(Theme.tSub)
                         color: picker.favs.includes(card.modelData.name) ? Theme.yellow : (card.on ? Theme.textTertiary : "transparent")
                     }
                     MouseArea {
@@ -1269,14 +1266,14 @@ FocusScope {
                 radius: Theme.r2
                 color: cmdArea.containsMouse ? Theme.tileHover : Theme.tileRest
                 Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                Text {
-                    textFormat: Text.PlainText
+                Label {
                     id: cmdText
                     x: 12; y: 10
                     width: parent.width - 24
                     wrapMode: Text.WrapAnywhere
                     text: picker.guideNow.cmd
-                    font.family: Theme.fontMono; font.pixelSize: Theme.tSub
+                    size: Theme.tSub
+                    font.family: Theme.fontMono
                     color: Theme.textPrimary
                 }
                 MouseArea { id: cmdArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: picker.copyCmd(picker.guideNow.cmd) }

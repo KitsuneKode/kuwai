@@ -72,8 +72,6 @@ FocusScope {
                 radius: 14
                 color: Theme.wash(1)
                 clip: true
-                scale: card.on ? 1 : 0.97
-                Behavior on scale { NumberAnimation { duration: Theme.reduceMotion ? 0 : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
                 ScreencopyView {
                     anchors.fill: parent
@@ -151,6 +149,7 @@ FocusScope {
             Accessible.onPressAction: { Switcher.index = card.index; Switcher.commit(); }
         }
     }
+    ScrollFade { flickable: row; horizontal: true }
 
     // ── Footer ───────────────────────────────────────────────────────────
     Row {
@@ -173,11 +172,11 @@ FocusScope {
         visible: sw.count === 0
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Theme.s5 }
         spacing: Theme.s1
-        Text {
+        Icon {
             anchors.horizontalCenter: parent.horizontalCenter
-            textFormat: Text.PlainText
-            text: "\u{f05b2}"
-            font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphL
+            name: "app-window"
+            style: "duotone"
+            size: Theme.sp(Theme.glyphL)
             color: Theme.textTertiary
         }
         Label {

@@ -355,9 +355,9 @@ Item {
                 Behavior on opacity { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 Repeater {
                     model: [
-                        { g: "\u{f04ae}", on: () => hover.player.previous(), ok: hover.player && hover.player.canGoPrevious },
-                        { g: hover.player && hover.player.isPlaying ? "\u{f03e4}" : "\u{f040a}", on: () => hover.player.togglePlaying(), ok: hover.player && hover.player.canTogglePlaying, big: true },
-                        { g: "\u{f04ad}", on: () => hover.player.next(), ok: hover.player && hover.player.canGoNext }
+                        { g: "skip-back", on: () => hover.player.previous(), ok: hover.player && hover.player.canGoPrevious },
+                        { g: hover.player && hover.player.isPlaying ? "pause" : "play", on: () => hover.player.togglePlaying(), ok: hover.player && hover.player.canTogglePlaying, big: true },
+                        { g: "skip-forward", on: () => hover.player.next(), ok: hover.player && hover.player.canGoNext }
                     ]
                     Rectangle {
                         id: tb
@@ -365,12 +365,12 @@ Item {
                         width: Theme.sp(32); height: Theme.sp(30); radius: height / 2
                         opacity: modelData.ok ? 1 : 0.35
                         color: tbArea.containsMouse ? Theme.pillHover : "transparent"
-                        scale: tbArea.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
-                        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                        scale: tbArea.pressed ? Theme.pressScaleSmall : 1
+                        Behavior on scale { NumberAnimation { duration: tbArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         Icon { anchors.centerIn: parent; nerd: tb.modelData.g; style: "fill"; size: tb.modelData.big ? Theme.sp(Theme.tTitle3) : Theme.sp(Theme.tCallout); color: Theme.textPrimary }
                         MouseArea { id: tbArea; anchors.fill: parent; enabled: tb.modelData.ok; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tb.modelData.on() }
                         Accessible.role: Accessible.Button
-                        Accessible.name: tb.modelData.big ? (hover.player && hover.player.isPlaying ? "Pause" : "Play") : tb.modelData.g === "\u{f04ae}" ? "Previous track" : "Next track"
+                        Accessible.name: tb.modelData.big ? (hover.player && hover.player.isPlaying ? "Pause" : "Play") : tb.modelData.g === "skip-back" ? "Previous track" : "Next track"
                         Accessible.onPressAction: if (tb.modelData.ok) tb.modelData.on()
                     }
                 }
@@ -428,10 +428,10 @@ Item {
         property int machineLit: 0
         Repeater {
             model: [
-                { k: "CPU", g: "\u{f061a}", on: 0.70, off: 0.55, v: () => SystemStats.cpu, line: () => "CPU " + Math.round(SystemStats.cpu * 100) + "% · " + SystemStats.cores.length + " threads" },
-                { k: "Memory", g: "\u{f035b}", on: 0.85, off: 0.78, v: () => SystemStats.mem, line: () => "Memory " + Math.round(SystemStats.mem * 100) + "% · " + SystemStats.bytes(SystemStats.memUsed) + " of " + SystemStats.bytes(SystemStats.memTotal) },
-                { k: "GPU", g: "\u{f08ae}", on: 0.70, off: 0.55, v: () => SystemStats.gpuState === "suspended" ? 0 : SystemStats.gpu, line: () => SystemStats.gpuState === "suspended" ? "NVIDIA asleep · Intel drives the screens" : "GPU " + Math.round(SystemStats.gpu * 100) + "% · " + SystemStats.gpuTemp + "°" },
-                { k: "Temp", g: "\u{f050f}", on: 0.80, off: 0.72, v: () => Math.min(1, SystemStats.cpuTemp / 100), line: () => "CPU " + SystemStats.cpuTemp + "° · GPU " + SystemStats.gpuTemp + "°", temp: true }
+                { k: "CPU", g: "cpu", on: 0.70, off: 0.55, v: () => SystemStats.cpu, line: () => "CPU " + Math.round(SystemStats.cpu * 100) + "% · " + SystemStats.cores.length + " threads" },
+                { k: "Memory", g: "memory", on: 0.85, off: 0.78, v: () => SystemStats.mem, line: () => "Memory " + Math.round(SystemStats.mem * 100) + "% · " + SystemStats.bytes(SystemStats.memUsed) + " of " + SystemStats.bytes(SystemStats.memTotal) },
+                { k: "GPU", g: "circuitry", on: 0.70, off: 0.55, v: () => SystemStats.gpuState === "suspended" ? 0 : SystemStats.gpu, line: () => SystemStats.gpuState === "suspended" ? "NVIDIA asleep · Intel drives the screens" : "GPU " + Math.round(SystemStats.gpu * 100) + "% · " + SystemStats.gpuTemp + "°" },
+                { k: "Temp", g: "thermometer", on: 0.80, off: 0.72, v: () => Math.min(1, SystemStats.cpuTemp / 100), line: () => "CPU " + SystemStats.cpuTemp + "° · GPU " + SystemStats.gpuTemp + "°", temp: true }
             ]
             delegate: StatRing {
                 required property var modelData
@@ -448,12 +448,10 @@ Item {
                 color: !modelData.temp ? Theme.accent : SystemStats.cpuTemp >= 90 ? Theme.red : SystemStats.cpuTemp >= 80 ? Theme.orange : Theme.green
                 // What it measures, inside the ring (chip, memory, card, thermometer):
                 // four bare rings beside the agents' logos read as four more agents.
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     anchors.centerIn: parent
-                    text: parent.modelData.g
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: 12
+                    name: parent.modelData.g
+                    size: Theme.sp(12)
                     color: Theme.textSecondary
                 }
                 HoverHandler {
@@ -480,7 +478,7 @@ Item {
                 required property var modelData
                 readonly property var e: modelData
                 width: mediaRow.ring; height: mediaRow.ring
-                function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : mag.e.tint; }
+                function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : Theme.accent; }
                 StatRing {
                     size: mediaRow.ring; stroke: 2.5
                     value: mag.e.session ? Math.max(0, mag.e.session.left) : 0
@@ -650,7 +648,7 @@ Item {
                         width: agents.col
                         height: Theme.statRingSize + 18
                         readonly property real rx: (width - Theme.statRingSize) / 2
-                        function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : ag.e.tint; }
+                        function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : Theme.accent; }
                         // Outer: the session window.
                         StatRing {
                             x: ag.rx
@@ -770,31 +768,31 @@ Item {
                 readonly property bool spkMuted: !!sink && !!sink.audio && sink.audio.muted
                 readonly property int vol: sink && sink.audio ? Math.round(sink.audio.volume * 100) : 0
                 items: [
-                    { id: "caffeine", glyph: "\u{f0176}", on: Caffeine.on, tone: Theme.yellow, alert: Caffeine.on,
+                    { id: "caffeine", icon: "coffee", on: Caffeine.on, tone: Theme.yellow, alert: Caffeine.on,
                       tip: Caffeine.on ? "Caffeine on, " + Caffeine.endsText : Caffeine.working ? Caffeine.why + " (no sleep; screens still lock)" : "Caffeine: keep the screen on", toggle: () => Caffeine.toggle() },
-                    { id: "mic", glyph: "\u{f036c}", glyphOff: "\u{f036d}", on: !micMuted, alert: micMuted,
+                    { id: "mic", icon: "microphone", iconOff: "microphone-slash", on: !micMuted, alert: micMuted,
                       tone: Activities.micInUse ? Theme.orange : Theme.textPrimary, offTone: Theme.red,
                       tip: (micMuted ? "Microphone muted" : "Microphone on")
                           + (Activities.micName ? " · " + Activities.micName : "")
                           + (Activities.voxListening ? "" : (!micMuted && Activities.micInUse && Activities.micUseSummary ? " · in use by " + Activities.micUseSummary : "")),
                       toggle: () => { if (src && src.audio) src.audio.muted = !src.audio.muted; } },
-                    { id: "speaker", glyph: vol >= 60 ? "\u{f057e}" : vol >= 25 ? "\u{f0580}" : "\u{f057f}", glyphOff: "\u{f075f}", on: !spkMuted, alert: spkMuted,
+                    { id: "speaker", icon: vol >= 60 ? "speaker-high" : vol >= 25 ? "speaker-low" : "speaker-none", iconOff: "speaker-x", on: !spkMuted, alert: spkMuted,
                       tone: Theme.textPrimary, offTone: Theme.red,
                       tip: (spkMuted ? "Muted" : "Volume " + vol + "%") + " · scroll to change",
                       toggle: () => { if (sink && sink.audio) sink.audio.muted = !sink.audio.muted; },
                       wheel: steps => { if (sink && sink.audio) { sink.audio.muted = false; sink.audio.volume = Math.max(0, Math.min(1.5, Math.round((sink.audio.volume + steps * 0.05) * 20) / 20)); } } },
-                    { id: "focus", glyph: "\u{f0594}", on: Notifs.dnd, alert: Notifs.dnd, tone: Theme.focus,
+                    { id: "dnd", icon: "moon-stars", on: Notifs.dnd, alert: Notifs.dnd, tone: Theme.focus,
                       tip: Notifs.dnd ? "Do Not Disturb is on: notifications held" : "Do Not Disturb", toggle: () => { Notifs.toggleUserDnd(); } },
-                    { id: "night", glyph: "\u{f0599}", on: Display.nightOn, alert: false, tone: Theme.orange,
+                    { id: "night", icon: "sun-horizon", on: Display.nightOn, alert: false, tone: Theme.accent,
                       tip: Display.nightHeld ? "Night Shift paused while Accurate" : Display.nightOn ? "Night Shift on" : "Night Shift", toggle: () => Display.toggleNight() },
                     // Display preset: scroll through them here; click opens Controls.
-                    { id: "display", glyph: "\u{f0379}", on: Display.preset !== "everyday", alert: false, tone: Theme.cyan,
+                    { id: "display", icon: "monitor", on: Display.preset !== "everyday", alert: false, tone: Theme.cyan,
                       tip: "Display: " + Display.presetInfo(Display.preset).label
                           + (Display.auto !== "" && Display.choice === "everyday" ? " (automatic)" : "") + " · scroll to change",
                       toggle: () => Notifs.toggleCenter("controls", "pointer", hover.bar.screenName),
                       wheel: steps => Display.cyclePreset(steps > 0 ? 1 : -1) },
                     // The AI assistant: lit while it works, a dot when it needs you; click opens it.
-                    { id: "assistant", glyph: "\u{f0674}", on: OllamaService.streaming, alert: !!OllamaService.pendingRequest, tone: Theme.accent,
+                    { id: "assistant", icon: "sparkle", on: OllamaService.streaming, alert: !!OllamaService.pendingRequest, tone: Theme.accent,
                       tip: OllamaService.pendingRequest ? "Assistant: needs you" : OllamaService.streaming ? "Assistant: " + (OllamaService.bgLabel || "working") : "Assistant · Super+Ctrl+Shift+A",
                       toggle: () => Assistant.show() }
                 ]
@@ -812,11 +810,11 @@ Item {
         // where that is.
         QuickIcon {
             anchors.verticalCenter: parent.verticalCenter
-            glyph: "\u{f029a}"
+            icon: "gauge"
             on: Island.panel === "system" || Island.panel === "usage"
             tone: Theme.accent
             badge: Limits.agentsOut.length > 0
-            badgeTone: Theme.orange
+            badgeTone: Theme.red
             tip: Limits.agentsOut.length ? "Usage: " + Limits.agentsOut.length + " agent" + (Limits.agentsOut.length === 1 ? "" : "s") + " out"
                 : "System: CPU, memory, GPU, modes"
             onClicked: Island.open(Limits.agentsOut.length ? "usage" : "system", hover.bar.screenName, "pointer", "island")
@@ -856,8 +854,8 @@ Item {
                 width: updRow.implicitWidth + 16
                 Behavior on width { NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 clip: true
-                scale: updArea.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
-                Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                scale: updArea.pressed ? Theme.pressScaleSmall : 1
+                Behavior on scale { NumberAnimation { duration: updArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 readonly property bool hot: updArea.containsMouse
                 color: Qt.alpha(Theme.accent, Updates.running ? 0.12 : hot ? 0.28 : 0.16)
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
@@ -931,14 +929,14 @@ Item {
                     anchorHovered: updArea.containsMouse
                     window: hover.bar
                     items: Updates.running ? [
-                        { text: "Show progress", glyph: "\u{f06b0}", triggered: () => Island.open("updates", hover.bar.screenName, "pointer", "island") }
+                        { text: "Show progress", glyph: "arrow-clockwise", triggered: () => Island.open("updates", hover.bar.screenName, "pointer", "island") }
                     ] : [
-                        { text: "Review and update", glyph: "\u{f06b0}", triggered: () => Island.open("updates", hover.bar.screenName, "pointer", "island") },
-                        { text: updMenu.confirmAll ? (Updates.aurLive.length && !Updates.aurReadOnly ? "Click again: AUR without review" : "Click again: update everything") : "Update everything now", glyph: "\u{f0e4f}", danger: updMenu.confirmAll, keepOpen: !updMenu.confirmAll,
+                        { text: "Review and update", glyph: "arrow-clockwise", triggered: () => Island.open("updates", hover.bar.screenName, "pointer", "island") },
+                        { text: updMenu.confirmAll ? (Updates.aurLive.length && !Updates.aurReadOnly ? "Click again: AUR without review" : "Click again: update everything") : "Update everything now", glyph: "lightbulb", danger: updMenu.confirmAll, keepOpen: !updMenu.confirmAll,
                           enabled: Updates.runnableCount > 0, triggered: () => { if (!updMenu.confirmAll) { updMenu.confirmAll = true; return; } Updates.runAll(); } },
-                        { text: "Update in a terminal", glyph: "\u{f018d}", triggered: () => Updates.terminal() },
+                        { text: "Update in a terminal", glyph: "terminal", triggered: () => Updates.terminal() },
                         { isSeparator: true },
-                        { text: "Check again", glyph: "\u{f0450}", triggered: () => Updates.check() }
+                        { text: "Check again", glyph: "arrows-clockwise", triggered: () => Updates.check() }
                     ]
                 }
                 Tip {

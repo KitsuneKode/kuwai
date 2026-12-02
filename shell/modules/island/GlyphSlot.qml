@@ -19,6 +19,7 @@ Item {
     visible: k > 0.01
     scale: Theme.reduceMotion ? 1 : 0.25 + 0.75 * k
     layer.enabled: !Theme.reduceMotion && k > 0.01 && k < 0.99
+    layer.smooth: true
     layer.effect: MultiEffect { blurEnabled: true; blurMax: Theme.s1; blur: 1 - slot.k; autoPaddingEnabled: true }
     Icon {
         anchors.centerIn: parent

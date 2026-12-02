@@ -268,6 +268,8 @@ Item {
                     Accessible.onPressAction: menu.pick(row.modelData)
                 }
             }
+            ScrollFade { flickable: list }
+            ScrollHint { flickable: list; inside: true }
         }
     }
 }

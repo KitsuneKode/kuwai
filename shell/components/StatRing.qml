@@ -42,8 +42,7 @@ Item {
                 PathAngleArc { centerX: ring.size / 2; centerY: ring.size / 2; radiusX: ring.size / 2 - ring.stroke / 2 - 1; radiusY: ring.size / 2 - ring.stroke / 2 - 1; startAngle: -90; sweepAngle: 360 * Math.max(0.005, Math.min(1, ring.shown)) }
             }
         }
-        // The number morphs digit by digit when it changes (TextMorph, quick).
-        TextMorph { visible: ring.text !== ""; anchors.centerIn: parent; text: ring.text; size: Theme.tCaption; weight: Theme.wSemibold; rounded: true; duration: Theme.morphSmallMs; stagger: 25 }
+        Label { visible: ring.text !== ""; anchors.centerIn: parent; text: ring.text; size: Theme.tCaption; weight: Theme.wSemibold; rounded: true; tabular: true }
     }
     Label { visible: ring.label !== ""; anchors.horizontalCenter: parent.horizontalCenter; text: ring.label; size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textSecondary }
   }

@@ -72,7 +72,7 @@ describe("islandCarousel", () => {
     test("Moments leaves Needs-you to the split capsules only while they can show it", () => {
         const moments = readFileSync(resolve(ROOT, "shell/services/Moments.qml"), "utf8");
         expect(moments).toContain("readonly property bool splitOwnsNeeds: Settings.islandSplit && !Settings.islandTucked");
-        expect(moments).toContain("if (needs && root.splitOwnsNeeds) return;");
+        expect(moments).toContain("if (root.splitOwnsNeeds && (needs || st === \"done\")) return;");
         expect(moments).toContain('if (tone === "caution" && !/limit/.test(s) && root.splitOwnsNeeds) return;');
         expect(moments).not.toContain("if (needs && Settings.islandSplit) return;");
     });

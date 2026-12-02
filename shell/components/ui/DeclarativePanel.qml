@@ -217,7 +217,7 @@ FocusScope {
                         height: parent.height
                         radius: parent.radius
                         color: dp.vis && dp.vis.buckets.length ? dp.toneColour(dp.vis.buckets[0].tone) : Theme.cyan
-                        Behavior on width { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.quickMs } }
+                        Behavior on width { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     }
                 }
                 Label {

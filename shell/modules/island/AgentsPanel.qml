@@ -89,6 +89,7 @@ FocusScope {
     property bool inStrip: false
     readonly property string headerMeta: [needN ? needN + " need" + (needN === 1 ? "s" : "") + " you" : "", workN ? workN + " working" : ""].filter(x => x).join(" · ")
     readonly property color headerMetaTone: needN ? Theme.orange : Theme.textTertiary
+    function markAllRead() { Kittymux.ackAll(); }
 
     // "claude-opus-5-5" → "Opus 5.5", "grok-4.7" → "Grok 4.7", "gpt-6.1-sol" → "GPT-6.1 Sol".
     function modelName(m) {
@@ -111,7 +112,8 @@ FocusScope {
 
     // ── One list: kittymux panes, then T3 threads, by how much they need you ─
     readonly property var sections: [...new Set(rows.map(r => r.section))]
-    readonly property string phase: rows.length > 0 ? "content" : Kittymux.available && !Kittymux.loaded ? "loading" : "empty"
+    readonly property string phase: rows.length > 0 ? "content"
+        : (Kittymux.available && !Kittymux.loaded) || (T3Code.alive && T3Code.lastGoodAt === 0) ? "loading" : "empty"
     readonly property var rows: {
         const out = [];
         for (const x of Agents.sessions) {
@@ -264,7 +266,7 @@ FocusScope {
         else if (e.key === Qt.Key_Up) sel = Math.max(0, sel - 1);
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) go(rows[sel]);
         else if (e.key === Qt.Key_U) { Island.open("usage", Island.screen, "key"); }
-        else if (e.key === Qt.Key_A) Kittymux.ackAll();
+        else if (e.key === Qt.Key_A) ap.markAllRead();
         else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && rows[sel]) {
             if (canDismiss(rows[sel])) dismiss(rows[sel]);
             else if (rows[sel].event) Kittymux.ack(rows[sel].event);     // a waiting one: marked read, still listed
@@ -301,10 +303,16 @@ FocusScope {
             }
         }
 
-        // ── Empty: say so, and how to start one ─────────────────────────
-        Skeleton {
+        SkeletonRows {
             visible: ap.phase === "loading"
-            width: parent.width; height: Theme.sp(64); radius: Theme.r3
+            width: parent.width
+            count: 3
+            plates: true
+            rowH: Theme.sp(64)
+            mark: Theme.sp(Theme.s5)
+            markRadius: Theme.r1
+            inset: Theme.s3
+            trail: Theme.sp(24)
         }
         Label {
             visible: ap.phase === "loading"
@@ -327,6 +335,8 @@ FocusScope {
         ListView {
             id: list
             visible: ap.phase === "content"
+            opacity: visible ? 1 : 0
+            Behavior on opacity { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             width: parent.width
             readonly property real others: (head.visible ? head.height + col.spacing : 0) + (footRow.visible ? footRow.height + col.spacing : 0)
                 + (keyHints.visible ? keyHints.height + col.spacing : 0) + (health.visible ? health.height + col.spacing : 0)
@@ -343,6 +353,9 @@ FocusScope {
             // the rows below rise into its place, together, not one after the other.
             remove: Transition { PauseAnimation { duration: Theme.reduceMotion ? 0 : Theme.swipeOutMs } }
             displaced: Transition {
+                NumberAnimation { property: "y"; duration: Theme.reduceMotion ? 0 : Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
+            }
+            move: Transition {
                 NumberAnimation { property: "y"; duration: Theme.reduceMotion ? 0 : Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
             }
             // One highlight for the list (fluid hover): it glides from row to row
@@ -376,13 +389,12 @@ FocusScope {
                         source: row.modelData.section === "T3 Code" && row.headH > 0 ? NotifAdapters.entryIcon("t3code") : ""
                         smooth: true; mipmap: true
                     }
-                    Text {
+                    Icon {
                         visible: row.modelData.section === "Terminal" || row.modelData.section === "Desktop"
                         anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        text: row.modelData.section === "Desktop" ? "\u{f0379}" : "\u{f018d}"
-                        font.family: Theme.fontGlyph; font.pixelSize: Theme.tSub
                         color: Theme.textTertiary
+                        name: row.modelData.section === "Desktop" ? "monitor" : "terminal"
+                        size: Theme.tSub
                     }
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
@@ -446,7 +458,7 @@ FocusScope {
                     ContextMenuSeparator {}
                     ContextMenuItem { text: "Mark read"; visible: !!row.modelData.event && !row.dismissable; onTriggered: Kittymux.ack(row.modelData.event) }
                     ContextMenuItem { text: row.modelData.src === "recent" ? "Forget" : "Remove from here"; glyph: "\u{f0156}"; shortcut: "⌫"; visible: row.dismissable; onTriggered: swipe.away(1) }
-                    ContextMenuItem { text: "Mark all read"; shortcut: "A"; visible: (Kittymux.attention || []).length > 1; onTriggered: Kittymux.ackAll() }
+                    ContextMenuItem { text: "Mark all read"; shortcut: "A"; visible: (Kittymux.attention || []).length > 1; onTriggered: ap.markAllRead() }
                 }
                 opacity: swipe.fade
                 transform: Translate { x: swipe.offset }
@@ -505,12 +517,11 @@ FocusScope {
                                 required property int index
                                 readonly property bool newest: index === (row.modelData.steps || []).length - 1
                                 spacing: 6
-                                Text {
+                                Icon {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    textFormat: Text.PlainText
-                                    text: stepRow.newest ? "\u{f0142}" : "\u{f012c}"
-                                    font.family: Theme.fontGlyph; font.pixelSize: Theme.tFootnote
                                     color: stepRow.newest ? ap.tone("working") : Theme.textTertiary
+                                    name: stepRow.newest ? "caret-right" : "check"
+                                    size: Theme.tFootnote
                                 }
                                 Label {
                                     anchors.verticalCenter: parent.verticalCenter
@@ -567,7 +578,7 @@ FocusScope {
                     width: 22; height: 22; radius: Theme.r1
                     color: xHover.hovered ? Theme.pillHover : Theme.pill
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                    Text { anchors.centerIn: parent; text: "\u{f0156}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.tSub; color: Theme.textSecondary }
+                    Icon { anchors.centerIn: parent; color: Theme.textSecondary; name: "x"; size: Theme.tSub }
                     HoverHandler { id: xHover; margin: 8 }
                     TapHandler { margin: 8; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: swipe.away(1) }
                     Accessible.role: Accessible.Button
@@ -589,36 +600,21 @@ FocusScope {
         // The way on: how much they've got left, or the full list with recent ones to resume.
         Label {
             id: budgetNote
-            visible: ap.budgetLine !== ""
+            visible: ap.overBudget
             width: parent.width
             wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
-            text: ap.budgetLine + (ap.overBudget ? " · over" : "")
-            size: Theme.tFootnote; color: ap.overBudget ? Theme.orange : Theme.textTertiary
+            text: ap.budgetLine + " · over"
+            size: Theme.tFootnote; color: Theme.orange
             tabular: true
         }
-        Item {
+        Button {
             id: health
             visible: Providers.troubleLine !== ""
-            width: parent.width
-            height: visible ? Math.max(Theme.sp(Theme.s5), healthLine.implicitHeight) : 0
-            Rectangle {
-                id: healthDot
-                y: (Theme.sp(Theme.s5) - height) / 2
-                width: 6; height: 6; radius: Theme.r1
-                color: Theme.orange
-            }
-            Label {
-                id: healthLine
-                anchors { left: healthDot.right; leftMargin: Theme.s2; right: parent.right; verticalCenter: parent.verticalCenter }
-                wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
-                text: Providers.troubleLine
-                size: Theme.tFootnote; color: Theme.textSecondary
-            }
-            HoverHandler { cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: Island.open("usage", Island.screen, "pointer") }
-            Accessible.role: Accessible.Button
-            Accessible.name: Providers.troubleLine + ". Open Usage"
-            Accessible.onPressAction: Island.open("usage", Island.screen, "pointer")
+            kind: "quiet"; icon: "warning-circle"; tone: Theme.orange
+            height: Theme.sp(30); size: Theme.tFootnote
+            text: Providers.troubleLine + " ›"
+            onClicked: Island.open("usage", Island.screen, "pointer")
+            Accessible.name: Providers.troubleLine + ". Open Usage to sign in"
         }
         Row {
             id: footRow
@@ -634,10 +630,11 @@ FocusScope {
                 onClicked: Island.open("usage", Island.screen, "pointer")
             }
             Button {
+                id: markAll
                 visible: footRow.unread
                 width: footRow.usage ? (parent.width - parent.spacing) / 2 : parent.width
                 text: "Mark all read (" + ap.unreadN + ")"
-                onClicked: Kittymux.ackAll()
+                onClicked: ap.markAllRead()
             }
         }
     }

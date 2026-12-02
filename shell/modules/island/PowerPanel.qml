@@ -149,8 +149,8 @@ FocusScope {
                 readonly property bool on: power.current === index
                 readonly property color wash: modelData.danger || modelData.id === "reboot" || modelData.id === "firmware" ? Theme.red : Theme.accent
                 width: row.tileW; height: Math.max(96, tileCol.implicitHeight + 2 * Theme.s3)
-                scale: area.pressed && !modelData.hold ? 0.95 : 1
-                Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                scale: area.pressed && !modelData.hold ? Theme.pressScaleSmall : 1
+                Behavior on scale { NumberAnimation { duration: (area.pressed && !modelData.hold) ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
                 ClippingRectangle {
                     anchors.fill: parent

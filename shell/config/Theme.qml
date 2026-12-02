@@ -109,6 +109,8 @@ Singleton {
     readonly property color textSecondary: Qt.rgba(1, 1, 1, contrast ? 0.88 : 0.72)
     readonly property color textTertiary: Qt.rgba(1, 1, 1, contrast ? 0.74 : 0.56)
     readonly property color textDim: Qt.rgba(1, 1, 1, contrast ? 0.76 : 0.55)
+    readonly property color textDisabled: Qt.rgba(1, 1, 1, contrast ? 0.56 : 0.38)
+    readonly property real leadRead: 1.5
 
     readonly property color red: "#ff453a"
     readonly property color orange: "#ff9f0a"
@@ -441,10 +443,12 @@ Singleton {
     readonly property int durSettle: 260
     readonly property int durSlow: 400
     readonly property int durGentle: 700
-    readonly property real pressScale: 0.97
-    readonly property real pressScaleRow: 0.985
-    readonly property real pressScaleSmall: 0.96
+    readonly property real pressScale: reduceMotion ? 1 : 0.97
+    readonly property real pressScaleRow: reduceMotion ? 1 : 0.985
+    readonly property real pressScaleSmall: reduceMotion ? 1 : 0.96
+    readonly property real pressScaleHold: reduceMotion ? 1 : 0.92
     readonly property int pressMs: durFast
+    readonly property int pressReleaseMs: durBase
     readonly property int enterMs: durBase
     readonly property int exitMs: durFast
     readonly property int glideMs: durFast
@@ -477,6 +481,12 @@ Singleton {
     readonly property int wallCutMs: 1400
     readonly property int wallFadeMs: 120
     readonly property int handoffMs: 30
+    readonly property var staggerSteps: [40, 30, 20]
+    function staggerAt(i) {
+        let t = 0;
+        for (let k = 0; k < Math.min(i, staggerSteps.length); k++) t += staggerSteps[k];
+        return t;
+    }
     readonly property int settleMs: durSettle
     readonly property int kickMs: durInstant
     readonly property int bumpBackMs: 300

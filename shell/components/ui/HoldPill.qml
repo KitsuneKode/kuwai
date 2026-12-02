@@ -43,8 +43,8 @@ FocusScope {
     Item {
         id: plate
         anchors.fill: parent
-        scale: h.holding && !Theme.reduceMotion ? Theme.pressScale : 1
-        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        scale: h.holding ? Theme.pressScale : 1
+        Behavior on scale { NumberAnimation { duration: h.holding ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         Rectangle {
             y: 1
             width: plate.width; height: plate.height

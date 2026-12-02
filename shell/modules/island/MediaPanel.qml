@@ -135,8 +135,8 @@ FocusScope {
             // The shared cover: art, else a frame of the playing window (a film), else the note.
             ArtImage { id: cover; anchors.fill: parent; source: Media.art; px: 128; windowSource: np.p && !Media.art ? Media.windowShowing(np.p) : null }
             ImageEdge { radius: art.radius }
-            scale: artArea.pressed ? 0.96 : 1
-            Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            scale: artArea.pressed ? Theme.pressScaleSmall : 1
+            Behavior on scale { NumberAnimation { duration: artArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         }
         Column {
             id: titles
@@ -180,8 +180,8 @@ FocusScope {
                 font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphS
                 color: np.kind === "cider" && np.isLoved ? np.tint : Theme.textPrimary
                 opacity: act.running ? 0.5 : 1
-                scale: ctxArea.pressed ? 0.86 : 1
-                Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                scale: ctxArea.pressed ? Theme.pressScaleSmall : 1
+                Behavior on scale { NumberAnimation { duration: ctxArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             }
             MouseArea { id: ctxArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: np.contextAct() }
             Accessible.role: np.kind === "cider" ? Accessible.CheckBox : Accessible.Button
@@ -366,8 +366,8 @@ FocusScope {
             font.family: Theme.fontGlyph
             font.pixelSize: Theme.sp(btn.b.size)
             color: btn.b.on ? np.tint : Theme.textPrimary
-            scale: btnArea.pressed ? 0.97 : 1
-            Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            scale: btnArea.pressed ? Theme.pressScale : 1
+            Behavior on scale { NumberAnimation { duration: btnArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         }
         Rectangle {
             visible: !!btn.b.on

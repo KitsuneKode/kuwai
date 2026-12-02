@@ -29,6 +29,13 @@ Singleton {
     function brandLabel(id) { return Kittymux.agentLabel(agentOf(id)); }
     function name(id) { return P.distinct(P.label(of(id), brandLabel(id)), String(id || ""), instances.map(p => P.label(p, brandLabel(p.id)))); }
     function why(p) { return P.why(p); }
+    function detail(p) { return P.detail(p); }
+    function action(p) { return P.action(p); }
+    function fix(p) {
+        if (T3Code.alive) { T3Code.focus(); return; }
+        const entry = DesktopEntries.heuristicLookup("t3code");
+        if (entry) Apps.launch(entry);
+    }
     function roomFor(id) {
         const accounts = [];
         for (const pr of Limits.providers || []) for (const a of pr.accounts || []) accounts.push(a);

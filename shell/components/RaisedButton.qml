@@ -40,8 +40,8 @@ Item {
     Item {
         id: plate
         anchors.fill: parent
-        scale: b.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
-        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        scale: b.pressed ? Theme.pressScale : 1
+        Behavior on scale { NumberAnimation { duration: b.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
         // Grounded contact drop under the sculpted squircle plate.
         Rectangle {

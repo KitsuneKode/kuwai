@@ -19,3 +19,10 @@ test("the Agents panel doesn't repeat them, and never stops anything itself", ()
   expect(src).not.toContain("Force stop");
   expect(src).not.toContain("kuwai-procs");
 });
+
+test("provider trouble in Agents is a door to Usage, not the provider's setup text", () => {
+  const s = read("modules/island/AgentsPanel.qml");
+  expect(s).toContain("Providers.troubleLine");
+  expect(s).toContain('Island.open("usage"');
+  expect(s).not.toContain("Providers.why");
+});

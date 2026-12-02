@@ -157,8 +157,8 @@ Column {
             width: Theme.sp(30); height: width; radius: width / 2
             color: entry.lock.password ? Qt.alpha(entry.accent, 0.9) : Theme.wash(2)
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-            scale: goPress.pressed ? 0.9 : 1
-            Behavior on scale { NumberAnimation { duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            scale: goPress.pressed ? Theme.pressScaleSmall : 1
+            Behavior on scale { NumberAnimation { duration: goPress.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             Text {
                 textFormat: Text.PlainText
                 anchors.centerIn: parent

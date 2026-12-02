@@ -144,10 +144,10 @@ Scope {
         fresh = true;
     }
     property var drawn: null
-    property Spring gx: Spring { tier: Theme.springSlow }
-    property Spring gy: Spring { tier: Theme.springSlow }
-    property Spring gw: Spring { tier: Theme.springSlow }
-    property Spring gh: Spring { tier: Theme.springSlow }
+    property Spring gx: Spring { tier: Theme.springSlow; epsilon: 0.25 }
+    property Spring gy: Spring { tier: Theme.springSlow; epsilon: 0.25 }
+    property Spring gw: Spring { tier: Theme.springSlow; epsilon: 0.25 }
+    property Spring gh: Spring { tier: Theme.springSlow; epsilon: 0.25 }
     onBoxChanged: {
         const b = box;
         DictationLive.seatScreen = on && b ? b.monitor : "";

@@ -5,6 +5,7 @@ Row {
     id: chip
 
     property string glyph: ""
+    property string icon: ""
     property string text: ""
     property int size: Theme.tLockLine
     property int weight: Theme.wMedium
@@ -13,14 +14,13 @@ Row {
 
     spacing: Math.max(Theme.s1, Math.round(size * Theme.lockChipGap))
 
-    Text {
+    Icon {
         id: mark
-        visible: chip.glyph !== ""
-        textFormat: Text.PlainText
+        visible: chip.glyph !== "" || chip.icon !== ""
         anchors.verticalCenter: parent.verticalCenter
-        text: chip.glyph
-        font.family: Theme.fontGlyph
-        font.pixelSize: Math.round(chip.size * Theme.textScale)
+        name: chip.icon
+        nerd: chip.glyph
+        size: Math.round(chip.size * Theme.textScale)
         color: chip.color
     }
     Label {

@@ -117,11 +117,20 @@ FocusScope {
         x: 0; y: cmds.headH
         width: parent.width
         height: parent.height - y - cmds.footH - 1
+        SkeletonRows {
+            visible: cmds.view === "loading"
+            x: Theme.s2
+            width: parent.width - 2 * Theme.s2
+            count: 3
+            mark: 0
+            inset: cmds.pad - Theme.s2
+            lines: [Theme.sp(150), Theme.sp(230)]
+        }
         Label {
             visible: cmds.view === "loading"
-            anchors.centerIn: parent
+            anchors { left: parent.left; leftMargin: cmds.pad; bottom: parent.bottom; bottomMargin: Theme.s3 }
             text: "Reading what you can say…"
-            size: Theme.tBody; color: Theme.textTertiary
+            size: Theme.tFootnote; color: Theme.textTertiary
         }
         Label {
             visible: cmds.view === "nomatch"

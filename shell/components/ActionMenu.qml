@@ -163,8 +163,8 @@ Item {
                     MenuRow {
                         id: plate
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                        scale: pressed ? 0.97 : 1
-                        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                        scale: pressed ? Theme.pressScale : 1
+                        Behavior on scale { NumberAnimation { duration: pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         glyph: row.modelData.glyph || ""
                         text: row.modelData.label
                         keys: row.modelData.keys || []

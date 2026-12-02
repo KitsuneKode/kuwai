@@ -24,6 +24,7 @@ Item {
     property bool vertical: false
     property string label
     property string glyph
+    property string icon: ""
     property string valueText: Math.round(norm(value) * 100) + "%"
     property color fillColor: Theme.wash(3)
     property bool dim: false                  // muted: the fill goes quiet
@@ -95,13 +96,12 @@ Item {
             anchors.leftMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             spacing: 7
-            Text {
-                textFormat: Text.PlainText
-                visible: s.glyph !== ""
+            Icon {
+                visible: s.glyph !== "" || s.icon !== ""
                 anchors.verticalCenter: parent.verticalCenter
-                text: s.glyph
-                font.family: Theme.fontGlyph
-                font.pixelSize: 14
+                name: s.icon
+                nerd: s.glyph
+                size: Theme.sp(14)
                 color: Theme.textPrimary
             }
             Label {

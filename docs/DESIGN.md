@@ -93,7 +93,7 @@ variable font at many weight/size combinations.
 gliding on the fast spring; fades in fresh where the pointer lands; doubles
 as the keyboard ring.
 
-**Press feedback**: scale 0.97 (rows 0.985), 140ms ease-out, on pointer-down.
+**Press feedback**: scale 0.97 (rows 0.985), 140ms ease-out on pointer-down, released over 200ms (`pressReleaseMs`). The press tokens are 1 under Reduce Motion, so no call site can forget the gate.
 
 **Reduced motion**: `KUWAI_REDUCE_MOTION=1`, or automatically when Hyprland's
 animations are off. Fades and colour stay; travel, scale, glides and the

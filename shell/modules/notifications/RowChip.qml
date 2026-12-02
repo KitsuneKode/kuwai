@@ -26,7 +26,7 @@ Rectangle {
         id: chipRow
         anchors.centerIn: parent
         spacing: 5
-        Text { textFormat: Text.PlainText; visible: chip.glyph !== ""; anchors.verticalCenter: parent.verticalCenter; text: chip.glyph; font.family: Theme.fontGlyph; font.pixelSize: 12; color: Theme.textPrimary }
+        Icon { visible: chip.glyph !== ""; anchors.verticalCenter: parent.verticalCenter; nerd: chip.glyph; size: Theme.sp(12); color: Theme.textPrimary }
         Label { anchors.verticalCenter: parent.verticalCenter; text: chip.text; size: Theme.tSub; weight: Theme.wMedium; color: chip.filled ? Theme.inkOnLight : Theme.textPrimary }
     }
     MouseArea { id: chipArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: chip.clicked() }

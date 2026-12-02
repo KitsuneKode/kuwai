@@ -115,9 +115,9 @@ Item {
     // fades faster, as in Sonner.
     readonly property bool sinking: removed && lastIndex > 0 && !lastExpanded
     // Reduced motion: toasts fade in place; the stack doesn't travel or scale.
-    Behavior on y { enabled: !card.swiping && !Theme.reduceMotion; NumberAnimation { duration: card.sinking ? 500 : Theme.stackMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeCss } }
-    Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: card.sinking ? 500 : Theme.stackMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeCss } }
-    Behavior on opacity { enabled: !card.swipingOut; NumberAnimation { duration: card.sinking ? 200 : card.removed ? Theme.unmountMs : Theme.stackMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeCss } }
+    Behavior on y { enabled: !card.swiping && !Theme.reduceMotion; NumberAnimation { duration: card.sinking ? Theme.sinkMs : Theme.stackMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeCss } }
+    Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: card.sinking ? Theme.sinkMs : Theme.stackMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeCss } }
+    Behavior on opacity { enabled: !card.swipingOut; NumberAnimation { duration: card.sinking ? Theme.durBase : card.removed ? Theme.unmountMs : Theme.stackMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeCss } }
     Behavior on height { NumberAnimation { duration: Theme.stackMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeCss } }
 
     onNaturalHeightChanged: item.cardHeight = naturalHeight
@@ -351,13 +351,11 @@ Item {
                 visible: icon.status !== Image.Ready
                 radius: 21
                 color: card.critical || card.warning ? Qt.alpha(card.accent, 0.22) : Theme.platter
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     anchors.centerIn: parent
-                    text: card.critical ? "\u{f0026}" : card.warning ? "\u{f0029}" : "\u{f009a}"   // alert / alert-outline / bell
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: 20
                     color: card.critical || card.warning ? card.accent : Theme.textPrimary
+                    name: card.critical ? "warning" : card.warning ? "warning-octagon" : "bell"   // alert / alert-outline / bell
+                    size: 20
                 }
             }
             Rectangle {
@@ -494,13 +492,11 @@ Item {
                 visible: card.item.status !== ""
                 spacing: 6
                 topPadding: 3
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     visible: card.item.statusGlyph !== ""
                     anchors.verticalCenter: parent.verticalCenter
-                    text: card.item.statusGlyph
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: 14
+                    nerd: card.item.statusGlyph
+                    size: Theme.sp(14)
                     color: card.item.statusTone === "positive" ? Theme.positive
                          : card.item.statusTone === "caution" ? Theme.caution
                          : card.item.statusTone === "critical" ? Theme.critical
@@ -593,18 +589,16 @@ Item {
         x: -6; y: -6
         opacity: hover.hovered && !card.behind ? 1 : 0
         visible: opacity > 0
-        scale: closeArea.pressed ? 0.94 : 1
+        scale: closeArea.pressed ? Theme.pressScaleSmall : 1
         Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
-        Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: closeArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         color: closeArea.containsMouse ? Qt.rgba(0.30, 0.30, 0.33, 0.97) : Qt.rgba(0.18, 0.18, 0.20, 0.95)
         border.width: 1
         border.color: Theme.edge(2)
-        Text {
-            textFormat: Text.PlainText
+        Icon {
             anchors.centerIn: parent
-            text: "\u{f0156}"                   // close
-            font.family: Theme.fontGlyph
-            font.pixelSize: 12
+            name: "x"
+            size: Theme.sp(12)
             color: Theme.textPrimary
         }
         MouseArea {

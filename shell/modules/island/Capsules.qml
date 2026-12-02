@@ -27,6 +27,7 @@ import Quickshell.Hyprland
 import qs.config
 import qs.components
 import qs.services
+import "wheelFlick.mjs" as Flick
 
 Row {
     id: caps
@@ -81,21 +82,22 @@ Row {
     HoverHandler { id: hover; margin: 10 * caps.scale }
     // The same stepping as Super+Ctrl+← →, on this island's screen. A wheel
     // notch (120) is one step; a touchpad swipe sends many small deltas, so
-    // it steps once per swipe (a pause of 250 ms ends the swipe).
+    // it steps once per flick, its momentum never twice (wheelFlick.mjs).
     property real wheelAcc: 0
-    property bool swiped: false
+    property var flick: Flick.rest()
     function step(d) { Hyprland.dispatch("kuwai.ws_step(" + d + ", " + JSON.stringify(caps.bar.screenName) + ")"); }
-    Timer { id: swipeEnd; interval: 250; onTriggered: { caps.wheelAcc = 0; caps.swiped = false; } }
+    Timer { id: swipeEnd; interval: 250; onTriggered: { caps.wheelAcc = 0; caps.flick = Flick.rest(); } }
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {
             swipeEnd.restart();
-            caps.wheelAcc += event.angleDelta.y;
-            const touchpad = event.pixelDelta.y !== 0;
-            if (touchpad) {
-                if (!caps.swiped && Math.abs(caps.wheelAcc) >= 60) { caps.swiped = true; caps.step(caps.wheelAcc > 0 ? -1 : 1); }
+            if (event.pixelDelta.y !== 0) {
+                const r = Flick.feed(caps.flick, Date.now(), event.angleDelta.y, 60);
+                caps.flick = r.state;
+                if (r.step) caps.step(r.step);
                 return;
             }
+            caps.wheelAcc += event.angleDelta.y;
             while (Math.abs(caps.wheelAcc) >= 120) {
                 const d = caps.wheelAcc > 0 ? -1 : 1;
                 caps.wheelAcc += d * 120;

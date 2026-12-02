@@ -53,11 +53,11 @@ Item {
         border.color: Theme.edge(0)
     }
 
-    Text {
+    Label {
         visible: !!(dv.file && dv.file.binary)
         anchors.centerIn: parent
         text: "Binary file: not shown"
-        font.family: Theme.fontText; font.pixelSize: Theme.sp(Theme.tFootnote)
+        size: Theme.tFootnote
         color: Theme.textTertiary
     }
 
@@ -88,12 +88,11 @@ Item {
                 anchors.fill: parent
                 anchors.topMargin: row.index === 0 ? 0 : 4
                 color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.08)
-                Text {
-                    textFormat: Text.PlainText
+                Label {
                     x: list.contentX + 12
                     anchors.verticalCenter: parent.verticalCenter
                     text: "⋯  " + (row.r.text || "")
-                    font.family: Theme.fontMono; font.pixelSize: dv.fontSize
+                    font.family: Theme.fontMono; font.pixelSize: dv.fontSize; font.letterSpacing: 0
                     color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.85)
                 }
             }
@@ -123,36 +122,33 @@ Item {
                     color: row.add ? Qt.rgba(0.05, 0.12, 0.07, 1) : row.del ? Qt.rgba(0.14, 0.05, 0.05, 1) : Qt.rgba(0.05, 0.05, 0.06, 1)
                     opacity: 0.92
                 }
-                Text {
-                    textFormat: Text.PlainText
+                Label {
                     x: 8; width: (dv.gutterW - 26) / 2
                     y: (dv.rowH - height) / 2
                     horizontalAlignment: Text.AlignRight
                     text: row.r.o || ""
-                    font.family: Theme.fontMono; font.pixelSize: Theme.sp(Theme.tCaption)
+                    font.family: Theme.fontMono; font.pixelSize: Theme.sp(Theme.tCaption); font.letterSpacing: 0
                     color: Theme.textTertiary
                 }
-                Text {
-                    textFormat: Text.PlainText
+                Label {
                     x: 8 + (dv.gutterW - 26) / 2 + 4; width: (dv.gutterW - 26) / 2
                     y: (dv.rowH - height) / 2
                     horizontalAlignment: Text.AlignRight
                     text: row.r.n || ""
-                    font.family: Theme.fontMono; font.pixelSize: Theme.sp(Theme.tCaption)
+                    font.family: Theme.fontMono; font.pixelSize: Theme.sp(Theme.tCaption); font.letterSpacing: 0
                     color: Theme.textTertiary
                 }
-                Text {
-                    textFormat: Text.PlainText
+                Label {
                     x: dv.gutterW - 12
                     y: (dv.rowH - height) / 2
                     text: !row.r.t || row.r.t === " " ? "" : row.r.t
-                    font.family: Theme.fontMono; font.pixelSize: dv.fontSize
+                    font.family: Theme.fontMono; font.pixelSize: dv.fontSize; font.letterSpacing: 0
                     color: row.add ? Theme.green : Theme.red
                 }
             }
 
             // The code itself.
-            Text {
+            Label {
                 id: code
                 visible: row.r.kind === "line"
                 x: dv.gutterW + 8
@@ -163,8 +159,7 @@ Item {
                 lineHeightMode: Text.FixedHeight
                 verticalAlignment: Text.AlignVCenter
                 text: row.r.s || " "
-                textFormat: Text.PlainText
-                font.family: Theme.fontMono; font.pixelSize: dv.fontSize
+                font.family: Theme.fontMono; font.pixelSize: dv.fontSize; font.letterSpacing: 0; font.features: Theme.featCode
                 color: row.del ? Qt.rgba(1, 0.86, 0.85, 0.82) : row.add ? Qt.rgba(0.88, 1, 0.9, 0.95) : Theme.textSecondary
             }
             // Why it's flagged, at the right edge, on a solid chip so it never
@@ -180,12 +175,11 @@ Item {
                 border.width: 1
                 border.color: Qt.rgba(1, 0.62, 0.04, 0.5)
                 z: 3
-                Text {
-                    textFormat: Text.PlainText
+                Label {
                     id: tag
                     anchors.centerIn: parent
                     text: row.why
-                    font.family: Theme.fontText; font.pixelSize: Theme.sp(Theme.tCaption); font.weight: Theme.wMedium
+                    size: Theme.tCaption; weight: Theme.wMedium
                     color: Theme.orange
                 }
             }

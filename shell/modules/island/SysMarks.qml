@@ -102,7 +102,7 @@ Row {
         ParallelAnimation {
             id: limIn
             NumberAnimation { target: lim; property: "opacity"; from: 0; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-            NumberAnimation { target: limRow; property: "scale"; from: 0.92; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            NumberAnimation { target: limRow; property: "scale"; from: 0.95; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
         }
         anchors.verticalCenter: parent.verticalCenter
         implicitWidth: limRow.implicitWidth + 12
@@ -117,8 +117,8 @@ Row {
             id: limRow
             anchors.centerIn: parent
             spacing: 5
-            scale: limArea.pressed ? 0.96 : 1
-            Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            scale: limArea.pressed ? Theme.pressScaleSmall : 1
+            Behavior on scale { NumberAnimation { duration: limArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 20; height: 20

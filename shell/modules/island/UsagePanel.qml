@@ -47,7 +47,8 @@ FocusScope {
     // only while this shows.
     Binding { target: Spend; property: "wanted"; value: usage.visible }
     Binding { target: Providers; property: "usageShown"; value: usage.visible }
-    readonly property var healthRows: Providers.trouble.map(p => ({ p: p, tone: Theme.orange, why: Providers.why(p) }))
+    readonly property var healthRows: Providers.trouble.map(p => ({ p: p, why: Providers.why(p) }))
+    readonly property int healthCap: Theme.textScale >= 1.5 ? 1 : 2
     readonly property string uncheckedLine: Providers.unchecked.length ? "Not checked yet: " + Providers.unchecked.map(p => Providers.name(p.id)).join(", ") : ""
     readonly property string offLine: Providers.off.length ? "Off in T3 Code: " + Providers.off.map(p => Providers.name(p.id)).join(", ") : ""
     readonly property string unreadLine: Providers.availability === "unavailable" ? "Provider status unavailable"
@@ -622,27 +623,28 @@ FocusScope {
         ScrollHint { flickable: flick; anchors { right: parent.right; top: parent.top; bottom: parent.bottom; rightMargin: -10 } }
         }
 
-        Item {
+        Column {
             id: healthLine
             visible: usage.phase === "content" && usage.hasHealth
             width: parent.width
-            height: visible ? Math.max(troubleBtn.visible ? troubleBtn.implicitHeight : 0, infoLine.visible ? infoLine.implicitHeight : 0) : 0
-            Ui.Button {
-                id: troubleBtn
-                visible: usage.healthRows.length > 0
-                kind: "quiet"; glyph: "\u{f0026}"; tone: Theme.orange
-                text: usage.healthRows.length === 1 ? Providers.name(usage.healthRows[0].p.id) + " needs you" : usage.healthRows.length + " providers need you"
-                label: usage.healthRows.map(r => Providers.name(r.p.id) + ": " + r.why).join(". ") + ". Open T3 Code"
-                onClicked: { T3Code.focus(); Island.close(); }
-                HoverHandler { id: troubleHover }
-                Tip { text: usage.healthRows.map(r => Providers.name(r.p.id) + ": " + r.why).concat([usage.uncheckedLine, usage.offLine, usage.unreadLine].filter(x => x)).join("\n"); shown: troubleHover.hovered }
+            height: visible ? implicitHeight : 0
+            spacing: 0
+            Repeater {
+                model: usage.healthRows.slice(0, usage.healthCap)
+                ProviderTroubleRow {
+                    required property var modelData
+                    width: healthLine.width
+                    provider: modelData.p
+                    onActed: Island.close()
+                }
             }
             Label {
                 id: infoLine
-                visible: !troubleBtn.visible
+                visible: text !== ""
                 width: parent.width
                 elide: Text.ElideRight
-                text: [usage.uncheckedLine, usage.offLine, usage.unreadLine].filter(x => x).join(" · ")
+                text: [usage.healthRows.length > usage.healthCap ? (usage.healthRows.length - usage.healthCap) + " more need you in T3 Code" : "",
+                       usage.uncheckedLine, usage.offLine, usage.unreadLine].filter(x => x).join(" · ")
                 size: Theme.tFootnote; color: Theme.textTertiary
             }
         }

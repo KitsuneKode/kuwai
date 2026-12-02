@@ -62,13 +62,13 @@ Item {
         copied = part.id;
         copiedFor.restart();
     }
-    Component.onCompleted: { if (seed) { report = seed; loading = false; } else load(false); watch(); }
+    Component.onCompleted: { report = seed || PanelCache.get("storage"); if (seed) loading = false; else load(false); watch(); }
 
     Process {
         id: reader
         stdout: StdioCollector {
             onStreamFinished: {
-                try { cv.report = JSON.parse(text); } catch (e) { cv.failed = !cv.report; }
+                try { cv.report = JSON.parse(text); PanelCache.put("storage", cv.report); } catch (e) { cv.failed = !cv.report; }
                 cv.loading = false;
             }
         }
@@ -334,6 +334,39 @@ Item {
             }
         }
 
+        Item {
+            id: buildRow
+            visible: !!cv.report && Sweep.counted && Sweep.summary.reclaimable > 0
+            width: parent.width
+            height: visible ? Math.max(Theme.sp(48), buildText.implicitHeight + Theme.s3) : 0
+            Rectangle {
+                width: 8; height: 8; radius: 4
+                anchors.verticalCenter: parent.verticalCenter
+                color: Theme.gray
+            }
+            Column {
+                id: buildText
+                anchors { left: parent.left; leftMargin: 18; right: buildSide.left; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                spacing: 2
+                Label { width: parent.width; elide: Text.ElideRight; text: "Project build artefacts"; size: Theme.tBody; weight: Theme.wMedium }
+                Label { width: parent.width; wrapMode: Text.Wrap; text: "Comes back when you build · in your projects"; size: Theme.tFootnote; color: Theme.textTertiary }
+            }
+            Row {
+                id: buildSide
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                spacing: Theme.s2
+                Label { anchors.verticalCenter: parent.verticalCenter; text: SystemStats.bytes(Sweep.summary.reclaimable || 0); size: Theme.tSub; tabular: true; color: Theme.textSecondary }
+                Ui.Button {
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: Theme.sp(28); size: Theme.tSub
+                    kind: "secondary"
+                    text: "Review"
+                    onClicked: if (Sweep.act("reviewProject", "reclaim", "")) Island.close()
+                    Accessible.name: "Review project build artefacts in Sweep"
+                }
+            }
+        }
+
         Label {
             visible: cv.unavailableLine !== ""
             width: parent.width
@@ -350,11 +383,16 @@ Item {
             size: Theme.tSub; color: Theme.textSecondary
         }
 
-        Column {
+        SkeletonRows {
             visible: !cv.report && cv.loading
             width: parent.width
-            spacing: Theme.s2
-            Repeater { model: 4; Skeleton { width: parent.width; height: Theme.sp(40); radius: Theme.r2 } }
+            count: 4
+            rowH: Theme.sp(48)
+            mark: 8
+            markRadius: 4
+            inset: 0
+            lines: [Theme.sp(140), Theme.sp(220)]
+            trail: Theme.sp(56)
         }
     }
     }

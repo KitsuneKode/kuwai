@@ -19,9 +19,9 @@ Rectangle {
     width: implicitWidth
     radius: height / 2
     color: area.containsMouse ? (tone === "plain" && !light ? Theme.pillHover : Qt.lighter(fill, 1.07)) : fill
-    scale: area.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
+    scale: area.pressed ? Theme.pressScale : 1
     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    Behavior on scale { NumberAnimation { duration: area.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     Label {
         id: word
         anchors.centerIn: parent

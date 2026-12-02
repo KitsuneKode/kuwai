@@ -60,7 +60,7 @@ Item {
         width: 8
         height: 8
         radius: 4
-        color: urgent ? Theme.critical : Theme.orange
+        color: urgent ? Theme.critical : badgeTone
         border.width: 1.5
         border.color: Qt.rgba(0, 0, 0, 0.85)
     }

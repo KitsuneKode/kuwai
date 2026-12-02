@@ -25,7 +25,7 @@ Column {
     readonly property real move: Theme.reduceMotion ? 0 : 1
 
     function notable(i) {
-        return !i.discard && i.time > Notifs.lastSeen
+        return !i.discard && !Notifs.isRead(i)
             && (i.severity === "critical" || i.severity === "warning" || i.urgency === NotificationUrgency.Critical || i.hasDefault || (i.actions && i.actions.length));
     }
     function key(i) { return i.groupKey || (i.nid + ":" + i.time); }
