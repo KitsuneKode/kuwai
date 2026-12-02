@@ -68,6 +68,7 @@ end
 if K.feature("overview") then
 	bind(S .. " + Tab", "Mission Control: every workspace and window", kuwai("overview"))
 	bind(S .. " + ALT + I", "Show the island's details (minimal island)", kuwai("island-peek"))
+	bind(S .. " + ALT + H", "Show hidden island capsules", kuwai("island-unhide"))
 	bind(S .. " + SHIFT + C", "Caffeine: keep the screen on", kuwai("caffeine"))
 else
 	bind(S .. " + Tab", "Previous workspace", dsp.focus({ workspace = "previous_per_monitor" }))
@@ -159,6 +160,7 @@ end
 if K.feature("minimize") then
 	bind(S .. " + O", "Minimise window", W.minimize)
 	bind(S .. " + SHIFT + O", "Bring back the last minimized", W.restore)
+	bind(S .. " + CTRL + SHIFT + O", "Bring back all minimized windows", W.restore_all)
 end
 
 group("Launch")

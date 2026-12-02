@@ -384,7 +384,7 @@ ShellRoot {
                 w: card.width; h: card.height
                 ear: 9 + 5 * Math.min(1, win.p)
                 radius: 14 + 16 * Math.min(1, win.p)
-                fill: "black"
+                fill: Theme.notchFill
                 expand: Math.min(1, win.p)
                 capH: win.rest.h
                 opacity: card.opacity
@@ -407,7 +407,7 @@ ShellRoot {
                     visible: !win.rest.notch
                     anchors.fill: parent
                     radius: card.radius
-                    tint: Qt.rgba(0, 0, 0, 0.9)
+                    tint: Theme.glassIsland
                 }
 
                 MouseArea {

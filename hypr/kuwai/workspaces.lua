@@ -503,6 +503,24 @@ end
 
 local hidden = {}
 
+function W.close_special(keep_name)
+	for _, m in ipairs(hl.get_monitors() or {}) do
+		local sp = m.special_workspace or m.active_special_workspace
+		local name = sp and sp.name or ""
+		if name ~= "" and name ~= keep_name then
+			local short = name:gsub("^special:", "")
+			if short ~= "" then
+				hl.dispatch(dsp.workspace.toggle_special(short))
+			end
+		end
+	end
+end
+
+function W.focus_window(matcher)
+	W.close_special(nil)
+	hl.dispatch(dsp.focus({ window = matcher }))
+end
+
 function W.minimize()
 	local w = hl.get_active_window()
 	if not w then
@@ -532,9 +550,30 @@ function W.restore()
 		K.notify("Nothing minimized", 1200)
 		return
 	end
+	W.close_special(nil)
 	local ws = hl.get_active_workspace()
 	hl.dispatch(dsp.window.move({ window = "address:" .. target.address, workspace = ws and ws.id or 1 }))
 	hl.dispatch(dsp.focus({ window = "address:" .. target.address }))
+end
+
+function W.restore_all()
+	local list = windows_on("special:minimized")
+	if #list == 0 then
+		K.notify("Nothing minimized", 1200)
+		return
+	end
+	W.close_special(nil)
+	local ws = hl.get_active_workspace()
+	local target_ws = ws and ws.id or 1
+	hidden = {}
+	local last = nil
+	for _, w in ipairs(list) do
+		hl.dispatch(dsp.window.move({ window = "address:" .. w.address, workspace = target_ws, follow = false }))
+		last = w
+	end
+	if last then
+		hl.dispatch(dsp.focus({ window = "address:" .. last.address }))
+	end
 end
 
 _G.kuwai = _G.kuwai or {}

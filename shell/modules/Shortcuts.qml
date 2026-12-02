@@ -159,6 +159,7 @@ Scope {
         onPressed: Island.toggle("system", "", "key")
     }
     GlobalShortcut { appid: "kuwai"; name: "island-peek"; description: "Show the island's details (minimal island)"; onPressed: Island.peekFor(2500) }
+    GlobalShortcut { appid: "kuwai"; name: "island-unhide"; description: "Show hidden island capsules"; onPressed: Island.unhide() }
     // Ctrl+Alt+Shift+W: the mini notch ⇄ everything (workspaces, time, status).
     GlobalShortcut { appid: "kuwai"; name: "island-style"; description: "Island: minimal ⇄ everything"; onPressed: { Settings.set("islandTucked", false); Settings.set("islandRest", Settings.islandRest === "full" ? "minimal" : "full"); } }
     GlobalShortcut { appid: "kuwai"; name: "island-tuck"; description: "Tuck the island away / bring it back"

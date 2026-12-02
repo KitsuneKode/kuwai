@@ -19,6 +19,7 @@ import qs.config
 import qs.components
 import qs.services
 import "panelSwipe.mjs" as PanelSwipe
+import "islandGestures.mjs" as IslandGestures
 
 Item {
     id: hover
@@ -208,7 +209,7 @@ Item {
                 opacity: hover.clockHidden ? 0 : 1   // not visible: the Row would close up under the flying clock
                 now: hover.bar.now; size: Theme.tClock
                 rounded: false; weight: Theme.wMedium
-                color: Qt.rgba(1, 0.98, 0.95, 0.95)
+                color: Theme.clockInk
                 anchors.verticalCenter: parent.verticalCenter
             }
             Label {
@@ -848,7 +849,7 @@ Item {
                 id: hiddenChip
                 visible: hover.bar.splitHasHidden
                 anchors.verticalCenter: parent.verticalCenter
-                height: Theme.sp(24); radius: Theme.r2
+                height: Theme.sp(24); radius: height / 2
                 width: hiddenChipRow.implicitWidth + Theme.s3 + 2
                 scale: hiddenChipArea.pressed ? Theme.pressScaleSmall : 1
                 Behavior on scale { NumberAnimation { duration: hiddenChipArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -878,7 +879,7 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: hover.bar.restoreSplit()
                 }
-                FocusRing { cornerRadius: Theme.r2 }
+                FocusRing { cornerRadius: hiddenChip.radius }
                 activeFocusOnTab: visible
                 Keys.onReturnPressed: hover.bar.restoreSplit()
                 Keys.onEnterPressed: hover.bar.restoreSplit()
@@ -887,7 +888,7 @@ Item {
                 Accessible.name: hover.bar.splitHiddenCount + (hover.bar.splitHiddenCount === 1 ? " hidden capsule, show" : " hidden capsules, show")
                 Accessible.onPressAction: hover.bar.restoreSplit()
                 Tip {
-                    text: "Show " + (hover.bar.splitHiddenCount === 1 ? "hidden capsule" : hover.bar.splitHiddenCount + " hidden capsules") + " · or swipe sideways on the notch"
+                    text: "Show " + (hover.bar.splitHiddenCount === 1 ? "hidden capsule" : hover.bar.splitHiddenCount + " hidden capsules") + " · or pull the tab beside the notch"
                     shown: hiddenChipArea.containsMouse
                     below: true
                 }
@@ -899,8 +900,8 @@ Item {
                 id: updChip
                 visible: Updates.running || Updates.total > 0
                 anchors.verticalCenter: parent.verticalCenter
-                height: Theme.sp(24); radius: Theme.r2
-                width: updRow.implicitWidth + 16
+                height: Theme.sp(24); radius: height / 2
+                width: updRow.implicitWidth + Theme.s4
                 Behavior on width { NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 clip: true
                 scale: updArea.pressed ? Theme.pressScaleSmall : 1
@@ -925,7 +926,7 @@ Item {
                     Icon {
                         visible: !Updates.running
                         anchors.verticalCenter: parent.verticalCenter
-                        name: "arrow-circle-up"; size: 14
+                        name: "arrow-circle-up"; size: Theme.sp(Theme.tBody)
                         color: Theme.accent
                         active: updChip.hot
                     }
@@ -1026,14 +1027,21 @@ Item {
         Fling { id: foldFling }
         DragHandler {
             target: null
-            xAxis.enabled: false
             dragThreshold: 6
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
+            property string axis: ""
             onActiveChanged: {
-                if (active) { foldFling.reset(); return; }
-                hover.bar.glanceRelease(translation.y, foldFling.vy());
+                if (active) { axis = ""; foldFling.reset(); return; }
+                const usedAxis = axis || IslandGestures.lockAxis(translation.x, translation.y, "", 6);
+                if (usedAxis === "x") hover.bar.sideSwipe(translation.x, foldFling.vx() * 1000);
+                else hover.bar.glanceRelease(translation.y, foldFling.vy());
             }
-            onTranslationChanged: if (active) { foldFling.add(0, translation.y); hover.bar.glancePull(translation.y); }
+            onTranslationChanged: {
+                if (!active) return;
+                foldFling.add(translation.x, translation.y);
+                axis = IslandGestures.lockAxis(translation.x, translation.y, axis, 6);
+                if (axis === "y") hover.bar.glancePull(translation.y);
+            }
         }
     }
     Item {
@@ -1041,7 +1049,7 @@ Item {
         z: 50
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height - height
-        width: 112; height: 12
+        width: 112; height: Theme.s5
         Fling { id: grabFling }
         DragHandler {
             target: null
@@ -1058,8 +1066,8 @@ Item {
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             y: parent.height - height - Theme.s1
-            width: 32; height: 3; radius: 1.5
-            color: Qt.rgba(1, 1, 1, grabHover.hovered ? 0.30 : 0.14)
+            width: 32; height: 3; radius: height / 2
+            color: grabHover.hovered ? Theme.edge(4) : Theme.edge(1)
             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
         }
     }

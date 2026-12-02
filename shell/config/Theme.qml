@@ -47,7 +47,17 @@ Singleton {
     readonly property real tintChip: 0.16
     readonly property real tintNotice: 0.12
     readonly property real tintAsk: 0.05
+    readonly property real tintBrand: 0.05
     readonly property real edgeAsk: 0.32
+    readonly property real chartTop: 0.95
+    readonly property real chartBottom: 0.6
+    readonly property color clockInk: Qt.rgba(1, 0.98, 0.95, 0.95)
+    readonly property var seriesInk: [accent, textSecondary, textTertiary, wash(4)]
+    function brandWash(c) {
+        const k = Qt.color(c);
+        if (contrast || k.hslHue < 0) return Qt.rgba(1, 1, 1, contrast ? 0 : tintBrand * 0.6);
+        return Qt.hsla(k.hslHue, k.hslSaturation * 0.6, k.hslLightness, tintBrand);
+    }
 
     readonly property int tCaption: 11
     readonly property int tFootnote: 12

@@ -8,6 +8,7 @@ Item {
     property color fillColor: dim ? Theme.fillDim : Theme.fill
     property color trackColor: Theme.track
     property bool glide: true
+    property real marker: -1
 
     property real shown: Math.max(0, Math.min(1, value))
     Behavior on shown { enabled: bar.glide && !Theme.reduceMotion; NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -23,5 +24,13 @@ Item {
         visible: bar.shown > 0.004
         color: bar.fillColor
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+    }
+    Rectangle {
+        visible: bar.marker >= 0
+        x: Math.max(0, Math.min(bar.width - 2, bar.width * bar.marker - 1))
+        y: -Theme.s1 / 2
+        width: 2; height: bar.height + Theme.s1; radius: 1
+        color: Theme.textPrimary
+        opacity: 0.55
     }
 }

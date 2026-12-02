@@ -7,12 +7,15 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property color glassTint: Qt.rgba(0.067, 0.067, 0.078, 0.58)
+    readonly property bool contrast: prefsContrast
+    readonly property color glassTint: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.94 : 0.74)
+    readonly property color glassIsland: Qt.rgba(0.02, 0.02, 0.027, contrast ? 0.98 : 0.86)
+    readonly property color notchFill: Qt.rgba(0, 0, 0, contrast ? 1 : 0.94)
     readonly property color pill: Qt.rgba(1, 1, 1, 0.12)
     readonly property color pillHover: Qt.rgba(1, 1, 1, 0.22)
     readonly property color textPrimary: Qt.rgba(1, 1, 1, 0.96)
-    readonly property color textSecondary: Qt.rgba(1, 1, 1, 0.72)
-    readonly property color textTertiary: Qt.rgba(1, 1, 1, 0.50)
+    readonly property color textSecondary: Qt.rgba(1, 1, 1, contrast ? 0.88 : 0.72)
+    readonly property color textTertiary: Qt.rgba(1, 1, 1, contrast ? 0.74 : 0.56)
     readonly property color red: "#ff453a"
     readonly property color orange: "#ff9f0a"
     readonly property color green: "#30d158"
@@ -25,8 +28,8 @@ Singleton {
     readonly property color glassRim2: Qt.rgba(1, 1, 1, 0.03)
     readonly property color glassRim3: Qt.rgba(1, 1, 1, 0.0)
     readonly property color glassBorder: Qt.rgba(1, 1, 1, 0.07)
-    readonly property color notchGlassMid: Qt.rgba(0.055, 0.055, 0.068, 0.78)
-    readonly property color notchGlassBottom: Qt.rgba(0.068, 0.068, 0.082, 0.76)
+    readonly property color notchGlassMid: Qt.rgba(0.024, 0.024, 0.031, contrast ? 0.97 : 0.80)
+    readonly property color notchGlassBottom: Qt.rgba(0.035, 0.035, 0.045, contrast ? 0.96 : 0.79)
 
     readonly property int s1: 4
     readonly property int s2: 8
@@ -102,20 +105,30 @@ Singleton {
         return m ? "#" + m[1] : "";
     }
     function kittyAccent(text) {
-        const m = text.match(/^\s*color4\s+(#[0-9A-Fa-f]{6})\s*$/m);
-        return m ? m[1] : "";
+        const v = {};
+        for (const l of text.split("\n")) {
+            const p = l.trim().split(/\s+/);
+            if (p.length >= 2 && /^#[0-9A-Fa-f]{6}$/.test(p[1])) v[p[0]] = p[1];
+        }
+        const tab = v.active_tab_background;
+        const pick = (tab && tab.toLowerCase() !== (v.background || "").toLowerCase() && tab.toLowerCase() !== (v.foreground || "").toLowerCase()) ? tab : v.color4;
+        return pick || "";
     }
-    function lookAccent(text) {
+    function lookInfo(text) {
         try {
             const d = JSON.parse(text);
-            return d && d.schema === 1 && d.role && typeof d.role.accent === "string" && /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(d.role.accent) ? d.role.accent : "";
+            if (!d || d.schema !== 1 || !d.role || typeof d.role.accent !== "string" || !/^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(d.role.accent)) return null;
+            return {
+                accent: d.mode === "light" ? vivid(d.role.accent) : Qt.color(d.role.accent),
+                kind: d.source && d.source.kind ? String(d.source.kind) : ""
+            };
         } catch (e) {
-            return "";
+            return null;
         }
     }
     function recolor() {
-        const look = kuwaiLook.ok ? lookAccent(kuwaiLook.text()) : "";
-        if (look) { accent = Qt.color(look); return; }
+        const look = kuwaiLook.ok ? lookInfo(kuwaiLook.text()) : null;
+        if (look && !(colorMode === 0 && themeName && look.kind === "wallpaper")) { accent = look.accent; return; }
         let a = "";
         if (colorMode === 0 && themeName) {
             if (themeDcol.ok) a = dcolAccent(themeDcol.text());
@@ -208,12 +221,14 @@ Singleton {
                                         : hasFont("Inter Variable") ? "Inter Variable"
                                         : hasFont("Inter") ? "Inter"
                                         : hasFont("Inter 28pt") ? "Inter 28pt" : ""
+    property string prefsFontProfile: ""
     readonly property string fontKind: {
-        const want = (Quickshell.env("KUWAI_FONT") || "").toLowerCase();
+        const env = (Quickshell.env("KUWAI_FONT") || "").toLowerCase();
+        const want = ["sf-rounded", "sf", "geist", "inter", "system"].indexOf(env) >= 0 ? env : prefsFontProfile;
         if (want === "system") return "system";
         if (want === "geist" && geistReady) return "geist";
         if (want === "inter" && interFamily) return "inter";
-        if (want === "sf" && hasSf) return "sf";
+        if ((want === "sf" || want === "sf-rounded") && hasSf) return "sf";
         return hasSf ? "sf" : geistReady ? "geist" : interFamily ? "inter" : "system";
     }
     readonly property string systemFamily: Qt.application.font.family || "sans-serif"
@@ -256,17 +271,17 @@ Singleton {
     readonly property var noAxes: ({})
     function axesFor(px) { return fontOpszAxis ? { "opsz": opszFor(px) } : noAxes; }
 
-    readonly property real textScale: Math.max(0.85, Math.min(2, prefsTextScale || 1))
+    readonly property real textScale: Math.max(1, Math.min(2, prefsTextScale || 1))
     property real prefsTextScale: 1
     function sp(n) { return Math.round(n * textScale); }
 
     readonly property var easeOut: [0.23, 1, 0.32, 1, 1, 1]
-    readonly property var easeInOut: [0.65, 0, 0.35, 1, 1, 1]
+    readonly property var easeInOut: [0.77, 0, 0.175, 1, 1, 1]
     readonly property int pressMs: 140
     readonly property int pressReleaseMs: 200
     readonly property int colorMs: 140
     readonly property int uiMs: 160
-    readonly property int hoverMs: 120
+    readonly property int hoverMs: 80
     readonly property int settleMs: 260
     readonly property int swipeThreshold: 48
     readonly property int pulseFastMs: 90
@@ -283,6 +298,7 @@ Singleton {
 
     readonly property bool reduceMotion: prefsReduce || Quickshell.env("KUWAI_REDUCE_MOTION") === "1"
     property bool prefsReduce: false
+    property bool prefsContrast: false
     property bool trackpadNatural: true
     property bool mouseNatural: false
     FileView {
@@ -295,6 +311,8 @@ Singleton {
             try {
                 const d = JSON.parse(text());
                 root.prefsReduce = !!d.reduceMotion;
+                root.prefsContrast = !!d.highContrast;
+                root.prefsFontProfile = typeof d.fontProfile === "string" ? d.fontProfile.toLowerCase() : "";
                 const s = Number(d.textScale);
                 root.prefsTextScale = Number.isFinite(s) ? s : 1;
             } catch (e) {}

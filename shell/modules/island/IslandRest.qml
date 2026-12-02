@@ -600,7 +600,7 @@ Item {
         now: rest.bar.now; size: Theme.tHeadline
         rounded: false
         weight: Theme.wMedium
-        color: Qt.rgba(1, 0.98, 0.95, 0.92)
+        color: Theme.clockInk
         x: Math.round(clockX.value)
         // Rides the notch's own springs, so the two land together.
         Spring { id: clockX; tier: clockX.target >= clockX.value ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.3; target: rest.mini ? rest.miniPad : (rest.balanced ? rest.side : rest.leftW) + rest.gap; Component.onCompleted: settle() }
@@ -706,9 +706,19 @@ Item {
             Tip { text: "Your screen is being shared or recorded · notifications are held"; shown: shareHover.hovered; below: true }
         }
     }
+    readonly property bool statusAny: Settings.restStatus && (
+        ((T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !Settings.islandSplit && rest.shows("t3"))
+        || (Notifs.missed.length > 0 && rest.shows("missed"))
+        || (agents.list.length > 0 && !rest.stageTaken && !Settings.islandSplit)
+        || (!rest.mini && trailSys.any && !Settings.islandSplit && !(rest.compact && rest.activity === "moment"))
+        || (!!Display.hdrOn[rest.bar.screenName] && rest.shows("hdr"))
+        || (Caffeine.on && !Settings.islandSplit && (rest.mini ? rest.shows("caffeine") : !rest.compact || Caffeine.news))
+        || rest.miniHeld.length > 0
+        || !rest.compact
+    )
     Row {
         id: statusRow
-        visible: Settings.restStatus && (t3mark.visible || missedDot.visible || agents.visible || trailSys.visible || hdrLabel.visible || caffeineIcon.visible || moreDot.visible || statusControl.visible)
+        visible: rightGroup.statusAny
         spacing: 7
         anchors.verticalCenter: parent.verticalCenter
         // (First: the count hugs the time, its name sits the other side.)
@@ -1061,63 +1071,48 @@ Item {
         enabled: rest.agentMoment
         onTapped: { const m = Moments.now; Moments.dismissNow(); if (m && m.go) m.go(); }
     }
-    DragHandler {
-        target: null
-        dragThreshold: 4
-        property string axis: ""
-        onActiveChanged: {
-            if (active) {
-                axis = "";
-                pullFling.reset();
-                pull.snap(pull.value);
-                nudgeX.snap(nudgeX.value);
-                return;
-            }
-            const usedAxis = axis || IslandGestures.lockAxis(translation.x, translation.y, "", 4);
-            const vx = pullFling.vx() * 1000, vy = pullFling.vy();
-            if (usedAxis === "x") {
-                const act = IslandGestures.notchSwipeOutcome({
-                    axis: "x",
-                    rawX: translation.x,
-                    vx: vx,
-                    hasHidden: rest.bar.splitHasHidden,
-                    askCarousel: rest.bar.askCarousel,
-                    usageCarousel: rest.bar.usageCarousel,
-                    mediaOnStage: rest.musicSides,
-                    mediaDetached: rest.bar.mediaDetached,
-                    canAttach: !!rest.bar.canAttachMedia,
-                    splitOn: Settings.islandSplit,
-                    swipeThreshold: Theme.swipeThreshold,
-                    swipeFlick: Theme.swipeFlick
-                });
-                if (act === "restoreHidden") rest.bar.restoreSplit();
-                else if (act === "nextAsk") rest.bar.stepAsk(1);
-                else if (act === "prevAsk") rest.bar.stepAsk(-1);
-                else if (act === "nextUsage") rest.bar.stepLimit(1);
-                else if (act === "prevUsage") rest.bar.stepLimit(-1);
-                else if (act === "detachMedia") rest.bar.detachMedia();
-                else if (act === "attachMedia") rest.bar.attachMedia();
-                nudgeX.velocity = Theme.reduceMotion ? 0 : vx;
-                nudgeX.target = 0;
+    Item {
+        anchors.fill: parent
+        z: 41
+        DragHandler {
+            target: null
+            dragThreshold: 4
+            grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
+            property string axis: ""
+            onActiveChanged: {
+                if (active) {
+                    axis = "";
+                    pullFling.reset();
+                    pull.snap(pull.value);
+                    nudgeX.snap(nudgeX.value);
+                    return;
+                }
+                const usedAxis = axis || IslandGestures.lockAxis(translation.x, translation.y, "", 4);
+                const vx = pullFling.vx() * 1000, vy = pullFling.vy();
+                if (usedAxis === "x") {
+                    rest.bar.sideSwipe(translation.x, vx);
+                    nudgeX.velocity = Theme.reduceMotion ? 0 : vx;
+                    nudgeX.target = 0;
+                    pull.target = 0;
+                    return;
+                }
+                const m = rest.agentMoment ? Moments.now : null, d = translation.y;
+                const down = d > 28 || vy > Theme.swipeFlick, up = d < -22 || vy < -Theme.swipeFlick;
+                if (m && down) { Moments.dismissNow(); if (m.list) m.list(rest.bar.screenName); }
+                else if (m && up) { if (m.dismiss) m.dismiss(); Moments.dismissNow(); }
+                else if (!m && down && !Notifs.centerOpen)
+                    Notifs.toggleCenter(centroid.pressPosition.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
+                pull.velocity = Theme.reduceMotion ? 0 : vy * 1000;
                 pull.target = 0;
-                return;
+                nudgeX.target = 0;
             }
-            const m = rest.agentMoment ? Moments.now : null, d = translation.y;
-            const down = d > 28 || vy > Theme.swipeFlick, up = d < -22 || vy < -Theme.swipeFlick;
-            if (m && down) { Moments.dismissNow(); if (m.list) m.list(rest.bar.screenName); }
-            else if (m && up) { if (m.dismiss) m.dismiss(); Moments.dismissNow(); }
-            else if (!m && down && !Notifs.centerOpen)
-                Notifs.toggleCenter(centroid.pressPosition.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
-            pull.velocity = Theme.reduceMotion ? 0 : vy * 1000;
-            pull.target = 0;
-            nudgeX.target = 0;
-        }
-        onTranslationChanged: {
-            if (!active) return;
-            pullFling.add(translation.x, translation.y);
-            axis = IslandGestures.lockAxis(translation.x, translation.y, axis, 6);
-            if (axis === "x") nudgeX.snap(Theme.swipeDamp(translation.x) * 0.65);
-            else if (axis === "y") pull.snap(Theme.swipeDamp(translation.y));
+            onTranslationChanged: {
+                if (!active) return;
+                pullFling.add(translation.x, translation.y);
+                axis = IslandGestures.lockAxis(translation.x, translation.y, axis, 6);
+                if (axis === "x") nudgeX.snap(Theme.swipeDamp(translation.x) * 0.65);
+                else if (axis === "y") pull.snap(Theme.swipeDamp(translation.y));
+            }
         }
     }
 
@@ -1126,7 +1121,9 @@ Item {
         acceptedButtons: Qt.RightButton
         onTapped: rest.bar.toggleNotchMenu()
     }
+    Timer { id: wheelXReset; interval: 160; onTriggered: restWheel.sumX = 0 }
     MouseArea {
+        id: restWheel
         anchors.fill: parent
         z: 40
         enabled: !rest.agentMoment
@@ -1134,26 +1131,35 @@ Item {
         hoverEnabled: false
         property real sum: 0
         property real sumX: 0
-        onEnabledChanged: if (!enabled) { sum = 0; sumX = 0; }
+        onEnabledChanged: if (!enabled) { sum = 0; sumX = 0; wheelXReset.stop(); }
         onWheel: wheel => {
             const devType = wheel.device ? wheel.device.type : 0;
             const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
             if (!touch) { wheel.accepted = false; return; }
             const phased = wheel.phase !== Qt.NoScrollPhase;
-            const pxX = wheel.pixelDelta.x || 0, pxY = wheel.pixelDelta.y || 0;
-            if (rest.bar.splitHasHidden && Math.abs(pxX) > Math.abs(pxY) && Math.abs(pxX) > 0) {
-                sumX += Math.abs(pxX);
+            if (wheel.phase === Qt.ScrollBegin) sumX = 0;
+            const dx = -PanelSwipe.wheelUpDelta(wheel.pixelDelta.x, wheel.angleDelta.x, wheel.inverted, SessionState.trackpadNatural, phased, true);
+            const dy = -PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
+            if (Math.abs(dx) > Math.abs(dy) && dx !== 0) {
+                sumX += dx;
+                wheelXReset.restart();
                 wheel.accepted = true;
-                if (sumX >= 52) { sumX = 0; sum = 0; rest.bar.restoreSplit(); }
+                if (Math.abs(sumX) >= Theme.swipeThreshold) {
+                    const dir = sumX;
+                    sumX = 0;
+                    sum = 0;
+                    wheelXReset.stop();
+                    rest.bar.sideSwipe(dir, 0);
+                }
                 return;
             }
-            const down = -PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
-            if (down === 0) { wheel.accepted = sum > 0; return; }
-            sum = down > 0 ? sum + down : 0;
+            if (dy === 0) { wheel.accepted = sum > 0; return; }
+            sum = dy > 0 ? sum + dy : 0;
             wheel.accepted = sum > 0;
             if (sum < 60) return;
             sum = 0;
             sumX = 0;
+            wheelXReset.stop();
             if (rest.activity === "auth") { Island.summonAuth(rest.bar.screenName); return; }
             if (!Notifs.centerOpen) Notifs.toggleCenter(wheel.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
         }

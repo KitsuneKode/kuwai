@@ -217,6 +217,11 @@ Item {
     property string limitsHidden: ""
     readonly property bool limitsMasked: (limitsHidden !== "" && limitsKey === limitsHidden) || Island.rehearseHiddenMarks.indexOf("limits") >= 0
     readonly property bool limitsLive: limitList.length > 0 && !limitsMasked
+    readonly property int hiddenLeft: ((agentsMasked && agentsPresent) || Island.rehearseHiddenMarks.indexOf("agents") >= 0 || Island.rehearseHiddenMarks.indexOf("ask") >= 0 ? 1 : 0)
+        + ((musicMasked && !!player) || Island.rehearseHiddenMarks.indexOf("music") >= 0 ? 1 : 0)
+    readonly property int hiddenRight: ((limitsMasked && limitList.length > 0) || Island.rehearseHiddenMarks.indexOf("limits") >= 0 ? 1 : 0)
+        + ((sysMasked && sysPresent) || Island.rehearseHiddenMarks.indexOf("sys") >= 0 ? 1 : 0)
+        + ((updatesMasked && updatesPresent) || Island.rehearseHiddenMarks.indexOf("updates") >= 0 ? 1 : 0)
     readonly property int hiddenCount: (limitsMasked && limitList.length > 0 ? 1 : 0)
         + (sysMasked && sysPresent ? 1 : 0)
         + (updatesMasked && updatesPresent ? 1 : 0)
@@ -236,6 +241,26 @@ Item {
         if (Island.rehearseHiddenMarks.length) Island.rehearseHiddenMarks = [];
         return had;
     }
+    function restoreSide(side) {
+        if (side < 0) {
+            const had = hiddenLeft > 0;
+            agentsHiddenKey = "";
+            musicHiddenKey = "";
+            if (Island.rehearseHiddenMarks.length)
+                Island.rehearseHiddenMarks = Island.rehearseHiddenMarks.filter(k => k !== "agents" && k !== "ask" && k !== "music");
+            return had;
+        }
+        if (side > 0) {
+            const had = hiddenRight > 0;
+            limitsHidden = "";
+            sysHidden = "";
+            updatesHidden = "";
+            if (Island.rehearseHiddenMarks.length)
+                Island.rehearseHiddenMarks = Island.rehearseHiddenMarks.filter(k => k !== "limits" && k !== "sys" && k !== "updates");
+            return had;
+        }
+        return restoreHidden();
+    }
     readonly property bool askCarousel: agentsPill.shown && shownAskList.length > 1
     readonly property bool usageCarousel: limitsPill.shown && shownLimitList.length > 1
     property var limits: Limits.summarize(null)
@@ -254,6 +279,7 @@ Item {
     readonly property string pillHoverKind: hoverStackSide !== 2 ? "stack"
         : agentsPill.shown && agentsPill.hovered && agentsSummary.total > 0 ? "agents"
         : limitsPill.shown && limitsPill.hovered && limitActive ? "limits"
+        : minPill.shown && minPill.hovered && minimized.length > 0 ? "min"
         : ""
     property string keptHoverKind: ""
     property bool cardHovered: false
@@ -282,6 +308,7 @@ Item {
         : keptHoverKind === "stack" && !!heldStack && heldStack.members.length > 1 ? "stack"
         : keptHoverKind === "agents" && agentsPill.shown && agentsSummary.total > 0 ? "agents"
         : keptHoverKind === "limits" && limitsPill.shown && limitActive ? "limits"
+        : keptHoverKind === "min" && minPill.shown && minimized.length > 0 ? "min"
         : ""
     readonly property Item hoverCardItem: hoverDetailLoader.item ? hoverDetailLoader.item.card : null
     readonly property bool hoverCardShown: activeHoverKind !== ""
@@ -327,10 +354,26 @@ Item {
         if (!t) return;
         const address = "0x" + String(t.address || "").replace(/^0x/, "");
         if (!/^0x[0-9a-f]+$/i.test(address)) return;
+        Island.closeSpecial();
         const candidates = [bar && bar.screenWs ? bar.screenWs.id : 0, Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 0, 1];
         const ws = candidates.map(Number).find(n => Number.isInteger(n) && n > 0 && n <= 2147483647);
         Hyprland.dispatch("hl.dsp.window.move({ window = " + JSON.stringify("address:" + address) + ", workspace = " + ws + " })");
         Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:" + address) + " })");
+    }
+    function bringBackAll() {
+        const list = minimized.slice();
+        if (!list.length) return;
+        Island.closeSpecial();
+        const candidates = [bar && bar.screenWs ? bar.screenWs.id : 0, Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 0, 1];
+        const ws = candidates.map(Number).find(n => Number.isInteger(n) && n > 0 && n <= 2147483647);
+        let lastAddr = "";
+        for (const t of list) {
+            const address = "0x" + String(t.address || "").replace(/^0x/, "");
+            if (!/^0x[0-9a-f]+$/i.test(address)) continue;
+            Hyprland.dispatch("hl.dsp.window.move({ window = " + JSON.stringify("address:" + address) + ", workspace = " + ws + ", follow = false })");
+            lastAddr = address;
+        }
+        if (lastAddr) Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:" + lastAddr) + " })");
     }
     readonly property var sideOf: ({ music: -1, agents: -1, min: -1, sys: 1, updates: 1, limits: 1, custom: 1, caffeine: 1 })
     function pillOf(k) { return ({ music: musicPill, agents: agentsPill, sys: sysPill, updates: updatesPill, limits: limitsPill, custom: customPill, caffeine: caffeinePill, min: minPill })[k]; }
@@ -453,7 +496,25 @@ Item {
         if (k === "updates" && !Updates.fresh && !Updates.running && !Sweep.fresh && Updates.restartPending) return "\u{f0709}";
         return ({ask: "\u{f0026}", fail: "\u{f0029}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f0026}", updates: "\u{f06b0}", limits: "\u{f0873}", custom: UserCapsules.latest && UserCapsules.latest.glyph ? UserCapsules.latest.glyph : "\u{f0765}", caffeine: "\u{f0176}", min: "\u{f05b6}"})[k] || "";
     }
-    readonly property bool hovered: pills.some(p => p.enabled && p.hovered)
+    function budEdge(side) {
+        let x = side > 0 ? rightEdge : leftEdge;
+        const seen = {};
+        for (const k of order) {
+            if (placement(k) !== side) continue;
+            const st = stackOf(k);
+            if (st) {
+                if (seen[st.side]) continue;
+                seen[st.side] = true;
+                x += side * pillOf(st.front).room;
+            } else {
+                x += side * pillOf(k).room;
+            }
+        }
+        return x;
+    }
+    readonly property bool hovered: pills.some(p => p.enabled && p.hovered) || leftBud.hovered || rightBud.hovered
+    readonly property Item leftBudTarget: leftBud.visible && leftBud.enabled ? leftBud.inputTarget : null
+    readonly property Item rightBudTarget: rightBud.visible && rightBud.enabled ? rightBud.inputTarget : null
     Component.onCompleted: { seenKeys = activeKeys.slice(); hoverFade = hoverCardShown ? 1 : 0; t3FinishedWas = T3Code.finished; agentsDoneWas = agentsDone.length; if (limitsNow.items.length) limits = limitsNow; }
 
     // What waits on you, by capsule: the light goes on what's asking
@@ -469,7 +530,34 @@ Item {
         const m = margin || 0;
         for (const p of pills)
             if (p.visible && p.enabled && x >= p.x - m && x <= p.x + p.width + m && y >= p.y - m && y <= p.y + p.height + m) return true;
+        for (const b of [leftBud, rightBud])
+            if (b.visible && b.enabled && x >= b.x - m && x <= b.x + b.width + m && y >= b.y - m && y <= b.y + b.height + m) return true;
         return false;
+    }
+
+    HiddenBud {
+        id: leftBud
+        z: -1
+        side: -1
+        count: split.hiddenLeft
+        armed: (split.bar.near || split.bar.hovered || split.hovered) && split.atRest
+        edgeX: split.budEdge(-1)
+        ph: split.ph
+        maxW: split.width
+        y: split.topY + Math.round((split.h - height) / 2)
+        onRestore: split.restoreSide(-1)
+    }
+    HiddenBud {
+        id: rightBud
+        z: -1
+        side: 1
+        count: split.hiddenRight
+        armed: (split.bar.near || split.bar.hovered || split.hovered) && split.atRest
+        edgeX: split.budEdge(1)
+        ph: split.ph
+        maxW: split.width
+        y: split.topY + Math.round((split.h - height) / 2)
+        onRestore: split.restoreSide(1)
     }
 
     // One capsule: black glass like the island, sized to `content` (a
@@ -1175,35 +1263,42 @@ Item {
         id: minPill
         name: "min"
         Row {
-            spacing: 6
+            spacing: split.minimized.length > 3 ? -4 : 6
             Repeater {
                 model: split.minimized.slice(0, 3)
                 delegate: Item {
                     id: mw
                     required property var modelData
+                    required property int index
                     readonly property string cls: modelData.lastIpcObject ? (modelData.lastIpcObject.class || "") : ""
                     width: 18; height: 18
+                    z: 3 - index
                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                    Text {
-                        textFormat: Text.PlainText
-                        // No icon found (or not loaded yet): a window, so the slot isn't blank.
+                    Rectangle {
+                        visible: split.minimized.length > 3
+                        anchors.fill: parent; radius: width / 2
+                        color: Theme.chip
+                        border.width: 1; border.color: Theme.edge(1)
+                    }
+                    Icon {
                         visible: mwImg.status !== Image.Ready
                         anchors.centerIn: parent
-                        text: "\u{f05b6}"                   // window-maximize
-                        font.family: Theme.fontGlyph; font.pixelSize: Theme.tCallout
+                        name: "app-window"
+                        size: split.minimized.length > 3 ? Theme.sp(Theme.tCaption) : Theme.sp(Theme.tBody)
                         color: Theme.textSecondary
                     }
                     Image {
                         id: mwImg
-                        anchors.fill: parent
+                        anchors.centerIn: parent
+                        width: split.minimized.length > 3 ? 13 : 18
+                        height: width
                         source: mw.cls ? NotifAdapters.iconForApp(mw.cls) : ""
                         sourceSize: Qt.size(36, 36)
                         asynchronous: true
-                        opacity: mwHover.hovered ? 1 : 0.85
+                        opacity: mwHover.hovered ? 1 : 0.88
                     }
                     HoverHandler { id: mwHover; enabled: parent.enabled; margin: 3; cursorShape: Qt.PointingHandCursor }
                     TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: split.bringBack(mw.modelData) }
-                    Tip { text: (mw.modelData.title || mw.cls) + "\nClick to bring it back"; shown: mwHover.hovered; below: true }
                     Accessible.role: Accessible.Button
                     Accessible.name: "Bring back " + (mw.modelData.title || mw.cls)
                     Accessible.onPressAction: split.bringBack(mw.modelData)
@@ -1212,19 +1307,20 @@ Item {
             Item {
                 visible: split.minimized.length > 3
                 anchors.verticalCenter: parent.verticalCenter
-                width: Theme.s3; height: Theme.s5
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: Theme.sp(4); height: width; radius: width / 2
-                    color: Qt.alpha(Theme.textSecondary, 0.75)
+                width: moreCount.implicitWidth + Theme.s2 + 2
+                height: 18
+                Label {
+                    id: moreCount
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    text: "+" + (split.minimized.length - 3)
+                    size: Theme.tCaption; weight: Theme.wSemibold; tabular: true
+                    color: Theme.textSecondary
                 }
                 HoverHandler { id: moreHover; enabled: parent.enabled; cursorShape: Qt.PointingHandCursor }
-                TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: split.bringBack(split.minimized[split.minimized.length - 1]) }
+                TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: split.bringBackAll() }
                 Accessible.role: Accessible.Button
-                Accessible.name: (split.minimized.length - 3) + " more minimized, bring one back"
-                Accessible.description: split.minimized.slice(3).map(t => t.title).join(", ")
-                Accessible.onPressAction: split.bringBack(split.minimized[split.minimized.length - 1])
-                Tip { text: split.minimized.slice(3).map(t => t.title).join(" · ") + "\nClick: bring one back (or Super+Shift+O)"; shown: moreHover.hovered; below: true }
+                Accessible.name: "Restore all " + split.minimized.length + " minimized windows"
+                Accessible.onPressAction: split.bringBackAll()
             }
         }
     }
@@ -1268,38 +1364,127 @@ Item {
                 property int hot: -1
                 readonly property bool floats: true
                 readonly property bool isAgents: split.heldHoverKind === "agents"
+                readonly property bool isMin: split.heldHoverKind === "min"
                 readonly property bool isStack: split.heldHoverKind === "stack" && !!split.heldStack
-                readonly property Item anchorPill: isStack ? split.pillOf(split.heldStack.front) : isAgents ? agentsPill : limitsPill
+                readonly property Item anchorPill: isStack ? split.pillOf(split.heldStack.front) : isAgents ? agentsPill : isMin ? minPill : limitsPill
                 readonly property var fanData: isAgents ? IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 6) : ({ rows: [], more: 0 })
-                readonly property var rows: isStack
-                    ? split.heldStack.members.map(k => ({
-                        source: split.sourceFor(k), glyph: split.glyphFor(k), icon: "",
-                        title: split.titleFor(k),
-                        state: split.stateFor(k),
-                        loud: split.urgentKeys.indexOf(k) >= 0,
-                        tone: split.pillOf(k).toned ? split.pillOf(k).tone : Theme.textSecondary,
-                        front: k === split.heldStack.front,
-                        stackKey: k }))
-                    : isAgents
-                    ? fanData.rows.map(r => ({
-                        source: Kittymux.brand(r.agent), icon: "robot",
-                        title: r.task ? r.who + " · " + r.task : r.who,
-                        state: r.stateLabel, loud: r.state === "needs" || r.state === "error",
-                        tone: r.state === "needs" ? Theme.orange : r.state === "error" ? Theme.red : r.state === "working" ? Theme.accent : Theme.green,
-                        ask: r.state === "needs" ? split.askOf(r.raw) : null,
-                        raw: r.raw }))
-                    : split.shownLimitList.slice(split.limitIdx).concat(split.shownLimitList.slice(0, split.limitIdx)).slice(0, 6).map(p => ({
+                readonly property var rows: {
+                    if (isStack) {
+                        const out = [];
+                        for (const k of split.heldStack.members) {
+                            out.push({
+                                source: split.sourceFor(k), glyph: k === "min" ? "" : split.glyphFor(k), icon: k === "min" ? "app-window" : "",
+                                title: split.titleFor(k),
+                                state: split.stateFor(k),
+                                loud: split.urgentKeys.indexOf(k) >= 0,
+                                tone: split.pillOf(k).toned ? split.pillOf(k).tone : Theme.textSecondary,
+                                front: k === split.heldStack.front,
+                                stackKey: k
+                            });
+                            if (k === "min") {
+                                for (const t of split.minimized.slice(0, 3)) {
+                                    const cls = t.lastIpcObject ? (t.lastIpcObject.class || "") : "";
+                                    out.push({
+                                        nested: true,
+                                        source: cls ? NotifAdapters.iconForApp(cls) : "",
+                                        glyph: "",
+                                        icon: "app-window",
+                                        title: t.title || cls || "Minimized window",
+                                        state: cls || "Restore",
+                                        loud: false,
+                                        tone: Theme.textTertiary,
+                                        minTarget: t
+                                    });
+                                }
+                                if (split.minimized.length > 1) {
+                                    out.push({
+                                        nested: true,
+                                        source: "", glyph: "", icon: "arrows-out",
+                                        title: "Restore all (" + split.minimized.length + ")",
+                                        state: "Super+Ctrl+Shift+O",
+                                        loud: true,
+                                        tone: Theme.accent,
+                                        restoreAll: true
+                                    });
+                                }
+                            } else if (k === "agents") {
+                                const af = IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 3);
+                                for (const r of af.rows) {
+                                    out.push({
+                                        nested: true,
+                                        source: Kittymux.brand(r.agent), glyph: "", icon: "robot",
+                                        title: r.task ? r.who + " · " + r.task : r.who,
+                                        state: r.stateLabel,
+                                        loud: r.state === "needs" || r.state === "error",
+                                        tone: r.state === "needs" ? Theme.orange : r.state === "error" ? Theme.red : r.state === "working" ? Theme.accent : Theme.green,
+                                        ask: r.state === "needs" ? split.askOf(r.raw) : null,
+                                        raw: r.raw
+                                    });
+                                }
+                            } else if (k === "limits") {
+                                for (const p of split.shownLimitList.slice(0, 3)) {
+                                    out.push({
+                                        nested: true,
+                                        source: p.brand || "", glyph: "", icon: "timer",
+                                        title: [String(p.name || "Usage"), p.windowLabel || ""].filter(x => x).join(" · "),
+                                        state: p.tone === "near" ? (p.usedPct ? p.usedPct + "% used" : "Almost out") : p.resetsAt > Limits.now ? "Back in " + p.label : "Out",
+                                        loud: p.tone !== "near",
+                                        tone: p.tone === "out" ? Theme.red : Theme.orange,
+                                        limit: p
+                                    });
+                                }
+                            }
+                        }
+                        return out;
+                    }
+                    if (isMin) {
+                        return split.minimized.slice(0, 8).map(t => {
+                            const cls = t.lastIpcObject ? (t.lastIpcObject.class || "") : "";
+                            return {
+                                source: cls ? NotifAdapters.iconForApp(cls) : "",
+                                glyph: "",
+                                icon: "app-window",
+                                title: t.title || cls || "Minimized window",
+                                state: cls || "Restore",
+                                loud: false,
+                                tone: Theme.textSecondary,
+                                minTarget: t
+                            };
+                        }).concat(split.minimized.length > 1 ? [{
+                            source: "", glyph: "", icon: "arrows-out",
+                            title: "Restore all (" + split.minimized.length + ")",
+                            state: "Super+Ctrl+Shift+O",
+                            loud: true,
+                            tone: Theme.accent,
+                            restoreAll: true
+                        }] : []);
+                    }
+                    if (isAgents) {
+                        return fanData.rows.map(r => ({
+                            source: Kittymux.brand(r.agent), icon: "robot",
+                            title: r.task ? r.who + " · " + r.task : r.who,
+                            state: r.stateLabel, loud: r.state === "needs" || r.state === "error",
+                            tone: r.state === "needs" ? Theme.orange : r.state === "error" ? Theme.red : r.state === "working" ? Theme.accent : Theme.green,
+                            ask: r.state === "needs" ? split.askOf(r.raw) : null,
+                            raw: r.raw
+                        }));
+                    }
+                    return split.shownLimitList.slice(split.limitIdx).concat(split.shownLimitList.slice(0, split.limitIdx)).slice(0, 6).map(p => ({
                         source: p.brand || "", icon: "timer",
                         title: [String(p.name || "Usage") + (p.account && p.account.toLowerCase() !== String(p.name || "").toLowerCase() ? " (" + p.account + ")" : ""), p.windowLabel || ""].filter(x => x).join(" · "),
                         state: p.tone === "near" ? (p.usedPct ? p.usedPct + "% used" : "Almost out") : p.resetsAt > Limits.now ? "Back in " + p.label : "Out",
                         loud: p.tone !== "near",
                         tone: p.tone === "out" ? Theme.red : Theme.orange,
                         bar: Math.max(0, Math.min(1, (p.usedPct || 0) / 100)),
-                        limit: p }))
-                readonly property int more: isStack ? 0 : isAgents ? fanData.more : Math.max(0, split.shownLimitList.length - 6)
+                        limit: p
+                    }));
+                }
+                readonly property int more: isStack ? 0 : isMin ? Math.max(0, split.minimized.length - 8) : isAgents ? fanData.more : Math.max(0, split.shownLimitList.length - 6)
                 function choose(row) {
                     split.closeHoverCard();
-                    if (row.stackKey) split.pillOf(row.stackKey).activate();
+                    if (row.restoreAll) split.bringBackAll();
+                    else if (row.minTarget) split.bringBack(row.minTarget);
+                    else if (row.stackKey) split.pillOf(row.stackKey).activate();
                     else if (row.limit) {
                         if (row.limit.id) Limits.usageTab = row.limit.id;
                         Island.open("usage", split.bar.screenName, "pointer");
@@ -1388,9 +1573,15 @@ Item {
                                     tabular: true
                                 }
                             }
+                            Rectangle {
+                                visible: !!fanRow.modelData.nested
+                                x: Theme.s1 + 2; y: 0
+                                width: 1; height: parent.height
+                                color: Theme.edge(0)
+                            }
                             Row {
                                 id: rowLeft
-                                anchors { left: parent.left; right: rowRight.left; rightMargin: Theme.s2 }
+                                anchors { left: parent.left; leftMargin: fanRow.modelData.nested ? Theme.s4 : 0; right: rowRight.left; rightMargin: Theme.s2 }
                                 y: (fanRow.headH - height) / 2
                                 spacing: Theme.s1 + 2
                                 Item {

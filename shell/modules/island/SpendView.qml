@@ -27,11 +27,34 @@ Column {
     spacing: Theme.s3
 
     function value(x) { return SR.valueText(x, tokens); }
-    function shareText(x) { return !tokens && !(x.cost > 0) ? "" : "  " + Math.round(x.share * 100) + "%"; }
-    function tone(id) {
-        return ({ claude: Theme.mint, codex: Theme.green, grok: Theme.textSecondary, cursor: Theme.cyan, opencode: Theme.indigo,
-                  antigravity: Theme.blue, gemini: Theme.blue, pi: Theme.gray, muse: Theme.pink })[id] || Theme.brown;
+    function shareLabel(x) { return !tokens && !(x.cost > 0) ? "" : Math.round(x.share * 100) + "%"; }
+    readonly property var rankedProviders: {
+        if (!rep || !rep.providers) return [];
+        if (rep.providers.length <= 4) return rep.providers;
+        const head = rep.providers.slice(0, 4);
+        const rest = rep.providers.slice(4);
+        const other = { id: "other", tokens: 0, cost: 0, share: 0, sessions: 0 };
+        for (const p of rest) {
+            other.tokens += p.tokens || 0;
+            other.cost += p.cost || 0;
+            other.share += p.share || 0;
+            other.sessions += p.sessions || 0;
+        }
+        return head.concat([other]);
     }
+    function rankIndex(id) {
+        const idx = rankedProviders.findIndex(p => p.id === id);
+        return idx >= 0 ? idx : 4;
+    }
+    function tone(id) {
+        const i = rankIndex(id);
+        return i < Theme.seriesInk.length ? Theme.seriesInk[i] : Theme.wash(3);
+    }
+    readonly property string sourceNote: sv.doc && sv.doc.source === "t3-db"
+        ? "From T3 Code's turn records" + (sv.doc.outside > 0 ? " and local logs for agents run outside T3" : "") + ". Money is an estimate at list prices; a subscription doesn't pay these."
+        : sv.fromT3 ? "From T3 Code's usage records. Money is what the APIs would charge."
+        : "From the logs Claude, Codex and OpenCode keep on this machine. Money is an estimate at list prices."
+          + (sv.doc && sv.doc.why === "scope" ? " T3 Code's fuller records need a token with usage access." : "")
     function step(d) {
         const i = periods.findIndex(p => p.id === period);
         period = periods[(i + d + periods.length) % periods.length].id;
@@ -116,120 +139,258 @@ Column {
             width: flick.width
             spacing: Theme.s4
 
-            Column {
+            Ui.Card {
+                id: heroCard
                 width: parent.width
-                spacing: Theme.s1
-                Label {
-                    text: !sv.rep ? "" : sv.tokens ? SR.compact(sv.rep.totals.tokens) : SR.money(sv.rep.totals.cost)
-                    size: Theme.tTitle1; weight: Theme.wBold; rounded: true
-                    tabular: true
-                }
-                Label {
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                    text: !sv.rep ? "" : [
-                        sv.tokens ? "processed tokens" : "API estimate",
-                        sv.rep.sessions ? sv.rep.sessions + (sv.rep.sessions === 1 ? " session" : " sessions") : "",
-                        !sv.tokens && sv.rep.totals.saved > 0 ? SR.money(sv.rep.totals.saved) + " saved by cache" : "",
-                        sv.tokens && sv.rep.hitRate > 0 ? "cache hit " + Math.round(sv.rep.hitRate * 100) + "%" : "",
-                        sv.rep.totals.unpriced > 0 ? SR.compact(sv.rep.totals.unpriced) + " tokens without a price" : ""
-                    ].filter(x => x).join(" · ")
-                    size: Theme.tFootnote; color: Theme.textTertiary
-                    tabular: true
-                }
-                Label {
-                    visible: sv.coverage !== ""
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                    text: sv.coverage
-                    size: Theme.tFootnote; color: Theme.textTertiary
-                    tabular: true
-                }
-            }
+                lift: true
+                padding: Theme.s4
+                spacing: Theme.s3
+                ambient: Qt.alpha(Theme.accent, Theme.tintAsk)
+                readonly property bool hasChip: !!sv.rep && ((!sv.tokens && sv.rep.totals.saved > 0) || (sv.tokens && sv.rep.hitRate > 0))
+                readonly property bool hasMakeup: sv.fromT3 && !!sv.rep && (sv.rep.totals.input + sv.rep.totals.cached + sv.rep.totals.cacheWrite + sv.rep.totals.output) > 0
+                readonly property var makeupItems: !sv.rep ? [] : [
+                    { label: "Fresh input", val: sv.rep.totals.input, ink: Theme.seriesInk[0] },
+                    { label: "Cached", val: sv.rep.totals.cached, ink: Theme.seriesInk[1] },
+                    { label: "Cache writes", val: sv.rep.totals.cacheWrite, ink: Theme.seriesInk[2] },
+                    { label: "Output", val: sv.rep.totals.output, ink: Theme.seriesInk[3] }
+                ]
+                readonly property real makeupSum: !sv.rep ? 0 : Math.max(1, sv.rep.totals.input + sv.rep.totals.cached + sv.rep.totals.cacheWrite + sv.rep.totals.output)
 
-            Item {
-                id: chart
-                width: parent.width
-                height: Theme.sp(96)
-                property int hot: -1
-                readonly property var slots: sv.rep ? sv.rep.chart : []
-                readonly property real slotW: slots.length ? width / slots.length : 0
-                Canvas {
-                    id: bars
-                    anchors.fill: parent
-                    property var rep: sv.rep
-                    property int hot: chart.hot
-                    onRepChanged: requestPaint()
-                    onHotChanged: requestPaint()
-                    onWidthChanged: requestPaint()
-                    onPaint: {
-                        const c = getContext("2d");
-                        c.reset();
-                        if (!rep || rep.peak <= 0) return;
-                        const n = rep.chart.length, w = width / n, gap = Math.min(Theme.s1 / 2, w * 0.25);
-                        const order = rep.providers.map(p => p.id);
-                        for (let i = 0; i < n; i++) {
-                            const s = rep.chart[i];
-                            let y = height;
-                            for (const id of order) {
-                                const v = s.parts[id] || 0;
-                                if (v <= 0) continue;
-                                const h = Math.max(1, v / rep.peak * (height - Theme.s1));
-                                c.fillStyle = Qt.alpha(sv.tone(id), hot < 0 || hot === i ? 0.9 : 0.4);
-                                c.fillRect(i * w + gap / 2, y - h, Math.max(1, w - gap), h);
-                                y -= h;
+                Item {
+                    id: heroTop
+                    width: parent.width
+                    readonly property bool stack: heroCard.hasChip && heroVal.implicitWidth + Theme.s3 + heroChip.implicitWidth > width
+                    height: stack ? heroVal.implicitHeight + Theme.s2 + heroChip.implicitHeight : Math.max(heroVal.implicitHeight, heroCard.hasChip ? heroChip.implicitHeight : 0)
+                    Label {
+                        id: heroVal
+                        anchors.left: parent.left
+                        text: !sv.rep ? "" : sv.tokens ? SR.compact(sv.rep.totals.tokens) : SR.money(sv.rep.totals.cost)
+                        size: Theme.tTitle1; weight: Theme.wBold; rounded: true
+                        tabular: true
+                    }
+                    Ui.Chip {
+                        id: heroChip
+                        visible: heroCard.hasChip
+                        x: heroTop.stack ? 0 : heroTop.width - width
+                        y: heroTop.stack ? heroVal.implicitHeight + Theme.s2 : Math.round((heroVal.implicitHeight - height) / 2)
+                        icon: !sv.tokens ? "piggy-bank" : ""
+                        tone: !sv.tokens ? Theme.green : Theme.accent
+                        text: !sv.rep ? "" : !sv.tokens ? SR.money(sv.rep.totals.saved) + " saved by cache" : Math.round(sv.rep.hitRate * 100) + "% cache hit"
+                    }
+                }
+
+                Item {
+                    width: parent.width
+                    height: Math.max(heroMeta.implicitHeight, infoBtn.height)
+                    Label {
+                        id: heroMeta
+                        anchors { left: parent.left; right: infoBtn.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                        wrapMode: Text.Wrap
+                        text: !sv.rep ? "" : [
+                            sv.tokens ? "processed tokens" : "API estimate",
+                            sv.rep.sessions ? sv.rep.sessions + (sv.rep.sessions === 1 ? " session" : " sessions") : "",
+                            sv.rep.totals.unpriced > 0 ? SR.compact(sv.rep.totals.unpriced) + " unpriced" : "",
+                            sv.coverage
+                        ].filter(x => x).join(" · ")
+                        size: Theme.tFootnote; color: Theme.textTertiary
+                        tabular: true
+                    }
+                    Item {
+                        id: infoBtn
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        width: Theme.sp(24); height: width
+                        Icon {
+                            anchors.centerIn: parent
+                            name: "info"; size: Theme.sp(Theme.tSub)
+                            color: infoHover.hovered ? Theme.textSecondary : Theme.textTertiary
+                        }
+                        HoverHandler { id: infoHover; cursorShape: Qt.PointingHandCursor }
+                        Tip { shown: infoHover.hovered; below: true; text: sv.sourceNote }
+                    }
+                }
+
+                Column {
+                    visible: heroCard.hasMakeup
+                    width: parent.width
+                    spacing: Theme.s2
+                    Item {
+                        width: parent.width; height: 6
+                        Rectangle { anchors.fill: parent; radius: height / 2; color: Theme.wash(1) }
+                        Row {
+                            anchors.fill: parent; spacing: 1
+                            Repeater {
+                                model: heroCard.makeupItems
+                                Rectangle {
+                                    required property var modelData
+                                    visible: modelData.val > 0
+                                    width: Math.max(3, (parent.width - 3) * (modelData.val / heroCard.makeupSum))
+                                    height: parent.height; radius: height / 2
+                                    color: modelData.ink
+                                }
                             }
                         }
                     }
-                }
-                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.cardEdge }
-                MouseArea {
-                    id: chartArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onPositionChanged: m => chart.hot = chart.slotW > 0 ? Math.max(0, Math.min(chart.slots.length - 1, Math.floor(m.x / chart.slotW))) : -1
-                    onExited: chart.hot = -1
-                }
-                Item {
-                    x: chart.hot >= 0 ? (chart.hot + 0.5) * chart.slotW : 0
-                    width: 1; height: parent.height
-                    Tip {
-                        shown: chart.hot >= 0
-                        below: true
-                        text: {
-                            const s = chart.slots[chart.hot];
-                            if (!s) return "";
-                            const head = sv.period === "24h" ? s.label + ":00" : s.key;
-                            const parts = Object.keys(s.parts).filter(k => s.parts[k] > 0)
-                                .map(k => SR.providerName(k) + " " + (sv.tokens ? SR.compact(s.parts[k]) : SR.money(s.parts[k])));
-                            return head + " · " + (sv.tokens ? SR.compact(s.total) : SR.money(s.total)) + (parts.length > 1 ? "\n" + parts.join(" · ") : "");
+                    Grid {
+                        width: parent.width
+                        columns: Theme.textScale >= 1.5 ? 2 : 4
+                        columnSpacing: Theme.s2; rowSpacing: Theme.s2
+                        Repeater {
+                            model: heroCard.makeupItems
+                            Column {
+                                required property var modelData
+                                width: Math.floor((parent.width - parent.columnSpacing * (parent.columns - 1)) / parent.columns)
+                                spacing: 2
+                                Row {
+                                    spacing: Theme.s1
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: Theme.s2; height: width; radius: 2
+                                        color: modelData.ink
+                                    }
+                                    Label {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: modelData.label
+                                        size: Theme.tCaption; color: Theme.textTertiary
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                                Label {
+                                    text: SR.compact(modelData.val)
+                                    size: Theme.tFootnote; weight: Theme.wSemibold; tabular: true
+                                    color: Theme.textSecondary
+                                }
+                            }
                         }
                     }
-                }
-                Accessible.role: Accessible.Chart
-                Accessible.name: (sv.tokens ? "Tokens" : "Spend") + " by " + (sv.period === "24h" ? "hour" : "day")
-            }
-            Row {
-                width: parent.width
-                Label {
-                    width: parent.width / 2
-                    text: chart.slots.length ? (sv.period === "24h" ? chart.slots[0].label + ":00" : chart.slots[0].key.slice(5)) : ""
-                    size: Theme.tCaption; color: Theme.textTertiary
-                }
-                Label {
-                    width: parent.width / 2
-                    horizontalAlignment: Text.AlignRight
-                    text: sv.period === "24h" ? "now" : "today"
-                    size: Theme.tCaption; color: Theme.textTertiary
                 }
             }
 
             Column {
                 width: parent.width
                 spacing: Theme.s2
-                Label { text: "By provider"; size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textSecondary }
+                Item {
+                    width: parent.width
+                    height: chartHeadLeft.implicitHeight
+                    readonly property var activeSlot: chart.hot >= 0 ? chart.slots[chart.hot] : (chart.slots.length ? chart.slots[chart.slots.length - 1] : null)
+                    Label {
+                        id: chartHeadLeft
+                        anchors.left: parent.left
+                        text: !parent.activeSlot ? "" : chart.hot >= 0
+                            ? (sv.period === "24h" ? parent.activeSlot.label + ":00" : parent.activeSlot.key)
+                            : (sv.period === "24h" ? "Latest hour" : "Today")
+                        size: Theme.tFootnote; color: Theme.textTertiary; tabular: true
+                    }
+                    Label {
+                        anchors.right: parent.right
+                        text: !parent.activeSlot ? "" : (sv.tokens ? SR.compact(parent.activeSlot.total) : SR.money(parent.activeSlot.total))
+                        size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textSecondary; tabular: true
+                    }
+                }
+                Item {
+                    id: chart
+                    width: parent.width
+                    height: Theme.sp(96)
+                    property int hot: -1
+                    readonly property var slots: sv.rep ? sv.rep.chart : []
+                    readonly property real slotW: slots.length ? width / slots.length : 0
+                    Rectangle {
+                        visible: chart.hot >= 0 && chart.slotW > 0
+                        x: chart.hot * chart.slotW
+                        width: chart.slotW; height: parent.height
+                        radius: 2
+                        color: Theme.wash(1)
+                    }
+                    Canvas {
+                        id: bars
+                        anchors.fill: parent
+                        property var rep: sv.rep
+                        onRepChanged: requestPaint()
+                        onWidthChanged: requestPaint()
+                        onPaint: {
+                            const c = getContext("2d");
+                            c.reset();
+                            if (!rep || rep.peak <= 0) return;
+                            const n = rep.chart.length, w = width / n, gap = Math.min(Theme.s1 / 2, w * 0.25);
+                            const bw = Math.max(1, w - gap);
+                            const order = sv.rankedProviders.map(p => p.id);
+                            const topIds = new Set(order.slice(0, 4));
+                            for (let i = 0; i < n; i++) {
+                                const s = rep.chart[i];
+                                const segs = [];
+                                for (const id of order) {
+                                    let v = 0;
+                                    if (id === "other") {
+                                        for (const [k, val] of Object.entries(s.parts || {}))
+                                            if (!topIds.has(k)) v += val || 0;
+                                    } else {
+                                        v = (s.parts && s.parts[id]) || 0;
+                                    }
+                                    if (v > 0) segs.push({ id, v });
+                                }
+                                let y = height;
+                                for (let j = 0; j < segs.length; j++) {
+                                    const seg = segs[j];
+                                    const rawH = Math.max(2, seg.v / rep.peak * (height - Theme.s1));
+                                    const h = j > 0 ? Math.max(1, rawH - 1) : rawH;
+                                    const topY = y - h;
+                                    const x = i * w + gap / 2;
+                                    const ink = sv.tone(seg.id);
+                                    const grad = c.createLinearGradient(0, topY, 0, y);
+                                    grad.addColorStop(0, Qt.alpha(ink, Theme.chartTop));
+                                    grad.addColorStop(1, Qt.alpha(ink, Theme.chartBottom));
+                                    c.fillStyle = grad;
+                                    if (j === segs.length - 1) {
+                                        const r = Math.min(2, bw / 2, h / 2);
+                                        c.beginPath();
+                                        c.moveTo(x, y);
+                                        c.lineTo(x, topY + r);
+                                        c.arcTo(x, topY, x + r, topY, r);
+                                        c.lineTo(x + bw - r, topY);
+                                        c.arcTo(x + bw, topY, x + bw, topY + r, r);
+                                        c.lineTo(x + bw, y);
+                                        c.closePath();
+                                        c.fill();
+                                    } else {
+                                        c.fillRect(x, topY, bw, h);
+                                    }
+                                    y = topY - 1;
+                                }
+                            }
+                        }
+                    }
+                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.edge(0) }
+                    MouseArea {
+                        id: chartArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onPositionChanged: m => chart.hot = chart.slotW > 0 ? Math.max(0, Math.min(chart.slots.length - 1, Math.floor(m.x / chart.slotW))) : -1
+                        onExited: chart.hot = -1
+                    }
+                    Accessible.role: Accessible.Chart
+                    Accessible.name: (sv.tokens ? "Tokens" : "Spend") + " by " + (sv.period === "24h" ? "hour" : "day")
+                }
+                Row {
+                    width: parent.width
+                    Label {
+                        width: parent.width / 2
+                        text: chart.slots.length ? (sv.period === "24h" ? chart.slots[0].label + ":00" : chart.slots[0].key.slice(5)) : ""
+                        size: Theme.tCaption; color: Theme.textTertiary
+                    }
+                    Label {
+                        width: parent.width / 2
+                        horizontalAlignment: Text.AlignRight
+                        text: sv.period === "24h" ? "now" : "today"
+                        size: Theme.tCaption; color: Theme.textTertiary
+                    }
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: Theme.s2
+                Ui.SectionLabel { x: 0; text: "By provider" }
                 Repeater {
-                    model: sv.rep ? sv.rep.providers : []
+                    model: sv.rankedProviders
                     delegate: Column {
                         id: prow
                         required property var modelData
@@ -237,21 +398,21 @@ Column {
                         spacing: Theme.s1
                         Item {
                             width: parent.width
-                            height: Math.max(Theme.sp(20), pname.implicitHeight)
+                            height: Math.max(Theme.sp(22), pname.implicitHeight)
                             AgentMark {
                                 id: plogo
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Theme.sp(16); height: width
+                                width: Theme.sp(20); height: width
                                 tiled: false
                                 agent: prow.modelData.id
-                                name: SR.providerName(prow.modelData.id)
+                                name: prow.modelData.id === "other" ? "Other" : SR.providerName(prow.modelData.id)
                                 tint: sv.tone(prow.modelData.id)
                             }
                             Label {
                                 id: pname
-                                x: Theme.sp(16) + Theme.s2
+                                x: Theme.sp(20) + Theme.s2
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: SR.providerName(prow.modelData.id) + (prow.modelData.sessions ? "  " : "")
+                                text: (prow.modelData.id === "other" ? "Other" : SR.providerName(prow.modelData.id)) + (prow.modelData.sessions ? "  " : "")
                                 size: Theme.tBody; weight: Theme.wMedium
                             }
                             Label {
@@ -261,8 +422,17 @@ Column {
                                 size: Theme.tFootnote; color: Theme.textTertiary
                             }
                             Label {
+                                id: pshare
                                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                text: sv.value(prow.modelData) + sv.shareText(prow.modelData)
+                                width: Theme.sp(40)
+                                horizontalAlignment: Text.AlignRight
+                                text: sv.shareLabel(prow.modelData)
+                                size: Theme.tFootnote; color: Theme.textTertiary
+                                tabular: true
+                            }
+                            Label {
+                                anchors { right: pshare.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                                text: sv.value(prow.modelData)
                                 size: Theme.tBody; weight: Theme.wSemibold
                                 color: !sv.tokens && !(prow.modelData.cost > 0) ? Theme.textTertiary : Theme.textPrimary
                                 tabular: true
@@ -270,39 +440,22 @@ Column {
                         }
                         Label {
                             visible: text !== ""
-                            x: Theme.sp(16) + Theme.s2
+                            x: Theme.sp(20) + Theme.s2
                             width: parent.width - x
                             elide: Text.ElideRight
-                            text: sv.instancesOf(prow.modelData.id)
+                            text: prow.modelData.id === "other" ? "" : sv.instancesOf(prow.modelData.id)
                             size: Theme.tFootnote; color: Theme.textTertiary
                         }
-                        Rectangle {
-                            width: parent.width; height: Theme.s1; radius: height / 2
-                            color: Theme.pill
-                            Rectangle {
-                                width: Math.max(height, parent.width * prow.modelData.share); height: parent.height; radius: parent.radius
-                                color: sv.tone(prow.modelData.id)
-                            }
+                        Ui.LevelBar {
+                            width: parent.width
+                            height: Theme.s1
+                            glide: false
+                            value: prow.modelData.share
+                            fillColor: sv.tone(prow.modelData.id)
+                            trackColor: Theme.wash(1)
                         }
                         Accessible.role: Accessible.StaticText
-                        Accessible.name: SR.providerName(prow.modelData.id) + ", " + sv.value(prow.modelData) + (sv.shareText(prow.modelData) ? ", " + Math.round(prow.modelData.share * 100) + " percent" : "")
-                    }
-                }
-            }
-
-            Column {
-                visible: sv.tokens && sv.fromT3 && !!sv.rep && sv.rep.totals.tokens > 0
-                width: parent.width
-                spacing: Theme.s1
-                Label { text: "By type"; size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textSecondary }
-                Repeater {
-                    model: !sv.rep ? [] : [["Input", sv.rep.totals.input], ["Cached input", sv.rep.totals.cached], ["Cache writes", sv.rep.totals.cacheWrite], ["Output", sv.rep.totals.output]].concat(sv.rep.totals.other > 0 ? [["Subagents and compaction", sv.rep.totals.other]] : [])
-                    delegate: Item {
-                        required property var modelData
-                        width: parent.width
-                        height: tl.implicitHeight
-                        Label { id: tl; text: modelData[0]; size: Theme.tSub; color: Theme.textSecondary }
-                        Label { anchors.right: parent.right; text: SR.compact(modelData[1]); size: Theme.tSub; tabular: true }
+                        Accessible.name: (prow.modelData.id === "other" ? "Other" : SR.providerName(prow.modelData.id)) + ", " + sv.value(prow.modelData) + (sv.shareLabel(prow.modelData) ? ", " + Math.round(prow.modelData.share * 100) + " percent" : "")
                     }
                 }
             }
@@ -310,7 +463,7 @@ Column {
             Column {
                 width: parent.width
                 spacing: Theme.s1
-                Label { text: "Models"; size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textSecondary }
+                Ui.SectionLabel { x: 0; text: "Models" }
                 Repeater {
                     model: sv.rep ? sv.rep.models.slice(0, 5) : []
                     delegate: Item {
@@ -318,33 +471,43 @@ Column {
                         required property var modelData
                         required property int index
                         width: parent.width
-                        height: mname.implicitHeight + Theme.s1
+                        height: Math.max(Theme.sp(20), mname.implicitHeight + Theme.s1)
+                        AgentMark {
+                            id: mlogo
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.sp(14); height: width
+                            tiled: false
+                            agent: mrow.modelData.provider
+                            name: SR.providerName(mrow.modelData.provider)
+                            tint: sv.tone(mrow.modelData.provider)
+                        }
                         Label {
                             id: mname
-                            width: parent.width - mval.implicitWidth - Theme.s3
+                            x: Theme.sp(14) + Theme.s2
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(0, mval.x - x - Theme.s2)
                             elide: Text.ElideRight
-                            text: (mrow.index + 1) + "  " + (SR.modelName(mrow.modelData.model) || SR.providerName(mrow.modelData.provider))
+                            text: SR.modelName(mrow.modelData.model) || SR.providerName(mrow.modelData.provider)
                             size: Theme.tSub
                         }
                         Label {
+                            id: mshare
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            width: Theme.sp(40)
+                            horizontalAlignment: Text.AlignRight
+                            text: sv.shareLabel(mrow.modelData)
+                            size: Theme.tCaption; color: Theme.textTertiary
+                            tabular: true
+                        }
+                        Label {
                             id: mval
-                            anchors.right: parent.right
-                            text: sv.value(mrow.modelData) + sv.shareText(mrow.modelData)
-                            size: Theme.tSub; color: Theme.textSecondary
+                            anchors { right: mshare.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                            text: sv.value(mrow.modelData)
+                            size: Theme.tSub; weight: Theme.wMedium; color: Theme.textSecondary
                             tabular: true
                         }
                     }
                 }
-            }
-
-            Label {
-                width: parent.width
-                wrapMode: Text.Wrap
-                text: sv.doc && sv.doc.source === "t3-db" ? "From T3 Code's own turn records" + (sv.doc.outside > 0 ? ", and this machine's logs for agents run outside T3" : "") + ". Money is an estimate at list prices; a subscription doesn't pay these."
-                    : sv.fromT3 ? "From T3 Code's usage records. Money is what the APIs would charge."
-                    : "From the logs Claude, Codex and OpenCode keep on this machine. Money is an estimate at list prices."
-                      + (sv.doc && sv.doc.why === "scope" ? " T3 Code's fuller records need a token with usage access (README → Usage)." : "")
-                size: Theme.tCaption; color: Theme.textTertiary
             }
         }
     }

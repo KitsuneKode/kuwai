@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync, mkdirSync, statSync, readdirSync, openSync, readSync, closeSync, watch, renameSync, realpathSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { claudeLine, codexLine, opencodeMessage, costOf, add, prune, summary, dayOf } from "../lib/spend.mjs";
-import { sessionOf } from "../lib/t3usage.mjs";
+import { sessionOf, turnsSql, NATIVE_SQL, toBuckets, outsideT3 } from "../lib/t3usage.mjs";
 
 const HOME = process.env.HOME || "";
+const T3_HOME = process.env.T3CODE_HOME || join(HOME, ".t3");
+const T3_DB = join(process.env.T3_USERDATA || join(T3_HOME, "userdata"), "statev2.sqlite");
 const KEEP = 35;
 const here = dirname(fileURLToPath(import.meta.url));
 const prices = JSON.parse(readFileSync(join(here, "../lib/spend-prices.json"), "utf8"));
@@ -147,9 +150,56 @@ function scan() {
   return changed;
 }
 
+function t3Providers(today) {
+  try {
+    statSync(T3_DB);
+  } catch {
+    return null;
+  }
+  try {
+    const since = new Date(Date.parse(dayOf(Date.now() - 6 * 86400000) + "T00:00:00")).toISOString();
+    const sql = q => {
+      const out = execFileSync("sqlite3", ["-readonly", "-json", "-cmd", ".timeout 1500", `file:${T3_DB}?mode=ro`, q],
+        { encoding: "utf8", timeout: 5000, maxBuffer: 32 << 20, stdio: ["ignore", "pipe", "ignore"] });
+      return out.trim() ? JSON.parse(out) : [];
+    };
+    const { buckets } = toBuckets(sql(turnsSql(since)), prices, false);
+    const native = new Set(sql(NATIVE_SQL).map(r => String(r.id)));
+    const first = dayOf(Date.now() - 6 * 86400000);
+    const local = outsideT3(state, native, first, prices);
+    const out = {};
+    const addB = b => {
+      if (!b || !b.provider || !b.tokens) return;
+      const p = (out[b.provider] ||= {
+        today: { tokens: 0, cost: 0, priced: false },
+        week: { tokens: 0, cost: 0, priced: false },
+      });
+      p.week.tokens += b.tokens;
+      p.week.cost += b.cost || 0;
+      if (b.priced) p.week.priced = true;
+      if (b.day === today) {
+        p.today.tokens += b.tokens;
+        p.today.cost += b.cost || 0;
+        if (b.priced) p.today.priced = true;
+      }
+    };
+    for (const b of buckets) addB(b);
+    for (const b of local.buckets) addB(b);
+    for (const p of Object.values(out)) {
+      p.today.cost = Math.round(p.today.cost * 100) / 100;
+      p.week.cost = Math.round(p.week.cost * 100) / 100;
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 let last = "";
 function emit() {
-  const line = JSON.stringify({ asOf: Date.now(), today: dayOf(Date.now()), pricesAsOf: prices.asOf, providers: summary(state.days, dayOf(Date.now()), 7) });
+  const today = dayOf(Date.now());
+  const providers = t3Providers(today) || summary(state.days, today, 7);
+  const line = JSON.stringify({ asOf: Date.now(), today, pricesAsOf: prices.asOf, providers });
   const key = line.replace(/"asOf":\d+,/, "");
   if (key !== last) { last = key; process.stdout.write(line + "\n"); }
 }

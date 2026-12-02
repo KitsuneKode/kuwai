@@ -29,11 +29,17 @@ describe("islandGestures", () => {
         expect(pillSwipeOutcome({ ...base, axis: "y", vy: 600 })).toBe("open");
     });
 
-    test("notchSwipeOutcome detaches media on swipe left and restores hidden capsules or attaches media on swipe right", () => {
+    test("notchSwipeOutcome prioritizes media and carousels, restoring only toward a side with hidden capsules", () => {
         const base = { axis: "x", rawX: 0, vx: 0, hasHidden: false, mediaOnStage: true, mediaDetached: false, splitOn: true, swipeThreshold: 40, swipeFlick: 0.45 };
         expect(notchSwipeOutcome({ ...base, rawX: -30 })).toBe("detachMedia");
         expect(notchSwipeOutcome({ ...base, rawX: -30, splitOn: false })).toBe("none");
-        expect(notchSwipeOutcome({ ...base, rawX: 30, hasHidden: true, mediaDetached: true })).toBe("restoreHidden");
+        expect(notchSwipeOutcome({ ...base, rawX: 30, hasHidden: true, mediaDetached: true })).toBe("attachMedia");
+        expect(notchSwipeOutcome({ ...base, rawX: 30, hasHidden: true, askCarousel: true })).toBe("nextAsk");
+        expect(notchSwipeOutcome({ ...base, rawX: -30, hasHidden: true, mediaOnStage: false, usageCarousel: true })).toBe("prevUsage");
+        expect(notchSwipeOutcome({ ...base, rawX: 30, hasHidden: true, hiddenRight: 1, hiddenLeft: 0, mediaOnStage: false })).toBe("restoreRight");
+        expect(notchSwipeOutcome({ ...base, rawX: 30, hasHidden: true, hiddenRight: 0, hiddenLeft: 1, mediaOnStage: false })).toBe("none");
+        expect(notchSwipeOutcome({ ...base, rawX: -30, hasHidden: true, hiddenLeft: 1, hiddenRight: 0, mediaOnStage: false })).toBe("restoreLeft");
+        expect(notchSwipeOutcome({ ...base, rawX: -30, hasHidden: true, hiddenLeft: 0, hiddenRight: 1, mediaOnStage: false })).toBe("none");
         expect(notchSwipeOutcome({ ...base, rawX: -30, hasHidden: true, mediaOnStage: false })).toBe("restoreHidden");
         expect(notchSwipeOutcome({ ...base, rawX: 30, hasHidden: false, mediaDetached: true })).toBe("attachMedia");
         expect(notchSwipeOutcome({ ...base, axis: "y", rawX: 60, hasHidden: true })).toBe("none");
@@ -43,15 +49,19 @@ describe("islandGestures", () => {
         const split = readFileSync(resolve(root, "shell/modules/island/IslandSplit.qml"), "utf8");
         expect(split).toContain('property string agentsHiddenKey: ""');
         expect(split).toContain("function restoreHidden()");
+        expect(split).toContain("function restoreSide(side)");
+        expect(split).toContain("HiddenBud");
         expect(split).toContain("IslandGestures.pillSwipeOutcome");
         expect(split).toContain("id: musicPillBars");
     });
 
-    test("IslandRest wires horizontal swipe-left media detach and swipe-right restore", () => {
+    test("IslandRest wires horizontal swipe through IslandBar.sideSwipe", () => {
         const rest = readFileSync(resolve(root, "shell/modules/island/IslandRest.qml"), "utf8");
-        expect(rest).toContain("IslandGestures.notchSwipeOutcome");
-        expect(rest).toContain("bar.restoreSplit()");
-        expect(rest).toContain("bar.mediaDetached");
+        const bar = readFileSync(resolve(root, "shell/modules/island/IslandBar.qml"), "utf8");
+        expect(rest).toContain("bar.sideSwipe");
+        expect(bar).toContain("IslandGestures.notchSwipeOutcome");
+        expect(bar).toContain("function sideSwipe(");
+        expect(bar).toContain("split.restoreSide(");
     });
 
     test("the music capsule: swipe left merges it into the notch, up hides it, down opens Now Playing", () => {
@@ -113,7 +123,7 @@ describe("islandGestures", () => {
         expect(fold).toMatch(/id: foldGrabber/);
         expect(fold).toMatch(/hover\.bar\.glanceRelease\(translation\.y, foldFling\.vy\(\)\)/);
         expect(fold).toMatch(/hover\.bar\.glancePull\(translation\.y\)/);
-        expect(fold).toMatch(/width: 32; height: 3; radius: 1\.5/);
+        expect(fold).toMatch(/width: 32; height: 3; radius: height \/ 2/);
         expect(hover).toMatch(/acceptedButtons: Qt\.NoButton/);
         expect(hover).toMatch(/hover\.bar\.glanceWheel\(up\)/);
         const glance = readFileSync(resolve(root, "shell/modules/island/IslandGlance.qml"), "utf8");

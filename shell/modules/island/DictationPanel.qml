@@ -152,7 +152,7 @@ Item {
         }
 
         Row {
-            visible: cancel.visible || finish.visible || bring.visible || leave.visible
+            visible: panel.live || panel.phase === "writing" || panel.commanding || panel.phase === "do-ask" || (panel.phase === "recovered" && !DictationLive.bringFailed)
             anchors.right: parent.right
             spacing: Theme.s2
             Ui.Button {

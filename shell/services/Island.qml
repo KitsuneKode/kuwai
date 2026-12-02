@@ -402,6 +402,9 @@ Singleton {
         }
     }
 
+    signal unhideRequested()
+    function unhide() { unhideRequested(); }
+
     IpcHandler {
         target: "island"
         function toggle(panel: string): void { root.toggle(panel, "", "key"); }
@@ -412,13 +415,28 @@ Singleton {
         function settings(page: string): void { root.openSettings(page); }
         function themes(mode: string): void { root.themes(mode || "themes"); }
         function menu(): void { root.toggleNotchMenu(""); }
+        function unhide(): void { root.unhide(); }
         function state(): string { return root.panel ? root.panel + " " + root.screen : "none"; }
+    }
+
+    function closeSpecial() {
+        for (const m of Hyprland.monitors.values) {
+            const sp = m.lastIpcObject && m.lastIpcObject.specialWorkspace;
+            const raw = sp && sp.name ? String(sp.name) : "";
+            const shortName = raw.replace(/^special:/, "");
+            if (shortName && /^[A-Za-z0-9._-]+$/.test(shortName)) {
+                Hyprland.dispatch("hl.dsp.workspace.toggle_special(" + JSON.stringify(shortName) + ")");
+            }
+        }
     }
 
     Timer {
         id: focusNew
         property string addr: ""
         interval: 120
-        onTriggered: Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})")
+        onTriggered: {
+            root.closeSpecial();
+            Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})");
+        }
     }
 }

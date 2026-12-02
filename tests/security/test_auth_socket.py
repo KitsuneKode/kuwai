@@ -113,15 +113,16 @@ def test_auth_ctl_watch_rejects_forged_pid_and_accepts_parent_pid(tmp_path):
         text=True,
         env=env,
     )
-    watcher = subprocess.Popen(
-        [str(CTL), "watch"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        env=env,
-    )
+    watcher = None
     try:
         assert json.loads(srv.stdout.readline())["event"] == "ready"
+        watcher = subprocess.Popen(
+            [str(CTL), "watch"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=env,
+        )
         first = json.loads(watcher.stdout.readline())
         assert first["pid"] == str(os.getpid())
         srv.stdin.write(json.dumps({
@@ -134,8 +135,9 @@ def test_auth_ctl_watch_rejects_forged_pid_and_accepts_parent_pid(tmp_path):
         forged = json.loads(watcher.stdout.readline())
         assert forged["pending"] == ""
     finally:
-        watcher.terminate()
-        watcher.wait(timeout=5)
+        if watcher is not None:
+            watcher.terminate()
+            watcher.wait(timeout=5)
         srv.stdin.close()
         srv.wait(timeout=5)
 

@@ -255,6 +255,8 @@ Scope {
                 Region { item: split.pills.length > 6 && split.pills[6].visible && split.pills[6].enabled ? split.pills[6].inputTarget : null }
                 Region { item: split.pills.length > 7 && split.pills[7].visible && split.pills[7].enabled ? split.pills[7].inputTarget : null }
                 Region { item: split.pills.length > 8 && split.pills[8].visible && split.pills[8].enabled ? split.pills[8].inputTarget : null }
+                Region { item: split.leftBudTarget }
+                Region { item: split.rightBudTarget }
                 Region { item: voxSat.visible && voxSat.enabled ? voxSat.inputTarget : null }
                 Region { item: notchBand.visible ? notchBand : null }
                 Region { item: win.panelHere && win.panelTracking ? panelWheelMask : null }
@@ -967,6 +969,36 @@ Scope {
             readonly property bool askCarousel: split.askCarousel
             readonly property bool usageCarousel: split.usageCarousel
             function restoreSplit() { return split.restoreHidden(); }
+            function restoreSplitSide(side) { return split.restoreSide(side); }
+            function sideSwipe(rawX, vx) {
+                const act = IslandGestures.notchSwipeOutcome({
+                    axis: "x",
+                    rawX: rawX,
+                    vx: vx,
+                    hasHidden: splitHasHidden,
+                    hiddenLeft: split.hiddenLeft,
+                    hiddenRight: split.hiddenRight,
+                    askCarousel: askCarousel,
+                    usageCarousel: usageCarousel,
+                    mediaOnStage: mediaOnStage,
+                    mediaDetached: mediaDetached,
+                    canAttach: !!canAttachMedia,
+                    splitOn: Settings.islandSplit,
+                    swipeThreshold: Theme.swipeThreshold,
+                    swipeFlick: Theme.swipeFlick
+                });
+                if (act === "restoreLeft") return restoreSplitSide(-1);
+                if (act === "restoreRight") return restoreSplitSide(1);
+                if (act === "restoreHidden") return restoreSplit();
+                if (act === "nextAsk") return stepAsk(1);
+                if (act === "prevAsk") return stepAsk(-1);
+                if (act === "nextUsage") return stepLimit(1);
+                if (act === "prevUsage") return stepLimit(-1);
+                if (act === "detachMedia") return detachMedia();
+                if (act === "attachMedia") return attachMedia();
+                return false;
+            }
+            Connections { target: Island; function onUnhideRequested() { win.restoreSplit(); } }
             function stepAsk(delta) { return split.stepAsk(delta); }
             function stepLimit(delta) { return split.stepLimit(delta); }
             function toggleNotchMenu() { Island.toggleNotchMenu(win.screenName); }
@@ -1288,7 +1320,7 @@ Scope {
                         visible: win.clockFlying
                         now: win.now; size: Theme.tClock
                         rounded: false; weight: Theme.wMedium
-                        color: Qt.rgba(1, 0.98, 0.95, 0.95)
+                        color: Theme.clockInk
                         transformOrigin: Item.TopLeft
                     }
 

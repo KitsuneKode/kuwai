@@ -328,9 +328,11 @@ Singleton {
 
     // ── Actions ──────────────────────────────────────────────────────────
     function act(action) {
+        Island.closeSpecial();
         run([muxBin(), "act", JSON.stringify(action)]);
     }
     function jumpEvent(id) {
+        Island.closeSpecial();
         run([muxBin(), "inbox", "jump", id]);
     }
     function ack(id) {

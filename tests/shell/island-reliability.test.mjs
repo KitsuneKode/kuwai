@@ -4,18 +4,21 @@ import { readFileSync } from 'node:fs';
 
 test('minimized windows return to the workspace of the clicked island', () => {
   const calls = [];
+  let closed = 0;
   const s = functions('shell/modules/island/IslandSplit.qml', ['bringBack'], {
     bar: { screenWs: { id: 12 } },
+    Island: { closeSpecial() { closed++; } },
     Hyprland: { focusedWorkspace: { id: 2 }, dispatch(value) { calls.push(value); } },
   });
   s.bringBack({address:'abc123'});
+  expect(closed).toBe(1);
   expect(Number(calls[0].match(/workspace\s*=\s*(\d+)/)[1])).toBe(12);
 });
 
 test('already prefixed window addresses are not prefixed twice', () => {
   const calls = [];
   const s = functions('shell/modules/island/IslandSplit.qml', ['bringBack'], {
-    bar: {screenWs:{id:1}}, Hyprland: {focusedWorkspace:{id:1},dispatch(v){calls.push(v);}},
+    bar: {screenWs:{id:1}}, Island: {closeSpecial(){}}, Hyprland: {focusedWorkspace:{id:1},dispatch(v){calls.push(v);}},
   });
   s.bringBack({address:'0xabc123'});
   expect(calls.join()).not.toContain('0x0x');
@@ -24,7 +27,7 @@ test('already prefixed window addresses are not prefixed twice', () => {
 test('invalid window addresses never dispatch and invalid workspace data uses a safe fallback', () => {
   const calls = [];
   const s = functions('shell/modules/island/IslandSplit.qml', ['bringBack'], {
-    bar:{screenWs:{id:'broken'}}, Hyprland:{focusedWorkspace:{id:7},dispatch(v){calls.push(v);}},
+    bar:{screenWs:{id:'broken'}}, Island:{closeSpecial(){}}, Hyprland:{focusedWorkspace:{id:7},dispatch(v){calls.push(v);}},
   });
   s.bringBack({address:"x'});error('bad')"});
   expect(calls).toHaveLength(0);
