@@ -1040,30 +1040,27 @@ Scope {
             }
             Item {
                 id: panelWheelMask
+                visible: win.panelHere && frame.visible
+                z: 750
                 x: frame.x + win.ear
                 y: 0
                 width: win.shapeW
                 height: win.top + Math.max(frame.height, sh.value)
-            }
-            WheelHandler {
-                id: panelWheelHandler
-                parent: win.contentItem
-                enabled: win.panelHere
-                acceptedDevices: PointerDevice.TouchPad
-                blocking: false
-                onWheel: event => {
-                    const px = point.position.x, py = point.position.y;
-                    const inX = px >= frame.x + win.ear && px <= frame.x + win.ear + win.shapeW;
-                    const fullH = Math.max(frame.height, sh.value);
-                    const inY = py >= 0 && py <= win.top + fullH;
-                    if (!inX || !inY) { event.accepted = false; return; }
-                    const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
-                    const localY = py - win.top;
-                    if (win.panelTracking || (up > 0 && PanelSwipe.fromEdge(localY, fullH, Math.max(win.backH, 30), 22))) {
-                        event.accepted = true;
-                        win.wheelSwipe(up);
-                    } else {
-                        event.accepted = false;
+                WheelHandler {
+                    id: panelWheelHandler
+                    enabled: win.panelHere
+                    acceptedDevices: PointerDevice.TouchPad
+                    blocking: false
+                    onWheel: event => {
+                        const fullH = Math.max(frame.height, sh.value);
+                        const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
+                        const localY = point.position.y - win.top;
+                        if (win.panelTracking || (up > 0 && PanelSwipe.fromEdge(localY, fullH, Math.max(win.backH, 30), 22))) {
+                            event.accepted = true;
+                            win.wheelSwipe(up);
+                        } else {
+                            event.accepted = false;
+                        }
                     }
                 }
             }

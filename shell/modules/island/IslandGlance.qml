@@ -143,6 +143,7 @@ Item {
     // the pointer and the release decides on distance or speed (IslandBar).
     Fling { id: pullFling }
     WheelHandler {
+        enabled: glance.bar.grown && !glance.bar.hoverFull && !glance.bar.panelHere
         acceptedDevices: PointerDevice.TouchPad
         blocking: false
         onWheel: event => {
@@ -156,6 +157,7 @@ Item {
         }
     }
     DragHandler {
+        enabled: glance.bar.grown && !glance.bar.hoverFull && !glance.bar.panelHere
         target: null
         xAxis.enabled: false
         dragThreshold: 4
