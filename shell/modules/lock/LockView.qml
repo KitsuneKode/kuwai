@@ -80,7 +80,7 @@ Item {
             easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeDrawer
         }
     }
-    Connections { target: view.lock; function onLeavingChanged() { if (view.lock.leaving) { enterAnim.stop(); view.entered = true; unlockAnim.restart(); } else { unlockAnim.stop(); view.u = 0; } } }
+    Connections { target: view.lock; function onLeavingChanged() { if (view.lock.leaving) { enterAnim.stop(); view.entered = true; unlockAnim.restart(); } else if (view.lock.locked) { unlockAnim.stop(); enterAnim.restart(); } } }
 
     readonly property string desktopSource: Hyde.wallpaper ? "file://" + Hyde.wallpaper : ""
 
@@ -92,6 +92,7 @@ Item {
         // result.
         Item {
             anchors.fill: parent
+            opacity: sharp.status === Image.Ready ? 1 : 1 - view.u
             layer.enabled: true
             Image {
                 id: wall
@@ -113,9 +114,10 @@ Item {
         Item {
             anchors.fill: parent
             layer.enabled: visible
-            opacity: (view.artShown ? 1 : 0) * (1 - view.u)
+            property real artFade: view.artShown ? 1 : 0
+            Behavior on artFade { NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
+            opacity: artFade * (1 - view.u)
             visible: opacity > 0.01
-            Behavior on opacity { NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
             Image {
                 id: lockArt
                 anchors.fill: parent
@@ -261,6 +263,7 @@ Item {
                 transform: Translate { y: (1 - Math.min(1, ask.value)) * 14 }
                 lock: view.lock
                 preview: view.preview
+                asking: view.asking
                 placeholder: view.lock.challenge ? view.lock.challenge : view.lock.openAfter ? "Unlock to open " + (view.lock.openAfter.app || "it") : "Enter password"
                 onActivity: view.ask()
                 onDismissed: view.asking = false

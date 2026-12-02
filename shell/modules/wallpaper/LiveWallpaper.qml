@@ -106,6 +106,7 @@ Scope {
             readonly property string path: selection.path || ""
             property string video: ""
             onPathChanged: resolve()
+            Component.onCompleted: resolve()
 
             function resolve() {
                 if (path === "") { video = ""; return; }

@@ -49,7 +49,7 @@ Scope {
     function mediaTouched() { if (!wakeGrace) return; graceEnd.stop(); wakeGrace = false; forced = true; }
     Connections { target: Media; function onPlayingChanged() { root.mediaTouched(); } function onActiveChanged() { root.mediaTouched(); } }
     Connections { target: Media.active; ignoreUnknownSignals: true; function onTrackTitleChanged() { root.mediaTouched(); } }
-    PwObjectTracker { objects: root.showing ? [Pipewire.defaultAudioSink] : [] }
+    PwObjectTracker { objects: root.showing && Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : [] }
     Connections {
         target: Pipewire.defaultAudioSink ? Pipewire.defaultAudioSink.audio : null
         ignoreUnknownSignals: true
@@ -253,7 +253,7 @@ Scope {
         running: root.showing && Idle.saverLongAfter > 0 && !root.longBlack
         onTriggered: root.longBlack = true
     }
-    onLongBlackChanged: if (longBlack) longFade.restart()
+    onLongBlackChanged: if (longBlack) longFade.restart(); else longFade.stop()
     NumberAnimation { id: longFade; target: root; property: "longLevel"; to: 1; duration: Theme.saverLongFadeMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
 
     // SIGKILL, never SIGTERM: Quickshell can crash on a polite exit and its
@@ -308,7 +308,7 @@ Scope {
                     // surface (its own process, Top layer).
                     // (The film wanted, not yet started: the screen darkens first.)
                     readonly property bool filmHere: root.film !== ""
-                    Rectangle { anchors.fill: parent; color: "black"; opacity: stage.filmHere ? root.filmCover : 1; visible: opacity > 0.001 }
+                    Rectangle { anchors.fill: parent; color: "black"; opacity: stage.filmHere ? (root.showing ? root.filmCover : 0) : 1; visible: opacity > 0.001 }
 
                     // What fills the screen: the Dusk scene (default, drawn live,
                     // nothing to decode), your live wallpaper, or the still one.

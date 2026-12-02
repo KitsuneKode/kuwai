@@ -55,6 +55,7 @@ QC.Dialog {
     }
     contentItem: Column {
         spacing: Theme.s1
+        Keys.priority: Keys.BeforeItem
         Keys.onPressed: e => {
             if (e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space)) e.accepted = true;
         }
@@ -91,6 +92,8 @@ QC.Dialog {
             }
         }
     }
-    onOpened: cancelBtn.forceActiveFocus()
+    property Item prevFocus: null
+    onOpened: { prevFocus = dialog.Window.window ? dialog.Window.window.activeFocusItem : null; cancelBtn.forceActiveFocus(); }
+    onClosed: if (prevFocus && prevFocus.visible) prevFocus.forceActiveFocus()
     onAccepted: confirmed()
 }

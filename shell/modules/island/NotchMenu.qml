@@ -56,7 +56,7 @@ FocusScope {
     property real k: 0
     Behavior on k { NumberAnimation { duration: root.shown ? Theme.menuInMs : Theme.menuOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     Component.onCompleted: { k = 1; forceActiveFocus(); }
-    onShownChanged: k = shown ? 1 : 0
+    onShownChanged: { k = shown ? 1 : 0; if (!shown && k === 0) closed(); }
     onKChanged: if (!shown && k === 0) closed()
 
     Keys.onPressed: e => {

@@ -16,7 +16,7 @@ if [ "$(id -u)" -ne 0 ] && [ -O "$DEST" ] && [ -w "$DEST" ]; then
 fi
 [ -d "$H" ] && [ ! -L "$H" ] && [ -w "$H" ] || exit 0
 umask 027
-find "$H" -type d -exec chmod u=rwx,g=rxs,o= -- {} +
+find "$H" -type d ! -perm 2750 -exec chmod u=rwx,g=rxs,o= -- {} +
 
 id -un >"$H/.kuwai-user"
 if [ -f "$HOME/.face" ]; then cp -fL "$HOME/.face" "$H/.face"; else rm -f "$H/.face"; fi

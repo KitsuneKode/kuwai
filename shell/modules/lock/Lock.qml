@@ -44,8 +44,8 @@ Scope {
     // A notification tapped on the lock screen: opened once you're in.
     property var openAfter: null
     Timer { id: release; interval: Theme.unlockReleaseMs; onTriggered: {
-        root.leaving = false;
         root.unlocked();
+        root.leaving = false;
         if (root.openAfter && !root.openAfter.discard) Notifs.activate(root.openAfter);
         else welcomeLater.restart();
         root.openAfter = null;
@@ -281,8 +281,8 @@ Scope {
             if (code !== 0 || !root.locked || root.secure) return;
             console.warn("lock: hyprlock holds the session lock; this shell stands down so the next lock is its own");
             release.stop();
-            root.leaving = false;
             root.unlocked();
+            root.leaving = false;
         }
     }
     Connections {

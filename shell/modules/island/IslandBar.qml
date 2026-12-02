@@ -84,12 +84,21 @@ Scope {
                     shownPanel = Island.panel;
                     grown = false;
                     pushed = false;
+                    glanceDragging = false;
+                    panelTracking = false;
+                    pull = 0;
                     armed = false;
                     armSeq++;
                     arm.seq = armSeq;
                     arm.restart();
                     idle.restart();
                 } else {
+                    panelGhost.pending = "";
+                    swapLater.stop();
+                    ghostOut.stop();
+                    panelGhost.show = 0;
+                    panelIn.stop();
+                    panelLoader.swapIn = 1;
                     win.holdNear();
                     armed = false;
                     armSeq++;
@@ -103,7 +112,6 @@ Scope {
                     if (win.shownPanel !== "" && win.shownPanel !== Island.panel && pv.value > 0.9 && panelLoader.item && !Theme.reduceMotion && !win.keyed) {
                         panelGhost.width = panelLoader.width;
                         panelGhost.height = panelLoader.height;
-                        panelGhost.x = panelScope.x;
                         panelGhost.y = panelScope.y + win.backH;
                         panelGhost.pending = Island.panel;
                         panelGhost.scheduleUpdate();
@@ -603,7 +611,11 @@ Scope {
                     committing = false;
                     full = true;
                 } else if (dy < -18 || v < -Theme.swipeFlick) {
+                    committing = true;
+                    sh.value = Math.max(restH, sh.value - pull);
+                    sh.velocity = Math.min(0, v * 1000);
                     pull = 0;
+                    committing = false;
                     pushed = true;
                     grown = false;
                 } else pull = 0;
@@ -968,7 +980,7 @@ Scope {
                     }
                     onActiveChanged: {
                         if (active) { from = Math.max(0, win.pull); fling.reset(); return; }
-                        if (!win.cardHere) return;
+                        if (!win.cardHere) { win.pull = 0; return; }
                         const v = fling.vy();
                         if (v < Theme.swipeFlick && (win.pull >= Theme.swipeThreshold || v < -Theme.swipeFlick)) { win.pushBack(v * 1000); return; }
                         // Pulled down on a notification: open it to read (the
@@ -1253,6 +1265,7 @@ Scope {
                     // ── A panel ──────────────────────────────────────────
                     ShaderEffectSource {
                         id: panelGhost
+                        x: Math.round((body.width - width) / 2)
                         sourceItem: panelLoader
                         live: false
                         hideSource: false

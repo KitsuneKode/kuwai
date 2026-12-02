@@ -446,13 +446,15 @@ Singleton {
         command: ["sh", "-c", 'awww query 2>/dev/null | while IFS= read -r l; do printf "%s\\n" "$l"; case "$l" in *"image: "*) o=${l#:}; o=${o#"${o%%[![:space:]]*}"}; o=${o%%:*}; p=${l#*image:}; p=${p#"${p%%[![:space:]]*}"}; r=$(realpath -e -- "$p" 2>/dev/null); [ -n "$r" ] && printf "kuwai-real %s %s\\n" "$o" "$r";; esac; done; printf "kuwai-wanted %s\\n" "$(realpath -e -- "$1" 2>/dev/null)"', "sh", root.next]
         stdout: StdioCollector {
             onStreamFinished: {
-                if (root.phase !== "settling") return;
+                if (root.phase !== "settling" && root.phase !== "revealing") return;
                 const now = root.parse(text);
                 const want = Outcome.parseWanted(text) || root.nextReal || Outcome.normalizePath(root.next);
                 const targets = root.participants.length ? root.participants : Object.keys(now);
                 const done = targets.length > 0 && targets.every(k => now[k] && now[k] === want);
-                if (done) { root.swapped = true; root.leave(); }
-                else recheck.restart();
+                if (done) {
+                    root.swapped = true;
+                    if (root.phase === "settling") root.leave();
+                } else if (root.phase === "settling") recheck.restart();
             }
         }
     }
@@ -567,13 +569,23 @@ Singleton {
                     counted = true;
                     root.markReady(modelData.name);
                 }
+                readonly property real screenW: Theme.screenSize(modelData, "width", 1920)
+                readonly property real screenH: Theme.screenSize(modelData, "height", 1080)
+                property bool omLatched: false
+                Connections {
+                    target: root
+                    function onPhaseChanged() {
+                        if (root.phase === "revealing") w.omLatched = om.status === Image.Ready;
+                        else if (root.phase === "" || root.phase === "loading") w.omLatched = false;
+                    }
+                }
                 // awww crops to fill, centred: the same here, at device pixels.
                 Image {
                     id: a
                     anchors.fill: parent
                     visible: false
                     source: w.participating && w.oldPath ? "file://" + w.oldPath : ""
-                    sourceSize: Qt.size(Math.round(w.width * w.dpr), Math.round(w.height * w.dpr))
+                    sourceSize: Qt.size(Math.round(w.screenW * w.dpr), Math.round(w.screenH * w.dpr))
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: false
@@ -587,7 +599,7 @@ Singleton {
                     anchors.fill: parent
                     visible: false
                     source: w.participating && root.next ? "file://" + root.next : ""
-                    sourceSize: Qt.size(Math.round(w.width * w.dpr), Math.round(w.height * w.dpr))
+                    sourceSize: Qt.size(Math.round(w.screenW * w.dpr), Math.round(w.screenH * w.dpr))
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: false
@@ -602,7 +614,7 @@ Singleton {
                     anchors.fill: parent
                     visible: false
                     source: root.mapPath ? "file://" + root.mapPath : ""
-                    sourceSize: Qt.size(width, height)
+                    sourceSize: Qt.size(w.screenW, w.screenH)
                     fillMode: Image.PreserveAspectCrop
                     smooth: true
                     asynchronous: true
@@ -631,7 +643,7 @@ Singleton {
                     property vector2d origin: Qt.vector2d(width / 2, -12)
                     property real t: root.t
                     // A map that hasn't loaded on this screen: pieces instead.
-                    property real mode: root.mode === "contour" ? 2 : root.mode === "subject" && om.status === Image.Ready ? 1 : 0
+                    property real mode: root.mode === "contour" ? 2 : root.mode === "subject" && w.omLatched ? 1 : 0
                     property real seed: root.seed
                     property vector4d cropA: w.cropA
                     property vector4d cropB: w.cropB

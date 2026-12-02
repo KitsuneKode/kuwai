@@ -103,8 +103,9 @@ FocusScope {
     }
     function previewLockOrLogin() {
         const it = onIt;
-        const wall = it && it.path ? it.path : (Hyde.wallpaper || "");
-        const cmd = ["env", "KUWAI_GREETER_FACE=" + home + "/.face"];
+        const activeWall = (info.wallpapers || []).find(w => w.current) || (info.wallpapers || [])[0] || null;
+        const wall = it && it.path ? it.path : (activeWall && activeWall.path ? activeWall.path : (Hyde.wallpaper || ""));
+        const cmd = ["env", "QSG_RENDER_LOOP=basic", "KUWAI_GREETER_FACE=" + home + "/.face"];
         if (wall) cmd.push("KUWAI_GREETER_WALL=" + wall);
         if (lockSurface === "lock") cmd.push("KUWAI_GREETER_DEMO=lock");
         cmd.push("qs", "-p", Quickshell.shellDir + "/greeter.qml");
@@ -131,7 +132,7 @@ FocusScope {
     }
     Process {
         id: liveLister
-        running: picker.mode === "live"
+        running: picker.mode === "live" || picker.mode === "saver" || (picker.mode === "themes" && !picker.liveListed)
         command: [Paths.bin + "/kuwai-wall", "json"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -156,7 +157,7 @@ FocusScope {
     property var clips: []
     Process {
         id: saverLister
-        running: picker.mode === "saver"
+        running: picker.mode === "saver" || (picker.mode === "themes" && picker.clips.length === 0)
         command: ["sh", "-c", 'cd "$1" 2>/dev/null && for f in *.mp4; do [ -e "$f" ] && echo "${f%.mp4}"; done', "saver", picker.saverDir]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -196,8 +197,11 @@ FocusScope {
     readonly property bool canPreview: previewPath !== "" || previewScene !== ""
     // P: use the one you're on, then show it full screen (it shows what is
     // set, so it is set first; it used to show the old one).
-    function previewSaver() { if (mode === "saver") apply(current); Island.close(); saverGo.restart(); }
-    Timer { id: saverGo; interval: 350; onTriggered: Quickshell.execDetached([Paths.bin + "/kuwai", "screensaver", "start"]) }
+    function previewSaver() {
+        if (mode === "saver") apply(current);
+        Island.close();
+        Quickshell.execDetached(["sh", "-c", 'sleep 0.35; exec "$1" screensaver start', "saver", Paths.bin + "/kuwai"]);
+    }
 
     // ── How to add your own (? or the header button): per tab, the steps,
     // the command (click: copied), the folder (Open), and what's worth adding.
@@ -445,7 +449,7 @@ FocusScope {
             lister.running = true;
         }
     }
-    Timer { id: relist; interval: 2500; onTriggered: lister.running = true }
+    Timer { id: relist; interval: 2500; onTriggered: { Hyde.refresh(); lister.running = true; } }
     Timer { id: relive; interval: 600; onTriggered: { liveLister.running = false; liveLister.running = true; } }
     function toggleFav(i) {
         const it = items[i];
@@ -470,7 +474,7 @@ FocusScope {
         else if (k === Qt.Key_Up) current = Math.max(0, current - cols);
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) apply(current);
         else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) mode = modes[(modes.indexOf(mode) + (k === Qt.Key_Backtab ? modes.length - 1 : 1)) % modes.length];
-        else if (k === Qt.Key_P && mode === "saver") { previewSaver(); return; }
+        else if (k === Qt.Key_P && mode === "saver") { previewSaver(); event.accepted = true; return; }
         else if (k === Qt.Key_P && mode === "lock") { previewLockOrLogin(); event.accepted = true; return; }
         else if (k === Qt.Key_Space && canPreview) { previewPlaying = !previewPlaying; event.accepted = true; return; }
         else if (k === Qt.Key_Question || (k === Qt.Key_Slash && (event.modifiers & Qt.ShiftModifier))) { guide = !guide; event.accepted = true; return; }

@@ -109,7 +109,7 @@ def warm_thumbs(paths: list, cache: dict) -> None:
             h = sha1(p, cache)
         except OSError:
             continue
-        if not os.path.exists(os.path.join(THUMBS, f"{h}.png")):
+        if not os.path.exists(os.path.join(THUMBS, f"{h}.thmb")):
             missing.append(p)
     if len(missing) < 2:
         return

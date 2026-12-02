@@ -35,8 +35,8 @@ Shape {
     readonly property real r: Math.max(0, Math.min(radius, h / 2, w / 2))
     // A continuous corner: the curve starts earlier (k) and its handles sit
     // closer to the corner than a circle's, so the curvature eases in.
-    readonly property real k: r * 1.28
     readonly property real e: Math.min(ear, h / 2)
+    readonly property real k: Math.min(r * 1.28, Math.max(0, h - e), w / 2)
 
     ShapePath {
         fillColor: notch.fill
