@@ -16,11 +16,13 @@ Item {
     width: Math.min(Theme.sp(430), row.implicitWidth + Theme.s5)
     height: row.implicitHeight + Theme.s3
 
-    Rectangle {
+    GlassCard {
         anchors.fill: parent
         radius: height / 2
-        color: Qt.alpha(Theme.glassBlack, line.plate)
-        Rectangle { anchors.fill: parent; radius: parent.radius; color: Theme.platter; border.width: 1; border.color: Theme.edge(3) }
+        tint: Theme.plated(line.plate, Theme.platter.a)
+        sheen: 0
+        darkRing: 0
+        edgeColor: Theme.edge(3)
     }
     Row {
         id: row

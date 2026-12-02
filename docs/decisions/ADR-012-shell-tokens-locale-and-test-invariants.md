@@ -8,7 +8,7 @@
 
 ### Decision
 - **Four-step ascending glass ladder**: Surface opacity steps strictly monotonically (`panelBg` 74%, `surfaceBg` 78%, `pillBg` 82%, `dockBg` 86%) over the `#0b0b0f` desktop ground so nested chrome never flattens into a single tone.
-- **Opaque menus over glass**: Context menus use `menuSurface` (solid dark) instead of translucent glass so menu text remains readable over both bright windows and semi-transparent panels.
+- **Menus on the island's glass**: Menus, tooltips and confirmations use `GlassCard { level: "menu" }` (the island's near-black at 86%, a 0.12 sheen, a crisp `menuEdge` line) rather than the lighter `elevated` glass, so their tertiary text keeps 4.5:1 even over a white window with nothing blurred (`tests/shell/glass-and-fill.test.mjs`). This replaces the opaque `menuSurface` of the first version.
 - **Four fixed island panel widths**: Every island panel snaps to one of four discrete widths (`460`, `640`, `800`, `980`) so switching tabs or panels does not trigger erratic sideways morphing.
 - **Text-scale growth (`Theme.sp(n)`)**: Any length that holds text scales through `Theme.sp(n)` rather than a raw pixel constant, growing proportionally with the user's text-size setting.
 - **Minimum output geometry guard (`Theme.screenSize()`)**: Output geometry clamps against a `320px` floor so transiently zero-sized Wayland outputs during hotplug or wake never collapse panel anchors or divide by zero.

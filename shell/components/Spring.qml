@@ -31,8 +31,11 @@ QtObject {
     function wake() {
         if (settled && !Theme.reduceMotion && Math.abs(value - target) >= epsilon) settled = false;
     }
-
-
+    function replay(from) {
+        if (Theme.reduceMotion) return;
+        value = Math.min(value, from);
+        settled = Math.abs(value - target) < epsilon && Math.abs(velocity) < epsilon * 20;
+    }
 
     // Jump to the current target without motion (keeps a bound target bound).
     function settle() {

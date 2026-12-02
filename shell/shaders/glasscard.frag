@@ -11,6 +11,7 @@ layout(std140, binding = 0) uniform buf {
     float sheen;
     float darkRing;
     float grain;
+    vec4 edgeColor;
 };
 
 float sdBox(vec2 p, vec2 b, float r) {
@@ -41,7 +42,7 @@ void main() {
         return;
     }
 
-    vec4 dst = vec4(tint.rgb * tint.a, tint.a);
+    vec4 dst = tint;
 
     float yFrac = clamp(px.y / s.y, 0.0, 1.0);
     float lip = smoothstep(3.0, 1.0, px.y) * sheen;
@@ -70,7 +71,7 @@ void main() {
     }
 
     float ring = smoothstep(-1.35, -0.55, d);
-    vec4 ringCol = vec4(0.0, 0.0, 0.0, darkRing);
+    vec4 ringCol = over(edgeColor, vec4(0.0, 0.0, 0.0, darkRing));
     dst = mix(dst, ringCol, ring);
 
     fragColor = dst * aa * qt_Opacity;

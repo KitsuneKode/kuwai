@@ -7,7 +7,7 @@ import qs.components.ui as Ui
 FocusScope {
     id: wrap
     property string tab: "projects"
-    onTabChanged: if (!Theme.reduceMotion) { tabSpring.value = Math.min(tabSpring.value, 0.4); tabSpring.target = 1; }
+    onTabChanged: tabSpring.replay(0.4)
     Spring { id: tabSpring; tier: Theme.springModerate; target: 1; epsilon: 0.005; Component.onCompleted: settle() }
     readonly property bool showTabs: Sweep.alive
     readonly property real maxH: Math.min(Theme.panelMaxH, Theme.screenSize(Screen, "height", 1080) - Theme.s5) - Theme.s5 - Theme.s4 - Theme.sp(34)

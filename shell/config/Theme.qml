@@ -14,8 +14,8 @@ Singleton {
     readonly property color glassTintThick: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.96 : 0.78)
     readonly property color glassTintElevated: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.97 : 0.82)
     readonly property color glassIsland: Qt.rgba(0.02, 0.02, 0.027, contrast ? 0.98 : 0.86)
-    readonly property color notchGlassMid: Qt.rgba(0.024, 0.024, 0.031, contrast ? 0.97 : 0.86)
-    readonly property color notchGlassBottom: Qt.rgba(0.035, 0.035, 0.045, contrast ? 0.96 : 0.78)
+    readonly property color notchGlassMid: Qt.rgba(0.024, 0.024, 0.031, contrast ? 0.97 : 0.80)
+    readonly property color notchGlassBottom: Qt.rgba(0.035, 0.035, 0.045, contrast ? 0.96 : 0.79)
     readonly property color platter: Qt.rgba(1, 1, 1, 0.15)
     readonly property color platterDim: Qt.rgba(1, 1, 1, 0.08)
     readonly property color track: Qt.rgba(1, 1, 1, 0.18)
@@ -32,7 +32,6 @@ Singleton {
     readonly property color cardDrop: Qt.rgba(0, 0, 0, 0.5)
     readonly property color glassBlack: "#111114"
     readonly property color glassSolid: "#1c1c1f"
-    readonly property color menuSurface: glassSolid
     readonly property color menuEdge: Qt.rgba(1, 1, 1, contrast ? 0.3 : 0.12)
     readonly property color cutout: "#000000"
     readonly property color desktop: "#0b0b0f"
@@ -173,8 +172,15 @@ Singleton {
         if (level === "thick") return { tint: glassTintThick, rim: edge(1), sheen: 0.18, darkRing: 0.58 };
         if (level === "elevated") return { tint: glassTintElevated, rim: edge(1), sheen: 0.20, darkRing: 0.62 };
         if (level === "island") return { tint: glassIsland, rim: edge(1), sheen: 0.10, darkRing: 0.70 };
+        if (level === "menu") return { tint: glassIsland, rim: edge(1), sheen: 0.12, darkRing: 0.62 };
         if (level === "solid") return { tint: glassSolid, rim: edge(1), sheen: 0.0, darkRing: 0.65 };
         return { tint: glassTint, rim: edge(0), sheen: 0.20, darkRing: 0.55 };
+    }
+    function plated(plate, frost) {
+        const a = frost + plate * (1 - frost);
+        if (a <= 0) return Qt.rgba(0, 0, 0, 0);
+        const mix = ch => (frost + plate * (1 - frost) * ch) / a;
+        return Qt.rgba(mix(glassBlack.r), mix(glassBlack.g), mix(glassBlack.b), a);
     }
     function contrastInk(c) {
         const y = luminance(c);
