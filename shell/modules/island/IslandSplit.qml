@@ -46,7 +46,7 @@ Item {
     readonly property bool on: Settings.islandSplit
     readonly property var player: bar.player
     FontMetrics { id: pillMetrics; font.family: Theme.fontText; font.pixelSize: Theme.tBody * Theme.textScale }
-    readonly property real ph: Math.max(h - 6, pillMetrics.height + Theme.s2)
+    readonly property real ph: Math.max(h - 6, pillMetrics.height + Theme.s2 + 2)
     readonly property real minimumTarget: Theme.s5 + Theme.s4
     readonly property real gap: Theme.s2                    // island to capsule, capsule to capsule (Apple's ~8 pt)
 
@@ -643,37 +643,21 @@ Item {
                 pill.activate();
             }
         }
-        FocusRing { cornerRadius: split.ph / 2 }
+        FocusRing { cornerRadius: Math.min(split.ph * 0.42, Theme.r3) }
         opacity: Math.min(1, sv.value * 2) * (1 - Math.min(0.65, Math.max(0, -swipeX.value) / (Theme.swipeThreshold * 1.6))) * (1 - Math.min(0.65, Math.max(0, -pull.value) / (Theme.swipeThreshold * 1.4)))
         scale: 0.86 + 0.14 * sv.value
         transformOrigin: side > 0 ? Item.Left : Item.Right
 
-        // Asking for you: a soft halo outside, the edge lit inside (the
-        // island's needs-you light, at capsule size); just finished: the
-        // same in green, fading.
-        Rectangle {
-            anchors { fill: parent; margins: -3 }
-            radius: split.ph / 2 + 3
-            color: "transparent"
-            border.width: 3
-            border.color: Qt.alpha(pill.toned ? pill.tone : Theme.green, 0.22)
-            opacity: Math.max(pill.toned && pill.attention ? 1 : 0, pill.flash)
-            visible: opacity > 0.01
-            Behavior on opacity { enabled: pill.flash < 0.01; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: split.ph / 2         // stays a capsule as it stretches
-            color: pill.bare ? "transparent" : Theme.glassIsland
-            // A hairline of light at the edge: glass, not a hole in the screen.
-            border.width: (pill.toned && pill.attention) || pill.pullArmed ? 1.5 : 1
-            // Pulled, the glass edge brightens with the pull; at the line it's lit.
-            border.color: pill.bare ? "transparent"
-                : pill.pullArmed ? Qt.rgba(1, 1, 1, 0.55)
-                : pill.toned && pill.attention ? Qt.alpha(pill.tone, 0.9)
-                : pill.toned ? Qt.alpha(pill.tone, 0.48)
-                : Qt.rgba(1, 1, 1, 0.07 + 0.2 * pill.pullP)
-            Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
+        SquirclePill {
+            visible: !pill.bare
+            anchors { fill: parent; margins: -4 }
+            spread: 4
+            radius: Math.min(split.ph * 0.42, Theme.r3)
+            fill: Theme.glassIsland
+            tone: pill.toned ? pill.tone : pill.flash > 0.01 ? Theme.green : "transparent"
+            aura: Math.max(pill.toned && pill.attention ? 1 : 0, pill.flash)
+            edgeBoost: pill.pullArmed ? 1.0 : pill.pullP * 0.7
+            Behavior on aura { enabled: pill.flash < 0.01; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         }
         Item {
           anchors.fill: parent
@@ -1103,17 +1087,12 @@ Item {
         name: "more"
         panel: "activities"
         needs: split.arrangement.overflow.some(k => split.pillOf(k).attention)
-        bare: true
-        Rectangle {
-            width: Theme.sp(12); height: width; radius: width / 2
-            color: Theme.glassIsland
-            border.width: 1
-            border.color: Theme.wash(2)
-            Rectangle {
-                anchors.centerIn: parent
-                width: Theme.sp(4); height: width; radius: width / 2
-                color: morePill.needs ? Theme.orange : Theme.textSecondary
-            }
+        Label {
+            text: "+" + Math.max(1, split.arrangement.overflow.length)
+            size: Theme.tFootnote
+            weight: Theme.wSemibold
+            tabular: true
+            color: morePill.needs ? Theme.orange : Theme.textSecondary
         }
     }
 

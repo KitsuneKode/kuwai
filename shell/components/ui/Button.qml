@@ -51,7 +51,7 @@ FocusScope {
         focus: b.kind === "quiet"
         anchors.fill: parent
         implicitWidth: qrow.implicitWidth + 24
-        radius: height / 2
+        radius: Math.min(height / 2, Theme.r3)
         color: qArea.containsMouse && b.enabled ? Theme.pill : "transparent"
         scale: qArea.pressed && b.enabled && !Theme.reduceMotion ? Theme.pressScale : 1
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }

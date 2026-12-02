@@ -239,7 +239,7 @@ Scope {
                 screen: slot.modelData
                 anchors { top: true; bottom: true; left: true; right: true }
                 exclusionMode: ExclusionMode.Ignore
-                WlrLayershell.layer: WlrLayer.Background
+                WlrLayershell.layer: WlrLayer.Bottom
                 // Outside kuwai-*: that rule blurs every kuwai-* surface, and a later
                 // blur=false does not undo it. A full-screen video would pay
                 // for a blur nobody can see. Same split as the screensaver.
@@ -274,7 +274,7 @@ Scope {
                 screen: slot.modelData
                 anchors { top: true; bottom: true; left: true; right: true }
                 exclusionMode: ExclusionMode.Ignore
-                WlrLayershell.layer: WlrLayer.Background
+                WlrLayershell.layer: WlrLayer.Bottom
                 WlrLayershell.namespace: "kuwai.wallpaper"
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
                 mask: Region {}
@@ -296,7 +296,7 @@ Scope {
                 screen: slot.modelData
                 anchors { top: true; bottom: true; left: true; right: true }
                 exclusionMode: ExclusionMode.Ignore
-                WlrLayershell.layer: WlrLayer.Background
+                WlrLayershell.layer: WlrLayer.Bottom
                 WlrLayershell.namespace: "kuwai.wallpaper"
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
                 mask: Region {}

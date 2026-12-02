@@ -24,10 +24,17 @@ layout(std140, binding = 0) uniform buf {
 // The shape's own box: the item less the halo's room.
 vec2 box() { return size - vec2(2.0 * spread, spread); }
 
-// A rounded box (centre p, half size b).
+// A G2 continuous squircle box (centre p, half size b).
 float sdBox(vec2 p, vec2 b, float r) {
-    vec2 q = abs(p) - b + vec2(r);
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+    float rr = min(r * 1.18, min(b.x, b.y));
+    if (rr <= 0.5) {
+        vec2 q = abs(p) - b;
+        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+    }
+    vec2 q = abs(p) - (b - vec2(rr));
+    vec2 u = max(q, 0.0) / rr;
+    float l = pow(pow(u.x, 3.6) + pow(u.y, 3.6), 1.0 / 3.6);
+    return (l - 1.0) * rr + min(max(q.x, q.y), 0.0);
 }
 
 // The whole outline: the body (bottom corners rounded, top running off the
