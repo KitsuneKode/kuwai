@@ -566,6 +566,294 @@ function setColorUniform(vec, hexStr) {
   vec.set(rgb[0], rgb[1], rgb[2]);
 }
 
+function createPondController({
+  pond,
+  getRect,
+  getFishSizeRatio,
+  setFishSizeRatio,
+  isContextLost,
+  onLookChange,
+  drawGpuPass,
+  requestFrame,
+  cancelFrame,
+  nowMs,
+  initialPaused,
+  initialFps,
+  reduced,
+}) {
+  let paused = !!initialPaused;
+  let targetFps = initialFps > 0 ? initialFps : 60;
+  let rafId = 0;
+  let nextRenderAt = 0;
+  let lastSimAt = 0;
+  let acc = 0;
+
+  const flow = { x: 0, y: 0 };
+  const pendingMove = { clientX: 0, clientY: 0, buttons: 0, dirty: false };
+  const lastWake = { active: false, x: 0, y: 0 };
+  let dragging = false;
+  let forwardedButtons = 0;
+  let lastSplashAt = -1e9;
+  let lastWakeAt = -1e9;
+  let lastSparkAt = -1e9;
+
+  const updateHoverPointer = (x, y, inside) => {
+    const p = pond.pointer;
+    if (!inside) {
+      p.inside = false;
+      p.speed = 0;
+      return;
+    }
+    const unit = Math.min(pond.w, pond.h) * getFishSizeRatio();
+    const moved = p.inside ? Math.hypot(x - p.x, y - p.y) : 0;
+    p.speed = p.speed * 0.6 + Math.min(moved, unit * 0.5) * 0.4;
+    p.x = x;
+    p.y = y;
+    p.inside = true;
+    if (moved > 0.5) p.still = 0;
+  };
+
+  const emitDragWake = (x, y, now) => {
+    const unit = Math.min(pond.w, pond.h) * getFishSizeRatio();
+    if (!lastWake.active) {
+      lastWake.active = true;
+      lastWake.x = x;
+      lastWake.y = y;
+      return;
+    }
+    const dx = x - lastWake.x;
+    const dy = y - lastWake.y;
+    const d = Math.hypot(dx, dy);
+    if (d > unit * 3) {
+      lastWake.x = x;
+      lastWake.y = y;
+      return;
+    }
+    if (d < unit * 0.08 || now - lastWakeAt < WAKE_INTERVAL_MS) return;
+    const power = Math.min(0.65, 0.24 + d / (unit * 0.55));
+    pond.ripple(x, y, "wake", power);
+    lastWakeAt = now;
+    if (d >= unit * 0.12 && now - lastSparkAt >= SPARK_INTERVAL_MS && pond.sparks.length < MAX_DRAG_SPARKS) {
+      const nx = -dy / d;
+      const ny = dx / d;
+      const sp = unit * 0.16;
+      const sr = unit * 0.0085;
+      pond.sparks.push(
+        { x, y, vx: nx * sp, vy: ny * sp, age: 0, life: 0.38, r: sr },
+        { x, y, vx: -nx * sp, vy: -ny * sp, age: 0, life: 0.38, r: sr }
+      );
+      lastSparkAt = now;
+    }
+    lastWake.x = x;
+    lastWake.y = y;
+  };
+
+  const clientToPond = (clientX, clientY) => {
+    const rect = getRect();
+    const rw = rect.width || 1;
+    const rh = rect.height || 1;
+    return {
+      x: ((clientX - rect.left) / rw) * pond.w,
+      y: ((clientY - rect.top) / rh) * pond.h,
+      inside: clientX >= rect.left && clientX <= rect.left + rw && clientY >= rect.top && clientY <= rect.top + rh,
+    };
+  };
+
+  const applyPendingPointer = (now) => {
+    if (!pendingMove.dirty) return;
+    pendingMove.dirty = false;
+    const p = clientToPond(pendingMove.clientX, pendingMove.clientY);
+    const primaryHeld = (pendingMove.buttons & 1) !== 0;
+    if (!primaryHeld) {
+      dragging = false;
+      lastWake.active = false;
+    }
+    updateHoverPointer(p.x, p.y, p.inside);
+    if (dragging && p.inside && primaryHeld) {
+      emitDragWake(p.x, p.y, now);
+    }
+  };
+
+  const clearDrag = () => {
+    dragging = false;
+    lastWake.active = false;
+  };
+
+  const onPointerMove = (e) => {
+    pendingMove.clientX = e.clientX;
+    pendingMove.clientY = e.clientY;
+    pendingMove.buttons = e.buttons;
+    pendingMove.dirty = true;
+  };
+
+  const onPointerDown = (e) => {
+    const p = clientToPond(e.clientX, e.clientY);
+    if (!p.inside) return;
+    pendingMove.dirty = false;
+    const now = nowMs();
+    updateHoverPointer(p.x, p.y, true);
+    if (e.button === 2) {
+      e.preventDefault();
+      pond.feed(p.x, p.y);
+      return;
+    }
+    if (e.button === 0) {
+      if (now - lastSplashAt >= SPLASH_COOLDOWN_MS) {
+        pond.splash(p.x, p.y);
+        lastSplashAt = now;
+      }
+      dragging = true;
+      lastWake.active = true;
+      lastWake.x = p.x;
+      lastWake.y = p.y;
+    }
+  };
+
+  const onPointerLeave = () => {
+    clearDrag();
+    pendingMove.dirty = false;
+    pond.pointer.inside = false;
+    pond.pointer.speed = 0;
+  };
+
+  const onContextMenu = (e) => {
+    e.preventDefault();
+  };
+
+  const onWheel = (e) => {
+    const dx = clamp(e.deltaX * 0.0012, -WHEEL_STEP_MAX, WHEEL_STEP_MAX);
+    const dy = clamp(e.deltaY * 0.0012, -WHEEL_STEP_MAX, WHEEL_STEP_MAX);
+    flow.x = clamp(flow.x + dx, -FLOW_MAX, FLOW_MAX);
+    flow.y = clamp(flow.y + dy, -FLOW_MAX, FLOW_MAX);
+  };
+
+  const renderFrame = (now, dt) => {
+    applyPendingPointer(now);
+    const fl = Math.hypot(flow.x, flow.y);
+    if (fl > FLOW_MAX) {
+      const sc = FLOW_MAX / fl;
+      flow.x *= sc;
+      flow.y *= sc;
+    }
+    const decay = Math.exp(-dt * 1.8);
+    flow.x *= decay;
+    flow.y *= decay;
+    pond.current.x = flow.x;
+    pond.current.y = flow.y;
+
+    acc += dt;
+    let steps = 0;
+    while (acc >= 1 / 60 && steps < 4) {
+      pond.step(1 / 60);
+      acc -= 1 / 60;
+      steps++;
+    }
+    if (acc > 0.05) acc = 0;
+    drawGpuPass();
+  };
+
+  const loop = (t) => {
+    rafId = 0;
+    if (paused || isContextLost()) return;
+    const frameMs = 1000 / targetFps;
+    if (nextRenderAt > 0 && t < nextRenderAt - 1.5) {
+      rafId = requestFrame(loop);
+      return;
+    }
+    nextRenderAt = nextRenderAt === 0 || t - nextRenderAt > frameMs * 2 ? t + frameMs : nextRenderAt + frameMs;
+    const dt = lastSimAt > 0 ? Math.max(0, Math.min(0.05, (t - lastSimAt) / 1000)) : 1 / 60;
+    lastSimAt = t;
+    renderFrame(t, dt);
+    if (!paused && !reduced && !isContextLost()) rafId = requestFrame(loop);
+  };
+
+  const stopLoop = () => {
+    if (rafId) {
+      cancelFrame(rafId);
+      rafId = 0;
+    }
+  };
+
+  const startLoop = () => {
+    if (paused || reduced || isContextLost() || rafId) return;
+    nextRenderAt = 0;
+    lastSimAt = 0;
+    acc = 0;
+    rafId = requestFrame(loop);
+  };
+
+  const koi = {
+    set(s) {
+      const wasPaused = paused;
+      if (typeof s.paused === "boolean") paused = s.paused;
+      if (typeof s.fps === "number" && s.fps > 0) targetFps = s.fps;
+      if (typeof s.rain === "number") pond.rain = s.rain;
+      if (typeof s.size === "number" && s.size > 0) {
+        setFishSizeRatio(s.size);
+        pond.setFishSize(s.size);
+      }
+      if (typeof s.fish === "number") pond.setFishCount(s.fish);
+      if (typeof s.pads === "boolean") pond.setPadCount(s.pads ? 4 : 0);
+      if (typeof s.petals === "boolean") pond.setPetalCount(s.petals ? 10 : 0);
+      if (typeof s.look === "string") {
+        onLookChange(s.look, paused || reduced);
+      }
+      if (paused) {
+        clearDrag();
+        forwardedButtons = 0;
+        pendingMove.dirty = false;
+        stopLoop();
+      } else if (wasPaused) {
+        startLoop();
+      }
+    },
+    move(x, y, buttons) {
+      pendingMove.clientX = x;
+      pendingMove.clientY = y;
+      pendingMove.buttons = buttons === undefined ? forwardedButtons : buttons;
+      pendingMove.dirty = true;
+    },
+    down(x, y, button = 0) {
+      if (button === 0) forwardedButtons = 1;
+      onPointerDown({ clientX: x, clientY: y, button, preventDefault() {} });
+    },
+    up() {
+      forwardedButtons = 0;
+      clearDrag();
+    },
+    leave: () => {
+      forwardedButtons = 0;
+      onPointerLeave();
+    },
+    wheel(dx, dy) {
+      onWheel({ deltaX: dx, deltaY: dy });
+    },
+    gather() {
+      pond.ripple(pond.w * 0.5, pond.h * 0.5, "tap", 1);
+      pond.feed(pond.w * 0.5, pond.h * 0.5);
+    },
+    edge() {},
+    pond() {
+      return pond;
+    },
+  };
+
+  return {
+    koi,
+    loop,
+    renderFrame,
+    startLoop,
+    stopLoop,
+    clearDrag,
+    onPointerMove,
+    onPointerDown,
+    onPointerLeave,
+    onContextMenu,
+    onWheel,
+    isPaused: () => paused,
+  };
+}
+
 function mountPond() {
   if (document.documentElement) document.documentElement.style.background = "#062a33";
   if (document.body) document.body.style.background = "#062a33";
@@ -930,7 +1218,7 @@ function mountPond() {
     underTex.needsUpdate = true;
     ensureFloorBake();
     frameIndex = 0;
-    if (!contextLost && (paused || reduced)) {
+    if (!contextLost && (controller.isPaused() || reduced)) {
       drawGpuPass();
     }
   };
@@ -938,10 +1226,7 @@ function mountPond() {
   const onContextLost = (e) => {
     e.preventDefault();
     contextLost = true;
-    if (rafId) {
-      window.cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
+    controller.stopLoop();
   };
 
   const onContextRestored = () => {
@@ -960,18 +1245,35 @@ function mountPond() {
     props3d = createProps3D(renderer);
     sprites = createSprites(renderer);
     fit(true);
-    if (!paused && !reduced) {
-      startLoop();
+    if (!controller.isPaused() && !reduced) {
+      controller.startLoop();
     }
   };
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let paused = !!settings.paused;
-  let targetFps = settings.fps > 0 ? settings.fps : 60;
-  let rafId = 0;
-  let nextRenderAt = 0;
-  let lastSimAt = 0;
-  let acc = 0;
+  const controller = createPondController({
+    pond,
+    getRect: () => rect,
+    getFishSizeRatio: () => fishSizeRatio,
+    setFishSizeRatio: (v) => {
+      fishSizeRatio = v;
+    },
+    isContextLost: () => contextLost,
+    onLookChange: (lookName, stillDraw) => {
+      pond.style = lookName;
+      activeLook = resolveLook(lookName);
+      applyLookUniforms(activeLook);
+      ensureFloorBake();
+      if (!contextLost && stillDraw) drawGpuPass();
+    },
+    drawGpuPass,
+    requestFrame: (fn) => window.requestAnimationFrame(fn),
+    cancelFrame: (id) => window.cancelAnimationFrame(id),
+    nowMs: () => performance.now(),
+    initialPaused: !!settings.paused,
+    initialFps: settings.fps > 0 ? settings.fps : 60,
+    reduced,
+  });
 
   fit(true);
   const ro = new ResizeObserver(() => fit(false));
@@ -979,270 +1281,22 @@ function mountPond() {
   window.addEventListener("resize", () => fit(false), { passive: true });
   canvas.addEventListener("webglcontextlost", onContextLost);
   canvas.addEventListener("webglcontextrestored", onContextRestored);
+  canvas.addEventListener("pointermove", controller.onPointerMove, { passive: true });
+  canvas.addEventListener("pointerdown", controller.onPointerDown);
+  canvas.addEventListener("pointerleave", controller.onPointerLeave, { passive: true });
+  canvas.addEventListener("pointercancel", controller.onPointerLeave, { passive: true });
+  canvas.addEventListener("contextmenu", controller.onContextMenu);
+  window.addEventListener("pointerup", controller.clearDrag, { passive: true });
+  window.addEventListener("blur", controller.clearDrag, { passive: true });
+  window.addEventListener("wheel", controller.onWheel, { passive: true });
 
-  const flow = { x: 0, y: 0 };
-  const pendingMove = { clientX: 0, clientY: 0, buttons: 0, dirty: false };
-  const lastWake = { active: false, x: 0, y: 0 };
-  let dragging = false;
-  let forwardedButtons = 0;
-  let lastSplashAt = -1e9;
-  let lastWakeAt = -1e9;
-  let lastSparkAt = -1e9;
-
-  const updateHoverPointer = (x, y, inside) => {
-    const p = pond.pointer;
-    if (!inside) {
-      p.inside = false;
-      p.speed = 0;
-      return;
-    }
-    const unit = Math.min(pond.w, pond.h) * fishSizeRatio;
-    const moved = p.inside ? Math.hypot(x - p.x, y - p.y) : 0;
-    p.speed = p.speed * 0.6 + Math.min(moved, unit * 0.5) * 0.4;
-    p.x = x;
-    p.y = y;
-    p.inside = true;
-    if (moved > 0.5) p.still = 0;
-  };
-
-  const emitDragWake = (x, y, now) => {
-    const unit = Math.min(pond.w, pond.h) * fishSizeRatio;
-    if (!lastWake.active) {
-      lastWake.active = true;
-      lastWake.x = x;
-      lastWake.y = y;
-      return;
-    }
-    const dx = x - lastWake.x;
-    const dy = y - lastWake.y;
-    const d = Math.hypot(dx, dy);
-    if (d > unit * 3) {
-      lastWake.x = x;
-      lastWake.y = y;
-      return;
-    }
-    if (d < unit * 0.08 || now - lastWakeAt < WAKE_INTERVAL_MS) return;
-    const power = Math.min(0.65, 0.24 + d / (unit * 0.55));
-    pond.ripple(x, y, "wake", power);
-    lastWakeAt = now;
-    if (d >= unit * 0.12 && now - lastSparkAt >= SPARK_INTERVAL_MS && pond.sparks.length < MAX_DRAG_SPARKS) {
-      const nx = -dy / d;
-      const ny = dx / d;
-      const sp = unit * 0.16;
-      const sr = unit * 0.0085;
-      pond.sparks.push(
-        { x, y, vx: nx * sp, vy: ny * sp, age: 0, life: 0.38, r: sr },
-        { x, y, vx: -nx * sp, vy: -ny * sp, age: 0, life: 0.38, r: sr }
-      );
-      lastSparkAt = now;
-    }
-    lastWake.x = x;
-    lastWake.y = y;
-  };
-
-  const clientToPond = (clientX, clientY) => {
-    const rw = rect.width || 1;
-    const rh = rect.height || 1;
-    return {
-      x: ((clientX - rect.left) / rw) * pond.w,
-      y: ((clientY - rect.top) / rh) * pond.h,
-      inside: clientX >= rect.left && clientX <= rect.left + rw && clientY >= rect.top && clientY <= rect.top + rh,
-    };
-  };
-
-  const applyPendingPointer = (now) => {
-    if (!pendingMove.dirty) return;
-    pendingMove.dirty = false;
-    const p = clientToPond(pendingMove.clientX, pendingMove.clientY);
-    const primaryHeld = (pendingMove.buttons & 1) !== 0;
-    if (!primaryHeld) {
-      dragging = false;
-      lastWake.active = false;
-    }
-    updateHoverPointer(p.x, p.y, p.inside);
-    if (dragging && p.inside && primaryHeld) {
-      emitDragWake(p.x, p.y, now);
-    }
-  };
-
-  const clearDrag = () => {
-    dragging = false;
-    lastWake.active = false;
-  };
-
-  const onPointerMove = (e) => {
-    pendingMove.clientX = e.clientX;
-    pendingMove.clientY = e.clientY;
-    pendingMove.buttons = e.buttons;
-    pendingMove.dirty = true;
-  };
-
-  const onPointerDown = (e) => {
-    const p = clientToPond(e.clientX, e.clientY);
-    if (!p.inside) return;
-    pendingMove.dirty = false;
-    const now = performance.now();
-    updateHoverPointer(p.x, p.y, true);
-    if (e.button === 2) {
-      e.preventDefault();
-      pond.feed(p.x, p.y);
-      return;
-    }
-    if (e.button === 0) {
-      if (now - lastSplashAt >= SPLASH_COOLDOWN_MS) {
-        pond.splash(p.x, p.y);
-        lastSplashAt = now;
-      }
-      dragging = true;
-      lastWake.active = true;
-      lastWake.x = p.x;
-      lastWake.y = p.y;
-    }
-  };
-
-  const onPointerLeave = () => {
-    clearDrag();
-    pendingMove.dirty = false;
-    pond.pointer.inside = false;
-    pond.pointer.speed = 0;
-  };
-
-  const onContextMenu = (e) => {
-    e.preventDefault();
-  };
-
-  const onWheel = (e) => {
-    const dx = clamp(e.deltaX * 0.0012, -WHEEL_STEP_MAX, WHEEL_STEP_MAX);
-    const dy = clamp(e.deltaY * 0.0012, -WHEEL_STEP_MAX, WHEEL_STEP_MAX);
-    flow.x = clamp(flow.x + dx, -FLOW_MAX, FLOW_MAX);
-    flow.y = clamp(flow.y + dy, -FLOW_MAX, FLOW_MAX);
-  };
-
-  canvas.addEventListener("pointermove", onPointerMove, { passive: true });
-  canvas.addEventListener("pointerdown", onPointerDown);
-  canvas.addEventListener("pointerleave", onPointerLeave, { passive: true });
-  canvas.addEventListener("pointercancel", onPointerLeave, { passive: true });
-  canvas.addEventListener("contextmenu", onContextMenu);
-  window.addEventListener("pointerup", clearDrag, { passive: true });
-  window.addEventListener("blur", clearDrag, { passive: true });
-  window.addEventListener("wheel", onWheel, { passive: true });
-
-  const renderFrame = (now, dt) => {
-    applyPendingPointer(now);
-    const fl = Math.hypot(flow.x, flow.y);
-    if (fl > FLOW_MAX) {
-      const sc = FLOW_MAX / fl;
-      flow.x *= sc;
-      flow.y *= sc;
-    }
-    const decay = Math.exp(-dt * 1.8);
-    flow.x *= decay;
-    flow.y *= decay;
-    pond.current.x = flow.x;
-    pond.current.y = flow.y;
-
-    acc += dt;
-    let steps = 0;
-    while (acc >= 1 / 60 && steps < 4) {
-      pond.step(1 / 60);
-      acc -= 1 / 60;
-      steps++;
-    }
-    if (acc > 0.05) acc = 0;
-    drawGpuPass();
-  };
-
-  const loop = (t) => {
-    rafId = 0;
-    if (paused || contextLost) return;
-    const frameMs = 1000 / targetFps;
-    if (nextRenderAt > 0 && t < nextRenderAt - 1.5) {
-      rafId = window.requestAnimationFrame(loop);
-      return;
-    }
-    nextRenderAt = nextRenderAt === 0 || t - nextRenderAt > frameMs * 2 ? t + frameMs : nextRenderAt + frameMs;
-    const dt = lastSimAt > 0 ? Math.max(0, Math.min(0.05, (t - lastSimAt) / 1000)) : 1 / 60;
-    lastSimAt = t;
-    renderFrame(t, dt);
-    if (!paused && !reduced && !contextLost) rafId = window.requestAnimationFrame(loop);
-  };
-
-  const startLoop = () => {
-    if (paused || reduced || contextLost || rafId) return;
-    nextRenderAt = 0;
-    lastSimAt = 0;
-    acc = 0;
-    rafId = window.requestAnimationFrame(loop);
-  };
-
-  window.koi = {
-    set(s) {
-      const wasPaused = paused;
-      if (typeof s.paused === "boolean") paused = s.paused;
-      if (typeof s.fps === "number" && s.fps > 0) targetFps = s.fps;
-      if (typeof s.rain === "number") pond.rain = s.rain;
-      if (typeof s.size === "number" && s.size > 0) {
-        fishSizeRatio = s.size;
-        pond.setFishSize(s.size);
-      }
-      if (typeof s.fish === "number") pond.setFishCount(s.fish);
-      if (typeof s.pads === "boolean") pond.setPadCount(s.pads ? 4 : 0);
-      if (typeof s.petals === "boolean") pond.setPetalCount(s.petals ? 10 : 0);
-      if (typeof s.look === "string") {
-        pond.style = s.look;
-        activeLook = resolveLook(s.look);
-        applyLookUniforms(activeLook);
-        ensureFloorBake();
-        if (!contextLost && (paused || reduced)) drawGpuPass();
-      }
-      if (paused) {
-        clearDrag();
-        forwardedButtons = 0;
-        pendingMove.dirty = false;
-        if (rafId) {
-          window.cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
-      } else if (wasPaused) {
-        startLoop();
-      }
-    },
-    move(x, y, buttons) {
-      pendingMove.clientX = x;
-      pendingMove.clientY = y;
-      pendingMove.buttons = buttons === undefined ? forwardedButtons : buttons;
-      pendingMove.dirty = true;
-    },
-    down(x, y, button = 0) {
-      if (button === 0) forwardedButtons = 1;
-      onPointerDown({ clientX: x, clientY: y, button, preventDefault() {} });
-    },
-    up() {
-      forwardedButtons = 0;
-      clearDrag();
-    },
-    leave: () => {
-      forwardedButtons = 0;
-      onPointerLeave();
-    },
-    wheel(dx, dy) {
-      onWheel({ deltaX: dx, deltaY: dy });
-    },
-    gather() {
-      pond.ripple(pond.w * 0.5, pond.h * 0.5, "tap", 1);
-      pond.feed(pond.w * 0.5, pond.h * 0.5);
-    },
-    edge() {},
-    pond() {
-      return pond;
-    },
-  };
+  window.koi = controller.koi;
 
   if (reduced) {
     for (let i = 0; i < 120; i++) pond.step(1 / 60);
-    renderFrame(performance.now(), 1 / 60);
+    controller.renderFrame(performance.now(), 1 / 60);
   } else {
-    startLoop();
+    controller.startLoop();
   }
 }
 

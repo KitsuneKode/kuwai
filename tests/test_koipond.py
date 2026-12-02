@@ -245,40 +245,93 @@ def test_interactive_pond_v2_behavioral_drag_forwarded_and_165hz_pacing():
     bun = shutil.which("bun")
     if not bun:
         pytest.skip("bun not available")
-    source = (ROOT / "lib/koipond/interactive.jsx").read_text()
-    script = """
+    script = r"""
 const src = await Bun.file(process.argv[1]).text();
-// 1. Verify rolling deadline at 165 Hz produces ~10.0 sim seconds over 10 wall seconds
-const STEP_MS = 1000 / 60;
-let nextRenderAt = 0, lastSimAt = 0, acc = 0, simSteps = 0, draws = 0;
+const start = src.indexOf("function createPondController(");
+const end = src.indexOf("\nfunction mountPond()");
+if (start < 0 || end <= start) throw new Error("createPondController not found");
+const consts = src.slice(src.indexOf("const SPLASH_COOLDOWN_MS"), src.indexOf("const VERT"));
+const clampDef = "const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);";
+const factory = new Function(consts + "\n" + clampDef + "\n" + src.slice(start, end) + "\nreturn createPondController;")();
+
+let now = 0, nextId = 1, rafCb = null, steps = 0, draws = 0;
+const events = [];
+const pond = {
+  w: 1600, h: 900, pointer: { x: 0, y: 0, inside: false, speed: 0, still: 0 },
+  current: { x: 0, y: 0 }, sparks: [],
+  splash(x, y) { events.push(["splash", x, y]); },
+  feed(x, y) { events.push(["feed", x, y]); },
+  ripple(x, y, kind, p) { events.push(["ripple", kind, x, y, p]); },
+  step(dt) { steps++; },
+  setFishSize() {}, setFishCount() {}, setPadCount() {}, setPetalCount() {},
+};
+let fishSizeRatio = 0.04;
+const ctrl = factory({
+  pond,
+  getRect: () => ({ left: 0, top: 0, width: 1600, height: 900 }),
+  getFishSizeRatio: () => fishSizeRatio,
+  setFishSizeRatio: (v) => { fishSizeRatio = v; },
+  isContextLost: () => false,
+  onLookChange: () => {},
+  drawGpuPass: () => { draws++; },
+  requestFrame: (cb) => { rafCb = cb; return nextId++; },
+  cancelFrame: () => { rafCb = null; },
+  nowMs: () => now,
+  initialPaused: false,
+  initialFps: 60,
+  reduced: false,
+});
+
+// 1. 165 Hz pacing through production loop() -> ~10.0 sim seconds over 10 wall seconds
+ctrl.startLoop();
 const tick165 = 1000 / 165;
 for (let t = tick165; t <= 10000; t += tick165) {
-  const frameMs = STEP_MS;
-  if (nextRenderAt > 0 && t < nextRenderAt - 1.5) continue;
-  nextRenderAt = nextRenderAt === 0 || t - nextRenderAt > frameMs * 2 ? t + frameMs : nextRenderAt + frameMs;
-  const dt = lastSimAt > 0 ? Math.max(0, Math.min(0.05, (t - lastSimAt) / 1000)) : 1 / 60;
-  lastSimAt = t;
-  acc += dt;
-  let steps = 0;
-  while (acc >= 1 / 60 && steps < 4) { simSteps++; acc -= 1 / 60; steps++; }
-  draws++;
+  now = t;
+  const cb = rafCb;
+  rafCb = null;
+  if (cb) cb(t);
 }
-const simSec = simSteps / 60;
+const simSec = steps / 60;
 if (simSec < 9.85 || simSec > 10.15) throw new Error("165Hz sim drift: " + simSec);
 if (draws < 580 || draws > 620) throw new Error("165Hz draw count off: " + draws);
 
-// 2. Verify pause/resume resets timestamps so a 5-second pause causes only 1 step on first resumed frame
-lastSimAt = 0; nextRenderAt = 0; acc = 0;
-let resumeDt = lastSimAt > 0 ? Math.min(0.05, (15000 - lastSimAt) / 1000) : 1 / 60;
-if (Math.abs(resumeDt - 1 / 60) > 1e-9) throw new Error("Resume burst dt: " + resumeDt);
+// 2. Pause -> 5s gap -> resume should step exactly once on first resumed frame
+const stepsBeforePause = steps;
+ctrl.koi.set({ paused: true });
+if (rafCb !== null) throw new Error("pause did not cancel RAF");
+ctrl.koi.set({ paused: false });
+now = 15000;
+const cbResume = rafCb;
+rafCb = null;
+cbResume(15000);
+if (steps - stepsBeforePause !== 1) throw new Error("resume burst steps: " + (steps - stepsBeforePause));
 
-// 3. Verify hover -> pointerdown clears pendingMove.dirty and koi.down -> koi.move preserves drag
-if (!src.includes("pendingMove.dirty = false;\\n    const now = performance.now();")) {
-  throw new Error("onPointerDown must clear queued hover pendingMove.dirty");
-}
-if (!src.includes("pendingMove.buttons = buttons === undefined ? forwardedButtons : buttons;")) {
-  throw new Error("koi.move must infer omitted button state from forwardedButtons");
-}
+// 3. Queued hover before pointerdown must not cancel fresh left drag
+events.length = 0;
+now = 16000;
+ctrl.onPointerMove({ clientX: 200, clientY: 200, buttons: 0 });
+ctrl.onPointerDown({ clientX: 200, clientY: 200, button: 0, preventDefault() {} });
+ctrl.renderFrame(16016, 1 / 60);
+ctrl.onPointerMove({ clientX: 260, clientY: 200, buttons: 1 });
+ctrl.renderFrame(16060, 1 / 60);
+if (!events.some((e) => e[0] === "splash")) throw new Error("missing splash on pointerdown");
+if (!events.some((e) => e[0] === "ripple" && e[1] === "wake")) throw new Error("queued hover cancelled left drag");
+
+// 4. Legacy forwarded koi.down -> koi.move (omitted buttons) must emit wake, and passive hover must emit 0 wakes
+ctrl.koi.up();
+events.length = 0;
+now = 17000;
+ctrl.koi.move(300, 300);
+ctrl.renderFrame(17020, 1 / 60);
+ctrl.koi.move(380, 300);
+ctrl.renderFrame(17070, 1 / 60);
+if (events.length !== 0) throw new Error("passive hover emitted events: " + JSON.stringify(events));
+now = 17300;
+ctrl.koi.down(400, 300);
+ctrl.koi.move(480, 300);
+ctrl.renderFrame(17360, 1 / 60);
+if (!events.some((e) => e[0] === "ripple" && e[1] === "wake")) throw new Error("forwarded koi.down->koi.move lost drag");
+
 console.log(JSON.stringify({ simSec: +simSec.toFixed(2), draws }));
 """
     result = subprocess.run([bun, "-e", script, str(ROOT / "lib/koipond/interactive.jsx")], capture_output=True, text=True, check=True)

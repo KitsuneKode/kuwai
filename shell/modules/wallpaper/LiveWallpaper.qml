@@ -161,21 +161,32 @@ Scope {
             property bool pondStopping: false
             property bool pondStillReady: false
             readonly property bool interactive: selection.mode === "pond"
-            onInteractiveChanged: {
-                if (!interactive && pondProc.running) pondStopping = true;
-                interactiveFailed = false; pondReady = false; pondStarted = false; pondSleeping = false;
-                pondRetry.stop(); pondSleep.stop(); pondSleepStop.stop();
-            }
+            readonly property bool pondEligible: interactive && !Theme.reduceMotion && !slotObscured && root.batteryOk && !WallFx.liveHeld
             readonly property bool useInteractive: interactive && !interactiveFailed && !Theme.reduceMotion
-            readonly property bool pondWanted: useInteractive && !slotObscured && root.batteryOk && !WallFx.liveHeld
+            readonly property bool pondWanted: pondEligible && !interactiveFailed
             readonly property bool pondPaused: covered
             readonly property bool wantInteractive: pondWanted && (pondStarted || !pondPaused)
+            function syncPondProc() {
+                if (wantInteractive) {
+                    if (!pondProc.running && !pondStopping) pondProc.running = true;
+                } else if (pondProc.running) {
+                    pondStopping = true;
+                    pondProc.running = false;
+                }
+            }
+            onPondEligibleChanged: if (!pondEligible) {
+                if (pondProc.running) pondStopping = true;
+                interactiveFailed = false; pondReady = false; pondStarted = false; pondSleeping = false;
+                pondRetry.stop(); pondSleep.stop(); pondSleepStop.stop();
+                syncPondProc();
+            }
             onPondWantedChanged: if (!pondWanted) {
                 if (pondProc.running) pondStopping = true;
                 pondReady = false; pondStarted = false; pondSleeping = false;
                 pondSleep.stop(); pondSleepStop.stop();
-                if (interactiveFailed) { interactiveFailed = false; pondRetry.stop(); }
             }
+            onWantInteractiveChanged: syncPondProc()
+            Component.onCompleted: syncPondProc()
             onPondPausedChanged: {
                 if (!pondPaused) {
                     pondSleeping = false;
@@ -214,11 +225,11 @@ Scope {
                     interactiveFailed = true;
                     pondStarted = false;
                     pondRetry.restart();
-                } else if (intentional && wantInteractive) {
-                    Qt.callLater(() => { if (slot && slot.wantInteractive && !pondProc.running) pondProc.running = true; });
+                } else if (wantInteractive) {
+                    Qt.callLater(() => { if (slot) slot.syncPondProc(); });
                 }
             }
-            Timer { id: pondRetry; interval: 10000; onTriggered: slot.interactiveFailed = false }
+            Timer { id: pondRetry; interval: 10000; onTriggered: { slot.interactiveFailed = false; slot.syncPondProc(); } }
             Timer {
                 id: pondSleep
                 interval: 600000
@@ -232,7 +243,6 @@ Scope {
             }
             Process {
                 id: pondProc
-                running: slot.wantInteractive
                 stdinEnabled: true
                 command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-wall", "pond-surface", slot.modelData.name]
                 onStarted: { slot.pondStopping = false; slot.pondStarted = true; if (slot.pondPaused) write("pause\n"); }
