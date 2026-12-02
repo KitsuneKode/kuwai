@@ -73,6 +73,7 @@ How it updates (no terminal, no stored passwords, no sudo rules):
   · After: what to restart, warnings from the log (.pacnew files, failed hooks), and packages
     nothing needs any more (removed only when you say so).
 """
+import array
 import fcntl
 import select
 import hashlib
@@ -81,6 +82,9 @@ import json
 import os
 import queue
 import signal
+import socket
+import stat
+import struct
 import re
 import shutil
 import subprocess
@@ -153,6 +157,9 @@ EVENTS = os.path.join(RUNTIME, "update.jsonl")
 LOCK = os.path.join(RUNTIME, "update.lock")
 UNIT = "kuwai-update"
 HELPER = "/usr/local/lib/kuwai/kuwai-update-root"
+HELPER_OPS_DIR = "/usr/local/lib/kuwai/ops"
+POLKIT_POLICY = "/usr/share/polkit-1/actions/org.kuwai.update.policy"
+POLKIT_POLICY_SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "system", "polkit", "org.kuwai.update.policy")
 RELEASE = "/usr/local/lib/kuwai/current"
 RELEASE_VERIFY = RELEASE + "/bin/kuwai-verify"
 HELPER_SRC = os.path.join(os.path.dirname(os.path.realpath(__file__)), "kuwai-update-root")
@@ -1199,6 +1206,115 @@ def cancelled_msg(tail="Nothing was changed.", rc=None):
         return "No password prompt was running (started it now). Try again. " + tail
     return "Cancelled at the password prompt. " + tail
 
+SO_PEERCRED = getattr(socket, "SO_PEERCRED", 17)
+
+
+def polkit_helper_for(binding):
+    """Pick the per-operation Polkit wrapper (/usr/local/lib/kuwai/ops/<action>) when installed
+    root-owned 0755 so Polkit prompts with a dedicated org.kuwai.update.<action> ID; fall back
+    to the single HELPER when only that is installed."""
+    ops = set(binding or {}) - {"hold", "server", "key", "steady", "security", "aurdeps"}
+    if ops == {"pacnew"}:
+        action = "pacnew"
+    elif ops == {"repo"}:
+        action = "repo"
+    elif ops == {"clean-cache"}:
+        action = "cache"
+    else:
+        action = "upgrade"
+    cand = os.path.join(HELPER_OPS_DIR, action)
+    try:
+        st = os.lstat(cand)
+        if stat.S_ISREG(st.st_mode) and st.st_uid == 0 and (st.st_mode & 0o022) == 0 and (st.st_mode & 0o111):
+            return cand
+    except OSError:
+        pass
+    return HELPER
+
+
+class FdSender:
+    """Open package files once as the caller (O_RDONLY|O_NOFOLLOW|O_CLOEXEC) and pass the open
+    FDs to kuwai-update-root over a 0600 Unix socket via SCM_RIGHTS after verifying SO_PEERCRED."""
+
+    def __init__(self, file_entries, expected_peer_uid=0):
+        self._entries = list(file_entries)
+        self._peer_uid = expected_peer_uid
+        self._dir = None
+        self.sock_path = ""
+        self.manifest = []
+        self._fds = []
+        self._srv = None
+        self._thread = None
+
+    def __enter__(self):
+        os.makedirs(RUNTIME, mode=0o700, exist_ok=True)
+        self._dir = tempfile.mkdtemp(prefix="fdpass-", dir=RUNTIME)
+        os.chmod(self._dir, 0o700)
+        self.sock_path = os.path.join(self._dir, "pkg.sock")
+        try:
+            for entry in self._entries:
+                p = entry["path"]
+                fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+                self._fds.append(fd)
+                self.manifest.append({"name": os.path.basename(p), "sha256": entry["sha256"]})
+            old = os.umask(0o177)
+            try:
+                self._srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                self._srv.bind(self.sock_path)
+                os.chmod(self.sock_path, 0o600)
+                self._srv.listen(1)
+                self._srv.settimeout(30.0)
+            finally:
+                os.umask(old)
+            self._thread = threading.Thread(target=self._serve_once, daemon=True)
+            self._thread.start()
+        except Exception:
+            self._cleanup()
+            raise
+        return self
+
+    def _serve_once(self):
+        try:
+            conn, _ = self._srv.accept()
+        except OSError:
+            return
+        try:
+            _ppid, puid, _pgid = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, SO_PEERCRED, struct.calcsize("3i")))
+            if puid != self._peer_uid:
+                return
+            conn.sendmsg([b"ok"], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", self._fds))])
+        except OSError:
+            pass
+        finally:
+            try:
+                conn.close()
+            except OSError:
+                pass
+
+    def _cleanup(self):
+        if self._srv is not None:
+            try:
+                self._srv.close()
+            except OSError:
+                pass
+            self._srv = None
+        if self._thread is not None:
+            self._thread.join(timeout=2.0)
+            self._thread = None
+        for fd in self._fds:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        self._fds = []
+        if self._dir:
+            shutil.rmtree(self._dir, ignore_errors=True)
+            self._dir = None
+
+    def __exit__(self, *_exc):
+        self._cleanup()
+
+
 class Root:
     """Root's part of a run. With kuwai-update-root installed: one pkexec (one password) for the
     whole run, opened up front so the prompt comes before the builds, not after them. Without
@@ -1276,7 +1392,7 @@ class Root:
             return 0
         self.prompts += 1
         self.binding = dict(binding or self.binding or {})
-        cmd = ["pkexec", HELPER, *prompt_args(self.binding)]
+        cmd = ["pkexec", polkit_helper_for(self.binding), *prompt_args(self.binding)]
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         hello = first_line(self.p.stdout, HELLO_WAIT)
         if hello is None:
@@ -1352,6 +1468,7 @@ class Root:
         if rc:
             return rc
         self.R.log.write(f"$ (root) pacman {op} {' '.join([*deps, *[f['path'] if isinstance(f, dict) else f for f in files]])}\n")
+        fd_ctx = None
         try:
             payload = {"op": op, "deps": list(deps), "files": list(files), "hold": list(hold)}
             if op == "clean-cache":
@@ -1359,7 +1476,13 @@ class Root:
             elif op in ("add", "remove"):
                 payload = {"op": op, "pkgs": list(pkgs)}
             elif op == "install":
-                payload = {"op": "install", "files": list(files), "asdeps": bool(asdeps)}
+                flist = list(files)
+                if flist and all(isinstance(f, dict) and isinstance(f.get("path"), str) and os.path.isfile(f["path"]) for f in flist):
+                    fd_ctx = FdSender(flist, expected_peer_uid=0)
+                    fd_ctx.__enter__()
+                    payload = {"op": "install", "fd_sock": fd_ctx.sock_path, "files": fd_ctx.manifest, "asdeps": bool(asdeps)}
+                else:
+                    payload = {"op": "install", "files": flist, "asdeps": bool(asdeps)}
             elif op == "upgrade":
                 payload["security"] = list(self.binding.get("security") or [])
             elif op == "repo":
@@ -1398,6 +1521,9 @@ class Root:
                     return msg["rc"]
         except (BrokenPipeError, OSError):
             pass
+        finally:
+            if fd_ctx is not None:
+                fd_ctx.__exit__(None, None, None)
         self.R.emit(e="log", line="kuwai-update-root stopped before it said how this step went")
         self.p = None
         self._q = None
@@ -2754,6 +2880,8 @@ def main(argv):
                 return 1
             print("--trust-clone: installing this checkout's helper as it is; nothing checks it against a release.", file=sys.stderr)
             files = [(HELPER_SRC, HELPER, "0755")]
+            if os.path.isfile(POLKIT_POLICY_SRC):
+                files.append((POLKIT_POLICY_SRC, POLKIT_POLICY, "0644"))
             if not system_upgrades_itself():
                 files.extend([(os.path.join(GUARD_SRC, "kuwai-pacman-guard"), GUARD, "0755"),
                               (os.path.join(GUARD_SRC, "kuwai-update-guard.hook"), GUARD_HOOK, "0644")])
@@ -2764,7 +2892,12 @@ def main(argv):
                 print(f"installing {dest}, sha256 {digest}", file=sys.stderr)
                 pieces += [src, digest, dest, mode]
             script = ('while [ $# -ge 4 ]; do t=$(mktemp) || exit 1; cp -- "$1" "$t" && echo "$2  $t" | sha256sum -c --status '
-                      '&& install -D -o root -g root -m "$4" "$t" "$3"; rc=$?; rm -f "$t"; [ $rc -eq 0 ] || exit $rc; shift 4; done')
+                      '&& install -D -o root -g root -m "$4" "$t" "$3"; rc=$?; rm -f "$t"; [ $rc -eq 0 ] || exit $rc; shift 4; done; '
+                      'install -d -o root -g root -m 0755 /usr/local/lib/kuwai/ops && '
+                      'for op in upgrade pacnew repo cache; do '
+                      'printf "#!/bin/sh\\nexec /usr/local/lib/kuwai/kuwai-update-root --action=%s \\"\\$@\\"\\n" "$op" > "/usr/local/lib/kuwai/ops/$op.tmp" && '
+                      'chown root:root "/usr/local/lib/kuwai/ops/$op.tmp" && chmod 0755 "/usr/local/lib/kuwai/ops/$op.tmp" && '
+                      'mv -f "/usr/local/lib/kuwai/ops/$op.tmp" "/usr/local/lib/kuwai/ops/$op" || exit 1; done')
             r = subprocess.run(["pkexec", "/bin/sh", "-c", script, "sh", *pieces])
             ok = r.returncode == 0 and helper_ok()
             print(json.dumps({"installed": ok} if ok else {"error": "not installed (cancelled at the password prompt?)"}))

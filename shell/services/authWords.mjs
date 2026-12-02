@@ -9,6 +9,7 @@
 export const WORDS = [
     "Install updates",
     "Replace config files",
+    "Add a package repository",
     "Clean the package cache",
     "Run a command as administrator",
     "Install software",

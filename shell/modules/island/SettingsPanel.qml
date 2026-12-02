@@ -545,10 +545,6 @@ FocusScope {
             spacing: 18
             SettingsGroup {
                 SettingsRow {
-                    label: "Do Not Disturb"; detail: "Only critical alerts show"
-                    Toggle { on: Notifs.dnd; onToggled: Notifs.toggleUserDnd() }
-                }
-                SettingsRow {
                     key: "notifSurface"
                     label: "Where they appear"
                     detail: Settings.notifSurface === "both" ? "In the island and as a toast" : "One place each: urgent, warnings and replies in the island; the rest as a toast; low ones only in the center"

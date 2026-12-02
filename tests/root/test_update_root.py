@@ -468,3 +468,64 @@ def test_the_staged_sync_folder_is_reachable_by_pacmans_download_user(ur, monkey
     monkeypatch.setattr(ur.os, "lstat", lambda p, _real=os.lstat: type("S", (), {"st_mode": _real(p).st_mode, "st_uid": 0})())
     d = ur.staging_dir()
     assert os.stat(d).st_mode & 0o777 == 0o755, "pacman's DownloadUser (alpm) must reach <staged>/sync/download-*"
+
+
+def test_polkit_policy_defines_per_operation_actions_and_action_scopes(ur):
+    import xml.etree.ElementTree as ET
+    pol = ROOT / "system/polkit/org.kuwai.update.policy"
+    tree = ET.parse(pol)
+    actions = {}
+    for act in tree.findall(".//action"):
+        aid = act.attrib["id"]
+        exec_path = next(
+            (a.text for a in act.findall("annotate") if a.attrib.get("key") == "org.freedesktop.policykit.exec.path"),
+            "",
+        )
+        actions[aid] = exec_path
+    assert actions == {
+        "org.kuwai.update.upgrade": "/usr/local/lib/kuwai/ops/upgrade",
+        "org.kuwai.update.pacnew": "/usr/local/lib/kuwai/ops/pacnew",
+        "org.kuwai.update.repo": "/usr/local/lib/kuwai/ops/repo",
+        "org.kuwai.update.cache": "/usr/local/lib/kuwai/ops/cache",
+    }
+    assert ur.prompt_terms(["pacnew"], action="pacnew") == {"pacnew": True}
+    assert ur.prompt_terms(["pacnew"], action="cache") is None
+    assert ur.prompt_terms(["clean-cache=2"], action="cache") == {"clean-cache": 2}
+    assert ur.prompt_terms(["clean-cache=2"], action="repo") is None
+    assert ur.prompt_terms([f"repo=cider", "server=https://repo.example.org/$arch", f"key={KEY}"], action="repo") is not None
+    assert ur.prompt_terms([f"repo=cider", "server=https://repo.example.org/$arch", f"key={KEY}"], action="upgrade") is None
+    assert ur.prompt_terms(["install=foo"], action="upgrade") == {"install": ["foo"]}
+    assert ur.prompt_terms(["install=foo"], action="pacnew") is None
+
+
+def test_scm_rights_fd_passing_copies_and_verifies_without_path_reopen(ur, tmp_path):
+    import hashlib
+    loader = importlib.machinery.SourceFileLoader("kuwai_update_mod", str(ROOT / "bin" / "kuwai-update"))
+    spec = importlib.util.spec_from_loader("kuwai_update_mod", loader)
+    ku = importlib.util.module_from_spec(spec)
+    loader.exec_module(ku)
+
+    pkg = tmp_path / "demo-1.0-1-x86_64.pkg.tar.zst"
+    data = b"fake-package-archive-bytes"
+    pkg.write_bytes(data)
+    sha = hashlib.sha256(data).hexdigest()
+
+    uid = os.getuid()
+    into = tmp_path / "staged"
+    into.mkdir(mode=0o700)
+    ku.RUNTIME = str(tmp_path / "rt")
+    with ku.FdSender([{"path": str(pkg), "sha256": sha}], expected_peer_uid=uid) as sender:
+        fds = ur.receive_fds(sender.sock_path, 1, uid)
+        copies = ur.taken_fds([(fds[0], sender.manifest[0]["name"], sha)], str(into), uid)
+    assert len(copies) == 1
+    assert Path(copies[0]).read_bytes() == data
+    assert Path(copies[0]).stat().st_mode & 0o777 == 0o600
+
+    into2 = tmp_path / "staged2"
+    into2.mkdir(mode=0o700)
+    bad_sha = "0" * 64
+    with ku.FdSender([{"path": str(pkg), "sha256": bad_sha}], expected_peer_uid=uid) as sender:
+        fds = ur.receive_fds(sender.sock_path, 1, uid)
+        with pytest.raises(ValueError, match="digest changed"):
+            ur.taken_fds([(fds[0], sender.manifest[0]["name"], bad_sha)], str(into2), uid)
+    assert list(into2.iterdir()) == []

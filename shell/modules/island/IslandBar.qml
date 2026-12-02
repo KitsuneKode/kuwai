@@ -1248,19 +1248,6 @@ Scope {
                         ? Qt.point(frameHover.point.position.x - x, frameHover.point.position.y)
                         : Qt.point(width * 0.22, height + 90)
                 }
-                // Quiet hairline tucked inside the resting notch's bottom lip
-                // when capsules are hidden — signals you can pull them back out
-                // without floating a detached stub beside the pills.
-                Rectangle {
-                    id: hiddenLip
-                    visible: win.splitHasHidden && split.atRest && !win.grown && !win.tucked && !win.filmRest
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: Math.max(0, parent.height - height - 2)
-                    width: Theme.sp(18); height: 2; radius: 1
-                    color: frameHover.hovered ? Qt.alpha(Theme.accent, 0.72) : Qt.alpha(Theme.textSecondary, 0.45)
-                    Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                    Accessible.ignored: true
-                }
                 // Something waits on you (win.waitingCount): the rim lit in
                 // the needs-you colour, with a soft halo below and beside.
                 LiquidRim {

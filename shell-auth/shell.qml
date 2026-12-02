@@ -63,8 +63,11 @@ ShellRoot {
         where.running = true;
     }
     function syncPending() {
-        if (open) pendingFile.setText(describe(actionId) + "\n" + screenName + "\n" + myPid + "\n" + (tucked ? "tucked" : "open") + "\n");
-        else pendingFile.setText("");
+        if (!authCtl.running) return;
+        const payload = open
+            ? { pending: describe(actionId), screen: screenName, pid: myPid, state: tucked ? "tucked" : "open" }
+            : { pending: "", screen: "", pid: myPid, state: "" };
+        authCtl.write(JSON.stringify(payload) + "\n");
     }
     function tuck() {
         if (!open || tucked || succeeded || busy) return;
@@ -75,54 +78,46 @@ ShellRoot {
         open = false;
         tucked = false;
         busy = false;
-        pendingFile.setText("");
+        syncPending();
         Qt.callLater(() => { if (agent.flow && !agent.flow.isCompleted && !root.open) root.begin(); });
     }
-    FileView { id: pendingFile; path: root.runtime + "/kuwai/auth-pending"; printErrors: false }
+    readonly property string ctlBin: Theme.pinnedRoot
+        ? "/usr/local/share/kuwai/shell-auth/kuwai-auth-ctl"
+        : String(Qt.resolvedUrl("../bin/kuwai-auth-ctl")).replace(/^file:\/\//, "")
     property string myPid: ""
     Process {
+        id: authCtl
         running: true
-        command: ["sh", "-c", "echo $PPID"]
-        stdout: StdioCollector { onStreamFinished: { root.myPid = text.trim(); root.syncPending(); } }
+        stdinEnabled: true
+        command: [root.ctlBin, "serve"]
+        onStarted: root.syncPending()
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: line => {
+                let ev;
+                try { ev = JSON.parse(line); } catch (e) { return; }
+                if (!ev || typeof ev !== "object") return;
+                if (ev.event === "ready" && ev.pid) {
+                    root.myPid = String(ev.pid);
+                    root.syncPending();
+                    return;
+                }
+                if (ev.event === "summon") {
+                    const n = String(ev.screen || "").trim();
+                    const ts = Number(ev.ts || 0);
+                    const fresh = Number.isFinite(ts) && ts > 0 && ts >= root.openedAt && ts > root.lastSummonTs;
+                    if (root.open && !root.sessionLocked && fresh && n && Quickshell.screens.some(s => s.name === n) && (root.tucked || n !== root.screenName)) {
+                        root.lastSummonTs = ts;
+                        root.screenName = n;
+                        root.tucked = false;
+                        Theme.reloadColors();
+                        root.syncPending();
+                    }
+                }
+            }
+        }
     }
     onOpenChanged: syncPending()
-    property bool summonReading: false
-    property bool summonQueued: false
-    FileView {
-        id: summonFile
-        path: root.runtime + "/kuwai/auth-summon"
-        watchChanges: true; printErrors: false
-        onFileChanged: {
-            if (root.summonReading) { root.summonQueued = true; return; }
-            root.summonReading = true;
-            reload();
-        }
-        onLoaded: {
-            root.summonReading = false;
-            const lines = text().split("\n");
-            const n = (lines[0] || "").trim();
-            const ts = Number((lines[1] || "").trim());
-            const fresh = Number.isFinite(ts) && ts > 0 ? (ts >= root.openedAt && ts > root.lastSummonTs) : false;
-            if (root.open && !root.sessionLocked && fresh && n && Quickshell.screens.some(s => s.name === n) && (root.tucked || n !== root.screenName)) {
-                root.lastSummonTs = ts;
-                root.screenName = n;
-                root.tucked = false;
-                Theme.reloadColors();
-                root.syncPending();
-            }
-            if (root.summonQueued) {
-                root.summonQueued = false;
-                Qt.callLater(() => { root.summonReading = true; summonFile.reload(); });
-            }
-        }
-        onLoadFailed: {
-            root.summonReading = false;
-            if (root.summonQueued) {
-                root.summonQueued = false;
-                Qt.callLater(() => { root.summonReading = true; summonFile.reload(); });
-            }
-        }
-    }
     function syncPrompt() {
         const f = agent.flow;
         if (!f) return;
@@ -258,6 +253,10 @@ ShellRoot {
 
     function describe(id) {
         const m = {
+            "org.kuwai.update.upgrade": "Install updates",
+            "org.kuwai.update.pacnew": "Replace config files",
+            "org.kuwai.update.repo": "Add a package repository",
+            "org.kuwai.update.cache": "Clean the package cache",
             "org.freedesktop.policykit.exec": "Run as administrator",
             "org.freedesktop.packagekit.package-install": "Install software",
             "org.freedesktop.packagekit.system-update": "Update the system",

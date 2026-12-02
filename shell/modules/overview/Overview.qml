@@ -42,7 +42,7 @@ Scope {
     function hold(on) {
         if (holding === on) return;
         holding = on;
-        Hyprland.dispatch("kuwai.capture_hold(" + on + ")");
+        Hyprland.dispatch("kuwai.capture_hold(" + on + ", \"overview\")");
     }
     Component.onCompleted: Hyprland.dispatch("kuwai.capture_reset()")
     onOpenChanged: {

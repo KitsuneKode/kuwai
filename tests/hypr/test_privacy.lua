@@ -17,6 +17,7 @@ local function setup(enabled)
         bin='/fixture/bin', feature=function(name) return enabled and name=='screenshare_privacy' end,
         config=function() end, read_line=function() return nil end, notify=function() end,
         state=state, set_state=function(k, v) state[k]=v end,
+        live_capture_active=function() return false end,
     }
     dofile('hypr/kuwai/automation.lua')
 end
@@ -74,3 +75,28 @@ kuwai.privacy_clear()
 assert(rules_on == false and state.sharing == '0', 'privacy_clear resets stuck share state')
 assert(commands[#commands] == '/fixture/bin/kuwai notifs mute-off', 'privacy_clear unmutes notifications')
 print('privacy clear and hold-overflow fixtures pass')
+
+setup(true)
+kuwai.capture_hold(true, 'overview')
+kuwai.capture_hold(true, 'overview')
+kuwai.capture_hold(true, 'overview')
+handlers['screenshare.state'](true)
+assert(rules_on ~= true, 'single overview capture is exempt')
+handlers['screenshare.state'](true)
+assert(rules_on == true, 'repeated overview holds cannot stack beyond 1')
+kuwai.capture_hold(false, 'overview')
+assert(rules_on == true, 'releasing hold with active shares keeps privacy on')
+
+setup(true)
+kuwai.capture_reset()
+handlers['screenshare.state'](true)
+assert(rules_on == true, 'no post-reset grace window allows unhidden captures')
+package.loaded['kuwai.core'].live_capture_active = function() return true end
+table.remove(timers, 1)()
+assert(state.sharing == '1', 'share engaged')
+kuwai.privacy_clear()
+assert(rules_on == true and state.sharing == '1', 'privacy_clear fails closed while a live capture is active')
+package.loaded['kuwai.core'].live_capture_active = function() return false end
+kuwai.privacy_clear()
+assert(rules_on == false and state.sharing == '0', 'privacy_clear succeeds once no live capture remains')
+print('privacy fail-closed fixtures pass')

@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
+import Quickshell.Io
+import qs.config
 import "bluetooth.mjs" as Bt
 
 Singleton {
@@ -23,6 +25,57 @@ Singleton {
     readonly property bool retrying: retryScan.running
     property var wantConnect: ({})
     property var errors: ({})
+    property var pairingPrompt: null
+    property bool agentReady: false
+
+    Process {
+        id: btAgent
+        running: root.on
+        stdinEnabled: true
+        command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-bt-agent"]
+        onExited: {
+            root.agentReady = false;
+            root.pairingPrompt = null;
+        }
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: line => {
+                let ev;
+                try { ev = JSON.parse(line); } catch (e) { return; }
+                if (!ev || typeof ev !== "object") return;
+                if (ev.event === "ready") {
+                    root.agentReady = true;
+                } else if (ev.event === "prompt" || ev.event === "display") {
+                    root.pairingPrompt = {
+                        id: Number(ev.id || 0),
+                        mode: ev.event,
+                        kind: String(ev.kind || "confirm"),
+                        address: String(ev.address || ""),
+                        name: String(ev.name || ev.address || "Bluetooth device"),
+                        code: String(ev.code || ""),
+                        uuid: String(ev.uuid || "")
+                    };
+                    if (ev.address) root.setError(String(ev.address), "");
+                    if (!Notifs.centerOpen || Notifs.centerTab !== "controls")
+                        Notifs.openControls("bluetooth", "pointer", Screens.focusedName);
+                } else if (ev.event === "cancel") {
+                    if (!ev.id || (root.pairingPrompt && root.pairingPrompt.id === Number(ev.id)))
+                        root.pairingPrompt = null;
+                }
+            }
+        }
+    }
+
+    function confirmPairing(accept, value) {
+        const p = pairingPrompt;
+        pairingPrompt = null;
+        if (!p || p.mode !== "prompt" || !p.id || !btAgent.running) return;
+        btAgent.write(JSON.stringify({ id: p.id, accept: !!accept, value: value === undefined ? "" : String(value) }) + "\n");
+    }
+    function dismissPairing() {
+        if (pairingPrompt && pairingPrompt.mode === "prompt") confirmPairing(false, "");
+        else pairingPrompt = null;
+    }
 
     function allocScanner() { return String(_nextId++); }
     function setScanner(id, active) {
@@ -170,6 +223,7 @@ Singleton {
     }
     function handlePaired(d) {
         if (d && d.paired && wantConnect[d.address]) {
+            if (typeof pairingPrompt !== "undefined" && pairingPrompt && pairingPrompt.address === d.address) pairingPrompt = null;
             if (!/(input|keyboard|mouse|hid)/i.test(String(d.icon || ""))) d.trusted = true;
             setError(d.address, "");
             if (!d.connected) d.connect();

@@ -119,7 +119,7 @@ FocusScope {
         { name: "Idle Projects", sub: "Reclaimable build folders (Sweep)", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("sweep", Island.screen, "key")), keep: true },
         { name: "Now Playing", sub: "Player, queue, and output", glyph: "\u{f075a}", run: () => Qt.callLater(() => Island.open("media", Island.screen, "key")), keep: true },
         { name: "T3 Code", need: "t3", sub: "Open T3 Code", glyph: "\u{f0a1e}", run: () => T3Code.focus() },
-        { name: "Bluetooth", sub: "Pair and manage devices", glyph: "\u{f00af}", run: () => Qt.callLater(() => Island.open("bluetooth", Island.screen, "key")), keep: true },
+        { name: "Bluetooth", sub: "Pair and manage devices", glyph: "\u{f00af}", run: () => Notifs.openControls("bluetooth", "key") },
         { name: "Cleanup", sub: "Unused skills, caches, and idle projects", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("cleanup", Island.screen, "key")), keep: true },
         { name: "Software Update", sub: "Review and install updates", glyph: "\u{f06b0}", run: () => Qt.callLater(() => Island.open("updates", Island.screen, "key")), keep: true },
         { name: "Update in a terminal", sub: "Arch, the AUR and Flatpak", glyph: "\u{f018d}", run: () => Updates.terminal() },

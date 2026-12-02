@@ -36,16 +36,76 @@ if K.feature("screenshare_privacy") then
 	privacy(shares > 0)
 	K.set_state("sharing", engaged and "1" or "0")
 
-	local held, grace = 0, 0
+	local ALLOWED_SLOTS = { overview = true, switcher = true, shell = true }
+	local HOLD_TTL = 15
+	local slots = {}
+	local function shell_alive()
+		local pid = tostring(K.state.shell_pid or "")
+		if not pid:match("^%d+$") then
+			return true
+		end
+		local f = io.open("/proc/" .. pid .. "/cmdline", "rb")
+		if not f then
+			return false
+		end
+		local cmd = f:read(256) or ""
+		f:close()
+		return cmd:find("quickshell", 1, true) ~= nil or cmd:find("/qs\0", 1, true) ~= nil or cmd:sub(1, 3) == "qs\0"
+	end
+	local function held_count()
+		if not shell_alive() then
+			slots = {}
+			return 0
+		end
+		local now, n = os.time(), 0
+		for k, exp in pairs(slots) do
+			if now < exp then
+				n = n + 1
+			else
+				slots[k] = nil
+			end
+		end
+		return math.min(2, n)
+	end
+	local function live_capture_active()
+		if type(K.live_capture_active) == "function" then
+			return not not K.live_capture_active()
+		end
+		if type(io) ~= "table" or type(io.popen) ~= "function" then
+			return false
+		end
+		local p = io.popen("pw-link -o 2>/dev/null")
+		if not p then
+			return false
+		end
+		local out = p:read("*a") or ""
+		p:close()
+		local low = out:lower()
+		return low:find("xdg-desktop-portal", 1, true) ~= nil
+			or low:find("screencast", 1, true) ~= nil
+			or low:find("hyprland", 1, true) ~= nil
+	end
 	function kuwai.capture_reset()
-		held = 0
-		grace = os.time() + 4
+		slots = {}
+		if shares > 0 then
+			privacy(true)
+		end
 		return hl.dsp.no_op()
 	end
-	function kuwai.capture_hold(on)
-		held = math.max(0, held + (on and 1 or -1))
-		if held == 0 then
-			grace = os.time() + 4
+	function kuwai.capture_hold(on, source)
+		local tag = type(source) == "string" and source or "shell"
+		if not ALLOWED_SLOTS[tag] then
+			return hl.dsp.no_op()
+		end
+		if on then
+			if shell_alive() then
+				slots[tag] = os.time() + HOLD_TTL
+			end
+		else
+			slots[tag] = nil
+			if shares > held_count() then
+				privacy(true)
+			end
 		end
 		return hl.dsp.no_op()
 	end
@@ -54,7 +114,7 @@ if K.feature("screenshare_privacy") then
 		if shares == 0 or run ~= mine or engaged then
 			return
 		end
-		if shares <= held or (held == 0 and os.time() < grace) then
+		if shares <= held_count() then
 			hl.timer(function()
 				check(mine)
 			end, { timeout = 1000, type = "oneshot" })
@@ -72,6 +132,10 @@ if K.feature("screenshare_privacy") then
 		return hl.dsp.no_op()
 	end
 	function kuwai.privacy_clear()
+		if shares > 0 and live_capture_active() then
+			privacy(true)
+			return hl.dsp.no_op()
+		end
 		shares = 0
 		engaged = false
 		run = run + 1
@@ -85,7 +149,7 @@ if K.feature("screenshare_privacy") then
 		if active then
 			shares = shares + 1
 			keep_count()
-			if shares > held and not (held == 0 and os.time() < grace) then
+			if shares > held_count() then
 				privacy(true)
 			end
 			local mine = run

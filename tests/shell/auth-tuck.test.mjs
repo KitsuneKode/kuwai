@@ -10,25 +10,30 @@ const authNotch = readFileSync(resolve(root, "shell-auth/components/NotchShape.q
 const islandQml = readFileSync(resolve(root, "shell/services/Island.qml"), "utf8");
 
 test("tucking the password prompt hides it without cancelling polkit or burning a try", () => {
-  let pending = "";
+  let written = "";
   let cancelled = false;
   const scope = {
     open: true,
     tucked: false,
     succeeded: false,
     busy: false,
-    actionId: "org.freedesktop.policykit.exec",
+    actionId: "org.kuwai.update.upgrade",
     screenName: "DP-3",
     myPid: "1234",
     agent: { flow: { isCompleted: false, cancelAuthenticationRequest: () => { cancelled = true; } } },
     describe: () => "Install updates",
-    pendingFile: { setText: t => { pending = t; } },
+    authCtl: { running: true, write: t => { written = t; } },
   };
   const fns = functions("shell-auth/shell.qml", ["syncPending", "tuck"], scope);
   fns.tuck();
   expect(scope.tucked).toBe(true);
   expect(cancelled).toBe(false);
-  expect(pending).toBe("Install updates\nDP-3\n1234\ntucked\n");
+  expect(JSON.parse(written.trim())).toEqual({
+    pending: "Install updates",
+    screen: "DP-3",
+    pid: "1234",
+    state: "tucked",
+  });
 });
 
 test("the password prompt can be pulled back on the same screen and refreshes live theme colors", () => {
@@ -39,12 +44,12 @@ test("the password prompt can be pulled back on the same screen and refreshes li
   expect(authQml).toContain("id: tuckBtn");
   expect(authQml).toContain("mask: Region { item: win.here ? backdrop : null }");
   expect(authQml).toContain("activeFocusOnTab: visible");
-  expect(authQml).toContain("root.summonQueued");
+  expect(authQml).toContain('ev.event === "summon"');
   expect(authTheme).toContain("function reloadColors()");
   expect(authTheme).toContain("kuwai/look/state.json");
   expect(authTheme).toContain("property bool trackpadNatural: true");
   expect(authNotch).toContain("notchGlassMid");
   expect(authNotch).toContain("PathCubic");
-  expect(islandQml).toContain('root.authTucked = (l[3] || "").trim() === "tucked"');
-  expect(islandQml).toContain('summonFile.setText(screenName + "\\n" + Date.now() + "\\n")');
+  expect(islandQml).toContain('root.authTucked = String(d.state || "").trim() === "tucked"');
+  expect(islandQml).toContain('Paths.bin + "/kuwai-auth-ctl", "summon"');
 });

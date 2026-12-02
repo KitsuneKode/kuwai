@@ -154,7 +154,7 @@ Singleton {
         if (shown) {
             shown = false;
             if (Island.panel === "switcher") Island.close();
-            Hyprland.dispatch("kuwai.capture_hold(false)");
+            Hyprland.dispatch("kuwai.capture_hold(false, \"switcher\")");
         }
     }
     // The quick flick: no UI unless Alt is still held after 140 ms.
@@ -164,7 +164,7 @@ Singleton {
         onTriggered: {
             if (!root.active || root.list.length < 2) return;
             root.shown = true;
-            Hyprland.dispatch("kuwai.capture_hold(true)");   // live previews aren't a screen share
+            Hyprland.dispatch("kuwai.capture_hold(true, \"switcher\")");   // live previews aren't a screen share
             Island.open("switcher", "", "key");
         }
     }

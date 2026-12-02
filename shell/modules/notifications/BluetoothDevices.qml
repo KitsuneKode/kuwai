@@ -24,6 +24,21 @@ Item {
     property var localErrors: ({})
     readonly property var wantConnect: stage ? localWantConnect : BluetoothState.wantConnect
     readonly property var errors: stage ? localErrors : BluetoothState.errors
+    readonly property var pairingPrompt: stage ? (stage.pairingPrompt || null) : BluetoothState.pairingPrompt
+    function replyPairing(accept, value) {
+        if (stage) {
+            if (typeof stage.replyPairing === "function") stage.replyPairing(accept, value);
+            return;
+        }
+        BluetoothState.confirmPairing(accept, value);
+    }
+    function dismissPairing() {
+        if (stage) {
+            if (typeof stage.dismissPairing === "function") stage.dismissPairing();
+            return;
+        }
+        BluetoothState.dismissPairing();
+    }
     implicitWidth: Theme.panelS
     implicitHeight: col.implicitHeight
 
@@ -227,6 +242,97 @@ Item {
         id: col
         width: parent.width
         spacing: Theme.s2
+
+        Rectangle {
+            id: pairingCard
+            visible: bt.on && !!bt.pairingPrompt
+            width: parent.width
+            implicitHeight: pairingCol.implicitHeight + Theme.s4 * 2
+            height: visible ? implicitHeight : 0
+            radius: Theme.r2
+            color: Theme.wash(2)
+            border.width: 1
+            border.color: Theme.edge(3)
+            readonly property var prompt: bt.pairingPrompt || ({})
+            readonly property bool needsInput: prompt.mode === "prompt" && (prompt.kind === "pin" || prompt.kind === "passkey")
+            readonly property bool isDisplay: prompt.mode === "display"
+            onVisibleChanged: if (visible) {
+                pairingInput.text = "";
+                if (needsInput) pairingInput.forceActiveFocus();
+            }
+            Column {
+                id: pairingCol
+                x: Theme.s4; y: Theme.s4
+                width: parent.width - Theme.s4 * 2
+                spacing: Theme.s2
+                Label {
+                    width: parent.width
+                    elide: Text.ElideRight
+                    text: "Pair with " + (pairingCard.prompt.name || "Bluetooth device")
+                    size: Theme.tBody; weight: Theme.wSemibold
+                }
+                Label {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: pairingCard.prompt.kind === "confirm" ? "Confirm this passkey matches on the device:"
+                        : pairingCard.isDisplay ? "Enter this code on the device:"
+                        : pairingCard.needsInput ? "Enter the pairing code for this device:"
+                        : "Allow this Bluetooth device to pair and connect?"
+                    size: Theme.tSub; color: Theme.textSecondary
+                }
+                Label {
+                    visible: !!pairingCard.prompt.code
+                    text: {
+                        const c = String(pairingCard.prompt.code || "");
+                        return c.length === 6 ? (c.slice(0, 3) + " " + c.slice(3)) : c;
+                    }
+                    size: Theme.tTitle2; weight: Theme.wSemibold; tabular: true
+                    color: Theme.accent
+                }
+                Rectangle {
+                    visible: pairingCard.needsInput
+                    width: parent.width
+                    height: Theme.sp(34)
+                    radius: Theme.r1
+                    color: Theme.wash(1)
+                    border.width: 1
+                    border.color: pairingInput.activeFocus ? Theme.accent : Theme.edge(2)
+                    TextInput {
+                        id: pairingInput
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.s3
+                        anchors.rightMargin: Theme.s3
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: Theme.textPrimary
+                        selectionColor: Theme.accent
+                        font.family: Theme.fontMono
+                        font.pixelSize: Theme.tBody * Theme.textScale
+                        maximumLength: pairingCard.prompt.kind === "passkey" ? 6 : 16
+                        Keys.onReturnPressed: bt.replyPairing(true, text)
+                        Keys.onEnterPressed: bt.replyPairing(true, text)
+                        Keys.onEscapePressed: bt.dismissPairing()
+                        Accessible.role: Accessible.EditableText
+                        Accessible.name: "Bluetooth pairing code"
+                    }
+                }
+                Row {
+                    width: parent.width
+                    spacing: Theme.s2
+                    RaisedButton {
+                        visible: !pairingCard.isDisplay
+                        text: pairingCard.prompt.kind === "authorize" ? "Allow" : "Pair"
+                        kind: "primary"
+                        enabled: !pairingCard.needsInput || pairingInput.text.trim().length > 0
+                        onClicked: bt.replyPairing(true, pairingInput.text)
+                    }
+                    RaisedButton {
+                        text: pairingCard.isDisplay ? "Dismiss" : "Cancel"
+                        kind: "secondary"
+                        onClicked: bt.dismissPairing()
+                    }
+                }
+            }
+        }
 
         Ui.EmptyState {
             visible: !bt.on

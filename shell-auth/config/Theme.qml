@@ -194,10 +194,12 @@ Singleton {
         onLoaded: { ok = true; root.recolor(); }
     }
 
-    FontLoader { id: geist400; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-Regular.ttf") }
-    FontLoader { id: geist500; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-Medium.ttf") }
-    FontLoader { id: geist600; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-SemiBold.ttf") }
-    FontLoader { id: geist700; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-Bold.ttf") }
+    readonly property bool pinnedRoot: String(Qt.resolvedUrl(".")).indexOf("/usr/local/share/kuwai/shell-auth") >= 0
+    readonly property string fontBase: pinnedRoot ? "../assets/fonts/" : "../../shell/assets/fonts/"
+    FontLoader { id: geist400; source: Qt.resolvedUrl(root.fontBase + "Geist-Regular.ttf") }
+    FontLoader { id: geist500; source: Qt.resolvedUrl(root.fontBase + "Geist-Medium.ttf") }
+    FontLoader { id: geist600; source: Qt.resolvedUrl(root.fontBase + "Geist-SemiBold.ttf") }
+    FontLoader { id: geist700; source: Qt.resolvedUrl(root.fontBase + "Geist-Bold.ttf") }
     readonly property bool geistReady: geist400.status === FontLoader.Ready
     readonly property var installedFonts: Qt.fontFamilies()
     function hasFont(name) { return installedFonts.indexOf(name) >= 0; }
