@@ -157,15 +157,20 @@ Scope {
             property bool interactiveFailed: false
             property bool pondReady: false
             property bool pondStarted: false
+            property bool pondSleeping: false
             readonly property bool interactive: selection.mode === "pond"
-            onInteractiveChanged: { interactiveFailed = false; pondReady = false; pondStarted = false; pondRetry.stop(); }
+            onInteractiveChanged: { interactiveFailed = false; pondReady = false; pondStarted = false; pondSleeping = false; pondRetry.stop(); pondSleep.stop(); pondSleepStop.stop(); }
             readonly property bool useInteractive: interactive && !interactiveFailed && !Theme.reduceMotion
             readonly property bool pondWanted: useInteractive && !slotObscured && root.batteryOk && !WallFx.liveHeld
             readonly property bool pondPaused: covered
             readonly property bool wantInteractive: pondWanted && (pondStarted || !pondPaused)
-            onPondWantedChanged: if (!pondWanted) { pondReady = false; pondStarted = false; if (interactiveFailed) { interactiveFailed = false; pondRetry.stop(); } }
+            onPondWantedChanged: if (!pondWanted) { pondReady = false; pondStarted = false; pondSleeping = false; pondSleep.stop(); pondSleepStop.stop(); if (interactiveFailed) { interactiveFailed = false; pondRetry.stop(); } }
             onPondPausedChanged: {
-                if (pondWanted && !pondPaused) pondStarted = true;
+                if (!pondPaused) {
+                    pondSleeping = false;
+                    pondSleepStop.stop();
+                    if (pondWanted) pondStarted = true;
+                }
                 syncPondPause();
             }
             onPondReadyChanged: syncPondPause()
@@ -174,6 +179,17 @@ Scope {
                 pondProc.write(pondPaused ? "pause\n" : "resume\n");
             }
             Timer { id: pondRetry; interval: 10000; onTriggered: slot.interactiveFailed = false }
+            Timer {
+                id: pondSleep
+                interval: 600000
+                running: slot.pondWanted && slot.pondPaused && slot.pondStarted && slot.pondReady && !slot.pondSleeping
+                onTriggered: { slot.pondSleeping = true; pondSleepStop.restart(); }
+            }
+            Timer {
+                id: pondSleepStop
+                interval: 250
+                onTriggered: if (slot.pondSleeping && slot.pondPaused) { slot.pondStarted = false; slot.pondReady = false; slot.pondSleeping = false; }
+            }
             Process {
                 id: pondProc
                 running: slot.wantInteractive
@@ -185,6 +201,8 @@ Scope {
                 }
                 onExited: {
                     slot.pondReady = false;
+                    slot.pondSleeping = false;
+                    pondSleepStop.stop();
                     if (slot.wantInteractive) { slot.interactiveFailed = true; slot.pondStarted = false; pondRetry.restart(); }
                 }
             }
@@ -305,7 +323,7 @@ Scope {
         }
         LazyLoader {
             id: pondStillLoader
-            active: slot.interactive && !slot.slotObscured && (!slot.wantInteractive || !slot.pondReady)
+            active: slot.interactive && !slot.slotObscured && (!slot.wantInteractive || !slot.pondReady || slot.pondSleeping)
             PanelWindow {
                 screen: slot.modelData
                 anchors { top: true; bottom: true; left: true; right: true }

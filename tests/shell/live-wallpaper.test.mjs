@@ -131,3 +131,25 @@ test('interactive pond pauses over stdin when covered instead of respawning on w
   expect(qml).toMatch(/stdinEnabled: true/);
   expect(qml).toMatch(/pondProc\.write\(pondPaused \? "pause\\n" : "resume\\n"\)/);
 });
+
+test('interactive pond deep-cover sleep mounts pondStillLoader before stopping pondProc', () => {
+  const qml = read('shell/modules/wallpaper/LiveWallpaper.qml');
+  expect(qml).toMatch(/property bool pondSleeping: false/);
+  expect(qml).toMatch(/id: pondSleep\s+interval: 600000\s+running: slot\.pondWanted && slot\.pondPaused && slot\.pondStarted && slot\.pondReady && !slot\.pondSleeping/);
+  expect(qml).toMatch(/id: pondSleepStop\s+interval: 250/);
+  const stillExpr = qml.match(/id: pondStillLoader\s+active: (.*)/)[1];
+  const wantExpr = qml.match(/readonly property bool wantInteractive: (.*)/)[1];
+  const evalPond = (slot) => {
+    const scope = { slot, ...slot };
+    const wantInteractive = new Function('s', `with(s){return ${wantExpr}}`)(scope);
+    scope.slot = { ...slot, wantInteractive };
+    const stillActive = new Function('s', `with(s){return ${stillExpr}}`)(scope);
+    return { wantInteractive, stillActive };
+  };
+  const paused = evalPond({ interactive: true, slotObscured: false, pondWanted: true, pondPaused: true, pondStarted: true, pondReady: true, pondSleeping: false });
+  expect(paused).toEqual({ wantInteractive: true, stillActive: false });
+  const handoff = evalPond({ interactive: true, slotObscured: false, pondWanted: true, pondPaused: true, pondStarted: true, pondReady: true, pondSleeping: true });
+  expect(handoff).toEqual({ wantInteractive: true, stillActive: true });
+  const released = evalPond({ interactive: true, slotObscured: false, pondWanted: true, pondPaused: true, pondStarted: false, pondReady: false, pondSleeping: false });
+  expect(released).toEqual({ wantInteractive: false, stillActive: true });
+});

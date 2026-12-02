@@ -222,3 +222,37 @@ def test_picker_has_a_rehearsal_for_each_render_outcome(state):
         assert scene["props"]["live"][0]["path"].endswith(".mp4")
     else:
         assert ["KoiRender", "state", state] in scene["set"]
+
+
+def test_interactive_pond_v2_interaction_and_render_invariants():
+    source = (ROOT / "lib/koipond/interactive.jsx").read_text()
+    assert "preserveDrawingBuffer: false" in source
+    assert "UNDER_EVERY = 3" in source
+    assert "SPLASH_COOLDOWN_MS = 140" in source
+    assert "WAKE_INTERVAL_MS = 30" in source
+    assert "FLOW_MAX = 0.85" in source
+    assert "pond.setPointer(" not in source
+    assert source.count("getBoundingClientRect()") == 1
+    assert "e.button === 2" in source and "pond.feed(p.x, p.y)" in source
+    assert "e.button === 0" in source and "pond.splash(p.x, p.y)" in source
+    assert 'addEventListener("contextmenu"' in source
+
+
+def test_interactive_prepare_builds_csp_page_from_cached_template(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "lib/koipond"))
+    try:
+        interactive_spec = importlib.util.spec_from_file_location("koipond_interactive", ROOT / "lib/koipond/interactive.py")
+        interactive = importlib.util.module_from_spec(interactive_spec)
+        interactive_spec.loader.exec_module(interactive)
+    finally:
+        sys.path.pop(0)
+    monkeypatch.setattr(interactive, "CACHE", tmp_path)
+    template = tmp_path / "kw" / "koipond" / "source" / interactive.REVISION / "wallpaper/web/index.html"
+    template.parent.mkdir(parents=True)
+    template.write_text('<!doctype html><html><head></head><body><div id="root"></div><script type="module" src="./main.tsx"></script></body></html>')
+    monkeypatch.setattr(interactive, "bundle", lambda _cache, _entry, _aliases=(): b"window.koi={set(){}};")
+    out = interactive.prepare()
+    html = out.read_text()
+    assert out == interactive.page_path()
+    assert "Content-Security-Policy" in html
+    assert "window.koi={set(){}};" in html
