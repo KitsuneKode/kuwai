@@ -236,7 +236,7 @@ Scope {
                 x: frame.x - 9; y: 0
                 width: frame.width + 18; height: frame.height
                 ear: 9
-                radius: frame.radius * 1.2
+                radius: frame.radius
                 strength: Math.min(1, win.m) * 0.8
                 light: Qt.point(width * 0.22, height + 90)
             }

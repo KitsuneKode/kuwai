@@ -22,7 +22,7 @@ export function reversedSmoothsteps(src) {
   return out;
 }
 
-const PENDING = Object.freeze({ "liquidrim.frag": 3, "squirclepill.frag": 5 });
+const PENDING = Object.freeze({});
 
 describe("the helper", () => {
   test("finds reversed literal edges, and only those", () => {

@@ -42,7 +42,7 @@ ShellRoot {
             { id: "limits-soon", running: 0, waiting: 0, items: [], pill: "limits", want: "15m", quota: [["antigravity", "Antigravity", ["Antigravity", 15], ["Antigravity-2", 25]]] },
             { id: "limits-later", running: 0, waiting: 0, items: [], pill: "limits", want: "1h", quota: [["claude", "Claude", ["Work", 90]], ["codex", "Codex", ["Personal", 200]]] },
             { id: "limits-swipe", running: 0, waiting: 0, items: [], pill: "limits", want: "1h", swipe: true, quota: [["claude", "Claude", ["Work", 90]], ["codex", "Codex", ["Personal", 200]]] },
-            { id: "budget", running: 1, waiting: 1, items: [{ thread: "a", status: "waiting", ask: "approval", title: "Approve the plan" }, { thread: "b", status: "running", title: "x" }], pill: "more", want: "", held: "limits", alerts: [{ id: "temp", level: "warn", glyph: "\u{f050f}", title: "CPU at 96°", detail: "" }], quota: [["antigravity", "Antigravity", ["Antigravity", 15]]] },
+            { id: "budget", running: 1, waiting: 1, items: [{ thread: "a", status: "waiting", ask: "approval", title: "Approve the plan" }, { thread: "b", status: "running", title: "x" }], pill: "sys", want: "", alerts: [{ id: "temp", level: "warn", glyph: "\u{f050f}", title: "CPU at 96°", detail: "" }], quota: [["antigravity", "Antigravity", ["Antigravity", 15]]] },
             { id: "working", running: 2, waiting: 0, items: [{ thread: "a", status: "running", title: "w" }, { thread: "b", status: "running", title: "w2" }, { thread: "c", status: "completed", title: "d" }], pill: "agents", want: "3" }
         ]
         property int at: 0
