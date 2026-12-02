@@ -233,11 +233,12 @@ describe("the panels use it", () => {
     expect(keys).not.toMatch(/readonly property var groupOrder/);
   });
   test("both lists lead each row with its mark", () => {
+    const mark = src("modules/island/ShortcutMark.qml");
+    expect(mark).toContain("SM.iconOf(entry || {})");
+    expect(mark).toContain("Kittymux.brand(meta.brand)");
+    expect(mark).toContain("NotifAdapters.iconForApp(a)");
     for (const s of [keys, page]) {
-      expect(s).toContain("component ShortcutMark");
-      expect(s).toContain("SM.iconOf(entry || {})");
-      expect(s).toContain("Kittymux.brand(meta.brand)");
-      expect(s).toContain("NotifAdapters.iconForApp(a)");
+      expect(s).toContain("ShortcutMark {");
     }
     expect(page).toContain("ShortcutRow {");
   });
