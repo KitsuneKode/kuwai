@@ -191,6 +191,7 @@ def updater(tmp_path, monkeypatch):
         def close(self):
             pass
     monkeypatch.setattr(mod, "Root", FakeRoot)
+    monkeypatch.setattr(mod, "helper_ok", lambda: True)
     mod.missing_deps = lambda d: (["meson"], [], True)
     mod.clone = lambda pkg: ("/nowhere", "a" * 40)
     mod.prepare_recipe = lambda d, pkg, head: d

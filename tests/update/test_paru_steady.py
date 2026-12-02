@@ -131,6 +131,7 @@ def m(tmp_path, monkeypatch, fakebin):
         def close(self):
             pass
     monkeypatch.setattr(mod, "Root", FakeRoot)
+    monkeypatch.setattr(mod, "helper_ok", lambda: True)
     monkeypatch.setattr(mod, "helper_state", lambda: {"state": "ok", "trust": "release"})
 
     def done():

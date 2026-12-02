@@ -161,6 +161,6 @@ def test_cancelled_authentication_closes_helper_and_prunes_while_locked(updater,
         def __init__(self,r):pass
         def open(self, ops=()):return 126
         def close(self):closed.append(True)
-    monkeypatch.setattr(m,'Run',Run);monkeypatch.setattr(m,'Root',Root)
+    monkeypatch.setattr(m,'Run',Run);monkeypatch.setattr(m,'Root',Root);monkeypatch.setattr(m,'helper_ok',lambda:True)
     assert m.run(['--aur','fixture'])==1
     assert closed==[True] and pruned==[True]

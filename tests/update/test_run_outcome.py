@@ -43,6 +43,7 @@ def m(tmp_path, monkeypatch):
         def close(self):
             pass
     monkeypatch.setattr(mod, "Root", FakeRoot)
+    monkeypatch.setattr(mod, "helper_ok", lambda: True)
 
     def done():
         evs = [json.loads(l) for l in open(mod.EVENTS)]
