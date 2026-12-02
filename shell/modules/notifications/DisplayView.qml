@@ -93,8 +93,10 @@ Item {
         target: view.center
         function onQueryChanged() {
             if (!view.shown || view.center.query === "") return;
-            const bt = view.btDevices.some(d => view.center.matchesText(d.name));
+            const bt = Bluetooth.devices.values.some(d => view.center.matchesText((d.name || d.deviceName || d.address || "")));
             const wifi = !!view.wifiDevice && view.wifiDevice.networks.values.some(n => view.center.matchesText(n.name));
+            if (view.module === "bluetooth" && (bt || !wifi)) return;
+            if (!bt && !wifi) return;
             view.quietSwap = true;
             view.module = bt && !wifi ? "bluetooth" : "wifi";
             view.quietSwap = false;
@@ -127,14 +129,7 @@ Item {
         { id: PowerProfile.Balanced, label: "Balanced" },
         { id: PowerProfile.Performance, label: "Performance" }
     ]
-    // power-profiles-daemon may be absent or masked (TLP, auto-cpufreq…):
-    // then there's no Power tile rather than one that does nothing.
-    property bool profilesAvailable: false
-    Process {
-        running: true
-        command: ["busctl", "--system", "status", "org.freedesktop.UPower.PowerProfiles"]
-        onExited: code => view.profilesAvailable = code === 0
-    }
+    readonly property bool profilesAvailable: PowerMode.available
     readonly property var mic: PwState.defaultSource
     PwObjectTracker { objects: [view.mic].filter(n => n) }
     readonly property bool micMuted: mic && mic.audio ? mic.audio.muted : false
@@ -273,8 +268,9 @@ Item {
                     // Tap cycles Saver → Balanced → Performance.
                     onToggled: {
                         if (!view.profilesAvailable) return;
+                        const names = ["power-saver", "balanced", "performance"];
                         const i = view.profiles.findIndex(p => p.id === view.liveProfile);
-                        PowerProfiles.profile = view.profiles[(i + 1) % 3].id;
+                        PowerMode.set(names[(i + 1) % 3]);
                     }
                 }
             }
@@ -627,6 +623,7 @@ Item {
             BluetoothDevices {
                 visible: view.btOpen
                 width: parent.width
+                center: view.center
                 scanning: view.shown && view.btOpen
                 opacity: view.swap
             }

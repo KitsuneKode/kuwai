@@ -1071,7 +1071,6 @@ Scope {
                     onWheel: wheel => {
                         const devType = wheel.device ? wheel.device.type : 0;
                         const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase);
-                        if (!touch && !win.panelTracking) { wheel.accepted = false; return; }
                         const phased = wheel.phase !== Qt.NoScrollPhase;
                         const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, touch ? SessionState.trackpadNatural : SessionState.mouseNatural, phased);
                         if (up === 0) { wheel.accepted = win.panelTracking; return; }
@@ -1079,7 +1078,7 @@ Scope {
                         const localY = wheel.y - win.top;
                         const atEdge = PanelSwipe.fromEdge(localY, fullH, Math.max(win.backH, 36), 36);
                         const pt = panelLoader.item ? panelLoader.item.mapFromItem(panelWheelMask, wheel.x, wheel.y) : Qt.point(-1, -1);
-                        const momentum = wheel.phase === Qt.ScrollMomentum;
+                        const momentum = !touch || wheel.phase === Qt.ScrollMomentum;
                         const freeBody = !atEdge && up > 0 && !win.hasScrollable(panelLoader.item, pt.x, pt.y, up, momentum);
                         if (win.panelTracking || (up > 0 && (atEdge || freeBody))) {
                             wheel.accepted = true;

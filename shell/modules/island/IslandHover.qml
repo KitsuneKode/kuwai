@@ -960,7 +960,6 @@ Item {
         onWheel: wheel => {
             const devType = wheel.device ? wheel.device.type : 0;
             const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase);
-            if (!touch && !hover.bar.glanceDragging) { wheel.accepted = false; return; }
             const phased = wheel.phase !== Qt.NoScrollPhase;
             const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, touch ? SessionState.trackpadNatural : SessionState.mouseNatural, phased);
             if (up > 0 || hover.bar.glanceDragging) {

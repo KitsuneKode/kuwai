@@ -727,16 +727,24 @@ Item {
                 pill.activate();
             }
         }
-        WheelHandler {
+        MouseArea {
             parent: hitTarget
+            anchors.fill: parent
             enabled: pill.enabled && pill.cycles
+            acceptedButtons: Qt.NoButton
+            hoverEnabled: false
             property real sum: 0
-            onWheel: event => {
-                if (wheelRest.running) return;
-                const px = event.pixelDelta, ad = event.angleDelta;
+            onEnabledChanged: if (!enabled) sum = 0
+            onWheel: wheel => {
+                if (wheelRest.running) { wheel.accepted = true; return; }
+                const px = wheel.pixelDelta, ad = wheel.angleDelta;
+                const devType = wheel.device ? wheel.device.type : 0;
+                const touch = devType === PointerDevice.TouchPad || px.y !== 0 || px.x !== 0 || wheel.phase !== Qt.NoScrollPhase;
+                const nat = touch ? SessionState.trackpadNatural : SessionState.mouseNatural;
                 const sideways = Math.abs(px.x || ad.x) > Math.abs(px.y || ad.y);
                 const raw = sideways ? (px.x ? px.x * 3 : ad.x) : -(px.y ? px.y * 3 : ad.y);
-                sum += (event.inverted ? -1 : 1) * raw;
+                sum += (wheel.inverted || nat ? -1 : 1) * raw;
+                wheel.accepted = true;
                 if (Math.abs(sum) < 120) return;
                 pill.step(sum > 0 ? 1 : -1);
                 sum = 0;

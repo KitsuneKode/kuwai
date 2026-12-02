@@ -88,7 +88,7 @@ describe("taking turns, weighted by what matters", () => {
         expect(split).toMatch(/readonly property int marks: Island\.rehearseHover === "held" \? 8 : 4/);
         for (const side of ["-1", "0", "1"]) expect(split).toContain(`StackTurn { side: ${side} }`);
         expect(split).toMatch(/interval: IslandCarousel\.stackDwell\(front, split\.urgentKeys\)/);
-        expect(split).toMatch(/WheelHandler \{\s*parent: hitTarget\s*enabled: pill\.enabled && pill\.cycles/);
+        expect(split).toMatch(/MouseArea \{\s*parent: hitTarget\s*anchors\.fill: parent\s*enabled: pill\.enabled && pill\.cycles\s*acceptedButtons: Qt\.NoButton/);
         expect(split).toMatch(/carousel: pill\.cycles,/);
         expect(split).toMatch(/if \(stacked\) split\.stepStack\(stack\.side, delta\)/);
         expect(split).toMatch(/readonly property string pillHoverKind: hoverStackSide !== 2 \? "stack"/);

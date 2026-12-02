@@ -1124,13 +1124,12 @@ Item {
         onWheel: wheel => {
             const devType = wheel.device ? wheel.device.type : 0;
             const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase);
-            if (!touch) { wheel.accepted = false; return; }
             const phased = wheel.phase !== Qt.NoScrollPhase;
-            const down = -PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased);
+            const down = -PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, touch ? SessionState.trackpadNatural : SessionState.mouseNatural, phased);
             if (down === 0) { wheel.accepted = sum > 0; return; }
             sum = down > 0 ? sum + down : 0;
             wheel.accepted = sum > 0;
-            if (sum < 60) return;
+            if (sum < (touch ? 60 : 35)) return;
             sum = 0;
             if (rest.activity === "auth") { Island.summonAuth(rest.bar.screenName); return; }
             if (!Notifs.centerOpen) Notifs.toggleCenter(wheel.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);

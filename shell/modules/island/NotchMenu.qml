@@ -38,7 +38,7 @@ FocusScope {
     function trigger(id) {
         root.shown = false;
         if (id === "settings") Island.open("settings", root.screenName, "pointer", "island");
-        else if (id === "wifi") Notifs.openControls("wifi");
+        else if (id === "wifi") Notifs.openControls("wifi", "pointer", root.screenName);
         else if (id === "bluetooth") Island.open("bluetooth", root.screenName, "pointer", "island");
         else if (id === "sound") Notifs.toggleCenter("sound", "pointer", root.screenName);
         else if (id === "notifications") Notifs.toggleCenter("notifications", "pointer", root.screenName);

@@ -87,17 +87,22 @@ Row {
     property var flick: Flick.rest()
     function step(d) { Hyprland.dispatch("kuwai.ws_step(" + d + ", " + JSON.stringify(caps.bar.screenName) + ")"); }
     Timer { id: swipeEnd; interval: 250; onTriggered: { caps.wheelAcc = 0; caps.flick = Flick.rest(); } }
-    WheelHandler {
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        onWheel: event => {
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.NoButton
+        hoverEnabled: false
+        onWheel: wheel => {
             swipeEnd.restart();
-            if (event.pixelDelta.y !== 0) {
-                const r = Flick.feed(caps.flick, Date.now(), event.angleDelta.y, 60);
+            wheel.accepted = true;
+            if (wheel.pixelDelta.y !== 0 || wheel.phase !== Qt.NoScrollPhase) {
+                const dy = wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y * 2 : wheel.angleDelta.y;
+                if (dy === 0) return;
+                const r = Flick.feed(caps.flick, Date.now(), dy, 60);
                 caps.flick = r.state;
                 if (r.step) caps.step(r.step);
                 return;
             }
-            caps.wheelAcc += event.angleDelta.y;
+            caps.wheelAcc += wheel.angleDelta.y;
             while (Math.abs(caps.wheelAcc) >= 120) {
                 const d = caps.wheelAcc > 0 ? -1 : 1;
                 caps.wheelAcc += d * 120;
