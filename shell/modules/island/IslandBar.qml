@@ -245,7 +245,6 @@ Scope {
                 Region { item: frame.visible && win.hovered ? slop : null }
                 Region { item: notchMenuLoader.item ? notchMenuLoader.item : null }
                 Region { item: split.hoverCardItem }
-                Region { item: split.hiddenCueItem }
                 // The split island's pills (IslandSplit), while out.
                 Region { item: split.pills.length > 0 && split.pills[0].visible && split.pills[0].enabled ? split.pills[0].inputTarget : null }
                 Region { item: split.pills.length > 1 && split.pills[1].visible && split.pills[1].enabled ? split.pills[1].inputTarget : null }
@@ -964,6 +963,7 @@ Scope {
             Connections { target: Settings; function onIslandSplitChanged() { if (!Settings.islandSplit) win.mediaDetached = false; } }
             readonly property bool mediaPauseStale: restRow.pauseStale
             readonly property bool splitHasHidden: split.hasHidden
+            readonly property int splitHiddenCount: Math.max(split.hiddenCount, Island.rehearseHiddenMarks.length)
             readonly property bool askCarousel: split.askCarousel
             readonly property bool usageCarousel: split.usageCarousel
             function restoreSplit() { return split.restoreHidden(); }
@@ -1247,6 +1247,19 @@ Scope {
                     light: frameHover.hovered && !Theme.reduceMotion
                         ? Qt.point(frameHover.point.position.x - x, frameHover.point.position.y)
                         : Qt.point(width * 0.22, height + 90)
+                }
+                // Quiet hairline tucked inside the resting notch's bottom lip
+                // when capsules are hidden — signals you can pull them back out
+                // without floating a detached stub beside the pills.
+                Rectangle {
+                    id: hiddenLip
+                    visible: win.splitHasHidden && split.atRest && !win.grown && !win.tucked && !win.filmRest
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: Math.max(0, parent.height - height - 2)
+                    width: Theme.sp(18); height: 2; radius: 1
+                    color: frameHover.hovered ? Qt.alpha(Theme.accent, 0.72) : Qt.alpha(Theme.textSecondary, 0.45)
+                    Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                    Accessible.ignored: true
                 }
                 // Something waits on you (win.waitingCount): the rim lit in
                 // the needs-you colour, with a soft halo below and beside.
@@ -1680,7 +1693,7 @@ Scope {
                     screenName: win.screenName
                     anchorX: frame.x + frame.width / 2
                     anchorY: frame.y + frame.height
-                    hiddenCount: Math.max(split.hiddenCount, Island.rehearseHiddenMarks.length)
+                    hiddenCount: win.splitHiddenCount
                     onShowHidden: win.restoreSplit()
                     onClosed: Island.closeNotchMenu()
                 }

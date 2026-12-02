@@ -844,6 +844,53 @@ Item {
         Row {
             anchors.right: parent.right
             spacing: 14
+            Rectangle {
+                id: hiddenChip
+                visible: hover.bar.splitHasHidden
+                anchors.verticalCenter: parent.verticalCenter
+                height: Theme.sp(24); radius: Theme.r2
+                width: hiddenChipRow.implicitWidth + 14
+                scale: hiddenChipArea.pressed ? Theme.pressScaleSmall : 1
+                Behavior on scale { NumberAnimation { duration: hiddenChipArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                readonly property bool hot: hiddenChipArea.containsMouse
+                color: hot ? Theme.wash(4) : Theme.wash(2)
+                Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                Row {
+                    id: hiddenChipRow
+                    anchors.centerIn: parent
+                    spacing: 5
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "eye"; size: 13
+                        color: hiddenChip.hot ? Theme.textPrimary : Theme.textSecondary
+                    }
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: hover.media ? String(hover.bar.splitHiddenCount) : (hover.bar.splitHiddenCount + " hidden")
+                        size: Theme.tSub; weight: Theme.wMedium; tabular: true
+                        color: hiddenChip.hot ? Theme.textPrimary : Theme.textSecondary
+                    }
+                }
+                MouseArea {
+                    id: hiddenChipArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: hover.bar.restoreSplit()
+                }
+                activeFocusOnTab: visible
+                Keys.onReturnPressed: hover.bar.restoreSplit()
+                Keys.onEnterPressed: hover.bar.restoreSplit()
+                Keys.onSpacePressed: hover.bar.restoreSplit()
+                Accessible.role: Accessible.Button
+                Accessible.name: hover.bar.splitHiddenCount + (hover.bar.splitHiddenCount === 1 ? " hidden capsule, show" : " hidden capsules, show")
+                Accessible.onPressAction: hover.bar.restoreSplit()
+                Tip {
+                    text: "Show " + (hover.bar.splitHiddenCount === 1 ? "hidden capsule" : hover.bar.splitHiddenCount + " hidden capsules") + " · or drag down from the notch"
+                    shown: hiddenChipArea.containsMouse
+                    below: true
+                }
+            }
             // Updates, only when there are some (or one is running): a quiet
             // accent chip with the count, the run's ring and % while it
             // installs. Click: Software Update.

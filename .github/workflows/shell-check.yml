@@ -9,6 +9,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -17,18 +20,27 @@ jobs:
   lint:
     name: lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     container: archlinux:latest
     steps:
+      - name: Pacman package cache
+        uses: actions/cache@v5
+        with:
+          path: /var/cache/pacman/pkg
+          key: pacman-lint-v1
+          restore-keys: pacman-lint-v1-
       - name: Tools
-        run: pacman -Syu --noconfirm --needed python python-fonttools diffutils ripgrep lua qt6-declarative bash git shellcheck
-      - uses: actions/checkout@v4
-      - name: QML syntax (every file)
         run: |
-          fail=0
-          while IFS= read -r -d '' f; do
-            /usr/lib/qt6/bin/qmllint --bare -W 0 --max-warnings -1 --syntax error --duplicate-property-binding error "$f" || { echo "::error file=$f::QML syntax"; fail=1; }
-          done < <(find shell shell-auth shell-saver greeter -name '*.qml' -print0 2>/dev/null)
-          exit $fail
+          sed -i -e '/^#\?ParallelDownloads/d' -e '/^\[options\]/a ParallelDownloads = 10\nNoExtract = usr/share/doc/* usr/share/gtk-doc/* usr/share/man/* usr/share/info/*' /etc/pacman.conf
+          pacman -Syu --noconfirm --needed python python-fonttools diffutils ripgrep lua qt6-declarative bash git shellcheck
+      - uses: actions/checkout@v6
+      - name: QML syntax (every file, parallel)
+        run: |
+          find shell shell-auth shell-saver greeter -name '*.qml' -print0 2>/dev/null \
+            | xargs -0 -r -P "$(nproc)" -I{} sh -c '
+              out=$(/usr/lib/qt6/bin/qmllint --bare -W 0 --max-warnings -1 --syntax error --duplicate-property-binding error "$1" 2>&1) \
+                || { printf "%s\n" "$out" >&2; echo "::error file=$1::QML syntax"; exit 1; }
+            ' _ {}
       - name: Lua syntax & config tests
         run: |
           fail=0
@@ -51,13 +63,35 @@ jobs:
           bin/kuwai-shellcheck --check
 
   static:
-    name: static
+    name: static (${{ matrix.shard }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container: archlinux:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: install
+            packages: python python-pytest python-pytest-xdist diffutils ripgrep bash git rsync fontconfig sudo
+            pytest_args: tests/install tests/fresh
+          - shard: agent-ops
+            packages: python python-pytest python-pytest-xdist python-pillow python-numpy diffutils ripgrep lua bash git openssh jq socat rsync fontconfig sudo
+            pytest_args: tests/agent tests/update tests/sandbox tests/security tests/release tests/root tests/recovery tests/session tests/greeter tests/system
+          - shard: core
+            packages: python python-pytest python-pytest-xdist python-pillow python-numpy python-scipy python-fonttools python-gobject gtk4 libadwaita qt6-shadertools glslang diffutils ripgrep lua bash git openssh jq ffmpeg nodejs socat rsync fontconfig sudo
+            pytest_args: tests --ignore=tests/install --ignore=tests/fresh --ignore=tests/agent --ignore=tests/update --ignore=tests/sandbox --ignore=tests/security --ignore=tests/release --ignore=tests/root --ignore=tests/recovery --ignore=tests/session --ignore=tests/greeter --ignore=tests/system
     steps:
+      - name: Pacman package cache
+        uses: actions/cache@v5
+        with:
+          path: /var/cache/pacman/pkg
+          key: pacman-static-${{ matrix.shard }}-v1
+          restore-keys: pacman-static-${{ matrix.shard }}-v1-
       - name: Tools
-        run: pacman -Syu --noconfirm --needed python python-pytest python-pytest-xdist python-pillow python-numpy python-scipy python-fonttools python-gobject qt6-shadertools glslang diffutils ripgrep lua bash git openssh jq ffmpeg nodejs socat rsync fontconfig sudo
-      - uses: actions/checkout@v4
+        run: |
+          sed -i -e '/^#\?ParallelDownloads/d' -e '/^\[options\]/a ParallelDownloads = 10\nNoExtract = usr/share/doc/* usr/share/gtk-doc/* usr/share/man/* usr/share/info/*' /etc/pacman.conf
+          pacman -Syu --noconfirm --needed ${{ matrix.packages }}
+      - uses: actions/checkout@v6
       - name: Python tests (as an ordinary user, parallel)
         run: |
           useradd -m tester
@@ -65,14 +99,21 @@ jobs:
           install -d -m 700 -o tester -g tester "/run/user/$uid"
           chown -R tester: "$GITHUB_WORKSPACE"
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          sudo -u tester env HOME=/home/tester XDG_RUNTIME_DIR="/run/user/$uid" PYTHONDONTWRITEBYTECODE=1 python -m pytest -n auto -q -p no:cacheprovider tests
+          sudo -u tester env HOME=/home/tester XDG_RUNTIME_DIR="/run/user/$uid" PYTHONDONTWRITEBYTECODE=1 python -m pytest -n auto -q -p no:cacheprovider ${{ matrix.pytest_args }}
 
   chat-state:
     name: chat-state
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
+      - name: Bun cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-chat-state-${{ runner.os }}-v1
+          restore-keys: bun-chat-state-${{ runner.os }}-
       - run: bun test ./tests ./shell
       - name: Types of the shell's JS logic (JSDoc, nothing compiled)
         run: bunx -p typescript tsc -p tsconfig.check.json
@@ -80,9 +121,16 @@ jobs:
   site:
     name: site
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
+      - name: Bun cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-site-${{ runner.os }}-${{ hashFiles('site/bun.lock*') }}
+          restore-keys: bun-site-${{ runner.os }}-
       - name: Build Astro site
         working-directory: site
         run: |
@@ -96,10 +144,13 @@ jobs:
   cleanroom:
     name: cleanroom
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container: archlinux:latest
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed git
-      - uses: actions/checkout@v4
+        run: |
+          sed -i -e '/^#\?ParallelDownloads/d' -e '/^\[options\]/a ParallelDownloads = 10' /etc/pacman.conf
+          pacman -Syu --noconfirm --needed git
+      - uses: actions/checkout@v6
       - name: Install on a fresh Arch as a new user, check it, uninstall it
         run: bash tests/cleanroom/inside.sh "$GITHUB_WORKSPACE"

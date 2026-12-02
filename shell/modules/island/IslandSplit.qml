@@ -286,7 +286,6 @@ Item {
         : keptHoverKind === "limits" && limitsPill.shown && limitActive ? "limits"
         : ""
     readonly property Item hoverCardItem: hoverDetailLoader.item ? hoverDetailLoader.item.card : null
-    readonly property Item hiddenCueItem: hiddenCue.visible ? hiddenCueHit : null
     readonly property bool hoverCardShown: activeHoverKind !== ""
     property string heldHoverKind: ""
     onActiveHoverKindChanged: if (activeHoverKind !== "") heldHoverKind = activeHoverKind
@@ -1446,82 +1445,6 @@ Item {
                     }
                 }
             }
-        }
-    }
-
-    Item {
-        id: hiddenCue
-        readonly property bool shown: split.on && split.atRest && split.hasHidden
-        visible: shown || cueOp.value > 0.01
-        width: 18
-        height: split.ph
-        y: split.bar ? split.bar.top + Math.round((split.bar.restH - height) / 2) : 0
-        x: {
-            let rx = split.rightEdge;
-            for (const k of split.order) {
-                const p = split.pillOf(k);
-                if (p && p.visible && p.lane === 1) rx = Math.max(rx, p.x + p.w);
-            }
-            return Math.min(split.width - width, rx + split.gap) + cueDragX.value;
-        }
-        Spring { id: cueOp; tier: Theme.springFast; target: hiddenCue.shown ? 1 : 0; epsilon: 0.005; Component.onCompleted: settle() }
-        Spring { id: cueDragX; tier: Theme.springFast; target: 0; epsilon: 0.2; Component.onCompleted: settle() }
-        Spring { id: cueDragY; tier: Theme.springFast; target: 0; epsilon: 0.2; Component.onCompleted: settle() }
-        opacity: Math.max(0, Math.min(1, cueOp.value))
-        transform: Translate { y: cueDragY.value }
-        SquirclePill {
-            x: -4; y: -4
-            width: parent.width + 8
-            height: parent.height + 8
-            spread: 4
-            radius: Math.min(parent.height * 0.45, Theme.r2)
-            fill: Qt.alpha(Theme.glassIsland, cueHover.hovered ? 0.92 : 0.72)
-        }
-        Rectangle {
-            anchors.centerIn: parent
-            width: Theme.sp(5); height: width; radius: width / 2
-            color: cueHover.hovered ? Theme.accent : Theme.textSecondary
-            Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-        }
-        Item {
-            id: hiddenCueHit
-            Accessible.ignored: true
-            width: Math.max(split.minimumTarget, parent.width)
-            height: Math.max(split.minimumTarget, parent.height)
-            x: (parent.width - width) / 2
-            y: Math.max(-parent.y, (parent.height - height) / 2)
-            HoverHandler { id: cueHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler {
-                gesturePolicy: TapHandler.WithinBounds
-                onTapped: split.restoreHidden()
-            }
-            DragHandler {
-                target: null
-                dragThreshold: 4
-                onActiveChanged: {
-                    if (active) { cueDragX.snap(0); cueDragY.snap(0); return; }
-                    const dist = Math.hypot(translation.x, translation.y);
-                    if (dist >= 16 || Math.hypot(centroid.velocity.x, centroid.velocity.y) >= Theme.swipeFlick * 600) split.restoreHidden();
-                    cueDragX.target = 0;
-                    cueDragY.target = 0;
-                }
-                onTranslationChanged: if (active) {
-                    cueDragX.snap(Theme.swipeDamp(translation.x) * 0.7);
-                    cueDragY.snap(Theme.swipeDamp(translation.y) * 0.6);
-                }
-            }
-        }
-        activeFocusOnTab: shown
-        Keys.onReturnPressed: split.restoreHidden()
-        Keys.onEnterPressed: split.restoreHidden()
-        Keys.onSpacePressed: split.restoreHidden()
-        Accessible.role: Accessible.Button
-        Accessible.name: (split.hiddenCount || 1) + " hidden capsules, restore"
-        Accessible.onPressAction: split.restoreHidden()
-        Tip {
-            text: (split.hiddenCount === 1 ? "1 hidden capsule" : (split.hiddenCount || 1) + " hidden capsules") + " · drag out or click to restore"
-            shown: cueHover.hovered
-            below: true
         }
     }
 

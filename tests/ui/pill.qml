@@ -91,7 +91,7 @@ ShellRoot {
                     driver.wait(400);
                     if (split.demand.limits) { scene.fail(s.id + ": swiping the limits capsule up did not hide it"); return; }
                     if (split.limitsHidden !== split.limitsKey) { scene.fail(s.id + ": the hidden state is not remembered"); return; }
-                    if (!split.hiddenCueItem) { scene.fail(s.id + ": hidden pull cue did not appear"); return; }
+                    if (!split.hasHidden || split.hiddenCount < 1) { scene.fail(s.id + ": hidden count was not recorded"); return; }
                     split.restoreHidden();
                     driver.wait(200);
                     if (split.hasHidden) { scene.fail(s.id + ": restoreHidden did not clear hidden state"); return; }

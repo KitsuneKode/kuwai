@@ -117,12 +117,13 @@ Item {
             elide: Text.ElideRight
             text: glance.waiting ? glance.bar.waitingWho
                 : glance.playing ? (Media.title(glance.player) || glance.player.identity || "Playing")
+                : glance.bar.splitHasHidden ? (glance.bar.splitHiddenCount + " hidden · Show")
                 : Notifs.dnd ? "Focus on"
                 : Notifs.missed.length ? (Notifs.missed.length === 1 ? "1 missed" : Notifs.missed.length + " missed")
                 : Notifs.inbox ? (Notifs.inbox === 1 ? "1 notification" : Notifs.inbox + " notifications")
                 : "All caught up"
-            size: Theme.tSub; weight: glance.playing || glance.waiting ? Theme.wMedium : Theme.wRegular
-            color: glance.waiting ? Theme.orange : glance.playing ? Theme.textSecondary : Notifs.missed.length ? Theme.textPrimary : Theme.textTertiary
+            size: Theme.tSub; weight: glance.playing || glance.waiting || glance.bar.splitHasHidden ? Theme.wMedium : Theme.wRegular
+            color: glance.waiting ? Theme.orange : glance.playing || glance.bar.splitHasHidden ? Theme.textSecondary : Notifs.missed.length ? Theme.textPrimary : Theme.textTertiary
         }
         ClippingRectangle {
             id: art
@@ -188,6 +189,8 @@ Item {
                     glance.bar.goWaiting();
                 else if (r.x >= -6 && r.x <= right.width + 6 && r.y >= -8 && r.y <= right.height + 8 && glance.playing)
                     Island.open("media", glance.bar.screenName, "pointer", "island");
+                else if (r.x >= -6 && r.x <= right.width + 6 && r.y >= -8 && r.y <= right.height + 8 && glance.bar.splitHasHidden)
+                    glance.bar.restoreSplit();
                 else if (r.x >= -6 && r.x <= right.width + 6 && r.y >= -8 && r.y <= right.height + 8)
                     Notifs.toggleCenter("notifications", "pointer", glance.bar.screenName);
                 else glance.bar.full = true;

@@ -23,3 +23,25 @@ def test_every_module_that_says_ts_check_is_in_the_type_check():
     declared = {str(p.relative_to(ROOT)) for p in (ROOT / "shell").rglob("*.mjs")
                 if not p.name.endswith(".test.mjs") and p.read_text()[:200].lstrip().startswith("// @ts-check")}
     assert declared <= files, f"declared checked but not in tsconfig.check.json: {sorted(declared - files)}"
+
+
+def test_static_shards_partition_every_test_directory():
+    workflow = (ROOT / ".github/workflows/shell-check.yml").read_text()
+    assert "actions/checkout@v4" not in workflow, "upgrade deprecated Node 20 actions/checkout@v4"
+    args_lines = re.findall(r"^\s*pytest_args:\s*(.+)$", workflow, flags=re.M)
+    assert len(args_lines) >= 2, "expected sharded static pytest_args entries"
+    explicit = []
+    ignored = []
+    saw_catchall = False
+    for line in args_lines:
+        tokens = line.split()
+        if tokens and tokens[0] == "tests":
+            saw_catchall = True
+            ignored.extend(tok.removeprefix("--ignore=") for tok in tokens[1:] if tok.startswith("--ignore="))
+        else:
+            explicit.extend(tokens)
+    assert saw_catchall, "one static shard must run `tests --ignore=...` as a catch-all"
+    assert len(explicit) == len(set(explicit)), f"duplicate shard targets: {explicit}"
+    assert set(explicit) == set(ignored), f"shard partition mismatch: explicit={sorted(explicit)} ignored={sorted(ignored)}"
+    for d in explicit:
+        assert (ROOT / d).is_dir(), f"shard target missing: {d}"
