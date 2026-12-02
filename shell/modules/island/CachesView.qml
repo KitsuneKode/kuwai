@@ -131,12 +131,18 @@ Item {
             width: parent.width
             height: bar.height
             visible: !!cv.report
-            LinkedBar {
+            StorageScanner {
                 id: bar
+                readonly property var homeDisk: cv.disks.find(d => d.mount === "/") || cv.disks[0] || null
+                readonly property bool isNear: !!homeDisk && (homeDisk.state === "over" || homeDisk.state === "soon")
                 width: parent.width
                 title: "Disk"
                 big: cv.report ? SystemStats.bytes(cv.report.disk.used) : ""
                 caption: cv.report ? "of " + SystemStats.bytes(cv.report.disk.total) + " used · " + SystemStats.bytes(cv.report.disk.free) + " free" : ""
+                statusBadge: !homeDisk ? "" : homeDisk.state === "over" ? "Over " + homeDisk.limit + "% limit" : homeDisk.state === "soon" && homeDisk.days !== null ? "Limit in " + (homeDisk.days <= 1 ? "1 day" : homeDisk.days + " days") : ""
+                statusTone: homeDisk && homeDisk.pct >= DiskHealth.LOUD_PCT ? Theme.red : isNear ? Theme.orange : Theme.textSecondary
+                limitPct: homeDisk && homeDisk.limit !== null ? homeDisk.limit : -1
+                scanning: cv.loading
                 total: cv.report ? Sizes.inGB(cv.report.disk.total) : 1
                 unit: " GB"
                 parts: {

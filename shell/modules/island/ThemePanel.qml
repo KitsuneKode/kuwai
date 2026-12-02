@@ -36,7 +36,7 @@ FocusScope {
     property string wallScope: "all"
     property string liveOutput: ""
     readonly property var liveDisplays: Quickshell.screens.map(s => s.name)
-    readonly property string pondOutput: liveOutput || liveDisplays.find(name => /^eDP-|^LVDS-/.test(name)) || activeScreen || liveDisplays[0] || ""
+    readonly property string pondOutput: liveOutput || activeScreen || liveDisplays.find(name => /^eDP-|^LVDS-/.test(name)) || liveDisplays[0] || ""
     onLiveDisplaysChanged: if (liveOutput && !liveDisplays.includes(liveOutput)) liveOutput = ""
     property bool showPacks: false
     function togglePacks() {
@@ -848,7 +848,7 @@ FocusScope {
                 text: {
                     const inUse = picker.isItemCurrent(preview.it);
                     if (picker.pondSelected) return inUse ? "Video loop in use" : "Video loop · ↵ to play";
-                    if (preview.it && preview.it.interactive) return (inUse ? "Selected on " : "Play on ") + picker.pondOutput + " · click to splash";
+                    if (preview.it && preview.it.interactive) return inUse ? "Active on " + picker.pondOutput + " · click clear desktop to splash" : "Interactive WebGL pond on " + picker.pondOutput + " · ↵ to start";
                     if (picker.mode === "lock") {
                         if (inUse) return preview.it && preview.it.follow ? "Following desktop wallpaper" : "In use for lock & login";
                         if (preview.it && preview.it.follow) return "Match your desktop wallpaper · ↵ to apply";
@@ -1065,6 +1065,23 @@ FocusScope {
                     cache: false
                     opacity: status === Image.Ready ? 1 : 0
                     Behavior on opacity { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                }
+                Rectangle {
+                    visible: !!card.modelData.interactive || !!card.modelData.pond
+                    anchors { left: parent.left; bottom: parent.bottom; margins: Theme.s2 }
+                    width: pondBadgeLbl.implicitWidth + Theme.s3
+                    height: pondBadgeLbl.implicitHeight + Theme.s1
+                    radius: height / 2
+                    color: Qt.alpha(Theme.glassBlack, 0.76)
+                    border.width: 1
+                    border.color: card.modelData.interactive ? Qt.alpha(Theme.accent, 0.65) : Theme.edge(1)
+                    Label {
+                        id: pondBadgeLbl
+                        anchors.centerIn: parent
+                        text: card.modelData.interactive ? "Interactive" : "Video"
+                        size: Theme.tCaption; weight: Theme.wMedium
+                        color: card.modelData.interactive ? Theme.accent : Theme.textSecondary
+                    }
                 }
                 Ui.LevelBar {
                     visible: !!card.modelData.pond && KoiRender.state === "rendering"

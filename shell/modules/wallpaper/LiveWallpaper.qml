@@ -155,14 +155,24 @@ Scope {
             readonly property bool dpmsOff: Saver.isOutputOff(slot.modelData.name) || !!(mon && mon.lastIpcObject && (mon.lastIpcObject.dpmsStatus === false || mon.lastIpcObject.disabled))
             readonly property bool slotObscured: root.obscured || dpmsOff
             property bool interactiveFailed: false
+            property bool pondReady: false
             readonly property bool interactive: selection.mode === "pond"
-            onInteractiveChanged: interactiveFailed = false
+            onInteractiveChanged: { interactiveFailed = false; pondReady = false; pondRetry.stop(); }
             readonly property bool useInteractive: interactive && !interactiveFailed && !Theme.reduceMotion
             readonly property bool wantInteractive: useInteractive && !covered && !slotObscured && root.batteryOk && !WallFx.liveHeld
+            onWantInteractiveChanged: if (!wantInteractive) { pondReady = false; if (interactiveFailed) { interactiveFailed = false; pondRetry.stop(); } }
+            Timer { id: pondRetry; interval: 10000; onTriggered: slot.interactiveFailed = false }
             Process {
+                id: pondProc
                 running: slot.wantInteractive
                 command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-wall", "pond-surface", slot.modelData.name]
-                onExited: if (slot.wantInteractive) slot.interactiveFailed = true
+                stdout: SplitParser {
+                    onRead: line => { if (line.indexOf("Kuwai pond ready") >= 0) slot.pondReady = true; }
+                }
+                onExited: {
+                    slot.pondReady = false;
+                    if (slot.wantInteractive) { slot.interactiveFailed = true; pondRetry.restart(); }
+                }
             }
             readonly property bool hasVideo: slot.video !== "" && !useInteractive
             readonly property bool shouldPlay: hasVideo && !covered && !slotObscured && root.batteryOk
@@ -273,6 +283,28 @@ Scope {
                     anchors.fill: parent
                     source: slot.frozenPath !== "" ? "file://" + slot.frozenPath : ""
                     sourceSize: Qt.size(width, height)
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: false
+                }
+            }
+        }
+        LazyLoader {
+            id: pondStillLoader
+            active: slot.interactive && !slot.slotObscured && (!slot.wantInteractive || !slot.pondReady)
+            PanelWindow {
+                screen: slot.modelData
+                anchors { top: true; bottom: true; left: true; right: true }
+                exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.layer: WlrLayer.Background
+                WlrLayershell.namespace: "kuwai.wallpaper"
+                WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                mask: Region {}
+                color: "transparent"
+                Image {
+                    anchors.fill: parent
+                    source: Qt.resolvedUrl("../../assets/screensaver/koipond.jpg")
+                    sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: false
