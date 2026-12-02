@@ -205,7 +205,7 @@ case "${1:-list}" in
     json)   json ;;
     thumbs) thumbs ;;
     off)    if [ "${2:-}" = --output ]; then
-                "$SCRIPT" target "${3:?display name required}" video ""
+                "$SCRIPT" target "${3:?display name required}" video "" && WALLPAPER_AWWW_TRANSITION_DEFAULT=${WALLPAPER_AWWW_TRANSITION_DEFAULT:-none} restore
             elif [ "$#" -eq 1 ]; then
                 "$SCRIPT" stop && WALLPAPER_AWWW_TRANSITION_DEFAULT=${WALLPAPER_AWWW_TRANSITION_DEFAULT:-none} restore
             else usage; exit 2; fi ;;

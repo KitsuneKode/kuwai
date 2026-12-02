@@ -1287,10 +1287,20 @@ FocusScope {
                     key: "screensaverClip"
                     visible: Settings.screensaverStyle === "night"
                     label: "Film"; detail: "Ambient clips stored in your screensavers folder"
-                    Segmented {
-                        options: [{ id: "smoke-soft", label: "Smoke" }, { id: "aurora", label: "Aurora" }, { id: "stars-lake", label: "Stars" }]
-                        current: Settings.screensaverClip
-                        onPicked: id => Settings.set("screensaverClip", id)
+                    Row {
+                        spacing: Theme.s2
+                        Segmented {
+                            readonly property var builtIn: [{ id: "smoke-soft", label: "Smoke" }, { id: "aurora", label: "Aurora" }, { id: "stars-lake", label: "Stars" }]
+                            readonly property string activeClip: Settings.screensaverClip
+                            options: !activeClip || builtIn.some(o => o.id === activeClip) ? builtIn
+                                : [...builtIn, { id: activeClip, label: activeClip.replace(/^\d+-/, "").replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase()) }]
+                            current: activeClip
+                            onPicked: id => Settings.set("screensaverClip", id)
+                        }
+                        Button {
+                            height: Theme.sp(30); size: Theme.tSub; text: "More…"
+                            onClicked: Island.open("theme", Island.screen, "pointer")
+                        }
                     }
                 }
                 SettingsRow {
@@ -1300,7 +1310,7 @@ FocusScope {
                 }
                 SettingsRow {
                     label: "Preview"; detail: "Any input ends it"
-                    Button { height: Theme.sp(30); size: Theme.tSub; text: "Start now"; onClicked: Quickshell.execDetached([settings.kuwai, "screensaver", "start"]) }
+                    Button { height: Theme.sp(30); size: Theme.tSub; text: "Start now"; onClicked: { Island.close(); Quickshell.execDetached([settings.kuwai, "screensaver", "start"]); } }
                 }
             }
             SettingsGroup {

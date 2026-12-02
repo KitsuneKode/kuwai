@@ -650,11 +650,11 @@ Scope {
         readonly property bool inIsland: Settings.bar === "island"
         readonly property bool notch: inIsland && Settings.islandStyle !== "floating"
         // The island's own width on this screen: the HUD starts as the island.
-        readonly property real islandW: Island.restWidths[shownScreen ? shownScreen.name : ""] || 220
+        readonly property real islandW: (Island.restShapes[shownScreen ? shownScreen.name : ""] ? Island.restShapes[shownScreen.name].w : 0) || Island.restWidths[shownScreen ? shownScreen.name : ""] || 220
         margins.top: inIsland ? 0 : Theme.barGap
         readonly property real cardW: Theme.sp(316)
         readonly property real cardH: Math.max(74, osdCol.implicitHeight + 36)
-        implicitWidth: cardW + 32          // fixed: the card morphs inside, the surface never resizes
+        implicitWidth: Math.max(cardW, inIsland ? islandW : 0) + 36          // room for concave notch ears too
         implicitHeight: cardH + 36
         // On the island it sits where the island is, not under its reserved strip.
         exclusionMode: inIsland ? ExclusionMode.Ignore : ExclusionMode.Normal

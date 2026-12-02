@@ -281,6 +281,17 @@ ShellRoot {
                 }
             }
 
+            NotchShape {
+                visible: win.rest.notch && card.opacity > 0.01
+                x: card.x - ear + shake.x
+                y: card.y
+                w: card.width; h: card.height
+                ear: 9
+                radius: 14 + 16 * Math.min(1, win.p)
+                fill: Qt.rgba(0, 0, 0, 0.94)
+                opacity: card.opacity
+            }
+
             Item {
                 id: card
                 readonly property real fullW: Math.min(win.width - Theme.s6 * 2, Theme.sp(432))
@@ -299,14 +310,6 @@ ShellRoot {
                     anchors.fill: parent
                     radius: card.radius
                     tint: Qt.rgba(0, 0, 0, 0.9)
-                }
-                NotchShape {
-                    visible: win.rest.notch
-                    x: -ear
-                    w: card.width; h: card.height
-                    ear: 9
-                    radius: 14 + 16 * Math.min(1, win.p)
-                    fill: Qt.rgba(0, 0, 0, 0.94)
                 }
 
                 SequentialAnimation {

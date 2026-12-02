@@ -347,7 +347,10 @@ Singleton {
             if (root.swapGuard && !root.swapGuard()) { root.cancelTransition(); root.drain(); return; }
             root.swapGuard = null;
             if (root.toLive) root.liveHeld = true;
-            else if (root.liveThumb) Quickshell.execDetached([Paths.bin + "/kuwai-livewall", "stop"]);
+            else if (root.targetOutputs.length > 0) {
+                for (const out of root.targetOutputs) Quickshell.execDetached([Paths.bin + "/kuwai-livewall", "target", out, "video", ""]);
+            } else if (root.liveThumb) Quickshell.execDetached([Paths.bin + "/kuwai-livewall", "stop"]);
+            else Quickshell.execDetached([Paths.bin + "/kuwai-livewall", "clear"]);
             if (swap.running) swap.running = false;
             swap.command = root.awwwCommand(root.next, root.targetOutputs);
             swap.running = true;

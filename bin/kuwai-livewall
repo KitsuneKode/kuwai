@@ -34,7 +34,7 @@ OUTPUTS="$STATE_DIR/outputs.json"
 MPV_HWDEC="hwdec=no"
 MPV_HWDEC_ENV=()
 mpv_detect_hwdec() {
-    local rn v mode
+    local rn v mode nv=""
     for rn in /dev/dri/renderD*; do
         [ -e "$rn" ] || continue
         v=$(cat "/sys/class/drm/$(basename "$rn")/device/vendor" 2>/dev/null || true)
@@ -42,14 +42,15 @@ mpv_detect_hwdec() {
             0x8086)
                 mode=vaapi-copy
                 [ "${KUWAI_GPU_PRIMARY:-}" = "intel" ] && mode=vaapi
-                MPV_HWDEC="hwdec=$mode vaapi-device=$rn"; MPV_HWDEC_ENV=(LIBVA_DRIVER_NAME=iHD); return 0 ;;
+                MPV_HWDEC="hwdec=$mode vaapi-device=$rn"; MPV_HWDEC_ENV=(LIBVA_DRIVER_NAME=iHD CUDA_VISIBLE_DEVICES=); return 0 ;;
             0x1002)
                 mode=vaapi-copy
                 [ "${KUWAI_GPU_PRIMARY:-}" = "amd" ] && mode=vaapi
-                MPV_HWDEC="hwdec=$mode vaapi-device=$rn"; MPV_HWDEC_ENV=(LIBVA_DRIVER_NAME=radeonsi); return 0 ;;
-            0x10de) MPV_HWDEC="hwdec=nvdec-copy"; return 0 ;;
+                MPV_HWDEC="hwdec=$mode vaapi-device=$rn"; MPV_HWDEC_ENV=(LIBVA_DRIVER_NAME=radeonsi CUDA_VISIBLE_DEVICES=); return 0 ;;
+            0x10de) nv="hwdec=nvdec-copy" ;;
         esac
     done
+    if [ -n "$nv" ]; then MPV_HWDEC="$nv"; return 0; fi
     MPV_HWDEC="hwdec=no"
 }
 mpv_detect_hwdec
@@ -447,6 +448,7 @@ case "${1:-toggle}" in
     next)    next ;;
     play)    start "${2:?usage: $0 play <file>}" ;;
     target)  save_selection "${2:?screen}" "${3:?mode}" "${4:-}" ;;
+    clear)   save_selection "" video "" ;;
     selection) selection "${2:-}" ;;
     resume)  resume ;;
     stop)    stop ;;

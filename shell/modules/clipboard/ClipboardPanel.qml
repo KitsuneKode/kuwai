@@ -665,7 +665,7 @@ Scope {
     }
 
     // pill: 0 gone → 1 there (it swells out of a dot). melt: 0 pill → 1 shelf.
-    Spring { id: pill; tier: Theme.springFast; epsilon: 0.002; target: root.expanded || root.toasting || root.recording || root.saved ? 1 : 0 }
+    Spring { id: pill; tier: Theme.springFast; epsilon: 0.002; target: root.expanded || root.toasting || root.recording || root.saved || melt.value > 0.02 ? 1 : 0 }
     Spring { id: melt; tier: root.expanded ? Theme.surfaceKeyIn : Theme.surfaceKeyOut; epsilon: 0.001; target: root.expanded ? 1 : 0 }
     Spring { id: read; tier: root.reading ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.001; target: root.open && root.reading ? 1 : 0 }
     readonly property bool shownAtAll: expanded || toasting || recording || saved || pill.value > 0.003 || melt.value > 0.003
@@ -768,7 +768,7 @@ Scope {
             // starts from the island's own width, height and corners.
             readonly property bool inIsland: Settings.bar === "island"
             readonly property bool notch: inIsland && Settings.islandStyle !== "floating"
-            readonly property real islandW: Island.restWidths[modelData.name] || 220
+            readonly property real islandW: (Island.restShapes[modelData.name] ? Island.restShapes[modelData.name].w : 0) || Island.restWidths[modelData.name] || 220
             readonly property real pillH: inIsland ? 34 : 40
 
             anchors.top: true
@@ -799,6 +799,17 @@ Scope {
             readonly property real mh: Math.pow(Math.max(0, Math.min(1, m)), 0.78)
 
             Elevation { target: frame; radius: frame.radius; strength: Math.min(1, win.pv) * (0.55 + 0.45 * Math.min(1, win.m)) }
+            NotchShape {
+                visible: win.notch && frame.visible
+                x: frame.x - ear
+                y: frame.y
+                ear: 9
+                w: frame.width
+                h: frame.height
+                radius: Math.min(frame.radius, 30)
+                fill: Qt.rgba(0, 0, 0, 0.94)
+                opacity: frame.opacity
+            }
             Rectangle {
                 id: frame
                 visible: win.up
@@ -824,14 +835,6 @@ Scope {
                     anchors.fill: parent
                     radius: frame.radius
                     tint: win.inIsland ? Qt.rgba(0, 0, 0, 0.9) : Theme.glassTintElevated
-                }
-                NotchShape {
-                    visible: win.notch
-                    ear: 9
-                    w: frame.width - 18
-                    h: frame.height
-                    radius: Math.min(frame.radius, 30)
-                    fill: Qt.rgba(0, 0, 0, 0.94)
                 }
 
                 // ── Pill: what was just copied ───────────────────────────

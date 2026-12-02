@@ -1005,7 +1005,10 @@ FocusScope {
                         size: Theme.tTitle3; weight: Theme.wSemibold
                     }
                     Label {
-                        width: parent.width; elide: Text.ElideRight
+                        width: parent.width
+                        wrapMode: !Updates.running && Updates.runError ? Text.Wrap : Text.NoWrap
+                        maximumLineCount: !Updates.running && Updates.runError ? 3 : 1
+                        elide: Text.ElideRight
                         text: Updates.running ? Updates.phaseLabel
                             : Updates.runError || (runCol.res ? [runCol.res.repo ? "Arch packages updated" : "", runCol.res.installed && runCol.res.installed.length ? runCol.res.installed.length + " AUR installed" : "",
                                                                  runCol.res.added && runCol.res.added.length ? runCol.res.added.join(", ") + " installed" : "",
@@ -1051,24 +1054,26 @@ FocusScope {
                         required property var modelData
                         readonly property bool seen: Updates.phasesSeen.indexOf(modelData.id) >= 0
                         readonly property bool now: Updates.running && Updates.phase === modelData.id
+                        readonly property bool failed: !Updates.running && !!runCol.res && !runCol.ok && !runCol.res.cancelled
+                            && (modelData.id === Updates.phase || (modelData.id === "repo" && runCol.res.repo === false))
                         // The run is over and this step never ran (its packages were skipped):
                         // say so, instead of an empty circle that looks like it stalled.
                         // (Not after a run that ended unexplained: "skipped" would be a guess.)
-                        readonly property bool skipped: !Updates.running && !!runCol.res && !runCol.res.unknown && !seen
+                        readonly property bool skipped: !Updates.running && !!runCol.res && !runCol.res.unknown && !seen && !failed
                         spacing: 10
                         Icon {
                             width: Theme.sp(Theme.glyphS)
                             anchors.verticalCenter: parent.verticalCenter
-                            nerd: parent.now ? "\u{f0997}" : parent.seen ? "\u{f012c}" : parent.skipped ? "\u{f0374}" : "\u{f0766}"
+                            nerd: parent.now ? "\u{f0997}" : parent.failed ? "\u{f0026}" : parent.seen ? "\u{f012c}" : parent.skipped ? "\u{f0374}" : "\u{f0766}"
                             size: Theme.sp(Theme.tSub)
-                            color: parent.now ? Theme.accent : parent.seen ? Theme.green : Theme.textTertiary
+                            color: parent.now ? Theme.accent : parent.failed ? Theme.orange : parent.seen ? Theme.green : Theme.textTertiary
                         }
                         Label {
                             id: stepLabel
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.min(implicitWidth, runCol.width - parent.spacing - Theme.sp(Theme.glyphS))
                             elide: Text.ElideRight
-                            text: modelData.label + (parent.skipped ? " · skipped" : ""); size: Theme.tBody; weight: parent.now ? Theme.wSemibold : Theme.wRegular; color: parent.seen || parent.now ? Theme.textPrimary : Theme.textTertiary
+                            text: modelData.label + (parent.failed ? " · failed" : parent.skipped ? " · skipped" : ""); size: Theme.tBody; weight: parent.now || parent.failed ? Theme.wSemibold : Theme.wRegular; color: parent.failed ? Theme.orange : parent.seen || parent.now ? Theme.textPrimary : Theme.textTertiary
                             HoverHandler { id: stepHover }
                             Tip { text: stepLabel.text; shown: stepHover.hovered && stepLabel.truncated; below: true }
                         }

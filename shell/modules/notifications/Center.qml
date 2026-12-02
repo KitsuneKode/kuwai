@@ -86,6 +86,7 @@ Scope {
     }
 
     property var shownScreen: Quickshell.screens[0]
+    property real shownDh: 0
 
     // Where the card is on its screen, now (the scrim's cut-out follows it).
     // The card's surface sits under the bar's reserved strip, at the right.
@@ -101,7 +102,7 @@ Scope {
         // hole mid-screen, an undimmed slab, while the card itself was dimmed.)
         const ox = sw - (cardW + 12 + padX);
         const oy = reservedTop + Theme.barGap;
-        const dh = fitH(shownScreen);
+        const dh = shownDh > 0 ? shownDh : fitH(shownScreen);
         if (mode === "morph")
             return { x: ox + lerp(from.x, padX, p), y: oy + lerp(from.y, padY, p), w: lerp(from.w, cardW, p), h: lerp(from.h, dh, p), r: lerp(from.r, Theme.r4, Math.min(1, p)) };
         return { x: ox + padX, y: oy + padY, w: cardW, h: dh, r: Theme.r4 };
@@ -309,7 +310,10 @@ Scope {
             function claim() {
                 if (!hosts || !body.item) return;
                 root.ui = body.item;
-                if (root.open) body.item.search.forceActiveFocus();
+                if (root.open) {
+                    if (Notifs.centerTab === "notifications") Qt.callLater(() => { if (root.ui && root.ui.notifications) root.ui.notifications.applyHandoff(); });
+                    if (!Notifs.centerFocusReply) body.item.search.forceActiveFocus();
+                }
             }
             onHostsChanged: claim()
             readonly property bool up: hosts && (root.open || root.folding)
@@ -346,6 +350,7 @@ Scope {
             // Grows and shrinks with the tab (switching tabs, a list getting
             // longer); on open it starts at the right size.
             property real dh: root.fitH(modelData)
+            Binding { target: root; property: "shownDh"; value: win.dh; when: win.hosts }
             Behavior on dh {
                 enabled: root.open && root.p > 0.98 && !Theme.reduceMotion
                 NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }

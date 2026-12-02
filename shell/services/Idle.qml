@@ -192,9 +192,20 @@ Singleton {
         onIsIdleChanged: root.syncScreens()
         onEnabledChanged: root.syncScreens()
     }
+    property bool lockedOffArmed: false
+    Timer { id: lockedOffGrace; interval: Math.max(1000, root.steps.lockedOff * 1000); onTriggered: if (Saver.locked) root.lockedOffArmed = true }
+    Connections {
+        target: Saver
+        function onLockedChanged() {
+            root.lockedOffArmed = false;
+            if (Saver.locked && root.enabled && root.steps.off > 0 && root.steps.lockedOff > 0) lockedOffGrace.restart();
+            else lockedOffGrace.stop();
+            root.syncScreens();
+        }
+    }
     IdleMonitor {
         id: lockedOff
-        enabled: root.enabled && Saver.locked
+        enabled: root.enabled && Saver.locked && root.steps.off > 0 && root.lockedOffArmed
         timeout: root.steps.lockedOff
         respectInhibitors: false
         onIsIdleChanged: root.syncScreens()

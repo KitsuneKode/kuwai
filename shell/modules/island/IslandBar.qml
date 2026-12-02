@@ -179,7 +179,7 @@ Scope {
             readonly property bool notchMenuOpen: Island.notchMenu && (Island.notchMenuScreen === "" || Island.notchMenuScreen === screenName) && !Saver.showing && !Saver.locked && !Saver.screensOff
             readonly property bool islandExpanded: panelHere || bannerHere || peekHere || deviceHere || grown || notchMenuOpen || split.hoverCardOut
                 || m.value > 0.005 || pv.value > 0.005 || bv.value > 0.005 || nv.value > 0.005 || dv.value > 0.005 || wv.value > 0.005 || voxWords
-                || clockFlying || glanceDragging
+                || clockFlying || glanceDragging || !sw.settled || !sh.settled
             readonly property real restWinW: Math.min(maxWinW, Math.max(520, Math.ceil((Math.max(restW, nearStrip.visible ? nearStrip.width : 0) + 96) / 64) * 64))
             readonly property real screenW: Theme.screenSize(modelData, "width", 1120)
             readonly property var voxStage: DL.stage({ phase: DictationLive.phase, here: voxHere, away: Saver.showing || Saver.locked || Saver.screensOff,
@@ -501,7 +501,13 @@ Scope {
             Binding { target: hoverLoader.item; property: "clockHidden"; value: win.clockFlying; when: !!hoverLoader.item }
 
             readonly property bool sectioned: Island.isSection(shownPanel)
-            readonly property real backH: Island.canBack || sectioned ? Theme.sp(34) : 0
+            readonly property real liveBackH: Island.canBack || sectioned ? Theme.sp(34) : 0
+            property real backH: 0
+            property bool shownCanBack: false
+            property string shownBackLabel: "Back"
+            Binding on backH { value: win.liveBackH; when: win.panelHere; restoreMode: Binding.RestoreNone }
+            Binding on shownCanBack { value: Island.canBack; when: win.panelHere; restoreMode: Binding.RestoreNone }
+            Binding on shownBackLabel { value: Island.innerBackLabel || Island.titleOf(Island.history[Island.history.length - 1]) || "Back"; when: win.panelHere; restoreMode: Binding.RestoreNone }
             // A panel's own size, but never past the window (room for the shadow):
             // on a normal screen nothing changes, on a small one it fits.
             readonly property size livePanelSize: panelLoader.item
@@ -704,7 +710,7 @@ Scope {
             // full strength while the shape shrank under it).
             function reveal(v, arriving) {
                 return arriving ? Math.max(0, Math.min(1, (v - 0.25) / 0.5))
-                                : Math.max(0, Math.min(1, (v - 0.6) / 0.35));
+                                : Math.max(0, Math.min(1, (v - 0.62) / 0.38));
             }
             function fitIn(cw, ch) {
                 const fw = Math.min(1, shapeW / Math.max(1, cw));
@@ -873,8 +879,15 @@ Scope {
             Component { id: dictationPanel; DictationPanel {} }
             Component { id: commandsPanel; Loader { focus: true; source: "CommandsPanel.qml" } }
 
+            Item {
+                id: shadowBox
+                x: frame.x + win.ear
+                y: frame.y
+                width: win.shapeW
+                height: frame.height
+            }
             Elevation {
-                target: frame
+                target: shadowBox
                 radius: Math.min(frame.height / 2, 30)
                 strength: (0.25 + 0.75 * Math.max(m.value, pv.value)) * frame.opacity
             }
@@ -1300,7 +1313,7 @@ Scope {
                         opacity: k * win.fitIn(width, height).shown
                         // Reduce motion: the shape jumps, the content fades (fades only).
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                        scale: 0.97 + 0.03 * k
+                        scale: Theme.reduceMotion ? 1 : 0.96 + 0.04 * k * Math.min(1, win.fitIn(width, height).w)
                         transformOrigin: Item.Top
                         visible: opacity > 0.01 || win.panelHere
                         // Materialize: the content comes into focus while it drops the
@@ -1351,7 +1364,7 @@ Scope {
                         // Back strip: where you came from, one click away.
                         Item {
                             id: backStrip
-                            visible: Island.canBack || win.sectioned
+                            visible: win.shownCanBack || win.sectioned
                             width: parent.width; height: win.backH
                             // Sections (Island.sections): centred, so they stay put
                             // as the island grows; the one you're on lit (14 %),
@@ -1370,7 +1383,7 @@ Scope {
                             Row {
                                 id: headRow
                                 readonly property real room: Math.max(0, (secRow.visible ? secRow.x - Theme.s3 : backStrip.width - Theme.s4) - x)
-                                visible: !Island.canBack && win.sectioned
+                                visible: !win.shownCanBack && win.sectioned
                                 x: Theme.s4; y: 10
                                 height: 24
                                 spacing: 6
@@ -1397,7 +1410,7 @@ Scope {
                                 }
                             }
                             Rectangle {
-                                visible: Island.canBack
+                                visible: win.shownCanBack
                                 x: 10; y: 10
                                 height: 24; radius: Theme.r2
                                 width: backRow.implicitWidth + 18
@@ -1410,13 +1423,13 @@ Scope {
                                     Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f0141}"; font.family: Theme.fontGlyph; font.pixelSize: 14; color: Theme.textSecondary }
                                     Label {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: Island.innerBackLabel || Island.titleOf(Island.history[Island.history.length - 1]) || "Back"
+                                        text: win.shownBackLabel
                                         size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textSecondary
                                     }
                                 }
                                 MouseArea { id: backArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Island.back() }
                                 Accessible.role: Accessible.Button
-                                Accessible.name: "Back to " + (Island.innerBackLabel || Island.titleOf(Island.history[Island.history.length - 1]) || "the last panel")
+                                Accessible.name: "Back to " + win.shownBackLabel
                                 Accessible.onPressAction: Island.back()
                             }
                         }

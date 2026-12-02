@@ -87,7 +87,7 @@ Scope {
 
             readonly property bool inIsland: Settings.bar === "island"
             readonly property bool notch: inIsland && Settings.islandStyle !== "floating"
-            readonly property real islandW: (typeof Island !== "undefined" && Island.restWidths && Island.restWidths[modelData.name]) || 220
+            readonly property real islandW: (typeof Island !== "undefined" && Island.restShapes && Island.restShapes[modelData.name] ? Island.restShapes[modelData.name].w : 0) || (typeof Island !== "undefined" && Island.restWidths && Island.restWidths[modelData.name]) || 220
             readonly property real pillH: inIsland ? 34 : 38
 
             // Dimensions: Spacious HUD matching desktop kuwai scale with proportional expansion
@@ -292,10 +292,17 @@ Scope {
                     }
                 }
 
+                readonly property real contentFade: Theme.reduceMotion ? (win.up ? 1 : 0)
+                    : (win.up ? Math.max(0, Math.min(1, (win.m - 0.35) / 0.45)) : Math.max(0, Math.min(1, (win.m - 0.65) / 0.35)))
+
                 // Inner Main Split: [Sidebar | Conversation Canvas]
                 Row {
-                    anchors.fill: parent
-                    visible: !root.needsOptIn
+                    x: Math.round((frame.width - width) / 2)
+                    y: 0
+                    width: Math.max(1, morphW.value)
+                    height: Math.max(1, morphH.value)
+                    opacity: frame.contentFade
+                    visible: !root.needsOptIn && opacity > 0.01
 
                     // ── Collapsible Chat Sidebar ──────────────────────
                     Connections {
