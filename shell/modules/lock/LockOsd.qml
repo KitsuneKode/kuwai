@@ -33,7 +33,7 @@ Item {
     onActiveChanged: if (!active) { armed = false; shown = false; }
 
     // Volume (reactive).
-    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var sink: PwState.defaultSink
     PwObjectTracker { objects: hud.sink ? [hud.sink] : [] }
     readonly property real vol: sink && sink.audio ? sink.audio.volume : -1
     readonly property bool mute: !!sink && !!sink.audio && sink.audio.muted

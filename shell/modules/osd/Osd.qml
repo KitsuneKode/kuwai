@@ -118,8 +118,8 @@ Scope {
     }
 
     // ── Volume / mic: PipeWire ───────────────────────────────────────────
-    readonly property var sink: Pipewire.defaultAudioSink
-    readonly property var source: Pipewire.defaultAudioSource
+    readonly property var sink: PwState.defaultSink
+    readonly property var source: PwState.defaultSource
     // The device that plays (AudioRoute): the DAC behind EasyEffects, not
     // "Easy Effects Sink". Volume is still the default's (the keys change it).
     readonly property var outNode: AudioRoute.output

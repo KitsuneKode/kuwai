@@ -74,7 +74,7 @@ Item {
     }
     // Typing a search opens the network list, so a network can be found.
     property string module: ""
-    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var sink: PwState.defaultSink
     readonly property var sinkAudio: sink ? sink.audio : null
     PwObjectTracker { objects: view.sink ? [view.sink] : [] }
     readonly property bool wifiOpen: module === "wifi"
@@ -127,7 +127,7 @@ Item {
         command: ["busctl", "--system", "status", "org.freedesktop.UPower.PowerProfiles"]
         onExited: code => view.profilesAvailable = code === 0
     }
-    readonly property var mic: Pipewire.defaultAudioSource
+    readonly property var mic: PwState.defaultSource
     PwObjectTracker { objects: [view.mic].filter(n => n) }
     readonly property bool micMuted: mic && mic.audio ? mic.audio.muted : false
 

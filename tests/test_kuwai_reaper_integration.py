@@ -37,7 +37,8 @@ def test_reaper_desktop_and_systemd_unit_exist():
     assert "kuwai-reaper bridge-fg" in unit
 
     rules = (ROOT / "hypr/kuwai/rules.lua").read_text(encoding="utf-8")
-    assert 'namespace = "^reaper-(pill|toast|pin|pins-tray)$"' in rules
+    assert 'namespace = "^reaper-(pill|toast|pin|pins-tray|annotate)$"' in rules
+    assert 'name = "reaper-annotate-win"' in rules
     assert 'name = "reaper-freeze"' in rules
 
     binds = (ROOT / "hypr/kuwai/binds.lua").read_text(encoding="utf-8")
@@ -45,3 +46,8 @@ def test_reaper_desktop_and_systemd_unit_exist():
     assert 'bind(S .. " + CTRL + K", "Reaper:' in binds
     assert 'bind(S .. " + CTRL + SHIFT + K"' in binds
     assert 'bind(S .. " + ALT + K"' in binds
+
+    system = (ROOT / "hypr/kuwai/system.lua").read_text(encoding="utf-8")
+    assert "/reaper-overlay" in system
+    assert "target/debug" not in system
+    assert "reaper_capture" not in system

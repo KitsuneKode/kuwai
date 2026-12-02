@@ -49,9 +49,9 @@ Scope {
     function mediaTouched() { if (!wakeGrace) return; graceEnd.stop(); wakeGrace = false; forced = true; }
     Connections { target: Media; function onPlayingChanged() { root.mediaTouched(); } function onActiveChanged() { root.mediaTouched(); } }
     Connections { target: Media.active; ignoreUnknownSignals: true; function onTrackTitleChanged() { root.mediaTouched(); } }
-    PwObjectTracker { objects: root.showing && Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : [] }
+    PwObjectTracker { objects: root.showing && PwState.defaultSink ? [PwState.defaultSink] : [] }
     Connections {
-        target: Pipewire.defaultAudioSink ? Pipewire.defaultAudioSink.audio : null
+        target: PwState.defaultSink ? PwState.defaultSink.audio : null
         ignoreUnknownSignals: true
         function onVolumeChanged() { root.mediaTouched(); }
         function onMutedChanged() { root.mediaTouched(); }

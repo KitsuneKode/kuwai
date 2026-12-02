@@ -18,10 +18,10 @@ Item {
     visible: player !== null
     width: Theme.sp(430); height: Math.max(76, words.implicitHeight + Theme.s5)
 
-    PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
+    PwObjectTracker { objects: PwState.defaultSink ? [PwState.defaultSink] : [] }
     PwNodePeakMonitor {
         id: peak
-        node: Pipewire.defaultAudioSink
+        node: PwState.defaultSink
         enabled: media.visible && media.live && media.player && media.player.isPlaying
     }
     // Someone's at the lock screen (LockView.awake): without them the bars

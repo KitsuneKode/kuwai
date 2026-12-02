@@ -74,8 +74,8 @@ Item {
         return palette[Math.abs(h) % palette.length];
     }
 
-    readonly property var sink: Pipewire.defaultAudioSink
-    readonly property var source: Pipewire.defaultAudioSource
+    readonly property var sink: PwState.defaultSink
+    readonly property var source: PwState.defaultSource
     readonly property var all: PwState.nodes.filter(n => n)
     // By node type, which PipeWire tells before a node is bound. (Its
     // properties come only once bound, and only listed nodes get bound: the

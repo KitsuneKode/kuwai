@@ -300,10 +300,10 @@ Item {
             anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
             width: Theme.sp(112); height: Theme.sp(30)
 
-            PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
+            PwObjectTracker { objects: PwState.defaultSink ? [PwState.defaultSink] : [] }
             PwNodePeakMonitor {
                 id: peak
-                node: Pipewire.defaultAudioSink
+                node: PwState.defaultSink
                 enabled: hover.visible && hover.media && hover.player && hover.player.isPlaying
             }
             readonly property real level: peak.enabled ? (peak.peaks && peak.peaks.length ? Math.max(...peak.peaks) : (peak.peak || 0)) : 0
@@ -761,11 +761,11 @@ Item {
                 spacing: 4
                 // Quick switches: one shown (pinned; Caffeine first), the rest a
             // hold away in a shelf (QuickShelf). Adding one is one entry here.
-            PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }
+            PwObjectTracker { objects: [PwState.defaultSink, PwState.defaultSource].filter(n => n) }
             QuickShelf {
                 anchors.verticalCenter: parent.verticalCenter
-                readonly property var src: Pipewire.defaultAudioSource
-                readonly property var sink: Pipewire.defaultAudioSink
+                readonly property var src: PwState.defaultSource
+                readonly property var sink: PwState.defaultSink
                 readonly property bool micMuted: !!src && !!src.audio && src.audio.muted
                 readonly property bool spkMuted: !!sink && !!sink.audio && sink.audio.muted
                 readonly property int vol: sink && sink.audio ? Math.round(sink.audio.volume * 100) : 0

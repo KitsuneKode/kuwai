@@ -42,7 +42,7 @@ FocusScope {
         case "next": return { g: "\u{f04ad}", tip: "Next", show: true, ok: !none && p.canGoNext, size: Theme.tTitle1, act: () => p.next() };
         case "loop": return { g: loop === MprisLoopState.Track ? "\u{f0458}" : "\u{f0456}", tip: loop === MprisLoopState.Track ? "Repeat one" : "Repeat", show: !none && p.loopSupported,
                               on: !none && loop !== MprisLoopState.None, ok: !none && p.canControl, size: Theme.glyphM, act: () => np.cycleLoop() };
-        default: return { g: "\u{f02cb}", tip: "Plays on " + (Pipewire.defaultAudioSink ? (Pipewire.defaultAudioSink.nickname || Pipewire.defaultAudioSink.description) : "…"), show: true, ok: true, size: Theme.glyphM,
+        default: return { g: "\u{f02cb}", tip: "Plays on " + (PwState.defaultSink ? (PwState.defaultSink.nickname || PwState.defaultSink.description) : "…"), show: true, ok: true, size: Theme.glyphM,
                           act: () => { Island.close(); Notifs.toggleCenter("sound", "pointer", Island.screen); } };
         }
     }
@@ -202,8 +202,8 @@ FocusScope {
             id: wave
             anchors { right: parent.right; verticalCenter: art.verticalCenter }
             width: 40; height: 24
-            PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
-            PwNodePeakMonitor { id: peak; node: Pipewire.defaultAudioSink; enabled: Media.playing }
+            PwObjectTracker { objects: PwState.defaultSink ? [PwState.defaultSink] : [] }
+            PwNodePeakMonitor { id: peak; node: PwState.defaultSink; enabled: Media.playing }
             readonly property real level: peak.enabled ? (peak.peaks && peak.peaks.length ? Math.max(...peak.peaks) : (peak.peak || 0)) : 0
             // One 20 Hz tick sets the bars straight, as the notch does
             // (IslandRest): a 90 ms Behavior restarted by every peak, plus a

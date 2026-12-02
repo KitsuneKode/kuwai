@@ -379,10 +379,7 @@ Singleton {
         onLoadFailed: root.app = ""
     }
 
-    property var pwSource: null
-    function takeSource() { root.pwSource = Pipewire.defaultAudioSource; }
-    Connections { target: Pipewire; function onDefaultAudioSourceChanged() { Qt.callLater(root.takeSource); } }
-    Timer { running: true; interval: 0; onTriggered: root.takeSource() }
+    readonly property var pwSource: PwState.defaultSource
     function heardFrom(s) {
         const g = s ? PwState.linkGroups.find(l => l && l.target === s && l.source && !l.source.isStream) : null;
         return g ? g.source : pwSource;
