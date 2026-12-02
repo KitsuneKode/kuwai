@@ -142,7 +142,22 @@ Item {
     // Pull it down for everything (or up to put it away): the island follows
     // the pointer and the release decides on distance or speed (IslandBar).
     Fling { id: pullFling }
+    WheelHandler {
+        enabled: glance.bar.grown && !glance.bar.hoverFull && !glance.bar.panelHere
+        acceptedDevices: PointerDevice.TouchPad
+        blocking: false
+        onWheel: event => {
+            const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
+            if (up > 0 || glance.bar.glanceDragging) {
+                event.accepted = true;
+                glance.bar.glanceWheel(up);
+            } else {
+                event.accepted = false;
+            }
+        }
+    }
     DragHandler {
+        enabled: glance.bar.grown && !glance.bar.hoverFull && !glance.bar.panelHere
         target: null
         xAxis.enabled: false
         dragThreshold: 4

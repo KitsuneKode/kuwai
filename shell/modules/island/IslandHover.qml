@@ -259,7 +259,7 @@ Item {
         visible: hover.media
         anchors.horizontalCenter: parent.horizontalCenter
         y: timeChip.y + timeChip.height + Theme.s3
-        width: Theme.sp(380); height: Theme.sp(66); radius: Theme.r3 + 2
+        width: Theme.sp(380); height: Theme.sp(66); radius: Theme.r3
         color: Qt.rgba(1, 1, 1, cardHover.hovered ? 0.07 : 0.045)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         HoverHandler { id: cardHover }
@@ -267,10 +267,10 @@ Item {
         ClippingRectangle {
             id: art
             x: 9; anchors.verticalCenter: parent.verticalCenter
-            width: Theme.sp(48); height: Theme.sp(48); radius: Theme.r2 - 1
+            width: Theme.sp(48); height: Theme.sp(48); radius: Theme.r1
             color: Theme.wash(2)
             ArtImage { anchors.fill: parent; source: hover.player ? (hover.player.trackArtUrl || "") : ""; px: 96; windowSource: hover.player && !(hover.player.trackArtUrl || "") ? Media.windowShowing(hover.player) : null }
-            ImageEdge { radius: Theme.r2 - 1 }
+            ImageEdge { radius: Theme.r1 }
         }
         // The art and the title open Now Playing (MediaPanel); right-click for
         // the sound panel (outputs, per-app volume).
@@ -950,6 +950,63 @@ Item {
             }
             TrayRow { window: hover.bar; anchors.verticalCenter: parent.verticalCenter }
             IslandStatus { anchors.verticalCenter: parent.verticalCenter; bar: hover.bar; showBluetooth: true }
+        }
+    }
+    WheelHandler {
+        acceptedDevices: PointerDevice.TouchPad
+        blocking: false
+        onWheel: event => {
+            const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
+            if (up > 0 || hover.bar.glanceDragging) {
+                event.accepted = true;
+                hover.bar.glanceWheel(up);
+            } else {
+                event.accepted = false;
+            }
+        }
+    }
+    Item {
+        id: foldSwipe
+        anchors.fill: parent
+        z: -1
+        Fling { id: foldFling }
+        DragHandler {
+            target: null
+            xAxis.enabled: false
+            dragThreshold: 6
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
+            onActiveChanged: {
+                if (active) { foldFling.reset(); return; }
+                hover.bar.glanceRelease(translation.y, foldFling.vy());
+            }
+            onTranslationChanged: if (active) { foldFling.add(0, translation.y); hover.bar.glancePull(translation.y); }
+        }
+    }
+    Item {
+        id: foldGrabber
+        z: 50
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: parent.height - height
+        width: 96; height: 12
+        Fling { id: grabFling }
+        DragHandler {
+            target: null
+            xAxis.enabled: false
+            dragThreshold: 4
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
+            onActiveChanged: {
+                if (active) { grabFling.reset(); return; }
+                hover.bar.glanceRelease(translation.y, grabFling.vy());
+            }
+            onTranslationChanged: if (active) { grabFling.add(0, translation.y); hover.bar.glancePull(translation.y); }
+        }
+        HoverHandler { id: grabHover }
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: parent.height - height - Theme.s1
+            width: 32; height: 3; radius: 1.5
+            color: Qt.rgba(1, 1, 1, grabHover.hovered ? 0.30 : 0.14)
+            Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
         }
     }
 }

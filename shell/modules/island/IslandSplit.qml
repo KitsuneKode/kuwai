@@ -7,11 +7,11 @@
 //        ( ▣ ) ( ✳◐ Approval )   [   21:08 ·  live   ]   ( ⟲ 3 )
 //
 // What gets a capsule: music, stepped aside while dictation, a recording, a
-// timer or an update has the island (always on the left: it's yours); the
-// agents at work, kitty panes and T3 threads in one; system news (updates waiting, a
-// warning, a used-up limit). Each new one goes to the side with fewer, and
-// keeps its side while it's out (nothing jumps across); the nearer the
-// notch, the more it matters.
+// timer or an update has the island, or handed aside (left: it's yours);
+// the agents at work in one; a warning in its tone; the news (updates, idle
+// projects), calm; a used-up limit. Two a side at most: a full side stacks
+// its outer slot, the real capsule in front and the rest peeking behind,
+// taking turns (islandCarousel.arrangeStacks). No "+2" to decode.
 //
 // A capsule buds from under the island's edge on its own spring (carried by
 // the edge, and by the capsules inside it, as they resize), and folds back
@@ -56,7 +56,7 @@ Item {
     onPlayerChanged: if (player) musicHiddenKey = ""
     readonly property bool musicMasked: musicHiddenKey !== "" && musicKey === musicHiddenKey
     readonly property bool musicLive: !!player && Settings.restMedia && !musicMasked && Island.rehearseHiddenMarks.indexOf("music") < 0 && (Media.playing || !bar.mediaPauseStale)
-        && (bar.mediaDetached || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
+        && (!!bar.mediaAside || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
     // ── What state each is in: the light and the glyph say which ──
     //   waiting on you  orange  edge + halo, steady   (the agent's own ring)
     //   error           red     edge + halo, steady   ⚠
@@ -164,12 +164,19 @@ Item {
             agentsPill.celebrate();
         }
     }
-    readonly property bool sysPresent: sysMarks.any
+    readonly property bool sysPresent: sysMarks.warns
     onSysPresentChanged: if (!sysPresent) sysHidden = ""
-    readonly property string sysKey: sysPill.stateKey + ":" + Updates.setKey + ":" + Alerts.active.map(a => a.id).join()
+    readonly property string sysKey: Alerts.active.map(a => a.id + ":" + a.level).join()
     property string sysHidden: ""
     readonly property bool sysMasked: (sysHidden !== "" && sysKey === sysHidden) || Island.rehearseHiddenMarks.indexOf("sys") >= 0
     readonly property bool sysLive: sysPresent && !sysMasked
+    readonly property bool updatesPresent: updatesMarks.news
+    onUpdatesPresentChanged: if (!updatesPresent) updatesHidden = ""
+    readonly property string updatesKey: updatesPill.stateKey + ":" + Updates.setKey + ":" + Sweep.compact
+    property string updatesHidden: ""
+    readonly property bool updatesMasked: (updatesHidden !== "" && updatesKey === updatesHidden)
+        || Island.rehearseHiddenMarks.indexOf("updates") >= 0 || Island.rehearseHiddenMarks.indexOf("sys") >= 0
+    readonly property bool updatesLive: updatesPresent && !updatesMasked
     readonly property var limitsPartition: Limits.partitionWith(Agents.extraLimited)
     readonly property var limitsNow: Settings.limitAlerts ? Limits.summarize(limitsPartition) : Limits.summarize(null)
     readonly property var limitList: Settings.limitAlerts ? Limits.carouselWith(Agents.extraLimited) : []
@@ -201,7 +208,8 @@ Item {
     readonly property bool limitsMasked: (limitsHidden !== "" && limitsKey === limitsHidden) || Island.rehearseHiddenMarks.indexOf("limits") >= 0
     readonly property bool limitsLive: limitList.length > 0 && !limitsMasked
     readonly property int hiddenCount: (limitsMasked && limitList.length > 0 ? 1 : 0)
-        + (sysMasked && sysMarks.any ? 1 : 0)
+        + (sysMasked && sysPresent ? 1 : 0)
+        + (updatesMasked && updatesPresent ? 1 : 0)
         + (agentsMasked && agentsPresent ? 1 : 0)
         + (musicMasked && !!player ? 1 : 0)
         + (caffeineHidden && Caffeine.on ? 1 : 0)
@@ -213,6 +221,7 @@ Item {
         const had = hasHidden;
         limitsHidden = "";
         sysHidden = "";
+        updatesHidden = "";
         agentsHiddenKey = "";
         musicHiddenKey = "";
         if (caffeineHidden) { caffeineHidden = false; caffeineFold.restart(); }
@@ -224,7 +233,18 @@ Item {
     property var limits: Limits.summarize(null)
     onLimitsNowChanged: if (limitsNow.items.length) limits = limitsNow
     readonly property color limitTint: !limitActive ? Theme.orange : limitActive.tone === "out" ? Theme.red : Theme.orange
-    readonly property string pillHoverKind: agentsPill.shown && agentsPill.hovered && agentsSummary.total > 0 ? "agents"
+    readonly property int hoverStackSide: {
+        for (const side of [-1, 0, 1]) {
+            const st = arrangement.stacks[side];
+            if (st && st.members.length > 1 && pillOf(st.front).shown && pillOf(st.front).hovered) return side;
+        }
+        return 2;
+    }
+    property int heldStackSide: 2
+    onHoverStackSideChanged: if (hoverStackSide !== 2) heldStackSide = hoverStackSide
+    readonly property var heldStack: heldStackSide !== 2 ? (arrangement.stacks[heldStackSide] || null) : null
+    readonly property string pillHoverKind: hoverStackSide !== 2 ? "stack"
+        : agentsPill.shown && agentsPill.hovered && agentsSummary.total > 0 ? "agents"
         : limitsPill.shown && limitsPill.hovered && limitActive ? "limits"
         : ""
     property string keptHoverKind: ""
@@ -251,6 +271,7 @@ Item {
     readonly property string activeHoverKind: (Island.rehearseHover === "agents" || Island.rehearseHover === "ask") && agentsPill.shown && agentsSummary.total > 0 ? "agents"
         : Island.rehearseHover === "limits" && limitsPill.shown && limitActive ? "limits"
         : pillHoverKind !== "" ? pillHoverKind
+        : keptHoverKind === "stack" && !!heldStack && heldStack.members.length > 1 ? "stack"
         : keptHoverKind === "agents" && agentsPill.shown && agentsSummary.total > 0 ? "agents"
         : keptHoverKind === "limits" && limitsPill.shown && limitActive ? "limits"
         : ""
@@ -269,15 +290,18 @@ Item {
     // shows its last value meanwhile.
     onAgentsLiveChanged: if (!agentsLive && !agentsMasked) agentsLinger.restart(); else if (agentsMasked) agentsLinger.stop()
     onSysLiveChanged: if (!sysLive && !sysMasked) sysLinger.restart(); else if (sysMasked) sysLinger.stop()
+    onUpdatesLiveChanged: if (!updatesLive && !updatesMasked) updatesLinger.restart(); else if (updatesMasked) updatesLinger.stop()
     onLimitsLiveChanged: if (!limitsLive && !limitsMasked) limitsLinger.restart(); else if (limitsMasked) limitsLinger.stop()
     Timer { id: agentsLinger; interval: 3000 }
     Timer { id: sysLinger; interval: 2000 }
+    Timer { id: updatesLinger; interval: 2000 }
     Timer { id: limitsLinger; interval: 2000 }
     readonly property var demand: ({
         music: on && musicLive,
         min: on && minimized.length > 0,
         agents: on && !agentsMasked && (agentsLive || agentsLinger.running),
         sys: on && !sysMasked && (sysLive || sysLinger.running),
+        updates: on && !updatesMasked && (updatesLive || updatesLinger.running),
         limits: on && !limitsMasked && (limitsLive || limitsLinger.running),
         custom: on && UserCapsules.latest !== null,
         caffeine: on && Caffeine.on && !caffeineHidden
@@ -286,7 +310,7 @@ Item {
     // ── Who sits where ──
     // Fixed lanes, nearest the notch first: left is what you run, right is
     // what the system tells you. A lane never depends on what came first.
-    readonly property var order: ["agents", "music", "sys", "limits", "custom", "caffeine", "min"]
+    readonly property var order: ["agents", "music", "sys", "updates", "limits", "custom", "caffeine", "min"]
     // Windows tucked away with Super+O (special:minimized): a capsule of their
     // icons, each one a way back. Without it they were nowhere to be seen.
     property var minimized: Hyprland.toplevels.values.filter(t => t.workspace && t.workspace.name === "special:minimized")
@@ -300,82 +324,115 @@ Item {
         Hyprland.dispatch("hl.dsp.window.move({ window = " + JSON.stringify("address:" + address) + ", workspace = " + ws + " })");
         Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:" + address) + " })");
     }
-    readonly property var sideOf: ({ music: -1, agents: -1, min: -1, sys: 1, limits: 1, custom: 1, caffeine: 1 })
-    function pillOf(k) { return ({ music: musicPill, agents: agentsPill, sys: sysPill, limits: limitsPill, custom: customPill, caffeine: caffeinePill, min: minPill, more: morePill })[k]; }
+    readonly property var sideOf: ({ music: -1, agents: -1, min: -1, sys: 1, updates: 1, limits: 1, custom: 1, caffeine: 1 })
+    function pillOf(k) { return ({ music: musicPill, agents: agentsPill, sys: sysPill, updates: updatesPill, limits: limitsPill, custom: customPill, caffeine: caffeinePill, min: minPill })[k]; }
 
-    // Reserve one slot for More when there are too many activities. Urgent
-    // items take the available direct slots first, then keep their usual sides
-    // wherever there is space. Side zero places More below a full-width notch.
-    readonly property int marks: Island.rehearseHover === "held" ? 8 : 2
-    function arrange(keys, preferred, leftSlots, rightSlots, budget) {
-        const sides = {}, overflow = [];
-        const free = { "-1": leftSlots, "1": rightSlots };
-        const room = leftSlots + rightSlots;
-        const allowed = budget > 0 ? Math.min(room, budget) : room;
-        const directCount = keys.length > allowed ? Math.max(0, Math.min(allowed, room - 1)) : keys.length;
-        for (const [index, key] of keys.entries()) {
-            if (index >= directCount) { overflow.push(key); continue; }
-            const side = preferred[key] || -1;
-            const lane = free[side] > 0 ? side : -side;
-            sides[key] = lane;
-            free[lane]--;
-        }
-        if (overflow.length) sides.more = free[1] > 0 ? 1 : free[-1] > 0 ? -1 : 0;
-        return { sides, overflow };
-    }
+    // Never from the pointer: what shows mustn't change as you come near it.
+    readonly property int marks: Island.rehearseHover === "held" ? 8 : 4
+    readonly property int perSide: Math.max(1, Math.floor(marks / 2))
     readonly property var activeKeys: order.filter(k => demand[k])
-    readonly property var priorityKeys: {
+    readonly property var urgentKeys: {
         const urgent = [];
         if (Alerts.active.length) urgent.push("sys");
         if (agentsStatus === "needs" || agentsStatus === "error") urgent.push("agents");
-        return urgent.filter(k => demand[k]).concat(activeKeys.filter(k => !urgent.includes(k)));
+        return urgent;
     }
+    readonly property var priorityKeys: urgentKeys.filter(k => demand[k]).concat(activeKeys.filter(k => !urgentKeys.includes(k)))
     readonly property real leftRoom: Math.max(0, leftEdge - Theme.s2)
     readonly property real rightRoom: Math.max(0, width - rightEdge - Theme.s2)
     readonly property int leftSlots: Math.floor(leftRoom / (minimumTarget + gap))
     readonly property int rightSlots: Math.floor(rightRoom / (minimumTarget + gap))
-    readonly property var arrangement: arrange(priorityKeys, sideOf, leftSlots, rightSlots, marks)
-    readonly property var displayOrder: [...order, "more"]
+    property var stackFronts: ({})
+    readonly property var arrangement: IslandCarousel.arrangeStacks(priorityKeys, sideOf, leftSlots, rightSlots, perSide, stackFronts)
+    function stackOf(k) { return IslandCarousel.stackOf(arrangement, k); }
+    property var seenKeys: []
+    onArrangementChanged: Qt.callLater(frontNewcomers)
+    function frontNewcomers() {
+        const fresh = activeKeys.filter(k => seenKeys.indexOf(k) < 0);
+        seenKeys = activeKeys.slice();
+        let fronts = null;
+        for (const k of fresh) {
+            const st = stackOf(k);
+            if (!st || st.front === k) continue;
+            if (!fronts) { fronts = {}; for (const f of Object.keys(stackFronts)) fronts[f] = stackFronts[f]; }
+            fronts[st.side] = k;
+        }
+        if (fronts) stackFronts = fronts;
+    }
+    function stepStack(side, delta) {
+        const st = arrangement.stacks[side];
+        if (!st || st.members.length < 2) return false;
+        const fronts = {};
+        for (const k of Object.keys(stackFronts)) fronts[k] = stackFronts[k];
+        fronts[side] = IslandCarousel.nextFront(st.members, st.front, delta);
+        stackFronts = fronts;
+        return true;
+    }
+    readonly property bool stackTurns: IslandCarousel.stackTurns({ on: on, atRest: atRest, hovered: hovered, card: hoverCardOut,
+        locked: Saver.locked, off: Saver.screensOff, saver: Saver.showing, reduceMotion: Theme.reduceMotion, rehearsing: Island.rehearseHover !== "" })
+    component StackTurn: Timer {
+        required property int side
+        readonly property var stack: split.arrangement.stacks[side] || null
+        readonly property string front: stack ? stack.front : ""
+        interval: IslandCarousel.stackDwell(front, split.urgentKeys)
+        running: !!stack && stack.members.length > 1 && split.stackTurns
+        repeat: true
+        onFrontChanged: if (running) restart()
+        onTriggered: split.stepStack(side, 1)
+    }
+    StackTurn { side: -1 }
+    StackTurn { side: 0 }
+    StackTurn { side: 1 }
     function placement(k) {
         const lane = arrangement.sides[k];
         if (lane !== undefined) return lane;
+        const st = stackOf(k);
+        if (st) return pillOf(k).out ? st.side : undefined;
         // A departing activity can animate in its old lane only while a
         // complete target still fits there. New activity owns the space.
         const previous = sideOf[k];
         if (demand[k] || !previous || !pillOf(k).out) return undefined;
-        const capacity = previous < 0 ? leftSlots : rightSlots;
+        const capacity = Math.min(perSide, previous < 0 ? leftSlots : rightSlots);
         const occupied = Object.values(arrangement.sides).filter(s => s === previous).length;
-        const earlier = order.slice(0, order.indexOf(k)).filter(other => !demand[other] && sideOf[other] === previous && pillOf(other).out).length;
+        const earlier = order.slice(0, order.indexOf(k)).filter(other => !demand[other] && sideOf[other] === previous && pillOf(other).out && !stackOf(other)).length;
         return occupied + earlier < capacity ? previous : undefined;
     }
     function fromOf(k) {
         const side = placement(k);
         if (!side) return width / 2;
         let x = side > 0 ? rightEdge : leftEdge;
-        for (const other of displayOrder) {
-            if (other === k) break;
-            if (placement(other) === side) x += side * pillOf(other).room;
+        const st = arrangement.stacks[side];
+        const inStack = !!st && st.members.indexOf(k) >= 0;
+        const at = order.indexOf(k);
+        for (const other of order) {
+            if (other === k || placement(other) !== side) continue;
+            if (st && st.members.indexOf(other) >= 0) continue;
+            if (!inStack && order.indexOf(other) > at) continue;
+            x += side * pillOf(other).room;
         }
         return x;
     }
     function spaceFor(k) {
         const side = placement(k);
-        if (!side) return k === "more" ? Math.max(1, width - 2 * Theme.s2) : minimumTarget + gap;
-        const count = displayOrder.filter(other => placement(other) === side && (arrangement.sides[other] !== undefined || pillOf(other).out)).length;
+        if (side === 0) return Math.max(1, width - 2 * Theme.s2);
+        if (!side) return minimumTarget + gap;
+        const st = arrangement.stacks[side];
+        let count = st ? 1 : 0;
+        for (const other of order) {
+            if (placement(other) !== side || (st && st.members.indexOf(other) >= 0)) continue;
+            if (arrangement.sides[other] !== undefined || pillOf(other).out) count++;
+        }
         return (side < 0 ? leftRoom : rightRoom) / Math.max(1, count);
     }
     function labelFor(k) {
-        if (k === "more") {
-            const count = arrangement.overflow.length;
-            return count === 1 ? "1 more activity" : count + " more activities";
-        }
         if (k === "agents") {
             const a = agentsSummary;
             const state = a.status === "needs" ? (a.needs > 1 ? a.needs + " need you" : "one needs you")
                 : a.status === "error" ? "one failed" : a.status === "working" ? "working" : a.status === "done" ? "done" : "";
             return "Agents, " + a.total + (state ? ", " + state : "");
         }
-        return ({ask: "Needs you", fail: "Failed agent", music: "Now Playing", sys: "System status", limits: "Usage limits", min: "Restore minimized window"})[k] || k;
+        if (k === "sys" && Alerts.active.length) return "Warning, " + Alerts.active[0].title;
+        return ({ask: "Needs you", fail: "Failed agent", music: "Now Playing", sys: "System status", updates: "Updates", limits: "Usage limits", custom: "Status", caffeine: "Caffeine", min: "Restore minimized window"})[k] || k;
     }
     property var overflowSelection: []
     function openOverflow(how) {
@@ -384,17 +441,18 @@ Item {
     }
     function glyphFor(k) {
         if (k === "sys" && Alerts.active.length) return Alerts.active[0].glyph;
-        return ({ask: "\u{f0026}", fail: "\u{f0029}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f06b0}", limits: "\u{f0873}", min: "\u{f05b6}"})[k] || "";
+        if (k === "updates" && !Updates.fresh && !Updates.running && Sweep.fresh) return "\u{f00e2}";
+        return ({ask: "\u{f0026}", fail: "\u{f0029}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f0026}", updates: "\u{f06b0}", limits: "\u{f0873}", custom: UserCapsules.latest && UserCapsules.latest.glyph ? UserCapsules.latest.glyph : "\u{f0765}", caffeine: "\u{f0176}", min: "\u{f05b6}"})[k] || "";
     }
     readonly property bool hovered: pills.some(p => p.enabled && p.hovered)
-    Component.onCompleted: { hoverFade = hoverCardShown ? 1 : 0; t3FinishedWas = T3Code.finished; agentsDoneWas = agentsDone.length; if (limitsNow.items.length) limits = limitsNow; }
+    Component.onCompleted: { seenKeys = activeKeys.slice(); hoverFade = hoverCardShown ? 1 : 0; t3FinishedWas = T3Code.finished; agentsDoneWas = agentsDone.length; if (limitsNow.items.length) limits = limitsNow; }
 
     // What waits on you, by capsule: the light goes on what's asking
     // (IslandBar keeps its own rim for what's still in the island).
     readonly property bool agentsNeed: Agents.tally.needs > 0
     readonly property bool agentsHold: agentsPill.shown || (on && agentsMasked)
     // For the window's input mask (IslandBar): what's out takes clicks.
-    readonly property var pills: [agentsPill, musicPill, sysPill, limitsPill, customPill, caffeinePill, minPill, morePill]
+    readonly property var pills: [agentsPill, musicPill, sysPill, updatesPill, limitsPill, customPill, caffeinePill, minPill]
     // Is this point (in this item's coordinates) on a capsule, or within
     // `margin` of one? A capsule is its own target: the island does not take
     // a pointer that is on its way to one for a pointer reaching the island.
@@ -415,8 +473,7 @@ Item {
         // them; right-click does that where there's one to go to).
         property string panel: ""
         function openPanel(how = "pointer") {
-            if (name === "more") split.openOverflow(how);
-            else if (panel) Island.open(panel, split.bar.screenName, how);
+            if (panel) Island.open(panel, split.bar.screenName, how);
         }
         function activate(how = "pointer") {
             if (name === "limits") {
@@ -447,6 +504,16 @@ Item {
         readonly property var lane: split.placement(name)
         readonly property int side: lane || 1
         readonly property bool belowNotch: lane === 0
+        readonly property var stack: split.stackOf(name)
+        readonly property bool stacked: !!stack && stack.members.length > 1
+        readonly property bool stackFront: stacked && stack.front === name
+        readonly property int stackDepth: stackFront ? Math.min(2, stack.members.length - 1) : 0
+        readonly property bool cycles: carousel || stacked
+        function step(delta) {
+            if (stacked) split.stepStack(stack.side, delta);
+            else if (carousel) stepped(delta);
+        }
+        z: stackFront ? 2 : stacked ? 1 : 0
         // Never an empty capsule: what it holds decides too (a linger, or a
         // state its marks don't draw, left a black pill with nothing in it).
         readonly property bool shown: split.atRest && split.arrangement.sides[name] !== undefined
@@ -503,8 +570,8 @@ Item {
             }
         }
         Spring { id: sv; tier: pill.shown ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.002; target: pill.shown ? 1 : 0; Component.onCompleted: settle() }
-        // From 60 % tucked behind the edge to a gap clear of it.
-        readonly property real off: -w * 0.6 + (w * 0.6 + pillGap) * progress
+        // From 60 % tucked behind the edge; a stack's cards turn in place.
+        readonly property real off: stacked ? pillGap : -w * 0.6 + (w * 0.6 + pillGap) * progress
         x: (belowNotch ? (split.width - w) / 2 : side > 0 ? from + off : from - off - w) + swipeX.value
         readonly property real pullLine: Theme.swipeThreshold * 0.8
         readonly property real pullP: Math.max(0, Math.min(1, pull.value / pullLine))
@@ -512,9 +579,11 @@ Item {
         property bool dismissible: false
         property bool carousel: false
         property bool hasAlt: false
+        property bool mergeable: false
         signal dismissed()
         signal stepped(int delta)
         signal altActivated()
+        signal merged()
         y: split.topY + (belowNotch ? split.h + Theme.s2 : Math.round((split.h - split.ph) / 2)) + Math.max(0, pull.value) * 0.6 + Math.min(0, pull.value)
         Spring { id: pull; tier: Theme.springFast; target: 0; epsilon: 0.2 }
         Spring { id: swipeX; tier: Theme.springFast; target: 0; epsilon: 0.2 }
@@ -528,7 +597,7 @@ Item {
         DragHandler {
             id: pullDrag
             parent: hitTarget
-            enabled: pill.enabled && (pill.panel !== "" || pill.dismissible || pill.carousel) && pill.name !== "more"
+            enabled: pill.enabled && (pill.panel !== "" || pill.dismissible || pill.cycles || pill.mergeable)
             target: null
             dragThreshold: 4
             property real grabY: 0
@@ -562,7 +631,8 @@ Item {
                     vy: vy,
                     pullLine: pill.pullLine,
                     dismissible: pill.dismissible,
-                    carousel: pill.carousel,
+                    carousel: pill.cycles,
+                    mergeable: pill.mergeable,
                     swipeThreshold: Theme.swipeThreshold,
                     swipeFlick: Theme.swipeFlick
                 });
@@ -571,11 +641,15 @@ Item {
                 swipeX.velocity = Theme.reduceMotion ? 0 : vx;
                 swipeX.target = outcome === "dismiss" ? -Theme.swipeThreshold * 1.4 : 0;
                 if (outcome === "next") {
-                    Qt.callLater(() => { if (ended === gesture && !active) pill.stepped(1); });
+                    Qt.callLater(() => { if (ended === gesture && !active) pill.step(1); });
                     return;
                 }
                 if (outcome === "prev") {
-                    Qt.callLater(() => { if (ended === gesture && !active) pill.stepped(-1); });
+                    Qt.callLater(() => { if (ended === gesture && !active) pill.step(-1); });
+                    return;
+                }
+                if (outcome === "merge") {
+                    Qt.callLater(() => { if (ended === gesture && !active) pill.merged(); });
                     return;
                 }
                 if (outcome === "dismiss" || outcome === "dismissUp") {
@@ -593,7 +667,7 @@ Item {
                 axis = IslandGestures.lockAxis(rawX, rawY, axis, 6);
                 if (axis === "x") {
                     const dx = grabX + rawX;
-                    swipeX.snap(dx <= 0 ? (pill.dismissible && !pill.carousel ? dx : -Theme.swipeDamp(-dx) * (pill.carousel ? 0.65 : 0.25)) : Theme.swipeDamp(dx) * (pill.carousel ? 0.65 : 0.25));
+                    swipeX.snap(dx <= 0 ? ((pill.dismissible || pill.mergeable) && !pill.cycles ? dx : -Theme.swipeDamp(-dx) * (pill.cycles ? 0.65 : 0.25)) : Theme.swipeDamp(dx) * (pill.cycles ? 0.65 : 0.25));
                     pull.snap(0);
                     return;
                 }
@@ -618,8 +692,8 @@ Item {
         Keys.onReturnPressed: activate("key")
         Keys.onEnterPressed: activate("key")
         Keys.onSpacePressed: activate("key")
-        Keys.onLeftPressed: e => { e.accepted = carousel; if (carousel) stepped(-1); }
-        Keys.onRightPressed: e => { e.accepted = carousel; if (carousel) stepped(1); }
+        Keys.onLeftPressed: e => { e.accepted = cycles; if (cycles) step(-1); }
+        Keys.onRightPressed: e => { e.accepted = cycles; if (cycles) step(1); }
         // Vertical slop adds a dense-desktop target without increasing the
         // painted capsule. Horizontal targets keep their allocated lanes.
         Item {
@@ -643,11 +717,61 @@ Item {
                 pill.activate();
             }
         }
+        WheelHandler {
+            parent: hitTarget
+            enabled: pill.enabled && pill.cycles
+            property real sum: 0
+            onWheel: event => {
+                if (wheelRest.running) return;
+                const px = event.pixelDelta, ad = event.angleDelta;
+                const sideways = Math.abs(px.x || ad.x) > Math.abs(px.y || ad.y);
+                const raw = sideways ? (px.x ? px.x * 3 : ad.x) : -(px.y ? px.y * 3 : ad.y);
+                sum += (event.inverted ? -1 : 1) * raw;
+                if (Math.abs(sum) < 120) return;
+                pill.step(sum > 0 ? 1 : -1);
+                sum = 0;
+                wheelRest.restart();
+            }
+        }
+        Timer { id: wheelRest; interval: 280 }
         FocusRing { cornerRadius: Math.min(split.ph * 0.42, Theme.r3) }
-        opacity: Math.min(1, sv.value * 2) * (1 - Math.min(0.65, Math.max(0, -swipeX.value) / (Theme.swipeThreshold * 1.6))) * (1 - Math.min(0.65, Math.max(0, -pull.value) / (Theme.swipeThreshold * 1.4)))
+        readonly property real fade: stacked ? Math.max(0, Math.min(1, shown ? (sv.value - 0.3) / 0.7 : (sv.value - 0.55) / 0.45))
+                                             : Math.min(1, sv.value * 2)
+        opacity: fade * (1 - Math.min(0.65, Math.max(0, -swipeX.value) / (Theme.swipeThreshold * 1.6))) * (1 - Math.min(0.65, Math.max(0, -pull.value) / (Theme.swipeThreshold * 1.4)))
         scale: 0.86 + 0.14 * sv.value
         transformOrigin: side > 0 ? Item.Left : Item.Right
 
+        Repeater {
+            model: pill.stackDepth
+            SquirclePill {
+                required property int index
+                readonly property int depth: index + 1
+                z: -1 - index
+                x: -4 + pill.w * 0.07 * depth
+                y: -4 + 3 * depth
+                width: pill.w * (1 - 0.14 * depth) + 8
+                height: split.ph + 8
+                spread: 4
+                radius: Math.min(split.ph * 0.42, Theme.r3)
+                fill: Qt.alpha(Theme.glassIsland, 0.62 - 0.2 * depth)
+                opacity: Math.max(0, Math.min(1, (pill.progress - 0.5) / 0.5))
+            }
+        }
+        Row {
+            visible: pill.stackFront && pill.stack.members.length > 2 && !pill.compact
+            z: 3
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: split.ph - 4
+            spacing: 2
+            Repeater {
+                model: pill.stackFront ? Math.min(4, pill.stack.members.length) : 0
+                Rectangle {
+                    required property int index
+                    width: 2.5; height: 2.5; radius: 1.25
+                    color: Qt.rgba(1, 1, 1, index === Math.min(3, pill.stack.index) ? 0.55 : 0.2)
+                }
+            }
+        }
         SquirclePill {
             visible: !pill.bare
             anchors { fill: parent; margins: -4 }
@@ -703,8 +827,8 @@ Item {
             anchors.centerIn: parent
             visible: pill.compact
             textFormat: Text.PlainText
-            text: pill.name === "more" ? "•" : split.glyphFor(pill.name)
-            font.family: pill.name === "more" ? Theme.compactFamily(Theme.wSemibold) : Theme.fontGlyph
+            text: split.glyphFor(pill.name)
+            font.family: Theme.fontGlyph
             font.pixelSize: Theme.tSub * Theme.textScale
             font.weight: Theme.wSemibold
             color: pill.toned ? pill.tone : Theme.textPrimary
@@ -768,11 +892,14 @@ Item {
         panel: "media"
         dismissible: true
         hasAlt: true
-        onDismissed: { split.musicHiddenKey = split.musicKey; if (split.bar.mediaDetached) split.bar.mediaDetached = false; }
+        mergeable: !!split.bar.canAttachMedia
+        onMerged: if (split.bar.attachMedia) split.bar.attachMedia()
+        onDismissed: { split.musicHiddenKey = split.musicKey; }
         onAltActivated: { if (split.player) split.player.togglePlaying(); }
         stateKey: (split.player ? (split.player.trackTitle || "") : "") + ":" + (Media.playing ? "1" : "0")
-        tone: Media.playing ? Media.artColor : "transparent"
-        attention: Media.playing
+        readonly property var calm: IslandCarousel.calmTone(Media.artColor.r, Media.artColor.g, Media.artColor.b)
+        tone: Media.playing ? Qt.rgba(calm.r, calm.g, calm.b, calm.a) : "transparent"
+        attention: false
         Row {
             id: musicPillRow
             spacing: Theme.s1
@@ -783,7 +910,7 @@ Item {
                     visible: Media.playing
                     anchors { fill: parent; margins: -2 }
                     radius: Theme.r1 - 1
-                    color: Qt.alpha(Media.artColor, 0.26)
+                    color: Qt.rgba(musicPill.calm.r, musicPill.calm.g, musicPill.calm.b, 0.22)
                 }
                 ClippingRectangle {
                     anchors.fill: parent
@@ -808,7 +935,7 @@ Item {
                         radius: Theme.r1 - 3
                         color: "transparent"
                         border.width: 1
-                        border.color: Media.playing ? Qt.alpha(Media.artColor, 0.55) : Theme.edge(1)
+                        border.color: Media.playing ? Qt.rgba(musicPill.calm.r, musicPill.calm.g, musicPill.calm.b, 0.5) : Theme.edge(1)
                     }
                 }
             }
@@ -838,7 +965,7 @@ Item {
                     }
                 }
             }
-            Tip { text: (split.player ? (Media.title(split.player) || split.player.identity || "Playing") : "") + (Media.playing ? " · playing" : " · paused") + "\nClick: Now Playing · right-click: play/pause · swipe up: hide"; shown: musicPill.hovered; below: true }
+            Tip { text: (split.player ? (Media.title(split.player) || split.player.identity || "Playing") : "") + (Media.playing ? " · playing" : " · paused") + "\nClick: Now Playing · right-click: play/pause · swipe up: hide" + (musicPill.mergeable ? " · swipe left: into the notch" : ""); shown: musicPill.hovered; below: true }
         }
     }
 
@@ -866,7 +993,7 @@ Item {
             : split.agentsStatus === "error" ? Theme.red
             : split.agentsStatus === "done" ? Theme.green
             : "transparent"
-        attention: split.agentsReminding || split.agentsStatus === "error"
+        attention: split.agentsStatus === "needs" || split.agentsStatus === "error"
         readonly property bool fanned: agentsPill.hovered || Island.rehearseHover === "agents" || Island.rehearseHover === "ask"
         Spring { id: fanSpring; tier: Theme.springFast; target: agentsPill.fanned ? 1 : 0; epsilon: 0.005; Component.onCompleted: settle() }
         Row {
@@ -909,13 +1036,12 @@ Item {
         }
     }
 
-    // ── System news: updates waiting, a warning, a used-up limit ──
+    // ── A warning (amber, red); the news beside it is calm ──
     Pill {
         id: sysPill
         name: "sys"
-        stateKey: Alerts.active.length ? Alerts.active[0].level + Alerts.active[0].id : Updates.fresh ? "updates" : Sweep.fresh ? "sweep" : ""
-        // Pulled: what it's saying most loudly (a warning, else updates, else idle projects, else a used-up limit).
-        panel: Alerts.active.length ? "system" : Updates.fresh || Updates.running ? "updates" : Sweep.fresh ? "sweep" : "updates"
+        stateKey: Alerts.active.length ? Alerts.active[0].level + Alerts.active[0].id : ""
+        panel: "system"
         tone: Alerts.active.length ? (Alerts.active[0].level === "crit" ? Theme.red : Theme.orange) : "transparent"
         attention: Alerts.active.length > 0
         dismissible: true
@@ -924,6 +1050,22 @@ Item {
             id: sysMarks
             bar: split.bar
             showLimit: false
+            showUpdates: false
+        }
+    }
+
+    Pill {
+        id: updatesPill
+        name: "updates"
+        stateKey: Updates.running ? "run" : Updates.fresh ? "updates" : Sweep.fresh ? "sweep" : ""
+        panel: Updates.fresh || Updates.running ? "updates" : Sweep.fresh ? "sweep" : "updates"
+        dismissible: true
+        onDismissed: { split.updatesHidden = split.updatesKey; updatesLinger.stop(); }
+        SysMarks {
+            id: updatesMarks
+            bar: split.bar
+            showLimit: false
+            showWarn: false
             quiet: split.activity !== "" && split.activity !== "media"
             updateOffStage: Updates.running && split.activity !== "update"
         }
@@ -1082,18 +1224,28 @@ Item {
         }
     }
 
-    Pill {
-        id: morePill
-        name: "more"
-        panel: "activities"
-        needs: split.arrangement.overflow.some(k => split.pillOf(k).attention)
-        Label {
-            text: "+" + Math.max(1, split.arrangement.overflow.length)
-            size: Theme.tFootnote
-            weight: Theme.wSemibold
-            tabular: true
-            color: morePill.needs ? Theme.orange : Theme.textSecondary
-        }
+    function stateFor(k) {
+        if (k === "agents") { const a = agentsSummary; return a.status === "needs" ? (a.needs > 1 ? a.needs + " need you" : "Needs you") : a.status === "error" ? "Failed" : a.status === "working" ? "Working" : a.status === "done" ? "Done" : ""; }
+        if (k === "music") return Media.playing ? "Playing" : "Paused";
+        if (k === "sys") return Alerts.active.length ? (Alerts.active[0].level === "crit" ? "Critical" : "Warning") : "";
+        if (k === "updates") return Updates.running ? "Updating" : Updates.fresh ? (Updates.total > 99 ? "99+" : String(Updates.total)) + " waiting" : Sweep.fresh ? Sweep.compact : "";
+        if (k === "limits") return limitActive ? limitActive.label : "";
+        if (k === "custom") return UserCapsules.latest ? UserCapsules.latest.text : "";
+        if (k === "caffeine") return Caffeine.endsText;
+        if (k === "min") return minimized.length + (minimized.length === 1 ? " window" : " windows");
+        return "";
+    }
+    function titleFor(k) {
+        if (k === "music" && player) return Media.title(player) || player.identity || "Now Playing";
+        if (k === "sys" && Alerts.active.length) return Alerts.active[0].title;
+        if (k === "agents") return "Agents · " + agentsSummary.total;
+        return labelFor(k);
+    }
+    function sourceFor(k) {
+        if (k === "music" && player) return player.trackArtUrl || "";
+        if (k === "agents" && agentsSummary.avatars.length) return Kittymux.brand(agentsSummary.avatars[0].agent);
+        if (k === "limits" && limitActive) return limitActive.brand || "";
+        return "";
     }
 
     Loader {
@@ -1111,9 +1263,19 @@ Item {
                 property int hot: -1
                 readonly property bool floats: true
                 readonly property bool isAgents: split.heldHoverKind === "agents"
-                readonly property Item anchorPill: isAgents ? agentsPill : limitsPill
+                readonly property bool isStack: split.heldHoverKind === "stack" && !!split.heldStack
+                readonly property Item anchorPill: isStack ? split.pillOf(split.heldStack.front) : isAgents ? agentsPill : limitsPill
                 readonly property var fanData: isAgents ? IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 6) : ({ rows: [], more: 0 })
-                readonly property var rows: isAgents
+                readonly property var rows: isStack
+                    ? split.heldStack.members.map(k => ({
+                        source: split.sourceFor(k), glyph: split.glyphFor(k), icon: "",
+                        title: split.titleFor(k),
+                        state: split.stateFor(k),
+                        loud: split.urgentKeys.indexOf(k) >= 0,
+                        tone: split.pillOf(k).toned ? split.pillOf(k).tone : Theme.textSecondary,
+                        front: k === split.heldStack.front,
+                        stackKey: k }))
+                    : isAgents
                     ? fanData.rows.map(r => ({
                         source: Kittymux.brand(r.agent), icon: "robot",
                         title: r.task ? r.who + " · " + r.task : r.who,
@@ -1129,10 +1291,11 @@ Item {
                         tone: p.tone === "out" ? Theme.red : Theme.orange,
                         bar: Math.max(0, Math.min(1, (p.usedPct || 0) / 100)),
                         limit: p }))
-                readonly property int more: isAgents ? fanData.more : Math.max(0, split.shownLimitList.length - 6)
+                readonly property int more: isStack ? 0 : isAgents ? fanData.more : Math.max(0, split.shownLimitList.length - 6)
                 function choose(row) {
                     split.closeHoverCard();
-                    if (row.limit) {
+                    if (row.stackKey) split.pillOf(row.stackKey).activate();
+                    else if (row.limit) {
                         if (row.limit.id) Limits.usageTab = row.limit.id;
                         Island.open("usage", split.bar.screenName, "pointer");
                     } else if (row.ask || !Agents.go(row.raw)) agentsPill.openPanel("pointer");
@@ -1152,9 +1315,10 @@ Item {
                     xScale: Theme.reduceMotion ? 1 : 0.96 + 0.04 * hoverCard.k
                     yScale: xScale
                 }
-                MenuSurface { anchors.fill: parent; radius: Theme.r2 }
+                MenuSurface { anchors.fill: parent; radius: Theme.r3 }
                 FluidHighlight {
                     radius: Theme.r1
+                    inset: -Theme.s1
                     target: hoverCard.hot >= 0 && hoverCard.hot < fanRep.count ? fanRep.itemAt(hoverCard.hot) : null
                 }
                 Column {
@@ -1237,11 +1401,19 @@ Item {
                                         smooth: true; mipmap: true
                                     }
                                     Icon {
-                                        visible: !rowBrand.visible
+                                        visible: !rowBrand.visible && !fanRow.modelData.glyph
                                         anchors.centerIn: parent
                                         name: fanRow.modelData.icon || "robot"
                                         size: Theme.sp(12)
                                         color: Theme.textSecondary
+                                    }
+                                    Text {
+                                        visible: !rowBrand.visible && !!fanRow.modelData.glyph
+                                        anchors.centerIn: parent
+                                        textFormat: Text.PlainText
+                                        text: fanRow.modelData.glyph || ""
+                                        font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(12)
+                                        color: fanRow.modelData.loud ? fanRow.modelData.tone : Theme.textSecondary
                                     }
                                 }
                                 Label {
