@@ -7,9 +7,12 @@ PartOf=graphical-session.target
 Type=simple
 UMask=0077
 ExecStart=%h/.local/share/kuwai/bin/kuwai-reaper bridge-fg
+KillSignal=SIGINT
+KillMode=control-group
+TimeoutStopSec=15
 Restart=on-failure
 RestartSec=2
-Environment=GSK_RENDERER=cairo
+Environment=REAPER_IDLE_EXIT_SECS=600
 
 [Install]
 WantedBy=graphical-session.target

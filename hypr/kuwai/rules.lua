@@ -131,7 +131,7 @@ rule({ name = "warp-tile", match = { class = "^dev\\.warp\\.Warp$" }, tile = tru
 rule({ name = "xwaylandvideobridge", match = { class = "^(xwaylandvideobridge)$" }, no_initial_focus = true, no_focus = true, no_anim = true, no_blur = true, opacity = "0.0 override", float = true, max_size = "1 1" })
 rule({ name = "pypr-noanim", match = { tag = "pypr_noanim" }, no_anim = true })
 
-layer({ name = "xray-default", match = { namespace = "negative:^(glass-osd|kuwai[-.].*|voxtype-osd|reaper-pill)$" }, xray = true })
+layer({ name = "xray-default", match = { namespace = "negative:^(glass-osd|kuwai[-.].*|voxtype-osd|reaper-.*)$" }, xray = true })
 
 layer({ name = "kuwai-glass", match = { namespace = "^kuwai-.*$" }, blur = true, ignore_alpha = 0.3, xray = false, no_anim = true })
 layer({ name = "kuwai-island-shape", match = { namespace = "^kuwai-(island|islandbar|osd|auth)$" }, ignore_alpha = 0.75 })
@@ -151,7 +151,8 @@ layer({ name = "launcher-dim", match = { namespace = "^(launcher)$" }, dim_aroun
 layer({ name = "vicinae-fast", match = { namespace = "^vicinae$" }, no_anim = true })
 layer({ name = "notifications", match = { namespace = "^(notifications|swaync-notification-window|swaync-control-center|shell:notifications)$" }, blur = true, ignore_alpha = 0.69, animation = "slide right" })
 layer({ name = "kittymux-panel", match = { namespace = "^kittymux-panel$" }, animation = "slide left" })
-layer({ name = "reaper-pill", match = { namespace = "^reaper-pill$" }, no_screen_share = true, blur = true, ignore_alpha = 0.7, xray = false, animation = "slide" })
+layer({ name = "reaper-glass", match = { namespace = "^reaper-(pill|toast|pin|pins-tray)$" }, blur = true, blur_popups = true, ignore_alpha = 0.3, xray = false, animation = "slide" })
+layer({ name = "reaper-freeze", match = { namespace = "^reaper-freeze$" }, no_anim = true, blur = false, xray = false })
 layer({ name = "instant", match = { namespace = "^(selection|hyprpicker|walker|overview|anyrun|indicator.*|osk|noanim|quickshell:overview|gtk4-layer-shell|t3-snap-shot)$" }, no_anim = true })
 
 pcall(hl.workspace_rule, { workspace = "special:special", gaps_out = 30 })
