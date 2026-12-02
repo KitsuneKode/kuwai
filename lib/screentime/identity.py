@@ -58,6 +58,7 @@ CURATED_CATEGORIES = {
     "satty": "design",
     "swappy": "design",
     "dev.kuwai.reaper": "design",
+    "io.github.kitsunekode.reaper": "design",
     "obsidian": "writing",
     "notion": "writing",
     "libreoffice": "writing",
