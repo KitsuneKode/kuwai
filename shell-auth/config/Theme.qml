@@ -125,6 +125,7 @@ Singleton {
         if (a) accent = vivid(a);
     }
     function reloadColors() {
+        kuwaiLookState.reload();
         kuwaiLook.reload();
         statercFile.reload();
         wallDcol.reload();
@@ -145,6 +146,14 @@ Singleton {
             root.themeName = n ? n[1] : "";
             root.recolor();
         }
+    }
+    FileView {
+        id: kuwaiLookState
+        path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/kuwai/look/state.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: kuwaiLook.reload()
     }
     FileView {
         id: kuwaiLook
@@ -272,6 +281,7 @@ Singleton {
     readonly property bool reduceMotion: prefsReduce || Quickshell.env("KUWAI_REDUCE_MOTION") === "1"
     property bool prefsReduce: false
     property bool trackpadNatural: true
+    property bool mouseNatural: false
     FileView {
         id: prefsFile
         path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/kuwai/prefs.json"
@@ -294,11 +304,13 @@ Singleton {
         printErrors: false
         onFileChanged: reload()
         onLoaded: {
-            let nat = "on";
+            let nat = "on", mnat = "off";
             for (const line of text().split("\n")) {
                 if (line.startsWith("ptr.trackpad-natural=")) nat = line.slice("ptr.trackpad-natural=".length).trim();
+                else if (line.startsWith("ptr.mouse-natural=")) mnat = line.slice("ptr.mouse-natural=".length).trim();
             }
             root.trackpadNatural = nat === "on";
+            root.mouseNatural = mnat === "on";
         }
     }
 }

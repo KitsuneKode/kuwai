@@ -70,17 +70,36 @@ ShellRoot {
         stdout: StdioCollector { onStreamFinished: { root.myPid = text.trim(); pendingFile.setText(""); } }
     }
     onOpenChanged: syncPending()
+    property bool summonReading: false
+    property bool summonQueued: false
     FileView {
+        id: summonFile
         path: root.runtime + "/kuwai/auth-summon"
         watchChanges: true; printErrors: false
-        onFileChanged: reload()
+        onFileChanged: {
+            if (root.summonReading) { root.summonQueued = true; return; }
+            root.summonReading = true;
+            reload();
+        }
         onLoaded: {
+            root.summonReading = false;
             const n = (text().split("\n")[0] || "").trim();
             if (root.open && n && Quickshell.screens.some(s => s.name === n) && (root.tucked || n !== root.screenName)) {
                 root.screenName = n;
                 root.tucked = false;
                 Theme.reloadColors();
                 root.syncPending();
+            }
+            if (root.summonQueued) {
+                root.summonQueued = false;
+                Qt.callLater(() => { root.summonReading = true; summonFile.reload(); });
+            }
+        }
+        onLoadFailed: {
+            root.summonReading = false;
+            if (root.summonQueued) {
+                root.summonQueued = false;
+                Qt.callLater(() => { root.summonReading = true; summonFile.reload(); });
             }
         }
     }
@@ -263,6 +282,7 @@ ShellRoot {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "kuwai-auth"
             WlrLayershell.keyboardFocus: here ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            mask: Region { item: win.here ? backdrop : null }
 
             property real pullY: 0
             property bool swiping: false
@@ -297,6 +317,7 @@ ShellRoot {
             readonly property real dragK: Math.max(0, Math.min(1, win.pullY / Math.max(1, card.fullH - win.rest.h)))
 
             Rectangle {
+                id: backdrop
                 anchors.fill: parent
                 color: Qt.rgba(0, 0, 0, 0.36 * Math.min(1, win.p) * (1 - win.dragK * 0.7))
                 MouseArea {
@@ -354,20 +375,39 @@ ShellRoot {
                     tint: Qt.rgba(0, 0, 0, 0.9)
                 }
 
-                WheelHandler {
+                MouseArea {
+                    id: authWheel
+                    anchors.fill: parent
+                    z: 40
                     enabled: win.here
-                    acceptedDevices: PointerDevice.TouchPad
-                    blocking: false
-                    onWheel: event => {
-                        const raw = event.pixelDelta.y || event.angleDelta.y || 0;
-                        const up = (event.inverted || Theme.trackpadNatural ? -1 : 1) * raw;
-                        if (up > 0 || win.pullY > 0) {
-                            event.accepted = true;
-                            win.wheelSum = Math.max(0, win.wheelSum + up);
-                            win.pullY = Math.min(win.wheelSum, Math.max(0, card.fullH - win.rest.h));
-                            wheelSnap.restart();
+                    acceptedButtons: Qt.NoButton
+                    hoverEnabled: false
+                    onWheel: wheel => {
+                        const devType = wheel.device ? wheel.device.type : 0;
+                        const touch = devType === PointerDevice.TouchPad || wheel.pixelDelta.y !== 0 || wheel.pixelDelta.x !== 0 || wheel.phase !== Qt.NoScrollPhase;
+                        const phased = wheel.phase !== Qt.NoScrollPhase;
+                        const raw = phased ? (wheel.pixelDelta.y || 0) : (wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y : (wheel.angleDelta.y || 0) / 3);
+                        const nat = touch ? Theme.trackpadNatural : Theme.mouseNatural;
+                        const up = (wheel.inverted || nat ? -1 : 1) * raw;
+                        if (up === 0) { wheel.accepted = win.wheelSum > 0; return; }
+                        if (win.wheelSum === 0 && msgFlick.contentHeight > msgFlick.height + 1 && !msgFlick.atYEnd) {
+                            const mp = msgFlick.mapFromItem(authWheel, wheel.x, wheel.y);
+                            if (mp.x >= 0 && mp.y >= 0 && mp.x <= msgFlick.width && mp.y <= msgFlick.height) { wheel.accepted = false; return; }
+                        }
+                        if (up > 0 || win.wheelSum > 0) {
+                            const next = Math.max(0, win.wheelSum + up);
+                            win.wheelSum = next;
+                            if (next > 0) {
+                                wheel.accepted = true;
+                                win.pullY = Math.min(next, Math.max(0, card.fullH - win.rest.h));
+                                wheelSnap.restart();
+                            } else {
+                                wheel.accepted = false;
+                                wheelSnap.stop();
+                                win.pullY = 0;
+                            }
                         } else {
-                            event.accepted = false;
+                            wheel.accepted = false;
                         }
                     }
                 }
@@ -511,6 +551,7 @@ ShellRoot {
                                 size: Theme.tHeadline; weight: Theme.wSemibold
                             }
                             Flickable {
+                                id: msgFlick
                                 width: parent.width
                                 height: Math.min(contentHeight, Theme.sp(120))
                                 contentHeight: whole.implicitHeight
@@ -530,11 +571,16 @@ ShellRoot {
                             width: Theme.sp(28); height: width; radius: width / 2
                             anchors.top: parent.top
                             visible: !root.succeeded && !root.busy
+                            activeFocusOnTab: visible
                             color: tuckArea.containsMouse ? Theme.pillHover : Theme.wash(2)
-                            border.width: 1; border.color: Theme.edge(1)
+                            border.width: 1; border.color: tuckBtn.activeFocus ? Theme.accent : Theme.edge(1)
                             scale: tuckArea.pressed ? Theme.pressScaleSmall : 1
                             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                            Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
                             Behavior on scale { NumberAnimation { duration: tuckArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                            Keys.onReturnPressed: root.tuck()
+                            Keys.onEnterPressed: root.tuck()
+                            Keys.onSpacePressed: root.tuck()
                             Text {
                                 textFormat: Text.PlainText
                                 anchors.centerIn: parent

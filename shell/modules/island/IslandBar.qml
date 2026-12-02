@@ -632,13 +632,19 @@ Scope {
                 panelTracking = false;
                 if (had) pull = 0;
             }
-            function hasScrollable(item, x, y) {
+            function hasScrollable(item, x, y, up, momentum) {
                 if (!item || !item.visible || x < 0 || y < 0 || x > item.width || y > item.height) return false;
-                if (item.contentHeight !== undefined && item.contentHeight > item.height + 1 && item.interactive !== false) return true;
+                if (item.contentHeight !== undefined && item.contentHeight > item.height + 1 && item.interactive !== false) {
+                    if (up > 0 && item.atYEnd && !momentum) return false;
+                    return true;
+                }
                 const ch = item.children;
                 for (let i = ch.length - 1; i >= 0; i--) {
                     const c = ch[i];
-                    if (c && c.visible && hasScrollable(c, x - c.x, y - c.y)) return true;
+                    if (c && c.visible) {
+                        const pt = c.mapFromItem(item, x, y);
+                        if (hasScrollable(c, pt.x, pt.y, up, momentum)) return true;
+                    }
                 }
                 return false;
             }
@@ -1056,22 +1062,30 @@ Scope {
                 y: 0
                 width: win.shapeW
                 height: win.top + Math.max(frame.height, sh.value)
-                WheelHandler {
+                MouseArea {
                     id: panelWheelHandler
+                    anchors.fill: parent
                     enabled: win.panelHere
-                    acceptedDevices: PointerDevice.TouchPad
-                    blocking: false
-                    onWheel: event => {
+                    acceptedButtons: Qt.NoButton
+                    hoverEnabled: false
+                    onWheel: wheel => {
+                        const devType = wheel.device ? wheel.device.type : 0;
+                        const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase);
+                        if (!touch && !win.panelTracking) { wheel.accepted = false; return; }
+                        const phased = wheel.phase !== Qt.NoScrollPhase;
+                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, touch ? SessionState.trackpadNatural : SessionState.mouseNatural, phased);
+                        if (up === 0) { wheel.accepted = win.panelTracking; return; }
                         const fullH = Math.max(frame.height, sh.value);
-                        const up = PanelSwipe.wheelUpDelta(event.pixelDelta.y, event.angleDelta.y, event.inverted, SessionState.trackpadNatural);
-                        const localY = point.position.y - win.top;
+                        const localY = wheel.y - win.top;
                         const atEdge = PanelSwipe.fromEdge(localY, fullH, Math.max(win.backH, 36), 36);
-                        const freeBody = !atEdge && up > 0 && !win.hasScrollable(panelLoader.item, point.position.x - panelScope.x, localY - win.backH);
+                        const pt = panelLoader.item ? panelLoader.item.mapFromItem(panelWheelMask, wheel.x, wheel.y) : Qt.point(-1, -1);
+                        const momentum = wheel.phase === Qt.ScrollMomentum;
+                        const freeBody = !atEdge && up > 0 && !win.hasScrollable(panelLoader.item, pt.x, pt.y, up, momentum);
                         if (win.panelTracking || (up > 0 && (atEdge || freeBody))) {
-                            event.accepted = true;
+                            wheel.accepted = true;
                             win.wheelSwipe(up);
                         } else {
-                            event.accepted = false;
+                            wheel.accepted = false;
                         }
                     }
                 }
@@ -1173,18 +1187,34 @@ Scope {
                         cardWheel.sum = 0;
                     }
                 }
-                WheelHandler {
+                MouseArea {
                     id: cardWheel
+                    anchors.fill: parent
                     enabled: win.cardHere
+                    acceptedButtons: Qt.NoButton
+                    hoverEnabled: false
                     property real sum: 0
-                    onEnabledChanged: if (!enabled) { cardWheelLet.stop(); sum = 0; }
-                    onWheel: event => {
-                        const nat = event.device.type === PointerDevice.TouchPad ? SessionState.trackpadNatural : SessionState.mouseNatural;
-                        const up = PanelSwipe.wheelUpDelta(event.pixelDelta.y, event.angleDelta.y, event.inverted, nat);
+                    onEnabledChanged: if (!enabled) {
+                        cardWheelLet.stop();
+                        sum = 0;
+                        if (!win.panelTracking && !win.glanceDragging && !pushDrag.active) win.pull = 0;
+                    }
+                    onWheel: wheel => {
+                        const devType = wheel.device ? wheel.device.type : 0;
+                        const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase);
+                        const phased = wheel.phase !== Qt.NoScrollPhase;
+                        const nat = touch ? SessionState.trackpadNatural : SessionState.mouseNatural;
+                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, nat, phased);
+                        if (up === 0) { wheel.accepted = sum > 0; return; }
                         sum = Math.max(0, sum + up);
                         if (sum > 0) {
+                            wheel.accepted = true;
                             win.pull = PanelSwipe.pullFor(sum, sh.value);
                             cardWheelLet.restart();
+                        } else {
+                            wheel.accepted = false;
+                            cardWheelLet.stop();
+                            win.pull = 0;
                         }
                     }
                 }

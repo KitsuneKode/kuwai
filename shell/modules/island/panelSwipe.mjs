@@ -24,17 +24,34 @@ export function closes(pull, vy, threshold, flick) {
 }
 
 /**
+ * True when a wheel event came from two-finger touchpad scrolling rather than
+ * a discrete mouse wheel (Wayland attaches finger scrolling to the seat's
+ * primary PointerDevice.Mouse with non-zero pixelDelta or ScrollPhase).
+ * @param {number} deviceType
+ * @param {number} pixelY
+ * @param {number} pixelX
+ * @param {number} [phase]
+ */
+export function isTouchpadWheel(deviceType, pixelY, pixelX, phase) {
+    return deviceType === 2 || pixelY !== 0 || pixelX !== 0 || (phase !== undefined && phase !== 0);
+}
+
+/**
  * Physical finger-up delta from a touchpad/wheel event. On Wayland (Hyprland),
  * natural_scroll inverts the axis before Qt sees it without setting
  * event.inverted, so swiping fingers UP arrives as a negative delta.
+ * When a phased touchpad scroll emits a zero rounded pixelDelta frame, do not
+ * fall back to angleDelta (which would inflate distance).
  * @param {number} pixelY
  * @param {number} angleY
  * @param {boolean} inverted
- * @param {boolean} trackpadNatural
+ * @param {boolean} natural
+ * @param {boolean} [phased]
  */
-export function wheelUpDelta(pixelY, angleY, inverted, trackpadNatural) {
-    const raw = pixelY || angleY || 0;
-    return (inverted || trackpadNatural ? -1 : 1) * raw;
+export function wheelUpDelta(pixelY, angleY, inverted, natural, phased = false) {
+    const raw = phased ? (pixelY || 0) : (pixelY !== 0 ? pixelY : (angleY || 0) / 3);
+    if (raw === 0) return 0;
+    return (inverted || natural ? -1 : 1) * raw;
 }
 
 /**

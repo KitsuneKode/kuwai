@@ -143,17 +143,24 @@ Item {
     // Pull it down for everything (or up to put it away): the island follows
     // the pointer and the release decides on distance or speed (IslandBar).
     Fling { id: pullFling }
-    WheelHandler {
+    MouseArea {
+        id: glanceWheelArea
+        anchors.fill: parent
+        z: 40
         enabled: glance.bar.grown && !glance.bar.hoverFull && !glance.bar.panelHere
-        acceptedDevices: PointerDevice.TouchPad
-        blocking: false
-        onWheel: event => {
-            const up = PanelSwipe.wheelUpDelta(event.pixelDelta.y, event.angleDelta.y, event.inverted, SessionState.trackpadNatural);
+        acceptedButtons: Qt.NoButton
+        hoverEnabled: false
+        onWheel: wheel => {
+            const devType = wheel.device ? wheel.device.type : 0;
+            const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase);
+            if (!touch && !glance.bar.glanceDragging) { wheel.accepted = false; return; }
+            const phased = wheel.phase !== Qt.NoScrollPhase;
+            const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, touch ? SessionState.trackpadNatural : SessionState.mouseNatural, phased);
             if (up !== 0 || glance.bar.glanceDragging) {
-                event.accepted = true;
-                glance.bar.glanceWheel(up);
+                wheel.accepted = true;
+                if (up !== 0) glance.bar.glanceWheel(up);
             } else {
-                event.accepted = false;
+                wheel.accepted = false;
             }
         }
     }

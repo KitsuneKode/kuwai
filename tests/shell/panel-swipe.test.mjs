@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { pullFor, closes, fromEdge, wheelUpDelta } from '../../shell/modules/island/panelSwipe.mjs';
+import { pullFor, closes, fromEdge, wheelUpDelta, isTouchpadWheel } from '../../shell/modules/island/panelSwipe.mjs';
 
 const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
 const edge = readFileSync(new URL('../../shell/modules/island/PanelEdgeSwipe.qml', import.meta.url), 'utf8');
@@ -70,12 +70,13 @@ test('the grabber has a faint 32 x 3 handle and a single unclipped window-level 
   expect((bar.match(/win\.wheelSwipe\(up\)/g) || []).length).toBe(1);
 });
 
-test('a two-finger swipe tracks with no 90 px dead zone through the single non-blocking handler', () => {
+test('a two-finger swipe tracks with no 90 px dead zone through the single non-blocking click-free handler', () => {
   expect(bar).not.toMatch(/if \(sum < 90\) return/);
   const h = bar.slice(bar.indexOf('id: panelWheelHandler'), bar.indexOf('id: notchBand'));
-  expect(h).toMatch(/acceptedDevices: PointerDevice\.TouchPad/);
-  expect(h).toMatch(/blocking: false/);
-  expect(h).toMatch(/event\.accepted = false/);
+  expect(h).toMatch(/acceptedButtons: Qt\.NoButton/);
+  expect(h).toMatch(/hoverEnabled: false/);
+  expect(h).toMatch(/PanelSwipe\.isTouchpadWheel\(/);
+  expect(h).toMatch(/wheel\.accepted = false/);
   expect(h).toMatch(/win\.wheelSwipe\(up\)/);
 });
 
@@ -87,12 +88,17 @@ test('a click on the notch closes the open panel, and the notch takes input whil
   expect(bar).toMatch(/Region \{ item: notchBand\.visible \? notchBand : null \}/);
 });
 
-test('wheelUpDelta respects Wayland natural scrolling so swiping two fingers UP closes surfaces', () => {
+test('wheelUpDelta respects Wayland natural scrolling and phased touchpad frames without double inversion', () => {
   expect(wheelUpDelta(-18, 0, false, true)).toBe(18);
   expect(wheelUpDelta(18, 0, false, true)).toBe(-18);
   expect(wheelUpDelta(18, 0, false, false)).toBe(18);
   expect(wheelUpDelta(-18, 0, true, false)).toBe(18);
-  expect(wheelUpDelta(0, -120, false, true)).toBe(120);
+  expect(wheelUpDelta(-18, 0, true, true)).toBe(18);
+  expect(wheelUpDelta(0, -120, false, true, false)).toBe(40);
+  expect(wheelUpDelta(0, -120, false, true, true)).toBe(0);
+  expect(isTouchpadWheel(0, -12, 0, 2)).toBe(true);
+  expect(isTouchpadWheel(0, 0, 0, 0)).toBe(false);
+  expect(isTouchpadWheel(2, 0, 0, 0)).toBe(true);
   expect(bar).toMatch(/PanelSwipe\.wheelUpDelta\(/);
   expect(bar).toMatch(/win\.hasScrollable\(panelLoader\.item/);
 });

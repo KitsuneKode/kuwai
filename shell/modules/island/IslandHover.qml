@@ -951,16 +951,23 @@ Item {
             IslandStatus { anchors.verticalCenter: parent.verticalCenter; bar: hover.bar; showBluetooth: true }
         }
     }
-    WheelHandler {
-        acceptedDevices: PointerDevice.TouchPad
-        blocking: false
-        onWheel: event => {
-            const up = PanelSwipe.wheelUpDelta(event.pixelDelta.y, event.angleDelta.y, event.inverted, SessionState.trackpadNatural);
+    MouseArea {
+        id: hoverWheel
+        anchors.fill: parent
+        z: 40
+        acceptedButtons: Qt.NoButton
+        hoverEnabled: false
+        onWheel: wheel => {
+            const devType = wheel.device ? wheel.device.type : 0;
+            const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase);
+            if (!touch && !hover.bar.glanceDragging) { wheel.accepted = false; return; }
+            const phased = wheel.phase !== Qt.NoScrollPhase;
+            const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, touch ? SessionState.trackpadNatural : SessionState.mouseNatural, phased);
             if (up > 0 || hover.bar.glanceDragging) {
-                event.accepted = true;
-                hover.bar.glanceWheel(up);
+                wheel.accepted = true;
+                if (up !== 0) hover.bar.glanceWheel(up);
             } else {
-                event.accepted = false;
+                wheel.accepted = false;
             }
         }
     }

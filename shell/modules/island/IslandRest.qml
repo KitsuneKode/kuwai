@@ -1113,17 +1113,27 @@ Item {
         acceptedButtons: Qt.RightButton
         onTapped: rest.bar.toggleNotchMenu()
     }
-    WheelHandler {
+    MouseArea {
+        anchors.fill: parent
+        z: 40
         enabled: !rest.agentMoment
-        acceptedDevices: PointerDevice.TouchPad
+        acceptedButtons: Qt.NoButton
+        hoverEnabled: false
         property real sum: 0
-        onWheel: event => {
-            const down = -PanelSwipe.wheelUpDelta(event.pixelDelta.y, event.angleDelta.y, event.inverted, SessionState.trackpadNatural);
+        onEnabledChanged: if (!enabled) sum = 0
+        onWheel: wheel => {
+            const devType = wheel.device ? wheel.device.type : 0;
+            const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase);
+            if (!touch) { wheel.accepted = false; return; }
+            const phased = wheel.phase !== Qt.NoScrollPhase;
+            const down = -PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased);
+            if (down === 0) { wheel.accepted = sum > 0; return; }
             sum = down > 0 ? sum + down : 0;
+            wheel.accepted = sum > 0;
             if (sum < 60) return;
             sum = 0;
             if (rest.activity === "auth") { Island.summonAuth(rest.bar.screenName); return; }
-            if (!Notifs.centerOpen) Notifs.toggleCenter(point.position.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
+            if (!Notifs.centerOpen) Notifs.toggleCenter(wheel.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
         }
     }
 

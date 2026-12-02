@@ -688,7 +688,8 @@ Scope {
             if (!cardHover.hovered) linger.restart();
         }
 
-        function dismiss() { linger.stop(); leave.start(); }
+        function dismiss() { linger.stop(); osdWheelSnap.stop(); cardArea.wheelSum = 0; cardArea.swiping = false; card.pullY = 0; leave.start(); }
+        onMappedChanged: if (!mapped) { osdWheelSnap.stop(); cardArea.wheelSum = 0; cardArea.swiping = false; card.pullY = 0; }
 
         function stretch(direction) {
             trackScale.origin.x = direction > 0 ? 0 : track.width;
@@ -709,7 +710,7 @@ Scope {
             id: card
             property real reveal: 0
             property real pullY: 0
-            Behavior on pullY { enabled: !cardArea.swiping; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            Behavior on pullY { enabled: !cardArea.swiping && !osdWheelSnap.running; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             onRevealChanged: if (reveal <= 0.01) pullY = 0
             // In the island it grows out of the pill (≈ its rest size) instead of dropping in.
             width: hud.inIsland ? hud.islandW + (hud.cardW - hud.islandW) * reveal : hud.cardW
@@ -764,6 +765,7 @@ Scope {
                 property real pressY: 0
                 property bool flicked: false
                 property bool swiping: false
+                property real wheelSum: 0
                 onPressed: mouse => { pressY = mouse.y; flicked = false; swiping = false; }
                 onPositionChanged: mouse => {
                     if (!pressed || dragging) return;
@@ -772,6 +774,8 @@ Scope {
                         swiping = true;
                         flicked = true;
                         card.pullY = PanelSwipe.pullFor(up, hud.cardH - 34);
+                    } else if (swiping) {
+                        card.pullY = 0;
                     }
                 }
                 onReleased: {
@@ -793,11 +797,20 @@ Scope {
                 Accessible.onPressAction: root.openPage()
                 onWheel: wheel => {
                     if (!root.showTrack) {
-                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural);
-                        if (up > 0) {
-                            card.pullY = PanelSwipe.pullFor(card.pullY + up, hud.cardH - 34);
-                            if (card.pullY >= 28) hud.dismiss();
+                        const devType = wheel.device ? wheel.device.type : 0;
+                        const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase);
+                        const phased = wheel.phase !== Qt.NoScrollPhase;
+                        const nat = touch ? SessionState.trackpadNatural : SessionState.mouseNatural;
+                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, nat, phased);
+                        if (up === 0) return;
+                        wheelSum = Math.max(0, wheelSum + up);
+                        if (wheelSum > 0) {
+                            card.pullY = PanelSwipe.pullFor(wheelSum, hud.cardH - 34);
+                            if (wheelSum >= 28) { wheelSum = 0; osdWheelSnap.stop(); hud.dismiss(); }
                             else osdWheelSnap.restart();
+                        } else {
+                            osdWheelSnap.stop();
+                            card.pullY = 0;
                         }
                         return;
                     }
@@ -808,7 +821,7 @@ Scope {
                         wheelAcc -= wheelAcc > 0 ? 120 : -120;
                     }
                 }
-                Timer { id: osdWheelSnap; interval: 80; onTriggered: if (!cardArea.swiping) card.pullY = 0 }
+                Timer { id: osdWheelSnap; interval: 80; onTriggered: { cardArea.wheelSum = 0; if (!cardArea.swiping) card.pullY = 0; } }
             }
 
             // Glyph platter

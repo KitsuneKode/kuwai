@@ -37,7 +37,11 @@ test("the password prompt can be pulled back on the same screen and refreshes li
   expect(authQml).toContain("root.tucked = false;");
   expect(authQml).toContain("id: tuckGrabber");
   expect(authQml).toContain("id: tuckBtn");
+  expect(authQml).toContain("mask: Region { item: win.here ? backdrop : null }");
+  expect(authQml).toContain("activeFocusOnTab: visible");
+  expect(authQml).toContain("root.summonQueued");
   expect(authTheme).toContain("function reloadColors()");
+  expect(authTheme).toContain("kuwai/look/state.json");
   expect(authTheme).toContain("property bool trackpadNatural: true");
   expect(authNotch).toContain("notchGlassMid");
   expect(authNotch).toContain("PathCubic");

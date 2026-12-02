@@ -113,10 +113,10 @@ describe("islandGestures", () => {
         expect(fold).toMatch(/hover\.bar\.glanceRelease\(translation\.y, foldFling\.vy\(\)\)/);
         expect(fold).toMatch(/hover\.bar\.glancePull\(translation\.y\)/);
         expect(fold).toMatch(/width: 32; height: 3; radius: 1\.5/);
-        expect(hover).toMatch(/blocking: false/);
+        expect(hover).toMatch(/acceptedButtons: Qt\.NoButton/);
         expect(hover).toMatch(/hover\.bar\.glanceWheel\(up\)/);
         const glance = readFileSync(resolve(root, "shell/modules/island/IslandGlance.qml"), "utf8");
-        expect(glance).toMatch(/acceptedDevices: PointerDevice\.TouchPad/);
+        expect(glance).toMatch(/acceptedButtons: Qt\.NoButton/);
         expect(glance).toMatch(/glance\.bar\.glanceWheel\(up\)/);
         const bar = readFileSync(resolve(root, "shell/modules/island/IslandBar.qml"), "utf8");
         expect(bar).toMatch(/function glanceWheel\(up\)/);
