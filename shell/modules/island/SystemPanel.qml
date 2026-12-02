@@ -329,6 +329,11 @@ FocusScope {
                     text: "Cleanup ›"
                     size: Theme.tFootnote; weight: Theme.wMedium
                     color: cleanupArea.containsMouse ? Theme.textPrimary : Theme.accent
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Open Cleanup"
+                    Accessible.onPressAction: Island.switchTo("cleanup")
+                    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.switchTo("cleanup"); e.accepted = true; } }
                     MouseArea {
                         id: cleanupArea
                         anchors.fill: parent
