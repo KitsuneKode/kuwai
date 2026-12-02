@@ -12,7 +12,9 @@ Item {
     required property var bar
     property bool expanded: false
     width: Theme.cardW
-    implicitHeight: expanded ? Math.min(Theme.sp(140), Theme.sp(76) + Math.max(Theme.sp(40), detailScroll.contentHeight + 8)) : Theme.sp(72)
+    implicitHeight: expanded ? Math.min(Theme.sp(140), Theme.sp(76) + Math.max(Theme.sp(40), detailScroll.contentHeight + 8))
+                             : Math.max(Theme.sp(72), copyCol.implicitHeight + Theme.s5)
+    readonly property bool roomy: Theme.textScale >= 1.5
     readonly property bool calm: !!alert && alert.level === "info"
     readonly property color tone: !alert ? Theme.orange : alert.level === "crit" ? Theme.red : calm ? Theme.blue : Theme.orange
 
@@ -57,11 +59,13 @@ Item {
             id: copyCol
             width: parent.width
             spacing: expanded ? 4 : 2
-            Label { width: parent.width; elide: Text.ElideRight; text: banner.alert ? banner.alert.title : ""; size: Theme.tCallout; weight: Theme.wSemibold }
+            Label { width: parent.width; elide: Text.ElideRight; wrapMode: banner.roomy ? Text.Wrap : Text.NoWrap; maximumLineCount: banner.roomy ? 2 : 1
+                    text: banner.alert ? banner.alert.title : ""; size: Theme.tCallout; weight: Theme.wSemibold }
             Label {
                 id: detailLine
                 visible: !banner.expanded && text !== ""
                 width: parent.width; elide: Text.ElideRight
+                wrapMode: banner.roomy ? Text.Wrap : Text.NoWrap; maximumLineCount: banner.roomy ? 2 : 1
                 text: banner.alert ? banner.alert.detail || "" : ""
                 size: Theme.tSub; color: Theme.textSecondary
             }

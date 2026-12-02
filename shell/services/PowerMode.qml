@@ -39,6 +39,7 @@ Singleton {
     property var expect: null
     property string previous: ""
     property real autoAt: 0
+    readonly property bool pending: Settings.powerAuto && loadedSituation && !daemonUp && Power.SITUATIONS.includes(sit) && previous !== sit
     function switchedLately() { return Date.now() - autoAt < 6000; }
 
     function set(id) {
@@ -139,8 +140,14 @@ Singleton {
             const up = code === 0;
             const became = up && !root.daemonUp;
             root.daemonUp = up;
-            if (became && root.loadedSituation) settle.restart();
+            if (became && root.loadedSituation) { settle.interval = 1500; settle.restart(); }
         }
+    }
+    Process {
+        id: waiter
+        command: ["setpriv", "--pdeathsig", "KILL", "--", "gdbus", "wait", "--system", "--timeout", "0", "org.freedesktop.UPower.PowerProfiles"]
+        running: root.pending && !root.daemonUp && !root.pinned
+        onExited: code => { if (code === 0 && !probe.running) probe.running = true; }
     }
     function recheck() { if (!probe.running) probe.running = true; gpuFile.reload(); fwFile.reload(); }
 }
