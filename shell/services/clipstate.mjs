@@ -305,3 +305,23 @@ export function keysOf(b) {
     for (const p of b.pins) out.push("p:" + p.pin);
     return out;
 }
+
+/** @param {string} raw @param {number} nowSec @returns {{ active: boolean, id: string, since: number, target: string, pid: string }} */
+export function parseReaperRecording(raw, nowSec) {
+    const line = String(raw || "").trim().split("\n")[0] || "";
+    if (!line) return { active: false, id: "", since: 0, target: "", pid: "" };
+    const f = line.split("\t");
+    const id = (f[0] || "").trim();
+    if (!id) return { active: false, id: "", since: 0, target: "", pid: "" };
+    const parsedSince = f.length >= 2 ? Number(f[1]) : NaN;
+    const since = Number.isFinite(parsedSince) && parsedSince > 0 ? parsedSince : nowSec;
+    const target = f.length >= 3 ? f[2].trim() : "";
+    const rawPid = f.length >= 4 ? f[3].trim() : "";
+    const pid = /^[0-9]+$/.test(rawPid) ? rawPid : "";
+    return { active: true, id: id, since: since, target: target, pid: pid };
+}
+
+/** @param {string} cmdline @returns {boolean} */
+export function reaperCmdlineAlive(cmdline) {
+    return String(cmdline || "").indexOf("gpu-screen-recorder") >= 0;
+}

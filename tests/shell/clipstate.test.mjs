@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   MODES, OVERLAYS, parentOf, toggle, leave, surfaces, overlayCount, holdsOpen, route, escapeStep,
-  empty, hold, held, visible, withoutPins, withPins, canUndo, undo, commit, markGone, prune, toState, fromState, keysOf,
+  empty, hold, held, visible, withoutPins, withPins, canUndo, undo, commit, markGone, prune, toState, fromState, keysOf, parseReaperRecording, reaperCmdlineAlive,
 } from "../../shell/services/clipstate.mjs";
 
 const UNDO = 5000;
@@ -266,5 +266,22 @@ describe("undo for delete", () => {
 
   test("nothing held: the list is passed through untouched", () => {
     expect(visible(history, empty())).toBe(history);
+  });
+
+  test("parseReaperRecording parses extended and legacy markers", () => {
+    const ext = parseReaperRecording("vid-123\t1796215000\tDP-3\t4242\n", 1796215010);
+    expect(ext).toEqual({ active: true, id: "vid-123", since: 1796215000, target: "DP-3", pid: "4242" });
+
+    const legacy = parseReaperRecording("vid-old\n", 1796215010);
+    expect(legacy).toEqual({ active: true, id: "vid-old", since: 1796215010, target: "", pid: "" });
+
+    const badPid = parseReaperRecording("vid-1\t1796215000\tarea\t../evil\n", 1796215010);
+    expect(badPid.pid).toBe("");
+
+    expect(parseReaperRecording("", 100)).toEqual({ active: false, id: "", since: 0, target: "", pid: "" });
+
+    expect(reaperCmdlineAlive("/usr/bin/gpu-screen-recorder\0-w\0DP-3")).toBe(true);
+    expect(reaperCmdlineAlive("")).toBe(false);
+    expect(reaperCmdlineAlive("/usr/bin/bash\0-c\0sleep 10")).toBe(false);
   });
 });

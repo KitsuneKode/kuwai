@@ -33,13 +33,36 @@ Singleton {
     // ── Screen recording (bin/kuwai-rec), shown by the island ─────────────
     // recordSetup: the island's setup panel (source, audio, frame rate).
     property bool recordSetup: false
+    property real kuwaiRecSince: 0
+    property string kuwaiRecTarget: ""
+    property bool reaperRecDirReady: false
+    property real reaperRecSince: 0
+    property string reaperRecTarget: ""
+    property real reaperPendingSince: 0
+    property string reaperPendingTarget: ""
+    property string reaperRecPid: ""
     property real recSince: 0                  // epoch seconds while recording, else 0
     property string recTarget: ""
+    readonly property bool reaperRecording: kuwaiRecSince <= 0 && reaperRecSince > 0
+    function syncRecState() {
+        recSince = kuwaiRecSince > 0 ? kuwaiRecSince : reaperRecSince;
+        recTarget = kuwaiRecSince > 0 ? kuwaiRecTarget : reaperRecTarget;
+    }
+    function clearReaperRec() {
+        reaperPendingSince = 0;
+        reaperPendingTarget = "";
+        reaperRecSince = 0;
+        reaperRecTarget = "";
+        reaperRecPid = "";
+        syncRecState();
+    }
     property var recSaved: null                // { at, duration, path, thumb } just after a stop
     readonly property string recBin: Paths.bin + "/kuwai-rec"
+    readonly property string reaperBin: Paths.bin + "/kuwai-reaper"
     readonly property string recState: Paths.stateHome + "/kuwai/recording"
     function recordKey() {
-        if (recSince > 0) { recCmd.command = [recBin, "stop"]; recCmd.running = true; return; }
+        if (reaperRecording) { Apps.run([reaperBin, "stop"]); return; }
+        if (kuwaiRecSince > 0) { recCmd.command = [recBin, "stop"]; recCmd.running = true; return; }
         if (!recordSetup) { open = false; screen = Screens.screenNamed(Screens.focusedName); }
         recordSetup = !recordSetup;
     }
@@ -48,11 +71,15 @@ Singleton {
         recCmd.command = [recBin, "start", source, audio, String(fps), preset || "sharp"];
         recStartLater.restart();                 // let the island fold away first (a region pick follows)
     }
-    function stopRecording() { recCmd.command = [recBin, "stop"]; recCmd.running = true; }
+    function stopRecording() {
+        if (reaperRecording) { Apps.run([reaperBin, "stop"]); return; }
+        recCmd.command = [recBin, "stop"];
+        recCmd.running = true;
+    }
     Timer { id: recStartLater; interval: 260; onTriggered: recCmd.running = true }
     Process { id: recCmd }
     // A crashed recorder cannot update its state file; check only while recording.
-    Timer { interval: Theme.panelPollMs; repeat: true; running: root.recSince > 0; onTriggered: { if (!recCheck.running) recCheck.running = true; } }
+    Timer { interval: Theme.panelPollMs; repeat: true; running: root.kuwaiRecSince > 0; onTriggered: { if (!recCheck.running) recCheck.running = true; } }
     Process { id: recCheck; command: [root.recBin, "status"] }
     FileView {
         path: root.recState
@@ -62,10 +89,64 @@ Singleton {
         onLoaded: {
             const raw = text().trim(), f = raw.includes("\t") ? raw.split("\t") : raw.split(/\s+/);
             const since = Number(f[1]), valid = f.length >= 4 && Number.isFinite(since) && since > 0;
-            root.recSince = valid ? since : 0;
-            root.recTarget = valid ? f[3] : "";
+            root.kuwaiRecSince = valid ? since : 0;
+            root.kuwaiRecTarget = valid ? f[3] : "";
+            root.recSince = root.kuwaiRecSince > 0 ? root.kuwaiRecSince : (root.reaperRecSince || 0);
+            root.recTarget = root.kuwaiRecSince > 0 ? root.kuwaiRecTarget : (root.reaperRecTarget || "");
         }
-        onLoadFailed: { root.recSince = 0; root.recTarget = ""; }
+        onLoadFailed: { root.kuwaiRecSince = 0; root.kuwaiRecTarget = ""; root.syncRecState(); }
+    }
+    Process {
+        running: true
+        command: ["mkdir", "-p", Paths.runtime + "/reaper"]
+        onExited: root.reaperRecDirReady = true
+    }
+    FileView {
+        id: reaperRecView
+        path: root.reaperRecDirReady ? Paths.runtime + "/reaper/recording.active" : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            const r = ClipState.parseReaperRecording(text(), Date.now() / 1000);
+            if (!r.active) { root.clearReaperRec(); return; }
+            if (r.pid) {
+                root.reaperPendingSince = r.since;
+                root.reaperPendingTarget = r.target;
+                root.reaperRecPid = r.pid;
+                reaperRecAlive.reload();
+                return;
+            }
+            root.reaperPendingSince = 0;
+            root.reaperPendingTarget = "";
+            root.reaperRecPid = "";
+            root.reaperRecSince = r.since;
+            root.reaperRecTarget = r.target;
+            root.syncRecState();
+        }
+        onLoadFailed: root.clearReaperRec()
+    }
+    FileView {
+        id: reaperRecAlive
+        path: root.reaperRecPid ? "/proc/" + root.reaperRecPid + "/cmdline" : ""
+        printErrors: false
+        onLoaded: {
+            if (!ClipState.reaperCmdlineAlive(text())) { root.clearReaperRec(); return; }
+            if (root.reaperPendingSince > 0) {
+                root.reaperRecSince = root.reaperPendingSince;
+                root.reaperRecTarget = root.reaperPendingTarget;
+                root.reaperPendingSince = 0;
+                root.reaperPendingTarget = "";
+                root.syncRecState();
+            }
+        }
+        onLoadFailed: root.clearReaperRec()
+    }
+    Timer {
+        interval: Theme.panelPollMs
+        repeat: true
+        running: root.reaperRecSince > 0 && root.reaperRecPid !== ""
+        onTriggered: reaperRecAlive.reload()
     }
     FileView {
         path: root.recState + "-saved"
