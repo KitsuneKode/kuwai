@@ -70,7 +70,7 @@ FocusScope {
             return {
                 id: e.id, kind: e.kind || "bind", group: parts[0], sub: parts.slice(1).join(" · "),
                 text: e.text ? e.text.charAt(0).toUpperCase() + e.text.slice(1) : "",
-                name: e.name || "", on: !!e.on, keys: e.keys || "", altKeys: (e.alt || []).slice(),
+                name: e.name || "", on: !!e.on, fixed: !!e.fixed, keys: e.keys || "", altKeys: (e.alt || []).slice(),
                 caps: e.keys ? capsOf(e.keys) : [],
                 alt: (e.alt || []).slice(0, 1).map(capsOf)
             };
@@ -126,10 +126,15 @@ FocusScope {
     readonly property int count: rows.length ? rows.filter(r => !r.header && r.kind !== "more").length : 0
     onRowsChanged: {
         const keep = rows.findIndex(r => r.kind === "more");
-        current = keepMore && keep >= 0 ? keep : rows.findIndex(r => !r.header);
-        if (keepMore && keep >= 0) list.positionViewAtIndex(keep, ListView.Contain);
-        else list.positionViewAtBeginning();
+        const wantKeep = keepMore && keep >= 0;
+        current = wantKeep ? keep : rows.findIndex(r => !r.header);
         keepMore = false;
+        Qt.callLater(() => {
+            if (!list) return;
+            list.forceLayout();
+            if (wantKeep && current >= 0 && current < list.count) list.positionViewAtIndex(current, ListView.Contain);
+            else list.positionViewAtBeginning();
+        });
     }
     property bool keepMore: false
     onChipChanged: chipList.positionViewAtIndex(Math.max(0, chips.findIndex(c => c.id === chip)), ListView.Contain)
@@ -157,7 +162,7 @@ FocusScope {
         // Over Hyprland's socket (no process); ids are kuwai's own: b12, f:name, m:name.
         if (/^(b\d+|[fm]:[A-Za-z0-9_]+)$/.test(e.id)) Hyprland.dispatch("kuwai.run('" + e.id + "')");
     }
-    function canEdit(e) { return !!e && !e.header && e.kind === "bind" && runnable; }
+    function canEdit(e) { return !!e && !e.header && e.kind === "bind" && !e.fixed && runnable; }
     function edit(e) { if (canEdit(e)) Island.openShortcuts(e.text); }
 
     component ShortcutMark: Rectangle {

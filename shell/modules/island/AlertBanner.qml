@@ -101,7 +101,7 @@ Item {
         border.width: banner.calm ? 1 : 0
         border.color: Theme.edge(2)
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-        Label { id: goLabel; anchors.centerIn: parent; text: banner.alert && banner.alert.action ? banner.alert.action : "Details"; size: Theme.tSub; weight: Theme.wMedium; color: banner.calm ? Theme.textPrimary : banner.tone }
+        Label { id: goLabel; anchors.centerIn: parent; text: banner.alert && banner.alert.action ? banner.alert.action : "Details"; size: Theme.tSub; weight: Theme.wMedium; color: Theme.textPrimary }
         MouseArea {
             id: goArea
             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

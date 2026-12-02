@@ -118,13 +118,15 @@ export function chordQuery(query) {
 function fields(e) {
     const parts = String(e.group || "").split("|");
     const keys = [e.keys, e.def].concat(e.altKeys || []).filter(k => !!k).map(String);
+    const chordTokens = keys.map(k => keyTokens(k));
     return {
         title: String(e.text || "").toLowerCase(),
         group: parts[0].toLowerCase(),
         sub: (parts.slice(1).join(" ") + " " + String(e.sub || "")).trim().toLowerCase(),
         name: String(e.name || "").toLowerCase(),
         keys,
-        tokens: keys.reduce((/** @type {string[]} */ all, k) => all.concat(keyTokens(k)), [])
+        chordTokens,
+        tokens: chordTokens.reduce((/** @type {string[]} */ all, k) => all.concat(k), [])
     };
 }
 /** @param {string} w @returns {string[]} */
@@ -179,7 +181,9 @@ export function matchScore(e, query) {
     const chordHit = chord !== "" && f.keys.some(k => chordKey(k) === chord);
     if (q.includes("+") && words(q).every(keyish)) {
         if (chordHit) return 900 + chord.split("+").length / 1000;
-        return words(q).every(w => f.tokens.includes(keyNorm(w))) ? 200 : 0;
+        if (chord !== "") return 0;
+        const qToks = words(q).map(keyNorm);
+        return f.chordTokens.some(ct => qToks.every(qt => ct.includes(qt))) ? 200 : 0;
     }
     const per = words(q).map(w => wordScore(f, tw, w));
     const all = per.every(s => s > 0);

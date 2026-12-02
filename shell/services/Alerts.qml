@@ -79,13 +79,22 @@ Singleton {
     // for versions not told before (remembered across restarts), at most
     // every 6 h (a nightly package moves daily). Then shown in System.
     readonly property var updateKeys: Updates.total > 0 ? Updates.repoLive.concat(Updates.aurLive).map(p => p.name + "@" + (p.new || "")).concat(Updates.flatpak.map(p => p.id + "@" + (p.new || p.version || ""))) : []
+    readonly property string updateKeysSig: updateKeys.join("\n")
+    readonly property string updateNewsSig: (Updates.manualNews || []).map(x => String(x.title || "")).join("\n")
+    onUpdateKeysSigChanged: tellUpdates()
+    onUpdateNewsSigChanged: tellUpdates()
     FileView {
         id: told
         path: Paths.stateHome + "/kuwai/updates-told.json"
         blockLoading: true
         printErrors: false
     }
-    function toldData() { try { return JSON.parse(told.text() || "{}"); } catch (e) { return {}; } }
+    function toldData() {
+        try {
+            const v = JSON.parse(told.text() || "{}");
+            return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+        } catch (e) { return {}; }
+    }
     // Worth a banner: Arch news asking for a manual step, a new kernel, a big batch.
     readonly property int bigBatch: 15
     function updateNote(n, unseen, before, manual) {
@@ -100,19 +109,24 @@ Singleton {
     }
     function tellUpdates() {
         const n = Updates.total;
-        if (n <= 0 || !Settings.updatesAnnounce) return;
-        if (!Moments.settled || Moments.now || Moments.card || banner) { tellLater.restart(); return; }
+        const manual = (Updates.manualNews || []).map(x => String(x.title || "")).filter(x => x);
         const t = toldData();
-        const seen = t.keys || [];
+        const seen = Array.isArray(t.keys) ? t.keys : [];
+        if (n < bigBatch && (t.n || 0) >= bigBatch) {
+            told.setText(JSON.stringify({ at: t.at || 0, keys: seen, n: n, news: Array.isArray(t.news) ? t.news : [] }) + "\n");
+        }
+        if ((n <= 0 && !manual.length) || !Settings.updatesAnnounce) return;
+        if (!Moments.settled || Moments.now || Moments.card || banner) { tellLater.restart(); return; }
         const unseen = updateKeys.filter(k => seen.indexOf(k) < 0);
-        const note = updateNote(n, unseen, t, Updates.manualNews.map(x => String(x.title || "")));
+        const note = updateNote(n, unseen, t, manual);
         // Routine ones stay with the island's quiet pill, and stay untold: they
         // count toward the next note that is worth it.
         if (!note) return;
         const wait = (t.at || 0) > 0 ? 45 * 60 * 1000 - (Date.now() - t.at) : 0;
         if (wait > 0) { tellLater.interval = wait; tellLater.restart(); return; }
         tellLater.interval = 4000;
-        told.setText(JSON.stringify({ at: Date.now(), keys: updateKeys, n: n, news: (t.news || []).concat(note.news).slice(-12) }) + "\n");
+        const keptKeys = seen.concat(updateKeys.filter(k => seen.indexOf(k) < 0)).slice(-250);
+        told.setText(JSON.stringify({ at: Date.now(), keys: keptKeys, n: n, news: (Array.isArray(t.news) ? t.news : []).concat(note.news).slice(-12) }) + "\n");
         banner = note;
         bannerFor.restart();
     }
