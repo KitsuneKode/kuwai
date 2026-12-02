@@ -156,22 +156,36 @@ Scope {
             readonly property bool slotObscured: root.obscured || dpmsOff
             property bool interactiveFailed: false
             property bool pondReady: false
+            property bool pondStarted: false
             readonly property bool interactive: selection.mode === "pond"
-            onInteractiveChanged: { interactiveFailed = false; pondReady = false; pondRetry.stop(); }
+            onInteractiveChanged: { interactiveFailed = false; pondReady = false; pondStarted = false; pondRetry.stop(); }
             readonly property bool useInteractive: interactive && !interactiveFailed && !Theme.reduceMotion
-            readonly property bool wantInteractive: useInteractive && !covered && !slotObscured && root.batteryOk && !WallFx.liveHeld
-            onWantInteractiveChanged: if (!wantInteractive) { pondReady = false; if (interactiveFailed) { interactiveFailed = false; pondRetry.stop(); } }
+            readonly property bool pondWanted: useInteractive && !slotObscured && root.batteryOk && !WallFx.liveHeld
+            readonly property bool pondPaused: covered
+            readonly property bool wantInteractive: pondWanted && (pondStarted || !pondPaused)
+            onPondWantedChanged: if (!pondWanted) { pondReady = false; pondStarted = false; if (interactiveFailed) { interactiveFailed = false; pondRetry.stop(); } }
+            onPondPausedChanged: {
+                if (pondWanted && !pondPaused) pondStarted = true;
+                syncPondPause();
+            }
+            onPondReadyChanged: syncPondPause()
+            function syncPondPause() {
+                if (!pondProc.running || !pondReady) return;
+                pondProc.write(pondPaused ? "pause\n" : "resume\n");
+            }
             Timer { id: pondRetry; interval: 10000; onTriggered: slot.interactiveFailed = false }
             Process {
                 id: pondProc
                 running: slot.wantInteractive
+                stdinEnabled: true
                 command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-wall", "pond-surface", slot.modelData.name]
+                onStarted: { slot.pondStarted = true; if (slot.pondPaused) write("pause\n"); }
                 stdout: SplitParser {
                     onRead: line => { if (line.indexOf("Kuwai pond ready") >= 0) slot.pondReady = true; }
                 }
                 onExited: {
                     slot.pondReady = false;
-                    if (slot.wantInteractive) { slot.interactiveFailed = true; pondRetry.restart(); }
+                    if (slot.wantInteractive) { slot.interactiveFailed = true; slot.pondStarted = false; pondRetry.restart(); }
                 }
             }
             readonly property bool hasVideo: slot.video !== "" && !useInteractive

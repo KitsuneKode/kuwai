@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 import ctypes
+import os
 import signal
 import sys
+import time
 from pathlib import Path
 
 ctypes.CDLL("libgtk4-layer-shell.so", mode=ctypes.RTLD_GLOBAL)
@@ -17,6 +19,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell, WebKit
 
 
 SOFTWARE_RENDERERS = ("swiftshader", "llvmpipe", "softpipe", "software")
+FADE_IN_SECONDS = 0.28
 PROBE_JS = (
     "(() => {"
     "  const c = document.querySelector('canvas');"
@@ -24,7 +27,7 @@ PROBE_JS = (
     "  if (!gl) return '';"
     "  const info = gl.getExtension('WEBGL_debug_renderer_info');"
     "  const renderer = String((info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');"
-    "  return (window.__frames || 0) >= 1 ? renderer : '';"
+    "  return (window.__frames || 0) >= 2 ? renderer : '';"
     "})()"
 )
 
@@ -44,17 +47,35 @@ class PondApp(Gtk.Application):
         self.output = output
         self.page = Path(page).resolve().as_uri()
         self.ready = False
+        self.renderer = ""
+        self.paused = False
         self.exit_code = 0
         self.win = None
         self.view = None
         self.probe_id = 0
         self.timeout_id = 0
+        self.fade_id = 0
+        self.fade_start = 0.0
+        self.stdin_watch_id = 0
+        self.stdin_buf = b""
+
+    def cleanup(self):
+        for attr in ("probe_id", "timeout_id", "fade_id", "stdin_watch_id"):
+            source_id = getattr(self, attr, 0)
+            if source_id:
+                GLib.source_remove(source_id)
+                setattr(self, attr, 0)
 
     def fail(self, code, message=""):
         if message:
             print(message, file=sys.stderr, flush=True)
+        self.cleanup()
         self.exit_code = code
         self.quit()
+
+    def do_shutdown(self):
+        self.cleanup()
+        Gtk.Application.do_shutdown(self)
 
     def do_activate(self):
         display = Gdk.Display.get_default()
@@ -62,6 +83,10 @@ class PondApp(Gtk.Application):
         if monitor is None:
             self.fail(2, f"kuwai pond: output {self.output} not found")
             return
+
+        css = Gtk.CssProvider()
+        css.load_from_data(b"window, window.background { background: transparent; }")
+        Gtk.StyleContext.add_provider_for_display(display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         win = Gtk.ApplicationWindow(application=self)
         win.set_decorated(False)
@@ -108,8 +133,60 @@ class PondApp(Gtk.Application):
         win.present()
         self.win = win
         self.view = view
-        self.probe_id = GLib.timeout_add(250, self.probe_renderer)
+        self.probe_id = GLib.timeout_add(120, self.probe_renderer)
         self.timeout_id = GLib.timeout_add(10000, self.on_timeout)
+        self.attach_stdin()
+
+    def attach_stdin(self):
+        try:
+            fd = sys.stdin.fileno()
+            if os.isatty(fd):
+                return
+            os.set_blocking(fd, False)
+            self.stdin_watch_id = GLib.io_add_watch(
+                fd,
+                GLib.IOCondition.IN | GLib.IOCondition.HUP | GLib.IOCondition.ERR,
+                self.on_stdin,
+            )
+        except (OSError, ValueError):
+            pass
+
+    def apply_pause(self):
+        if not self.ready or self.view is None:
+            return
+        flag = "true" if self.paused else "false"
+        self.view.evaluate_javascript(f"window.koi && window.koi.set({{paused:{flag}}})", -1, None, None, None, None, None)
+
+    def on_stdin(self, fd, condition):
+        if condition & GLib.IOCondition.IN:
+            try:
+                chunk = os.read(fd, 4096)
+            except BlockingIOError:
+                return True
+            except OSError:
+                self.stdin_watch_id = 0
+                return False
+            if not chunk:
+                self.stdin_watch_id = 0
+                return False
+            self.stdin_buf += chunk
+            while b"\n" in self.stdin_buf:
+                line, self.stdin_buf = self.stdin_buf.split(b"\n", 1)
+                cmd = line.decode("utf-8", "ignore").strip().lower()
+                if cmd == "pause":
+                    self.paused = True
+                    self.apply_pause()
+                elif cmd == "resume":
+                    self.paused = False
+                    self.apply_pause()
+                elif cmd == "quit":
+                    self.cleanup()
+                    self.quit()
+                    return False
+        if condition & (GLib.IOCondition.HUP | GLib.IOCondition.ERR):
+            self.stdin_watch_id = 0
+            return False
+        return True
 
     def on_monitors_changed(self, _model, _pos, _removed, _added, display):
         if find_monitor(display, self.output) is None:
@@ -120,15 +197,32 @@ class PondApp(Gtk.Application):
         return True
 
     def on_timeout(self):
+        self.timeout_id = 0
         if not self.ready:
             self.fail(3, "kuwai pond: WebGL2 did not start in time")
         return False
 
     def probe_renderer(self):
         if self.ready or self.view is None:
+            self.probe_id = 0
             return False
         self.view.evaluate_javascript(PROBE_JS, -1, None, None, None, self.on_probe_done, None)
         return True
+
+    def on_fade_tick(self):
+        if self.view is None:
+            self.fade_id = 0
+            return False
+        t = min(1.0, (time.monotonic() - self.fade_start) / FADE_IN_SECONDS)
+        eased = 0.01 + 0.99 * (1.0 - (1.0 - t) ** 3)
+        self.view.set_opacity(eased)
+        if t < 1.0:
+            return True
+        self.fade_id = 0
+        print(f"Kuwai pond ready {self.output} {self.renderer}", flush=True)
+        if self.paused:
+            self.apply_pause()
+        return False
 
     def on_probe_done(self, view, result, _user_data):
         if self.ready:
@@ -145,8 +239,15 @@ class PondApp(Gtk.Application):
             self.fail(4, f"kuwai pond: refusing software WebGL renderer ({renderer})")
             return
         self.ready = True
-        view.set_opacity(1.0)
-        print(f"Kuwai pond ready {self.output} {renderer}", flush=True)
+        self.renderer = renderer
+        if self.probe_id:
+            GLib.source_remove(self.probe_id)
+            self.probe_id = 0
+        if self.timeout_id:
+            GLib.source_remove(self.timeout_id)
+            self.timeout_id = 0
+        self.fade_start = time.monotonic()
+        self.fade_id = GLib.timeout_add(16, self.on_fade_tick)
 
 
 def main():

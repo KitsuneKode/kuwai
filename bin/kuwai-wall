@@ -250,8 +250,8 @@ case "${1:-list}" in
             fi
             "$SCRIPT" target "$output" pond "$f" ;;
     pond-surface)
-            page=$(python3 "$POND/interactive.py" --path) || exit 1
-            exec env GDK_BACKEND=wayland python3 "$POND/pond_surface.py" "${2:?display name required}" "$page" ;;
+            page=$(python3 "$POND/interactive.py" 2>/dev/null || python3 "$POND/interactive.py" --path) || exit 1
+            exec env GDK_BACKEND=wayland GSK_RENDERER="${GSK_RENDERER:-gl}" python3 "$POND/pond_surface.py" "${2:?display name required}" "$page" ;;
     import) shift; import "$@" ;;
     list)   while IFS= read -r -d '' p; do basename "$p"; done < <(live_files) ;;
     poster) f=${2:?usage: kuwai-wall poster NAME|FILE}; [ -f "$f" ] || f=$(find -L "$LIB" -maxdepth 1 -iname "*$f*" | sort -V | head -1)

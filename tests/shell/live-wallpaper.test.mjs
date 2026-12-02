@@ -122,3 +122,12 @@ test('parseFrozen records only the matching screen for the current video', () =>
   stale.parseFrozen('DP-3 /run/frozen-DP-3.jpg\n');
   expect(stale.slot.frozenPath).toBe('');
 });
+
+test('interactive pond pauses over stdin when covered instead of respawning on workspace switch', () => {
+  const qml = read('shell/modules/wallpaper/LiveWallpaper.qml');
+  expect(qml).toMatch(/readonly property bool pondWanted:/);
+  expect(qml).toMatch(/readonly property bool pondPaused: covered/);
+  expect(qml).toMatch(/readonly property bool wantInteractive: pondWanted && \(pondStarted \|\| !pondPaused\)/);
+  expect(qml).toMatch(/stdinEnabled: true/);
+  expect(qml).toMatch(/pondProc\.write\(pondPaused \? "pause\\n" : "resume\\n"\)/);
+});
