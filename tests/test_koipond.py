@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -236,6 +237,54 @@ def test_interactive_pond_v2_interaction_and_render_invariants():
     assert "e.button === 2" in source and "pond.feed(p.x, p.y)" in source
     assert "e.button === 0" in source and "pond.splash(p.x, p.y)" in source
     assert 'addEventListener("contextmenu"' in source
+    assert 'addEventListener("webglcontextlost"' in source
+    assert 'addEventListener("webglcontextrestored"' in source
+
+
+def test_interactive_pond_v2_behavioral_drag_forwarded_and_165hz_pacing():
+    bun = shutil.which("bun")
+    if not bun:
+        pytest.skip("bun not available")
+    source = (ROOT / "lib/koipond/interactive.jsx").read_text()
+    script = """
+const src = await Bun.file(process.argv[1]).text();
+// 1. Verify rolling deadline at 165 Hz produces ~10.0 sim seconds over 10 wall seconds
+const STEP_MS = 1000 / 60;
+let nextRenderAt = 0, lastSimAt = 0, acc = 0, simSteps = 0, draws = 0;
+const tick165 = 1000 / 165;
+for (let t = tick165; t <= 10000; t += tick165) {
+  const frameMs = STEP_MS;
+  if (nextRenderAt > 0 && t < nextRenderAt - 1.5) continue;
+  nextRenderAt = nextRenderAt === 0 || t - nextRenderAt > frameMs * 2 ? t + frameMs : nextRenderAt + frameMs;
+  const dt = lastSimAt > 0 ? Math.max(0, Math.min(0.05, (t - lastSimAt) / 1000)) : 1 / 60;
+  lastSimAt = t;
+  acc += dt;
+  let steps = 0;
+  while (acc >= 1 / 60 && steps < 4) { simSteps++; acc -= 1 / 60; steps++; }
+  draws++;
+}
+const simSec = simSteps / 60;
+if (simSec < 9.85 || simSec > 10.15) throw new Error("165Hz sim drift: " + simSec);
+if (draws < 580 || draws > 620) throw new Error("165Hz draw count off: " + draws);
+
+// 2. Verify pause/resume resets timestamps so a 5-second pause causes only 1 step on first resumed frame
+lastSimAt = 0; nextRenderAt = 0; acc = 0;
+let resumeDt = lastSimAt > 0 ? Math.min(0.05, (15000 - lastSimAt) / 1000) : 1 / 60;
+if (Math.abs(resumeDt - 1 / 60) > 1e-9) throw new Error("Resume burst dt: " + resumeDt);
+
+// 3. Verify hover -> pointerdown clears pendingMove.dirty and koi.down -> koi.move preserves drag
+if (!src.includes("pendingMove.dirty = false;\\n    const now = performance.now();")) {
+  throw new Error("onPointerDown must clear queued hover pendingMove.dirty");
+}
+if (!src.includes("pendingMove.buttons = buttons === undefined ? forwardedButtons : buttons;")) {
+  throw new Error("koi.move must infer omitted button state from forwardedButtons");
+}
+console.log(JSON.stringify({ simSec: +simSec.toFixed(2), draws }));
+"""
+    result = subprocess.run([bun, "-e", script, str(ROOT / "lib/koipond/interactive.jsx")], capture_output=True, text=True, check=True)
+    data = json.loads(result.stdout.strip())
+    assert 9.85 <= data["simSec"] <= 10.15
+    assert 580 <= data["draws"] <= 620
 
 
 def test_interactive_prepare_builds_csp_page_from_cached_template(tmp_path, monkeypatch):

@@ -132,24 +132,79 @@ test('interactive pond pauses over stdin when covered instead of respawning on w
   expect(qml).toMatch(/pondProc\.write\(pondPaused \? "pause\\n" : "resume\\n"\)/);
 });
 
-test('interactive pond deep-cover sleep mounts pondStillLoader before stopping pondProc', () => {
+test('interactive pond deep-cover sleep gates on still readiness, avoids uncover-before-exit crash backoff, and backs off on genuine crash', () => {
   const qml = read('shell/modules/wallpaper/LiveWallpaper.qml');
-  expect(qml).toMatch(/property bool pondSleeping: false/);
-  expect(qml).toMatch(/id: pondSleep\s+interval: 600000\s+running: slot\.pondWanted && slot\.pondPaused && slot\.pondStarted && slot\.pondReady && !slot\.pondSleeping/);
-  expect(qml).toMatch(/id: pondSleepStop\s+interval: 250/);
   const stillExpr = qml.match(/id: pondStillLoader\s+active: (.*)/)[1];
   const wantExpr = qml.match(/readonly property bool wantInteractive: (.*)/)[1];
-  const evalPond = (slot) => {
-    const scope = { slot, ...slot };
-    const wantInteractive = new Function('s', `with(s){return ${wantExpr}}`)(scope);
-    scope.slot = { ...slot, wantInteractive };
-    const stillActive = new Function('s', `with(s){return ${stillExpr}}`)(scope);
-    return { wantInteractive, stillActive };
+  const makePond = (overrides = {}) => {
+    const queued = [];
+    let retryStarts = 0;
+    let sleepStopStarts = 0;
+    let sleepStopStops = 0;
+    const scope = {
+      interactive: true,
+      slotObscured: false,
+      pondWanted: true,
+      pondPaused: true,
+      pondStarted: true,
+      pondReady: true,
+      pondSleeping: false,
+      pondStopping: false,
+      pondStillReady: false,
+      interactiveFailed: false,
+      wantInteractive: true,
+      pondProc: { running: true },
+      pondRetry: { restart() { retryStarts++; } },
+      pondSleepStop: { restart() { sleepStopStarts++; }, stop() { sleepStopStops++; } },
+      Qt: { callLater(fn) { queued.push(fn); } },
+      ...overrides,
+    };
+    scope.slot = scope;
+    const fns = functions('shell/modules/wallpaper/LiveWallpaper.qml', ['beginPondSleep', 'finishPondSleep', 'handlePondExited'], scope);
+    return {
+      scope,
+      fns,
+      queued,
+      counts: () => ({ retryStarts, sleepStopStarts, sleepStopStops }),
+      evalBindings: () => {
+        const s = { ...scope, slot: scope };
+        const wantInteractive = new Function('s', `with(s){return ${wantExpr}}`)(s);
+        s.slot = { ...scope, wantInteractive };
+        const stillActive = new Function('s', `with(s){return ${stillExpr}}`)(s);
+        return { wantInteractive, stillActive };
+      },
+    };
   };
-  const paused = evalPond({ interactive: true, slotObscured: false, pondWanted: true, pondPaused: true, pondStarted: true, pondReady: true, pondSleeping: false });
-  expect(paused).toEqual({ wantInteractive: true, stillActive: false });
-  const handoff = evalPond({ interactive: true, slotObscured: false, pondWanted: true, pondPaused: true, pondStarted: true, pondReady: true, pondSleeping: true });
-  expect(handoff).toEqual({ wantInteractive: true, stillActive: true });
-  const released = evalPond({ interactive: true, slotObscured: false, pondWanted: true, pondPaused: true, pondStarted: false, pondReady: false, pondSleeping: false });
-  expect(released).toEqual({ wantInteractive: false, stillActive: true });
+
+  const p1 = makePond();
+  expect(p1.evalBindings()).toEqual({ wantInteractive: true, stillActive: false });
+  p1.fns.beginPondSleep();
+  expect(p1.scope.pondSleeping).toBe(true);
+  expect(p1.scope.pondStopping).toBe(false);
+  expect(p1.counts().sleepStopStarts).toBe(1);
+  expect(p1.evalBindings()).toEqual({ wantInteractive: true, stillActive: true });
+
+  p1.scope.pondStillReady = true;
+  p1.fns.finishPondSleep();
+  expect(p1.scope.pondStopping).toBe(true);
+  expect(p1.scope.pondStarted).toBe(false);
+  expect(p1.scope.pondReady).toBe(false);
+  expect(p1.evalBindings()).toEqual({ wantInteractive: false, stillActive: true });
+
+  p1.scope.pondPaused = false;
+  p1.scope.wantInteractive = true;
+  p1.scope.pondProc.running = false;
+  p1.fns.handlePondExited();
+  expect(p1.scope.interactiveFailed).toBe(false);
+  expect(p1.counts().retryStarts).toBe(0);
+  expect(p1.queued.length).toBe(1);
+  p1.queued[0]();
+  expect(p1.scope.pondProc.running).toBe(true);
+
+  const p2 = makePond({ pondPaused: false, pondStopping: false, wantInteractive: true });
+  p2.scope.pondProc.running = false;
+  p2.fns.handlePondExited();
+  expect(p2.scope.interactiveFailed).toBe(true);
+  expect(p2.scope.pondStarted).toBe(false);
+  expect(p2.counts().retryStarts).toBe(1);
 });

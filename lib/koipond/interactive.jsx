@@ -573,7 +573,7 @@ function mountPond() {
   const defaults = { look: "natural", fish: 10, rain: 0.25, pads: true, petals: true, fps: 60, paused: false, dpr: 1, size: 0.18 };
   const settings = { ...defaults, ...(window.__koiInit || {}) };
   const dpr = Math.min(2, settings.dpr || window.devicePixelRatio || 1);
-  const fishSizeRatio = settings.size || 0.18;
+  let fishSizeRatio = settings.size || 0.18;
 
   const root = document.getElementById("root") || document.body;
   root.innerHTML = "";
@@ -682,10 +682,11 @@ function mountPond() {
   const composeScene = new THREE.Scene();
   composeScene.add(new THREE.Mesh(quadGeo, composeMat));
 
-  const fish3d = createFastFish3D(renderer);
-  const props3d = createProps3D(renderer);
-  const sprites = createSprites(renderer);
+  let fish3d = createFastFish3D(renderer);
+  let props3d = createProps3D(renderer);
+  let sprites = createSprites(renderer);
   const injected = new WeakSet();
+  let contextLost = false;
 
   const underCanvas = document.createElement("canvas");
   const underCtx = underCanvas.getContext("2d");
@@ -842,18 +843,57 @@ function mountPond() {
     U.useBake.value = 1;
   };
 
-  const fit = () => {
+  const drawGpuPass = () => {
+    if (!pond || contextLost) return;
+    if (frameIndex % UNDER_EVERY === 0) {
+      drawUnderFast();
+      underTex.needsUpdate = true;
+    }
+    props3d.render(pond, drawW, drawH, cachedStones);
+    sprites.render(pond, drawW, drawH);
+    fish3d.render(pond, drawW, drawH);
+
+    let dropCount = 0;
+    const shortSide = Math.min(pond.w, pond.h);
+    for (let i = 0; i < pond.ripples.length; i++) {
+      const rp = pond.ripples[i];
+      if (injected.has(rp) || rp.age < 0 || dropCount >= 16) continue;
+      injected.add(rp);
+      const st = STRENGTH[rp.kind];
+      drops[dropCount++].set(rp.x / pond.w, rp.y / pond.h, (st[0] * shortSide) / pond.w, st[1] * rp.power * 0.05);
+    }
+    for (let i = 0; i < 2; i++) {
+      waveMat.uniforms.state.value = waveStates[waveCur].texture;
+      waveMat.uniforms.dropN.value = i === 0 ? dropCount : 0;
+      renderer.setRenderTarget(waveStates[1 - waveCur]);
+      renderer.render(waveScene, quadCam);
+      waveCur = 1 - waveCur;
+    }
+    renderer.setRenderTarget(null);
+    composeMat.uniforms.waves.value = waveStates[waveCur].texture;
+    composeMat.uniforms.t.value = pond.t;
+    renderer.render(composeScene, quadCam);
+    frameIndex++;
+    window.__frames = (window.__frames || 0) + 1;
+  };
+
+  const fit = (force = false) => {
     const r = canvas.getBoundingClientRect();
     rect = { left: r.left, top: r.top, width: Math.max(1, r.width), height: Math.max(1, r.height) };
     const cssW = Math.max(1, Math.round(rect.width));
     const cssH = Math.max(1, Math.round(rect.height));
-    drawW = Math.max(1, Math.round(cssW * dpr));
-    drawH = Math.max(1, Math.round(cssH * dpr));
+    const nextDrawW = Math.max(1, Math.round(cssW * dpr));
+    const nextDrawH = Math.max(1, Math.round(cssH * dpr));
+    if (!force && pond && nextDrawW === drawW && nextDrawH === drawH && cssW === pond.w && cssH === pond.h) {
+      return;
+    }
+    drawW = nextDrawW;
+    drawH = nextDrawH;
     renderer.setSize(drawW, drawH, false);
     underCanvas.width = Math.max(1, Math.round(cssW * UNDER_SCALE));
     underCanvas.height = Math.max(1, Math.round(cssH * UNDER_SCALE));
     const uk = `${underCanvas.width}x${underCanvas.height}`;
-    if (uk !== underKey) {
+    if (force || uk !== underKey) {
       underTex.dispose();
       underTex = makeCanvasTex();
       underTex.image = underCanvas;
@@ -890,17 +930,61 @@ function mountPond() {
     underTex.needsUpdate = true;
     ensureFloorBake();
     frameIndex = 0;
+    if (!contextLost && (paused || reduced)) {
+      drawGpuPass();
+    }
   };
 
-  fit();
-  const ro = new ResizeObserver(fit);
+  const onContextLost = (e) => {
+    e.preventDefault();
+    contextLost = true;
+    if (rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  };
+
+  const onContextRestored = () => {
+    contextLost = false;
+    fish3d.dispose();
+    props3d.dispose();
+    sprites.dispose();
+    floorRT?.dispose();
+    floorRT = null;
+    floorKey = "";
+    waveW = 0;
+    waveH = 0;
+    waveCur = 0;
+    underKey = "";
+    fish3d = createFastFish3D(renderer);
+    props3d = createProps3D(renderer);
+    sprites = createSprites(renderer);
+    fit(true);
+    if (!paused && !reduced) {
+      startLoop();
+    }
+  };
+
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let paused = !!settings.paused;
+  let targetFps = settings.fps > 0 ? settings.fps : 60;
+  let rafId = 0;
+  let nextRenderAt = 0;
+  let lastSimAt = 0;
+  let acc = 0;
+
+  fit(true);
+  const ro = new ResizeObserver(() => fit(false));
   ro.observe(canvas);
-  window.addEventListener("resize", fit, { passive: true });
+  window.addEventListener("resize", () => fit(false), { passive: true });
+  canvas.addEventListener("webglcontextlost", onContextLost);
+  canvas.addEventListener("webglcontextrestored", onContextRestored);
 
   const flow = { x: 0, y: 0 };
   const pendingMove = { clientX: 0, clientY: 0, buttons: 0, dirty: false };
   const lastWake = { active: false, x: 0, y: 0 };
   let dragging = false;
+  let forwardedButtons = 0;
   let lastSplashAt = -1e9;
   let lastWakeAt = -1e9;
   let lastSparkAt = -1e9;
@@ -996,6 +1080,7 @@ function mountPond() {
   const onPointerDown = (e) => {
     const p = clientToPond(e.clientX, e.clientY);
     if (!p.inside) return;
+    pendingMove.dirty = false;
     const now = performance.now();
     updateHoverPointer(p.x, p.y, true);
     if (e.button === 2) {
@@ -1042,13 +1127,6 @@ function mountPond() {
   window.addEventListener("blur", clearDrag, { passive: true });
   window.addEventListener("wheel", onWheel, { passive: true });
 
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let paused = !!settings.paused;
-  let targetFps = settings.fps > 0 ? settings.fps : 60;
-  let rafId = 0;
-  let lastDraw = 0;
-  let acc = 0;
-
   const renderFrame = (now, dt) => {
     applyPendingPointer(now);
     const fl = Math.hypot(flow.x, flow.y);
@@ -1065,63 +1143,34 @@ function mountPond() {
 
     acc += dt;
     let steps = 0;
-    while (acc >= 1 / 60 && steps < 3) {
+    while (acc >= 1 / 60 && steps < 4) {
       pond.step(1 / 60);
       acc -= 1 / 60;
       steps++;
     }
     if (acc > 0.05) acc = 0;
-
-    if (frameIndex % UNDER_EVERY === 0) {
-      drawUnderFast();
-      underTex.needsUpdate = true;
-    }
-    props3d.render(pond, drawW, drawH, cachedStones);
-    sprites.render(pond, drawW, drawH);
-    fish3d.render(pond, drawW, drawH);
-
-    let dropCount = 0;
-    const shortSide = Math.min(pond.w, pond.h);
-    for (let i = 0; i < pond.ripples.length; i++) {
-      const rp = pond.ripples[i];
-      if (injected.has(rp) || rp.age < 0 || dropCount >= 16) continue;
-      injected.add(rp);
-      const st = STRENGTH[rp.kind];
-      drops[dropCount++].set(rp.x / pond.w, rp.y / pond.h, (st[0] * shortSide) / pond.w, st[1] * rp.power * 0.05);
-    }
-    for (let i = 0; i < 2; i++) {
-      waveMat.uniforms.state.value = waveStates[waveCur].texture;
-      waveMat.uniforms.dropN.value = i === 0 ? dropCount : 0;
-      renderer.setRenderTarget(waveStates[1 - waveCur]);
-      renderer.render(waveScene, quadCam);
-      waveCur = 1 - waveCur;
-    }
-    renderer.setRenderTarget(null);
-    composeMat.uniforms.waves.value = waveStates[waveCur].texture;
-    composeMat.uniforms.t.value = pond.t;
-    renderer.render(composeScene, quadCam);
-    frameIndex++;
-    window.__frames = (window.__frames || 0) + 1;
+    drawGpuPass();
   };
 
   const loop = (t) => {
     rafId = 0;
-    if (paused) return;
-    const minGap = targetFps >= 60 ? STEP_MS - 4.0 : 1000 / targetFps - 2.0;
-    if (lastDraw > 0 && t - lastDraw < minGap) {
+    if (paused || contextLost) return;
+    const frameMs = 1000 / targetFps;
+    if (nextRenderAt > 0 && t < nextRenderAt - 1.5) {
       rafId = window.requestAnimationFrame(loop);
       return;
     }
-    const wallDt = lastDraw > 0 ? t - lastDraw : STEP_MS;
-    lastDraw = t;
-    const dt = wallDt >= 11 && wallDt <= 24 ? 1 / 60 : Math.max(1 / 120, Math.min(0.05, wallDt / 1000));
+    nextRenderAt = nextRenderAt === 0 || t - nextRenderAt > frameMs * 2 ? t + frameMs : nextRenderAt + frameMs;
+    const dt = lastSimAt > 0 ? Math.max(0, Math.min(0.05, (t - lastSimAt) / 1000)) : 1 / 60;
+    lastSimAt = t;
     renderFrame(t, dt);
-    if (!paused && !reduced) rafId = window.requestAnimationFrame(loop);
+    if (!paused && !reduced && !contextLost) rafId = window.requestAnimationFrame(loop);
   };
 
   const startLoop = () => {
-    if (paused || reduced || rafId) return;
-    lastDraw = 0;
+    if (paused || reduced || contextLost || rafId) return;
+    nextRenderAt = 0;
+    lastSimAt = 0;
     acc = 0;
     rafId = window.requestAnimationFrame(loop);
   };
@@ -1132,6 +1181,10 @@ function mountPond() {
       if (typeof s.paused === "boolean") paused = s.paused;
       if (typeof s.fps === "number" && s.fps > 0) targetFps = s.fps;
       if (typeof s.rain === "number") pond.rain = s.rain;
+      if (typeof s.size === "number" && s.size > 0) {
+        fishSizeRatio = s.size;
+        pond.setFishSize(s.size);
+      }
       if (typeof s.fish === "number") pond.setFishCount(s.fish);
       if (typeof s.pads === "boolean") pond.setPadCount(s.pads ? 4 : 0);
       if (typeof s.petals === "boolean") pond.setPetalCount(s.petals ? 10 : 0);
@@ -1140,9 +1193,11 @@ function mountPond() {
         activeLook = resolveLook(s.look);
         applyLookUniforms(activeLook);
         ensureFloorBake();
+        if (!contextLost && (paused || reduced)) drawGpuPass();
       }
       if (paused) {
         clearDrag();
+        forwardedButtons = 0;
         pendingMove.dirty = false;
         if (rafId) {
           window.cancelAnimationFrame(rafId);
@@ -1152,19 +1207,24 @@ function mountPond() {
         startLoop();
       }
     },
-    move(x, y, buttons = 0) {
+    move(x, y, buttons) {
       pendingMove.clientX = x;
       pendingMove.clientY = y;
-      pendingMove.buttons = buttons;
+      pendingMove.buttons = buttons === undefined ? forwardedButtons : buttons;
       pendingMove.dirty = true;
     },
     down(x, y, button = 0) {
+      if (button === 0) forwardedButtons = 1;
       onPointerDown({ clientX: x, clientY: y, button, preventDefault() {} });
     },
     up() {
+      forwardedButtons = 0;
       clearDrag();
     },
-    leave: onPointerLeave,
+    leave: () => {
+      forwardedButtons = 0;
+      onPointerLeave();
+    },
     wheel(dx, dy) {
       onWheel({ deltaX: dx, deltaY: dy });
     },
