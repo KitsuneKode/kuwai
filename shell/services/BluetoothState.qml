@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
+import qs.components
 import "bluetooth.mjs" as Bt
 
 Singleton {
@@ -195,7 +196,7 @@ Singleton {
     }
 
     Variants {
-        model: Bluetooth.devices.values
+        model: SettledModel { source: Bluetooth.devices.values; comparisonMode: ObjectComparison.Identity }
         QtObject {
             required property var modelData
             readonly property var dev: modelData
