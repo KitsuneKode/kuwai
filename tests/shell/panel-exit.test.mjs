@@ -51,9 +51,11 @@ describe('the content leaves with the shape', () => {
     expect(bar).toMatch(/\(panelScope\.leaving \? -12 : -8\) \* \(1 - panelScope\.k\)/);
   });
 
-  test('stale wheel timers are cancelled and sequence-guarded when surfaces open or close', () => {
+  test('stale wheel timers are cancelled, clear pull, and are sequence-guarded across panel/hover/full changes', () => {
     expect(bar).toMatch(/function resetPanelWheel\(\)/);
     expect(bar).toMatch(/function resetGlanceWheel\(\)/);
+    expect(bar).toMatch(/if \(had\) pull = 0/);
+    expect(bar).toMatch(/onHoverFullChanged: \{ glanceSeq\+\+; resetGlanceWheel\(\); \}/);
     expect(bar).toMatch(/win\.wheelSeq !== win\.panelSeq/);
     expect(bar).toMatch(/win\.glanceWheelSeq !== win\.glanceSeq/);
     expect(closing).toMatch(/resetPanelWheel\(\)/);

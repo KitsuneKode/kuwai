@@ -80,6 +80,7 @@ Scope {
             property int glanceSeq: 0
             onShownPanelChanged: { panelSeq++; resetPanelWheel(); }
             onGrownChanged: { glanceSeq++; if (!grown) resetGlanceWheel(); }
+            onHoverFullChanged: { glanceSeq++; resetGlanceWheel(); }
             onPanelHereChanged: {
                 panelSeq++;
                 resetPanelWheel();
@@ -256,6 +257,7 @@ Scope {
                 Region { item: split.pills.length > 8 && split.pills[8].visible && split.pills[8].enabled ? split.pills[8].inputTarget : null }
                 Region { item: voxSat.visible && voxSat.enabled ? voxSat.inputTarget : null }
                 Region { item: notchBand.visible ? notchBand : null }
+                Region { item: win.panelHere && win.panelTracking ? panelWheelMask : null }
             }
             // Nearing the island: the pointer resting on the top edge over it
             // (its resting width and 80 px either side, not the grown one, so
@@ -623,10 +625,12 @@ Scope {
             readonly property Fling wheelFling: Fling {}
             function resetPanelWheel() {
                 wheelLet.stop();
+                const had = panelTracking || wheelUp !== 0;
                 wheelUp = 0;
                 wheelV = 0;
                 wheelFling.reset();
                 panelTracking = false;
+                if (had) pull = 0;
             }
             Timer {
                 id: wheelLet
@@ -685,10 +689,12 @@ Scope {
             readonly property Fling glanceWheelFling: Fling {}
             function resetGlanceWheel() {
                 glanceWheelLet.stop();
+                const had = glanceDragging || glanceWheelUp !== 0;
                 glanceWheelUp = 0;
                 glanceWheelV = 0;
                 glanceWheelFling.reset();
                 glanceDragging = false;
+                if (had) pull = 0;
             }
             Timer {
                 id: glanceWheelLet
@@ -1033,6 +1039,35 @@ Scope {
                 moving: !Saver.showing && !Saver.locked && !Saver.screensOff
             }
             Item {
+                id: panelWheelMask
+                x: frame.x + win.ear
+                y: 0
+                width: win.shapeW
+                height: win.top + Math.max(frame.height, sh.value)
+            }
+            WheelHandler {
+                id: panelWheelHandler
+                parent: win.contentItem
+                enabled: win.panelHere
+                acceptedDevices: PointerDevice.TouchPad
+                blocking: false
+                onWheel: event => {
+                    const px = point.position.x, py = point.position.y;
+                    const inX = px >= frame.x + win.ear && px <= frame.x + win.ear + win.shapeW;
+                    const fullH = Math.max(frame.height, sh.value);
+                    const inY = py >= 0 && py <= win.top + fullH;
+                    if (!inX || !inY) { event.accepted = false; return; }
+                    const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
+                    const localY = py - win.top;
+                    if (win.panelTracking || (up > 0 && PanelSwipe.fromEdge(localY, fullH, Math.max(win.backH, 30), 22))) {
+                        event.accepted = true;
+                        win.wheelSwipe(up);
+                    } else {
+                        event.accepted = false;
+                    }
+                }
+            }
+            Item {
                 id: notchBand
                 visible: win.panelHere && frame.visible
                 z: 800
@@ -1044,13 +1079,6 @@ Scope {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: Island.close()
-                }
-                WheelHandler {
-                    acceptedDevices: PointerDevice.TouchPad
-                    onWheel: event => {
-                        const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
-                        if (up > 0 || win.panelTracking) win.wheelSwipe(up);
-                    }
                 }
                 Accessible.role: Accessible.Button
                 Accessible.name: "Close " + Island.titleOf(win.shownPanel)
@@ -1400,21 +1428,6 @@ Scope {
                     }
                     FocusScope {
                         id: panelScope
-                        function nearEdge(y) { return PanelSwipe.fromEdge(y, height, Math.max(win.backH, 30), 22); }
-                        WheelHandler {
-                            enabled: win.panelHere
-                            acceptedDevices: PointerDevice.TouchPad
-                            blocking: false
-                            onWheel: event => {
-                                const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
-                                if (win.panelTracking || (up > 0 && panelScope.nearEdge(point.position.y))) {
-                                    event.accepted = true;
-                                    win.wheelSwipe(up);
-                                } else {
-                                    event.accepted = false;
-                                }
-                            }
-                        }
                         width: win.panelSize.width
                         height: win.panelSize.height
                         x: Math.round((body.width - width) / 2)

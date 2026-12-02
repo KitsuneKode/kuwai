@@ -58,20 +58,25 @@ test('full-width edge swipes sit behind controls (click-safe) while a dedicated 
   expect(grab).toMatch(/y: parent\.height - height/);
   expect(edge).not.toMatch(/MouseArea/);
   expect(edge).toMatch(/DragHandler \{/);
-  expect(edge).toMatch(/blocking: false/);
+  expect(edge).not.toMatch(/WheelHandler/);
 });
 
-test('the grabber has a faint 32 x 3 handle and non-blocking touchpad wheel swipe', () => {
+test('the grabber has a faint 32 x 3 handle and a single unclipped window-level touchpad wheel handler keeps hit bounds stable while shrinking', () => {
   expect(edge).toMatch(/property bool grabber: false/);
   expect(edge).toMatch(/width: 32; height: 3; radius: 1\.5/);
-  expect(edge).toMatch(/acceptedDevices: PointerDevice\.TouchPad/);
-  expect(edge).toMatch(/event\.accepted = false/);
-  expect(edge).toMatch(/edge\.bar\.wheelSwipe\(up\)/);
+  expect(bar).toMatch(/id: panelWheelHandler/);
+  expect(bar).toMatch(/id: panelWheelMask/);
+  expect(bar).toMatch(/Region \{ item: win\.panelHere && win\.panelTracking \? panelWheelMask : null \}/);
+  expect((bar.match(/win\.wheelSwipe\(up\)/g) || []).length).toBe(1);
 });
 
-test('a two-finger swipe tracks too (no 90 px dead zone), from the panel edge or the notch', () => {
+test('a two-finger swipe tracks with no 90 px dead zone through the single non-blocking handler', () => {
   expect(bar).not.toMatch(/if \(sum < 90\) return/);
-  expect((bar.match(/win\.wheelSwipe\(up\)/g) || []).length).toBe(2);
+  const h = bar.slice(bar.indexOf('id: panelWheelHandler'), bar.indexOf('id: notchBand'));
+  expect(h).toMatch(/acceptedDevices: PointerDevice\.TouchPad/);
+  expect(h).toMatch(/blocking: false/);
+  expect(h).toMatch(/event\.accepted = false/);
+  expect(h).toMatch(/win\.wheelSwipe\(up\)/);
 });
 
 test('a click on the notch closes the open panel, and the notch takes input while it shows', () => {
