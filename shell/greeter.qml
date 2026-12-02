@@ -255,21 +255,20 @@ ShellRoot {
     LazyLoader {
         active: !Greetd.available
         FloatingWindow {
+            id: previewWin
             implicitWidth: root.shot ? 1920 : 1280
             implicitHeight: root.shot ? 1080 : 720
             title: root.demo === "lock" ? "Lock screen preview" : "Login screen preview"
             color: "black"
-            onClosing: Qt.quit()
-            Shortcut {
-                sequences: [StandardKey.Cancel]
-                onActivated: if (root.shot === "") Qt.quit()
-            }
+            onVisibleChanged: if (!visible) Qt.quit()
             // A shot is always 1920×1080 (the panel's logical size), whatever
             // size the window was given.
             Loader {
                 id: lookHost
                 width: root.shot ? 1920 : parent.width
                 height: root.shot ? 1080 : parent.height
+                focus: true
+                Keys.onEscapePressed: if (root.shot === "") Qt.quit()
                 sourceComponent: root.demo === "lock" ? lockPreviewComp : greeterPreviewComp
             }
             Component {
