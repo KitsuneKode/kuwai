@@ -86,6 +86,18 @@ Singleton {
         printErrors: false
     }
     function toldData() { try { return JSON.parse(told.text() || "{}"); } catch (e) { return {}; } }
+    // Worth a banner: Arch news asking for a manual step, a new kernel, a big batch.
+    readonly property int bigBatch: 15
+    function updateNote(n, unseen, before, manual) {
+        const many = n + (n === 1 ? " update" : " updates");
+        const news = (manual || []).filter(t => t && (before.news || []).indexOf(t) < 0);
+        if (!unseen.length && !news.length) return null;
+        const base = { id: "updates", glyph: "\u{f06b0}", panel: "updates", news: news };
+        if (news.length) return Object.assign(base, { level: "warn", title: "An update needs a manual step", detail: news[0] + " · read it before updating", action: "Read" });
+        if (unseen.some(k => /^linux(-zen|-lts|-hardened|-rt)?@/.test(k))) return Object.assign(base, { level: "info", title: "A new kernel is ready", detail: many + " · restart once it's done", action: "Review" });
+        if (unseen.length >= bigBatch || (n >= bigBatch && (before.n || 0) < bigBatch)) return Object.assign(base, { level: "info", title: many + " available", detail: "Review what changes, then update", action: "Review" });
+        return null;
+    }
     function tellUpdates() {
         const n = Updates.total;
         if (n <= 0 || !Settings.updatesAnnounce) return;
@@ -93,15 +105,15 @@ Singleton {
         const t = toldData();
         const seen = t.keys || [];
         const unseen = updateKeys.filter(k => seen.indexOf(k) < 0);
-        if (!unseen.length) return;
-        // Unseen versions are new by definition: tell them. Only space two
-        // notes that would land within 45 min of each other (no nagging), and
-        // never drop the set (an early return used to lose it for good).
+        const note = updateNote(n, unseen, t, Updates.manualNews.map(x => String(x.title || "")));
+        // Routine ones stay with the island's quiet pill, and stay untold: they
+        // count toward the next note that is worth it.
+        if (!note) return;
         const wait = (t.at || 0) > 0 ? 45 * 60 * 1000 - (Date.now() - t.at) : 0;
         if (wait > 0) { tellLater.interval = wait; tellLater.restart(); return; }
         tellLater.interval = 4000;
-        told.setText(JSON.stringify({ at: Date.now(), keys: updateKeys }) + "\n");
-        banner = { id: "updates", level: "info", glyph: "\u{f06b0}", title: n + (n === 1 ? " update" : " updates") + " available", detail: "Review what changes, then update", panel: "updates", action: "Review" };
+        told.setText(JSON.stringify({ at: Date.now(), keys: updateKeys, n: n, news: (t.news || []).concat(note.news).slice(-12) }) + "\n");
+        banner = note;
         bannerFor.restart();
     }
     Timer { id: tellLater; interval: 4000; onTriggered: root.tellUpdates() }

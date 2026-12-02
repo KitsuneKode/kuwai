@@ -1,6 +1,6 @@
 // A warning grown out of the island (services/Alerts): a mark in the
-// alert's colour, what's wrong, the detail, and a way in. Tap the text to
-// expand and scroll the detail; Details opens the System panel.
+// alert's colour (amber warn, red crit; info is calm frosted glass with a
+// cool mark), what's wrong, the detail, and a way in. Tap the text to expand.
 import QtQuick
 import qs.config
 import qs.components
@@ -12,8 +12,9 @@ Item {
     required property var bar
     property bool expanded: false
     width: Theme.cardW
-    implicitHeight: expanded ? Math.min(140, 76 + Math.max(40, detailScroll.contentHeight + 8)) : 72
-    readonly property color tone: !alert ? Theme.orange : alert.level === "crit" ? Theme.red : alert.level === "info" ? Theme.accent : Theme.orange
+    implicitHeight: expanded ? Math.min(Theme.sp(140), Theme.sp(76) + Math.max(Theme.sp(40), detailScroll.contentHeight + 8)) : Theme.sp(72)
+    readonly property bool calm: !!alert && alert.level === "info"
+    readonly property color tone: !alert ? Theme.orange : alert.level === "crit" ? Theme.red : calm ? Theme.blue : Theme.orange
 
     HoverHandler { onHoveredChanged: Alerts.held = hovered }
 
@@ -23,9 +24,11 @@ Item {
         anchors.top: expanded ? parent.top : undefined
         anchors.topMargin: 14
         anchors.verticalCenter: expanded ? undefined : parent.verticalCenter
-        width: 38; height: 38; radius: 19
-        color: Qt.alpha(banner.tone, 0.2)
-        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: banner.alert ? banner.alert.glyph : ""; font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphM; color: banner.tone }
+        width: Theme.sp(38); height: width; radius: Theme.r3
+        color: banner.calm ? Theme.wash(3) : Qt.alpha(banner.tone, 0.2)
+        border.width: banner.calm ? 1 : 0
+        border.color: Theme.edge(2)
+        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: banner.alert ? banner.alert.glyph : ""; font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphM); color: banner.tone }
     }
     Item {
         id: copy
@@ -65,7 +68,7 @@ Item {
             Item {
                 visible: banner.expanded && !!banner.alert && !!banner.alert.detail
                 width: parent.width
-                height: Math.min(52, detailScroll.contentHeight)
+                height: Math.min(Theme.sp(52), detailScroll.contentHeight)
                 clip: true
                 Flickable {
                     id: detailScroll
@@ -92,11 +95,13 @@ Item {
     Rectangle {
         id: go
         anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
-        height: 28; radius: 14
+        height: Theme.sp(28); radius: Theme.r2
         width: goLabel.implicitWidth + 22
-        color: goArea.containsMouse ? Qt.alpha(banner.tone, 0.35) : Qt.alpha(banner.tone, 0.2)
+        color: banner.calm ? (goArea.containsMouse ? Theme.wash(4) : Theme.wash(2)) : goArea.containsMouse ? Qt.alpha(banner.tone, 0.35) : Qt.alpha(banner.tone, 0.2)
+        border.width: banner.calm ? 1 : 0
+        border.color: Theme.edge(2)
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-        Label { id: goLabel; anchors.centerIn: parent; text: banner.alert && banner.alert.action ? banner.alert.action : "Details"; size: Theme.tSub; weight: Theme.wMedium; color: banner.tone }
+        Label { id: goLabel; anchors.centerIn: parent; text: banner.alert && banner.alert.action ? banner.alert.action : "Details"; size: Theme.tSub; weight: Theme.wMedium; color: banner.calm ? Theme.textPrimary : banner.tone }
         MouseArea {
             id: goArea
             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

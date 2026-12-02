@@ -7,19 +7,29 @@ import qs.components
 import qs.components.ui
 import qs.services
 import "../../services/keychord.mjs" as KC
+import "../../services/shortcutMeta.mjs" as SM
 
 Column {
     id: page
     spacing: 18
 
     property string filter: ""
+    property string query: ""
+    property string jumped: ""
     property Item returnTo: null
     property bool captured: false
     readonly property var groups: KC.groupsOf(KeyBinds.entries, filter)
 
-    Component.onCompleted: KeyBinds.load()
+    Component.onCompleted: { KeyBinds.load(); take(); }
     Component.onDestruction: stop(false)
     onVisibleChanged: if (!visible) stop(false)
+    onQueryChanged: take()
+    function take() {
+        if (!query) return;
+        jumped = query;
+        field.text = query;
+        Qt.callLater(() => { Island.shortcutsQuery = ""; });
+    }
 
     function edit(e, from) {
         if (!e || e.fixed || KeyBinds.busy) return;
@@ -125,7 +135,7 @@ Column {
                     Label {
                         visible: field.text === ""
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Name or keys"
+                        text: "Name, app or keys"
                         size: Theme.tSub
                         color: Theme.textTertiary
                     }
@@ -179,10 +189,12 @@ Column {
             title: modelData.group
             Repeater {
                 model: grp.modelData.items
-                SettingsRow {
+                ShortcutRow {
                     id: r
                     required property var modelData
                     readonly property bool on: KeyBinds.editing === modelData.aid
+                    entry: modelData
+                    target: page.jumped !== "" && page.filter === page.jumped && String(modelData.text || "").toLowerCase() === page.jumped.toLowerCase()
                     label: modelData.text
                     detail: page.rowDetail(modelData)
                     Repeater {
@@ -231,6 +243,98 @@ Column {
                     }
                 }
             }
+        }
+    }
+
+    component ShortcutMark: Rectangle {
+        id: mk
+        property var entry: null
+        readonly property var meta: SM.iconOf(entry || {})
+        readonly property string art: {
+            if (!entry) return "";
+            const b = meta.brand ? Kittymux.brand(meta.brand) : "";
+            if (b) return b;
+            for (const a of meta.apps) { const s = NotifAdapters.entryIcon(a); if (s) return s; }
+            for (const a of meta.apps) { const s = NotifAdapters.iconForApp(a); if (s) return s; }
+            return "";
+        }
+        readonly property bool showsArt: artImg.status === Image.Ready
+        width: Theme.sp(24); height: width
+        radius: Theme.r1
+        color: showsArt ? "transparent" : Theme.wash(1)
+        border.width: showsArt ? 0 : 1
+        border.color: Theme.edge(0)
+        Image {
+            id: artImg
+            anchors.fill: parent
+            visible: mk.showsArt
+            source: mk.art
+            sourceSize: Qt.size(mk.width * 2, mk.height * 2)
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
+            smooth: true; mipmap: true
+        }
+        Icon {
+            visible: !mk.showsArt
+            anchors.centerIn: parent
+            name: mk.meta.glyph
+            size: Theme.sp(14)
+            color: Theme.textSecondary
+        }
+    }
+
+    component ShortcutRow: Item {
+        id: sr
+        property string label
+        property string detail
+        property var entry: null
+        property bool found: false
+        property bool target: false
+        property real pulseK: 0
+        function pulse() { if (!Theme.reduceMotion) pulseIn.restart(); }
+        default property alias control: slot.data
+        width: parent ? parent.width : 480
+        readonly property bool stacked: slot.implicitWidth > width * 0.48
+        height: Math.max(Theme.sp(detail ? 60 : Theme.rowMin), stacked ? txt.implicitHeight + slot.implicitHeight + 32 : Math.max(txt.implicitHeight, slot.implicitHeight) + 24)
+        Accessible.role: Accessible.Grouping
+        Accessible.name: label
+        Accessible.description: detail
+        NumberAnimation { id: pulseIn; target: sr; property: "pulseK"; from: 1; to: 0; duration: Theme.breathOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        Rectangle {
+            anchors { fill: parent; margins: 4 }
+            radius: Theme.r1
+            color: Qt.alpha(Theme.accent, 0.14 + 0.1 * sr.pulseK)
+            opacity: sr.found || sr.target || sr.pulseK > 0 ? 1 : 0
+            visible: opacity > 0.01
+            Behavior on opacity { NumberAnimation { duration: Theme.colorMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        }
+        Rectangle {
+            visible: !sr.Positioner.isFirstItem
+            x: txt.x; width: parent.width - x; height: 1
+            color: Theme.wash(1)
+        }
+        ShortcutMark {
+            id: srMark
+            x: 14
+            y: sr.stacked ? txt.y + (Theme.sp(20) - height) / 2 : (sr.height - height) / 2
+            entry: sr.entry
+        }
+        Column {
+            id: txt
+            height: implicitHeight
+            x: srMark.x + srMark.width + Theme.s3
+            width: Math.max(0, sr.stacked ? sr.width - x - 14 : slot.x - x - 16)
+            y: sr.stacked ? 12 : (sr.height - height) / 2
+            spacing: 2
+            Label { width: parent.width; wrapMode: Text.Wrap; text: sr.label; size: Theme.tBody; weight: Theme.wMedium }
+            Label { visible: sr.detail !== ""; width: parent.width; wrapMode: Text.Wrap; text: sr.detail; size: Theme.tFootnote; color: Theme.textTertiary }
+        }
+        RowLayout {
+            id: slot
+            x: sr.width - width - 14
+            y: sr.stacked ? txt.y + txt.height + 8 : (sr.height - height) / 2
+            width: Math.min(implicitWidth, Math.max(0, sr.width - 28))
+            height: implicitHeight
         }
     }
 }

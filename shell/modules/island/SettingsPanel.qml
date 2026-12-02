@@ -852,7 +852,7 @@ FocusScope {
     }
     Component {
         id: shortcutsPage
-        ShortcutsPage {}
+        ShortcutsPage { query: Island.shortcutsQuery }
     }
     Component {
         id: dictationPage
