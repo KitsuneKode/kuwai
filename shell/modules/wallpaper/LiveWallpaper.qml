@@ -106,7 +106,7 @@ Scope {
             readonly property string path: selection.path || ""
             property string video: ""
             onPathChanged: resolve()
-            Component.onCompleted: resolve()
+            Component.onCompleted: { resolve(); syncPondProc(); }
 
             function resolve() {
                 if (path === "") { video = ""; return; }
@@ -157,36 +157,98 @@ Scope {
             property bool interactiveFailed: false
             property bool pondReady: false
             property bool pondStarted: false
+            property bool pondSleeping: false
+            property bool pondStopping: false
+            property bool pondStillReady: false
             readonly property bool interactive: selection.mode === "pond"
-            onInteractiveChanged: { interactiveFailed = false; pondReady = false; pondStarted = false; pondRetry.stop(); }
+            readonly property bool pondEligible: interactive && !Theme.reduceMotion && !slotObscured && root.batteryOk && !WallFx.liveHeld
             readonly property bool useInteractive: interactive && !interactiveFailed && !Theme.reduceMotion
-            readonly property bool pondWanted: useInteractive && !slotObscured && root.batteryOk && !WallFx.liveHeld
+            readonly property bool pondWanted: pondEligible && !interactiveFailed
             readonly property bool pondPaused: covered
             readonly property bool wantInteractive: pondWanted && (pondStarted || !pondPaused)
-            onPondWantedChanged: if (!pondWanted) { pondReady = false; pondStarted = false; if (interactiveFailed) { interactiveFailed = false; pondRetry.stop(); } }
+            function syncPondProc() {
+                if (wantInteractive) {
+                    if (!pondProc.running && !pondStopping) pondProc.running = true;
+                } else if (pondProc.running) {
+                    pondStopping = true;
+                    pondProc.running = false;
+                }
+            }
+            onPondEligibleChanged: if (!pondEligible) {
+                if (pondProc.running) pondStopping = true;
+                interactiveFailed = false; pondReady = false; pondStarted = false; pondSleeping = false;
+                pondRetry.stop(); pondSleep.stop(); pondSleepStop.stop();
+                syncPondProc();
+            }
+            onPondWantedChanged: if (!pondWanted) {
+                if (pondProc.running) pondStopping = true;
+                pondReady = false; pondStarted = false; pondSleeping = false;
+                pondSleep.stop(); pondSleepStop.stop();
+            }
+            onWantInteractiveChanged: syncPondProc()
             onPondPausedChanged: {
-                if (pondWanted && !pondPaused) pondStarted = true;
+                if (!pondPaused) {
+                    pondSleeping = false;
+                    pondSleepStop.stop();
+                    if (pondWanted) pondStarted = true;
+                }
                 syncPondPause();
             }
             onPondReadyChanged: syncPondPause()
+            onPondStillReadyChanged: if (pondStillReady && pondSleeping) finishPondSleep()
             function syncPondPause() {
                 if (!pondProc.running || !pondReady) return;
                 pondProc.write(pondPaused ? "pause\n" : "resume\n");
             }
-            Timer { id: pondRetry; interval: 10000; onTriggered: slot.interactiveFailed = false }
+            function beginPondSleep() {
+                if (!pondWanted || !pondPaused || !pondStarted || !pondReady) return;
+                pondSleeping = true;
+                if (pondStillReady) finishPondSleep();
+                else pondSleepStop.restart();
+            }
+            function finishPondSleep() {
+                if (!pondSleeping || !pondPaused) return;
+                pondSleepStop.stop();
+                if (pondProc.running) pondStopping = true;
+                pondStarted = false;
+                pondReady = false;
+                pondSleeping = false;
+            }
+            function handlePondExited() {
+                const intentional = pondStopping;
+                pondStopping = false;
+                pondReady = false;
+                pondSleeping = false;
+                pondSleepStop.stop();
+                if (!intentional && wantInteractive) {
+                    interactiveFailed = true;
+                    pondStarted = false;
+                    pondRetry.restart();
+                } else if (wantInteractive) {
+                    Qt.callLater(() => { if (slot) slot.syncPondProc(); });
+                }
+            }
+            Timer { id: pondRetry; interval: 10000; onTriggered: { slot.interactiveFailed = false; slot.syncPondProc(); } }
+            Timer {
+                id: pondSleep
+                interval: 600000
+                running: slot.pondWanted && slot.pondPaused && slot.pondStarted && slot.pondReady && !slot.pondSleeping
+                onTriggered: slot.beginPondSleep()
+            }
+            Timer {
+                id: pondSleepStop
+                interval: 500
+                onTriggered: slot.finishPondSleep()
+            }
             Process {
                 id: pondProc
-                running: slot.wantInteractive
                 stdinEnabled: true
                 command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-wall", "pond-surface", slot.modelData.name]
-                onStarted: { slot.pondStarted = true; if (slot.pondPaused) write("pause\n"); }
+                onStarted: { slot.pondStopping = false; slot.pondStarted = true; if (slot.pondPaused) write("pause\n"); }
                 stdout: SplitParser {
                     onRead: line => { if (line.indexOf("Kuwai pond ready") >= 0) slot.pondReady = true; }
                 }
-                onExited: {
-                    slot.pondReady = false;
-                    if (slot.wantInteractive) { slot.interactiveFailed = true; slot.pondStarted = false; pondRetry.restart(); }
-                }
+                onExited: slot.handlePondExited()
             }
             readonly property bool hasVideo: slot.video !== "" && !useInteractive
             readonly property bool shouldPlay: hasVideo && !covered && !slotObscured && root.batteryOk
@@ -305,7 +367,8 @@ Scope {
         }
         LazyLoader {
             id: pondStillLoader
-            active: slot.interactive && !slot.slotObscured && (!slot.wantInteractive || !slot.pondReady)
+            active: slot.interactive && !slot.slotObscured && (!slot.wantInteractive || !slot.pondReady || slot.pondSleeping)
+            onActiveChanged: if (!active) slot.pondStillReady = false
             PanelWindow {
                 screen: slot.modelData
                 anchors { top: true; bottom: true; left: true; right: true }
@@ -322,6 +385,8 @@ Scope {
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: false
+                    onStatusChanged: slot.pondStillReady = status === Image.Ready
+                    Component.onCompleted: slot.pondStillReady = status === Image.Ready
                 }
             }
         }
