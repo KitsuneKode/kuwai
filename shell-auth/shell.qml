@@ -331,14 +331,14 @@ ShellRoot {
             }
 
             Repeater {
-                model: 5
+                model: 8
                 Rectangle {
                     required property int index
-                    readonly property real spread: 4 + index * 7
-                    x: card.x - spread + shake.x; y: card.y - spread + 10 + index * 3
+                    readonly property real spread: 2 + index * index * 0.9
+                    x: card.x - spread + shake.x; y: card.y - spread + 3 + index * 2.2
                     width: card.width + spread * 2; height: card.height + spread * 2
                     radius: card.radius + spread
-                    color: Qt.rgba(0, 0, 0, 0.07 * Math.min(1, win.p) * card.opacity)
+                    color: Qt.rgba(0, 0, 0, 0.085 * Math.exp(-index * 0.42) * Math.min(1, win.p) * card.opacity)
                 }
             }
 
@@ -384,9 +384,9 @@ ShellRoot {
                     hoverEnabled: false
                     onWheel: wheel => {
                         const devType = wheel.device ? wheel.device.type : 0;
-                        const touch = devType === PointerDevice.TouchPad || wheel.pixelDelta.y !== 0 || wheel.pixelDelta.x !== 0 || wheel.phase !== Qt.NoScrollPhase;
                         const phased = wheel.phase !== Qt.NoScrollPhase;
-                        const raw = phased ? (wheel.pixelDelta.y || 0) : (wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y : (wheel.angleDelta.y || 0) / 3);
+                        const touch = devType === PointerDevice.TouchPad || phased || ((wheel.pixelDelta.y !== 0 || wheel.pixelDelta.x !== 0) && wheel.angleDelta.y === 0 && wheel.angleDelta.x === 0);
+                        const raw = phased ? (wheel.pixelDelta.y || 0) : (touch && wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y : (wheel.angleDelta.y || 0) / 3);
                         const nat = touch ? Theme.trackpadNatural : Theme.mouseNatural;
                         const up = (wheel.inverted || nat ? -1 : 1) * raw;
                         if (up === 0) { wheel.accepted = win.wheelSum > 0; return; }

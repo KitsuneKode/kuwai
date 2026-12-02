@@ -28,14 +28,18 @@ import qs.config
 import qs.components
 import qs.services
 import "wheelFlick.mjs" as Flick
+import "panelSwipe.mjs" as PanelSwipe
 
-Row {
+Item {
     id: caps
     required property var bar
     property real scale: 1
     readonly property bool hovered: hover.hovered
-    spacing: px(5 * scale)
-    height: 20 * scale
+    readonly property real spacing: px(5 * scale)
+    implicitWidth: pillRow.implicitWidth
+    implicitHeight: 20 * scale
+    width: implicitWidth
+    height: implicitHeight
     // Whole device pixels (the laptop runs at 1.33×: a 7 px pill there is
     // 9.33 real pixels, and its edges smear).
     readonly property real dpr: Screen.devicePixelRatio || 1
@@ -89,13 +93,17 @@ Row {
     Timer { id: swipeEnd; interval: 250; onTriggered: { caps.wheelAcc = 0; caps.flick = Flick.rest(); } }
     MouseArea {
         anchors.fill: parent
+        z: 5
         acceptedButtons: Qt.NoButton
         hoverEnabled: false
         onWheel: wheel => {
             swipeEnd.restart();
             wheel.accepted = true;
-            if (wheel.pixelDelta.y !== 0 || wheel.phase !== Qt.NoScrollPhase) {
-                const dy = wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y * 2 : wheel.angleDelta.y;
+            const devType = wheel.device ? wheel.device.type : 0;
+            const phased = wheel.phase !== Qt.NoScrollPhase;
+            const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
+            if (touch) {
+                const dy = phased ? wheel.pixelDelta.y * 2 : (wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y * 2 : wheel.angleDelta.y);
                 if (dy === 0) return;
                 const r = Flick.feed(caps.flick, Date.now(), dy, 60);
                 caps.flick = r.state;
@@ -110,6 +118,11 @@ Row {
             }
         }
     }
+
+    Row {
+        id: pillRow
+        spacing: caps.spacing
+        height: caps.height
 
     Repeater {
         model: ScriptModel { values: caps.bar.wsList; objectProp: "id" }
@@ -260,6 +273,7 @@ Row {
             shown: spArea.containsMouse
             below: true
         }
+    }
     }
 
     // Another screen's pills: smaller stubs after a gap, the one it shows

@@ -25,6 +25,7 @@ import qs.components
 import qs.components.ui
 import qs.services
 import "../../services/sizes.mjs" as Sizes
+import "../../services/bluetooth.mjs" as Bt
 
 Item {
     id: view
@@ -32,13 +33,14 @@ Item {
     required property var center
     property bool hosting: true
     readonly property bool shown: hosting && center.open && center.tab === "controls"
-    onShownChanged: NetExtras.watch(shown)
+    onShownChanged: { NetExtras.watch(shown); if (shown) PowerMode.recheck(); }
     Component.onDestruction: if (shown) NetExtras.watch(false)
     readonly property bool iwd: NetExtras.backend === "iwd"
     readonly property var vpnOn: NetExtras.vpns.filter(v => v.active)
     Binding { target: Display; property: "watching"; value: view.shown; when: view.hosting }
     Component.onCompleted: {
         Hyprland.refreshMonitors();
+        if (shown) PowerMode.recheck();
         if (Notifs.centerModule) { module = Notifs.centerModule; Notifs.centerModule = ""; }
     }
 
@@ -93,7 +95,7 @@ Item {
         target: view.center
         function onQueryChanged() {
             if (!view.shown || view.center.query === "") return;
-            const bt = Bluetooth.devices.values.some(d => view.center.matchesText((d.name || d.deviceName || d.address || "")));
+            const bt = Bluetooth.devices.values.some(d => view.center.matchesText(Bt.searchText(d)));
             const wifi = !!view.wifiDevice && view.wifiDevice.networks.values.some(n => view.center.matchesText(n.name));
             if (view.module === "bluetooth" && (bt || !wifi)) return;
             if (!bt && !wifi) return;

@@ -25,31 +25,40 @@ export function closes(pull, vy, threshold, flick) {
 
 /**
  * True when a wheel event came from two-finger touchpad scrolling rather than
- * a discrete mouse wheel (Wayland attaches finger scrolling to the seat's
- * primary PointerDevice.Mouse with non-zero pixelDelta or ScrollPhase).
+ * a discrete physical mouse wheel. On Qt 6.12.1 Wayland, physical wheels can
+ * carry a nonzero pixelDelta with ScrollPhase.NoScrollPhase (0) and
+ * PointerDevice.Mouse (1), whereas finger scrolling carries a non-zero
+ * ScrollPhase or PointerDevice.TouchPad (4). Pixel-only events with zero
+ * angleDelta are also treated as touch input.
  * @param {number} deviceType
  * @param {number} pixelY
  * @param {number} pixelX
  * @param {number} [phase]
+ * @param {number} [angleY]
+ * @param {number} [angleX]
  */
-export function isTouchpadWheel(deviceType, pixelY, pixelX, phase) {
-    return deviceType === 2 || pixelY !== 0 || pixelX !== 0 || (phase !== undefined && phase !== 0);
+export function isTouchpadWheel(deviceType, pixelY, pixelX, phase = 0, angleY = 0, angleX = 0) {
+    if (deviceType === 4) return true;
+    if (phase !== undefined && phase !== 0) return true;
+    return (pixelY !== 0 || pixelX !== 0) && angleY === 0 && angleX === 0;
 }
 
 /**
  * Physical finger-up delta from a touchpad/wheel event. On Wayland (Hyprland),
  * natural_scroll inverts the axis before Qt sees it without setting
  * event.inverted, so swiping fingers UP arrives as a negative delta.
- * When a phased touchpad scroll emits a zero rounded pixelDelta frame, do not
- * fall back to angleDelta (which would inflate distance).
+ * Discrete physical mouse wheels (touch === false) step via angleDelta and
+ * ignore Qt Wayland's synthesized pixelDelta; phased touchpad frames never
+ * fall back to angleDelta when pixelDelta rounds to zero.
  * @param {number} pixelY
  * @param {number} angleY
  * @param {boolean} inverted
  * @param {boolean} natural
  * @param {boolean} [phased]
+ * @param {boolean} [touch]
  */
-export function wheelUpDelta(pixelY, angleY, inverted, natural, phased = false) {
-    const raw = phased ? (pixelY || 0) : (pixelY !== 0 ? pixelY : (angleY || 0) / 3);
+export function wheelUpDelta(pixelY, angleY, inverted, natural, phased = false, touch = phased || (pixelY !== 0 && angleY === 0)) {
+    const raw = phased ? (pixelY || 0) : (touch && pixelY !== 0 ? pixelY : (angleY || 0) / 3);
     if (raw === 0) return 0;
     return (inverted || natural ? -1 : 1) * raw;
 }

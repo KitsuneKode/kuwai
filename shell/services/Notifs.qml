@@ -94,7 +94,8 @@ Singleton {
     property string centerModule: ""
     function openControls(module, via, screenName) {
         centerModule = module || "";
-        if (centerOpen && centerTab === "controls") return;
+        const sameScreen = !screenName || screenName === (Island.hostsCenter ? Island.screen : centerScreen);
+        if (centerOpen && centerTab === "controls" && sameScreen) return;
         toggleCenter("controls", via || "key", screenName || "");
     }
     property real lastSeen: 0

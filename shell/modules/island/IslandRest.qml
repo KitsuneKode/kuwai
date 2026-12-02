@@ -1123,9 +1123,9 @@ Item {
         onEnabledChanged: if (!enabled) sum = 0
         onWheel: wheel => {
             const devType = wheel.device ? wheel.device.type : 0;
-            const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase);
+            const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
             const phased = wheel.phase !== Qt.NoScrollPhase;
-            const down = -PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, touch ? SessionState.trackpadNatural : SessionState.mouseNatural, phased);
+            const down = -PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, touch ? SessionState.trackpadNatural : SessionState.mouseNatural, phased, touch);
             if (down === 0) { wheel.accepted = sum > 0; return; }
             sum = down > 0 ? sum + down : 0;
             wheel.accepted = sum > 0;

@@ -215,17 +215,25 @@ FocusScope {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: pal.chips
+        property Item activeChip: null
+        FluidHighlight {
+            parent: chipList.contentItem
+            target: chipList.activeChip
+            radius: Theme.r1
+            fill: Theme.wash(3)
+            edge: Theme.edge(2)
+        }
         onCountChanged: positionViewAtIndex(Math.max(0, pal.chips.findIndex(c => c.id === pal.chip)), ListView.Contain)
         delegate: Rectangle {
             id: chipItem
             required property var modelData
             readonly property bool on: pal.chip === modelData.id
+            onOnChanged: if (on) chipList.activeChip = chipItem
+            Component.onCompleted: if (on) chipList.activeChip = chipItem
             height: chipList.height
             width: chipRow.implicitWidth + Theme.s3 * 2
             radius: Theme.r1
-            color: on ? Theme.wash(3) : chipArea.containsMouse ? Theme.wash(1) : "transparent"
-            border.width: 1
-            border.color: on ? Theme.edge(2) : "transparent"
+            color: !on && chipArea.containsMouse ? Theme.wash(1) : "transparent"
             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
             Row {
                 id: chipRow

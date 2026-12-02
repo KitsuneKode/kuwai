@@ -5,6 +5,7 @@ import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
+import "../../services/bluetooth.mjs" as Bt
 
 Item {
     id: bt
@@ -12,97 +13,39 @@ Item {
     property var center: null
     property var stage: null
     property bool scanning: true
-    readonly property var adapter: stage ? stage.adapter : Bluetooth.defaultAdapter
+    readonly property var adapter: stage ? stage.adapter : BluetoothState.adapter
     readonly property var devices: stage ? stage.devices : Bluetooth.devices.values
     readonly property bool on: !!adapter && adapter.enabled
-    readonly property bool wantScan: on && visible && scanning && !stage && !scanPaused
+    readonly property bool wantScan: on && visible && scanning && !stage
     readonly property bool discovering: !!adapter && !!adapter.discovering
-    property bool scanPaused: false
     property bool showUnnamed: false
-    property int retryCount: 0
-    property var wantConnect: ({})
-    property var errors: ({})
+    property string _scannerId: ""
+    property var localWantConnect: ({})
+    property var localErrors: ({})
+    readonly property var wantConnect: stage ? localWantConnect : BluetoothState.wantConnect
+    readonly property var errors: stage ? localErrors : BluetoothState.errors
     implicitWidth: Theme.panelS
     implicitHeight: col.implicitHeight
 
-    function syncScan() {
-        if (stage || !adapter) return;
-        if (!wantScan) {
-            retryScan.stop();
-            scanTimeout.stop();
-            if (adapter.discovering) adapter.discovering = false;
-            return;
-        }
-        if (!adapter.discovering) {
-            adapter.discovering = true;
-            if (!adapter.discovering && retryCount < 8) retryScan.restart();
-        }
-        if (adapter.discovering) {
-            retryCount = 0;
-            retryScan.stop();
-            if (namedNearby.length === 0) scanTimeout.restart();
-        }
+    function syncLease() {
+        if (stage) return;
+        if (!_scannerId) _scannerId = BluetoothState.allocScanner();
+        BluetoothState.setScanner(_scannerId, wantScan);
     }
     function rescan() {
-        if (stage || !adapter || !on) return;
-        scanPaused = false;
-        retryCount = 0;
-        if (adapter.discovering) adapter.discovering = false;
-        Qt.callLater(() => { if (bt.wantScan) bt.syncScan(); });
+        if (stage) return;
+        syncLease();
+        BluetoothState.rescan();
     }
-    onWantScanChanged: {
-        if (wantScan) retryCount = 0;
-        syncScan();
-    }
-    onOnChanged: {
-        scanPaused = false;
-        retryCount = 0;
-        if (on && wantScan) retryScan.restart();
-        else syncScan();
-    }
-    onVisibleChanged: if (!visible) { scanPaused = false; syncScan(); }
-    onDiscoveringChanged: {
-        if (discovering) {
-            retryCount = 0;
-            retryScan.stop();
-            if (wantScan && namedNearby.length === 0) scanTimeout.restart();
-        } else if (wantScan && retryCount < 8) {
-            retryScan.restart();
-        }
-    }
-    Component.onCompleted: if (wantScan) syncScan()
-    Component.onDestruction: {
-        retryScan.stop();
-        scanTimeout.stop();
-        if (!stage && adapter && adapter.discovering) adapter.discovering = false;
-    }
-    Timer {
-        id: retryScan
-        interval: 700
-        onTriggered: {
-            if (!bt.wantScan || !bt.adapter || bt.adapter.discovering) return;
-            bt.retryCount++;
-            bt.adapter.discovering = true;
-            if (!bt.adapter.discovering && bt.retryCount < 8) restart();
-            else if (!bt.adapter.discovering) bt.scanPaused = true;
-        }
-    }
-    Timer {
-        id: scanTimeout
-        interval: 15000
-        onTriggered: if (bt.wantScan && bt.namedNearby.length === 0) bt.scanPaused = true
-    }
+    onWantScanChanged: syncLease()
+    Component.onCompleted: syncLease()
+    Component.onDestruction: if (!stage && _scannerId) BluetoothState.setScanner(_scannerId, false)
 
-    function label(d) { return d.name || d.deviceName || d.address; }
-    function named(d) {
-        const n = d.name || d.deviceName || "";
-        if (n !== "" && !/^([0-9A-F]{2}[-:_]){5}[0-9A-F]{2}$/i.test(n)) return true;
-        const ic = String(d.icon || "");
-        return /(audio|headphone|headset|input|mouse|keyboard|phone|gaming|speaker|computer)/i.test(ic);
-    }
+    function label(d) { return Bt.label(d); }
+    function named(d) { return Bt.named(d); }
     function matches(d) {
         if (!center || !center.query) return true;
-        return center.matchesText(label(d) + " " + (d.address || ""));
+        return center.matchesText(Bt.searchText(d));
     }
     readonly property var mine: on ? devices.filter(d => (d.paired || d.connected) && matches(d))
         .sort((x, y) => (y.connected - x.connected) || label(x).localeCompare(label(y))) : []
@@ -112,32 +55,31 @@ Item {
     readonly property var unnamedNearby: rawNearby.filter(d => !named(d) && matches(d))
         .sort((x, y) => label(x).localeCompare(label(y))).slice(0, 8)
     readonly property var nearby: showUnnamed ? namedNearby.concat(unnamedNearby) : namedNearby
-    onNamedNearbyChanged: if (namedNearby.length > 0) scanTimeout.stop()
-    function busy(d) { return d.pairing || d.state === BluetoothDeviceState.Connecting || d.state === BluetoothDeviceState.Disconnecting; }
-    function setError(addr, msg) {
-        const next = Object.assign({}, errors);
+    function busy(d) { return !!d && (d.pairing || d.state === BluetoothDeviceState.Connecting || d.state === BluetoothDeviceState.Disconnecting); }
+    function setLocalError(addr, msg) {
+        const next = Object.assign({}, localErrors);
         if (msg) next[addr] = msg;
         else delete next[addr];
-        errors = next;
+        localErrors = next;
     }
-    function setWantConnect(addr, onVal) {
-        const next = Object.assign({}, wantConnect);
+    function setLocalWantConnect(addr, onVal) {
+        const next = Object.assign({}, localWantConnect);
         if (onVal) next[addr] = true;
         else delete next[addr];
-        wantConnect = next;
+        localWantConnect = next;
     }
     function act(d) {
+        if (!stage) { BluetoothState.act(d); return; }
         if (!d || busy(d)) return;
-        setError(d.address, "");
+        setLocalError(d.address, "");
         if (!d.paired) {
-            d.trusted = true;
-            setWantConnect(d.address, true);
+            setLocalWantConnect(d.address, true);
             d.pair();
         } else if (d.connected) {
-            setWantConnect(d.address, false);
+            setLocalWantConnect(d.address, false);
             d.disconnect();
         } else {
-            setWantConnect(d.address, true);
+            setLocalWantConnect(d.address, true);
             d.connect();
         }
     }
@@ -152,9 +94,46 @@ Item {
     readonly property string emptyNearbyText: !on ? ""
         : (center && center.query) ? "No match"
         : discovering ? "Looking… put the device in pairing mode."
-        : retryScan.running ? "Starting Bluetooth scan…"
+        : (!stage && BluetoothState.retrying) ? "Starting Bluetooth scan…"
         : unnamedNearby.length > 0 ? "No named devices found nearby."
         : "No nearby devices found. Put the device in pairing mode and rescan."
+
+    Variants {
+        model: bt.stage ? bt.devices : []
+        QtObject {
+            required property var modelData
+            readonly property var dev: modelData
+            readonly property Connections live: Connections {
+                target: dev
+                ignoreUnknownSignals: true
+                function onPairedChanged() {
+                    if (dev.paired && bt.localWantConnect[dev.address]) {
+                        dev.trusted = true;
+                        bt.setLocalError(dev.address, "");
+                        if (!dev.connected) dev.connect();
+                    }
+                }
+                function onPairingChanged() {
+                    if (!dev.pairing && !dev.paired && bt.localWantConnect[dev.address]) {
+                        bt.setLocalWantConnect(dev.address, false);
+                        bt.setLocalError(dev.address, "Couldn't pair — put it in pairing mode");
+                    }
+                }
+                function onConnectedChanged() {
+                    if (dev.connected) {
+                        bt.setLocalWantConnect(dev.address, false);
+                        bt.setLocalError(dev.address, "");
+                    }
+                }
+                function onStateChanged() {
+                    if (dev.state === BluetoothDeviceState.Disconnected && !dev.pairing && dev.paired && bt.localWantConnect[dev.address]) {
+                        bt.setLocalWantConnect(dev.address, false);
+                        bt.setLocalError(dev.address, "Couldn't connect — check power and range");
+                    }
+                }
+            }
+        }
+    }
 
     property var forgetTarget: null
     property Item hoverRow: null
@@ -169,8 +148,12 @@ Item {
         const target = forgetTarget;
         forgetTarget = null;
         if (target && all.indexOf(target) >= 0 && target.paired) {
-            if (typeof setError === "function") setError(target.address, "");
-            if (typeof setWantConnect === "function") setWantConnect(target.address, false);
+            if (typeof stage !== "undefined" && stage) {
+                if (typeof setLocalError === "function") setLocalError(target.address, "");
+                if (typeof setLocalWantConnect === "function") setLocalWantConnect(target.address, false);
+            } else if (typeof BluetoothState !== "undefined") {
+                BluetoothState.clearDevice(target.address);
+            }
             target.forget();
         }
     }
@@ -196,36 +179,8 @@ Item {
         Keys.onEnterPressed: bt.act(row.dev)
         Keys.onSpacePressed: bt.act(row.dev)
         Keys.onDeletePressed: bt.requestForget(row.dev)
-        Keys.onPressed: e => { if (e.key === Qt.Key_R && !(e.modifiers & Qt.ControlModifier)) { bt.rescan(); e.accepted = true; } }
+        Keys.onPressed: e => { if (e.key === Qt.Key_R && (e.modifiers & Qt.ControlModifier)) { bt.rescan(); e.accepted = true; } }
         FocusRing { cornerRadius: Theme.r2 }
-        Connections {
-            target: row.dev
-            ignoreUnknownSignals: true
-            function onPairedChanged() {
-                if (row.dev.paired && bt.wantConnect[row.dev.address]) {
-                    bt.setError(row.dev.address, "");
-                    if (!row.dev.connected) row.dev.connect();
-                }
-            }
-            function onPairingChanged() {
-                if (!row.dev.pairing && !row.dev.paired && bt.wantConnect[row.dev.address]) {
-                    bt.setWantConnect(row.dev.address, false);
-                    bt.setError(row.dev.address, "Couldn't pair — put it in pairing mode");
-                }
-            }
-            function onConnectedChanged() {
-                if (row.dev.connected) {
-                    bt.setWantConnect(row.dev.address, false);
-                    bt.setError(row.dev.address, "");
-                }
-            }
-            function onStateChanged() {
-                if (row.dev.state === BluetoothDeviceState.Disconnected && !row.dev.pairing && row.dev.paired && bt.wantConnect[row.dev.address]) {
-                    bt.setWantConnect(row.dev.address, false);
-                    bt.setError(row.dev.address, "Couldn't connect — check power and range");
-                }
-            }
-        }
         MouseArea {
             id: rowArea
             onContainsMouseChanged: {
@@ -323,6 +278,7 @@ Item {
                     MouseArea { id: unnamedArea; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bt.showUnnamed = !bt.showUnnamed }
                     activeFocusOnTab: visible
                     Keys.onReturnPressed: bt.showUnnamed = !bt.showUnnamed
+                    Keys.onEnterPressed: bt.showUnnamed = !bt.showUnnamed
                     Keys.onSpacePressed: bt.showUnnamed = !bt.showUnnamed
                     Accessible.role: Accessible.Button
                     Accessible.name: bt.showUnnamed ? "Hide unnamed nearby devices" : "Show " + bt.unnamedNearby.length + " unnamed nearby devices"
@@ -337,6 +293,7 @@ Item {
                     MouseArea { id: rescanArea; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bt.rescan() }
                     activeFocusOnTab: bt.on
                     Keys.onReturnPressed: bt.rescan()
+                    Keys.onEnterPressed: bt.rescan()
                     Keys.onSpacePressed: bt.rescan()
                     Accessible.role: Accessible.Button
                     Accessible.name: "Rescan for nearby Bluetooth devices"

@@ -33,17 +33,23 @@ FocusScope {
         }
     }
     onActiveFocusChanged: if (!activeFocus) keyHolding = false
+    property real pulseScale: 1
+    SequentialAnimation {
+        id: confirmPulse
+        NumberAnimation { target: h; property: "pulseScale"; to: 1.035; duration: Theme.durInstant; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        NumberAnimation { target: h; property: "pulseScale"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    }
     NumberAnimation {
         id: fill
         target: h; property: "held"; to: 1
-        onFinished: if (h.holding && h.held >= 1 && !h.fired) { h.fired = true; h.confirmed(); }
+        onFinished: if (h.holding && h.held >= 1 && !h.fired) { h.fired = true; if (!Theme.reduceMotion) confirmPulse.restart(); h.confirmed(); }
     }
     NumberAnimation { id: drain; target: h; property: "held"; to: 0; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
 
     Item {
         id: plate
         anchors.fill: parent
-        scale: h.holding ? Theme.pressScale : 1
+        scale: (h.holding ? Theme.pressScale : 1) * h.pulseScale
         Behavior on scale { NumberAnimation { duration: h.holding ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         Rectangle {
             y: 1

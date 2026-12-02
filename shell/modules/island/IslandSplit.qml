@@ -29,6 +29,7 @@ import qs.services
 import Quickshell.Hyprland
 import "islandGestures.mjs" as IslandGestures
 import "islandCarousel.mjs" as IslandCarousel
+import "panelSwipe.mjs" as PanelSwipe
 import "../../services/approvals.mjs" as Ap
 
 Item {
@@ -739,10 +740,12 @@ Item {
                 if (wheelRest.running) { wheel.accepted = true; return; }
                 const px = wheel.pixelDelta, ad = wheel.angleDelta;
                 const devType = wheel.device ? wheel.device.type : 0;
-                const touch = devType === PointerDevice.TouchPad || px.y !== 0 || px.x !== 0 || wheel.phase !== Qt.NoScrollPhase;
+                const phased = wheel.phase !== Qt.NoScrollPhase;
+                const touch = PanelSwipe.isTouchpadWheel(devType, px.y, px.x, wheel.phase, ad.y, ad.x);
                 const nat = touch ? SessionState.trackpadNatural : SessionState.mouseNatural;
-                const sideways = Math.abs(px.x || ad.x) > Math.abs(px.y || ad.y);
-                const raw = sideways ? (px.x ? px.x * 3 : ad.x) : -(px.y ? px.y * 3 : ad.y);
+                const dx = touch ? (phased ? px.x * 3 : (px.x ? px.x * 3 : ad.x)) : ad.x;
+                const dy = touch ? (phased ? px.y * 3 : (px.y ? px.y * 3 : ad.y)) : ad.y;
+                const raw = Math.abs(dx) > Math.abs(dy) ? dx : -dy;
                 sum += (wheel.inverted || nat ? -1 : 1) * raw;
                 wheel.accepted = true;
                 if (Math.abs(sum) < 120) return;

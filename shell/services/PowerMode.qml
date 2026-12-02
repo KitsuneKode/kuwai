@@ -165,5 +165,5 @@ Singleton {
             else probe.running = true;
         }
     }
-    function recheck() { if (!probe.running) probe.running = true; gpuFile.reload(); fwFile.reload(); }
+    function recheck() { if (probe.running) root.reprobe = true; else probe.running = true; gpuFile.reload(); fwFile.reload(); }
 }

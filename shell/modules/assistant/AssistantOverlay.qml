@@ -15,6 +15,7 @@ import "ai"
 import qs.services
 import qs.components.ui as Ui
 import "../../services/surfaceState.mjs" as Surface
+import "../island/panelSwipe.mjs" as PanelSwipe
 
 Scope {
     id: root
@@ -208,8 +209,21 @@ Scope {
             readonly property real m: melt.value
             readonly property real mh: Math.pow(Math.max(0, Math.min(1, m)), 0.78)
 
+            property real pullY: 0
+            property bool swiping: false
+            property real wheelSum: 0
+            Behavior on pullY { enabled: !win.swiping && !assistWheelSnap.running; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            Timer {
+                id: assistWheelSnap
+                interval: 80
+                onTriggered: {
+                    if (win.up && win.pullY >= Theme.swipeThreshold) Assistant.hide();
+                    win.pullY = 0;
+                    win.wheelSum = 0;
+                }
+            }
             readonly property real currentW: lerp(win.islandW, morphW.value, win.m)
-            readonly property real currentH: lerp(win.pillH, morphH.value, win.mh)
+            readonly property real currentH: Math.max(win.pillH, lerp(win.pillH, morphH.value, win.mh) - win.pullY)
 
             // Deep Layered Elevation
             Elevation {
@@ -260,6 +274,72 @@ Scope {
                     anchors.fill: parent
                     radius: frame.radius
                     tint: win.inIsland ? Qt.rgba(0.05, 0.05, 0.07, 0.88) : Theme.glassTintElevated
+                }
+                MouseArea {
+                    id: assistEdgeWheel
+                    anchors.fill: parent
+                    z: 55
+                    enabled: win.up
+                    acceptedButtons: Qt.NoButton
+                    hoverEnabled: false
+                    onWheel: wheel => {
+                        const devType = wheel.device ? wheel.device.type : 0;
+                        const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
+                        const phased = wheel.phase !== Qt.NoScrollPhase;
+                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, touch ? SessionState.trackpadNatural : SessionState.mouseNatural, phased, touch);
+                        if (up === 0) { wheel.accepted = win.wheelSum > 0; return; }
+                        const atEdge = PanelSwipe.fromEdge(wheel.y, frame.height, 42, 32);
+                        if (win.wheelSum > 0 || (up > 0 && atEdge)) {
+                            const next = Math.max(0, win.wheelSum + up);
+                            win.wheelSum = next;
+                            if (next > 0) {
+                                wheel.accepted = true;
+                                win.pullY = PanelSwipe.pullFor(next, Math.max(0, frame.height - win.pillH));
+                                assistWheelSnap.restart();
+                            } else {
+                                wheel.accepted = false;
+                                assistWheelSnap.stop();
+                                win.pullY = 0;
+                            }
+                        } else {
+                            wheel.accepted = false;
+                        }
+                    }
+                }
+                Item {
+                    id: assistGrabber
+                    z: 60
+                    visible: win.up && win.m > 0.7
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height - height
+                    width: 112; height: 12
+                    Fling { id: assistFling }
+                    DragHandler {
+                        enabled: win.up
+                        target: null
+                        xAxis.enabled: false
+                        dragThreshold: 4
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
+                        onActiveChanged: {
+                            win.swiping = active;
+                            if (active) { assistFling.reset(); return; }
+                            const vy = assistFling.vy();
+                            if (PanelSwipe.closes(win.pullY, vy, Theme.swipeThreshold, Theme.swipeFlick)) Assistant.hide();
+                            win.pullY = 0;
+                        }
+                        onTranslationChanged: if (active) {
+                            assistFling.add(0, translation.y);
+                            win.pullY = PanelSwipe.pullFor(-translation.y, Math.max(0, frame.height - win.pillH));
+                        }
+                    }
+                    HoverHandler { id: assistGrabHover }
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height - height - Theme.s1
+                        width: 32; height: 3; radius: 1.5
+                        color: Qt.rgba(1, 1, 1, assistGrabHover.hovered ? 0.32 : 0.14)
+                        Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                    }
                 }
 
                 Column {
@@ -910,6 +990,11 @@ Scope {
                     Qt.callLater(() => {
                         promptInput.focusInput();
                     });
+                } else {
+                    assistWheelSnap.stop();
+                    swiping = false;
+                    pullY = 0;
+                    wheelSum = 0;
                 }
             }
 
