@@ -310,7 +310,7 @@ function fromCache() {
 const fallback = (t3Error) => ({ ...(fromCache() || fromKittymux() || group([], "none")), t3Error });
 
 if (process.argv.includes("--watch")) {
-  let last = "", base = null, devin = [];
+  let last = "", lastSaved = "", base = null, devin = [];
   const emit = (o) => { base = o; const out = withExtra(o, devin); const line = JSON.stringify({ ...out, checkedAt: 0 }); if (line !== last) { last = line; print(out); } };
   const refreshDevin = async () => { devin = await fromDevin(); if (base) emit(base); };
   refreshDevin();
@@ -319,9 +319,15 @@ if (process.argv.includes("--watch")) {
     const ep = t3Endpoint();
     if (ep) {
       let live = false;
-      const why = await watchT3(ep, (state) => { live = true; wait = 2000; saveT3(state); emit(state); });
-      if (!live) emit(fallback(why));
-    } else emit(fallback(null));
+      const why = await watchT3(ep, (state) => {
+        live = true;
+        wait = 2000;
+        const key = JSON.stringify({ ...state, checkedAt: 0 });
+        if (key !== lastSaved) { lastSaved = key; saveT3(state); }
+        emit(state);
+      });
+      if (!live) { cachedT3Token = null; emit(fallback(why)); }
+    } else { cachedT3Token = null; emit(fallback(null)); }
     await new Promise((r) => setTimeout(r, wait));
     wait = Math.min(60000, wait * 2);
   }

@@ -1,0 +1,9 @@
+Gilt Nocturne wallpapers: picked from wallhaven.cc (2560x1440 or larger, a calm dark strip along the top for the island),
+checked by eye. Each belongs to its author; the page for each is below. kuwai does not ship them:
+`kuwai-theme install` downloads them to your machine for personal use.
+
+  https://wallhaven.cc/w/k7jd2q   WLOP
+  https://wallhaven.cc/w/ml158y   Nixeu
+  https://wallhaven.cc/w/o3k6zl   WLOP
+  https://wallhaven.cc/w/v9eq78   Nixeu
+  https://wallhaven.cc/w/p9yjze   Nixeu

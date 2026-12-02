@@ -388,6 +388,10 @@ Singleton {
         const bin = Paths.bin + (Hyde.present ? "/kuwai-themes" : "/kuwai-look");
         const command = ["env", "WALLPAPER_AWWW_TRANSITION_DEFAULT=none", bin,
             Hyde.present ? "wallpaper" : "set-wallpaper"];
+        if (!Hyde.present) {
+            const modes = ["theme", "auto", "dark", "light"];
+            command.push("--mode", modes[Theme.colorMode] || "dark");
+        }
         if (output) command.push("--output", output);
         command.push(path);
         play(path, () => Quickshell.execDetached(command), false, output ? [output] : []);

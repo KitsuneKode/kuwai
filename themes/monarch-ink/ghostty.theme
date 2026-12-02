@@ -1,0 +1,31 @@
+$HOME/.config/ghostty/themes/hyde-active
+# Generated from the kitty palette beside it.
+
+## name: Monarch Ink
+## author: kuwai
+## license: GPL-3.0-or-later
+## blurb: Abyssal indigo-black, an electric cobalt-violet aura, and silver ink. For dark manhwa and stylised 3D.
+
+foreground = #dfe3ee
+background = #0a0b14
+selection-foreground = #dfe3ee
+selection-background = #26285a
+cursor-color = #7b7dff
+cursor-text = #0a0b14
+
+palette = 0=#151729
+palette = 1=#e8566d
+palette = 2=#7fcfa8
+palette = 3=#e2c27a
+palette = 4=#7b7dff
+palette = 5=#b98cf5
+palette = 6=#6ec4e8
+palette = 7=#b8bdd0
+palette = 8=#767d9c
+palette = 9=#f2889a
+palette = 10=#a8e3c6
+palette = 11=#efd9a6
+palette = 12=#a3a6ff
+palette = 13=#d2b5ff
+palette = 14=#9ad8f1
+palette = 15=#f4f6fb

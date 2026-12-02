@@ -249,7 +249,7 @@ Scope {
     // under it. Like the card it stays mapped, 1×1 while closed, so opening
     // never waits for a new surface.
     Variants {
-        model: Quickshell.screens
+        model: Island.hostsCenter ? [] : Quickshell.screens
         PanelWindow {
             id: scrim
             required property ShellScreen modelData
@@ -296,7 +296,7 @@ Scope {
 
     // ── The card: one surface per monitor, for good ───────────────────────
     Variants {
-        model: Quickshell.screens
+        model: Island.hostsCenter ? [] : Quickshell.screens
 
         PanelWindow {
             id: win

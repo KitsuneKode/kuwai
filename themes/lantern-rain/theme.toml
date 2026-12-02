@@ -1,0 +1,15 @@
+schema = 1
+slug = "lantern-rain"
+name = "Lantern Rain"
+mode = "dark"
+accent = "#ef7d4a"
+personal = true
+
+[wallpapers]
+band = [10, 50]
+
+# paired live wallpapers, Night screensaver clip, and calm lock/login frame
+[pair]
+live = ["38-cabin-glow-misty-forest", "24-cyberpunk-night-city-walk", "47-misty-lakeside-pavilion"]
+saver = "rain-bokeh"
+lock = "02-rain-alley-lock"

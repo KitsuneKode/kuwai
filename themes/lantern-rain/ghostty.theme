@@ -1,0 +1,31 @@
+$HOME/.config/ghostty/themes/hyde-active
+# Generated from the kitty palette beside it.
+
+## name: Lantern Rain
+## author: kuwai
+## license: GPL-3.0-or-later
+## blurb: Wet charcoal slate, teal rain-mist, and one lantern's vermilion. For Guweiz-style nocturnal cinema.
+
+foreground = #e4e6e1
+background = #0e1316
+selection-foreground = #e4e6e1
+selection-background = #3a2b24
+cursor-color = #ef7d4a
+cursor-text = #0e1316
+
+palette = 0=#182024
+palette = 1=#e0585a
+palette = 2=#8fbf9a
+palette = 3=#e3b062
+palette = 4=#ef7d4a
+palette = 5=#c58fb4
+palette = 6=#6fb7b4
+palette = 7=#b9c2c3
+palette = 8=#7f8b91
+palette = 9=#f28a84
+palette = 10=#b0d6b8
+palette = 11=#f0c98a
+palette = 12=#f6a077
+palette = 13=#dcb0cf
+palette = 14=#95d1cd
+palette = 15=#f2f3ef

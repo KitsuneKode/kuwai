@@ -1,0 +1,51 @@
+$HOME/.config/kitty/theme.conf|killall -SIGUSR1 kitty
+# vim:ft=kitty
+
+## name: Comet Dusk
+## author: kuwai
+## license: GPL-3.0-or-later
+## blurb: Twilight cobalt, a comet's periwinkle, and cloud-rim amber. For Shinkai skies at dusk.
+
+foreground                      #f1ebe2
+background                      #0c1124
+selection_foreground            #f1ebe2
+selection_background            #2a3566
+cursor                          #8aa8ff
+cursor_text_color               #0c1124
+url_color                       #72cfe6
+active_tab_foreground           #0c1124
+active_tab_background           #8aa8ff
+inactive_tab_foreground         #7e88a8
+inactive_tab_background         #0c1124
+
+#: black
+color0  #18203a
+color8  #7e88a8
+
+#: red
+color1  #ef6f7d
+color9  #f79aa4
+
+#: green
+color2  #8fd0a6
+color10  #b2e2c2
+
+#: yellow
+color3  #f2b56b
+color11  #f7cd96
+
+#: blue
+color4  #8aa8ff
+color12  #b0c4ff
+
+#: magenta
+color5  #d48ad8
+color13  #e5b0e8
+
+#: cyan
+color6  #72cfe6
+color14  #9fe0ef
+
+#: white
+color7  #c3c7d6
+color15  #fbf8f2

@@ -38,7 +38,34 @@ if [ -n "$cur" ] && [ -f "$themes/$cur/hypr.theme" ] && [ "$cur" != "$name" ]; t
     [ -d "$themes/$cur/kvantum" ] && cp -r "$themes/$cur/kvantum" "$dest/"
 else
     cp "$src/hypr.theme" "$dest/"
-    for f in kitty.theme ghostty.theme; do [ -f "$src/$f" ] && cp "$src/$f" "$dest/"; done
+    for f in rofi.theme kitty.theme ghostty.theme; do [ -f "$src/$f" ] && cp "$src/$f" "$dest/"; done
+fi
+if [ -f "$src/theme.toml" ]; then
+    cp "$src/theme.toml" "$dest/kuwai.toml"
+    live_lib="${KUWAI_LIVE_DIR:-$HOME/Pictures/live-wallpapers}"
+    if [ -d "$live_lib" ]; then
+        python3 - "$src/theme.toml" "$live_lib" "$dest/wallpapers/live" <<'PY'
+import os, pathlib, sys, tomllib
+meta = tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+names = (meta.get("pair") or {}).get("live") or []
+lib = pathlib.Path(sys.argv[2])
+out = pathlib.Path(sys.argv[3])
+found = []
+for stem in names:
+    for ext in (".mp4", ".webm", ".mkv", ".mov"):
+        cand = lib / (stem + ext)
+        if cand.is_file():
+            found.append(cand)
+            break
+if found:
+    out.mkdir(parents=True, exist_ok=True)
+    for cand in found:
+        link = out / cand.name
+        if link.is_symlink() or link.exists():
+            link.unlink()
+        os.symlink(cand, link)
+PY
+    fi
 fi
 cp "$src/CREDITS.txt" "$dest/wallpapers/"
 AGENT="kuwai-theme/1 (+https://github.com/KitsuneKode/kuwai)"

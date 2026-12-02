@@ -64,20 +64,25 @@ function liveSlot(overrides = {}) {
   const showExpr = qml.match(/readonly property bool showStill: (.*)/)[1];
   const wantExpr = qml.match(/readonly property string want: (.*)/)[1];
   const rootProps = { video: '/loop.mp4', viaMpv: true, obscured: false, batteryOk: true, ...overrides.root };
+  const slotObj = {
+    modelData: { name: 'DP-3' },
+    video: rootProps.video,
+    hasVideo: !!rootProps.video,
+    slotObscured: false,
+    shouldPlay: true,
+    released: false,
+    sent: 'play /loop.mp4',
+    frozenPath: '',
+    ...overrides.slot,
+  };
   const scope = {
     ...rootProps,
+    hasVideo: slotObj.hasVideo,
     root: rootProps,
+    LiveWallState: { ready: true, viaMpv: rootProps.viaMpv, ...overrides.LiveWallState },
     WallFx: { liveHeld: false, ...overrides.WallFx },
     ctl: { video: '/loop.mp4', running: false, again: false, wanted: '', command: [], ...overrides.ctl },
-    slot: {
-      modelData: { name: 'DP-3' },
-      slotObscured: false,
-      shouldPlay: true,
-      released: false,
-      sent: 'play /loop.mp4',
-      frozenPath: '',
-      ...overrides.slot,
-    },
+    slot: slotObj,
   };
   scope.shouldPlay = scope.slot.shouldPlay;
   scope.frozenPath = scope.slot.frozenPath;

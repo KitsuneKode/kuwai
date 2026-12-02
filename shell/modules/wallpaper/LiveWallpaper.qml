@@ -29,48 +29,15 @@ Scope {
     id: root
 
     readonly property string stateDir: Paths.stateHome
-    property string video: ""
+    readonly property string picked: LiveWallState.globalPath
+        || Quickshell.screens.map(screen => LiveWallState.forOutput(screen.name).path).find(path => !!path)
+        || ""
+    readonly property bool selected: Quickshell.screens.some(screen => {
+        const choice = LiveWallState.forOutput(screen.name);
+        return choice.mode === "pond" || !!choice.path;
+    })
     property bool locked: false
 
-    // `last` names the loop you picked; what plays is what kuwai-livewall
-    // says is playable: the loop itself, or its 4:2:0 copy once one exists (a
-    // 4:4:4 loop can't be decoded by the GPU: two players decoding it in
-    // software held 739–1111 MB inside the shell). The script writes `last`
-    // again when a copy is ready, so this asks once more and switches to it.
-    property string picked: ""
-    onPickedChanged: resolve()
-    function resolve() {
-        if (picked === "") { video = ""; return; }
-        if (playable.running) { playable.again = true; return; }
-        playable.asked = picked;
-        playable.command = [Paths.bin + "/kuwai-livewall", "playable", picked];
-        playable.running = true;
-    }
-    Process {
-        id: playable
-        property string asked: ""
-        property bool again: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const p = text.trim();
-                // Only for the pick it was asked about (a newer pick asks again below).
-                if (playable.asked === root.picked) root.video = p !== "" ? p : root.picked;
-            }
-        }
-        onExited: (code, status) => {
-            if (code !== 0 && asked === root.picked) root.video = root.picked;   // the script failed: play the loop as it is
-            if (again || asked !== root.picked) { again = false; root.resolve(); }
-        }
-    }
-    FileView {
-        path: root.stateDir + "/live-wallpaper/last"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        // The same pick written again (a copy became ready) asks again too.
-        onLoaded: { const f = text().trim(); if (f === root.picked) root.resolve(); else root.picked = f; }
-        onLoadFailed: root.picked = ""
-    }
     // The lock screen's flag (modules/lock): present while locked.
     FileView {
         path: Paths.lockFlag
@@ -83,16 +50,7 @@ Scope {
 
     readonly property bool obscured: root.locked || Saver.locked || Saver.screensOff || Saver.showing
     readonly property bool batteryOk: !UPower.onBattery || Settings.liveOnBattery
-    onVideoChanged: if (video !== "") Saver.probeDpms()
-
-    // mpv plays when mpvpaper (with socat and jq) is there; asked once at start.
-    property bool viaMpv: false
-    property bool mpvChecked: false
-    Process {
-        running: true
-        command: [Paths.bin + "/kuwai-livewall", "can-play"]
-        onExited: (code, status) => { root.viaMpv = code === 0; root.mpvChecked = true; }
-    }
+    onSelectedChanged: if (selected) Saver.probeDpms()
 
     // Union of the visible rectangles. Adding each window's area counted
     // overlaps twice, so two stacked windows could pause the video while most
@@ -124,11 +82,51 @@ Scope {
         return area;
     }
 
+    Timer {
+        id: hyprRefresh
+        interval: 250
+        onTriggered: { Hyprland.refreshWorkspaces(); Hyprland.refreshToplevels(); }
+    }
+    Connections {
+        target: Hyprland
+        enabled: root.selected
+        function onRawEvent(e) {
+            if (e.name === "fullscreen" || e.name === "workspace" || e.name === "workspacev2") Hyprland.refreshWorkspaces();
+            if (["openwindow", "closewindow", "movewindow", "movewindowv2", "changefloatingmode", "fullscreen", "workspacev2"].indexOf(e.name) >= 0) hyprRefresh.restart();
+        }
+    }
+
     Variants {
         model: Quickshell.screens
         Scope {
             id: slot
             required property ShellScreen modelData
+
+            readonly property var selection: LiveWallState.forOutput(slot.modelData.name)
+            readonly property string path: selection.path || ""
+            property string video: ""
+            onPathChanged: resolve()
+
+            function resolve() {
+                if (path === "") { video = ""; return; }
+                if (playable.running) return;
+                playable.asked = path;
+                playable.command = [Paths.bin + "/kuwai-livewall", "playable", path];
+                playable.running = true;
+            }
+
+            Connections { target: LiveWallState; function onRefreshClips() { slot.resolve(); } }
+            Process {
+                id: playable
+                property string asked: ""
+                stdout: StdioCollector {
+                    onStreamFinished: if (playable.asked === slot.path) slot.video = text.trim() || slot.path
+                }
+                onExited: code => {
+                    if (asked !== slot.path) slot.resolve();
+                    else if (code !== 0) slot.video = slot.path;
+                }
+            }
 
             // ── What this screen should do: play, pause (keep the frame) or stop ──
             readonly property var mon: Hyprland.monitorFor(slot.modelData)
@@ -155,58 +153,57 @@ Scope {
             readonly property bool covered: fullscreen || coverage >= 0.85
             readonly property bool dpmsOff: Saver.isOutputOff(slot.modelData.name) || !!(mon && mon.lastIpcObject && (mon.lastIpcObject.dpmsStatus === false || mon.lastIpcObject.disabled))
             readonly property bool slotObscured: root.obscured || dpmsOff
-            readonly property bool shouldPlay: root.video !== "" && !covered && !slotObscured && root.batteryOk
+            property bool interactiveFailed: false
+            readonly property bool interactive: selection.mode === "pond"
+            onInteractiveChanged: interactiveFailed = false
+            readonly property bool useInteractive: interactive && !interactiveFailed && !Theme.reduceMotion
+            readonly property bool wantInteractive: useInteractive && !covered && !slotObscured && root.batteryOk && !WallFx.liveHeld
+            Process {
+                running: slot.wantInteractive
+                command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-wall", "pond-surface", slot.modelData.name]
+                onExited: if (slot.wantInteractive) slot.interactiveFailed = true
+            }
+            readonly property bool hasVideo: slot.video !== "" && !useInteractive
+            readonly property bool shouldPlay: hasVideo && !covered && !slotObscured && root.batteryOk
             property bool released: !shouldPlay
             onShouldPlayChanged: if (shouldPlay) released = false
             onSlotObscuredChanged: if (slotObscured) released = true
             Timer {
                 id: coverRelease
                 interval: 10000
-                running: root.video !== "" && !slot.slotObscured && !slot.shouldPlay && !slot.released
+                running: slot.hasVideo && !slot.slotObscured && !slot.shouldPlay && !slot.released
                 onTriggered: slot.released = true
             }
-            readonly property string want: root.video === "" || slot.slotObscured || (slot.released && !shouldPlay) ? "stop" : shouldPlay && !WallFx.liveHeld ? "play" : "pause"
-
-            // Window geometry (lastIpcObject) is a snapshot: refresh it a
-            // moment after windows open, close or move.
-            Timer { id: refresh; interval: 400; onTriggered: Hyprland.refreshToplevels() }
-            // Workspace changes don't always refresh lastIpcObject: a cheap refresh.
-            Connections {
-                target: Hyprland
-                enabled: root.video !== ""
-                function onRawEvent(e) {
-                    if (e.name === "fullscreen" || e.name === "workspace" || e.name === "workspacev2") Hyprland.refreshWorkspaces();
-                    if (["openwindow", "closewindow", "movewindow", "movewindowv2", "changefloatingmode", "fullscreen", "workspacev2"].indexOf(e.name) >= 0) refresh.restart();
-                }
-            }
+            readonly property string want: !hasVideo || slot.slotObscured || (slot.released && !shouldPlay) ? "stop" : shouldPlay && !WallFx.liveHeld ? "play" : "pause"
 
             // ── mpv plays it: the latest decision, one command at a time ──
             property string sent: ""                 // "play FILE", "pause FILE", "stop": what mpv was last told
             property string frozenPath: ""
-            readonly property bool showStill: root.video !== "" && !slot.slotObscured && frozenPath !== "" && (root.viaMpv || (slot.released && !slot.shouldPlay)) && (slot.want === "pause" || (slot.want === "stop" && slot.released) || (slot.want === "play" && root.viaMpv && slot.sent !== "play " + root.video))
+            readonly property bool showStill: slot.hasVideo && !slot.slotObscured && frozenPath !== "" && (LiveWallState.viaMpv || (slot.released && !slot.shouldPlay)) && (slot.want === "pause" || (slot.want === "stop" && slot.released) || (slot.want === "play" && LiveWallState.viaMpv && slot.sent !== "play " + slot.video))
             function parseFrozen(text) {
-                if (ctl.video !== root.video || root.video === "") return;
+                if (ctl.video !== slot.video || slot.video === "") return;
                 for (const l of String(text || "").split("\n")) {
                     const m = l.match(/^(\S+) (\/.+)$/);
                     if (m && m[1] === slot.modelData.name) slot.frozenPath = m[2];
                 }
             }
             function drive() {
-                if (!root.viaMpv) return;
-                const next = slot.want === "stop" ? "stop" : slot.want + " " + root.video;
+                if (!LiveWallState.viaMpv) return;
+                const next = slot.want === "stop" ? "stop" : slot.want + " " + slot.video;
                 if (next === slot.sent && !ctl.running) return;
                 if (ctl.running) { ctl.again = true; return; }
                 const name = slot.modelData.name, bin = Paths.bin + "/kuwai-livewall";
                 ctl.command = slot.want === "stop" ? [bin, "out-stop", name]
-                            : slot.want === "play" ? [bin, "out-play", name, root.video]
-                            : [bin, "out-play", name, root.video, "paused"];
+                            : slot.want === "play" ? [bin, "out-play", name, slot.video]
+                            : [bin, "out-play", name, slot.video, "paused"];
                 ctl.wanted = next;
-                ctl.video = root.video;
+                ctl.video = slot.video;
                 ctl.running = true;
             }
             onWantChanged: drive()
             Connections { target: WallFx; function onPhaseChanged() { if (WallFx.phase === "") { slot.sent = ""; slot.drive(); } } }
-            Connections { target: root; function onVideoChanged() { slot.frozenPath = ""; slot.drive(); } function onViaMpvChanged() { slot.drive(); } }
+            onVideoChanged: { slot.frozenPath = ""; slot.drive(); }
+            Connections { target: LiveWallState; function onViaMpvChanged() { slot.drive(); } }
             Process {
                 id: ctl
                 property string wanted: ""
@@ -221,11 +218,11 @@ Scope {
                 }
             }
             // A screen that goes away takes its player with it.
-            Component.onDestruction: if (root.viaMpv && slot.sent !== "" && slot.sent !== "stop")
+            Component.onDestruction: if (LiveWallState.viaMpv && slot.sent !== "" && slot.sent !== "stop")
                 Quickshell.execDetached([Paths.bin + "/kuwai-livewall", "out-stop", slot.modelData.name])
 
         LazyLoader {
-            active: root.mpvChecked && !root.viaMpv && root.video !== "" && !slot.slotObscured && !(slot.released && !slot.shouldPlay)
+            active: LiveWallState.ready && !LiveWallState.viaMpv && slot.hasVideo && !slot.slotObscured && !(slot.released && !slot.shouldPlay)
 
             PanelWindow {
                 screen: slot.modelData
@@ -254,7 +251,7 @@ Scope {
                     anchors.fill: parent
                     source: "VideoPlayback.qml"
                 }
-                Binding { target: playerLoader.item; property: "mediaPath"; value: root.video; when: !!playerLoader.item }
+                Binding { target: playerLoader.item; property: "mediaPath"; value: slot.video; when: !!playerLoader.item }
                 Binding { target: playerLoader.item; property: "playing"; value: slot.want === "play"; when: !!playerLoader.item }
                 Binding { target: playerLoader.item; property: "fadeIn"; value: true; when: !!playerLoader.item }
             }

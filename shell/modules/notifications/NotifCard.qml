@@ -341,6 +341,7 @@ Item {
                     sourceSize: Qt.size(84, 84)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
+                    cache: false
                     smooth: true
                     mipmap: true
                 }

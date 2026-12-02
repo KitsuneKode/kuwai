@@ -28,7 +28,7 @@ import qs.config
 QtObject {
     id: fade
     required property Flickable flickable
-    property real reach: Theme.sp(36)
+    property real reach: Theme.sp(18)
     property real ramp: Theme.sp(12)
     property bool active: true
 
@@ -61,10 +61,12 @@ QtObject {
             readonly property real edge: fade.span / Math.max(1, height)
             gradient: Gradient {
                 GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 1 - fade.head) }
-                GradientStop { position: Math.max(0.001, ramp.edge); color: "black" }
-                GradientStop { position: Math.min(0.999, 1 - ramp.edge); color: "black" }
-                GradientStop { position: 1 - ramp.edge * 2 / 3; color: Qt.rgba(0, 0, 0, 1 - fade.foot * 0.6) }
-                GradientStop { position: 1 - ramp.edge / 3; color: Qt.rgba(0, 0, 0, 1 - fade.foot * 0.9) }
+                GradientStop { position: Math.max(0.001, ramp.edge * 0.25); color: Qt.rgba(0, 0, 0, 1 - fade.head * 0.74) }
+                GradientStop { position: Math.max(0.002, ramp.edge * 0.55); color: Qt.rgba(0, 0, 0, 1 - fade.head * 0.22) }
+                GradientStop { position: Math.max(0.003, ramp.edge); color: "black" }
+                GradientStop { position: Math.min(0.997, 1 - ramp.edge); color: "black" }
+                GradientStop { position: Math.min(0.998, 1 - ramp.edge * 0.55); color: Qt.rgba(0, 0, 0, 1 - fade.foot * 0.22) }
+                GradientStop { position: Math.min(0.999, 1 - ramp.edge * 0.25); color: Qt.rgba(0, 0, 0, 1 - fade.foot * 0.74) }
                 GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 1 - fade.foot) }
             }
         }

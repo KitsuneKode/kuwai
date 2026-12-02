@@ -47,8 +47,15 @@ SHELL_DIR="$KUWAI/shell"
 . "$KUWAI/lib/hyde.sh"
 
 ipc() {
-    local dir=$SHELL_DIR st="${XDG_DATA_HOME:-$HOME/.local/share}/kuwai/shell"
-    if [ "$dir" != "$st" ] && [ -f "$st/shell.qml" ] && ! timeout 3 qs ipc -p "$dir" show >/dev/null 2>&1; then dir=$st; fi
+    local dir=$SHELL_DIR st="${XDG_DATA_HOME:-$HOME/.local/share}/kuwai/shell" live=""
+    if ! timeout 3 qs ipc -p "$dir" show >/dev/null 2>&1; then
+        if [ "$dir" != "$st" ] && [ -f "$st/shell.qml" ] && timeout 3 qs ipc -p "$st" show >/dev/null 2>&1; then
+            dir=$st
+        else
+            live=$(qs list --all --json 2>/dev/null | jq -r '[.[] | select(.config_path | endswith("/shell/shell.qml"))][0].config_path // empty')
+            [ -n "$live" ] && dir=$(dirname "$live")
+        fi
+    fi
     timeout 3 qs ipc -p "$dir" call "$@" 2>/dev/null
 }
 
@@ -560,14 +567,23 @@ case ${1:-} in
         dir="${XDG_DATA_HOME:-$HOME/.local/share}/kuwai-data/screensavers"
         case ${2:-} in
             add)
-                src=${3:-}; [ -f "$src" ] || { echo "usage: kuwai saver add FILE [name]" >&2; exit 2; }
-                name=${4:-$(basename "${src%.*}")}; name=$(printf '%s' "$name" | tr 'A-Z ' 'a-z-' | tr -cd 'a-z0-9-')
+                shift 2
+                secs=15
+                while [ "${1:-}" = --seconds ]; do
+                    secs=${2:-}
+                    printf '%s' "$secs" | grep -Eq '^[0-9]+$' || { echo "kuwai: --seconds must be a non-negative integer" >&2; exit 2; }
+                    shift 2
+                done
+                src=${1:-}; [ -f "$src" ] || { echo "usage: kuwai saver add [--seconds N] FILE [name]" >&2; exit 2; }
+                name=${2:-$(basename "${src%.*}")}; name=$(printf '%s' "$name" | tr 'A-Z ' 'a-z-' | tr -cd 'a-z0-9-')
                 [ -n "$name" ] || { echo "kuwai: give it a name (letters, digits, -)" >&2; exit 2; }
                 mkdir -p "$dir"
                 stage=$(mktemp -d "$dir/.saver.XXXXXX") || exit 1
                 trap 'rm -f -- "$stage/film.mp4" "$stage/still.jpg"; rmdir -- "$stage"' EXIT
+                trim=()
+                [ "$secs" -gt 0 ] && trim=(-t "$secs")
                 echo "making $dir/$name.mp4 (a seamless half-speed loop)…"
-                ffmpeg -nostdin -v error -y -i "$src" -filter_complex \
+                ffmpeg -nostdin -v error -y "${trim[@]}" -i "$src" -filter_complex \
                     "[0:v]scale='min(2560,iw)':-2,setpts=2.0*PTS,fps=24,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1,eq=brightness=-0.03:saturation=0.9,format=yuv420p[v]" \
                     -map "[v]" -an -c:v libx264 -preset slow -crf 23 -maxrate 7M -bufsize 14M -g 48 -movflags +faststart "$stage/film.mp4" \
                     && ffmpeg -nostdin -v error -y -ss 4 -i "$stage/film.mp4" -frames:v 1 -vf scale=480:-2 -q:v 3 "$stage/still.jpg" \

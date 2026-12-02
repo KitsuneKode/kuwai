@@ -29,7 +29,7 @@ kuwai offers 3 verified, digest-pinned dark themes by default under `themes/`. *
 | `deep-field` | `#a48bff` | Deep-sky photography (Webb, Hubble, Euclid) | Public domain (NASA), CC BY 4.0 / CC BY-SA 3.0 / CC0 |
 | `earthlight` | `#ffad4a` | Earth and orbital photography (ISS crew) | Public domain (NASA) |
 
-Ten additional personal-use palettes (`aurora`, `chrome-sunset`, `crimson-noir`, `garage`, `matcha`, `neon-district`, `pixel-dusk`, `sakura-night`, `violet-hour`, `void`) carry `personal = true` in `theme.toml` because their `wallpapers.tsv` links point to Wallhaven images without a verifiable redistributable licence. They are not offered by default in `kuwai-look list` or the Themes panel; pass `--all` to `kuwai-look list` or apply a palette explicitly by slug if you use your own wallpapers.
+Fourteen additional personal-use palettes (`aurora`, `chrome-sunset`, `comet-dusk`, `crimson-noir`, `garage`, `gilt-nocturne`, `lantern-rain`, `matcha`, `monarch-ink`, `neon-district`, `pixel-dusk`, `sakura-night`, `violet-hour`, `void`) carry `personal = true` in `theme.toml` because their `wallpapers.tsv` links point to Wallhaven images without a verifiable redistributable licence. They are not offered by default in `kuwai-look list` or the Themes panel; pass `--all` to `kuwai-look list` or apply a palette explicitly by slug if you use your own wallpapers.
 
 Every theme keeps kuwai's shared window geometry and motion curves (`hypr/kuwai/look.lua`, `hypr/kuwai/motion.lua`); only colour and imagery change.
 
@@ -57,15 +57,19 @@ Live wallpapers are stored in `~/Pictures/live-wallpapers/` (or a theme's `wallp
 
 ### Koi pond
 
-Select **Live → Koi pond → Render**. You can close the picker while it renders; the card shows its progress. Each render makes two films from the same frames: the day loop for the live wallpaper, and a darker night film for the screensaver, listed as **Screensaver → Night · Koi pond**. On battery the pond screensaver shows a still.
+Select **Live → Koi pond → Render loop**. You can close the picker while it renders and check progress on the card later. Each render makes a day loop for the wallpaper and a darker night loop for **Screensaver → Night · Koi pond**. On battery the pond screensaver shows a still.
 
 ```sh
 kuwai wall koipond
+kuwai wall koipond --profile balanced
+kuwai wall koipond --profile laptop-165
 kuwai wall koipond --look garden --seed 17
 kuwai wall koipond --look lagoon --seed 31 --seconds 60 --res 3840x2160 --fps 30
 ```
 
-The default captures natural seed 7 at 2560×1440 and 60 fps for 75 seconds. The last 1.5 seconds blend into the opening, giving a seamless 73.5-second loop. Garden, lagoon and ink have their own default seeds. On an i5-13450HX with an RTX 4050 the default takes 6 to 8 minutes and makes a 186 MB day loop and an 80 MB night film. Rendering runs at idle CPU and I/O priority and needs hardware WebGL2 in Chromium or Google Chrome, Git, npm and FFmpeg. The first render downloads the pinned source and its build dependencies into the user cache.
+The picker uses **balanced** for new renders, a 1080p, 30 fps H.264 loop. **laptop-165** uses the same resolution and codec at 33 fps, which fits a fixed 165 Hz refresh at five refreshes per video frame. If you already have a Koi pond loop, run the command with `--profile laptop-165` and then select **Koi pond** again in the Live picker. The picker uses the newest render. The command without a profile uses **quality**, a 1440p, 60 fps 10-bit HEVC loop. Garden, lagoon and ink have their own default seeds.
+
+The default duration is 75 seconds, with the last 1.5 seconds blended into the opening. Rendering runs at idle CPU and I/O priority and needs hardware WebGL2 in Chromium or Google Chrome, Git, npm and FFmpeg. The first render downloads pinned source and dependencies into the user cache.
 
 A render works in 10-second pieces. If the browser stops sending frames, only that piece is rendered again, up to twice. If it still fails, run the same command again: it continues from the last finished piece. The pond is the same, frame for frame, on every run, so the pieces join without a seam. A render won't start when free memory and swap together are short (about 4.5 GB at 2560×1440); it says how much is free.
 
@@ -73,7 +77,7 @@ The pond and the picker preview use the work of the koipond contributors, copyri
 
 #### What playing it costs
 
-Measured on one 2560×1440 screen on the same laptop. Power is the change in CPU package power, which is noisy:
+The original 60 fps profile was measured on an i5-13450HX laptop with an RTX 4050. Power is the change in CPU package power:
 
 | Playing | Player CPU | Intel GPU | Power |
 | --- | --- | --- | --- |
@@ -83,7 +87,7 @@ Measured on one 2560×1440 screen on the same laptop. Power is the change in CPU
 | A 1440p 30 fps H.264 clip, for comparison | 17 % | awake 58 % | — |
 | Night pond screensaver, both screens | 23 % | never idle | +10 W, and it wakes the NVIDIA GPU (+8 W) |
 
-The pond costs about three times an ordinary clip because it is 60 fps and 10-bit, and every decoded frame is copied back from the GPU. `--fps 30` roughly halves it. The wallpaper pauses behind windows and stops on battery unless you allow it in Settings.
+The 60 fps profile moves more pixels and copies decoded frames back from the GPU. Use the balanced profile to reduce playback load and render time. The wallpaper freezes at roughly 85% window coverage and releases the player after 10 seconds. Kuwai stops playback on battery unless you allow it in Settings.
 
 #### Interaction
 

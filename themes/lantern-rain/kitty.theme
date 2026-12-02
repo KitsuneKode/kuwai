@@ -1,0 +1,51 @@
+$HOME/.config/kitty/theme.conf|killall -SIGUSR1 kitty
+# vim:ft=kitty
+
+## name: Lantern Rain
+## author: kuwai
+## license: GPL-3.0-or-later
+## blurb: Wet charcoal slate, teal rain-mist, and one lantern's vermilion. For Guweiz-style nocturnal cinema.
+
+foreground                      #e4e6e1
+background                      #0e1316
+selection_foreground            #e4e6e1
+selection_background            #3a2b24
+cursor                          #ef7d4a
+cursor_text_color               #0e1316
+url_color                       #6fb7b4
+active_tab_foreground           #0e1316
+active_tab_background           #ef7d4a
+inactive_tab_foreground         #7f8b91
+inactive_tab_background         #0e1316
+
+#: black
+color0  #182024
+color8  #7f8b91
+
+#: red
+color1  #e0585a
+color9  #f28a84
+
+#: green
+color2  #8fbf9a
+color10  #b0d6b8
+
+#: yellow
+color3  #e3b062
+color11  #f0c98a
+
+#: blue
+color4  #ef7d4a
+color12  #f6a077
+
+#: magenta
+color5  #c58fb4
+color13  #dcb0cf
+
+#: cyan
+color6  #6fb7b4
+color14  #95d1cd
+
+#: white
+color7  #b9c2c3
+color15  #f2f3ef

@@ -301,3 +301,25 @@ def test_repeated_offline_sync_preserves_greeter_group_and_monitor_snapshot(tmp_
                 assert file.stat().st_gid == greeter_home.stat().st_gid
     finally:
         dest.chmod(0o755)
+
+
+def test_lock_wallpaper_syncs_and_prunes(tmp_path):
+    home = home_with_data(tmp_path)
+    dest = locked(tmp_path)
+    state_dir = home / ".local/state/kuwai"
+    state_dir.mkdir(parents=True)
+    lock_src = home / "lock-frame.jpg"
+    lock_src.write_bytes(b"jpg-lock-frame")
+    (state_dir / "lock-wallpaper").symlink_to(lock_src)
+    synced = dest / "home/.local/state/kuwai/lock-wallpaper"
+    try:
+        r1 = run(dest, home)
+        assert r1.returncode == 0, r1.stderr
+        assert synced.is_file() and not synced.is_symlink()
+        assert synced.read_bytes() == b"jpg-lock-frame"
+        (state_dir / "lock-wallpaper").unlink()
+        r2 = run(dest, home)
+        assert r2.returncode == 0, r2.stderr
+        assert not synced.exists()
+    finally:
+        dest.chmod(0o755)

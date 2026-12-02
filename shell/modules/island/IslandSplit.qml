@@ -607,7 +607,10 @@ Item {
         width: w
         height: split.ph + Math.max(0, pull.value) * 0.4
         visible: out && lane !== undefined
-        enabled: shown && w >= split.minimumTarget - 0.5 && progress >= 0.995
+        readonly property bool interactiveTarget: shown && w >= split.minimumTarget - 0.5 && progress >= 0.995
+        property bool interactive: interactiveTarget
+        onInteractiveTargetChanged: Qt.callLater(() => { if (pill) pill.interactive = pill.interactiveTarget; })
+        enabled: interactive
         activeFocusOnTab: enabled
         Accessible.role: Accessible.Button
         Accessible.name: split.labelFor(name)
@@ -625,7 +628,7 @@ Item {
             height: Math.max(split.minimumTarget, pill.height)
             y: Math.max(-pill.y, (pill.height - height) / 2)
         }
-        HoverHandler { id: pillHover; parent: hitTarget; enabled: pill.enabled; cursorShape: Qt.PointingHandCursor }
+        HoverHandler { id: pillHover; parent: hitTarget; cursorShape: Qt.PointingHandCursor }
         TapHandler {
             parent: hitTarget
             acceptedButtons: pill.hasAlt ? (Qt.LeftButton | Qt.RightButton) : Qt.LeftButton
