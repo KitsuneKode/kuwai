@@ -3,7 +3,7 @@
 One take, three programs: the voxtype fork (records, shows live words as
 preedit, delivers), shuush (toggle, cleanup, the pill), kuwai (ring, seat,
 monitor). This page is the behaviour all three obey. The chart is checked with
-TLC (`take-behaviour/Take.tla`, every rule below holds in all 317 states);
+TLC (`take-behaviour/Take.tla`, every rule below holds in all 327 states);
 re-run it with pstack's statechart skill:
 
 ```sh
@@ -18,8 +18,10 @@ statechart docs/design/take-behaviour/Take.tla --config docs/design/take-behavio
    at the take's start (`TakeIdentity`). Commands (F10) record theirs the same
    way and publish it the same way, so the ring and the pill follow them too.
 2. **Live words have exactly one home** (`OneHomeForWords`): the target's
-   field (preedit) while a field of the target has the input method, else the
-   pill. Never another window's field (`NeverInAnotherWindow`), never a
+   field (preedit) while a field of the target has the input method and has
+   said what it kept of earlier words, else the pill. A field that came back
+   and has not answered yet is not a home: the words are in the pill
+   (`take_live.json` says `"pill"`), never nowhere. Never another window's field (`NeverInAnotherWindow`), never a
    private field (`NoWordsInPrivateField`).
 3. **The text lands once, in the target** (`TextLandsOnceInTarget`,
    `NothingLost`), even when you are elsewhere by then: the fork focuses the
@@ -29,7 +31,15 @@ statechart docs/design/take-behaviour/Take.tla --config docs/design/take-behavio
 4. **Never twice in the target** (`NoDoubleWordsInTarget`). Chromium (T3
    Code, Brave, every Electron app) keeps a preedit as typed text when it loses
    focus. Those words are removed before the final text goes in, and only in
-   the field they were left in.
+   the field they were left in. When that field comes back the fork shows an
+   invisible probe (one zero-width space) as its preedit: Chromium reports its
+   text only when its composition changes. The answer removes exactly the
+   words it kept (and the probe too, if focus left again before it answered),
+   by their bytes, and only when the text before the cursor is exactly "what
+   it had before" + "those words" (a no-break space counts as a space). Text
+   you typed next to them is never touched. No text is delivered into the
+   field, committed, typed or pasted, until it has answered
+   (`TextReady` waits; in the fork, at most 400 ms).
 5. **A cancelled take leaves nothing** (`CancelLeavesNothing`,
    `NoLeftoverLiveWords`): words a field kept are removed when you come back to
    that window (the binding waits up to two minutes for it).
@@ -48,53 +58,71 @@ stateDiagram-v2
   s6: Cancelled: nothing inserted
   s7: Done: text in the take's window
   s8: Private: never inserted
-  s9: Ended: old words removed when you come back
-  s10: Window closed: copied
-  s11: Visiting the window
-  s12: Text in, focus going back
-  s13: Visit interrupted
-  s14: Focus kept moving: kept for Bring it back
+  s9: Back: words in the pill until the field says what it kept
+  s10: Ended: old words removed when you come back
+  s11: Window closed: copied
+  s12: Visiting the window
+  s13: Text in, focus going back
+  s14: Visit interrupted
+  s15: Focus kept moving: kept for Bring it back
   [*] --> s0
   s0 --> s1: you start a take
   s0 --> s2: you start a take
   s0 --> s3: you start a take
   s2 --> s4: the window closes or you switch away (Alt+Tab, Satty, launcher)
   s2 --> s5: you switch away (Alt+Tab, Satty, launcher)
-  s3 --> s4: the window closes or you switch away
+  s3 --> s4: the window closes or you switch away (Alt+Tab, Satty, launcher)
   s1 --> s6: you press Esc twice
   s2 --> s6: you press Esc twice
-  s4 --> s2: you come back
-  s5 --> s2: you come back
+  s4 --> s9: you come back
   s5 --> s4: the window closes
+  s5 --> s9: you come back
   s4 --> s3: you come back
   s3 --> s6: you press Esc twice
   s1 --> s8: the text is ready
   s2 --> s7: the text is ready
   s3 --> s7: the text is ready
   s4 --> s6: you press Esc twice
-  s5 --> s9: you press Esc twice
-  s4 --> s10: the text is ready
+  s9 --> s2: the field says what it kept (a frame or two)
+  s9 --> s4: the window closes or you switch away (Alt+Tab, Satty, launcher)
+  s9 --> s5: you switch away (Alt+Tab, Satty, launcher)
+  s5 --> s10: you press Esc twice
   s4 --> s11: the text is ready
-  s5 --> s11: the text is ready
-  s9 --> s6: you come back later or the window closes
-  s11 --> s12: the field takes it
-  s11 --> s13: the window closes or you switch during the visit
-  s12 --> s7: focus goes back
-  s13 --> s10: the window closed mid-visit or it gives up
-  s13 --> s11: it tries once more
-  s13 --> s14: it gives up
-  s13 --> s9: it gives up
+  s4 --> s12: the text is ready
+  s5 --> s12: the text is ready
+  s10 --> s6: you come back later or the window closes or the field says what it kept (a frame or two)
+  s9 --> s6: you press Esc twice
+  s9 --> s10: you press Esc twice
+  s12 --> s13: the field takes it
+  s12 --> s14: the window closes or you switch during the visit
+  s13 --> s7: focus goes back
+  s14 --> s11: the window closed mid-visit or it gives up
+  s14 --> s12: it tries once more
+  s14 --> s15: it gives up
+  s14 --> s10: it gives up
+  s10 --> s15: the window closes or you come back later
 ```
 
 The chart hides one Esc (it only arms "Esc again to cancel", nothing moves) and
 steps that stay in one box.
 
-Two corrections to the first proposal, found by the model:
+Three corrections to the first proposal, two found by the model, one by a
+real take:
 
 - *"Withdraw the preedit before the new window can receive anything"* is not
   possible for Chromium: the field keeps the words on blur, before any input
   method hears of it. The rule became: never show them anywhere else, and
   remove what a field kept, in that field only (rule 4).
+- *"Ask the field with an empty commit"* (2026-12-02 19:33, T3 Code): a
+  screenshot mid-take blurred the composer twice; T3's Chromium never answered
+  the empty commit, so the binding waited with nothing shown, `take_live.json`
+  still said `"field"` (the pill hid the words too), and the paste landed
+  after the kept "…" tail. Chromium answers a change of composition, so the
+  fork now asks with the invisible probe, and the model has the step between
+  coming back and the field's answer ("Back: words in the pill until the
+  field says what it kept"). Without `TextReady` waiting for that answer TLC
+  finds exactly the 19:33 path (start, switch away, come back, stop, text
+  ready) breaking `NoDoubleWordsInTarget` and `NoLeftoverLiveWords`.
 - A cancel while away first planned a visit to clean the field. TLC found a
   path (two interruptions) that left the words there with nothing owing them;
   the fix is the binding waiting for the window to come back, which is also
@@ -108,6 +136,8 @@ Two corrections to the first proposal, found by the model:
 | where the words are | the fork's input-method thread | `voxtype/take_live.json` `{take, seq, pid, target, words}`, `voxtype/live_in_field` | pill |
 | how the take ended | the fork's daemon | `voxtype/outcome.json` (`window_closed` is new) | pill, shuush ledger |
 | the take's text goes to its window | the fork (`[output] take_window`), marked per take | `takes/<id>/take_window` | shuush cleanup (does not refuse a focus change) |
+| the take's counts (never its words): live chars at the stop, final-pass chars, delivered chars, audio and speech (VAD) seconds, focus changes, kept words removed | the fork's daemon, once the take is delivered | `takes/<id>/timing.jsonl`, one `take_counts` line (Shuush appends its stage events to the same file) | whoever checks "the result has half my words" |
+| the last takes' audio | the fork's daemon, by the `last_take.wav` rule (`take_audio_may_be_kept`: never a private or unknown field) | `voxtype/recent_takes/<take>.wav`: 5 takes, 30 min, folder 0700, files 0600 | offline re-transcription |
 | a shell panel holds the keyboard | kuwai `KeyOwner` (written before the panel takes the keys) | `kuwai/keys` | fork, `shuush do` |
 | the pill's seat kind and window box | kuwai `VoxTarget` | `kuwai/voxtype-pill.json` | pill |
 | the pill's position | the pill, from `pill.mjs` `seatSpot` | `kuwai/voxtype-pill-seat.json` | kuwai ring |
@@ -141,8 +171,16 @@ Wrong orders, and what happens:
   such file: Hyprland's focused window is still the target, so the words could
   show there. Named as a risk below.
 - *Focus returns to the target before Chromium reports its text.* The fork
-  shows nothing until the field answers (an empty commit asks), then removes
-  the kept words and shows the preedit again: verified in the sandbox.
+  shows only the invisible probe until the field answers (the words are in
+  the pill meanwhile), then removes the kept words and shows the preedit
+  again, in one commit. An empty commit does not make T3 Code's Chromium
+  answer (it did in the sandbox's Chromium): the 19:33 take.
+- *Focus leaves again before the field answered the probe.* The field may
+  keep the old words and the probe after them; both are removed on the next
+  return, the same way.
+- *The field never answers.* The words stay in the pill; at delivery the fork
+  waits 400 ms, logs it, and delivers anyway (named risk: then the kept words
+  stay, as before this fix).
 - *You move focus during a visit.* The commit is refused (the activation is no
   longer the target's) or a typing driver's own check fails: one more visit;
   then the take is kept (Bring it back) and focus stays where you put it.
@@ -160,7 +198,9 @@ Wrong orders, and what happens:
 
 Deadlines exist only for events that may never come, and each logs when it
 fires: the target's field taking the input method (400 ms, then the text is
-typed), a shell panel letting go of the keyboard (5 s, then the take is kept).
+typed), a field that came back saying what it kept (400 ms, then the text is
+delivered anyway), a shell panel letting go of the keyboard (5 s, then the
+take is kept).
 
 ## How the text gets into a window you left
 

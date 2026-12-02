@@ -5,6 +5,7 @@ export const state = (v: any) => {
   if (live(v)) {
     if (v.field === "private") return "Private field: no words shown";
     if (v.preedit === "target") return "Words in the field";
+    if (v.owed) return "Back: words in the pill until the field says what it kept";
     if (v.focus === "target") return "Words in the pill (terminal)";
     return v.kept ? "Words in the pill, old words left in the field" : "Words in the pill, you are elsewhere";
   }
@@ -24,6 +25,7 @@ const L: Record<string, string | null> = {
   WindowCloses: "the window closes", YouPressEsc: null, YouPressEscAgain: "you press Esc twice",
   YouStop: "you stop talking", TextReady: "the text is ready", FieldAnswers: "the field takes it",
   YouMoveDuringVisit: "you switch during the visit", VisitAgain: "it tries once more", VisitGivesUp: "it gives up",
-  ClosedDuringVisit: "the window closed mid-visit", FocusGoesBack: "focus goes back", YouReturnLater: "you come back later", Done: null,
+  ClosedDuringVisit: "the window closed mid-visit", FocusGoesBack: "focus goes back", YouReturnLater: "you come back later",
+  FieldReports: "the field says what it kept (a frame or two)", Done: null,
 };
 export const step = (action: string) => (action in L ? L[action] : action);

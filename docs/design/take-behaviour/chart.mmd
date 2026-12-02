@@ -21,12 +21,13 @@ stateDiagram-v2
   s6: Cancelled: nothing inserted
   s7: Done: text in the take's window
   s8: Private: never inserted
-  s9: Ended: old words removed when you come back
-  s10: Window closed: copied
-  s11: Visiting the window
-  s12: Text in, focus going back
-  s13: Visit interrupted
-  s14: Focus kept moving: kept for Bring it back
+  s9: Back: words in the pill until the field says what it kept
+  s10: Ended: old words removed when you come back
+  s11: Window closed: copied
+  s12: Visiting the window
+  s13: Text in, focus going back
+  s14: Visit interrupted
+  s15: Focus kept moving: kept for Bring it back
   [*] --> s0
   s0 --> s1: you start a take
   s0 --> s2: you start a take
@@ -36,28 +37,33 @@ stateDiagram-v2
   s3 --> s4: the window closes or you switch away (Alt+Tab, Satty, launcher)
   s1 --> s6: you press Esc twice
   s2 --> s6: you press Esc twice
-  s4 --> s2: you come back
-  s5 --> s2: you come back
+  s4 --> s9: you come back
   s5 --> s4: the window closes
+  s5 --> s9: you come back
   s4 --> s3: you come back
   s3 --> s6: you press Esc twice
   s1 --> s8: the text is ready
   s2 --> s7: the text is ready
   s3 --> s7: the text is ready
   s4 --> s6: you press Esc twice
-  s5 --> s9: you press Esc twice
-  s4 --> s10: the text is ready
+  s9 --> s2: the field says what it kept (a frame or two)
+  s9 --> s4: the window closes or you switch away (Alt+Tab, Satty, launcher)
+  s9 --> s5: you switch away (Alt+Tab, Satty, launcher)
+  s5 --> s10: you press Esc twice
   s4 --> s11: the text is ready
-  s5 --> s11: the text is ready
-  s9 --> s6: you come back later or the window closes
-  s11 --> s12: the field takes it
-  s11 --> s13: the window closes or you switch during the visit
-  s12 --> s7: focus goes back
-  s13 --> s10: the window closed mid-visit or it gives up
-  s13 --> s11: it tries once more
-  s13 --> s14: it gives up
-  s13 --> s9: it gives up
-  s9 --> s14: the window closes or you come back later
+  s4 --> s12: the text is ready
+  s5 --> s12: the text is ready
+  s10 --> s6: you come back later or the window closes or the field says what it kept (a frame or two)
+  s9 --> s6: you press Esc twice
+  s9 --> s10: you press Esc twice
+  s12 --> s13: the field takes it
+  s12 --> s14: the window closes or you switch during the visit
+  s13 --> s7: focus goes back
+  s14 --> s11: the window closed mid-visit or it gives up
+  s14 --> s12: it tries once more
+  s14 --> s15: it gives up
+  s14 --> s10: it gives up
+  s10 --> s15: the window closes or you come back later
   class s0 tan
   class s1 blue
   class s2 blue
@@ -67,9 +73,10 @@ stateDiagram-v2
   class s6 teal
   class s7 teal
   class s8 teal
-  class s9 teal
+  class s9 blue
   class s10 teal
-  class s11 purple
+  class s11 teal
   class s12 purple
   class s13 purple
-  class s14 teal
+  class s14 purple
+  class s15 teal
