@@ -17571,6 +17571,128 @@
    ]
   },
   {
+   "id": "clipboard/dictation-shelf",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Clipboard",
+     "startFilter",
+     "dictation"
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "late": [
+    [
+     "Clipboard",
+     "dictationItems",
+     [
+      {
+       "id": "draft",
+       "preview": "Check the draft account settings before the demo.",
+       "ts": "@now-300iso",
+       "dictation": true,
+       "kind": "text",
+       "pin": "",
+       "secret": false,
+       "chars": 49,
+       "hasRaw": true,
+       "hasClean": true,
+       "retry": true,
+       "status": "Typed as heard"
+      },
+      {
+       "id": "cleaned",
+       "preview": "Verify the teal sample card on the test machine.",
+       "ts": "@now-600iso",
+       "dictation": true,
+       "kind": "text",
+       "pin": "",
+       "secret": false,
+       "chars": 48,
+       "hasRaw": true,
+       "hasClean": true,
+       "retry": false,
+       "status": "Re-cleaned"
+      }
+     ]
+    ],
+    [
+     "Clipboard",
+     "dictationState",
+     "ready"
+    ]
+   ]
+  },
+  {
+   "id": "clipboard/dictation-empty",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Clipboard",
+     "startFilter",
+     "dictation"
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "late": [
+    [
+     "Clipboard",
+     "dictationItems",
+     []
+    ],
+    [
+     "Clipboard",
+     "dictationState",
+     "ready"
+    ]
+   ]
+  },
+  {
+   "id": "clipboard/dictation-unavailable",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Clipboard",
+     "startFilter",
+     "dictation"
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "late": [
+    [
+     "Clipboard",
+     "dictationItems",
+     []
+    ],
+    [
+     "Clipboard",
+     "dictationState",
+     "unavailable"
+    ]
+   ]
+  },
+  {
    "id": "clipboard/secret",
    "name": "clipboard",
    "panel": "../clipboard/ClipboardPanel",

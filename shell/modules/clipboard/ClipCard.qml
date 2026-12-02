@@ -257,7 +257,9 @@ Item {
                 anchors { right: parent.right; top: parent.top; margins: 6 }
                 spacing: 3
                 Repeater {
-                    model: [
+                    model: card.e && card.e.dictation ? [
+                        { a: "delete", g: "trash", t: "Delete", k: ["Shift", "Del"] }
+                    ] : [
                         { a: "pin", g: "push-pin", t: card.pinned ? "Unpin" : "Pin", k: ["Ctrl", "P"] },
                         { a: "open", g: "arrow-square-out", t: "Open with its app", k: ["Ctrl", "↵"] },
                         { a: "delete", g: "trash", t: "Delete", k: ["Shift", "Del"] }

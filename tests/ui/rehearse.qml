@@ -269,6 +269,13 @@ ShellRoot {
             id: settle
             onTriggered: {
                 const s = stage.scenes[stage.at];
+                if (s.late && !stage.lateDone) {
+                    stage.lateDone = true;
+                    if (!stage.applySets(s, s.late)) return;
+                    settle.interval = 250;
+                    settle.restart();
+                    return;
+                }
                 let it = panel.item, grab = island;
                 if (s.window) {
                     const wins = stage.windowsOf().filter(w => w.contentItem.width > 1 && w.contentItem.height > 1);
@@ -302,13 +309,6 @@ ShellRoot {
                 if (s.hide && !stage.hideDone) {
                     stage.hideDone = true;
                     stage.hideKinds(it, s.hide);
-                    settle.interval = 250;
-                    settle.restart();
-                    return;
-                }
-                if (s.late && !stage.lateDone) {
-                    stage.lateDone = true;
-                    if (!stage.applySets(s, s.late)) return;
                     settle.interval = 250;
                     settle.restart();
                     return;

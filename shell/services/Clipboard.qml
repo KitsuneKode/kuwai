@@ -193,6 +193,10 @@ Singleton {
     }
     property var times: ({})        // cliphist id → when it was copied (ms)
     property bool loaded: false
+    property var dictationItems: []
+    property string dictationState: "loading"
+    readonly property bool dictationBusy: dictationCommand.running
+    signal dictationActionDone(string action, bool ok)
 
     readonly property string bin: Paths.bin + "/kuwai-clip"
     readonly property string dataDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/kuwai-data/clipboard"
@@ -249,6 +253,37 @@ Singleton {
 
     // ── Reading ──────────────────────────────────────────────────────────
     function refresh() { if (!lister.running) lister.running = true; }
+    function refreshDictation() {
+        if (!dictationLister.running) dictationLister.running = true;
+    }
+    function dictationAction(action, id) {
+        if (dictationCommand.running) return;
+        dictationCommand.command = id ? [bin, "dictation", action, id] : [bin, "dictation", action];
+        dictationCommand.running = true;
+    }
+    Process {
+        id: dictationLister
+        command: [root.bin, "dictation", "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.dictationItems = JSON.parse(text).map(item =>
+                        Object.assign({ pin: "", kind: "text", dictation: true, secret: root.looksSecret(item.preview) }, item));
+                    root.dictationState = "ready";
+                } catch (err) {
+                    root.dictationItems = [];
+                    root.dictationState = "unavailable";
+                }
+            }
+        }
+    }
+    Process {
+        id: dictationCommand
+        onExited: code => {
+            root.dictationActionDone(command[2], code === 0);
+            root.refreshDictation();
+        }
+    }
     Process {
         id: lister
         command: [root.bin, "list"]
@@ -471,6 +506,7 @@ Singleton {
         run(args.concat([target.cls || "", target.address || ""]));
     }
     function paste(e) { open = false; pasteTo(["paste", ref(e)]); }
+    function pasteDictation(e, field) { open = false; pasteTo(["paste-dictation", e.id, field]); }
     function copy(e) { open = false; run(["copy", ref(e)]); }
     function openWith(e) {
         open = false;
@@ -666,6 +702,8 @@ Singleton {
             onExited: code => {
                 if (code === 3 && command[1] && command[1].startsWith("paste"))
                     Moments.show({ kind: "copied", glyph: "\u{f018f}", label: "Copied", value: "Its window has gone: paste it where you like", ring: -1, tone: Theme.textPrimary }, 2600);
+                if (code === 4 && command[1] === "paste-dictation")
+                    Moments.show({ kind: "error", glyph: "\u{f002c}", label: "Couldn’t paste dictation", ring: -1, tone: Theme.textPrimary }, 2600);
                 destroy();
                 root.refresh();
             }

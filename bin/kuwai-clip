@@ -12,13 +12,30 @@ and outlive cliphist's 750-item cap.
   kuwai-clip thumb ID EXT         decode an image entry into the cache, print its path
   kuwai-clip copy ID|pin:N        put an entry (or pin) on the clipboard
   kuwai-clip paste ID|pin:N       copy, then paste into the focused window
+  kuwai-clip paste-dictation ID FIELD CLASS ADDRESS
+                                 paste the raw or clean words of a dictation
   kuwai-clip open ID|pin:N        open with the default app (URL, path, image, text)
   kuwai-clip delete ID            remove from history
   kuwai-clip wipe                 clear history (pins stay)
   kuwai-clip copy-text TEXT       put this text on the clipboard (edits, transforms)
   kuwai-clip paste-text TEXT      …and paste it into the focused window
+  kuwai-clip dictation ACTION     Shuush history actions
 KUWAI_USAGE
 }
+
+dictation() {
+    if command -v shuush >/dev/null 2>&1; then
+        shuush history "$@"
+    else
+        "${XDG_DATA_HOME:-$HOME/.local/share}/shuush/bin/shuush" history "$@"
+    fi
+}
+
+if [ "${1:-}" = dictation ]; then
+    shift
+    dictation "$@"
+    exit
+fi
 
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/kuwai/clip"
 pins="${XDG_DATA_HOME:-$HOME/.local/share}/kuwai-data/clipboard/pins"
@@ -76,8 +93,12 @@ case "${1:-}" in
         [ -s "$out" ] || emit "$2" > "$out"
         printf '%s\n' "$out" ;;
     copy)  copy "$2" ;;
-    paste|paste-text)
-        if [ "$1" = paste ]; then copy "$2"; else printf '%s' "$2" | wl-copy; fi
+    paste|paste-text|paste-dictation)
+        case "$1" in
+            paste) copy "$2" ;;
+            paste-text) printf '%s' "$2" | wl-copy ;;
+            paste-dictation) dictation copy "$2" "$3" || exit 4; shift ;;
+        esac
         hint_class=${3:-}
         hint_addr=${4:-}
         [[ "$hint_addr" =~ ^0x[0-9a-fA-F]+$ ]] || hint_addr=""
