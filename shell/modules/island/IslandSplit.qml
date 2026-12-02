@@ -171,8 +171,17 @@ Item {
     readonly property bool sysMasked: (sysHidden !== "" && sysKey === sysHidden) || Island.rehearseHiddenMarks.indexOf("sys") >= 0
     readonly property bool sysLive: sysPresent && !sysMasked
     readonly property bool updatesPresent: updatesMarks.news
-    onUpdatesPresentChanged: if (!updatesPresent) updatesHidden = ""
-    readonly property string updatesKey: updatesPill.stateKey + ":" + Updates.setKey + ":" + Sweep.compact + ":" + (Updates.restartPending ? Updates.restartSummary : "")
+    onUpdatesPresentChanged: if (!updatesPresent && !(updatesHidden.startsWith("restart:") && Updates.restartPending)) updatesHidden = ""
+    Connections {
+        target: Updates
+        function onRestartPendingChanged() {
+            if (!Updates.restartPending && split.updatesHidden.startsWith("restart:")) split.updatesHidden = "";
+        }
+    }
+    readonly property string updatesKey: updatesPill.stateKey === "restart" ? ("restart:" + Updates.restartSummary)
+        : updatesPill.stateKey === "updates" ? ("updates:" + Updates.setKey)
+        : updatesPill.stateKey === "sweep" ? ("sweep:" + Sweep.compact)
+        : updatesPill.stateKey
     property string updatesHidden: ""
     readonly property bool updatesMasked: (updatesHidden !== "" && updatesKey === updatesHidden)
         || Island.rehearseHiddenMarks.indexOf("updates") >= 0 || Island.rehearseHiddenMarks.indexOf("sys") >= 0
@@ -1068,6 +1077,7 @@ Item {
             showLimit: false
             showWarn: false
             quiet: split.activity !== "" && split.activity !== "media"
+            yieldRestart: split.sysLive || split.limitsLive
             updateOffStage: Updates.running && split.activity !== "update"
         }
     }

@@ -139,7 +139,8 @@ Item {
     PwObjectTracker { objects: [view.mic].filter(n => n) }
     readonly property bool micMuted: mic && mic.audio ? mic.audio.muted : false
 
-    readonly property string profileLabel: (profiles.find(p => p.id === PowerProfiles.profile) || profiles[1]).label
+    readonly property int liveProfile: profilesAvailable ? PowerProfiles.profile : PowerProfile.Balanced
+    readonly property string profileLabel: (profiles.find(p => p.id === liveProfile) || profiles[1]).label
 
     readonly property real naturalHeight: column.implicitHeight + 8
     // More that way: the rows fade, and a thumb shows while it scrolls.
@@ -263,15 +264,16 @@ Item {
                 }
                 Tile {
                     visible: view.profilesAvailable
-                    icon: PowerProfiles.profile === PowerProfile.Performance ? "speedometer"
-                         : PowerProfiles.profile === PowerProfile.PowerSaver ? "leaf" : "scales"
+                    icon: view.liveProfile === PowerProfile.Performance ? "speedometer"
+                         : view.liveProfile === PowerProfile.PowerSaver ? "leaf" : "scales"
                     title: "Power"
                     subtitle: view.profileLabel
-                    on: PowerProfiles.profile !== PowerProfile.Balanced
-                    tone: PowerProfiles.profile === PowerProfile.Performance ? Theme.red : Theme.green
+                    on: view.liveProfile !== PowerProfile.Balanced
+                    tone: view.liveProfile === PowerProfile.Performance ? Theme.red : Theme.green
                     // Tap cycles Saver → Balanced → Performance.
                     onToggled: {
-                        const i = view.profiles.findIndex(p => p.id === PowerProfiles.profile);
+                        if (!view.profilesAvailable) return;
+                        const i = view.profiles.findIndex(p => p.id === view.liveProfile);
                         PowerProfiles.profile = view.profiles[(i + 1) % 3].id;
                     }
                 }

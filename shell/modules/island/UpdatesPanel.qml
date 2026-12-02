@@ -89,6 +89,7 @@ FocusScope {
     Connections {
         target: Updates
         function onRunningChanged() { if (Updates.running) up.go("run"); }
+        function onPendingStartChanged() { if (Updates.pendingStart && up.view === "review") up.go("list"); }
         function onInstallAskChanged() { up.takeAsk(); }
     }
 

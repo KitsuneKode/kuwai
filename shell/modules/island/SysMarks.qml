@@ -19,13 +19,14 @@ Row {
     property bool showLimit: true
     property bool showUpdates: true
     property bool showWarn: true
+    property bool yieldRestart: false
     spacing: 2
     // From the data, not the children's `visible`: a hidden parent makes
     // every child report invisible, so `any` could never turn on.
     readonly property bool baseNews: showUpdates && ((Updates.fresh && !Updates.running && !quiet) || (Sweep.fresh && !quiet) || updateOffStage)
     readonly property bool warns: showWarn && Alerts.active.length > 0
     readonly property bool others: baseNews || warns || (showLimit && Limits.markShown)
-    readonly property bool restartShown: showUpdates && !!Updates.restartPending && !Updates.running && !quiet && !others
+    readonly property bool restartShown: showUpdates && !!Updates.restartPending && !Updates.running && !quiet && !others && !yieldRestart
     readonly property bool news: baseNews || restartShown
     readonly property bool any: news || warns || (showLimit && Limits.markShown)
     readonly property bool hovered: upd.hovered || swp.hovered || warn.hovered || (showLimit && lim.hovered) || updRun.hovered || rst.hovered
