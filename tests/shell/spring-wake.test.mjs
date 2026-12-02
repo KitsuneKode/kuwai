@@ -44,13 +44,25 @@ test('replay wakes a settled spring by itself and animates 0.4 to 1, every swap'
   }
 });
 
-test('replay mid-flight never jumps the value up, and keeps playing', () => {
-  const s = spring({ value: 0.2, velocity: 3, settled: false });
-  s.replay(0.4);
-  expect(s.value).toBe(0.2);
-  expect(s.settled).toBe(false);
-  run(s);
-  expect(s.value).toBe(1);
+test('replay mid-flight never jumps up or snaps backward, and keeps playing', () => {
+  const low = spring({ value: 0.2, velocity: 3, settled: false });
+  low.replay(0.4);
+  expect(low.value).toBe(0.2);
+  expect(low.settled).toBe(false);
+  run(low);
+  expect(low.value).toBe(1);
+
+  const high = spring();
+  high.replay(0.4);
+  for (let i = 0; i < 3; i++) high.step(1 / 60);
+  const mid = high.value;
+  expect(mid).toBeGreaterThan(0.4);
+  expect(high.settled).toBe(false);
+  high.replay(0.4);
+  expect(high.value).toBe(mid);
+  expect(high.settled).toBe(false);
+  run(high);
+  expect(high.value).toBe(1);
 });
 
 test('a value already at its target, or reduced motion, does not wake a spring', () => {

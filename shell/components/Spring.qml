@@ -33,7 +33,7 @@ QtObject {
     }
     function replay(from) {
         if (Theme.reduceMotion) return;
-        value = Math.min(value, from);
+        if (settled) value = Math.min(value, from);
         settled = Math.abs(value - target) < epsilon && Math.abs(velocity) < epsilon * 20;
     }
 
