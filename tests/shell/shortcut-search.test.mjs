@@ -255,14 +255,17 @@ describe("the panels use it", () => {
     expect(s.settingsPage).toBe("shortcuts");
     expect(calls).toEqual([["openOn", "settings", "DP-1", "key"]]);
   });
-  test("chord search never mixes modifiers/keys across separate alternatives", () => {
+  test("chord search never mixes modifiers/keys across separate alternatives (plus or space)", () => {
     const closeWin = palette[0];
     expect(matchScore(closeWin, "super+q")).toBeGreaterThan(800);
     expect(matchScore(closeWin, "alt+f4")).toBeGreaterThan(800);
     expect(matchScore(closeWin, "super+f4")).toBe(0);
+    expect(matchScore(closeWin, "super f4")).toBe(0);
     expect(matchScore(closeWin, "alt+q")).toBe(0);
+    expect(matchScore(closeWin, "alt q")).toBe(0);
     expect(matchScore(closeWin, "super+alt")).toBe(0);
     expect(texts("super+f4")).not.toContain("Close window");
+    expect(texts("super f4")).not.toContain("Close window");
   });
   test("fixed held bindings are not editable in KeysPanel and layout defers after model change", () => {
     expect(keys).toContain("fixed: !!e.fixed");

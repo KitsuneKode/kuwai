@@ -149,16 +149,16 @@ function boundary(title, tw, m) {
  * How well one word of a query meets an entry: a whole title word (650), the
  * start of one (600), a synonym in the title (400), inside the title (300),
  * one of its keys (200), its group or sub-group (100), its name (50), or 0.
- * @param {ReturnType<typeof fields>} f @param {string[]} tw @param {string} w @returns {number}
+ * @param {ReturnType<typeof fields>} f @param {string[]} tw @param {string} w @param {boolean} allowKeys @returns {number}
  */
-function wordScore(f, tw, w) {
+function wordScore(f, tw, w, allowKeys) {
     if (tw.includes(w)) return 650;
     if (tw.some(t => t.startsWith(w))) return 600;
     let best = 0;
     const syn = synonymsOf(w);
     if (syn.some(m => boundary(f.title, tw, m))) best = 400;
     else if (f.title.includes(w)) best = 300;
-    if (!best && f.tokens.includes(keyNorm(w))) best = 200;
+    if (!best && allowKeys && f.tokens.includes(keyNorm(w))) best = 200;
     if (!best && (f.group.includes(w) || f.sub.includes(w) || syn.some(m => f.group === m || wordsOf(f.sub).includes(m)))) best = 100;
     if (!best && f.name.includes(w)) best = 50;
     return best;
@@ -179,13 +179,15 @@ export function matchScore(e, query) {
     const tw = wordsOf(f.title);
     const chord = chordQuery(q);
     const chordHit = chord !== "" && f.keys.some(k => chordKey(k) === chord);
-    if (q.includes("+") && words(q).every(keyish)) {
+    const qWords = words(q);
+    if (q.includes("+") && qWords.every(keyish)) {
         if (chordHit) return 900 + chord.split("+").length / 1000;
         if (chord !== "") return 0;
-        const qToks = words(q).map(keyNorm);
+        const qToks = qWords.map(keyNorm);
         return f.chordTokens.some(ct => qToks.every(qt => ct.includes(qt))) ? 200 : 0;
     }
-    const per = words(q).map(w => wordScore(f, tw, w));
+    const allowKeys = chord === "" || chordHit;
+    const per = qWords.map(w => wordScore(f, tw, w, allowKeys));
     const all = per.every(s => s > 0);
     if (!all && !chordHit) return 0;
     const title = f.title.replace(/-/g, ""), flat = q.replace(/-/g, "");

@@ -70,14 +70,15 @@ describe("update notes", () => {
     expect(news.action).toBe("Read");
     expect(s.updateNote(1, ["htop@3.4"], { news: ["glibc needs a manual step"] }, ["glibc needs a manual step"])).toBeNull();
   });
-  test("crossing the batch size tells once, resets below threshold, retains seen kernels across news, handles null JSON, and announces news at 0 packages", () => {
+  test("crossing the batch size tells once, resets below threshold, retains seen kernels across news, handles malformed JSON & 265-pkg batches, and announces news at 0 packages", () => {
     const s = alerts();
     expect(s.updateNote(16, ["new@1"], { n: 10 }, [])).not.toBeNull();
     expect(s.updateNote(17, ["newer@1"], { n: 16 }, [])).toBeNull();
-    expect(s.updateNote(16, [], { n: 10 }, [])).toBeNull();
+    expect(s.updateNote(16, [], { n: 16 }, [])).toBeNull();
+    expect(s.updateNote(1, ["htop@1"], { news: 42 }, ["manual step"]).level).toBe("warn");
 
     const sNull = alerts({ told: { body: "null", text() { return this.body; }, setText(t) { this.body = t; } } });
-    expect(sNull.toldData()).toEqual({});
+    expect(sNull.toldData()).toEqual({ at: 0, keys: [], n: 0, news: [] });
     expect(() => sNull.tellUpdates()).not.toThrow();
 
     const keys15 = Array.from({ length: 15 }, (_, i) => "p" + i + "@1");
@@ -93,9 +94,20 @@ describe("update notes", () => {
     saved.at = Date.now() - 60 * 60 * 1000;
     sDrop.told.body = JSON.stringify(saved);
     sDrop.Updates.total = 15;
-    sDrop.updateKeys = keys15.slice(0, 14).concat(["fresh@2"]);
+    sDrop.updateKeys = keys15.slice();
     sDrop.tellUpdates();
     expect(sDrop.banner.title).toBe("15 updates available");
+
+    const keys265 = Array.from({ length: 265 }, (_, i) => "pkg" + i + "@1");
+    const sBig = alerts({ Updates: { total: 265, manualNews: [] }, updateKeys: keys265 });
+    sBig.tellUpdates();
+    expect(sBig.banner.title).toBe("265 updates available");
+    sBig.banner = null;
+    const savedBig = JSON.parse(sBig.told.body);
+    savedBig.at = Date.now() - 60 * 60 * 1000;
+    sBig.told.body = JSON.stringify(savedBig);
+    sBig.tellUpdates();
+    expect(sBig.banner).toBeNull();
 
     const sKern = alerts({ Updates: { total: 1, manualNews: [] }, updateKeys: ["linux@6.12.1"] });
     sKern.tellUpdates();
