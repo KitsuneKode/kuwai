@@ -112,10 +112,78 @@ def friendly(r):
     return ""
 
 
-def row(r, cpu, pm):
-    return {"pid": r["pid"], "start": r.get("start", 0), "name": r["name"], "cmd": r["cmd"], "user": user_of(r["uid"]),
-            "mine": r["uid"] == ME, "cpu": round(cpu, 1), "memMB": round(r["rss"] / 1048576),
-            "ports": pm.get(r["pid"], []), "app": friendly(r), "protected": protected(r["pid"], r["name"])}
+TERMS = [(re.compile(r"^kitty$"), "Kitty"), (re.compile(r"^ghostty$"), "Ghostty"), (re.compile(r"^(wezterm|wezterm-gui)$"), "WezTerm"),
+         (re.compile(r"^alacritty$"), "Alacritty"), (re.compile(r"^foot$"), "Foot"), (re.compile(r"^konsole$"), "Konsole"),
+         (re.compile(r"^gnome-terminal-"), "Terminal"), (re.compile(r"^xterm$"), "XTerm")]
+SHELLS = re.compile(r"(-?(zsh|bash|fish|sh|dash|nu|ksh|tcsh))")
+
+
+def term_of(name):
+    for pat, label in TERMS:
+        if pat.search(name):
+            return label
+    return ""
+
+
+def exe_of(r):
+    first = r["cmd"].split()[0] if r["cmd"].split() else r["name"]
+    return os.path.basename(first)
+
+
+def cgroup_leaf(pid):
+    try:
+        with open("/proc/%d/cgroup" % pid) as f:
+            cg = f.read().strip().splitlines()
+    except OSError:
+        return "", ""
+    path = cg[-1].split(":", 2)[-1] if cg else ""
+    return path, path.rsplit("/", 1)[-1]
+
+
+def system(r):
+    """Not one you'd end from here: another user's, one the session lives on, or one of your
+    manager's services (pipewire, a sync daemon) rather than an app you opened."""
+    if r["uid"] != ME or protected(r["pid"], r["name"]) or r["pid"] in LAUNCHER:
+        return True
+    path, leaf = cgroup_leaf(r["pid"])
+    return "user@" in path and leaf.endswith(".service") and not UNIT.fullmatch(leaf)
+
+
+def inside(r, allp):
+    """For a terminal: what runs in it (a program in its shell, else the shell) and how many shells."""
+    if not term_of(r["name"]):
+        return "", 0
+    kids = [p for p in allp.values() if p["ppid"] == r["pid"]]
+    shells = [p for p in kids if SHELLS.fullmatch(p["name"])]
+    if len(shells) != 1:
+        return "", len(shells)
+    jobs = sorted((p for p in allp.values() if p["ppid"] == shells[0]["pid"]), key=lambda p: -p["start"])
+    return (jobs[0]["name"] if jobs else shells[0]["name"].lstrip("-")), 1
+
+
+def terminal(r, allp):
+    """The terminal a process was started in, if any (a few parents up)."""
+    pid, seen = r["ppid"], 0
+    while pid > 1 and seen < 12 and pid in allp:
+        t = term_of(allp[pid]["name"])
+        if t:
+            return t
+        pid, seen = allp[pid]["ppid"], seen + 1
+    return ""
+
+
+LAUNCHER = ancestors()
+
+
+def row(r, cpu, pm, allp=None):
+    out = {"pid": r["pid"], "start": r.get("start", 0), "name": r["name"], "cmd": r["cmd"], "user": user_of(r["uid"]),
+           "mine": r["uid"] == ME, "cpu": round(cpu, 1), "memMB": round(r["rss"] / 1048576),
+           "ports": pm.get(r["pid"], []), "app": friendly(r), "protected": protected(r["pid"], r["name"]) or r["pid"] in LAUNCHER,
+           "exe": exe_of(r), "system": system(r)}
+    if allp is not None:
+        what, tabs = inside(r, allp)
+        out["inside"], out["tabs"], out["term"] = what, tabs, "" if term_of(r["name"]) else terminal(r, allp)
+    return out
 
 
 def apps(hits, allp, cpu, pm):
@@ -148,11 +216,18 @@ def apps(hits, allp, cpu, pm):
         if not roots or len(roots[0]) < 2 or len(roots[0]) * 2 < len(g):
             continue
         t = roots[0]
-        r = row(t[0], sum(cpu.get(p["pid"], 0) for p in t), pm)
+        r = row(t[0], sum(cpu.get(p["pid"], 0) for p in t), pm, allp)
         r["memMB"] = round(sum(p["rss"] for p in t) / 1048576)
         r["group"] = len(t)
+        r["members"] = [p["pid"] for p in t]
         out.append(r)
     return out
+
+
+def likely(r):
+    """What you'd most likely want to end first: something busy, then a server holding a port, then the biggest."""
+    busy = r["cpu"] >= 10
+    return (-busy, -(r["cpu"] if busy else 0), -bool(r["ports"]), -r["memMB"])
 
 
 USER_CGROUP = "/sys/fs/cgroup/user.slice/user-%d.slice/user@%d.service" % (ME, ME)
@@ -407,7 +482,7 @@ def main(argv):
             for pid in l["pids"]:
                 if pid in b and pid not in seen:
                     seen.add(pid)
-                    r = row(b[pid], cpu.get(pid, 0), pm)
+                    r = row(b[pid], cpu.get(pid, 0), pm, b)
                     r["proto"], r["addr"] = l["proto"], l["addr"]
                     rows.append(r)
         print(json.dumps(rows))
@@ -421,12 +496,22 @@ def main(argv):
         hits.sort(key=lambda p: (-named(p), -(p["uid"] == ME), -cpu.get(p["pid"], 0), -p["rss"]))
         whole = apps([p for p in hits if named(p)], b, cpu, pm)
         once = {r["pid"] for r in whole}
-        print(json.dumps(whole + [row(p, cpu.get(p["pid"], 0), pm) for p in hits if p["pid"] not in once][:30]))
+        rows = whole + [row(p, cpu.get(p["pid"], 0), pm, b) for p in hits if p["pid"] not in once][:30]
+        print(json.dumps([{k: v for k, v in r.items() if k != "members"} for r in rows]))
         return
-    BUSY = 10
-    allp = list(b.values())
-    allp.sort(key=lambda p: (-(cpu.get(p["pid"], 0) >= BUSY), -(cpu.get(p["pid"], 0) if cpu.get(p["pid"], 0) >= BUSY else 0), -p["rss"]))
-    print(json.dumps([row(p, cpu.get(p["pid"], 0), pm) for p in allp[:12]]))
+    print(json.dumps(overview(b, cpu, pm)))
+
+
+def overview(b, cpu, pm, yours=10, theirs=4):
+    """No query: yours first, an app of many processes as one row, in the order you'd end them;
+    then a few of the system's, last, so root daemons never crowd the top."""
+    mine = [p for p in b.values() if not system(p)]
+    whole = apps(mine, b, cpu, pm)
+    held = {pid for r in whole for pid in r["members"]}
+    rows = whole + [row(p, cpu.get(p["pid"], 0), pm, b) for p in mine if p["pid"] not in held]
+    own = sorted((r for r in rows if not r["system"]), key=likely)
+    sys_rows = sorted([r for r in rows if r["system"]] + [row(p, cpu.get(p["pid"], 0), pm, b) for p in b.values() if system(p) and p["pid"] not in held], key=likely)
+    return [{k: v for k, v in r.items() if k != "members"} for r in own[:yours] + sys_rows[:theirs]]
 
 
 if __name__ == "__main__":

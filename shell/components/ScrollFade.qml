@@ -31,17 +31,22 @@ QtObject {
     property real reach: Theme.sp(18)
     property real ramp: Theme.sp(12)
     property bool active: true
+    property bool horizontal: false
 
     readonly property bool scrolls: active && !!flickable && flickable.visible
-        && flickable.contentHeight + flickable.topMargin + flickable.bottomMargin > flickable.height + 1
-    readonly property real span: flickable ? Math.max(1, Math.min(reach, flickable.height / 3)) : 1
+        && (horizontal ? flickable.contentWidth + flickable.leftMargin + flickable.rightMargin > flickable.width + 1
+                       : flickable.contentHeight + flickable.topMargin + flickable.bottomMargin > flickable.height + 1)
+    readonly property real length: !flickable ? 1 : horizontal ? flickable.width : flickable.height
+    readonly property real span: flickable ? Math.max(1, Math.min(reach, length / 3)) : 1
     // 0: that end is the end · 1: a ramp's worth or more lies that way.
     // At an end (Flickable's own word for it) nothing fades there: a ListView's
     // originY drifts while its rows change height, and the top row of T3's list
     // faded with the list at its top.
-    readonly property real head: !scrolls || flickable.atYBeginning ? 0
+    readonly property real head: !scrolls || (horizontal ? flickable.atXBeginning : flickable.atYBeginning) ? 0
+        : horizontal ? Math.max(0, Math.min(1, (flickable.contentX - flickable.originX + flickable.leftMargin) / Math.max(1, ramp)))
         : Math.max(0, Math.min(1, (flickable.contentY - flickable.originY + flickable.topMargin) / Math.max(1, ramp)))
-    readonly property real foot: !scrolls || flickable.atYEnd ? 0
+    readonly property real foot: !scrolls || (horizontal ? flickable.atXEnd : flickable.atYEnd) ? 0
+        : horizontal ? Math.max(0, Math.min(1, (flickable.originX + flickable.contentWidth + flickable.rightMargin - flickable.width - flickable.contentX) / Math.max(1, ramp)))
         : Math.max(0, Math.min(1, (flickable.originY + flickable.contentHeight + flickable.bottomMargin - flickable.height - flickable.contentY) / Math.max(1, ramp)))
 
     // The mask: the list's own rectangle, opaque where rows show and clear
@@ -58,8 +63,9 @@ QtObject {
         Rectangle {
             id: ramp
             anchors.fill: parent
-            readonly property real edge: fade.span / Math.max(1, height)
+            readonly property real edge: fade.span / Math.max(1, fade.horizontal ? width : height)
             gradient: Gradient {
+                orientation: fade.horizontal ? Gradient.Horizontal : Gradient.Vertical
                 GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 1 - fade.head) }
                 GradientStop { position: Math.max(0.001, ramp.edge * 0.25); color: Qt.rgba(0, 0, 0, 1 - fade.head * 0.74) }
                 GradientStop { position: Math.max(0.002, ramp.edge * 0.55); color: Qt.rgba(0, 0, 0, 1 - fade.head * 0.22) }

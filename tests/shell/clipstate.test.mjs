@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   MODES, OVERLAYS, parentOf, toggle, leave, surfaces, overlayCount, holdsOpen, route, escapeStep,
-  empty, hold, held, visible, withoutPins, withPins, canUndo, undo, commit, markGone, prune, toState, fromState, keysOf, parseReaperRecording, reaperCmdlineAlive,
+  empty, hold, held, visible, withoutPins, withPins, canUndo, undo, commit, markGone, prune, toState, fromState, keysOf, parseReaperRecording, reaperCmdlineAlive, pick, stepKey,
 } from "../../shell/services/clipstate.mjs";
 
 const UNDO = 5000;
@@ -283,5 +283,39 @@ describe("undo for delete", () => {
     expect(reaperCmdlineAlive("/usr/bin/gpu-screen-recorder\0-w\0DP-3")).toBe(true);
     expect(reaperCmdlineAlive("")).toBe(false);
     expect(reaperCmdlineAlive("/usr/bin/bash\0-c\0sleep 10")).toBe(false);
+  });
+});
+
+describe("the chosen card", () => {
+  const rows = [{ key: "p:a", pin: true }, { key: "i:9" }, { key: "i:8" }, { key: "i:7" }];
+  test("opening chooses the newest copy, even with pins first", () => {
+    expect(pick(rows, "", "", false).key).toBe("i:9");
+    expect(pick(rows.slice(1), "", "", false).key).toBe("i:9");
+  });
+  test("a search or the pins view chooses the first card shown", () => {
+    expect(pick(rows, "", "", true).key).toBe("p:a");
+  });
+  test("a list that refreshes after opening keeps following the newest", () => {
+    const fresh = [{ key: "i:10" }, ...rows.slice(1)];
+    expect(pick(fresh, "", "", false).key).toBe("i:10");
+  });
+  test("a chosen card stays chosen while it is shown", () => {
+    expect(pick(rows, "i:8", "", false).key).toBe("i:8");
+  });
+  test("a chosen card that left falls to its neighbour, then to the default", () => {
+    const after = rows.filter((r) => r.key !== "i:8");
+    expect(pick(after, "i:8", "i:7", false).key).toBe("i:7");
+    expect(pick(after, "i:8", "", false).key).toBe("i:9");
+    expect(pick(after, "i:8", "gone", false).key).toBe("i:9");
+  });
+  test("nothing to choose from", () => {
+    expect(pick([], "i:9", "", false)).toBe(null);
+  });
+  test("stepping holds at the ends and starts from the first", () => {
+    expect(stepKey(rows, "i:9", 1)).toBe("i:8");
+    expect(stepKey(rows, "i:9", -5)).toBe("p:a");
+    expect(stepKey(rows, "i:7", 1)).toBe("i:7");
+    expect(stepKey(rows, "", 1)).toBe("i:9");
+    expect(stepKey([], "", 1)).toBe("");
   });
 });

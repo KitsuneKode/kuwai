@@ -106,7 +106,7 @@ ShellRoot {
         function walk(item, ctx, out) {
             if (!item.visible || item.opacity < 0.02) return;
             const name = kind(item);
-            const here = { clip: ctx.clip, op: ctx.op * item.opacity, scroll: ctx.scroll, path: ctx.path.concat(name).slice(-5), layer: ctx.layer };
+            const here = { clip: ctx.clip, op: ctx.op * item.opacity, scroll: ctx.scroll, path: ctx.path.concat(name).slice(-5), layer: ctx.layer, more: ctx.more };
             if (item.floats === true) {
                 here.layer = ctx.layer + 1;
                 out.covers.push({ box: box(item, 0, 0, item.width, item.height), layer: here.layer });
@@ -116,6 +116,8 @@ ShellRoot {
                 out.scrolls.push({ box: b, clips: item.clip, w: r1(item.contentWidth), h: r1(item.contentHeight) });
                 here.scroll = true;
                 here.clip = meet(here.clip, b);
+                here.more = item.contentWidth > item.width + 1
+                    ? [item.contentX - item.originX > 1, item.originX + item.contentWidth - item.width - item.contentX > 1, b[0], b[2]] : null;
             } else if (item.clip || name === "ClippingRectangle") {
                 here.clip = meet(here.clip, box(item, 0, 0, item.width, item.height));
             }
@@ -134,7 +136,7 @@ ShellRoot {
                     size: item.font.pixelSize, weight: item.font.weight, family: item.font.family, drawn: item.fontInfo.family,
                     color: String(item.color), op: r1(here.op), on: item.enabled,
                     cut: item.truncated, elides: item.elide !== Text.ElideNone, wraps: item.wrapMode !== Text.NoWrap,
-                    lines: item.lineCount, clip: here.clip, scroll: here.scroll, path: here.path.join(">"), layer: here.layer
+                    lines: item.lineCount, clip: here.clip, scroll: here.scroll, path: here.path.join(">"), layer: here.layer, more: here.more
                 });
             }
             if (item instanceof ShaderEffect)

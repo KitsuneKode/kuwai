@@ -14484,6 +14484,498 @@
    }
   },
   {
+   "id": "launcher/procs",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "! ",
+    "procStaged": true,
+    "procLoaded": true,
+    "procHits": [
+     {
+      "pid": 4120,
+      "start": 1,
+      "name": "zen-bin",
+      "exe": "zen-bin",
+      "app": "Zen",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 14.2,
+      "memMB": 3120,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": "",
+      "group": 41
+     },
+     {
+      "pid": 4301,
+      "start": 1,
+      "name": "node",
+      "exe": "node",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 0.4,
+      "memMB": 340,
+      "ports": [
+       3000
+      ],
+      "inside": "",
+      "tabs": 0,
+      "term": "Kitty"
+     },
+     {
+      "pid": 5120,
+      "start": 1,
+      "name": "claude",
+      "exe": "claude",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 2.1,
+      "memMB": 377,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 77,
+      "start": 1,
+      "name": "kitty",
+      "exe": "kitty",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 0,
+      "memMB": 120,
+      "ports": [],
+      "inside": "nvim",
+      "tabs": 1,
+      "term": ""
+     },
+     {
+      "pid": 3998313,
+      "start": 1,
+      "name": "tmux: server",
+      "exe": "tmux",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 0,
+      "memMB": 2,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": "Kitty"
+     },
+     {
+      "pid": 1900,
+      "start": 1,
+      "name": "syncthing",
+      "exe": "syncthing",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": true,
+      "cpu": 0,
+      "memMB": 80,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 2,
+      "start": 1,
+      "name": "systemd-userwork",
+      "exe": "systemd-userwork",
+      "app": "",
+      "user": "root",
+      "mine": false,
+      "protected": false,
+      "system": true,
+      "cpu": 0,
+      "memMB": 6,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 2530,
+      "start": 1,
+      "name": "Hyprland",
+      "exe": "Hyprland",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": true,
+      "system": true,
+      "cpu": 5,
+      "memMB": 405,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     }
+    ]
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "! "
+    ]
+   ]
+  },
+  {
+   "id": "launcher/procs-port",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "! 3000",
+    "procStaged": true,
+    "procLoaded": true,
+    "procHits": [
+     {
+      "pid": 4301,
+      "start": 1,
+      "name": "node",
+      "exe": "node",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 0.4,
+      "memMB": 340,
+      "ports": [
+       3000
+      ],
+      "inside": "",
+      "tabs": 0,
+      "term": "Kitty"
+     },
+     {
+      "pid": 0,
+      "start": 1,
+      "name": "?",
+      "exe": "",
+      "app": "",
+      "user": "owner unknown",
+      "mine": false,
+      "protected": false,
+      "system": false,
+      "cpu": 0,
+      "memMB": 0,
+      "ports": [
+       3000
+      ],
+      "inside": "",
+      "tabs": 0,
+      "term": "",
+      "proto": "tcp",
+      "addr": "0.0.0.0:3000"
+     }
+    ]
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "! 3000"
+    ]
+   ]
+  },
+  {
+   "id": "launcher/procs-system",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "! ",
+    "procStaged": true,
+    "procLoaded": true,
+    "procHits": [
+     {
+      "pid": 2,
+      "start": 1,
+      "name": "systemd-userwork",
+      "exe": "systemd-userwork",
+      "app": "",
+      "user": "root",
+      "mine": false,
+      "protected": false,
+      "system": true,
+      "cpu": 0,
+      "memMB": 6,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 2530,
+      "start": 1,
+      "name": "Hyprland",
+      "exe": "Hyprland",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": true,
+      "system": true,
+      "cpu": 5,
+      "memMB": 405,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 1900,
+      "start": 1,
+      "name": "syncthing",
+      "exe": "syncthing",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": true,
+      "cpu": 0,
+      "memMB": 80,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     }
+    ]
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "! "
+    ]
+   ]
+  },
+  {
+   "id": "launcher/procs-ended",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "! node",
+    "procStaged": true,
+    "procLoaded": true,
+    "procHits": [
+     {
+      "pid": 4301,
+      "start": 1,
+      "name": "node",
+      "exe": "node",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 0.4,
+      "memMB": 340,
+      "ports": [
+       3000
+      ],
+      "inside": "",
+      "tabs": 0,
+      "term": "Kitty"
+     },
+     {
+      "pid": 5120,
+      "start": 1,
+      "name": "claude",
+      "exe": "claude",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 2.1,
+      "memMB": 377,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     }
+    ],
+    "procNote": "Ended node"
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "! node"
+    ]
+   ]
+  },
+  {
+   "id": "launcher/procs-empty",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "! zzz",
+    "procStaged": true,
+    "procLoaded": true,
+    "procHits": []
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "! zzz"
+    ]
+   ]
+  },
+  {
+   "id": "launcher/procs-worst",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "worst",
+   "props": {
+    "query": "! ",
+    "procStaged": true,
+    "procLoaded": true,
+    "procHits": [
+     {
+      "pid": 6001,
+      "start": 1,
+      "name": "com.example.AVeryLongApplicationName",
+      "exe": "com.example.AVeryLongApplicationName",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 97.5,
+      "memMB": 65536,
+      "ports": [
+       3000,
+       3001,
+       5173,
+       8080,
+       9229
+      ],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 6002,
+      "start": 1,
+      "name": "写真ビューア",
+      "exe": "写真ビューア",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 0,
+      "memMB": 12,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 6003,
+      "start": 1,
+      "name": "x",
+      "exe": "x",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 0,
+      "memMB": 1,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 6004,
+      "start": 1,
+      "name": "postgres",
+      "exe": "postgres",
+      "app": "",
+      "user": "postgres-service-account",
+      "mine": false,
+      "protected": false,
+      "system": true,
+      "cpu": 0,
+      "memMB": 92,
+      "ports": [
+       5432
+      ],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     }
+    ]
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "! "
+    ]
+   ]
+  },
+  {
    "id": "cleanup/caches",
    "name": "cleanup",
    "panel": "CleanupPanel",
@@ -15717,12 +16209,7 @@
      "open",
      true
     ]
-   ],
-   "scales": [
-    1,
-    1.2
-   ],
-   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet"
+   ]
   },
   {
    "id": "clipboard/secret",
@@ -15785,12 +16272,7 @@
      "open",
      true
     ]
-   ],
-   "scales": [
-    1,
-    1.2
-   ],
-   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet"
+   ]
   },
   {
    "id": "clipboard/worst",
@@ -15863,12 +16345,7 @@
      "open",
      true
     ]
-   ],
-   "scales": [
-    1,
-    1.2
-   ],
-   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet"
+   ]
   },
   {
    "id": "clipboard/no-match",
@@ -15944,12 +16421,7 @@
    ],
    "after": {
     "query": "zzzz"
-   },
-   "scales": [
-    1,
-    1.2
-   ],
-   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet"
+   }
   },
   {
    "id": "clipboard/off",
@@ -15981,12 +16453,7 @@
      "open",
      true
     ]
-   ],
-   "scales": [
-    1,
-    1.2
-   ],
-   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet"
+   ]
   },
   {
    "id": "clipboard/empty",
@@ -16018,12 +16485,389 @@
      "open",
      true
     ]
+   ]
+  },
+  {
+   "id": "clipboard/pins-first",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "9",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "8",
+        "preview": "https://kuwai.dev",
+        "pin": "",
+        "kind": "link",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "7",
+        "preview": "git status -sb",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "6",
+        "preview": "#66c7ff",
+        "pin": "",
+        "kind": "color",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "5",
+        "preview": "Meeting notes for Thursday",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "4",
+        "preview": "bun test tests/shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "@setting",
+     "clipPinsFirst",
+     true
+    ],
+    [
+     "Clipboard",
+     "pins",
+     [
+      {
+       "id": "",
+       "preview": "ssh kitsune@build-box",
+       "pin": "p1",
+       "kind": "code",
+       "ext": "",
+       "size": "",
+       "dims": "",
+       "secret": false,
+       "source": "",
+       "pinnedAt": 1796000000000
+      },
+      {
+       "id": "",
+       "preview": "Best, Manash",
+       "pin": "p2",
+       "kind": "text",
+       "ext": "",
+       "size": "",
+       "dims": "",
+       "secret": false,
+       "source": "",
+       "pinnedAt": 1795900000000
+      }
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "clipboard/moved",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "9",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "8",
+        "preview": "https://kuwai.dev",
+        "pin": "",
+        "kind": "link",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "7",
+        "preview": "git status -sb",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "6",
+        "preview": "#66c7ff",
+        "pin": "",
+        "kind": "color",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "5",
+        "preview": "Meeting notes for Thursday",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "4",
+        "preview": "bun test tests/shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
    ],
-   "scales": [
-    1,
-    1.2
-   ],
-   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet"
+   "calls": [
+    [
+     "move",
+     [
+      2
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "clipboard/many",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "worst",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "40",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "39",
+        "preview": "git push -u origin HEAD",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "38",
+        "preview": "kuwai restart",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "37",
+        "preview": "docker compose up -d",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "36",
+        "preview": "rg -n TODO shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "35",
+        "preview": "bun test",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "34",
+        "preview": "pnpm install",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "33",
+        "preview": "ssh build-box",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "32",
+        "preview": "cargo build --release",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "31",
+        "preview": "journalctl --user -b",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "30",
+        "preview": "hyprctl clients",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "29",
+        "preview": "make check",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ]
   },
   {
    "id": "assistant/opt-in",
