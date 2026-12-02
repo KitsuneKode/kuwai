@@ -13,7 +13,7 @@
 //     Working · kittymux · Opus 5.5 high
 //   ◇ Monitor sharpness                                  12m
 //     Done · T3 · Grok 4.7 high
-//   [ Usage ]  [ Mark all read ]           closed conversations last, to reopen
+//   [ Usage ]  [ Mark all read (2) ]      Usage only outside the strip, Mark only when unread
 //
 //   ↑ ↓ choose · ↵ go · ⌫ remove (finished, closed) · A all read · U usage · Esc back
 import QtQuick
@@ -74,7 +74,7 @@ FocusScope {
     readonly property string budgetLine: !budgeted || !costs ? ""
         : "Today ~" + money(costs.today.cost) + (costs.today.unpriced > 0 ? "+" : "") + " of your $" + budget + " budget"
     readonly property bool overBudget: budgeted && !!costs && costs.today.cost > budget
-    Component.onCompleted: { askModels(); syncPorts(); }
+    Component.onCompleted: askModels()
     Timer { interval: 30000; repeat: true; running: ap.visible; onTriggered: ap.askModels() }
     property real now: Date.now()
     Timer { interval: 30000; repeat: true; running: ap.visible; triggeredOnStart: true; onTriggered: ap.now = Date.now() }
@@ -89,18 +89,6 @@ FocusScope {
     property bool inStrip: false
     readonly property string headerMeta: [needN ? needN + " need" + (needN === 1 ? "s" : "") + " you" : "", workN ? workN + " working" : ""].filter(x => x).join(" · ")
     readonly property color headerMetaTone: needN ? Theme.orange : Theme.textTertiary
-    property bool portsWatched: false
-    readonly property bool wantsPorts: visible && Settings.agentServers
-    onWantsPortsChanged: syncPorts()
-    function syncPorts() {
-        if (wantsPorts && !portsWatched) { Ports.watch(); portsWatched = true; }
-        else if (!wantsPorts && portsWatched) { Ports.unwatch(); portsWatched = false; }
-    }
-    Component.onDestruction: if (portsWatched) Ports.unwatch()
-    function age(s) { return s < 3600 ? Math.max(1, Math.round(s / 60)) + "m" : s < 86400 ? Math.round(s / 3600) + "h" : Math.round(s / 86400) + "d"; }
-    function serverSubline(r) {
-        return [r.local === false ? "on this network" : "", r.project, r.agent ? "from " + r.agent : "", r.age !== undefined ? age(r.age) : ""].filter(x => x).join(" · ");
-    }
 
     // "claude-opus-5-5" → "Opus 5.5", "grok-4.7" → "Grok 4.7", "gpt-6.1-sol" → "GPT-6.1 Sol".
     function modelName(m) {
@@ -188,6 +176,7 @@ FocusScope {
         sel = Math.min(sel, Math.max(0, rows.length - 1));
         if (list.followTop) Qt.callLater(() => list.positionViewAtBeginning());
     }
+    readonly property int unreadN: (Kittymux.attention || []).length
     readonly property int needN: Agents.tally.needs
     readonly property int workN: Agents.tally.working
 
@@ -339,10 +328,9 @@ FocusScope {
             id: list
             visible: ap.phase === "content"
             width: parent.width
-            readonly property real others: (head.visible ? head.height + col.spacing : 0) + footRow.height + (portsCard.visible ? portsCard.height : 0)
-                + (keyHints.visible ? keyHints.height : 0) + (health.visible ? health.height + col.spacing : 0)
+            readonly property real others: (head.visible ? head.height + col.spacing : 0) + (footRow.visible ? footRow.height + col.spacing : 0)
+                + (keyHints.visible ? keyHints.height + col.spacing : 0) + (health.visible ? health.height + col.spacing : 0)
                 + (budgetNote.visible ? budgetNote.height + col.spacing : 0)
-                + col.spacing * (1 + (portsCard.visible ? 1 : 0) + (keyHints.visible ? 1 : 0))
             readonly property real room: Theme.panelMaxH - (ap.inStrip ? Theme.sp(34) : 0) - col.y - 18
             height: Math.min(contentHeight, Math.max(Theme.sp(96), room - others))
             clip: true
@@ -576,7 +564,7 @@ FocusScope {
                     opacity: rowHover.hovered ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
                     anchors { right: parent.right; rightMargin: 8; top: plate.top; topMargin: 8 }
-                    width: 22; height: 22; radius: 11
+                    width: 22; height: 22; radius: Theme.r1
                     color: xHover.hovered ? Theme.pillHover : Theme.pill
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                     Text { anchors.centerIn: parent; text: "\u{f0156}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.tSub; color: Theme.textSecondary }
@@ -591,124 +579,12 @@ FocusScope {
         ScrollFade { flickable: list }
         ScrollHint { flickable: list; inside: true }
 
-        Rectangle {
-            id: portsCard
-            visible: Ports.count > 0 && Settings.agentServers
-            width: parent.width
-            height: portsBox.implicitHeight + Theme.s2 * 2
-            radius: Theme.r3
-            color: Theme.card
-            border.width: 1; border.color: Theme.cardEdge
-            Column {
-                id: portsBox
-                x: Theme.s3; y: Theme.s2
-                width: parent.width - Theme.s3 * 2
-                spacing: Theme.s1
-                Item {
-                    width: parent.width
-                    height: Theme.sp(28)
-                    Label {
-                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                        text: Ports.count + (Ports.count === 1 ? " local server" : " local servers")
-                        size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textTertiary
-                    }
-                    Button {
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        height: Theme.sp(28); size: Theme.tFootnote
-                        kind: "quiet"
-                        text: "All ports"
-                        onClicked: Island.openSystem("ports")
-                        Accessible.name: "Show all listening ports in System"
-                    }
-                }
-                ListView {
-                    id: portsCol
-                    width: parent.width
-                    readonly property real rowH: Theme.sp(44)
-                    height: Math.min(count, Theme.textScale >= 1.5 ? 1 : 2) * rowH
-                    clip: true
-                    interactive: count > 2
-                    boundsBehavior: Flickable.StopAtBounds
-                    model: Ports.rows
-                    delegate: Item {
-                        id: serverRow
-                        required property int index
-                        required property string key
-                        required property int port
-                        required property string host
-                        required property string proc
-                        required property string what
-                        required property string project
-                        required property string title
-                        required property string agent
-                        required property real age
-                        required property bool local
-                        required property bool openable
-                        readonly property bool armed: Ports.armedKey === key
-                        width: portsCol.width
-                        height: portsCol.rowH
-                        Item {
-                            id: portLead
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Theme.sp(24); height: width
-                            AgentMark {
-                                anchors.fill: parent
-                                visible: serverRow.agent !== ""
-                                agent: serverRow.agent.toLowerCase()
-                                name: serverRow.agent
-                            }
-                            Rectangle { visible: serverRow.agent === ""; anchors.centerIn: parent; width: Theme.s2; height: width; radius: width / 2; color: Theme.green }
-                        }
-                        Column {
-                            anchors { left: portLead.right; leftMargin: Theme.s2; right: serverActs.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                            spacing: 1
-                            Label {
-                                width: parent.width
-                                elide: Text.ElideRight
-                                text: ":" + serverRow.port + " · " + (serverRow.what || serverRow.proc)
-                                size: Theme.tSub; weight: Theme.wSemibold
-                                tabular: true
-                            }
-                            Label {
-                                width: parent.width
-                                elide: Text.ElideRight
-                                text: ap.serverSubline(serverRow)
-                                size: Theme.tFootnote; color: Theme.textTertiary
-                            }
-                        }
-                        Row {
-                            id: serverActs
-                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                            spacing: Theme.s1
-                            Button {
-                                height: Theme.sp(28); size: Theme.tFootnote
-                                kind: "quiet"
-                                text: "Open"
-                                visible: serverRow.openable
-                                onClicked: { Ports.openUrl(serverRow.port, serverRow.host); Island.close(); }
-                                Accessible.name: "Open localhost port " + serverRow.port + ", " + serverRow.proc + " in " + serverRow.project
-                            }
-                            Button {
-                                height: Theme.sp(28); size: Theme.tFootnote
-                                kind: serverRow.armed ? "danger" : "secondary"
-                                text: serverRow.armed ? "Stop :" + serverRow.port : "Stop"
-                                onClicked: Ports.press(serverRow.key, "stop", serverRow.title)
-                                Accessible.name: (serverRow.armed ? "Confirm stop " : "Stop ") + serverRow.proc + " on port " + serverRow.port
-                            }
-                        }
-                    }
-                }
-            }
-            ScrollHint { flickable: portsCol; inside: true }
-        }
-
-
         // Opened from the keyboard: the keys, quietly (the pointer has the buttons).
         KeyHints {
             id: keyHints
             visible: Island.via === "key"
             hints: ap.needN ? [["↑↓", "Choose"], ["↵", "Go"], ["⌃↵", "Allow"], ["⌃⌫", "Deny"], ["esc", "Leave it"]]
-                : [["↑↓", "Choose"], ["↵", "Go"], ["⌫", "Mark read / forget"], ["A", "All read"], ["U", "Usage"], ["esc", "Back"]]
+                : [["↑↓", "Choose"], ["↵", "Go"], ["⌫", "Mark read / forget"]].concat(ap.unreadN ? [["A", "All read"]] : [], ap.inStrip ? [] : [["U", "Usage"]], [["esc", "Back"]])
         }
         // The way on: how much they've got left, or the full list with recent ones to resume.
         Label {
@@ -728,7 +604,7 @@ FocusScope {
             Rectangle {
                 id: healthDot
                 y: (Theme.sp(Theme.s5) - height) / 2
-                width: 6; height: 6; radius: 3
+                width: 6; height: 6; radius: Theme.r1
                 color: Theme.orange
             }
             Label {
@@ -746,18 +622,21 @@ FocusScope {
         }
         Row {
             id: footRow
+            readonly property bool usage: !ap.inStrip
+            readonly property bool unread: ap.phase === "content" && ap.unreadN > 0
+            visible: usage || unread
             width: parent.width
-            spacing: 8
+            spacing: Theme.s2
             Button {
-                width: ap.phase === "content" ? (parent.width - 8) / 2 : parent.width
+                visible: footRow.usage
+                width: footRow.unread ? (parent.width - parent.spacing) / 2 : parent.width
                 text: "Usage"
                 onClicked: Island.open("usage", Island.screen, "pointer")
             }
             Button {
-                visible: ap.phase === "content"
-                width: (parent.width - 8) / 2
-                enabled: (Kittymux.attention || []).length > 0
-                text: (Kittymux.attention || []).length ? "Mark all read (" + Kittymux.attention.length + ")" : "All read"
+                visible: footRow.unread
+                width: footRow.usage ? (parent.width - parent.spacing) / 2 : parent.width
+                text: "Mark all read (" + ap.unreadN + ")"
                 onClicked: Kittymux.ackAll()
             }
         }

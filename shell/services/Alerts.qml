@@ -79,29 +79,65 @@ Singleton {
     // for versions not told before (remembered across restarts), at most
     // every 6 h (a nightly package moves daily). Then shown in System.
     readonly property var updateKeys: Updates.total > 0 ? Updates.repoLive.concat(Updates.aurLive).map(p => p.name + "@" + (p.new || "")).concat(Updates.flatpak.map(p => p.id + "@" + (p.new || p.version || ""))) : []
+    readonly property string updateKeysSig: updateKeys.join("\n")
+    readonly property string updateNewsSig: (Updates.manualNews || []).map(x => String(x.title || "")).join("\n")
+    onUpdateKeysSigChanged: tellUpdates()
+    onUpdateNewsSigChanged: tellUpdates()
     FileView {
         id: told
         path: Paths.stateHome + "/kuwai/updates-told.json"
         blockLoading: true
         printErrors: false
     }
-    function toldData() { try { return JSON.parse(told.text() || "{}"); } catch (e) { return {}; } }
+    function toldData() {
+        try {
+            const v = JSON.parse(told.text() || "{}");
+            if (!v || typeof v !== "object" || Array.isArray(v)) return { at: 0, keys: [], n: 0, news: [] };
+            return {
+                at: Number(v.at) || 0,
+                keys: Array.isArray(v.keys) ? v.keys : [],
+                n: Number(v.n) || 0,
+                news: Array.isArray(v.news) ? v.news : []
+            };
+        } catch (e) { return { at: 0, keys: [], n: 0, news: [] }; }
+    }
+    // Worth a banner: Arch news asking for a manual step, a new kernel, a big batch.
+    readonly property int bigBatch: 15
+    function updateNote(n, unseen, before, manual) {
+        const many = n + (n === 1 ? " update" : " updates");
+        const prevNews = before && Array.isArray(before.news) ? before.news : [];
+        const prevN = before ? Number(before.n) || 0 : 0;
+        const news = (manual || []).filter(t => t && prevNews.indexOf(t) < 0);
+        const crossed = n >= bigBatch && prevN < bigBatch;
+        if (!unseen.length && !news.length && !crossed) return null;
+        const base = { id: "updates", glyph: "\u{f06b0}", panel: "updates", news: news };
+        if (news.length) return Object.assign(base, { level: "warn", title: "An update needs a manual step", detail: news[0] + " · read it before updating", action: "Read" });
+        if (unseen.some(k => /^linux(-zen|-lts|-hardened|-rt)?@/.test(k))) return Object.assign(base, { level: "info", title: "A new kernel is ready", detail: many + " · restart once it's done", action: "Review" });
+        if (unseen.length >= bigBatch || crossed) return Object.assign(base, { level: "info", title: many + " available", detail: "Review what changes, then update", action: "Review" });
+        return null;
+    }
     function tellUpdates() {
         const n = Updates.total;
-        if (n <= 0 || !Settings.updatesAnnounce) return;
-        if (!Moments.settled || Moments.now || Moments.card || banner) { tellLater.restart(); return; }
+        const manual = (Updates.manualNews || []).map(x => String(x.title || "")).filter(x => x);
         const t = toldData();
-        const seen = t.keys || [];
+        const seen = t.keys;
+        if (n < bigBatch && t.n >= bigBatch) {
+            told.setText(JSON.stringify({ at: t.at, keys: seen, n: n, news: t.news }) + "\n");
+        }
+        if ((n <= 0 && !manual.length) || !Settings.updatesAnnounce) return;
+        if (!Moments.settled || Moments.now || Moments.card || banner) { tellLater.restart(); return; }
         const unseen = updateKeys.filter(k => seen.indexOf(k) < 0);
-        if (!unseen.length) return;
-        // Unseen versions are new by definition: tell them. Only space two
-        // notes that would land within 45 min of each other (no nagging), and
-        // never drop the set (an early return used to lose it for good).
-        const wait = (t.at || 0) > 0 ? 45 * 60 * 1000 - (Date.now() - t.at) : 0;
+        const note = updateNote(n, unseen, t, manual);
+        // Routine ones stay with the island's quiet pill, and stay untold: they
+        // count toward the next note that is worth it.
+        if (!note) return;
+        const wait = t.at > 0 ? 45 * 60 * 1000 - (Date.now() - t.at) : 0;
         if (wait > 0) { tellLater.interval = wait; tellLater.restart(); return; }
         tellLater.interval = 4000;
-        told.setText(JSON.stringify({ at: Date.now(), keys: updateKeys }) + "\n");
-        banner = { id: "updates", level: "info", glyph: "\u{f06b0}", title: n + (n === 1 ? " update" : " updates") + " available", detail: "Review what changes, then update", panel: "updates", action: "Review" };
+        const heldKernels = seen.filter(k => updateKeys.indexOf(k) < 0 && /^linux(-zen|-lts|-hardened|-rt)?@/.test(k)).slice(-20);
+        const keptKeys = updateKeys.concat(heldKernels);
+        told.setText(JSON.stringify({ at: Date.now(), keys: keptKeys, n: n, news: t.news.concat(note.news).slice(-12) }) + "\n");
+        banner = note;
         bannerFor.restart();
     }
     Timer { id: tellLater; interval: 4000; onTriggered: root.tellUpdates() }

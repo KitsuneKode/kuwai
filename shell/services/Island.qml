@@ -303,6 +303,13 @@ Singleton {
     // Settings opens on this page (a SettingsPanel section id), then forgets it.
     property string settingsPage: ""
     function openSettings(page) { settingsPage = page || ""; open("settings", "", "key"); }
+    property string shortcutsQuery: ""
+    function openShortcuts(q) {
+        shortcutsQuery = String(q || "");
+        settingsPage = "shortcuts";
+        if (panel && screen) openOn("settings", screen, "key");
+        else open("settings", "", "key");
+    }
     property string systemTab: ""
     function openSystem(tab) {
         systemTab = tab || "";

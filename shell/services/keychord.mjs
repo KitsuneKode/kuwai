@@ -1,4 +1,5 @@
 // @ts-check
+import { matchScore, groupRank } from "./shortcutMeta.mjs";
 
 /** A shortcut as kuwai.palette(true) gives it. @typedef {{ id?: string, kind?: string, group?: string, text?: string, keys?: string, aid?: string, def?: string, custom?: boolean, fixed?: boolean }} Entry */
 /** A bind as `hyprctl binds -j` gives it. @typedef {{ modmask?: number, key?: string, keycode?: number, submap?: string, mouse?: boolean, description?: string }} Live */
@@ -101,29 +102,32 @@ export function conflict(chord, aid, entries, live) {
 }
 
 /**
- * The actions in groups, in the Shortcuts panel's order, narrowed by every
- * word of the filter (name, group, keys).
+ * The actions in groups, in the Shortcuts panel's order (everyday ones
+ * first), narrowed by the filter (shortcutMeta's search: every word, its
+ * synonyms, the keys). Filtering, the best match leads: groups by their best
+ * entry, entries by score.
  * @param {Entry[]} entries @param {string} filter
  * @returns {{ group: string, items: (Entry & { sub: string })[] }[]}
  */
 export function groupsOf(entries, filter) {
-    const order = ["Shell", "Launch", "Windows", "Columns", "Workspaces", "Screens", "Capture", "Dictation", "Apps", "Media", "Hardware", "Zoom", "Pickers", "Theming", "Utilities"];
-    const words = String(filter || "").toLowerCase().split(/\s+/).filter(w => w);
-    /** @type {Record<string, (Entry & { sub: string })[]>} */
+    const q = String(filter || "").trim();
+    /** @type {Record<string, { score: number, i: number, e: Entry & { sub: string } }[]>} */
     const by = {};
     /** @type {string[]} */
     const names = [];
-    for (const e of entries || []) {
-        if (e.kind && e.kind !== "bind") continue;
+    (entries || []).forEach((e, i) => {
+        if (e.kind && e.kind !== "bind") return;
+        const score = q ? matchScore(e, q) : 0;
+        if (q && score <= 0) return;
         const parts = String(e.group || "Other").split("|");
-        const hay = [e.text, e.group, e.keys, e.def].join(" ").toLowerCase();
-        if (!words.every(w => hay.includes(w))) continue;
         if (!by[parts[0]]) { by[parts[0]] = []; names.push(parts[0]); }
-        by[parts[0]].push(Object.assign({ sub: parts.slice(1).join(" · ") }, e));
-    }
+        by[parts[0]].push({ score, i, e: Object.assign({ sub: parts.slice(1).join(" · ") }, e) });
+    });
     /** @param {string} g */
-    const rank = g => { const i = order.indexOf(g); return i < 0 ? 50 : i; };
-    return names.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map(g => ({ group: g, items: by[g] }));
+    const best = g => Math.max.apply(null, by[g].map(x => x.score));
+    for (const g of names) by[g].sort((a, b) => (b.score - a.score) || a.i - b.i);
+    return names.sort((a, b) => (q ? best(b) - best(a) : 0) || groupRank(a) - groupRank(b) || a.localeCompare(b))
+        .map(g => ({ group: g, items: by[g].map(x => x.e) }));
 }
 
 /**
