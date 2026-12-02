@@ -65,7 +65,7 @@ void main() {
         vec2 off = vec2(hash21(scell + 2.7), hash21(scell + 9.3)) - 0.5;
         float d = length(sf - off * 0.55);
         float tw = 0.4 + 0.6 * sin(t * (0.5 + fract(sh * 23.1) * 1.1) + sh * 35.0);
-        float s = smoothstep(0.14, 0.0, d) * tw * smoothstep(0.55, 0.12, uv.y);
+        float s = (1.0 - smoothstep(0.0, 0.14, d)) * tw * (1.0 - smoothstep(0.12, 0.55, uv.y));
         col += starCol.rgb * s * 0.9;
     }
 
@@ -93,7 +93,7 @@ void main() {
         vec2 rel = vec2((uv.x - head.x) * aspect, uv.y - head.y);
         float along = dot(rel, -dir);
         float perp = abs(dot(rel, vec2(-dir.y, dir.x)));
-        float streak = smoothstep(0.0028, 0.0, perp) * smoothstep(0.11, 0.0, along) * step(0.0, along);
+        float streak = (1.0 - smoothstep(0.0, 0.0028, perp)) * (1.0 - smoothstep(0.0, 0.11, along)) * step(0.0, along);
         float env = sin(mp * 3.14159265);
         col += meteorCol.rgb * streak * env * 0.9;
     }
@@ -148,7 +148,7 @@ void main() {
         float ang = t * (0.8 + ph) + ph * 6.28;
         float ca = cos(ang), sa = sin(ang);
         vec2 pr = vec2(ca * pd.x - sa * pd.y, sa * pd.x + ca * pd.y);
-        float petal = smoothstep(0.055, 0.015, length(pr * vec2(1.0, 2.2)));
+        float petal = 1.0 - smoothstep(0.015, 0.055, length(pr * vec2(1.0, 2.2)));
         col = mix(col, cloud0.rgb * 1.15, petal * 0.65);
     }
 

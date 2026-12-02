@@ -67,7 +67,7 @@ void main() {
     float lv = along(s) * wave;
     float run = s * (box.x + box.y);
     float at = half_ + 2.5 + lv * 2.5 * sin(run / mix(4.0, 6.0, aurora));
-    float wl = smoothstep(1.0, 0.25, abs(side - at)) * smoothstep(0.02, 0.12, lv) * (0.35 + 0.65 * lv);
+    float wl = (1.0 - smoothstep(0.25, 1.0, abs(side - at))) * smoothstep(0.02, 0.12, lv) * (0.35 + 0.65 * lv);
 
     float edgeY = ribbonAt.y > 0.5 ? -1.0 : 1.0;
     float u = (p.x - ribbonAt.x) / box.x;

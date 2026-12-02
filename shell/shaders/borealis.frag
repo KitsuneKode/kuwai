@@ -60,7 +60,7 @@ void main() {
         vec2 off = vec2(hash21(scell + 1.3), hash21(scell + 7.1)) - 0.5;
         float d = length(sf - off * 0.55);
         float tw = 0.45 + 0.55 * sin(t * (0.6 + fract(sh * 31.7) * 1.2) + sh * 40.0);
-        float star = smoothstep(0.14, 0.0, d) * tw * smoothstep(0.72, 0.25, uv.y);
+        float star = (1.0 - smoothstep(0.0, 0.14, d)) * tw * (1.0 - smoothstep(0.25, 0.72, uv.y));
         col += starCol.rgb * star * 0.85;
     }
 
