@@ -76,17 +76,23 @@ Scope {
             // for when you near it.
             readonly property bool panelHere: Island.panel !== "" && Island.screen === screenName
             property string shownPanel: ""
+            property int panelSeq: 0
+            property int glanceSeq: 0
+            onShownPanelChanged: { panelSeq++; resetPanelWheel(); }
+            onGrownChanged: { glanceSeq++; if (!grown) resetGlanceWheel(); }
             onPanelHereChanged: {
+                panelSeq++;
+                resetPanelWheel();
                 // The calendar opened from a clock you clicked: that clock flies
                 // up into it. Closing, it flies back to the island's clock on show.
                 clockOpening = panelHere && Island.panel === "calendar" && !!clockStart && Date.now() - clockStartAt < 800;
                 if (!panelHere) clockClosing = shownPanel === "calendar" && (hovered || restRow.clockShown);
                 if (panelHere) {
+                    glanceSeq++;
+                    resetGlanceWheel();
                     shownPanel = Island.panel;
                     grown = false;
                     pushed = false;
-                    glanceDragging = false;
-                    panelTracking = false;
                     pull = 0;
                     armed = false;
                     armSeq++;
@@ -613,10 +619,30 @@ Scope {
             }
             property real wheelUp: 0
             property real wheelV: 0
+            property int wheelSeq: 0
             readonly property Fling wheelFling: Fling {}
-            Timer { id: wheelLet; interval: 120; onTriggered: { win.wheelUp = 0; win.panelLet(win.wheelV); } }
+            function resetPanelWheel() {
+                wheelLet.stop();
+                wheelUp = 0;
+                wheelV = 0;
+                wheelFling.reset();
+                panelTracking = false;
+            }
+            Timer {
+                id: wheelLet
+                interval: 120
+                onTriggered: {
+                    if (!win.panelHere || win.wheelSeq !== win.panelSeq) { win.resetPanelWheel(); return; }
+                    const v = win.wheelV;
+                    win.wheelUp = 0;
+                    win.wheelV = 0;
+                    win.panelLet(v);
+                }
+            }
             function wheelSwipe(d) {
+                if (!panelHere) return;
                 if (!panelTracking) { wheelUp = Math.max(0, pull); wheelFling.reset(); }
+                wheelSeq = panelSeq;
                 wheelUp += d;
                 wheelFling.add(0, -wheelUp);
                 wheelV = wheelFling.vy();
@@ -655,18 +681,34 @@ Scope {
             }
             property real glanceWheelUp: 0
             property real glanceWheelV: 0
+            property int glanceWheelSeq: 0
             readonly property Fling glanceWheelFling: Fling {}
+            function resetGlanceWheel() {
+                glanceWheelLet.stop();
+                glanceWheelUp = 0;
+                glanceWheelV = 0;
+                glanceWheelFling.reset();
+                glanceDragging = false;
+            }
             Timer {
                 id: glanceWheelLet
                 interval: 120
-                onTriggered: { const d = -win.glanceWheelUp; win.glanceWheelUp = 0; win.glanceRelease(d, win.glanceWheelV); }
+                onTriggered: {
+                    if (!win.grown || win.panelHere || win.glanceWheelSeq !== win.glanceSeq) { win.resetGlanceWheel(); return; }
+                    const d = -win.glanceWheelUp, v = win.glanceWheelV;
+                    win.glanceWheelUp = 0;
+                    win.glanceWheelV = 0;
+                    win.glanceRelease(d, v);
+                }
             }
             function glanceWheel(up) {
+                if (!grown || panelHere) return;
                 if (!glanceDragging) {
                     if (up <= 0) return;
                     glanceWheelUp = 0;
                     glanceWheelFling.reset();
                 }
+                glanceWheelSeq = glanceSeq;
                 glanceWheelUp = Math.max(0, glanceWheelUp + up);
                 glanceWheelFling.add(0, -glanceWheelUp);
                 glanceWheelV = glanceWheelFling.vy();
@@ -1362,9 +1404,15 @@ Scope {
                         WheelHandler {
                             enabled: win.panelHere
                             acceptedDevices: PointerDevice.TouchPad
+                            blocking: false
                             onWheel: event => {
                                 const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
-                                if (win.panelTracking || (up > 0 && panelScope.nearEdge(point.position.y))) win.wheelSwipe(up);
+                                if (win.panelTracking || (up > 0 && panelScope.nearEdge(point.position.y))) {
+                                    event.accepted = true;
+                                    win.wheelSwipe(up);
+                                } else {
+                                    event.accepted = false;
+                                }
                             }
                         }
                         width: win.panelSize.width
@@ -1378,7 +1426,7 @@ Scope {
                         readonly property real k: !leaving ? Math.max(0, Math.min(1, (pv.value - 0.5) / 0.4)) : PanelSwipe.exitReveal(pv.value)
                         // Also from one panel to another (pv stays 1): the next
                         // one appears as the shape makes room for it, not clipped.
-                        opacity: k * (leaving ? 1 : win.fitIn(width, height).shown)
+                        opacity: leaving ? PanelSwipe.exitOpacity(pv.value, frame.height, height) : k * win.fitIn(width, height).shown
                         // Reduce motion: the shape jumps, the content fades (fades only).
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         scale: Theme.reduceMotion ? 1 : leaving ? 0.95 + 0.05 * k : 0.96 + 0.04 * k * Math.min(1, win.fitIn(width, height).w)
@@ -1523,20 +1571,29 @@ Scope {
                             onLoaded: if (item && item.inStrip !== undefined) item.inStrip = win.sectioned && !Island.canBack
                         }
                         PanelEdgeSwipe {
-                            z: 50
+                            z: -1
                             bar: win
                             enabled: win.panelHere
                             width: parent.width
                             height: Math.max(win.backH, 30)
                         }
                         PanelEdgeSwipe {
+                            z: -1
+                            bar: win
+                            enabled: win.panelHere
+                            y: parent.height - height
+                            width: parent.width
+                            height: 22
+                        }
+                        PanelEdgeSwipe {
                             z: 50
                             bar: win
                             enabled: win.panelHere
                             grabber: true
+                            anchors.horizontalCenter: parent.horizontalCenter
                             y: parent.height - height
-                            width: parent.width
-                            height: 22
+                            width: Math.min(parent.width - 40, 96)
+                            height: 12
                         }
                         // Right click (anywhere a control doesn't take it) or the mouse's back button: back.
                         TapHandler {

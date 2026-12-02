@@ -954,12 +954,21 @@ Item {
     }
     WheelHandler {
         acceptedDevices: PointerDevice.TouchPad
-        onWheel: event => hover.bar.glanceWheel((event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y))
+        blocking: false
+        onWheel: event => {
+            const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
+            if (up > 0 || hover.bar.glanceDragging) {
+                event.accepted = true;
+                hover.bar.glanceWheel(up);
+            } else {
+                event.accepted = false;
+            }
+        }
     }
     Item {
         id: foldSwipe
         anchors.fill: parent
-        z: 1000
+        z: -1
         Fling { id: foldFling }
         DragHandler {
             target: null
@@ -972,12 +981,31 @@ Item {
             }
             onTranslationChanged: if (active) { foldFling.add(0, translation.y); hover.bar.glancePull(translation.y); }
         }
+    }
+    Item {
+        id: foldGrabber
+        z: 50
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: parent.height - height
+        width: 96; height: 12
+        Fling { id: grabFling }
+        DragHandler {
+            target: null
+            xAxis.enabled: false
+            dragThreshold: 4
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
+            onActiveChanged: {
+                if (active) { grabFling.reset(); return; }
+                hover.bar.glanceRelease(translation.y, grabFling.vy());
+            }
+            onTranslationChanged: if (active) { grabFling.add(0, translation.y); hover.bar.glancePull(translation.y); }
+        }
         HoverHandler { id: grabHover }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height - height - Theme.s1 - 2
+            y: parent.height - height - Theme.s1
             width: 32; height: 3; radius: 1.5
-            color: Qt.rgba(1, 1, 1, grabHover.hovered && grabHover.point.position.y > foldSwipe.height - 22 ? 0.30 : 0.12)
+            color: Qt.rgba(1, 1, 1, grabHover.hovered ? 0.30 : 0.14)
             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
         }
     }

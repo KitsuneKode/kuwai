@@ -894,7 +894,7 @@ Item {
         hasAlt: true
         mergeable: !!split.bar.canAttachMedia
         onMerged: if (split.bar.attachMedia) split.bar.attachMedia()
-        onDismissed: { split.musicHiddenKey = split.musicKey; if (split.bar.mediaDetached) split.bar.mediaDetached = false; }
+        onDismissed: { split.musicHiddenKey = split.musicKey; }
         onAltActivated: { if (split.player) split.player.togglePlaying(); }
         stateKey: (split.player ? (split.player.trackTitle || "") : "") + ":" + (Media.playing ? "1" : "0")
         readonly property var calm: IslandCarousel.calmTone(Media.artColor.r, Media.artColor.g, Media.artColor.b)

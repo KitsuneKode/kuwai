@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { closeLanding, exitReveal, holdsExpanded, COLLAPSE_HOLD_MS } from '../../shell/modules/island/panelSwipe.mjs';
+import { closeLanding, exitReveal, exitOpacity, holdsExpanded, COLLAPSE_HOLD_MS } from '../../shell/modules/island/panelSwipe.mjs';
 
 const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
 const closing = bar.slice(bar.indexOf('onPanelHereChanged: {'), bar.indexOf('Connections {', bar.indexOf('onPanelHereChanged: {')));
@@ -42,10 +42,22 @@ describe('the content leaves with the shape', () => {
     for (let pv = 1; pv >= 0; pv -= 0.05) { const k = exitReveal(pv); expect(k).toBeLessThanOrEqual(last + 1e-9); last = k; }
   });
 
-  test('closing, its opacity follows the spring alone, with a small tuck up from its top edge', () => {
+  test('closing, exitOpacity accounts for the shrinking clip bounds so content dissolves before shearing', () => {
+    expect(exitOpacity(1, 500, 500)).toBe(1);
+    expect(exitOpacity(0.8, 415, 500)).toBeLessThan(0.15);
+    expect(exitOpacity(0.7, 380, 500)).toBe(0);
     expect(bar).toMatch(/readonly property real k: !leaving \? [^\n]* : PanelSwipe\.exitReveal\(pv\.value\)/);
-    expect(bar).toMatch(/opacity: k \* \(leaving \? 1 : win\.fitIn\(width, height\)\.shown\)/);
+    expect(bar).toMatch(/opacity: leaving \? PanelSwipe\.exitOpacity\(pv\.value, frame\.height, height\) : k \* win\.fitIn\(width, height\)\.shown/);
     expect(bar).toMatch(/\(panelScope\.leaving \? -12 : -8\) \* \(1 - panelScope\.k\)/);
+  });
+
+  test('stale wheel timers are cancelled and sequence-guarded when surfaces open or close', () => {
+    expect(bar).toMatch(/function resetPanelWheel\(\)/);
+    expect(bar).toMatch(/function resetGlanceWheel\(\)/);
+    expect(bar).toMatch(/win\.wheelSeq !== win\.panelSeq/);
+    expect(bar).toMatch(/win\.glanceWheelSeq !== win\.glanceSeq/);
+    expect(closing).toMatch(/resetPanelWheel\(\)/);
+    expect(closing).toMatch(/resetGlanceWheel\(\)/);
   });
 });
 

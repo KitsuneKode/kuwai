@@ -60,6 +60,16 @@ export function exitReveal(pv) {
 }
 
 /**
+ * Live exit opacity: fades with both the spring and the shrinking clip box
+ * so still-opaque text is never sheared off by the closing shape.
+ * @param {number} pv @param {number} liveH @param {number} panelH
+ */
+export function exitOpacity(pv, liveH, panelH) {
+    const fit = Math.max(0, Math.min(1, (liveH / Math.max(1, panelH) - 0.80) / 0.18));
+    return exitReveal(pv) * fit * fit * (3 - 2 * fit);
+}
+
+/**
  * The window keeps its expanded size until everything has come home: every
  * spring settled and the panel unloaded, then `hold` ms more, so the surface
  * never resizes (and re-centres) under a shape still moving.

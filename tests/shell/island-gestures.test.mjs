@@ -98,14 +98,26 @@ describe("islandGestures", () => {
         expect(split).toMatch(/onMerged: if \(split\.bar\.attachMedia\) split\.bar\.attachMedia\(\)/);
     });
 
-    test("the hover view folds on a swipe up or two fingers up, from anywhere on it", () => {
+    test("dismissing the detached music capsule keeps mediaDetached latched so it never bounces back to the notch", () => {
+        const split = readFileSync(resolve(root, "shell/modules/island/IslandSplit.qml"), "utf8");
+        const musicBlock = split.slice(split.indexOf("id: musicPill"), split.indexOf("id: musicPillRow"));
+        expect(musicBlock).toContain("onDismissed: { split.musicHiddenKey = split.musicKey; }");
+        expect(musicBlock).not.toContain("mediaDetached = false");
+    });
+
+    test("the hover and glance views fold on swipe up or non-blocking two-finger wheel up without swallowing clicks", () => {
         const hover = readFileSync(resolve(root, "shell/modules/island/IslandHover.qml"), "utf8");
         const fold = hover.slice(hover.indexOf("id: foldSwipe"));
-        expect(fold).toMatch(/z: 1000/);
+        expect(fold).toMatch(/z: -1/);
+        expect(fold).toMatch(/id: foldGrabber/);
         expect(fold).toMatch(/hover\.bar\.glanceRelease\(translation\.y, foldFling\.vy\(\)\)/);
         expect(fold).toMatch(/hover\.bar\.glancePull\(translation\.y\)/);
         expect(fold).toMatch(/width: 32; height: 3; radius: 1\.5/);
-        expect(hover).toMatch(/onWheel: event => hover\.bar\.glanceWheel\(/);
+        expect(hover).toMatch(/blocking: false/);
+        expect(hover).toMatch(/hover\.bar\.glanceWheel\(up\)/);
+        const glance = readFileSync(resolve(root, "shell/modules/island/IslandGlance.qml"), "utf8");
+        expect(glance).toMatch(/acceptedDevices: PointerDevice\.TouchPad/);
+        expect(glance).toMatch(/glance\.bar\.glanceWheel\(up\)/);
         const bar = readFileSync(resolve(root, "shell/modules/island/IslandBar.qml"), "utf8");
         expect(bar).toMatch(/function glanceWheel\(up\)/);
     });

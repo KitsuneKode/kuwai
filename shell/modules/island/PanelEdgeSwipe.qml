@@ -26,9 +26,15 @@ Item {
     WheelHandler {
         enabled: edge.enabled && typeof edge.bar.wheelSwipe === "function"
         acceptedDevices: PointerDevice.TouchPad
+        blocking: false
         onWheel: event => {
             const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
-            if (up > 0 || edge.bar.panelTracking) edge.bar.wheelSwipe(up);
+            if (up > 0 || edge.bar.panelTracking) {
+                event.accepted = true;
+                edge.bar.wheelSwipe(up);
+            } else {
+                event.accepted = false;
+            }
         }
     }
     HoverHandler { id: grabHover; enabled: edge.grabber }
