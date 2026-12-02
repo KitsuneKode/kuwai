@@ -32,6 +32,8 @@ while [ $# -gt 0 ]; do
 done
 [ $# -gt 0 ] || exit 2
 
+unset ELECTRON_RUN_AS_NODE ELECTRON_NO_ASAR ELECTRON_NO_ATTACH_CONSOLE ELECTRON_ENABLE_LOGGING ELECTRON_ENABLE_STACK_DUMPING ELECTRON_LOG_FILE NODE_OPTIONS
+
 if [ "${KUWAI_NO_SCOPE:-0}" = "1" ] || ! command -v systemd-run >/dev/null 2>&1; then
     exec "$@"
 fi
@@ -49,4 +51,4 @@ if [ "$slice" = "app.slice" ] && [[ $cgroup == */app.slice/* ]]; then
 fi
 
 echo "$oom_adj" > /proc/self/oom_score_adj 2>/dev/null || true
-exec systemd-run --user --scope --quiet --slice="$slice" "${extra[@]}" -- "$@"
+exec systemd-run --user --scope --quiet --expand-environment=no --slice="$slice" "${extra[@]}" -- "$@"
