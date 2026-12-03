@@ -627,6 +627,7 @@ Item {
             BluetoothDevices {
                 visible: view.btOpen
                 width: parent.width
+                stage: BluetoothState.testStage
                 center: view.center
                 scanning: view.shown && view.btOpen
                 opacity: view.swap

@@ -9,6 +9,8 @@ TARGETS = (
     "lib/kuwai_sandbox_session.py",
     "lib/kuwai_vinput.py",
     "lib/kuwai_wl_host.py",
+    "lib/kuwai_probe_surface.py",
+    "lib/kuwai_sandbox_scenarios.py",
 )
 
 

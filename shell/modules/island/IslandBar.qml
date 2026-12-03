@@ -400,6 +400,18 @@ Scope {
                     win.full = mode === "full";
                     win.grown = mode === "glance" || mode === "full";
                 }
+                function find(name: string): string {
+                    const out = [];
+                    const walk = it => {
+                        if (!it || !it.visible) return;
+                        if (it.objectName === name) out.push(win.boxOf(it));
+                        for (const c of it.children) walk(c);
+                    };
+                    let root = win.contentItem;
+                    while (root && root.parent) root = root.parent;
+                    walk(root);
+                    return JSON.stringify(out);
+                }
                 function dump(): string {
                     return JSON.stringify({ tucked: win.tucked, outNow: win.outNow, near: win.near, hovered: win.hovered, grown: win.grown, full: win.full,
                         panelHere: win.panelHere, bannerHere: win.bannerHere, peekHere: win.peekHere, deviceHere: win.deviceHere,
@@ -409,7 +421,9 @@ Scope {
                         pointer: [Pointer.x, Pointer.y, Math.round(Pointer.speed), Pointer.wanted], inZone: win.inZone(20),
                         peekGeom: peekLoader.item ? peekLoader.item.geom() : null, frameH: frame.height, bodyH: body.height,
                         springs: { m: m.value, fv: fv.value, pv: pv.value, sw: sw.value, sh: sh.value, need: win.needGlow }, reduceMotion: Theme.reduceMotion,
-                        vox: { stage: win.voxStage, seat: win.voxSeat, out: voxSat.out, screen: DictationLive.screen, phase: DictationLive.phase } , pills: split.pills.map(p => ({ name: p.name, out: p.out, reveal: p.reveal, layered: p.layered }))});
+                        vox: { stage: win.voxStage, seat: win.voxSeat, out: voxSat.out, screen: DictationLive.screen, phase: DictationLive.phase } , pills: split.pills.map(p => ({ name: p.name, out: p.out, reveal: p.reveal, layered: p.layered, box: p.out ? win.boxOf(p) : null })),
+                        card: split.activeHoverKind, cardBox: win.boxOf(split.hoverCardItem), hidden: [split.hiddenLeft, split.hiddenRight],
+                        buds: [win.boxOf(split.leftBudTarget), win.boxOf(split.rightBudTarget)], frameBox: win.boxOf(frame) });
                 }
             }
             readonly property bool hoverFull: Settings.hoverView === "full" || full || peeked
@@ -427,6 +441,11 @@ Scope {
             // compact row holds still under the pointer, so the art or a mark
             // you aimed at stays there; music opens Now Playing from it.
             property bool holdCompact: false
+            function boxOf(item) {
+                if (!item || !item.visible) return null;
+                const at = item.mapToItem(null, 0, 0);
+                return [Math.round(at.x), Math.round(at.y), Math.round(item.width), Math.round(item.height)];
+            }
             // Reached by the island itself, kept by it and 8 px around (hit
             // slop): grazing its edge doesn't flicker it. A press there lets
             // go at once, so the next click reaches what's beneath.

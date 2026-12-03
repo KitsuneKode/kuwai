@@ -206,3 +206,29 @@ def test_e2e_cleanup_on_supervisor_death(sig):
     base = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "ksb"
     assert not (base / sid).exists()
     assert not (base / f"{sid}.d").exists()
+
+
+@needs_sandbox
+@pytest.mark.parametrize("monitors", ["single", "1920x1200@60:1.5", "dual"])
+def test_pointer_lands_within_two_px_on_a_known_surface(monitors):
+    rc, st, _ = call_sbx("start", "--worktree", str(ROOT), "--monitors", monitors, timeout=60)
+    assert rc == 0, st
+    sid = st["id"]
+    try:
+        rc, res, _ = call_sbx("selftest", sid, timeout=60)
+        assert rc == 0 and res["ok"], json.dumps(res)[:2000]
+        assert res["max_err"] is not None and res["max_err"] <= 2.0
+        assert {o["output"] for o in res["outputs"]} == {o["name"] for o in st["outputs"]}
+        for out in res["outputs"]:
+            actions = [c["action"] for c in out["checks"]]
+            assert "click-in-place" in actions and "click-from-outside" in actions
+    finally:
+        call_sbx("stop", sid)
+
+
+@needs_sandbox
+@pytest.mark.parametrize("name", ["notch", "bluetooth-forget"])
+def test_real_pointer_scenarios(name, tmp_path):
+    rc, res, _ = call_sbx("scenario", name, "--worktree", str(ROOT), "--out", str(tmp_path / name), timeout=240)
+    assert rc == 0 and res["ok"], json.dumps(res)[:2000]
+    assert all(step["ok"] and Path(step["png"]).is_file() for step in res["steps"])

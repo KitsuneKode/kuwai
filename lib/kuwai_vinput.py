@@ -5,12 +5,20 @@ Connects only to an explicit Wayland Unix socket path passed by the caller and
 never reads WAYLAND_DISPLAY or XDG_RUNTIME_DIR from the environment. Supports
 absolute pointer movement, clicks, timed drags with realistic frame pacing, and
 wheel scroll events without requiring any third-party Python bindings.
+
+A virtual pointer is a seat device: while one exists the seat has a pointer,
+and when the last one goes the seat loses it and every client drops its
+wl_pointer. A session that is driven over many commands keeps one SeatPointer
+for its whole life, so clients see one mouse that stays plugged in instead of
+a new one per command (whose first motion reaches a client before it has a
+wl_pointer again, and Hyprland then enters it at -1,-1).
 """
 import argparse
 import json
 import socket
 import struct
 import sys
+import threading
 import time
 
 BUTTON_CODES = {
@@ -41,6 +49,22 @@ def _wl_fixed(value):
 
 def _now_ms():
     return int(time.monotonic() * 1000) & 0xFFFFFFFF
+
+
+ABS_UNITS = 1000
+
+
+def abs_units(value, extent):
+    """Encode a logical coordinate for motion_absolute so it lands on that pixel.
+
+    Hyprland maps value / extent onto the layout's logical box. Integer pixels
+    over the plain extent come back as 186.99999 and floor to the pixel before;
+    thousandths plus one put the pointer 0.001 px past the pixel's edge, which
+    floors to it and is below wl_fixed's 1/256 when a client reads it.
+    """
+    span = max(1, int(round(float(extent) * ABS_UNITS)))
+    pos = int(round(float(value) * ABS_UNITS)) + 1
+    return max(0, min(pos, span)), span
 
 
 class VirtualPointer:
@@ -128,10 +152,8 @@ class VirtualPointer:
         self._roundtrip()
 
     def move_abs(self, x, y, extent_w, extent_h):
-        xi = max(0, min(int(round(x)), max(1, int(extent_w))))
-        yi = max(0, min(int(round(y)), max(1, int(extent_h))))
-        ew = max(1, int(extent_w))
-        eh = max(1, int(extent_h))
+        xi, ew = abs_units(x, extent_w)
+        yi, eh = abs_units(y, extent_h)
         self.sock.sendall(
             _wl_msg(self.vp_id, 1, struct.pack("<IIIII", _now_ms(), xi, yi, ew, eh))
             + _wl_msg(self.vp_id, 4, b"")
@@ -189,6 +211,48 @@ class VirtualPointer:
         out += _wl_msg(self.vp_id, 4, b"")
         self.sock.sendall(out)
         self._roundtrip()
+
+
+class SeatPointer:
+    """One virtual pointer shared by every command of a session.
+
+    Commands may arrive on several threads; the lock keeps one gesture (a
+    click's press and release, a drag's frames) whole. A broken connection is
+    reopened once.
+    """
+
+    def __init__(self, socket_path, timeout=3.0):
+        self.socket_path = str(socket_path)
+        self.timeout = timeout
+        self.lock = threading.Lock()
+        self.vp = None
+
+    def _drop(self):
+        if self.vp is not None:
+            self.vp.close()
+            self.vp = None
+
+    def plug(self):
+        with self.lock:
+            if self.vp is None:
+                self.vp = VirtualPointer(self.socket_path, timeout=self.timeout)
+
+    def run(self, action):
+        with self.lock:
+            for attempt in (0, 1):
+                try:
+                    if self.vp is None:
+                        self.vp = VirtualPointer(self.socket_path, timeout=self.timeout)
+                    return action(self.vp)
+                except (OSError, VirtualPointerError):
+                    self._drop()
+                    if attempt:
+                        raise
+        return None
+
+    def close(self):
+        with self.lock:
+            self._drop()
 
 
 def main(argv=None):

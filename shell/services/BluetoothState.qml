@@ -10,6 +10,7 @@ import "bluetooth.mjs" as Bt
 Singleton {
     id: root
 
+    property var testStage: null
     property int _nextId: 1
     property var _scanners: ({})
     readonly property int scannerCount: Object.keys(_scanners).length

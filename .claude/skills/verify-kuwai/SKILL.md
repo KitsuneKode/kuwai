@@ -11,6 +11,9 @@ For anything compositor-coupled or interactive, boot the worktree inside
 drag, swipe, hover timing, keyboard-grabbing panels, the launcher, the lock UI,
 multi-monitor/mixed-DPI layouts, and `hypr/` Lua reloads all run there safely with real
 `wlr-layer-shell`, real virtual pointer/keyboard input, and real `grim` captures.
+`kuwai-sandbox-session selftest ID` proves the pointer lands within 2 px first;
+`kuwai-sandbox-session scenario notch` (or `bluetooth-forget`) runs the notch's
+real-pointer checks in one command and keeps a capture per step.
 
 Keep live-session checks only for hardware and host-bound surfaces that do not exist in
 the sandbox: DP-3 HDR, eDP-1's physical panel, real media/PipeWire, real agent prompts,

@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+"""Real-pointer scenarios for bin/kuwai-sandbox-session.
+
+Each scenario drives a sandbox the way a person would (the seat's one virtual
+pointer: hover, click, swipe), finds its targets from the shell's own geometry
+(`islandbar-<output> dump` and `find`), waits for the state the shell reports,
+and keeps a grim capture of every step. It first runs the pointer self-test,
+so a miss is the shell's, not the driver's.
+
+    kuwai-sandbox-session scenario notch [--monitors SPEC | --id ID] [--output NAME] [--out DIR]
+    kuwai-sandbox-session scenario bluetooth-forget [...]
+"""
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+TOOL_ROOT = Path(__file__).resolve().parents[1]
+CLI = TOOL_ROOT / "bin" / "kuwai-sandbox-session"
+
+STAGED_BLUETOOTH = {
+    "adapter": {"enabled": True, "discovering": False},
+    "devices": [
+        {"name": "WF-C510", "address": "AC:80:0A:11:22:44", "icon": "audio-headphones", "paired": True, "connected": False,
+         "trusted": True, "batteryAvailable": False, "battery": 0, "state": 0, "pairing": False},
+        {"name": "MX Master 3S", "address": "D4:1B:22:33:44:55", "icon": "input-mouse", "paired": True, "connected": True,
+         "trusted": True, "batteryAvailable": False, "battery": 0, "state": 1, "pairing": False},
+    ],
+}
+
+
+PROXIMITY_IDLE_POLL_S = 1.2
+
+
+class ScenarioFailed(RuntimeError):
+    pass
+
+
+class Sandbox:
+    def __init__(self, sid, output, out_dir):
+        self.sid = sid
+        self.output = output
+        self.out_dir = Path(out_dir)
+        self.steps = []
+
+    def call(self, *args, timeout=60.0):
+        r = subprocess.run([sys.executable, str(CLI), *[str(a) for a in args]], capture_output=True, text=True, timeout=timeout)
+        try:
+            return json.loads(r.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            return {"ok": False, "error": {"code": "bad_reply", "message": (r.stdout or r.stderr)[-300:]}}
+
+    def ipc(self, target, fn, *args):
+        reply = self.call("ipc", self.sid, target, fn, *args)
+        if not reply.get("ok"):
+            raise ScenarioFailed(f"ipc {target} {fn}: {reply.get('error', reply)}")
+        return reply.get("out", "")
+
+    def dump(self):
+        return json.loads(self.ipc(f"islandbar-{self.output}", "dump"))
+
+    def find(self, name):
+        return [b for b in json.loads(self.ipc(f"islandbar-{self.output}", "find", name)) if b]
+
+    def bar_origin(self):
+        reply = self.call("hypr", self.sid, "layers")
+        for mon, info in (reply.get("data") or {}).items():
+            if mon != self.output:
+                continue
+            for layers in info.get("levels", {}).values():
+                for layer in layers:
+                    if layer.get("namespace") == "kuwai-islandbar":
+                        return float(layer["x"]), float(layer["y"]), float(layer["w"]), float(layer["h"])
+        raise ScenarioFailed(f"no kuwai-islandbar layer on {self.output}")
+
+    def to_global(self, box):
+        ox, oy, _w, _h = self.bar_origin()
+        return ox + box[0] + box[2] / 2.0, oy + box[1] + box[3] / 2.0
+
+    def input(self, *args):
+        reply = self.call("input", self.sid, *args)
+        if not reply.get("ok"):
+            raise ScenarioFailed(f"input {' '.join(map(str, args))}: {reply.get('error', reply)}")
+        return reply
+
+    def move(self, x, y):
+        return self.input("move", round(x, 3), round(y, 3))
+
+    def click(self, x=None, y=None):
+        return self.input("click", round(x, 3), round(y, 3)) if x is not None else self.input("click")
+
+    def drag(self, x1, y1, x2, y2, ms):
+        return self.input("drag", round(x1, 3), round(y1, 3), round(x2, 3), round(y2, 3), "--ms", ms)
+
+    def park(self):
+        ox, oy, w, _h = self.bar_origin()
+        self.move(ox + w / 2.0, oy + 700)
+
+    def capture(self, name):
+        ox, oy, w, _h = self.bar_origin()
+        path = self.out_dir / f"{len(self.steps) + 1:02d}-{name}.png"
+        reply = self.call("capture", self.sid, "--crop", f"{int(w)}x480+{int(ox)}+{int(oy)}", "--out", path)
+        return str(path) if reply.get("ok") else None
+
+    def wait(self, what, probe, timeout=3.0, every=0.12):
+        deadline = time.monotonic() + timeout
+        last = None
+        while time.monotonic() < deadline:
+            last = probe()
+            if last:
+                return last
+            time.sleep(every)
+        raise ScenarioFailed(f"timed out waiting for {what}")
+
+    def step(self, name, action):
+        t0 = time.monotonic()
+        try:
+            detail = action() or {}
+            png = self.capture(name)
+            self.steps.append({"step": name, "ok": True, "png": png, "ms": round((time.monotonic() - t0) * 1000), **detail})
+        except ScenarioFailed as exc:
+            png = self.capture(name + "-failed")
+            self.steps.append({"step": name, "ok": False, "png": png, "error": str(exc)})
+            raise
+
+
+def _pill(sb, name):
+    for p in sb.dump().get("pills", []):
+        if p.get("name") == name and p.get("out") and p.get("box"):
+            return p
+    return None
+
+
+def _stable_box(sb, read, what, timeout=4.0):
+    def probe():
+        a = read()
+        if not a:
+            return None
+        time.sleep(0.25)
+        b = read()
+        return b if b == a else None
+    return sb.wait(what, probe, timeout=timeout, every=0.05)
+
+
+def _bud_point(sb, bud):
+    frame = sb.dump().get("frameBox") or [bud[0] + bud[2], 0, 0, 0]
+    ox, oy, _w, _h = sb.bar_origin()
+    right = min(bud[0] + bud[2], frame[0])
+    return ox + (bud[0] + right) / 2.0, oy + bud[1] + bud[3] / 2.0
+
+
+def _at_rest(sb, timeout=25.0):
+    def read():
+        d = sb.dump()
+        if d.get("bannerHere") or d.get("peekHere") or d.get("deviceHere") or d.get("panelHere") or d.get("hovered") or d.get("activity"):
+            return None
+        return d.get("frameBox")
+    return _stable_box(sb, read, "the island to come to rest (no banner, card or panel)", timeout=timeout)
+
+
+def scenario_notch(sb):
+    sb.park()
+    sb.ipc("test", "agentStates", "working,waiting")
+    _stable_box(sb, lambda: (_pill(sb, "agents") or {}).get("box"), "the agents capsule to come out and settle", timeout=8.0)
+
+    def notch_hover():
+        frame = _at_rest(sb)
+        sb.move(*sb.to_global(frame))
+        d = sb.wait("the notch to report hover", lambda: (lambda d: d if d.get("hovered") else None)(sb.dump()))
+        return {"frame": frame, "hovered": d["hovered"], "grown": d.get("grown")}
+
+    def capsule_card():
+        sb.park()
+        _at_rest(sb)
+        box = _pill(sb, "agents")["box"]
+        sb.move(*sb.to_global(box))
+        d = sb.wait("the agents hover card", lambda: (lambda d: d if d.get("card") == "agents" and d.get("cardBox") else None)(sb.dump()))
+        return {"capsule": box, "card": d["card"], "cardBox": d["cardBox"]}
+
+    def capsule_click():
+        box = _stable_box(sb, lambda: (_pill(sb, "agents") or {}).get("box"), "the agents capsule under the pointer")
+        sb.click(*sb.to_global(box))
+        state = sb.wait("the agents panel to open", lambda: (lambda s: s if s.startswith("agents") else None)(sb.ipc("island", "state")), timeout=4.0)
+        return {"capsule": box, "island": state}
+
+    def swipe_up():
+        sb.ipc("island", "close")
+        sb.park()
+        sb.wait("the panel to close", lambda: sb.ipc("island", "state") == "none", timeout=4.0)
+        _at_rest(sb)
+        box = _stable_box(sb, lambda: (_pill(sb, "agents") or {}).get("box"), "the agents capsule to settle after the panel")
+        ox, oy, _w, _h = sb.bar_origin()
+        x = ox + box[0] + box[2] / 2.0
+        y_from = oy + box[1] + box[3] - 3
+        sb.drag(x, y_from, x, oy, 60)
+        d = sb.wait("the swiped capsule to be ignored into its bud",
+                    lambda: (lambda d: d if d.get("hidden", [0])[0] >= 1 and not _pill(sb, "agents") else None)(sb.dump()), timeout=4.0)
+        return {"from": [x, y_from], "to": [x, oy], "hidden": d["hidden"]}
+
+    def bud_card():
+        sb.park()
+        time.sleep(PROXIMITY_IDLE_POLL_S)
+        frame = _at_rest(sb)
+        ox, oy, _w, _h = sb.bar_origin()
+        sb.move(ox + frame[0] - 40, oy + frame[1] + frame[3] / 2.0)
+        sb.wait("the left bud to show", lambda: sb.dump().get("buds", [None])[0], timeout=4.0)
+        bud = _stable_box(sb, lambda: sb.dump().get("buds", [None])[0], "the left bud to settle")
+        sb.move(*_bud_point(sb, bud))
+        d = sb.wait("the bud's hover card", lambda: (lambda d: d if d.get("card") == "hidden-left" else None)(sb.dump()))
+        return {"bud": bud, "card": d["card"], "cardBox": d.get("cardBox")}
+
+    def bud_click():
+        bud = sb.dump().get("buds", [None])[0] or sb.wait("the left bud", lambda: sb.dump().get("buds", [None])[0])
+        sb.click(*_bud_point(sb, bud))
+        d = sb.wait("the capsule to be restored",
+                    lambda: (lambda d: d if d.get("hidden", [1])[0] == 0 and _pill(sb, "agents") else None)(sb.dump()), timeout=4.0)
+        return {"bud": bud, "hidden": d["hidden"]}
+
+    try:
+        sb.step("notch-hover", notch_hover)
+        sb.step("capsule-hover-card", capsule_card)
+        sb.step("capsule-click-opens-panel", capsule_click)
+        sb.step("swipe-up-ignores-capsule", swipe_up)
+        sb.step("bud-hover-card", bud_card)
+        sb.step("bud-click-restores", bud_click)
+    finally:
+        sb.call("ipc", sb.sid, "island", "close")
+        sb.call("ipc", sb.sid, "test", "clear")
+        sb.park()
+
+
+def scenario_bluetooth_forget(sb):
+    sb.park()
+    sb.ipc("test", "bluetooth", json.dumps(STAGED_BLUETOOTH))
+    target = STAGED_BLUETOOTH["devices"][0]["name"]
+
+    def open_list():
+        sb.ipc("island", "open", "bluetooth")
+        row = sb.wait("the staged Bluetooth rows", lambda: sb.find(f"bt-row {target}"), timeout=4.0)
+        row = _stable_box(sb, lambda: sb.find(f"bt-row {target}"), "the Bluetooth rows to settle")
+        return {"row": row[0]}
+
+    def forget():
+        row = sb.find(f"bt-row {target}")[0]
+        mark = sb.find(f"bt-forget {target}")[0]
+        rx, ry = sb.to_global(row)
+        sb.move(rx - row[2] / 4.0, ry)
+        mx, my = sb.to_global(mark)
+        sb.click(mx, my)
+        dialog = sb.wait("the Forget confirmation dialog", lambda: sb.find("confirmation-dialog"), timeout=3.0)
+        return {"forget": mark, "dialog": dialog[0]}
+
+    try:
+        sb.step("bluetooth-list", open_list)
+        sb.step("forget-opens-confirmation", forget)
+    finally:
+        sb.call("ipc", sb.sid, "island", "close")
+        sb.call("ipc", sb.sid, "test", "clear")
+        sb.park()
+
+
+SCENARIOS = {
+    "notch": scenario_notch,
+    "bluetooth-forget": scenario_bluetooth_forget,
+}
+
+
+def cache_root():
+    from kuwai_sandbox_session import cache_root as root
+    return root()
+
+
+def run(name, sid=None, monitors="single", worktree=".", output=None, out_dir=None, keep=False):
+    if name not in SCENARIOS:
+        return {"ok": False, "error": {"code": "no_such_scenario", "message": f"no scenario {name!r}", "hint": "one of: " + ", ".join(sorted(SCENARIOS))}}
+    started = None
+    probe = Sandbox(sid or "", output or "", out_dir or ".")
+    if not sid:
+        reply = probe.call("start", "--worktree", worktree, "--monitors", monitors, timeout=120.0)
+        if not reply.get("ok"):
+            return {"ok": False, "scenario": name, "error": reply.get("error", reply)}
+        sid = started = reply["id"]
+    try:
+        status = probe.call("hypr", sid, "monitors")
+        mons = [m for m in (status.get("data") or []) if not m.get("disabled")]
+        if not output:
+            output = mons[0]["name"] if mons else "HEADLESS-1"
+        scale = next((m.get("scale") for m in mons if m.get("name") == output), None)
+        if out_dir is None:
+            out_dir = cache_root() / "captures" / f"{name}-{sid}-{time.strftime('%Y%m%d-%H%M%S')}"
+        out = Path(out_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        sb = Sandbox(sid, output, out)
+        sb.call("ipc", sid, "test", "quiet", "on")
+        selftest = sb.call("selftest", sid, "--output", output)
+        result = {"scenario": name, "id": sid, "output": output, "scale": scale, "out": str(out),
+                  "pointer": {"ok": selftest.get("ok"), "max_err": selftest.get("max_err")}}
+        if not selftest.get("ok"):
+            result.update(ok=False, error={"code": "pointer_off_target", "message": "the pointer self-test failed; the scenario would not be meaningful"},
+                          selftest=selftest)
+            return result
+        try:
+            SCENARIOS[name](sb)
+            result["ok"] = True
+        except ScenarioFailed as exc:
+            result.update(ok=False, error={"code": "scenario_failed", "message": str(exc)})
+        result["steps"] = sb.steps
+        (out / "result.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+        return result
+    finally:
+        if started and not keep:
+            probe.call("stop", started)

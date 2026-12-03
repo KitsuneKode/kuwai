@@ -1051,11 +1051,180 @@ def _monitor_bbox(mons):
     usable = [m for m in mons if not m.get("disabled") and m.get("width", 0) > 0 and m.get("height", 0) > 0]
     if not usable:
         return 0, 0, 1920, 1080
-    min_x = min(int(m.get("x", 0)) for m in usable)
-    min_y = min(int(m.get("y", 0)) for m in usable)
-    max_x = max(int(m.get("x", 0)) + int(round(m.get("width", 0) / max(0.25, float(m.get("scale", 1))))) for m in usable)
-    max_y = max(int(m.get("y", 0)) + int(round(m.get("height", 0) / max(0.25, float(m.get("scale", 1))))) for m in usable)
-    return min_x, min_y, max(1, max_x - min_x), max(1, max_y - min_y)
+    min_x = min(float(m.get("x", 0)) for m in usable)
+    min_y = min(float(m.get("y", 0)) for m in usable)
+    max_x = max(float(m.get("x", 0)) + _logical_span(m, "width") for m in usable)
+    max_y = max(float(m.get("y", 0)) + _logical_span(m, "height") for m in usable)
+    return min_x, min_y, max(1.0, max_x - min_x), max(1.0, max_y - min_y)
+
+
+def _logical_span(mon, key):
+    span = float(mon.get(key, 0)) / max(0.25, float(mon.get("scale", 1)))
+    if int(mon.get("transform", 0)) % 2:
+        span = float(mon.get("height" if key == "width" else "width", 0)) / max(0.25, float(mon.get("scale", 1)))
+    return span
+
+
+POINTER_PROBE_RECT = (120, 200, 240, 160)
+POINTER_PROBE_TARGETS = ((12, 9), (120, 80), (227, 151), (61, 133))
+POINTER_TOLERANCE_PX = 2.0
+
+
+class _ProbeReader:
+    def __init__(self, proc):
+        self.proc = proc
+        self.buf = b""
+        self.events = []
+
+    def pump(self, wait_s):
+        deadline = time.monotonic() + wait_s
+        fd = self.proc.stdout.fileno()
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return
+            ready, _, _ = select.select([fd], [], [], left)
+            if not ready:
+                return
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                return
+            self.buf += chunk
+            while b"\n" in self.buf:
+                line, self.buf = self.buf.split(b"\n", 1)
+                try:
+                    self.events.append(json.loads(line.decode("utf-8", "replace")))
+                except ValueError:
+                    continue
+
+    def wait_for(self, kinds, wait_s):
+        deadline = time.monotonic() + wait_s
+        start = len(self.events)
+        while time.monotonic() < deadline:
+            if any(e.get("ev") in kinds for e in self.events[start:]):
+                return True
+            self.pump(min(0.05, max(0.0, deadline - time.monotonic())))
+        return any(e.get("ev") in kinds for e in self.events[start:])
+
+    def believed(self):
+        pos = None
+        for e in self.events:
+            if e.get("ev") in ("enter", "motion"):
+                pos = (float(e["x"]), float(e["y"]))
+            elif e.get("ev") == "leave" or (e.get("ev") == "seat" and not e.get("pointer")):
+                pos = None
+        return pos
+
+    def press_at(self, since):
+        pos = None
+        for i, e in enumerate(self.events):
+            kind = e.get("ev")
+            if kind in ("enter", "motion"):
+                pos = (float(e["x"]), float(e["y"]))
+            elif kind == "leave" or (kind == "seat" and not e.get("pointer")):
+                pos = None
+            elif kind == "button" and e.get("pressed") and i >= since:
+                return pos
+        return "no-press"
+
+
+def _pointer_err(seen, want):
+    if seen is None or seen == "no-press":
+        return None
+    return round(max(abs(seen[0] - want[0]), abs(seen[1] - want[1])), 3)
+
+
+def pointer_selftest(env, wayland_socket, mons, seat_pointer, only_output=None, tolerance=POINTER_TOLERANCE_PX):
+    """Drive the seat pointer onto a known-position probe surface on each output.
+
+    The probe (lib/kuwai_probe_surface.py) reports what its client receives,
+    surface-local, so this measures the whole path a shell surface depends on:
+    the absolute mapping, Hyprland's hit test and the wl_pointer enter/motion a
+    client sees, including the first entry and a click with no move before it.
+    """
+    min_x, min_y, bbox_w, bbox_h = _monitor_bbox(mons)
+    px, py, pw, ph = POINTER_PROBE_RECT
+    results = []
+    worst = 0.0
+    ok = True
+    for mon in mons:
+        if mon.get("disabled") or (only_output and mon.get("name") != only_output):
+            continue
+        name = str(mon.get("name"))
+        ox, oy = float(mon.get("x", 0)), float(mon.get("y", 0))
+        proc = subprocess.Popen(
+            ["/usr/bin/python3", "/run/sbx-lib/kuwai_probe_surface.py", "--socket", wayland_socket, "--output", name,
+             "--x", str(px), "--y", str(py), "--w", str(pw), "--h", str(ph), "--seconds", "20"],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        )
+        reader = _ProbeReader(proc)
+        checks = []
+        try:
+            if not reader.wait_for(("ready", "error"), 4.0) or reader.events[-1].get("ev") != "ready":
+                err = next((e.get("message") for e in reader.events if e.get("ev") == "error"), "probe surface never mapped")
+                results.append({"output": name, "ok": False, "error": err})
+                ok = False
+                worst = None
+                continue
+            time.sleep(0.15)
+
+            def glob(local):
+                return ox + px + local[0], oy + py + local[1]
+
+            def go(action):
+                seat_pointer.run(action)
+
+            go(lambda vp: vp.move_abs(ox + px + pw + 40 - min_x, oy + py + ph + 40 - min_y, bbox_w, bbox_h))
+            reader.pump(0.15)
+            for tx, ty in POINTER_PROBE_TARGETS:
+                gx, gy = glob((tx, ty))
+                go(lambda vp, gx=gx, gy=gy: vp.move_abs(gx - min_x, gy - min_y, bbox_w, bbox_h))
+                reader.wait_for(("enter", "motion"), 0.6)
+                reader.pump(0.05)
+                seen = reader.believed()
+                checks.append({"action": "move", "at": [gx, gy], "want": [tx, ty], "seen": list(seen) if seen else None, "err": _pointer_err(seen, (tx, ty))})
+            since = len(reader.events)
+            go(lambda vp: vp.click(None, None, bbox_w, bbox_h))
+            reader.wait_for(("button",), 0.6)
+            last = POINTER_PROBE_TARGETS[-1]
+            seen = reader.press_at(since)
+            checks.append({"action": "click-in-place", "want": list(last), "seen": list(seen) if isinstance(seen, tuple) else seen, "err": _pointer_err(seen, last)})
+            go(lambda vp: vp.move_abs(ox + px + pw + 40 - min_x, oy + py + ph + 40 - min_y, bbox_w, bbox_h))
+            reader.wait_for(("leave",), 0.6)
+            tx, ty = 180, 30
+            gx, gy = glob((tx, ty))
+            since = len(reader.events)
+            go(lambda vp: vp.click(gx - min_x, gy - min_y, bbox_w, bbox_h))
+            reader.wait_for(("button",), 0.6)
+            seen = reader.press_at(since)
+            checks.append({"action": "click-from-outside", "at": [gx, gy], "want": [tx, ty], "seen": list(seen) if isinstance(seen, tuple) else seen, "err": _pointer_err(seen, (tx, ty))})
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=2.0)
+        missed = sum(1 for c in checks if c["err"] is None)
+        out_ok = bool(checks) and missed == 0 and all(c["err"] <= tolerance for c in checks)
+        out_worst = None if missed or not checks else max(c["err"] for c in checks)
+        worst = None if out_worst is None or worst is None else max(worst, out_worst)
+        ok = ok and out_ok
+        results.append({
+            "output": name,
+            "scale": mon.get("scale"),
+            "surface": {"x": ox + px, "y": oy + py, "w": pw, "h": ph},
+            "ok": out_ok,
+            "max_err": out_worst,
+            "missed": missed,
+            "checks": checks,
+        })
+    if not results:
+        return {"ok": False, "code": "no_such_output", "message": f"no output named {only_output}"}
+    reply = {"ok": ok, "tolerance_px": tolerance, "max_err": worst, "outputs": results}
+    if not ok:
+        reply.update(code="pointer_off_target", message=f"the pointer landed more than {tolerance:g} px from its target (or never reached the probe surface)")
+    return reply
 
 
 def _read_qs_log_lines(qs_pid):
@@ -1354,6 +1523,12 @@ def _inner_main(sid, worktree_str):
         except (OSError, ValueError, subprocess.TimeoutExpired):
             pass
 
+        seat_pointer = vinput.SeatPointer(f"/run/k/{wd}", timeout=3.0)
+        try:
+            seat_pointer.plug()
+        except (OSError, vinput.VirtualPointerError):
+            pass
+
         shell_proc = None
         shell_loaded = False
         shell_qs_log = ""
@@ -1521,7 +1696,6 @@ def _inner_main(sid, worktree_str):
             if op == "input":
                 t0 = time.monotonic()
                 kind = req.get("kind")
-                sock_path = f"/run/k/{wd}"
                 min_x, min_y, bbox_w, bbox_h = _monitor_bbox(mons)
                 if kind == "text":
                     txt = str(req.get("text", ""))
@@ -1579,33 +1753,45 @@ def _inner_main(sid, worktree_str):
                     if r.returncode != 0:
                         return {"ok": False, "code": "input_failed", "message": r.stderr.strip() or "wtype key failed"}
                     return {"ok": True, "via": "virtual-keyboard", "chord": canon, "ms": round((time.monotonic() - t0) * 1000)}
+                def pointer_action(vp):
+                    if kind == "move":
+                        vp.move_abs(float(req["x"]) - min_x, float(req["y"]) - min_y, bbox_w, bbox_h)
+                    elif kind == "click":
+                        cx = (float(req["x"]) - min_x) if req.get("x") is not None else None
+                        cy = (float(req["y"]) - min_y) if req.get("y") is not None else None
+                        vp.click(cx, cy, bbox_w, bbox_h, button_name=req.get("button", "left"))
+                    elif kind == "drag":
+                        return vp.drag(
+                            float(req["x1"]) - min_x,
+                            float(req["y1"]) - min_y,
+                            float(req["x2"]) - min_x,
+                            float(req["y2"]) - min_y,
+                            bbox_w,
+                            bbox_h,
+                            duration_ms=int(req.get("ms", 300)),
+                            button_name=req.get("button", "left"),
+                        )
+                    elif kind == "scroll":
+                        sx = (float(req["x"]) - min_x) if req.get("x") is not None else None
+                        sy = (float(req["y"]) - min_y) if req.get("y") is not None else None
+                        vp.scroll(float(req["dy"]), dx=float(req.get("dx", 0.0)), x=sx, y=sy, extent_w=bbox_w, extent_h=bbox_h)
+                    return None
+
+                if kind not in ("move", "click", "drag", "scroll"):
+                    return {"ok": False, "code": "bad_input", "message": f"unknown input kind: {kind}"}
                 try:
-                    with vinput.VirtualPointer(sock_path, timeout=3.0) as vp:
-                        if kind == "move":
-                            vp.move_abs(float(req["x"]) - min_x, float(req["y"]) - min_y, bbox_w, bbox_h)
-                        elif kind == "click":
-                            cx = (float(req["x"]) - min_x) if req.get("x") is not None else None
-                            cy = (float(req["y"]) - min_y) if req.get("y") is not None else None
-                            vp.click(cx, cy, bbox_w, bbox_h, button_name=req.get("button", "left"))
-                        elif kind == "drag":
-                            steps = vp.drag(
-                                float(req["x1"]) - min_x,
-                                float(req["y1"]) - min_y,
-                                float(req["x2"]) - min_x,
-                                float(req["y2"]) - min_y,
-                                bbox_w,
-                                bbox_h,
-                                duration_ms=int(req.get("ms", 300)),
-                                button_name=req.get("button", "left"),
-                            )
-                            return {"ok": True, "via": "virtual-pointer", "steps": steps, "ms": round((time.monotonic() - t0) * 1000)}
-                        elif kind == "scroll":
-                            sx = (float(req["x"]) - min_x) if req.get("x") is not None else None
-                            sy = (float(req["y"]) - min_y) if req.get("y") is not None else None
-                            vp.scroll(float(req["dy"]), dx=float(req.get("dx", 0.0)), x=sx, y=sy, extent_w=bbox_w, extent_h=bbox_h)
-                        else:
-                            return {"ok": False, "code": "bad_input", "message": f"unknown input kind: {kind}"}
-                    return {"ok": True, "via": "virtual-pointer", "ms": round((time.monotonic() - t0) * 1000)}
+                    steps = seat_pointer.run(pointer_action)
+                    reply = {"ok": True, "via": "virtual-pointer", "ms": round((time.monotonic() - t0) * 1000)}
+                    if kind == "drag":
+                        reply["steps"] = steps
+                    return reply
+                except (OSError, vinput.VirtualPointerError) as exc:
+                    return {"ok": False, "code": "input_failed", "message": str(exc)}
+
+            if op == "selftest":
+                try:
+                    return pointer_selftest(c_env, f"/run/k/{wd}", mons, seat_pointer, only_output=req.get("output") or None,
+                                            tolerance=float(req.get("tolerance", POINTER_TOLERANCE_PX)))
                 except (OSError, vinput.VirtualPointerError) as exc:
                     return {"ok": False, "code": "input_failed", "message": str(exc)}
 
@@ -2449,6 +2635,20 @@ def build_parser():
     p_scroll.add_argument("--x", type=float, default=None)
     p_scroll.add_argument("--y", type=float, default=None)
 
+    p_scn = sub.add_parser("scenario", help="run a real-pointer scenario (notch, bluetooth-forget) and keep a capture per step")
+    p_scn.add_argument("name")
+    p_scn.add_argument("--id", default=None, help="use this running sandbox (default: start one and stop it after)")
+    p_scn.add_argument("--worktree", default=".")
+    p_scn.add_argument("--monitors", default="single")
+    p_scn.add_argument("--output", default=None, help="output to drive (default: the first)")
+    p_scn.add_argument("--out", default=None, help="folder for the captures and result.json")
+    p_scn.add_argument("--keep", action="store_true", help="leave the sandbox it started running")
+
+    p_self = sub.add_parser("selftest", help="prove the pointer lands where it is sent, on a known-position probe surface per output")
+    p_self.add_argument("id")
+    p_self.add_argument("--output", default=None, help="only this output (default: every output)")
+    p_self.add_argument("--tolerance", type=float, default=POINTER_TOLERANCE_PX, help="largest allowed miss in logical px")
+
     p_cap = sub.add_parser("capture", help="capture a PNG via grim on the sandbox socket")
     p_cap.add_argument("id")
     p_cap.add_argument("--output", default=None, help="output name (e.g. HEADLESS-1)")
@@ -2634,6 +2834,22 @@ def dispatch(argv=None, env=None):
             reply.update({"id": args.id, "cmd": "input"})
             print(json.dumps(reply))
             return 0
+
+        if args.cmd == "scenario":
+            import kuwai_sandbox_scenarios as scenarios
+
+            res = scenarios.run(args.name, sid=args.id, monitors=args.monitors, worktree=args.worktree,
+                                output=args.output, out_dir=args.out, keep=args.keep)
+            res["cmd"] = "scenario"
+            print(json.dumps(res))
+            return 0 if res.get("ok") else 1
+
+        if args.cmd == "selftest":
+            _, _, _, ctl_sock = load_live_sandbox(base, args.id)
+            reply = ctl_request(ctl_sock, {"op": "selftest", "output": args.output, "tolerance": args.tolerance}, timeout=60.0)
+            reply.update({"id": args.id, "cmd": "selftest"})
+            print(json.dumps(reply))
+            return 0 if reply.get("ok") else 1
 
         if args.cmd == "launch":
             argv_to_run = list(args.argv)

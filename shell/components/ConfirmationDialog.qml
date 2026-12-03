@@ -42,6 +42,7 @@ QC.Dialog {
     }
     contentItem: Column {
         id: sheet
+        objectName: "confirmation-dialog"
         spacing: Theme.s1
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: e => {

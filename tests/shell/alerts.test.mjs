@@ -19,7 +19,7 @@ test('a full swap while memory is short is', () => {
 
 function run(v, extra = {}) {
   const s = functions('shell/services/Alerts.qml', ['commit', 'tellDisks'], {
-    active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, kept: 0,
+    active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, kept: 0, quiet: false,
     keepDisks() { this.kept++; },
     Moments: { settled: true, now: null, card: null },
     bannerFor: { restart() {} }, Screens: { focusedName: '' }, Sizes, DiskHealth, ...extra,
@@ -29,6 +29,12 @@ function run(v, extra = {}) {
   return s;
 }
 const calm = { MemTotal: 23 * GB, MemAvailable: 13 * GB };
+
+test('quiet (a sandbox scenario) commits nothing: no list, no banner', () => {
+  const s = run({ MemTotal: 23 * GB, MemAvailable: 1 * GB, cpuTemp: 99 }, { quiet: true });
+  expect(s.active).toEqual([]);
+  expect(s.banner).toBe(null);
+});
 const depot = { mount: '/d', name: 'Depot', total: 2e11, used: 1.2e11, free: 8e10, pct: 60, limit: 80, perWeek: 3e9, days: 9 };
 
 test('a disk near its limit is a mark at rest, told once', () => {
