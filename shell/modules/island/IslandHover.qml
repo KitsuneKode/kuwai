@@ -1032,8 +1032,11 @@ Item {
             dragThreshold: 6
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
             property string axis: ""
+            property bool canceled: false
+            onCanceled: canceled = true
             onActiveChanged: {
-                if (active) { axis = ""; foldFling.reset(); return; }
+                if (active) { canceled = false; axis = ""; foldFling.reset(); return; }
+                if (canceled) { hover.bar.glancePull(0); return; }
                 const usedAxis = axis || IslandGestures.lockAxis(translation.x, translation.y, "", 6);
                 if (usedAxis === "x") hover.bar.sideSwipe(translation.x, foldFling.vx() * 1000);
                 else hover.bar.glanceRelease(translation.y, foldFling.vy());
@@ -1058,12 +1061,22 @@ Item {
             xAxis.enabled: false
             dragThreshold: 4
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
+            property bool canceled: false
+            onCanceled: canceled = true
             onActiveChanged: {
-                if (active) { grabFling.reset(); return; }
+                if (active) { canceled = false; grabFling.reset(); return; }
+                if (canceled) { hover.bar.glancePull(0); return; }
                 hover.bar.glanceRelease(translation.y, grabFling.vy());
             }
             onTranslationChanged: if (active) { grabFling.add(0, translation.y); hover.bar.glancePull(translation.y); }
         }
+        TapHandler {
+            onTapped: { hover.bar.full = false; hover.bar.hovered = false; hover.bar.syncHover(); }
+        }
+        Accessible.role: Accessible.Button
+        Accessible.name: "Close hover view"
+        Accessible.onPressAction: { hover.bar.full = false; hover.bar.hovered = false; hover.bar.syncHover(); }
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
         HoverHandler { id: grabHover }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter

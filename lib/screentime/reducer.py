@@ -297,6 +297,8 @@ class ScreenTimeReducer:
         reason = name if val else f"{name}_cleared"
         if name == "session_active" and not val:
             reason = "session_inactive"
+        if name == "paused" and val and not prev:
+            self.set_agent_active(False, mono_us, [])
         if name == "idle" and val and not prev and backdate_us > 0:
             raw_back = max(0, mono_us - int(backdate_us))
             if self.open_span is not None:
@@ -325,7 +327,9 @@ class ScreenTimeReducer:
 
     def heartbeat(self, mono_us, utc_us=None, boottime_us=None):
         closed, gaps = self._check_sleep_jump(mono_us, boottime_us, utc_us)
-        if self.open_span is not None and mono_us > self.open_span.confirmed_through_us:
+        if self.open_span is None and self.eligible():
+            self.open_span = OpenSpan(self.focused_app, mono_us, mono_us)
+        elif self.open_span is not None and mono_us > self.open_span.confirmed_through_us:
             self.open_span = OpenSpan(self.open_span.app_key, self.open_span.start_us, mono_us)
         self.checkpoint_states(mono_us)
         return closed, gaps

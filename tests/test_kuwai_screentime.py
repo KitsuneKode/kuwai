@@ -318,3 +318,64 @@ def test_idle_backdate_live_focus_and_recorded_days_average(tmp_path):
         assert week["daily_average_seconds"] == 1080.0
     finally:
         store.close()
+
+
+def test_missed_suspend_reopens_span_and_store_preserves_parent_perms_and_dst(tmp_path):
+    parent = tmp_path / "caller_owned"
+    parent.mkdir(mode=0o755)
+    os.chmod(parent, 0o755)
+    db = parent / "st.db"
+    store = ScreenTimeStore(db)
+    try:
+        assert (parent.stat().st_mode & 0o777) == 0o755
+
+        tz_name = "Australia/Lord_Howe"
+        tz = ZoneInfo(tz_name)
+        t0 = dt.datetime(2026, 10, 4, 3, 0, 0, tzinfo=tz)
+        anchor_utc = int(t0.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
+        epoch = store.start_epoch("boot-dst", 0, anchor_utc, tz_name)
+
+        r = ScreenTimeReducer()
+        r.open_window("0x1", "kitty", 0, anchor_utc, 0)
+        r.focus_window("0x1", None, 0, anchor_utc, 0)
+        r.heartbeat(3_600_000_000, anchor_utc + 3_600_000_000, 3_600_000_000)
+        closed = r.flush(3_600_000_000, "done")
+        assert store.commit_batch(epoch, closed, [], None) is True
+
+        day = store.day_summary(dt.date(2026, 10, 4), tz_name)
+        assert day["total_seconds"] == 3600.0
+        assert sum(h["seconds"] for h in day["hours"]) == 3600.0
+        app = store.app_summary("kitty", dt.date(2026, 10, 4), tz_name, 7)
+        assert app["today_seconds"] == 3600.0
+
+        r2 = ScreenTimeReducer()
+        r2.open_window("0x2", "kitty", 10_000_000, anchor_utc, 10_000_000)
+        r2.focus_window("0x2", None, 10_000_000, anchor_utc, 10_000_000)
+        r2.heartbeat(70_000_000, anchor_utc + 60_000_000, 70_000_000)
+        c_jump, g_jump = r2.heartbeat(100_000_000, anchor_utc + 900_000_000, 910_000_000)
+        assert len(c_jump) == 1 and len(g_jump) == 1
+        assert r2.open_span is not None and r2.open_span.app_key == "kitty"
+
+        store.clear_all()
+        assert store.commit_batch(epoch, [], [], None) is False
+    finally:
+        store.close()
+
+    mem = ScreenTimeStore(":memory:")
+    try:
+        tz = ZoneInfo("UTC")
+        anchor = int(dt.datetime(2026, 12, 2, 8, 0, 0, tzinfo=tz).timestamp() * 1_000_000)
+        ep = mem.start_epoch("mem", 0, anchor, "UTC")
+        segs = []
+        r3 = ScreenTimeReducer()
+        for i in range(25):
+            st_us = i * 60_000_000
+            r3.open_window(f"0x{i + 1}", "kitty", st_us, anchor + st_us, st_us)
+            r3.focus_window(f"0x{i + 1}", None, st_us, anchor + st_us, st_us)
+            segs.extend(r3.flush(st_us + 10_000_000, "next"))
+        assert mem.commit_batch(ep, segs, [], None) is True
+        app_mem = mem.app_summary("kitty", dt.date(2026, 12, 2), "UTC", 7)
+        assert app_mem["session_count"] == 25
+        assert len(app_mem["today_sessions"]) == 20
+    finally:
+        mem.close()

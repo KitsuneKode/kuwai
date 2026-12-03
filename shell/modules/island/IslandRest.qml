@@ -1162,12 +1162,20 @@ Item {
             dragThreshold: 4
             grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
             property string axis: ""
+            property bool canceled: false
+            onCanceled: canceled = true
             onActiveChanged: {
                 if (active) {
+                    canceled = false;
                     axis = "";
                     pullFling.reset();
                     pull.snap(pull.value);
                     nudgeX.snap(nudgeX.value);
+                    return;
+                }
+                if (canceled) {
+                    pull.target = 0;
+                    nudgeX.target = 0;
                     return;
                 }
                 const usedAxis = axis || IslandGestures.lockAxis(translation.x, translation.y, "", 4);
@@ -1204,7 +1212,7 @@ Item {
         acceptedButtons: Qt.RightButton
         onTapped: rest.bar.toggleNotchMenu()
     }
-    Timer { id: wheelXReset; interval: 160; onTriggered: restWheel.sumX = 0 }
+    Timer { id: wheelXReset; interval: 160; onTriggered: { restWheel.sum = 0; restWheel.sumX = 0; restWheel.axis = ""; restWheel.fired = false; } }
     MouseArea {
         id: restWheel
         anchors.fill: parent
@@ -1214,24 +1222,31 @@ Item {
         hoverEnabled: false
         property real sum: 0
         property real sumX: 0
-        onEnabledChanged: if (!enabled) { sum = 0; sumX = 0; wheelXReset.stop(); }
+        property string axis: ""
+        property bool fired: false
+        onEnabledChanged: if (!enabled) { sum = 0; sumX = 0; axis = ""; fired = false; wheelXReset.stop(); }
         onWheel: wheel => {
             const devType = wheel.device ? wheel.device.type : 0;
             const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
             if (!touch) { wheel.accepted = false; return; }
             const phased = wheel.phase !== Qt.NoScrollPhase;
-            if (wheel.phase === Qt.ScrollBegin) sumX = 0;
+            if (wheel.phase === Qt.ScrollBegin) { sum = 0; sumX = 0; axis = ""; fired = false; }
+            if (wheel.phase === Qt.ScrollEnd) { sum = 0; sumX = 0; axis = ""; fired = false; wheelXReset.stop(); wheel.accepted = false; return; }
+            if (wheel.phase === Qt.ScrollMomentum) { wheel.accepted = false; return; }
+            if (fired) { wheel.accepted = true; return; }
             const dx = -PanelSwipe.wheelUpDelta(wheel.pixelDelta.x, wheel.angleDelta.x, wheel.inverted, SessionState.trackpadNatural, phased, true);
             const dy = -PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
-            if (Math.abs(dx) > Math.abs(dy) && dx !== 0) {
+            if (axis === "" && (dx !== 0 || dy !== 0)) axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+            wheelXReset.restart();
+            if (axis === "x") {
+                if (dx === 0) { wheel.accepted = true; return; }
                 sumX += dx;
-                wheelXReset.restart();
                 wheel.accepted = true;
                 if (Math.abs(sumX) >= Theme.swipeThreshold) {
                     const dir = sumX;
                     sumX = 0;
                     sum = 0;
-                    wheelXReset.stop();
+                    fired = true;
                     rest.bar.sideSwipe(dir, 0);
                 }
                 return;
@@ -1242,7 +1257,7 @@ Item {
             if (sum < 60) return;
             sum = 0;
             sumX = 0;
-            wheelXReset.stop();
+            fired = true;
             if (rest.activity === "auth") { Island.summonAuth(rest.bar.screenName); return; }
             if (!Notifs.centerOpen) Notifs.toggleCenter(wheel.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
         }

@@ -211,8 +211,11 @@ Item {
         target: null
         dragThreshold: 4
         property string axis: ""
+        property bool canceled: false
+        onCanceled: canceled = true
         onActiveChanged: {
-            if (active) { axis = ""; pullFling.reset(); return; }
+            if (active) { canceled = false; axis = ""; pullFling.reset(); return; }
+            if (canceled) { glance.bar.glancePull(0); return; }
             const usedAxis = axis || IslandGestures.lockAxis(translation.x, translation.y, "", 4);
             if (usedAxis === "x") glance.bar.sideSwipe(translation.x, pullFling.vx() * 1000);
             else glance.bar.glanceRelease(translation.y, pullFling.vy());
