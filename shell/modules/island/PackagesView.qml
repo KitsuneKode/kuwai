@@ -76,6 +76,17 @@ Item {
         }
     }
 
+    SkeletonRows {
+        visible: !pv.list
+        anchors { left: parent.left; right: parent.right; top: head.bottom; topMargin: Theme.s3; leftMargin: Theme.s5; rightMargin: Theme.s5 }
+        count: 7
+        rowH: Theme.sp(46)
+        mark: Theme.sp(30)
+        markRadius: Theme.sp(15)
+        inset: Theme.s2
+        lines: [Theme.sp(140), Theme.sp(240)]
+        trail: Theme.sp(28)
+    }
     ListView {
         id: rows
         anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: note.top; topMargin: Theme.s3; leftMargin: Theme.s5; rightMargin: Theme.s5; bottomMargin: Theme.s2 }

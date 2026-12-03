@@ -32,7 +32,7 @@ Column {
             color: rows.plates ? Theme.card : "transparent"
             border.width: rows.plates ? 1 : 0
             border.color: Theme.cardEdge
-            opacity: 1 - index * 0.22
+            opacity: Math.max(0.3, 1 - index * 0.12)
             Skeleton {
                 visible: rows.mark > 0
                 x: rows.inset
