@@ -119,7 +119,7 @@ Item {
             required property var modelData
             readonly property var dev: modelData
             readonly property Connections live: Connections {
-                target: dev
+                target: dev instanceof QtObject ? dev : null
                 ignoreUnknownSignals: true
                 function onPairedChanged() {
                     if (dev.paired && bt.localWantConnect[dev.address]) {

@@ -26,8 +26,10 @@ ShellRoot {
         visible: true
         // The island's window on a 1080p screen (IslandBar: 1120 x 640, and a
         // panel may take all but 40 of each).
-        width: cur && cur.size ? cur.size[0] + 40 : 1120
-        height: cur && cur.size ? cur.size[1] + 40 : 640
+        readonly property bool dialog: !!(cur && cur.open)
+        readonly property int margin: dialog ? 0 : 40
+        width: cur && cur.size ? cur.size[0] + margin : 1120
+        height: cur && cur.size ? cur.size[1] + margin : 640
         // The brightest thing a wallpaper can put behind the island: the
         // island's black is 94 % opaque, so this is its lightest ground.
         color: "#ffffff"
@@ -62,6 +64,14 @@ ShellRoot {
             function submit() {}
         }
 
+        QtObject {
+            id: fakeCenter
+            property string query: ""
+            property Item ui: null
+            function matchesText(text) { return true; }
+            function highlight(text) { return String(text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+        }
+
         function service(name) {
             switch (name) {
             /*SERVICES*/
@@ -79,10 +89,12 @@ ShellRoot {
         Item {
             id: island
             anchors.horizontalCenter: parent.horizontalCenter
-            width: stage.screen && !(stage.cur && stage.cur.size) ? 1066 : stage.cur && stage.cur.size ? Math.min(stage.cur.size[0], stage.width - 40) : panel.item ? Math.min(panel.item.implicitWidth, stage.width - 40) : 0
-            height: stage.screen && !(stage.cur && stage.cur.size) ? 600 : stage.cur && stage.cur.size ? Math.min(stage.cur.size[1], stage.height - 40) : panel.item ? Math.min(panel.item.implicitHeight, stage.height - 40) : 0
+            readonly property Item surfaceScrim: stageScrim
+            width: stage.screen && !(stage.cur && stage.cur.size) ? 1066 : stage.cur && stage.cur.size ? Math.min(stage.cur.size[0], stage.width - stage.margin) : panel.item ? Math.min(panel.item.implicitWidth, stage.width - 40) : 0
+            height: stage.screen && !(stage.cur && stage.cur.size) ? 600 : stage.cur && stage.cur.size ? Math.min(stage.cur.size[1], stage.height - stage.margin) : panel.item ? Math.min(panel.item.implicitHeight, stage.height - 40) : 0
             Rectangle { visible: !stage.screen; anchors.fill: parent; radius: Theme.r4; color: Qt.rgba(0, 0, 0, 0.94) }
             Loader { id: panel; anchors.fill: parent; focus: true }
+            SurfaceScrim { id: stageScrim; shape: "rect"; cornerRadius: Theme.r4 }
         }
 
         function fail(reason) { console.log("UI_SMOKE_FAILED: " + reason); Qt.quit(); }
@@ -107,6 +119,12 @@ ShellRoot {
             if (!item.visible || item.opacity < 0.02) return;
             const name = kind(item);
             const here = { clip: ctx.clip, op: ctx.op * item.opacity, scroll: ctx.scroll, path: ctx.path.concat(name).slice(-5), layer: ctx.layer, more: ctx.more };
+            if (item.isScrim === true) {
+                const b = box(item, 0, 0, item.width, item.height);
+                out.scrims.push(b);
+                out.covers.push({ box: b, layer: ctx.layer + 1 });
+                return;
+            }
             if (item.floats === true) {
                 here.layer = ctx.layer + 1;
                 out.covers.push({ box: box(item, 0, 0, item.width, item.height), layer: here.layer });
@@ -156,6 +174,25 @@ ShellRoot {
             }
             const kids = item.children || [];
             for (let i = 0; i < kids.length; i++) walk(kids[i], here, out);
+        }
+
+        function walkOverlay(out) {
+            const overlay = Array.from(stage.contentItem.children).find(c => kind(c) === "Overlay");
+            if (!overlay) return;
+            for (const c of Array.from(overlay.children)) {
+                if (!c.visible || c.opacity < 0.02) continue;
+                if (c.contentItem !== undefined) {
+                    out.covers.push({ box: box(c, 0, 0, c.width, c.height), layer: 1 });
+                    walk(c, { clip: null, op: 1, scroll: false, path: ["Overlay"], layer: 1 }, out);
+                    continue;
+                }
+                const drawn = d => {
+                    if (!d.visible || d.opacity < 0.02) return;
+                    if ((d.color !== undefined && d.color.a > 0) || d instanceof ShaderEffect) out.scrims.push(box(d, 0, 0, d.width, d.height));
+                    for (const k of Array.from(d.children || [])) drawn(k);
+                };
+                drawn(c);
+            }
         }
 
         function restore() {
@@ -220,6 +257,7 @@ ShellRoot {
         property bool lateDone: false
         property bool hideDone: false
         property bool primed: false
+        property bool openDone: false
         function hideKinds(item, kinds) {
             if (kinds.indexOf(kind(item)) >= 0) { item.visible = false; return; }
             const kids = item.children || [];
@@ -230,6 +268,7 @@ ShellRoot {
             lateDone = false;
             hideDone = false;
             primed = false;
+            openDone = false;
             panel.source = "";
             if (++at >= scenes.length) { console.log("UI_SMOKE_CAPTURED"); Qt.quit(); return; }
             gap.restart();
@@ -245,7 +284,7 @@ ShellRoot {
             const props = {};
             for (const k in (s.props || {})) {
                 const v = s.props[k];
-                props[k] = v === "@lock" ? fakeLock : typeof v === "string" && v.indexOf("@date:") === 0 ? new Date(v.slice(6)) : v;
+                props[k] = v === "@lock" ? fakeLock : v === "@center" ? fakeCenter : typeof v === "string" && v.indexOf("@date:") === 0 ? new Date(v.slice(6)) : v;
             }
             if (s.window) {
                 const comp = Qt.createComponent(stage.panelUrl(s));
@@ -276,7 +315,14 @@ ShellRoot {
                     settle.restart();
                     return;
                 }
-                let it = panel.item, grab = island;
+                if (s.open && !stage.openDone && panel.item) {
+                    stage.openDone = true;
+                    panel.item[s.open[0]].apply(panel.item, stage.resolve(s.open[1] || []));
+                    settle.interval = 600;
+                    settle.restart();
+                    return;
+                }
+                let it = panel.item, grab = s.open ? stage.contentItem : island;
                 if (s.window) {
                     const wins = stage.windowsOf().filter(w => w.contentItem.width > 1 && w.contentItem.height > 1);
                     if (!wins.length) { stage.fail("scene " + s.id + ": " + s.panel + " opened no window"); return; }
@@ -320,8 +366,12 @@ ShellRoot {
                 }
                 const out = { id: s.id, panel: s.panel, kind: s.kind || "typical", scale: Theme.textScale,
                               w: grab.width, h: grab.height, wants: stage.screen && !(stage.cur && stage.cur.size) ? [grab.width, grab.height] : [stage.r1(it.implicitWidth), stage.r1(it.implicitHeight)],
-                              texts: [], targets: [], scrolls: [], covers: [], shaders: [], waiting: 0, wordless: s.wordless === true, midway: s.midway === true, needsShader: s.needsShader === true };
+                              texts: [], targets: [], scrolls: [], covers: [], scrims: [], shaders: [], waiting: 0, wordless: s.wordless === true, midway: s.midway === true, dialog: !!s.open, needsShader: s.needsShader === true };
                 stage.walk(it, { clip: null, op: 1, scroll: false, path: [], layer: 0 }, out);
+                if (s.open) {
+                    stage.walk(stageScrim, { clip: null, op: 1, scroll: false, path: [], layer: 0 }, out);
+                    stage.walkOverlay(out);
+                }
                 // In pieces: a log line has a length the logger may cut.
                 const json = JSON.stringify(out);
                 for (let i = 0, n = 0; i < json.length; i += 3000, n++) console.log("REHEARSE_PART", s.id, n, json.slice(i, i + 3000));

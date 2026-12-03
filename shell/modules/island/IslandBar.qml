@@ -1339,13 +1339,18 @@ Scope {
 
                 Item {
                     id: body
-                    readonly property real surfaceRadius: win.notch ? win.shapeRadius : Math.min(frame.height / 2, 30)
-                    readonly property bool surfaceFlushTop: win.notch
+                    readonly property Item surfaceScrim: bodyScrim
                     x: win.ear
                     width: win.shapeW
                     height: frame.height
                     clip: true
                     opacity: 1 - 0.7 * Math.min(1, Math.max(0, win.pull) / 45)
+
+                    SurfaceScrim {
+                        id: bodyScrim
+                        shape: win.notch ? "notch" : "glass"
+                        cornerRadius: win.notch ? win.shapeRadius : Math.min(frame.height / 2, 30)
+                    }
 
                     // The clock in flight (see "One clock, two places"): above
                     // everything in the island, placed every frame while it flies.

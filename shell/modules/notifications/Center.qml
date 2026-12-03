@@ -402,6 +402,12 @@ Scope {
                 Item {
                     anchors.fill: parent
                     clip: true
+                    readonly property Item surfaceScrim: centerScrim
+                    SurfaceScrim {
+                        id: centerScrim
+                        shape: "glass"
+                        cornerRadius: frame.radius
+                    }
 
                     // Built in the background (asynchronously, so nothing
                     // blocks) on the hosting monitor while warm (root.warm).

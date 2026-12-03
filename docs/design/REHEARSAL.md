@@ -118,6 +118,7 @@ Wrong, whoever looks (red on the sheet, fails the gate):
 | `says-nothing` | fewer than three words on the panel |
 | `waits-forever` | loading placeholders beside a message that loading failed |
 | `shader` | a `ShaderEffect` on the frame reports an error, or a scene that says `needsShader: true` shows none (`lock/opening`: the lock's portal). Qt leaves a cached shader "uncompiled", so whether each pack compiles for NVIDIA's GLSL ES is `tests/shell/test_shader_portability.py` |
+| `scrim` | the dim behind an open dialog is not the panel exactly (bigger, smaller, or missing). A scene that says `open: [method, [arguments]]` calls that method of its panel once it is up (`bluetooth/forget-dialog`, `wifi/forget-dialog`); the frame is then the whole window, dialog included, and what lies under the dim is not judged |
 
 To look at (amber, never fails by itself): `faint` (3:1 to 4.5:1), `empty-band`
 (a large stretch of nothing), `many-sizes` (more than six type sizes),
@@ -139,6 +140,17 @@ A frame caught half-way through a gesture on purpose (`sound/island-swipe`)
 says `"midway": true`: text leaving through an edge and fading with the
 distance is the gesture, so `cut-off`, the contrast rules and `says-nothing`
 pass it by; what it says, its type size and its targets are judged as usual.
+
+## The island's dialog
+
+A whole run also opens the Bluetooth forget dialog in the real island
+(`tests/ui/dialog-scrim.qml`; alone: `bin/kuwai-ui-test --case dialog-scrim
+--backend x11 --motion full --output DIR`), as a notch and floating. The dim
+(`components/SurfaceScrim`, held by `ConfirmationDialog`) is drawn inside the
+island's body in the island's own shape: its box is the drawn shape's while
+the panel grows under it, no sampled pixel outside the panel changes when the
+dialog opens, the window's overlay draws nothing, and it is gone once the
+dialog closes.
 
 ## Gestures
 

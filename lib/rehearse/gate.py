@@ -224,6 +224,13 @@ def judge(frame: dict, image=None) -> list[Fault]:
     if frame.get("needsShader") and not shaders:
         add("shader", "fail", "the scene's shader is not on the frame: nothing showed it")
 
+    scrims = frame.get("scrims", [])
+    for sc in scrims:
+        if any(abs(a - b) > 0.5 for a, b in zip(sc, panel)):
+            add("scrim", "fail", f"the dim behind a dialog covers {sc[0]:.0f},{sc[1]:.0f} {sc[2]:.0f} x {sc[3]:.0f}; the panel is {panel[2]:.0f} x {panel[3]:.0f}", _inter(sc, panel))
+    if frame.get("dialog") and not scrims:
+        add("scrim", "fail", "a dialog is open and nothing behind it is dimmed")
+
     words = [t for t in texts if not is_glyph(t)]
     said = sum(len(t["t"].split()) for t in words)
     if said < 3 and not frame.get("wordless") and not midway:

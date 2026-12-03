@@ -289,3 +289,10 @@ def test_a_shader_that_did_not_compile_is_a_fault():
 def test_a_scene_that_needs_its_shader_fails_without_it():
     assert "shader" in rules(dict(frame(), shaders=[], needsShader=True))
     assert "shader" not in rules(dict(frame(), shaders=[dict(status="compiled", log="", path="x")], needsShader=True))
+
+
+def test_the_dim_behind_a_dialog_is_the_panel_exactly():
+    assert "scrim" in rules(dict(frame(), dialog=True, scrims=[[-330, 0, 1120, 640]]))
+    assert "scrim" in rules(dict(frame(), dialog=True, scrims=[]))
+    assert "scrim" not in rules(dict(frame(), dialog=True, scrims=[[0, 0, 440, 300]]))
+    assert "scrim" not in rules(frame())
