@@ -55,8 +55,8 @@ describe('clearing a notification from the lock screen', () => {
   });
   test('the card says why in plain words', () => {
     const s = stack([chat, code]);
-    expect(s.preview(chat)).toBe('Message hidden · unlock to read or clear');
-    expect(s.preview(code)).toBe('Code hidden · unlock to see or clear');
+    expect(s.preview(chat)).toBe('Unlock to read');
+    expect(s.preview(code)).toBe('Unlock to see the code');
     expect(s.preview(build)).toBe('2 tests');
   });
 });
