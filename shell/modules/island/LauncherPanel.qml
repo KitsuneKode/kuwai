@@ -91,6 +91,7 @@ FocusScope {
     // ── Frecency (kept by the Island service, which outlives this panel) ─
     function frecency(id) { return Island.frecency(id); }
     function used(id) { Island.used(id); }
+    function actionKey(a) { return "action:" + (a.was || a.name); }
 
     // ── Sources ──────────────────────────────────────────────────────────
     readonly property var apps: DesktopEntries.applications.values.filter(e => !e.noDisplay)
@@ -101,22 +102,22 @@ FocusScope {
         stdout: StdioCollector { onStreamFinished: { const h = {}; for (const w of text.split("\n")) if (w) h[w] = true; launcher.have = h; } }
     }
     readonly property var actions: [
-        { name: "Lock Screen", sub: "Lock now", glyph: "\u{f033e}", run: () => Quickshell.execDetached(["loginctl", "lock-session"]) },
+        { name: "Lock screen", was: "Lock Screen", sub: "Lock now", glyph: "\u{f033e}", run: () => Quickshell.execDetached(["loginctl", "lock-session"]) },
         { name: "Power", sub: "Sleep, restart, shut down", glyph: "\u{f0425}", run: () => Qt.callLater(() => Island.open("power", Island.screen, "key")), keep: true },
         { name: "Settings", sub: "Bar, clock, notifications, motion", glyph: "\u{f0493}", run: () => Qt.callLater(() => Island.open("settings", Island.screen, "key")), keep: true },
         { name: "Themes", sub: "Switch the theme or the wallpaper", glyph: "\u{f03d8}", run: () => Qt.callLater(() => { Island.themeMode = "themes"; Island.open("theme", Island.screen, "key"); }), keep: true },
         { name: "System", sub: "CPU, memory by app, GPU, ports, game mode", also: "vitals", glyph: "\u{f0ee0}", run: () => Qt.callLater(() => Island.open("system", Island.screen, "key")), keep: true },
-        { name: "Keyboard Shortcuts", sub: "Every Hyprland and kuwai shortcut", glyph: "\u{f030c}", run: () => Qt.callLater(() => Island.open("keys", Island.screen, "key")), keep: true },
+        { name: "Keyboard shortcuts", was: "Keyboard Shortcuts", sub: "Every Hyprland and kuwai shortcut", glyph: "\u{f030c}", run: () => Qt.callLater(() => Island.open("keys", Island.screen, "key")), keep: true },
         { name: "Calendar", sub: "This month", glyph: "\u{f00ed}", run: () => Qt.callLater(() => Island.open("calendar", Island.screen, "key")), keep: true },
         { name: "Clipboard", sub: "History and pins", glyph: "\u{f014c}", run: () => Clipboard.toggle("all") },
-        { name: "Screen Recording", sub: "Choose a screen, audio and frame rate", glyph: "\u{f044a}", run: () => Clipboard.recordKey() },
+        { name: "Screen recording", was: "Screen Recording", sub: "Choose a screen, audio and frame rate", glyph: "\u{f044a}", run: () => Clipboard.recordKey() },
         { name: "Screenshot", sub: "Pick an area or a window, then annotate", glyph: "\u{f0104}", run: () => Apps.run([Paths.bin + "/kuwai-shot", "area"]) },
         { name: "Notifications", sub: "Notification center", glyph: "\u{f009a}", run: () => Notifs.toggleCenter("notifications", "key") },
         { name: "Claude here", need: "claude", sub: "Claude Code in this folder, as a kittymux tab", glyph: "\u{f06a9}", run: () => launcher.agentHere("claude") },
         { name: "Codex here", need: "codex", sub: "Codex in this folder, as a kittymux tab", glyph: "\u{f06a9}", run: () => launcher.agentHere("codex") },
         { name: "Agents", sub: "Kitty panes and T3 threads", glyph: "\u{f0e7b}", run: () => Qt.callLater(() => Island.open("agents", Island.screen, "key")), keep: true },
-        { name: "Agent Usage", sub: "Account quotas and reset timers", glyph: "\u{f029a}", run: () => Qt.callLater(() => Island.open("usage", Island.screen, "key")), keep: true },
-        { name: "Idle Projects", sub: "Reclaimable build folders (Sweep)", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("sweep", Island.screen, "key")), keep: true },
+        { name: "Agent usage", was: "Agent Usage", sub: "Account quotas and reset timers", glyph: "\u{f029a}", run: () => Qt.callLater(() => Island.open("usage", Island.screen, "key")), keep: true },
+        { name: "Idle projects", was: "Idle Projects", sub: "Reclaimable build folders (Sweep)", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("sweep", Island.screen, "key")), keep: true },
         { name: "Now Playing", sub: "Player, queue, and output", glyph: "\u{f075a}", run: () => Qt.callLater(() => Island.open("media", Island.screen, "key")), keep: true },
         { name: "T3 Code", need: "t3", sub: "Open T3 Code", glyph: "\u{f0a1e}", run: () => T3Code.focus() },
         { name: "Bluetooth", sub: "Pair and manage devices", glyph: "\u{f00af}", run: () => Notifs.openControls("bluetooth", "key") },
@@ -133,8 +134,8 @@ FocusScope {
         { name: "Controls", sub: "Wi-Fi, Bluetooth, DND, brightness, sound · Super+Ctrl+Space", glyph: "\u{f0493}", run: () => Notifs.toggleCenter("controls", "key") },
         { name: "Wi-Fi", sub: "Networks and connections · Super+Ctrl+Alt+W", glyph: "\u{f05a9}", run: () => Notifs.openControls("wifi") },
         // vicinae's names for them (it went on 11-05), so the habit still works.
-        { name: "Kill Process", sub: "End a process · or type kill zen", glyph: "\u{f0675}", run: () => launcher.enterMode("! "), keep: true },
-        { name: "Kill Port", sub: "Free a port · or type kill 3000", glyph: "\u{f0675}", run: () => launcher.enterMode("! :"), keep: true }
+        { name: "Kill process", was: "Kill Process", sub: "End a process · or type kill zen", glyph: "\u{f0675}", run: () => launcher.enterMode("! "), keep: true },
+        { name: "Kill port", was: "Kill Port", sub: "Free a port · or type kill 3000", glyph: "\u{f0675}", run: () => launcher.enterMode("! :"), keep: true }
     ]
 
     // ── Conversions: "5 km to mi", "72 f in c", "100 usd to inr" ────────
@@ -502,10 +503,10 @@ FocusScope {
                             .map(x => ({ kind: "app", entry: x.e, name: x.e.name, sub: x.e.genericName || x.e.comment || "", icon: x.e.icon }));
             if (top.length >= 3) section("Frequent", [{ kind: "dock", name: "Frequent", items: top }]);
             else section("Frequent", top);
-            section("Actions", actions.slice().sort((a, b) => frecency("action:" + b.name) - frecency("action:" + a.name)).slice(0, 4)
+            section("Actions", actions.slice().sort((a, b) => frecency(launcher.actionKey(b)) - frecency(launcher.actionKey(a))).slice(0, 4)
                                       .map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph })));
             // Every app, A to Z, to browse instead of search (scroll or ↓).
-            section("All Applications", apps.slice().sort((a, b) => a.name.localeCompare(b.name))
+            section("All applications", apps.slice().sort((a, b) => a.name.localeCompare(b.name))
                                             .map(e => ({ kind: "app", entry: e, name: e.name, sub: e.genericName || e.comment || "", icon: e.icon })));
             return out;
         }
@@ -523,7 +524,7 @@ FocusScope {
         for (const a of actions) {
             if (a.need && !launcher.have[a.need]) continue;
             const m = score(q, a.name, [a.sub, a.also || ""]);
-            if (m) actHit.push({ kind: "action", action: a, name: a.name, pos: m.pos, sub: a.sub, glyph: a.glyph, rank: m.score * 0.9 + Math.min(20, frecency("action:" + a.name) * 4) });
+            if (m) actHit.push({ kind: "action", action: a, name: a.name, pos: m.pos, sub: a.sub, glyph: a.glyph, rank: m.score * 0.9 + Math.min(20, frecency(launcher.actionKey(a)) * 4) });
         }
         // Weak matches go when a strong one exists (fuzzy noise).
         const all = [...appsHit, ...winHit, ...actHit];
@@ -537,7 +538,7 @@ FocusScope {
         if (noteText) section("Note", [{ kind: "note", name: "Note “" + noteText + "”", sub: "Added to " + Notes.file.replace(Quickshell.env("HOME"), "~"), glyph: "\u{f0219}", text: noteText }]);
         if (pomoRow) section("Focus", [{ kind: "pomo", name: Timers.pomo ? "Stop the pomodoro" : "Start a pomodoro", sub: "25 min work · 5 min break · ×4, then 15", glyph: "\u{f13ab}" }]);
         const top = all.filter(keep).sort((a, b) => b.rank - a.rank)[0];
-        if (top) section("Top Hit", [top]);
+        if (top) section("Top hit", [top]);
         section("Applications", by(appsHit).filter(r => r !== top).slice(0, 8));
         section("Windows", by(winHit).filter(r => r !== top).slice(0, 5));
         section("Actions", by(actHit).filter(r => r !== top).slice(0, 4));
@@ -633,7 +634,7 @@ FocusScope {
             const addr = String(r.toplevel && r.toplevel.address || "").replace(/^0x/i, "");
             if (/^[0-9a-fA-F]+$/.test(addr)) Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})");
         } else if (r.kind === "action") {
-            used("action:" + r.name);
+            used(launcher.actionKey(r.action));
             if (!r.action.keep) Island.close();
             r.action.run();
             return;
