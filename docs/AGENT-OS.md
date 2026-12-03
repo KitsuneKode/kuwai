@@ -20,6 +20,7 @@ kuwai-sandbox-session start --worktree .worktrees/my-fix --monitors dual
 kuwai-sandbox-session wait  k7q2 --layer kuwai-islandbar --timeout 5
 kuwai-sandbox-session ipc   k7q2 test preview agents HEADLESS-1
 kuwai-sandbox-session wait  k7q2 --layer kuwai-islandbar --settled
+kuwai-sandbox-session selftest k7q2
 kuwai-sandbox-session input k7q2 move 960 8
 kuwai-sandbox-session input k7q2 click
 kuwai-sandbox-session input k7q2 drag 480 240 680 240 --ms 200
@@ -35,13 +36,87 @@ kuwai-sandbox-session status k7q2
 kuwai-sandbox-session list
 kuwai-sandbox-session stop  k7q2
 kuwai-sandbox-session stop  --all
+kuwai-sandbox-session scenario notch --monitors 1920x1200@60:1.5
+kuwai-sandbox-session scenario bluetooth-forget --id k7q2
 ```
+
+`stop --all` stops every sandbox of this user, other agents' too; stop yours by id.
 
 Monitor specifications (`--monitors`) accept presets `single` (`1920x1080@60:1`) and `dual` (`1920x1200@60:1.25,2560x1440@60:1`), or comma-separated `WxH[@HZ][:SCALE][+X+Y]` (shorthand `WxH@SCALE` such as `2560x1440@1,1920x1080@1.25` is also accepted).
 
 `hypr` allows only read-only queries (`monitors [all]`, `workspaces`, `activeworkspace`, `clients`, `activewindow`, `layers`, `binds`, `configerrors`, `devices`, `getoption <name>`, `cursorpos`, `version`, `rollinglog`, `globalshortcuts`, `layouts`, `workspacerules`, `animations`). Mutating requests (`eval`, `repl`, `dispatch`, `keyword`, `kill`, `output`, `plugin`, `setprop`, `reload`) are rejected with `hypr_query_not_allowed`.
 
 `record` films a region as fast as grim goes (about 40 frames a second at 1000 × 140): frames land as `NNN-<ms>.png`, the time since filming began. Start it, then drive the change from another call (`ipc`, `input`) while it runs: requests are served side by side, so a transition can be caught from its first frame. Apps started with `launch` stay up after the request returns.
+
+### The pointer: one seat device, proved on a known surface
+
+The sandbox has no real mouse, so the seat's only pointer is the virtual one
+the in-jail daemon plugs in at boot, before Quickshell starts, and keeps for
+the sandbox's life (`kuwai_vinput.SeatPointer`). Every `input` move, click,
+drag and scroll goes through that one device.
+
+Until 2026-12-03 each `input` call made its own `zwlr_virtual_pointer` and
+destroyed it on return. The seat gained and lost its pointer with every
+command, so Qt (Quickshell) dropped its `wl_pointer` between commands (hover
+was lost the moment a command returned) and asked for a new one when the next
+command's device appeared. That command's motion reached the shell before its
+new `wl_pointer` existed, and Hyprland 0.57 enters a pointer created over a
+focused surface at the placeholder `-1,-1` (`CWLPointerResource`, Seat.cpp).
+The shell believed the pointer was at the surface's corner, so a click landed
+there: off by the target's distance from that corner, and never on the island.
+`hyprctl cursorpos` was right all along, which is why the old end-to-end check
+passed.
+
+Absolute motion is sent in thousandths of a logical pixel, plus one
+(`kuwai_vinput.abs_units`), over Hyprland's own logical layout box
+(`_monitor_bbox`: positions and `size / scale`, floats). Whole pixels over the
+plain extent came back as 186.99999 and floored to the pixel before.
+
+`selftest ID [--output NAME] [--tolerance 2]` proves it end to end. On each
+output it maps a probe surface at a known logical position
+(`lib/kuwai_probe_surface.py`: a 240×160 overlay layer at 120,200, exclusive
+zone -1, so no panel's zone moves it). The probe handles its seat like
+QtWayland (it releases its `wl_pointer` when the seat loses the pointer). The
+self-test moves the seat pointer to four points on it, clicks in place, leaves
+it and clicks from outside, then compares what the probe's client was told,
+surface-local, with the target. It exits 1 (`pointer_off_target`) if any miss is
+over 2 px or never arrives. With the old per-command device it fails
+(the moves are never seen, and click-in-place gets no press). It passes with
+0.0 px at 1×, 1.25×, 1.5× and on the second output of `dual`.
+
+### Scenarios: real-pointer checks in one command
+
+`scenario NAME [--id ID | --monitors SPEC] [--output NAME] [--out DIR] [--keep]`
+starts a sandbox (or uses `--id`) and runs `selftest` on the output first, so
+a failure is the shell's, not the driver's. It then drives the shell as a
+person would and keeps a capture of every step plus `result.json` (default
+`~/.cache/kuwai/sandbox/captures/<name>-<id>-<time>/`). It exits 1 and names
+the step that failed, with a `-failed.png` of the moment. Targets come from the
+shell's own geometry, never fixed coordinates: `islandbar-<OUTPUT> dump` gives
+`frameBox`, each capsule's `box`, the buds, the hover `card` and `hidden`
+counts; `islandbar-<OUTPUT> find <objectName>` returns the window-local boxes
+of visible items with that `objectName`, popups included. Add one to an item a
+scenario must reach.
+
+- `notch`: hover the notch (`hovered`), hover a capsule (its hover card), click
+  it (its panel opens), swipe it up (it is ignored into its side's bud), hover
+  the bud from beside the island (the bud's hover card) and click it (the
+  capsule is restored). The capsule is the agents one (`test agentStates`).
+- `bluetooth-forget`: staged devices (`test bluetooth <json>`, cleared by
+  `test clear`) in Controls → Bluetooth; hover a row, click its Forget mark,
+  the ConfirmationDialog opens.
+
+Before driving, a scenario calls `test quiet on`. The sandbox reads the host's
+memory, temperature and disks, and those warnings, the greeting and the
+"What's new" moment take over the notch and move every target. Quiet pauses
+alert banners and those startup moments (`test clear` ends it).
+New scenarios go in `lib/kuwai_sandbox_scenarios.py` (`SCENARIOS`).
+
+Tests: `tests/sandbox/test_pointer.py` (the mapping, the one seat device, the
+probe's seat handling and how a miss is judged; ordinary gate). The real
+compositor runs in `tests/sandbox/test_e2e.py`, which needs a user manager the
+repo's conftest deliberately cuts off:
+`KUWAI_SBX_E2E=1 python -m pytest -q -p no:cacheprovider --noconftest tests/sandbox/test_e2e.py`.
 
 ### JSON envelope and exit codes
 
@@ -53,7 +128,7 @@ Every subcommand prints **exactly one JSON object** on stdout (human progress go
 ```
 
 - Exit codes: `0` ok, `1` action failed, `2` host unqualified (missing `bwrap`, user namespaces, render node, `grim`, `wtype`, etc.), `64` usage error.
-- Stable `error.code` values: `no_such_sandbox`, `sandbox_dead`, `too_many_sandboxes`, `not_ready`, `timeout`, `not_a_sandbox_socket`, `hypr_query_not_allowed`, `unqualified`, `bad_monitor_spec`, `worktree_invalid`, `shell_failed_to_load`.
+- Stable `error.code` values: `no_such_sandbox`, `sandbox_dead`, `too_many_sandboxes`, `not_ready`, `timeout`, `not_a_sandbox_socket`, `hypr_query_not_allowed`, `unqualified`, `bad_monitor_spec`, `worktree_invalid`, `shell_failed_to_load`, `pointer_off_target`, `no_such_scenario`, `scenario_failed`.
 
 ### Isolation and what is deliberately empty
 
@@ -63,7 +138,7 @@ Every subcommand prints **exactly one JSON object** on stdout (human progress go
 - **Observable shims (`blocked.jsonl`):** `/run/sbx-bin` precedes `/usr/bin` on `PATH`. `systemctl` and `loginctl` append `{"tool":…, "argv":[…], "at":…}` to `/run/k/blocked.jsonl` and exit 1 (surfaced by `logs ID`, so tests can assert that PowerPanel asked for `reboot` without rebooting the laptop). `systemd-run` strips unit flags and execs inside the jail so `Apps.launch` works inside the sandbox.
 - **Never started in a sandbox:** `shell-auth/` (Polkit) and `greeter/`. Because `/etc/shadow` and `/etc/pam.d` are absent and `NoNewPrivs=1`, Lock UI tests cannot act as an oracle against the owner's password.
 - **Deliberately empty surfaces:** there is no system D-Bus (so UPower/battery, NetworkManager/Wi-Fi, and Bluetooth show empty), no PipeWire (so the Sound panel is empty), and no network unless `--net`.
-- **Input safety:** `input` accepts only a sandbox `ID` (never a raw socket or `WAYLAND_DISPLAY`), verifies the Unix socket is non-symlinked, owned by `$UID`, strictly inside the sandbox's runtime folder, and backed by headless outputs only. Virtual pointer events use `lib/kuwai_vinput.py` (`zwlr_virtual_pointer_v1`) and keyboard events use `wtype` (`zwp_virtual_keyboard_v1`) with Hyprland bind lookup fallback (`"via": "bind"` because virtual keyboards skip Hyprland binds in 0.57.2).
+- **Input safety:** `input` accepts only a sandbox `ID` (never a raw socket or `WAYLAND_DISPLAY`), verifies the Unix socket is non-symlinked, owned by `$UID`, strictly inside the sandbox's runtime folder, and backed by headless outputs only. Virtual pointer events use `lib/kuwai_vinput.py` (`zwlr_virtual_pointer_v1`, one device kept for the sandbox's life) and keyboard events use `wtype` (`zwp_virtual_keyboard_v1`) with Hyprland bind lookup fallback (`"via": "bind"` because virtual keyboards skip Hyprland binds in 0.57.2).
 
 ### Render path, measured cost, and limits
 

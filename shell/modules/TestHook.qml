@@ -122,6 +122,30 @@ Scope {
             Kittymux.feed = { version: 1, agents: f.agents };
             return "ok";
         }
+        function quiet(state: string): void {
+            Alerts.quiet = state !== "off";
+            if (!Alerts.quiet) return;
+            Welcome.announced = true;
+            Moments.now = null;
+        }
+        function bluetooth(json: string): string {
+            if (json === "off") { BluetoothState.testStage = null; return "ok"; }
+            let st = null;
+            try { st = JSON.parse(json); } catch (e) { return "not JSON"; }
+            if (!st || !Array.isArray(st.devices)) return "no devices list";
+            const stage = { adapter: st.adapter || { enabled: true, discovering: false }, devices: [] };
+            stage.devices = st.devices.map(d => Object.assign({}, d, {
+                connect: () => {},
+                disconnect: () => {},
+                pair: () => {},
+                forget: () => {
+                    const now = BluetoothState.testStage;
+                    if (now) BluetoothState.testStage = Object.assign({}, now, { devices: now.devices.filter(x => x.address !== d.address) });
+                }
+            }));
+            BluetoothState.testStage = stage;
+            return "ok";
+        }
         // Memory: run the JS garbage collector now (for measuring what it frees).
         function collect(): void { gc(); }
         function peek(screen: string, size: string, expanded: string): void {
@@ -145,6 +169,8 @@ Scope {
             hook.demoTimers = [];
             if (Meeting.staged) Meeting.stage("off");
             if (hook.voxWas !== null) { Activities.voxState = hook.voxWas; hook.voxWas = null; }
+            BluetoothState.testStage = null;
+            Alerts.quiet = false;
         }
     }
 }

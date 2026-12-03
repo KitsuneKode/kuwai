@@ -35,7 +35,10 @@ Singleton {
         && (battery.percentage > 1 ? battery.percentage : battery.percentage * 100) <= 10
 
     property var last: ({})
+    property bool quiet: false
+    onQuietChanged: if (quiet) { active = []; banner = null; }
     function commit(v) {
+        if (quiet) return;
         const out = [];
         const memT = v.MemTotal || 1, memA = v.MemAvailable || memT;
         const mem = 1 - memA / memT;

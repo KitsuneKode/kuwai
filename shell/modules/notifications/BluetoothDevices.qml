@@ -184,6 +184,7 @@ Item {
     component DeviceRow: Rectangle {
         id: row
         required property var dev
+        objectName: "bt-row " + (row.dev.name || row.dev.address || "")
         width: col.width
         height: lrow.implicitHeight
         radius: Theme.r2
@@ -227,6 +228,7 @@ Item {
             trailOpacity: row.dev.paired && (rowArea.containsMouse || forget.hovered || row.activeFocus) ? 1 : 0
             trail: RestMark {
                 id: forget
+                objectName: "bt-forget " + (row.dev.name || row.dev.address || "")
                 glyph: "\u{f0a7a}"
                 tip: "Forget this device (Delete)"
                 onClicked: bt.requestForget(row.dev)
