@@ -117,6 +117,7 @@ if nv then
 	if primary == nv then
 		if K.exists("/usr/lib/dri/nvidia_drv_video.so") then
 			hl.env("LIBVA_DRIVER_NAME", "nvidia")
+			hl.env("MOZ_DISABLE_RDD_SANDBOX", "1")
 		end
 		hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
 	end
@@ -125,8 +126,22 @@ if nv then
 	end
 end
 
+if primary and primary ~= nv then
+	if primary.vendor == "intel" then
+		if K.exists("/usr/lib/dri/iHD_drv_video.so") then
+			hl.env("LIBVA_DRIVER_NAME", "iHD")
+		elseif K.exists("/usr/lib/dri/i965_drv_video.so") then
+			hl.env("LIBVA_DRIVER_NAME", "i965")
+		end
+	elseif primary.vendor == "amd" and K.exists("/usr/lib/dri/radeonsi_drv_video.so") then
+		hl.env("LIBVA_DRIVER_NAME", "radeonsi")
+	end
+end
+
+G.video_route = (G.primary == "intel" or G.primary == "amd" or G.primary == "nvidia") and G.primary or "none"
 hl.env("KUWAI_GPU_PRIMARY", G.primary)
 hl.env("KUWAI_GPU_PROFILE", G.profile)
+hl.env("KUWAI_VIDEO_ROUTE", G.video_route)
 print(("[kuwai] gpu: mode=%s primary=%s profile=%s nvidia_outputs=%s"):format(
 	mode,
 	G.primary,

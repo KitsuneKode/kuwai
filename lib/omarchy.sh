@@ -1,5 +1,13 @@
 # shellcheck shell=bash
 
+adapter_video_flags() {
+    local root cfg
+    root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+    cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
+    [ -x "$root/bin/kuwai-video" ] || return 0
+    "$root/bin/kuwai-video" apply --config-dir "$cfg" --targets chrome,chromium
+}
+
 adapter_install() {
     step "Omarchy overlay"
     local config="$CFG/hypr/hyprland.lua"
@@ -9,6 +17,7 @@ adapter_install() {
         place -s /dev/null "$CFG/systemd/user/$unit" || return 1
     done
     place "$REPO/hypr/templates/overlay.lua" "$config" || return 1
+    [ "$DRY" = 1 ] || adapter_video_flags || true
     [ "$DRY" = 1 ] || ! userbus || systemctl --user daemon-reload
     ok "kuwai will start in your existing login session"
 }
@@ -65,6 +74,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     case ${1:-} in
         update) shift; adapter_update "$@"; exit $? ;;
         follow-theme) adapter_follow_theme; exit $? ;;
-        *) printf 'usage: omarchy.sh update STATUS_FILE | follow-theme\n' >&2; exit 2 ;;
+        video-flags) adapter_video_flags; exit $? ;;
+        *) printf 'usage: omarchy.sh update STATUS_FILE | follow-theme | video-flags\n' >&2; exit 2 ;;
     esac
 fi

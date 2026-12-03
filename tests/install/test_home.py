@@ -52,3 +52,24 @@ def test_a_link_you_replaced_with_your_own_file_is_left_alone(tmp_path):
     r = subprocess.run([str(ROOT / "bin/kuwai-home")], env=env, capture_output=True, text=True, check=True)
     assert "is yours now" in r.stderr
     assert not cfg.is_symlink() and cfg.read_text() == '{"logo": "mine"}', "a reinstall keeps the file you put there"
+
+
+def test_seeds_video_defaults_without_overwriting_existing_user_files(tmp_path):
+    cfg = tmp_path / ".config"
+    cfg.mkdir()
+    chrome = cfg / "chrome-flags.conf"
+    chrome.write_text("--ozone-platform=wayland\n--my-flag\n")
+    mpv = cfg / "mpv/mpv.conf"
+    mpv.parent.mkdir()
+    mpv.write_text("hwdec=custom\n")
+    out = run(tmp_path)
+    assert "seeded .config/brave-flags.conf" in out
+    assert not chrome.is_symlink() and chrome.read_text() == "--ozone-platform=wayland\n--my-flag\n"
+    assert not mpv.is_symlink() and mpv.read_text() == "hwdec=custom\n"
+    brave = cfg / "brave-flags.conf"
+    assert brave.is_file() and not brave.is_symlink() and "AcceleratedVideoDecodeLinuxGL" in brave.read_text()
+    state = tmp_path / ".local/state/kuwai"
+    subprocess.run(["python3", str(ROOT / "bin/kuwai_install.py"), "--state", str(state), "restore"], check=True, capture_output=True)
+    assert not brave.exists()
+    assert chrome.read_text() == "--ozone-platform=wayland\n--my-flag\n"
+    assert mpv.read_text() == "hwdec=custom\n"
