@@ -72,12 +72,12 @@ Item {
                         opacity: stack.open ? 0.35 : 1
                         Behavior on opacity { NumberAnimation { duration: Theme.quickMs } }
                     }
-                    Text {
+                    Icon {
                         visible: !markImg.visible
                         anchors.centerIn: parent
-                        textFormat: Text.PlainText
-                        text: "\u{f06a9}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.tBody
                         color: Theme.textSecondary
+                        name: "robot"
+                        size: Theme.tBody
                     }
                     Rectangle {
                         visible: !!m.modelData.t3 && t3BadgeImg.status === Image.Ready

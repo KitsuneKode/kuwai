@@ -30,7 +30,7 @@ Item {
         color: banner.calm ? Theme.wash(3) : Qt.alpha(banner.tone, 0.2)
         border.width: banner.calm ? 1 : 0
         border.color: Theme.edge(2)
-        Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: banner.alert ? banner.alert.glyph : ""; font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphM); color: banner.tone }
+        Icon { anchors.centerIn: parent; nerd: banner.alert ? banner.alert.glyph : ""; size: Theme.sp(Theme.glyphM); color: banner.tone }
     }
     Item {
         id: copy

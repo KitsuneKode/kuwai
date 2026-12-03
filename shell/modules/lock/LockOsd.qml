@@ -110,14 +110,12 @@ Item {
             Behavior on width { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         }
     }
-    Text {
-        textFormat: Text.PlainText
+    Label {
         id: pct
         anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-        width: 40; horizontalAlignment: Text.AlignRight
+        width: Theme.sp(44); horizontalAlignment: Text.AlignRight
         text: hud.muted ? "Muted" : Math.round(hud.value * 100) + "%"
-        font.family: Theme.fontText; font.pixelSize: 13; font.weight: Font.DemiBold
-        font.features: ({ "tnum": 1 })
+        size: Theme.tSub; weight: Theme.wSemibold; tabular: true
         color: Theme.textSecondary
     }
 }

@@ -23,14 +23,13 @@ Rectangle {
     Column {
         anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
         spacing: 0
-        Text {
-            textFormat: Text.PlainText
+        Label {
             text: chip.spacedCode
-            font.family: Theme.fontRounded
-            font.pixelSize: Theme.tTitle1
-            font.weight: Font.DemiBold
-            font.letterSpacing: 2
-            font.features: Theme.numeralFeatures(true, true)
+            size: Theme.tTitle1
+            weight: Theme.wSemibold
+            rounded: true
+            tabular: true
+            extraTracking: 2
             color: chip.stale ? Theme.textTertiary : Theme.textPrimary
         }
         Label {

@@ -141,12 +141,11 @@ Item {
                 width: 22; height: 22; radius: 11
                 color: clearArea.containsMouse ? Theme.pillHover : Theme.pill
                 Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                Text {
+                Icon {
                     anchors.centerIn: parent
-                    text: "\u{f0156}"
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: 11
                     color: Theme.textPrimary
+                    name: "x"
+                    size: Theme.sp(11)
                 }
                 MouseArea {
                     id: clearArea

@@ -133,12 +133,12 @@ Item {
             }
 
             // An alarm, ringing.
-            Text {
+            Icon {
                 visible: island.drawn === "alarm"
                 anchors.verticalCenter: parent.verticalCenter
-                text: "\u{f0020}"
-                font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphS
                 color: Theme.orange
+                name: "alarm"
+                size: Theme.glyphS
             }
             Label {
                 visible: island.drawn === "alarm"

@@ -63,15 +63,14 @@ Item {
         Label { width: parent.width; wrapMode: Text.Wrap; text: row.label; size: Theme.tBody }
         Label { visible: row.detail !== ""; width: parent.width; wrapMode: Text.Wrap; text: row.detail; size: Theme.tFootnote; color: Theme.textTertiary }
     }
-    Text {
-        textFormat: Text.PlainText
+    Icon {
         id: resetMark
         readonly property bool changed: row.key !== "" && !Settings.isDefault(row.key)
         visible: changed
         x: row.stacked ? row.width - width - 14 : slot.x - width - 10
         y: row.stacked ? text.y : (row.height - height) / 2
-        text: "\u{f0453}"                                   // restore
-        font.family: Theme.fontGlyph; font.pixelSize: 15
+        name: "arrow-counter-clockwise"
+        size: Theme.sp(15)
         color: resetArea.containsMouse ? Theme.textPrimary : Theme.textTertiary
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         MouseArea {

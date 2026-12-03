@@ -1181,13 +1181,13 @@ FocusScope {
                     clip: true
                     model: Updates.log
                     onCountChanged: if (atYEnd || count < 3) positionViewAtEnd()
-                    delegate: Text {
+                    delegate: Label {
                         required property var modelData
                         width: logList.width
                         text: modelData
-                        textFormat: Text.PlainText
                         elide: Text.ElideRight
-                        font.family: Theme.fontMono; font.pixelSize: 11
+                        size: Theme.tCaption
+                        font.family: Theme.fontMono; font.letterSpacing: 0
                         color: /error|failed|warning/i.test(modelData) ? Theme.orange : Theme.textSecondary
                     }
                 }

@@ -225,7 +225,7 @@ Item {
         readonly property string name: (caps.bar.special || "").replace(/^special:/, "")
         property string shown: ""
         onNameChanged: if (name) shown = name
-        readonly property var glyphs: ({ special: "\u{f0328}", notes: "\u{f082e}", console: "\u{f018d}", minimized: "\u{f05b0}" })
+        readonly property var glyphs: ({ special: "stack", notes: "note-pencil", console: "terminal", minimized: "minus-square" })
         visible: special.value > 0.01
         width: 24 * caps.scale * Math.min(1, special.value)
         height: caps.height
@@ -249,13 +249,11 @@ Item {
             }
             border.width: 1
             border.color: Theme.edge(3)
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 anchors.centerIn: parent
-                text: sp.glyphs[sp.shown] || sp.glyphs.special
-                font.family: Theme.fontGlyph
-                font.pixelSize: 11 * caps.scale
                 color: Qt.rgba(0, 0, 0, 0.75)
+                nerd: sp.glyphs[sp.shown] || sp.glyphs.special
+                size: 11 * caps.scale
             }
         }
         MouseArea {

@@ -332,8 +332,7 @@ Rectangle {
                 selectionColor: Theme.accent
                 selectedTextColor: Theme.onAccent
 
-                Text {
-                    textFormat: Text.PlainText
+                Label {
                     anchors.fill: parent
                     text: root.micState === "recording" ? "Listening… click the mic or Ctrl+D to stop"
                         : root.micState === "transcribing" ? "Writing it down…"
@@ -343,8 +342,7 @@ Rectangle {
                         : OllamaService.busyHere ? "Enter steers this answer · Tab queues for after"
                         : OllamaService.pendingImage !== "" ? "Ask about the screenshot" : "Ask anything"
                     color: Theme.textDim
-                    font.family: Theme.fontText
-                    font.pixelSize: Theme.sp(15)
+                    size: Theme.tCallout
                     visible: !inputArea.text && !inputArea.inputMethodComposing
                 }
 
