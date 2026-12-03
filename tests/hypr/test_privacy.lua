@@ -17,7 +17,6 @@ local function setup(enabled)
         bin='/fixture/bin', feature=function(name) return enabled and name=='screenshare_privacy' end,
         config=function() end, read_line=function() return nil end, notify=function() end,
         state=state, set_state=function(k, v) state[k]=v end,
-        live_capture_active=function() return false end,
         shell_alive=function() return true end,
     }
     dofile('hypr/kuwai/automation.lua')
@@ -72,9 +71,14 @@ handlers['screenshare.state'](true)
 assert(rules_on == true, 'an extra share beyond held captures hides private windows immediately')
 table.remove(timers, 1)()
 assert(state.sharing == '1', 'extra share engages privacy even while capture_hold is active')
+local notifs = io.open('shell/services/Notifs.qml'):read('a')
+local button = notifs:match('function clearSharing%(%) {%s*Hyprland%.dispatch%("([^"]+)"%)')
+assert(button, 'the Clear sharing button dispatches a privacy_clear call')
 kuwai.privacy_clear()
-assert(rules_on == false and state.sharing == '0', 'privacy_clear resets stuck share state')
-assert(commands[#commands] == '/fixture/bin/kuwai notifs mute-off', 'privacy_clear unmutes notifications')
+assert(rules_on == true and state.sharing == '1', 'a bare privacy_clear keeps a counted share private')
+assert(load('return ' .. button))()
+assert(rules_on == false and state.sharing == '0', 'the Clear sharing button resets a stuck share with no capture hook defined')
+assert(commands[#commands] == '/fixture/bin/kuwai notifs mute-off', 'the Clear sharing button unmutes notifications')
 print('privacy clear and hold-overflow fixtures pass')
 
 setup(true)
@@ -92,11 +96,10 @@ setup(true)
 kuwai.capture_reset()
 handlers['screenshare.state'](true)
 assert(rules_on == true, 'no post-reset grace window allows unhidden captures')
-package.loaded['kuwai.core'].live_capture_active = function() return true end
 table.remove(timers, 1)()
 assert(state.sharing == '1', 'share engaged')
 kuwai.privacy_clear()
-assert(rules_on == true and state.sharing == '1', 'privacy_clear fails closed while a live capture is active')
+assert(rules_on == true and state.sharing == '1', 'an unforced privacy_clear fails closed while a share is counted')
 kuwai.privacy_clear(true)
 assert(rules_on == false and state.sharing == '0', 'forced privacy_clear overrides stuck state when requested')
 setup(true)
