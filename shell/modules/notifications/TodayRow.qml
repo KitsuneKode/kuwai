@@ -22,9 +22,11 @@ Rectangle {
     FocusRing { cornerRadius: Theme.r3 }
     height: Math.max(Theme.sp(64), textCol.implicitHeight + Theme.s4)
     radius: Theme.r3
-    color: Theme.card
+    color: todayArea.containsMouse ? Theme.tileHover : Theme.card
     border.width: 1
-    border.color: Theme.cardEdge
+    border.color: todayArea.containsMouse ? Theme.edge(2) : Theme.cardEdge
+    Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+    Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
 
     Row {
         anchors { fill: parent; leftMargin: Theme.s3; rightMargin: Theme.s3 }
@@ -74,7 +76,9 @@ Rectangle {
         }
     }
     MouseArea {
+        id: todayArea
         anchors.fill: parent
+        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         Accessible.ignored: true
         onClicked: { Notifs.setCenter(false, "pointer"); Island.open("calendar", Notifs.centerScreen, "pointer"); }

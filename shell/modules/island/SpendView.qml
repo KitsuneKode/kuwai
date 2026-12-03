@@ -106,7 +106,7 @@ Column {
         width: sv.width
         spacing: Theme.s2
         Skeleton { width: parent.width * 0.4; height: Theme.sp(30); radius: Theme.r1 }
-        Skeleton { width: parent.width; height: Theme.sp(96); radius: Theme.r2 }
+        Skeleton { width: parent.width; height: Theme.sp(96); radius: Theme.r3 }
     }
 
     Ui.Notice {
@@ -133,11 +133,12 @@ Column {
     Flickable {
         id: flick
         width: parent.width
-        height: Math.min(body.implicitHeight, sv.maxH)
+        height: Math.min(body.implicitHeight + bottomMargin, sv.maxH)
+        bottomMargin: Theme.s2
         contentHeight: body.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        interactive: contentHeight > height
+        interactive: contentHeight + bottomMargin > height
 
         Column {
             id: body
@@ -209,7 +210,7 @@ Column {
                         icon: "info"
                         label: "About these numbers"
                         size: Theme.tFootnote
-                        tone: sv.showSourceNote ? Theme.textPrimary : Theme.textTertiary
+                        tone: sv.showSourceNote ? Theme.accentText : Theme.textTertiary
                         implicitHeight: Theme.sp(28)
                         implicitWidth: implicitHeight
                         onClicked: sv.showSourceNote = !sv.showSourceNote
@@ -259,7 +260,7 @@ Column {
                                     spacing: Theme.s1
                                     Rectangle {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: Theme.s2; height: width; radius: 2
+                                        width: Theme.s2; height: width; radius: Theme.s1 / 2
                                         color: modelData.ink
                                     }
                                     Label {
@@ -346,8 +347,10 @@ Column {
                         x: chart.hot * chart.slotW
                         y: chart.headroom
                         width: chart.slotW; height: parent.height - chart.headroom
-                        radius: 2
-                        color: Theme.wash(1)
+                        radius: Theme.s1 / 2
+                        color: chart.activeFocus ? Qt.alpha(Theme.accent, 0.16) : Theme.wash(1)
+                        border.width: chart.activeFocus ? 1 : 0
+                        border.color: Qt.alpha(Theme.accent, 0.35)
                     }
                     Canvas {
                         id: bars

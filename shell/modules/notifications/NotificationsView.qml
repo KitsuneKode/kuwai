@@ -229,8 +229,11 @@ Item {
                 width: chipRow.implicitWidth + 2 * Theme.s3
                 scale: chipArea.pressed ? Theme.pressScale : 1
                 Behavior on scale { NumberAnimation { duration: chipArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                color: on ? Theme.platter : chipArea.containsMouse ? Theme.platterDim : "transparent"
+                color: on ? Qt.alpha(Theme.accent, 0.22) : chipArea.containsMouse ? Theme.wash(2) : "transparent"
+                border.width: 1
+                border.color: on ? Qt.alpha(Theme.accent, 0.42) : chipArea.containsMouse ? Theme.edge(1) : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                 Row {
                     id: chipRow
                     anchors.centerIn: parent
@@ -246,7 +249,7 @@ Item {
                         text: chip.modelData.n
                         size: Theme.tFootnote
                         tabular: true
-                        color: Theme.textTertiary
+                        color: chip.on ? Theme.accentText : Theme.textTertiary
                     }
                 }
                 MouseArea {
@@ -286,6 +289,7 @@ Item {
     ListView {
         id: list
         anchors { left: parent.left; right: parent.right; top: filterBar.bottom; bottom: parent.bottom; topMargin: Theme.s3 }
+        bottomMargin: Theme.s2
         clip: true
         spacing: 18
         boundsBehavior: Flickable.DragAndOvershootBounds
@@ -311,6 +315,7 @@ Item {
 
         FluidHighlight {
             parent: list.contentItem
+            radius: Theme.r3
             target: view.selectedRow || view.hoverRow || null
             ring: view.keyboard && view.selectedRow !== null
         }
@@ -339,8 +344,10 @@ Item {
         Rectangle {
             visible: list.height >= emptyTitle.implicitHeight + emptyBody.implicitHeight + height + 2 * parent.spacing
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 56; height: 56; radius: 28
+            width: Theme.sp(56); height: width; radius: height / 2
             color: Theme.platterDim
+            border.width: 1
+            border.color: Theme.edge(1)
             Icon {
                 anchors.centerIn: parent
                 color: Theme.textTertiary

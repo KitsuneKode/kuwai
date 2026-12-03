@@ -232,16 +232,20 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            width: 20; height: 20; radius: 10
+            width: Theme.sp(20); height: width; radius: height / 2
             opacity: search.text !== "" ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
             color: clearQueryArea.containsMouse ? Theme.pillHover : Theme.pill
+            border.width: 1
+            border.color: clearQueryArea.containsMouse ? Theme.edge(2) : Theme.edge(1)
+            Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+            Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
             Icon {
                 anchors.centerIn: parent
                 color: Theme.textPrimary
                 name: "x"
-                size: 11
+                size: Theme.sp(Theme.tCaption)
             }
             MouseArea {
                 id: clearQueryArea
