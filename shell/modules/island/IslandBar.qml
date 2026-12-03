@@ -1529,7 +1529,7 @@ Scope {
                         readonly property real dragK: win.panelTracking && win.pull > 0 ? Math.min(1, win.pull / Math.max(1, height)) : 0
                         scale: Theme.reduceMotion ? 1 : (leaving ? Math.min(0.95 + 0.05 * k, win.exitScale(width, height)) : 0.96 + 0.04 * k * Math.min(1, win.fitIn(width, height).w)) * (1 - 0.03 * dragK)
                         transformOrigin: Item.Top
-                        visible: opacity > 0.01 || win.panelHere
+                        visible: win.panelHere || opacity > 0.05
                         // Materialize: the content comes into focus while it drops the
                         // last few pixels out of the island, and goes back the same
                         // way. The blur layer exists only mid-transition (never at

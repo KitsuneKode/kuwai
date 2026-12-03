@@ -104,8 +104,9 @@ describe('a shape folding home never blinks (owner report 2026-12-03)', () => {
       expect(bar).toContain(mark);
   });
 
-  test('a panel on its way out takes no input: its buttons shrink with it and are not there to hit', () => {
+  test('a panel on its way out takes no input, and is gone once its fade is past seeing (under 5 %)', () => {
     expect(bar).toMatch(/readonly property bool leaving: !win\.panelHere\n\s+enabled: !leaving/);
+    expect(bar).toMatch(/visible: win\.panelHere \|\| opacity > 0\.05\n/);
   });
 
   test('a moment leaving hands over to the clock after handoffMs, not after its own exit', () => {
