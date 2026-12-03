@@ -19,6 +19,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell, WebKit
 
 
 SOFTWARE_RENDERERS = ("swiftshader", "llvmpipe", "softpipe", "software")
+FRAME_RATES = (30, 60)
 FADE_IN_SECONDS = 0.28
 PROBE_JS = (
     "(() => {"
@@ -49,6 +50,7 @@ class PondApp(Gtk.Application):
         self.ready = False
         self.renderer = ""
         self.paused = False
+        self.fps = FRAME_RATES[0]
         self.exit_code = 0
         self.win = None
         self.view = None
@@ -157,6 +159,11 @@ class PondApp(Gtk.Application):
         flag = "true" if self.paused else "false"
         self.view.evaluate_javascript(f"window.koi && window.koi.set({{paused:{flag}}})", -1, None, None, None, None, None)
 
+    def apply_fps(self):
+        if not self.ready or self.view is None:
+            return
+        self.view.evaluate_javascript(f"window.koi && window.koi.set({{fps:{self.fps}}})", -1, None, None, None, None, None)
+
     def on_stdin(self, fd, condition):
         if condition & GLib.IOCondition.IN:
             try:
@@ -179,6 +186,11 @@ class PondApp(Gtk.Application):
                 elif cmd == "resume":
                     self.paused = False
                     self.apply_pause()
+                elif cmd.startswith("fps "):
+                    rate = cmd[4:].strip()
+                    if rate.isdigit() and int(rate) in FRAME_RATES:
+                        self.fps = int(rate)
+                        self.apply_fps()
                 elif cmd == "quit":
                     self.cleanup()
                     self.quit()
@@ -240,6 +252,7 @@ class PondApp(Gtk.Application):
             return
         self.ready = True
         self.renderer = renderer
+        self.apply_fps()
         if self.probe_id:
             GLib.source_remove(self.probe_id)
             self.probe_id = 0

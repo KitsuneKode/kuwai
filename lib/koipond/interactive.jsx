@@ -11,14 +11,20 @@ const TAU = Math.PI * 2;
 const RINGS = 22;
 const SIDES = 10;
 const UNDER_SCALE = 0.25;
-const UNDER_EVERY = 3;
+const UNDER_MS = 50;
 const SPLASH_COOLDOWN_MS = 140;
 const WAKE_INTERVAL_MS = 30;
 const SPARK_INTERVAL_MS = 65;
 const MAX_DRAG_SPARKS = 120;
 const WHEEL_STEP_MAX = 0.22;
 const FLOW_MAX = 0.85;
-const STEP_MS = 1000 / 60;
+const POND_FPS = 30;
+const SIM_HZ = 60;
+const WAVE_HZ = 120;
+const MAX_FRAME_S = 0.05;
+const PACE_SAMPLES = 31;
+const PACE_GAP_MS = 100;
+const PACE_SLACK = 0.02;
 const VERT = "in vec3 position; out vec2 uv; void main(){ uv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }";
 const stripVersion = (src) => src.replace(/^#version 300 es\s*/, "");
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -582,11 +588,8 @@ function createPondController({
   reduced,
 }) {
   let paused = !!initialPaused;
-  let targetFps = initialFps > 0 ? initialFps : 60;
+  const pacer = createVsyncPacer(initialFps);
   let rafId = 0;
-  let nextRenderAt = 0;
-  let lastSimAt = 0;
-  let acc = 0;
 
   const flow = { x: 0, y: 0 };
   const pendingMove = { clientX: 0, clientY: 0, buttons: 0, dirty: false };
@@ -741,29 +744,16 @@ function createPondController({
     pond.current.x = flow.x;
     pond.current.y = flow.y;
 
-    acc += dt;
-    let steps = 0;
-    while (acc >= 1 / 60 && steps < 4) {
-      pond.step(1 / 60);
-      acc -= 1 / 60;
-      steps++;
-    }
-    if (acc > 0.05) acc = 0;
-    drawGpuPass();
+    const steps = Math.max(1, Math.ceil(dt * SIM_HZ - 1e-6));
+    for (let i = 0; i < steps; i++) pond.step(dt / steps);
+    drawGpuPass(dt);
   };
 
   const loop = (t) => {
     rafId = 0;
     if (paused || isContextLost()) return;
-    const frameMs = 1000 / targetFps;
-    if (nextRenderAt > 0 && t < nextRenderAt - 1.5) {
-      rafId = requestFrame(loop);
-      return;
-    }
-    nextRenderAt = nextRenderAt === 0 || t - nextRenderAt > frameMs * 2 ? t + frameMs : nextRenderAt + frameMs;
-    const dt = lastSimAt > 0 ? Math.max(0, Math.min(0.05, (t - lastSimAt) / 1000)) : 1 / 60;
-    lastSimAt = t;
-    renderFrame(t, dt);
+    const ms = pacer.tick(t);
+    if (ms > 0) renderFrame(t, Math.min(MAX_FRAME_S, ms / 1000));
     if (!paused && !reduced && !isContextLost()) rafId = requestFrame(loop);
   };
 
@@ -776,9 +766,7 @@ function createPondController({
 
   const startLoop = () => {
     if (paused || reduced || isContextLost() || rafId) return;
-    nextRenderAt = 0;
-    lastSimAt = 0;
-    acc = 0;
+    pacer.restart();
     rafId = requestFrame(loop);
   };
 
@@ -786,7 +774,7 @@ function createPondController({
     set(s) {
       const wasPaused = paused;
       if (typeof s.paused === "boolean") paused = s.paused;
-      if (typeof s.fps === "number" && s.fps > 0) targetFps = s.fps;
+      if (typeof s.fps === "number" && s.fps > 0) pacer.setTarget(s.fps);
       if (typeof s.rain === "number") pond.rain = s.rain;
       if (typeof s.size === "number" && s.size > 0) {
         setFishSizeRatio(s.size);
@@ -836,6 +824,9 @@ function createPondController({
     pond() {
       return pond;
     },
+    pacing() {
+      return { refreshHz: pacer.refreshHz(), every: pacer.every() };
+    },
   };
 
   return {
@@ -854,11 +845,78 @@ function createPondController({
   };
 }
 
+function createVsyncPacer(initialFps) {
+  const ring = new Float64Array(PACE_SAMPLES);
+  const sorted = new Float64Array(PACE_SAMPLES);
+  let count = 0;
+  let head = 0;
+  let target = initialFps > 0 ? initialFps : POND_FPS;
+  let period = 0;
+  let k = 1;
+  let lastTick = 0;
+  let owed = 0;
+  let first = true;
+
+  const measure = () => {
+    for (let i = 0; i < count; i++) {
+      const v = ring[i];
+      let j = i;
+      while (j > 0 && sorted[j - 1] > v) {
+        sorted[j] = sorted[j - 1];
+        j--;
+      }
+      sorted[j] = v;
+    }
+    const median = count & 1 ? sorted[count >> 1] : (sorted[count / 2 - 1] + sorted[count / 2]) / 2;
+    let span = 0;
+    let vsyncs = 0;
+    for (let i = 0; i < count; i++) {
+      span += ring[i];
+      vsyncs += Math.max(1, Math.round(ring[i] / median));
+    }
+    period = span / vsyncs;
+    k = Math.max(1, Math.floor((1000 / period / target) * (1 + PACE_SLACK)));
+  };
+
+  return {
+    tick(t) {
+      const gap = lastTick > 0 ? t - lastTick : 0;
+      lastTick = t;
+      if (gap > 0 && gap < PACE_GAP_MS) {
+        ring[head] = gap;
+        head = (head + 1) % PACE_SAMPLES;
+        if (count < PACE_SAMPLES) count++;
+        measure();
+      }
+      if (first || period <= 0) {
+        first = false;
+        owed = 0;
+        return 1000 / SIM_HZ;
+      }
+      owed += gap > 0 ? Math.max(1, Math.round(gap / period)) : 1;
+      if (owed < k) return 0;
+      const ms = owed * period;
+      owed = 0;
+      return ms;
+    },
+    setTarget(fps) {
+      if (fps > 0) target = fps;
+      if (period > 0) measure();
+    },
+    restart() {
+      lastTick = 0;
+      first = true;
+    },
+    refreshHz: () => (period > 0 ? 1000 / period : 0),
+    every: () => k,
+  };
+}
+
 function mountPond() {
   if (document.documentElement) document.documentElement.style.background = "#062a33";
   if (document.body) document.body.style.background = "#062a33";
 
-  const defaults = { look: "natural", fish: 10, rain: 0.25, pads: true, petals: true, fps: 60, paused: false, dpr: 1, size: 0.18 };
+  const defaults = { look: "natural", fish: 10, rain: 0.25, pads: true, petals: true, fps: POND_FPS, paused: false, dpr: 1, size: 0.18 };
   const settings = { ...defaults, ...(window.__koiInit || {}) };
   const dpr = Math.min(2, settings.dpr || window.devicePixelRatio || 1);
   let fishSizeRatio = settings.size || 0.18;
@@ -1131,9 +1189,9 @@ function mountPond() {
     U.useBake.value = 1;
   };
 
-  const drawGpuPass = () => {
+  const drawGpuPass = (dt = 1 / SIM_HZ) => {
     if (!pond || contextLost) return;
-    if (frameIndex % UNDER_EVERY === 0) {
+    if (frameIndex % Math.max(1, Math.round(UNDER_MS / 1000 / dt)) === 0) {
       drawUnderFast();
       underTex.needsUpdate = true;
     }
@@ -1150,7 +1208,8 @@ function mountPond() {
       const st = STRENGTH[rp.kind];
       drops[dropCount++].set(rp.x / pond.w, rp.y / pond.h, (st[0] * shortSide) / pond.w, st[1] * rp.power * 0.05);
     }
-    for (let i = 0; i < 2; i++) {
+    const waveSteps = clamp(Math.round(dt * WAVE_HZ), 1, 6);
+    for (let i = 0; i < waveSteps; i++) {
       waveMat.uniforms.state.value = waveStates[waveCur].texture;
       waveMat.uniforms.dropN.value = i === 0 ? dropCount : 0;
       renderer.setRenderTarget(waveStates[1 - waveCur]);
@@ -1163,6 +1222,22 @@ function mountPond() {
     renderer.render(composeScene, quadCam);
     frameIndex++;
     window.__frames = (window.__frames || 0) + 1;
+  };
+
+  const createPond = (cssW, cssH) => {
+    pond = new Pond({
+      width: cssW,
+      height: cssH,
+      fish: settings.fish,
+      fishSize: fishSizeRatio,
+      pads: settings.pads ? 4 : 0,
+      petals: settings.petals ? 10 : 0,
+      minnows: 4,
+      seed: 7,
+    });
+    pond.rain = settings.rain;
+    pond.style = settings.look;
+    pond.border = Math.min(cssW, cssH) * 0.06;
   };
 
   const fit = (force = false) => {
@@ -1189,19 +1264,7 @@ function mountPond() {
       underKey = uk;
     }
     if (!pond) {
-      pond = new Pond({
-        width: cssW,
-        height: cssH,
-        fish: settings.fish,
-        fishSize: fishSizeRatio,
-        pads: settings.pads ? 4 : 0,
-        petals: settings.petals ? 10 : 0,
-        minnows: 4,
-        seed: 7,
-      });
-      pond.rain = settings.rain;
-      pond.style = settings.look;
-      pond.border = Math.min(cssW, cssH) * 0.06;
+      createPond(cssW, cssH);
     } else if (cssW !== pond.w || cssH !== pond.h) {
       pond.resize(cssW, cssH);
       pond.border = Math.min(cssW, cssH) * 0.06;
@@ -1251,6 +1314,7 @@ function mountPond() {
   };
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  createPond(Math.max(1, Math.round(window.innerWidth)), Math.max(1, Math.round(window.innerHeight)));
   const controller = createPondController({
     pond,
     getRect: () => rect,
@@ -1271,7 +1335,7 @@ function mountPond() {
     cancelFrame: (id) => window.cancelAnimationFrame(id),
     nowMs: () => performance.now(),
     initialPaused: !!settings.paused,
-    initialFps: settings.fps > 0 ? settings.fps : 60,
+    initialFps: settings.fps > 0 ? settings.fps : POND_FPS,
     reduced,
   });
 

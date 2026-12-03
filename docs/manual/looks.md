@@ -89,6 +89,10 @@ The original 60 fps profile was measured on an i5-13450HX laptop with an RTX 405
 
 The 60 fps profile moves more pixels and copies decoded frames back from the GPU. Use the balanced profile to reduce playback load and render time. The wallpaper freezes at roughly 85% window coverage and releases the player after 10 seconds. Kuwai stops playback on battery unless you allow it in Settings.
 
+#### Live pond frame rate
+
+The live pond (`kuwai wall pond OUTPUT`) paints at about 30 frames a second. It measures the screen's refresh and paints on every *k*-th refresh, the same *k* each time, so no frame is held longer than the others: 33 fps on a 165 Hz screen (every 5th refresh), 33.3 on 200 Hz, 36 on 144 Hz and 30 on 60 or 120 Hz. The fish swim at the same speed at any rate. **Settings → Screensaver → Live wallpaper → Koi pond frame rate → 60** paints on every *k*-th refresh at 60 or more instead: 82.5 fps on 165 Hz, 66.7 on 200 Hz. It changes the running pond at once.
+
 #### Interaction
 
 koipond's own Linux wallpaper reacts to the pointer: wakes, splashes and feeding. It is not part of kuwai. It would keep a browser engine and the water simulation running on every screen while the desktop shows, which costs more than the most expensive line above, and it needs pointer input on the wallpaper layer. The screensaver can't use a tap ripple, because any input ends it. A ripple drawn over the wallpaper where you click an empty desktop would cost nothing at rest, but the fish wouldn't react, so it would read as a sticker on the water. Neither is planned.

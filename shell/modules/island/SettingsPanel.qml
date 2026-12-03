@@ -1417,6 +1417,17 @@ FocusScope {
                     label: "Keep playing on battery"; detail: "Off: it pauses on battery to save power"
                     Toggle { on: Settings.liveOnBattery; onToggled: Settings.set("liveOnBattery", !Settings.liveOnBattery) }
                 }
+                SettingsRow {
+                    key: "pondFps"
+                    label: "Koi pond frame rate"
+                    detail: Settings.pondFps === 60 ? "Smoothest, for about twice the power of 30"
+                          : "Paints on every few screen refreshes, the same number each time, for about half the power of 60"
+                    Segmented {
+                        options: [{ id: "30", label: "30" }, { id: "60", label: "60" }]
+                        current: String(Settings.pondFps)
+                        onPicked: id => Settings.set("pondFps", Number(id))
+                    }
+                }
             }
         }
     }

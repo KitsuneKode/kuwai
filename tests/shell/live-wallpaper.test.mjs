@@ -132,6 +132,17 @@ test('interactive pond pauses over stdin when covered instead of respawning on w
   expect(qml).toMatch(/pondProc\.write\(pondPaused \? "pause\\n" : "resume\\n"\)/);
 });
 
+test('interactive pond takes its frame rate from Settings.pondFps at start and when it changes', () => {
+  const qml = read('shell/modules/wallpaper/LiveWallpaper.qml');
+  expect(qml).toMatch(/readonly property int pondFps: Settings\.pondFps/);
+  expect(qml).toMatch(/onPondFpsChanged: if \(pondProc\.running\) pondProc\.write\("fps " \+ pondFps \+ "\\n"\)/);
+  expect(qml).toMatch(/onStarted: \{[^}]*write\("fps " \+ slot\.pondFps \+ "\\n"\)/);
+  const schema = JSON.parse(read('shell/config/settings-schema.json'));
+  const entry = schema.settings.find(e => e.key === 'pondFps');
+  expect(entry.default).toBe(30);
+  expect(entry.enum).toEqual([30, 60]);
+});
+
 test('interactive pond deep-cover sleep gates on still readiness, avoids uncover-before-exit crash backoff, and retries cleanly after genuine crash', () => {
   const qml = read('shell/modules/wallpaper/LiveWallpaper.qml');
   const expr = (re) => qml.match(re)[1];
