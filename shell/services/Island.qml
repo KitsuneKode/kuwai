@@ -183,6 +183,13 @@ Singleton {
         notchMenu = false;
         notchMenuScreen = "";
     }
+    function lock() {
+        closeNotchMenu();
+        close();
+        if (Quickshell.env("KUWAI_DRYRUN") === "1") return;
+        lockDelay.restart();
+    }
+    Timer { id: lockDelay; interval: 220; onTriggered: Quickshell.execDetached([Paths.bin + "/kuwai", "lock"]) }
     Connections {
         target: Saver
         function onLockedChanged() { if (Saver.locked) root.closeNotchMenu(); }
@@ -323,6 +330,7 @@ Singleton {
         function onScreensChanged() {
             const here = n => Quickshell.screens.some(x => x.name === n);
             if (root.panel !== "" && root.screen !== "" && !here(root.screen)) root.close();
+            if (root.notchMenu && root.notchMenuScreen !== "" && !here(root.notchMenuScreen)) root.closeNotchMenu();
             if (Notifs.centerOpen && Notifs.centerScreen !== "" && !here(Notifs.centerScreen)) Notifs.setCenter(false, "pointer");
         }
     }
