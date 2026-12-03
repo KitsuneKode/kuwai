@@ -512,11 +512,12 @@ Singleton {
             if (!showing && Date.now() - root.powerToldAt < 20000) return;
             root.powerToldAt = Date.now();
             root.toldDone = !UPower.onBattery && root.holding();
-            root.showCard(root.powerCard(), 4000);
+            root.showPower(4000);
             powerEstimate.restart();
         }
     }
-    Timer { id: powerEstimate; interval: 3500; onTriggered: if (root.card && root.card.key === "power") root.showCard(root.powerCard(), 3000) }
+    function showPower(ms) { return showCard(powerCard(), ms); }
+    Timer { id: powerEstimate; interval: 3500; onTriggered: if (root.card && root.card.key === "power") root.showPower(3000) }
     // Done charging, once each time it's plugged in: to the full, or to the
     // charge limit (it then runs on power, the battery left alone).
     property bool toldDone: false
