@@ -26,8 +26,9 @@ Item {
     property string value: ""
     property color tone: Theme.textSecondary
     property string tip: ""
+    property bool interactive: true
     readonly property alias hovered: area.containsMouse
-    activeFocusOnTab: true
+    activeFocusOnTab: interactive
     Accessible.role: Accessible.Button
     Accessible.name: tip || (wordmark + " " + value).trim() || "Open details"
     Accessible.onPressAction: mark.clicked()
@@ -165,6 +166,8 @@ Item {
         id: area
         anchors.fill: parent
         anchors.margins: -Theme.s1 / 2         // 22 px drawn, 26 px to hit (WCAG's 24 px least)
+        enabled: mark.interactive
+        visible: mark.interactive
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: mark.clicked()

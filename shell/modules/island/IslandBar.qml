@@ -331,11 +331,12 @@ Scope {
             function inZone(slack) {
                 return onThisScreen && Proximity.inZone(localX - screen.width / 2, localY, zoneW, restH + top, slack);
             }
-            // On a capsule beside the island, or within 10 px of one (the margin
-            // the workspace pills have): that is where the pointer is going.
+            // On a capsule beside the island or its card, within 10 px of one, or
+            // coming up under one inside the zone: that is where the pointer is going.
             // It neither brings the island's details out nor lets them fold, so
-            // nothing moves under a hand that has arrived.
-            readonly property bool onCapsule: onThisScreen && split.hitAt(localX - (screen.width - width) / 2, localY, 10)
+            // nothing moves under a hand that has arrived or is arriving.
+            readonly property real splitX: localX - (screen.width - width) / 2
+            readonly property bool onCapsule: onThisScreen && (split.hitAt(splitX, localY, 10) || split.cardAt(splitX, localY) || (split.laneAt(splitX, 10) && inZone(20)))
             property int zoneHits: 0
             property bool nearHeld: false
             function holdNear() { near = false; zoneHits = 0; nearHeld = true; }

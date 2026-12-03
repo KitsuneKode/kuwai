@@ -227,7 +227,7 @@ def test_pointer_lands_within_two_px_on_a_known_surface(monitors):
 
 
 @needs_sandbox
-@pytest.mark.parametrize("name", ["notch", "bluetooth-forget"])
+@pytest.mark.parametrize("name", ["notch", "bluetooth-forget", "hover-cards"])
 def test_real_pointer_scenarios(name, tmp_path):
     rc, res, _ = call_sbx("scenario", name, "--worktree", str(ROOT), "--out", str(tmp_path / name), timeout=240)
     assert rc == 0 and res["ok"], json.dumps(res)[:2000]
