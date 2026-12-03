@@ -50,8 +50,29 @@ Item {
     // A live activity has the stage: the other activities step aside (it sat
     // between a ring and its own value); privacy dots and warnings stay.
     readonly property bool stageTaken: compact && !mini
-    readonly property bool compact: (Settings.islandRest === "minimal" || Settings.islandTucked || (Settings.islandRest === "auto" && takeover))
+    readonly property bool wantCompact: (Settings.islandRest === "minimal" || Settings.islandTucked || (Settings.islandRest === "auto" && takeover))
                                     && !Island.peek && !bar.near && (!bar.hovered || bar.holdCompact)
+    property bool compact: wantCompact
+    property real detail: 1
+    onWantCompactChanged: {
+        detailOut.stop();
+        detailIn.stop();
+        if (Theme.reduceMotion || !onScreen) { compact = wantCompact; detail = 1; return; }
+        if (wantCompact) { if (!compact) detailOut.start(); return; }
+        if (compact) detail = 0;
+        compact = false;
+        detailIn.start();
+    }
+    SequentialAnimation {
+        id: detailOut
+        NumberAnimation { target: rest; property: "detail"; to: 0; duration: Theme.durExit; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        ScriptAction { script: { rest.compact = true; detailIn.start(); } }
+    }
+    SequentialAnimation {
+        id: detailIn
+        PauseAnimation { duration: Theme.handoffMs * 3 }
+        NumberAnimation { target: rest; property: "detail"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    }
     // On the small marks (agents, the dots): their tips and clicks, not a grown island.
     // Each of these answers for itself (its own tip, preview or click), so the
     // island holds still over them. T3 in the middle (t3centre, while music
@@ -126,14 +147,14 @@ Item {
         easing.bezierCurve: Theme.easeOut
     }
     // A hello already on stage when this row is built (fresh login) starts hidden too.
-    Component.onCompleted: { if (helloFocus) chromeReveal = 0; if (!Media.playing) pauseStaleT.restart(); }
+    Component.onCompleted: { if (helloFocus) chromeReveal = 0; if (!Media.playing) pauseStaleT.restart(); if (Moments.now) lastMoment = Moments.now; }
     Connections {
         target: Moments
         function onNowChanged() {
             if (Moments.now && Moments.now.kind === "hello" && rest.activity === "moment") {
                 chromeRevealAnim.stop();
                 rest.chromeReveal = 0;
-            } else if (rest.chromeReveal < 0.99) {
+            } else if (rest.chromeReveal < 0.99 && !chromeAfterMoment.running) {
                 chromeRevealAnim.from = rest.chromeReveal;
                 chromeRevealAnim.restart();
             }
@@ -248,7 +269,15 @@ Item {
     property real actReveal: 1
     property string lastActivity: ""
     onActivityChanged: {
-        if (activity !== "moment" && chromeReveal < 0.99) { chromeRevealAnim.from = chromeReveal; chromeRevealAnim.restart(); }
+        if (lastActivity === "moment" && activity !== "moment" && onScreen && !Theme.reduceMotion) {
+            momentGhost.show = momentGhost.width > 0 ? 1 : 0;
+            trailGhost.show = trailGhost.width > 0 ? 1 : 0;
+            momentOut.restart();
+            chromeRevealAnim.stop();
+            chromeReveal = 0;
+            chromeAfterMoment.restart();
+        }
+        if (activity !== "moment" && chromeReveal < 0.99 && !chromeAfterMoment.running) { chromeRevealAnim.from = chromeReveal; chromeRevealAnim.restart(); }
         if (lastActivity !== "" && lastActivity !== "moment" && activity !== lastActivity && !Theme.reduceMotion && actGhost.width > 0) {
             const at = actChip.mapToItem(rest, 0, 0);
             actOut.stop();
@@ -258,7 +287,53 @@ Item {
             actOut.restart();
         }
         if (activity !== "" && activity !== "moment" && !Theme.reduceMotion) { actReveal = 0; actIn.restart(); }
+        if (activity === "moment") { Qt.callLater(placeMomentGhosts); momentSettled.restart(); }
         lastActivity = activity;
+    }
+    function placeMomentGhosts() {
+        if (activity !== "moment" || !onScreen || Theme.reduceMotion) return;
+        for (const g of [momentGhost, trailGhost]) {
+            const at = g.sourceItem.mapToItem(rest, 0, 0);
+            g.x = at.x;
+            g.y = at.y;
+            g.width = g.sourceItem.visible ? g.sourceItem.width : 0;
+            g.height = g.sourceItem.height;
+            g.scheduleUpdate();
+        }
+        momentHeld = true;
+    }
+    Timer { id: momentSettled; interval: Theme.settleMs * 3; onTriggered: rest.placeMomentGhosts() }
+    Connections {
+        target: Moments
+        function onNowChanged() { if (rest.activity === "moment") { Qt.callLater(rest.placeMomentGhosts); momentSettled.restart(); } }
+    }
+    ShaderEffectSource {
+        id: momentGhost
+        sourceItem: momentLead
+        live: false
+        hideSource: false
+        property real show: 0
+        opacity: Math.max(0.002, show)
+        visible: rest.momentHeld
+    }
+    ShaderEffectSource {
+        id: trailGhost
+        sourceItem: momentTrail
+        live: false
+        hideSource: false
+        property real show: 0
+        opacity: Math.max(0.002, show)
+        visible: rest.momentHeld
+    }
+    property bool momentHeld: false
+    Timer { id: chromeAfterMoment; interval: Theme.durExit; onTriggered: { chromeRevealAnim.from = rest.chromeReveal; chromeRevealAnim.restart(); } }
+    property var lastMoment: ({})
+    Connections { target: Moments; function onNowChanged() { if (Moments.now) rest.lastMoment = Moments.now; } }
+    ParallelAnimation {
+        id: momentOut
+        onFinished: if (rest.activity !== "moment") rest.momentHeld = false
+        NumberAnimation { target: momentGhost; property: "show"; to: 0; duration: Theme.durExit; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        NumberAnimation { target: trailGhost; property: "show"; to: 0; duration: Theme.durExit; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     }
     ShaderEffectSource {
         id: actGhost
@@ -287,6 +362,7 @@ Item {
 
     Row {
       id: leftGroup
+      onXChanged: rest.placeMomentGhosts()
       anchors.verticalCenter: parent.verticalCenter
       // Placed by x, not by switching anchors (anchors toggled by bindings
       // kept stale edges: the right group stayed on the hidden clock and sat
@@ -296,11 +372,12 @@ Item {
          : mini ? clock.x - 12 - leftW
          : 0
       spacing: 10
-    SysMarks { id: leadSys; bar: rest.bar; updateOffStage: Updates.running && rest.activity !== "update"; visible: rest.mini && any && !rest.helloFocus && !Settings.islandSplit && rest.shows("sys"); anchors.verticalCenter: parent.verticalCenter }
+    SysMarks { id: leadSys; opacity: rest.detail; bar: rest.bar; updateOffStage: Updates.running && rest.activity !== "update"; visible: rest.mini && any && !rest.helloFocus && !Settings.islandSplit && rest.shows("sys"); anchors.verticalCenter: parent.verticalCenter }
     // Mini notch, T3 at work: its name leads the time and its count trails
     // it (t3mark), a live activity's two sides with the time between.
     RestMark {
         id: t3word
+        opacity: rest.detail
         visible: rest.mini && T3Code.total > 0 && !rest.helloFocus && !rest.musicSides && !Settings.islandSplit && rest.shows("t3")
         anchors.verticalCenter: parent.verticalCenter
         wordmark: "T3"
@@ -313,10 +390,11 @@ Item {
     // A moment (services/Moments): earbuds connecting, Focus, low battery.
     Row {
         id: momentLead
+        onXChanged: rest.placeMomentGhosts()
         visible: rest.activity === "moment"
         anchors.verticalCenter: parent.verticalCenter
         spacing: 8
-        readonly property var m: Moments.now || ({})
+        readonly property var m: Moments.now || rest.lastMoment
         Item {
             visible: !!parent.m.glyph || !!parent.m.image
             width: 22; height: 22
@@ -327,7 +405,7 @@ Item {
                 radius: momentLead.m.round ? width / 2 : 0
                 color: "transparent"
                 visible: momentPic.status === Image.Ready
-                Image { id: momentPic; anchors.fill: parent; source: momentLead.m.image || ""; sourceSize: Qt.size(44, 44); fillMode: momentLead.m.round ? Image.PreserveAspectCrop : Image.PreserveAspectFit; asynchronous: true; mipmap: true }
+                Image { id: momentPic; onStatusChanged: if (status === Image.Ready) Qt.callLater(rest.placeMomentGhosts); anchors.fill: parent; source: momentLead.m.image || ""; sourceSize: Qt.size(44, 44); fillMode: momentLead.m.round ? Image.PreserveAspectCrop : Image.PreserveAspectFit; asynchronous: true; mipmap: true }
             }
             Rectangle {
                 visible: !!momentLead.m.t3Badge && momentPic.status === Image.Ready && momentT3Badge.status === Image.Ready
@@ -505,7 +583,7 @@ Item {
         Tip { text: rest.activityDetail; shown: actHover.hovered; below: true }
     }
 
-    Capsules { id: pills; bar: rest.bar; tips: false; visible: Settings.restWorkspaces && !rest.compact && !rest.helloFocus; opacity: rest.chromeReveal; anchors.verticalCenter: parent.verticalCenter }
+    Capsules { id: pills; bar: rest.bar; tips: false; visible: Settings.restWorkspaces && !rest.compact && !rest.helloFocus; opacity: rest.chromeReveal * rest.detail; anchors.verticalCenter: parent.verticalCenter }
     }
 
     // ── The time, centred ────────────────────────────────────────────────
@@ -517,11 +595,12 @@ Item {
     onHintChanged: { if (hint) { shownHint = hint; hintOut.stop(); } else hintOut.restart(); }
     Timer { id: hintOut; interval: 120; onTriggered: rest.shownHint = null }   // no flicker gliding pill to pill
     readonly property real hintOn: shownHint && !compact ? 1 : 0
+    property real hintFade: hintOn
+    Behavior on hintFade { NumberAnimation { duration: rest.hintOn ? Theme.hoverMs : Theme.colorMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     Item {
         id: hintBox
         visible: opacity > 0.01
-        opacity: rest.hintOn * rest.chromeReveal
-        Behavior on opacity { NumberAnimation { duration: rest.hintOn ? Theme.hoverMs : Theme.colorMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        opacity: rest.hintFade * rest.chromeReveal
         x: clock.x + clock.width / 2 - width / 2
         anchors.verticalCenter: parent.verticalCenter
         width: hintRow.implicitWidth
@@ -572,6 +651,7 @@ Item {
     // keeps the two sides, and T3 ③ takes the middle where the time was.
     RestMark {
         id: t3centre
+        opacity: rest.detail
         // Not during a moment: its words run through the middle (they overlapped).
         // (Split island: T3 has its own pill beside the island instead.)
         visible: rest.stageTaken && T3Code.total > 0 && !rest.momentUnified && !rest.helloFocus && rest.activity !== "moment" && !Settings.islandSplit
@@ -595,8 +675,8 @@ Item {
     IslandClock {
         id: clock
         visible: rest.clockShown && !rest.clockHidden
-        opacity: (1 - rest.hintOn) * rest.chromeReveal
-        Behavior on opacity { NumberAnimation { duration: rest.hintOn ? Theme.colorMs : Theme.hoverMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        opacity: (1 - rest.hintFade) * rest.chromeReveal * (rest.activity === "" ? 1 : rest.detail)
+        onVisibleChanged: if (visible) clockX.settle()
         now: rest.bar.now; size: Theme.tHeadline
         rounded: false
         weight: Theme.wMedium
@@ -618,7 +698,7 @@ Item {
     Label {
         id: soonLabel
         visible: rest.mini && rest.soonText !== "" && !rest.helloFocus && rest.shows("soon")
-        opacity: rest.chromeReveal
+        opacity: rest.chromeReveal * rest.detail
         x: clock.x + clock.width + 12
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(implicitWidth, 220)
@@ -630,6 +710,7 @@ Item {
 
     Row {
       id: rightGroup
+      onXChanged: rest.placeMomentGhosts()
       opacity: rest.chromeReveal
       visible: !rest.helloFocus || rest.chromeReveal > 0.01
       anchors.verticalCenter: parent.verticalCenter
@@ -719,6 +800,7 @@ Item {
     Row {
         id: statusRow
         visible: rightGroup.statusAny
+        opacity: rest.detail
         spacing: 7
         anchors.verticalCenter: parent.verticalCenter
         // (First: the count hugs the time, its name sits the other side.)
@@ -838,10 +920,11 @@ Item {
     // The moment's state: a battery ring, or "On", or "20 %" with a battery.
     Row {
         id: momentTrail
+        onXChanged: rest.placeMomentGhosts()
         visible: rest.activity === "moment" && !rest.momentUnified
         anchors.verticalCenter: parent.verticalCenter
         spacing: 6
-        readonly property var m: Moments.now || ({})
+        readonly property var m: Moments.now || rest.lastMoment
         Label {
             visible: (parent.m.ring === undefined || parent.m.ring < 0 || parent.m.kind !== "device")
                      && parent.m.kind !== "hello" && parent.m.kind !== "focus" && parent.m.kind !== "caffeine"

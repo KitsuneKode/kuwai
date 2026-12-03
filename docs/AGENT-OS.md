@@ -27,6 +27,7 @@ kuwai-sandbox-session input k7q2 key SUPER+W
 kuwai-sandbox-session input k7q2 text "hello"
 kuwai-sandbox-session launch k7q2 -- kitty --title test sh -c "sleep 30"
 kuwai-sandbox-session capture k7q2 --output HEADLESS-1 --crop 800x200+560+0 --layers --elements
+kuwai-sandbox-session record  k7q2 --crop 1000x140+460+0 --ms 800 --out /tmp/k/film
 kuwai-sandbox-session ipc   k7q2 island state
 kuwai-sandbox-session hypr  k7q2 monitors
 kuwai-sandbox-session logs  k7q2 --errors
@@ -39,6 +40,8 @@ kuwai-sandbox-session stop  --all
 Monitor specifications (`--monitors`) accept presets `single` (`1920x1080@60:1`) and `dual` (`1920x1200@60:1.25,2560x1440@60:1`), or comma-separated `WxH[@HZ][:SCALE][+X+Y]` (shorthand `WxH@SCALE` such as `2560x1440@1,1920x1080@1.25` is also accepted).
 
 `hypr` allows only read-only queries (`monitors [all]`, `workspaces`, `activeworkspace`, `clients`, `activewindow`, `layers`, `binds`, `configerrors`, `devices`, `getoption <name>`, `cursorpos`, `version`, `rollinglog`, `globalshortcuts`, `layouts`, `workspacerules`, `animations`). Mutating requests (`eval`, `repl`, `dispatch`, `keyword`, `kill`, `output`, `plugin`, `setprop`, `reload`) are rejected with `hypr_query_not_allowed`.
+
+`record` films a region as fast as grim goes (about 40 frames a second at 1000 × 140): frames land as `NNN-<ms>.png`, the time since filming began. Start it, then drive the change from another call (`ipc`, `input`) while it runs: requests are served side by side, so a transition can be caught from its first frame. Apps started with `launch` stay up after the request returns.
 
 ### JSON envelope and exit codes
 

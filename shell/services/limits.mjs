@@ -209,3 +209,61 @@ export function carouselLimits(quotaExhausted, quotaApproaching, sessionLimited,
     }
     return out;
 }
+
+/**
+ * @typedef {{ label: string, used: number, resetsAt: number, out: boolean, near: boolean }} CardWindowIn
+ * @typedef {{ id: string, brand: string, name: string, windows: CardWindowIn[] }} CardAccountIn
+ * @typedef {{ label: string, leftPct: number, left: number, tone: "out" | "near" | "", reset: string }} CardLine
+ * @typedef {{ id: string, brand: string, name: string, tone: "out" | "near" | "", lines: CardLine[] }} CardGroup
+ */
+
+/**
+ * The usage capsule's hover card: each account's windows (Session, Weekly)
+ * with how much is left and when it resets, the most urgent account first
+ * (one out before one near, sooner back first; then the least left), whole
+ * accounts only, at most `maxLines` window lines; `more` is how many
+ * accounts wait behind the click.
+ * @param {CardAccountIn[]} accounts
+ * @param {number} now
+ * @param {number} maxLines
+ * @returns {{ groups: CardGroup[], more: number }}
+ */
+export function usageCard(accounts, now, maxLines) {
+    /** @param {CardWindowIn} w */
+    const rank = w => w.out ? 0 : w.near ? 1 : 2;
+    const scored = (accounts || []).filter(a => a && (a.windows || []).length).map((a, order) => {
+        const lines = a.windows.map(w => {
+            const used = Math.max(0, Math.min(1, Number(w.used) || 0));
+            const at = Number(w.resetsAt) || 0;
+            /** @type {CardLine} */
+            const line = {
+                label: String(w.label || "Quota"),
+                left: 1 - used,
+                leftPct: Math.round((1 - used) * 100),
+                tone: w.out ? "out" : w.near ? "near" : "",
+                reset: at > now ? compactDuration(at - now) : ""
+            };
+            return { line, rank: rank(w), left: 1 - used, at: at > now ? at : Infinity };
+        });
+        const worst = lines.reduce((m, x) => (x.rank < m.rank || (x.rank === m.rank && (x.rank === 0 ? x.at < m.at : x.left < m.left))) ? x : m, lines[0]);
+        return { a, order, lines, worst };
+    });
+    scored.sort((x, y) => (x.worst.rank - y.worst.rank)
+        || (x.worst.rank === 0 ? x.worst.at - y.worst.at : x.worst.left - y.worst.left)
+        || (x.order - y.order));
+    /** @type {CardGroup[]} */
+    const groups = [];
+    let used = 0;
+    for (const s of scored) {
+        if (groups.length && used + s.lines.length > maxLines) break;
+        used += s.lines.length;
+        groups.push({
+            id: String(s.a.id || ""),
+            brand: String(s.a.brand || ""),
+            name: String(s.a.name || ""),
+            tone: s.worst.line.tone,
+            lines: s.lines.map(x => x.line)
+        });
+    }
+    return { groups, more: scored.length - groups.length };
+}

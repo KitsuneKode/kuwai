@@ -202,7 +202,6 @@ Scope {
             // high-scale output); panels then fit inside it (panelSize).
             readonly property real maxWinW: Math.min(1120, Theme.screenSize(modelData, "width", 1120))
             readonly property real maxWinH: Math.min(640, Theme.screenSize(modelData, "height", 664) - 24)
-            readonly property bool splitActive: Object.keys(split.demand).some(k => split.demand[k]) || split.pills.some(p => p.visible) || split.hasHidden
             readonly property bool notchMenuOpen: Island.notchMenu && (Island.notchMenuScreen === "" || Island.notchMenuScreen === screenName) && !Saver.showing && !Saver.locked && !Saver.screensOff
             readonly property bool expandWanted: panelHere || bannerHere || peekHere || deviceHere || grown || notchMenuOpen || split.hoverCardOut
                 || m.value > 0.005 || pv.value > 0.005 || bv.value > 0.005 || nv.value > 0.005 || dv.value > 0.005 || wv.value > 0.005 || voxWords
@@ -215,7 +214,6 @@ Scope {
                 else collapseHold.restart();
             }
             Timer { id: collapseHold; interval: PanelSwipe.COLLAPSE_HOLD_MS; onTriggered: if (!win.expandHeld) win.islandExpanded = false }
-            readonly property real restWinW: Math.min(maxWinW, Math.max(520, Math.ceil((Math.max(restW, nearStrip.visible ? nearStrip.width : 0) + 96) / 64) * 64))
             readonly property real screenW: Theme.screenSize(modelData, "width", 1120)
             readonly property var voxStage: DL.stage({ phase: DictationLive.phase, here: voxHere, away: Saver.showing || Saver.locked || Saver.screensOff,
                 panel: panelHere ? Island.panel : "", grown: grown, banner: bannerHere, peek: peekHere, device: deviceHere,
@@ -224,7 +222,7 @@ Scope {
             readonly property bool voxSplit: voxStage.mode === "split"
             readonly property real voxNeedW: 2 * (targetW / 2 + 14 + Theme.s2 + voxSat.naturalW + Theme.s4)
             readonly property string voxSeat: !showBar ? "alone" : voxNeedW <= screenW ? "beside" : "below"
-            implicitWidth: Math.max(islandExpanded || splitActive ? maxWinW : restWinW, voxSplit || voxSat.out ? Math.min(screenW, voxNeedW) : 0)
+            implicitWidth: Math.max(maxWinW, voxSplit || voxSat.out ? Math.min(screenW, voxNeedW) : 0)
             implicitHeight: islandExpanded ? maxWinH : Math.min(72, maxWinH)
             exclusiveZone: showBar && !tucked && !screenFullscreen ? restH + top + (notch ? 2 : 6) : 0
             color: "transparent"
@@ -1035,7 +1033,6 @@ Scope {
                 function onShowSecondsChanged() { win.now = new Date(); clockTick.interval = clockTick.next(); clockTick.restart(); }
             }
 
-            Component { id: activitiesPanel; IslandActivities { sourceSplit: split } }
             Component { id: calendarPanel; CalendarPanel {} }
             Component { id: powerPanel; PowerPanel {} }
             Component { id: launcherPanel; LauncherPanel {} }
@@ -1187,7 +1184,7 @@ Scope {
                 // Without the bar it is only there for a panel: it fades in as it grows.
                 opacity: (win.showBar ? (win.outNow ? 1 : 0) : Math.max(0, Math.min(1, Math.max(pv.value, bv.value, nv.value, dv.value) * 2.5)))
                          * (win.filmRest ? Math.max(0, Math.min(1, sh.value / Math.max(1, win.restH))) : 1)
-                Behavior on opacity { enabled: win.tucked || !win.outNow; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                Behavior on opacity { enabled: win.tucked || !win.outNow; NumberAnimation { duration: win.outNow ? Theme.enterMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
                 HoverHandler {
                     id: frameHover
@@ -1375,6 +1372,7 @@ Scope {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: Math.round((win.restH - height) / 2)
                         opacity: Math.max(0, 1 - Math.max(m.value, pv.value, bv.value, nv.value, dv.value) * 2)
+                                 * Math.max(0, Math.min(1, (frame.height / Math.max(1, win.restH) - 0.5) / 0.4))
                         visible: opacity > 0.01
                     }
 
@@ -1512,7 +1510,7 @@ Scope {
                     Loader {
                         id: deviceLoader
                         active: win.deviceHere || dv.value > 0.01
-                        readonly property real cardW: win.alarmCard ? Theme.cardW : Theme.cardWNarrow
+                        readonly property real cardW: alarmKind ? Theme.cardW : Theme.cardWNarrow
                         x: Math.round((body.width - cardW) / 2)
                         readonly property real k: win.reveal(dv.value, win.deviceHere)
                         readonly property real lift: win.deviceHere ? Math.max(0, win.pull) : 0
@@ -1710,7 +1708,7 @@ Scope {
                             active: win.panelHere || pv.value > 0.01
                             focus: true
                             onStatusChanged: if (status === Loader.Error && win.panelHere) { console.warn("island: the " + win.shownPanel + " panel didn't build; closing it"); Island.close(); }
-                            sourceComponent: ({ activities: activitiesPanel, calendar: calendarPanel, power: powerPanel, launcher: launcherPanel, settings: settingsPanel, system: systemPanel, theme: themePanel, keys: keysPanel, switcher: switcherPanel, updates: updatesPanel, media: mediaPanel, agents: agentsPanel, usage: usagePanel, read: readPanel, cleanup: cleanupPanel, notifications: centerPanel, controls: centerPanel, welcome: welcomePanel, meeting: meetingPanel, dictation: dictationPanel, commands: commandsPanel })[win.shownPanel] || null
+                            sourceComponent: ({ calendar: calendarPanel, power: powerPanel, launcher: launcherPanel, settings: settingsPanel, system: systemPanel, theme: themePanel, keys: keysPanel, switcher: switcherPanel, updates: updatesPanel, media: mediaPanel, agents: agentsPanel, usage: usagePanel, read: readPanel, cleanup: cleanupPanel, notifications: centerPanel, controls: centerPanel, welcome: welcomePanel, meeting: meetingPanel, dictation: dictationPanel, commands: commandsPanel })[win.shownPanel] || null
                             onLoaded: if (item && item.inStrip !== undefined) item.inStrip = win.sectioned && !Island.canBack
                         }
                         PanelEdgeSwipe {

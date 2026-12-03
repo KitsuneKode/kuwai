@@ -144,6 +144,7 @@ def judge(frame: dict, image=None) -> list[Fault]:
     panel = (0.0, 0.0, float(frame["w"]), float(frame["h"]))
     worst = frame.get("kind") == "worst"
     midway = bool(frame.get("midway"))
+    moving = bool(frame.get("motion"))
     out: list[Fault] = []
 
     def add(rule, level, what, box=None):
@@ -166,6 +167,10 @@ def judge(frame: dict, image=None) -> list[Fault]:
             left, _, right, _ = _outside(box, t["clip"])
             if (left or right) and not (image is not None and _faded_at_side(image, shown, t["clip"], right >= left, scale)):
                 add("cut-off", "fail", f"{_label(t)} is cut at the side of its scrolling area by {max(left, right):.0f} px", shown)
+        elif moving:
+            over = _outside(box, frame_of) if t["clip"] and t.get("op", 1) >= 0.9 and not glyph else (0, 0, 0, 0)
+            if max(over) > 1:
+                add("cut-moving", "fail", f"{_label(t)} is at full strength and cut {max(over):.0f} px by the shape it sits in while it moves: content leaves before the shape closes and arrives once it fits", _inter(box, panel))
         elif not midway:
             over = _outside(box, frame_of)
             if any(over):

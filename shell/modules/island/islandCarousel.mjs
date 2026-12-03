@@ -79,6 +79,35 @@ function sessionState(s) {
 }
 
 /**
+ * Each provider once (Claude, Devin…, never Devin twice), with how many of its
+ * sessions there are and its most urgent state: up to `max` of them, the most
+ * used, with one that needs you always among them; ordered by state (needs
+ * you first), then by use.
+ * @param {{ agent: string, state: string, key: string }[]} items
+ * @param {number} max
+ * @returns {{ agent: string, state: string, key: string, count: number }[]}
+ */
+export function distinctMarks(items, max) {
+    /** @type {Record<string, { agent: string, state: string, key: string, count: number, first: number }>} */
+    const by = {};
+    /** @type {{ agent: string, state: string, key: string, count: number, first: number }[]} */
+    const list = [];
+    (items || []).forEach((it, i) => {
+        const k = String(it.agent || "agent").toLowerCase();
+        let e = by[k];
+        if (!e) list.push(e = by[k] = { agent: it.agent, state: it.state, key: k, count: 0, first: i });
+        e.count++;
+        if ((STATE_RANK[it.state] ?? 9) < (STATE_RANK[e.state] ?? 9)) e.state = it.state;
+    });
+    const rank = (/** @type {{ state: string }} */ e) => STATE_RANK[e.state] ?? 9;
+    let pick = list.slice().sort((a, b) => (b.count - a.count) || (rank(a) - rank(b)) || (a.first - b.first)).slice(0, max);
+    const asking = list.filter(e => e.state === "needs" && !pick.includes(e)).sort((a, b) => b.count - a.count || a.first - b.first)[0];
+    if (asking && pick.length) pick = pick.slice(0, pick.length - 1).concat([asking]);
+    return pick.sort((a, b) => (rank(a) - rank(b)) || (b.count - a.count) || (a.first - b.first))
+        .map(e => ({ agent: e.agent, state: e.state, key: e.key, count: e.count }));
+}
+
+/**
  * @param {any[]} sessions
  * @param {number} [doneCount]
  */
@@ -108,19 +137,9 @@ export function agentStackSummary(sessions, doneCount) {
     const total = items.length + extraDone;
     const status = needs > 0 ? "needs" : error > 0 ? "error" : working > 0 ? "working" : done > 0 ? "done" : "";
 
-    /** @type {{ agent: string, state: string, key: string }[]} */
-    const avatars = [];
-    /** @type {Record<string, boolean>} */
-    const seen = {};
-    for (const it of items) {
-        const k = it.agent.toLowerCase();
-        if (seen[k]) continue;
-        seen[k] = true;
-        avatars.push({ agent: it.agent, state: it.state, key: it.key });
-        if (avatars.length >= 3) break;
-    }
+    const avatars = distinctMarks(items, 3);
     if (avatars.length === 0 && extraDone > 0) {
-        avatars.push({ agent: "agent", state: "done", key: "done:0" });
+        avatars.push({ agent: "agent", state: "done", key: "done:0", count: extraDone });
     }
     return { avatars, total, status, needs, error, working, done, items };
 }

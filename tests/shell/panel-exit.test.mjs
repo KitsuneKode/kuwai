@@ -77,7 +77,7 @@ describe('the window resizes only once everything is home', () => {
     expect(bar).toMatch(/loaded: panelLoader\.active/);
     expect(bar).toMatch(/onExpandHeldChanged: \{\s*if \(expandHeld\) \{ collapseHold\.stop\(\); islandExpanded = true; \}\s*else collapseHold\.restart\(\);/);
     expect(bar).toMatch(/interval: PanelSwipe\.COLLAPSE_HOLD_MS; onTriggered: if \(!win\.expandHeld\) win\.islandExpanded = false/);
-    expect(bar).toMatch(/implicitWidth: Math\.max\(islandExpanded \|\| splitActive/);
+    expect(bar).toMatch(/implicitWidth: Math\.max\(maxWinW, /);
   });
 });
 

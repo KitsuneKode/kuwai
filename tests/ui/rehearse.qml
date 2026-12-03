@@ -225,6 +225,7 @@ ShellRoot {
             const kids = item.children || [];
             for (let i = 0; i < kids.length; i++) hideKinds(kids[i], kinds);
         }
+        function caught(s) { return s.motion === true && s.lateSettle !== undefined && !Theme.reduceMotion; }
         function next() {
             restore();
             lateDone = false;
@@ -277,6 +278,13 @@ ShellRoot {
                     return;
                 }
                 let it = panel.item, grab = island;
+                if (s.late && !stage.lateDone) {
+                    stage.lateDone = true;
+                    if (!stage.applySets(s, s.late)) return;
+                    settle.interval = s.lateSettle || 250;
+                    settle.restart();
+                    return;
+                }
                 if (s.window) {
                     const wins = stage.windowsOf().filter(w => w.contentItem.width > 1 && w.contentItem.height > 1);
                     if (!wins.length) { stage.fail("scene " + s.id + ": " + s.panel + " opened no window"); return; }
@@ -320,7 +328,7 @@ ShellRoot {
                 }
                 const out = { id: s.id, panel: s.panel, kind: s.kind || "typical", scale: Theme.textScale,
                               w: grab.width, h: grab.height, wants: stage.screen && !(stage.cur && stage.cur.size) ? [grab.width, grab.height] : [stage.r1(it.implicitWidth), stage.r1(it.implicitHeight)],
-                              texts: [], targets: [], scrolls: [], covers: [], shaders: [], waiting: 0, wordless: s.wordless === true, midway: s.midway === true, needsShader: s.needsShader === true };
+                              texts: [], targets: [], scrolls: [], covers: [], shaders: [], waiting: 0, wordless: s.wordless === true, midway: s.midway === true || stage.caught(s), motion: stage.caught(s), needsShader: s.needsShader === true };
                 stage.walk(it, { clip: null, op: 1, scroll: false, path: [], layer: 0 }, out);
                 // In pieces: a log line has a length the logger may cut.
                 const json = JSON.stringify(out);

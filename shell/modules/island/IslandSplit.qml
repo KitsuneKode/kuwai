@@ -396,10 +396,14 @@ Item {
     onActiveHoverKindChanged: if (activeHoverKind !== "") heldHoverKind = activeHoverKind
     property real hoverFade: 0
     onHoverCardShownChanged: {
-        if (hoverCardShown) { hoverOut.stop(); hoverFade = 1; }
-        else hoverOut.restart();
+        hoverOut.stop();
+        hoverBack.stop();
+        if (!hoverCardShown) hoverOut.start();
+        else if (hoverFade > 0.01 && hoverFade < 1) hoverBack.start();
+        else hoverFade = 1;
     }
     NumberAnimation { id: hoverOut; target: split; property: "hoverFade"; to: 0; duration: Theme.menuOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    NumberAnimation { id: hoverBack; target: split; property: "hoverFade"; to: 1; duration: Theme.menuInMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     readonly property bool hoverCardOut: hoverCardShown || hoverFade > 0.01
     // A capsule folds only after its work has been gone a few seconds, and
     // shows its last value meanwhile.
@@ -564,11 +568,6 @@ Item {
         }
         if (k === "sys" && Alerts.active.length) return "Warning, " + Alerts.active[0].title;
         return ({ask: "Needs you", fail: "Failed agent", music: "Now Playing", sys: "System status", updates: "Updates", limits: "Usage limits", custom: "Status", caffeine: "Caffeine", min: "Restore minimized window"})[k] || k;
-    }
-    property var overflowSelection: []
-    function openOverflow(how) {
-        overflowSelection = arrangement.overflow.slice();
-        Island.open("activities", bar.screenName, how);
     }
     function glyphFor(k) {
         if (k === "sys" && Alerts.active.length) return Alerts.active[0].glyph;
@@ -1294,16 +1293,16 @@ Item {
         Row {
             spacing: Theme.s1
             Text {
-                visible: !!UserCapsules.latest && UserCapsules.latest.glyph !== ""
+                visible: !!UserCapsules.latest && !!UserCapsules.latest.glyph
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
-                text: UserCapsules.latest ? UserCapsules.latest.glyph : ""
+                text: UserCapsules.latest ? UserCapsules.latest.glyph || "" : ""
                 font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphS)
                 color: Theme.textSecondary
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                text: UserCapsules.latest ? UserCapsules.latest.text + (UserCapsules.items.length > 1 ? "  +" + (UserCapsules.items.length - 1) : "") : ""
+                text: UserCapsules.latest ? UserCapsules.latest.text : ""
                 size: Theme.tFootnote; weight: Theme.wMedium
                 tabular: true
             }
@@ -1410,14 +1409,12 @@ Item {
             Item {
                 visible: split.minimized.length > 3
                 anchors.verticalCenter: parent.verticalCenter
-                width: moreCount.implicitWidth + Theme.s2 + 2
+                width: Theme.s3
                 height: 18
-                Label {
-                    id: moreCount
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    text: "+" + (split.minimized.length - 3)
-                    size: Theme.tCaption; weight: Theme.wSemibold; tabular: true
-                    color: Theme.textSecondary
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Theme.sp(4); height: width; radius: width / 2
+                    color: Qt.alpha(Theme.textSecondary, 0.75)
                 }
                 HoverHandler { id: moreHover; enabled: parent.enabled; cursorShape: Qt.PointingHandCursor }
                 TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: split.pinHoverCard("min") }
@@ -1489,7 +1486,7 @@ Item {
                     : isCaffeine ? caffeinePill
                     : isCustom ? customPill
                     : limitsPill
-                readonly property var fanData: isAgents ? IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 6) : ({ rows: [], more: 0 })
+                readonly property var fanData: isAgents ? IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 40) : ({ rows: [], more: 0 })
                 readonly property string headTitle: isSys ? "System alerts"
                     : isUpdates ? (Updates.running ? "Updating" : "Updates")
                     : isMusic ? "Now Playing"
@@ -1713,18 +1710,23 @@ Item {
                             raw: r.raw
                         }));
                     }
-                    return split.shownLimitList.slice(split.limitIdx).concat(split.shownLimitList.slice(0, split.limitIdx)).slice(0, 6).map(p => ({
-                        source: p.brand || "", icon: "timer",
-                        title: [String(p.name || "Usage") + (p.account && p.account.toLowerCase() !== String(p.name || "").toLowerCase() ? " (" + p.account + ")" : ""), p.windowLabel || ""].filter(x => x).join(" · "),
-                        state: p.tone === "near" ? (p.usedPct ? p.usedPct + "% used" : "Almost out") : p.resetsAt > Limits.now ? "Back in " + p.label : "Out",
-                        loud: p.tone !== "near",
-                        tone: p.tone === "out" ? Theme.redText : Theme.orange,
-                        bar: Math.max(0, Math.min(1, (p.usedPct || 0) / 100)),
-                        barTone: p.tone === "out" ? Theme.red : Theme.orange,
-                        limit: p
-                    }));
+                    const toneOf = t => t === "out" ? Theme.redText : t === "near" ? Theme.orange : Theme.textSecondary;
+                    const limitRows = [];
+                    for (const g of Limits.usageCard.groups) {
+                        limitRows.push({ source: g.brand || "", icon: "timer", title: g.name, state: "", loud: g.tone !== "", tone: toneOf(g.tone), limit: { id: g.id } });
+                        for (const l of g.lines) limitRows.push({
+                            nested: true, source: "", glyph: "", icon: "clock-countdown",
+                            title: l.label,
+                            state: (l.tone === "out" ? "Out" : (100 - l.leftPct) + "% used") + (l.reset ? " · " + l.reset : ""),
+                            loud: l.tone !== "", tone: toneOf(l.tone),
+                            bar: Math.max(0, Math.min(1, 1 - l.left)),
+                            barTone: l.tone === "out" ? Theme.red : l.tone === "near" ? Theme.orange : Qt.alpha(Theme.textPrimary, 0.72),
+                            limit: { id: g.id }
+                        });
+                    }
+                    return limitRows;
                 }
-                readonly property int more: isStack ? 0 : isMin ? Math.max(0, split.minimized.length - 6) : isAgents ? fanData.more : isSys ? Math.max(0, Alerts.active.length - 6) : (isUpdates || isMusic || isCaffeine || isCustom || isHidden) ? 0 : Math.max(0, split.shownLimitList.length - 6)
+                readonly property int more: isStack ? 0 : isMin ? Math.max(0, split.minimized.length - 6) : isAgents ? fanData.more : isSys ? Math.max(0, Alerts.active.length - 6) : (isUpdates || isMusic || isCaffeine || isCustom || isHidden) ? 0 : Limits.usageCard.more
                 readonly property string footerLabel: isSys ? "Open System"
                     : isUpdates ? (Sweep.fresh && !Updates.fresh && !Updates.running ? "Open Cleanup" : "Open Updates")
                     : isMusic ? "Now Playing"
@@ -1827,152 +1829,173 @@ Item {
                             height: 1; color: Theme.edge(0)
                         }
                     }
-                    Repeater {
-                        id: fanRep
-                        model: hoverCard.rows
-                        Item {
-                            id: fanRow
-                            required property var modelData
-                            required property int index
-                            width: agentsCol.width
-                            readonly property bool hasDetail: !!(fanRow.modelData.detail && fanRow.modelData.detail !== "")
-                            readonly property real headH: Math.max(Theme.s5, Math.ceil(Math.max(rowLeft.implicitHeight, rowRight.implicitHeight)) + Theme.s1)
-                            readonly property bool barred: fanRow.modelData.bar !== undefined
-                            readonly property real detailY: headH
-                            readonly property real detailH: hasDetail ? detailLbl.implicitHeight + 2 : 0
-                            readonly property real barY: detailY + detailH + (barred ? 2 : 0)
-                            height: headH + detailH + (barred ? Theme.s2 + 2 : 0) + (askLine.visible ? askLine.implicitHeight + Theme.s1 : 0)
-                            Label {
-                                id: detailLbl
-                                visible: fanRow.hasDetail
-                                x: (fanRow.modelData.nested ? Theme.s4 : 0) + Theme.sp(14) + Theme.s1 + 2
-                                y: fanRow.detailY
-                                width: Math.max(Theme.sp(40), fanRow.width - x)
-                                text: fanRow.modelData.detail || ""
-                                size: Theme.tCaption
-                                color: Theme.textTertiary
-                                elide: Text.ElideRight
-                            }
-                            LevelBar {
-                                visible: fanRow.barred
-                                x: (fanRow.modelData.nested ? Theme.s4 : 0) + Theme.sp(14) + Theme.s1 + 2
-                                y: fanRow.barY
-                                width: Math.max(Theme.sp(40), parent.width - x)
-                                height: 4
-                                glide: false
-                                value: fanRow.modelData.bar || 0
-                                fillColor: fanRow.modelData.barTone || fanRow.modelData.tone
-                                trackColor: Theme.wash(2)
-                            }
-                            AskLine {
-                                id: askLine
-                                visible: !!fanRow.modelData.ask
-                                y: fanRow.headH
-                                x: (fanRow.modelData.nested ? Theme.s4 : 0) + Theme.sp(14) + Theme.s1 + 2
-                                width: fanRow.width - x
-                                icon: fanRow.modelData.ask ? fanRow.modelData.ask.icon : ""
-                                text: fanRow.modelData.ask ? fanRow.modelData.ask.target : ""
-                            }
-                            MouseArea {
-                                anchors { fill: parent; leftMargin: -Theme.s1; rightMargin: -Theme.s1 }
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onContainsMouseChanged: if (containsMouse) hoverCard.hot = fanRow.index; else if (hoverCard.hot === fanRow.index) hoverCard.hot = -1
-                                onClicked: hoverCard.choose(fanRow.modelData)
-                            }
-                            Accessible.role: Accessible.Button
-                            Accessible.name: fanRow.modelData.title + (fanRow.modelData.state ? ", " + fanRow.modelData.state : "") + (fanRow.modelData.ask ? ", " + fanRow.modelData.ask.verb + " " + fanRow.modelData.ask.target : "")
-                            Accessible.onPressAction: hoverCard.choose(fanRow.modelData)
-                            Row {
-                                id: rowRight
-                                anchors.right: parent.right
-                                y: (fanRow.headH - height) / 2
+                    Item {
+                        id: rowsBox
+                        width: parent.width
+                        readonly property Item cut: fanRep.count > 7 ? fanRep.itemAt(5) : null
+                        height: cut ? Math.ceil(cut.y + cut.height) : rowsCol.implicitHeight
+                        Flickable {
+                            id: rowsFlick
+                            anchors.fill: parent
+                            contentHeight: rowsCol.implicitHeight
+                            interactive: contentHeight > height + 1
+                            boundsBehavior: Flickable.StopAtBounds
+                            clip: true
+                            Column {
+                                id: rowsCol
+                                width: rowsFlick.width
                                 spacing: Theme.s1
-                                Rectangle {
-                                    visible: !!fanRow.modelData.state && !fanRow.modelData.minTarget
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Theme.sp(6); height: width; radius: width / 2
-                                    color: fanRow.modelData.tone
-                                }
-                                Label {
-                                    visible: !!fanRow.modelData.state && !fanRow.modelData.minTarget
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: fanRow.modelData.state || ""
-                                    size: Theme.tFootnote
-                                    weight: fanRow.modelData.loud ? Theme.wSemibold : Theme.wMedium
-                                    color: fanRow.modelData.loud ? fanRow.modelData.tone : Theme.textSecondary
-                                    tabular: true
-                                }
+                            Repeater {
+                                id: fanRep
+                                model: hoverCard.rows
                                 Item {
-                                    visible: !!fanRow.modelData.minTarget
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Theme.s5; height: Theme.s5
-                                    Icon {
-                                        anchors.centerIn: parent
-                                        name: "x"; size: Theme.sp(Theme.tCaption)
-                                        color: minCloseArea.containsMouse ? Theme.redText : Theme.textTertiary
+                                    id: fanRow
+                                    required property var modelData
+                                    required property int index
+                                    width: rowsCol.width
+                                    readonly property bool hasDetail: !!(fanRow.modelData.detail && fanRow.modelData.detail !== "")
+                                    readonly property real headH: Math.max(Theme.s5, Math.ceil(Math.max(rowLeft.implicitHeight, rowRight.implicitHeight)) + Theme.s1)
+                                    readonly property bool barred: fanRow.modelData.bar !== undefined
+                                    readonly property real detailY: headH
+                                    readonly property real detailH: hasDetail ? detailLbl.implicitHeight + 2 : 0
+                                    readonly property real barY: detailY + detailH + (barred ? 2 : 0)
+                                    height: headH + detailH + (barred ? Theme.s2 + 2 : 0) + (askLine.visible ? askLine.implicitHeight + Theme.s1 : 0)
+                                    Label {
+                                        id: detailLbl
+                                        visible: fanRow.hasDetail
+                                        x: (fanRow.modelData.nested ? Theme.s4 : 0) + Theme.sp(14) + Theme.s1 + 2
+                                        y: fanRow.detailY
+                                        width: Math.max(Theme.sp(40), fanRow.width - x)
+                                        text: fanRow.modelData.detail || ""
+                                        size: Theme.tCaption
+                                        color: Theme.textTertiary
+                                        elide: Text.ElideRight
+                                    }
+                                    LevelBar {
+                                        visible: fanRow.barred
+                                        x: (fanRow.modelData.nested ? Theme.s4 : 0) + Theme.sp(14) + Theme.s1 + 2
+                                        y: fanRow.barY
+                                        width: Math.max(Theme.sp(40), parent.width - x)
+                                        height: 4
+                                        glide: false
+                                        value: fanRow.modelData.bar || 0
+                                        fillColor: fanRow.modelData.barTone || fanRow.modelData.tone
+                                        trackColor: Theme.wash(2)
+                                    }
+                                    AskLine {
+                                        id: askLine
+                                        visible: !!fanRow.modelData.ask
+                                        y: fanRow.headH
+                                        x: (fanRow.modelData.nested ? Theme.s4 : 0) + Theme.sp(14) + Theme.s1 + 2
+                                        width: fanRow.width - x
+                                        icon: fanRow.modelData.ask ? fanRow.modelData.ask.icon : ""
+                                        text: fanRow.modelData.ask ? fanRow.modelData.ask.target : ""
                                     }
                                     MouseArea {
-                                        id: minCloseArea
-                                        anchors.fill: parent
+                                        anchors { fill: parent; leftMargin: -Theme.s1; rightMargin: -Theme.s1 }
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: mouse => { mouse.accepted = true; split.closeMinimized(fanRow.modelData.minTarget); }
+                                        onContainsMouseChanged: if (containsMouse) hoverCard.hot = fanRow.index; else if (hoverCard.hot === fanRow.index) hoverCard.hot = -1
+                                        onClicked: hoverCard.choose(fanRow.modelData)
                                     }
                                     Accessible.role: Accessible.Button
-                                    Accessible.name: "Close " + fanRow.modelData.title
-                                    Accessible.onPressAction: split.closeMinimized(fanRow.modelData.minTarget)
+                                    Accessible.name: fanRow.modelData.title + (fanRow.modelData.state ? ", " + fanRow.modelData.state : "") + (fanRow.modelData.ask ? ", " + fanRow.modelData.ask.verb + " " + fanRow.modelData.ask.target : "")
+                                    Accessible.onPressAction: hoverCard.choose(fanRow.modelData)
+                                    Row {
+                                        id: rowRight
+                                        anchors.right: parent.right
+                                        y: (fanRow.headH - height) / 2
+                                        spacing: Theme.s1
+                                        Rectangle {
+                                            visible: !!fanRow.modelData.state && !fanRow.modelData.minTarget
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: Theme.sp(6); height: width; radius: width / 2
+                                            color: fanRow.modelData.tone
+                                        }
+                                        Label {
+                                            visible: !!fanRow.modelData.state && !fanRow.modelData.minTarget
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: fanRow.modelData.state || ""
+                                            size: Theme.tFootnote
+                                            weight: fanRow.modelData.loud ? Theme.wSemibold : Theme.wMedium
+                                            color: fanRow.modelData.loud ? fanRow.modelData.tone : Theme.textSecondary
+                                            tabular: true
+                                        }
+                                        Item {
+                                            visible: !!fanRow.modelData.minTarget
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: Theme.s5; height: Theme.s5
+                                            Icon {
+                                                anchors.centerIn: parent
+                                                name: "x"; size: Theme.sp(Theme.tCaption)
+                                                color: minCloseArea.containsMouse ? Theme.redText : Theme.textTertiary
+                                            }
+                                            MouseArea {
+                                                id: minCloseArea
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: mouse => { mouse.accepted = true; split.closeMinimized(fanRow.modelData.minTarget); }
+                                            }
+                                            Accessible.role: Accessible.Button
+                                            Accessible.name: "Close " + fanRow.modelData.title
+                                            Accessible.onPressAction: split.closeMinimized(fanRow.modelData.minTarget)
+                                        }
+                                    }
+                                    Rectangle {
+                                        visible: !!fanRow.modelData.nested
+                                        x: Theme.s1 + 2; y: 0
+                                        width: 1; height: parent.height
+                                        color: Theme.edge(0)
+                                    }
+                                    Row {
+                                        id: rowLeft
+                                        anchors { left: parent.left; leftMargin: fanRow.modelData.nested ? Theme.s4 : 0; right: rowRight.left; rightMargin: Theme.s2 }
+                                        y: (fanRow.headH - height) / 2
+                                        spacing: Theme.s1 + 2
+                                        Item {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: Theme.sp(14); height: width
+                                            Image {
+                                                id: rowBrand
+                                                anchors.fill: parent
+                                                sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(width * 2))
+                                                source: fanRow.modelData.source || ""
+                                                visible: status === Image.Ready
+                                                smooth: true; mipmap: true
+                                            }
+                                            Icon {
+                                                visible: !rowBrand.visible && !fanRow.modelData.glyph
+                                                anchors.centerIn: parent
+                                                name: fanRow.modelData.icon || "robot"
+                                                size: Theme.sp(12)
+                                                color: fanRow.modelData.loud ? fanRow.modelData.tone : Theme.textSecondary
+                                            }
+                                            Text {
+                                                visible: !rowBrand.visible && !!fanRow.modelData.glyph
+                                                anchors.centerIn: parent
+                                                textFormat: Text.PlainText
+                                                text: fanRow.modelData.glyph || ""
+                                                font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(12)
+                                                color: fanRow.modelData.loud ? fanRow.modelData.tone : Theme.textSecondary
+                                            }
+                                        }
+                                        Label {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: Math.max(Theme.sp(40), rowLeft.width - Theme.sp(14) - Theme.s1 - 2)
+                                            text: fanRow.modelData.title
+                                            size: Theme.tSub
+                                            weight: fanRow.modelData.loud ? Theme.wSemibold : Theme.wMedium
+                                            color: Theme.textPrimary
+                                            elide: Text.ElideRight
+                                        }
+                                    }
                                 }
                             }
-                            Rectangle {
-                                visible: !!fanRow.modelData.nested
-                                x: Theme.s1 + 2; y: 0
-                                width: 1; height: parent.height
-                                color: Theme.edge(0)
-                            }
-                            Row {
-                                id: rowLeft
-                                anchors { left: parent.left; leftMargin: fanRow.modelData.nested ? Theme.s4 : 0; right: rowRight.left; rightMargin: Theme.s2 }
-                                y: (fanRow.headH - height) / 2
-                                spacing: Theme.s1 + 2
-                                Item {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Theme.sp(14); height: width
-                                    Image {
-                                        id: rowBrand
-                                        anchors.fill: parent
-                                        sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(width * 2))
-                                        source: fanRow.modelData.source || ""
-                                        visible: status === Image.Ready
-                                        smooth: true; mipmap: true
-                                    }
-                                    Icon {
-                                        visible: !rowBrand.visible && !fanRow.modelData.glyph
-                                        anchors.centerIn: parent
-                                        name: fanRow.modelData.icon || "robot"
-                                        size: Theme.sp(12)
-                                        color: fanRow.modelData.loud ? fanRow.modelData.tone : Theme.textSecondary
-                                    }
-                                    Text {
-                                        visible: !rowBrand.visible && !!fanRow.modelData.glyph
-                                        anchors.centerIn: parent
-                                        textFormat: Text.PlainText
-                                        text: fanRow.modelData.glyph || ""
-                                        font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(12)
-                                        color: fanRow.modelData.loud ? fanRow.modelData.tone : Theme.textSecondary
-                                    }
-                                }
-                                Label {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Math.max(Theme.sp(40), rowLeft.width - Theme.sp(14) - Theme.s1 - 2)
-                                    text: fanRow.modelData.title
-                                    size: Theme.tSub
-                                    weight: fanRow.modelData.loud ? Theme.wSemibold : Theme.wMedium
-                                    color: Theme.textPrimary
-                                    elide: Text.ElideRight
-                                }
                             }
                         }
+                        ScrollFade { flickable: rowsFlick }
+                        ScrollHint { flickable: rowsFlick; inside: true }
                     }
                     Item {
                         visible: hoverCard.footerLabel !== "" || hoverCard.footerAltLabel !== ""
