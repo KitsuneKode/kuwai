@@ -45,7 +45,14 @@ FocusScope {
     implicitWidth: Theme.panelM
     implicitHeight: col.implicitHeight + 40
 
-    Component.onCompleted: { SystemStats.watch(); takeIslandTab(); }
+    Component.onCompleted: { showDisks = showDisks || (Alerts.active.length > 0 && !!Alerts.active[0].disk); SystemStats.watch(); takeIslandTab(); }
+    property bool showDisks: false
+    function openCaches(how) {
+        if (Island.panel === "system") {
+            Island.cleanupView = "caches";
+            Island.switchTo("cleanup");
+        } else Island.open("caches", Island.screen, how, "island");
+    }
     function takeIslandTab() {
         if (Island.systemTab === "") return;
         if (tabOrder.indexOf(Island.systemTab) >= 0) tab = Island.systemTab;
@@ -113,13 +120,12 @@ FocusScope {
     // card and the switches is the readings' room.
     readonly property bool hasNvidia: SystemStats.gpuState !== ""
     readonly property bool hasIntel: SystemStats.igpuMax > 0
-    readonly property var disks: DiskHealth.rows(Alerts.trend)
+    readonly property var disks: Alerts.disks
     property int diskIdx: -1
     readonly property var activeDisk: {
         if (!disks.length) return null;
         if (diskIdx >= 0 && diskIdx < disks.length) return disks[diskIdx];
-        const hot = disks.findIndex(d => d.state === "over" || d.state === "soon");
-        return disks[hot >= 0 ? hot : 0];
+        return disks[DiskHealth.worst(disks)];
     }
     property var storageReport: null
     property bool storageScanning: false
@@ -267,6 +273,10 @@ FocusScope {
             clip: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
             interactive: contentHeight > height
+            function toDisks() { if (sys.showDisks && storageCard.visible) contentY = Math.max(0, Math.min(storageCard.y, contentHeight - height)); }
+            onContentHeightChanged: toDisks()
+            onHeightChanged: toDisks()
+            onMovementStarted: sys.showDisks = false
         Column {
             id: readCol
             width: readings.width
@@ -334,7 +344,9 @@ FocusScope {
 
         // ── Storage: glowing pixel-dot scanner across every watched disk ──
         Card {
+            id: storageCard
             visible: sys.disks.length > 0
+            onYChanged: readings.toDisks()
             spacing: Theme.s2 + 2
             Item {
                 width: parent.width
@@ -350,8 +362,8 @@ FocusScope {
                             required property var modelData
                             required property int index
                             readonly property bool on: sys.activeDisk && sys.activeDisk.mount === modelData.mount
-                            readonly property bool crit: modelData.pct >= DiskHealth.LOUD_PCT
-                            readonly property bool near: modelData.state === "over" || modelData.state === "soon"
+                            readonly property bool crit: DiskHealth.level(modelData) === "crit"
+                            readonly property bool near: DiskHealth.level(modelData) === "warn"
                             width: pillRow.implicitWidth + Theme.s3
                             height: Math.max(24, pillRow.implicitHeight + Theme.s1 + 2)
                             radius: height / 2
@@ -379,7 +391,7 @@ FocusScope {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: dpill.modelData.pct + "%"
                                     size: Theme.tFootnote; tabular: true
-                                    color: dpill.crit ? Theme.red : dpill.near ? Theme.orange : Theme.textTertiary
+                                    color: dpill.crit ? Theme.redText : dpill.near ? Theme.orange : Theme.textTertiary
                                 }
                             }
                             activeFocusOnTab: true
@@ -406,28 +418,30 @@ FocusScope {
                     color: cleanupArea.containsMouse ? Theme.textPrimary : Theme.accent
                     activeFocusOnTab: true
                     Accessible.role: Accessible.Button
-                    Accessible.name: "Open Cleanup"
-                    Accessible.onPressAction: Island.switchTo("cleanup")
-                    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.switchTo("cleanup"); e.accepted = true; } }
+                    Accessible.name: "Open Cleanup, Caches"
+                    Accessible.onPressAction: sys.openCaches("key")
+                    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.openCaches("key"); e.accepted = true; } }
                     MouseArea {
                         id: cleanupArea
-                        anchors.fill: parent
-                        anchors.margins: -4
+                        anchors.centerIn: parent
+                        width: parent.width + Theme.s2
+                        height: parent.height + Theme.s3
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: Island.switchTo("cleanup")
+                        onClicked: sys.openCaches("pointer")
                     }
                 }
             }
             StorageScanner {
                 id: sysStorage
                 readonly property var d: sys.activeDisk
-                readonly property bool isCrit: !!d && d.pct >= DiskHealth.LOUD_PCT
-                readonly property bool isNear: !!d && (d.state === "over" || d.state === "soon")
+                readonly property string level: d ? DiskHealth.level(d) : ""
+                readonly property bool isCrit: level === "crit"
+                readonly property bool isNear: level === "warn"
                 width: parent.width
                 big: d ? SystemStats.bytes(d.used) : ""
-                caption: d ? "of " + SystemStats.bytes(d.total) + " · " + DiskHealth.line(d) : ""
-                statusBadge: !d ? "" : d.state === "over" ? "Over " + d.limit + "% limit" : d.state === "soon" && d.days !== null ? "Limit in " + (d.days <= 1 ? "1 day" : d.days + " days") : ""
+                caption: d ? ["of " + SystemStats.bytes(d.total), SystemStats.bytes(d.free) + " free", level !== "" ? DiskHealth.growth(d) : ""].filter(w => w !== "").join(" · ") : ""
+                statusBadge: d ? DiskHealth.brief(d) : ""
                 statusTone: isCrit ? Theme.red : isNear ? Theme.orange : Theme.textSecondary
                 total: d ? Sizes.inGB(d.total) : 1
                 limitPct: d && d.limit !== null ? d.limit : -1

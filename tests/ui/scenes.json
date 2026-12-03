@@ -11677,6 +11677,1979 @@
    ]
   },
   {
+   "id": "system/disks-ok",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "memApps": [
+     {
+      "app": "Firefox",
+      "mb": 4600,
+      "count": 14
+     },
+     {
+      "app": "Steam",
+      "mb": 2100,
+      "count": 9
+     },
+     {
+      "app": "Code",
+      "mb": 1700,
+      "count": 11
+     },
+     {
+      "app": "Spotify",
+      "mb": 780,
+      "count": 6
+     },
+     {
+      "app": "Quickshell",
+      "mb": 520,
+      "count": 1
+     },
+     {
+      "app": "Kitty",
+      "mb": 330,
+      "count": 3
+     }
+    ],
+    "showDisks": true
+   },
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ],
+    [
+     "Alerts",
+     "last",
+     {
+      "disks": []
+     }
+    ],
+    [
+     "Alerts",
+     "trend",
+     [
+      {
+       "mount": "/",
+       "name": "System",
+       "total": 194000000000,
+       "used": 112520000000,
+       "free": 81480000000,
+       "pct": 58,
+       "limit": 75,
+       "perWeek": 429496729,
+       "days": null
+      },
+      {
+       "mount": "/home/ada/Depot",
+       "name": "Depot",
+       "total": 213000000000,
+       "used": 129930000000,
+       "free": 83070000000,
+       "pct": 61,
+       "limit": 80,
+       "perWeek": 858993459,
+       "days": null
+      },
+      {
+       "mount": "/home/ada/Storage",
+       "name": "Storage",
+       "total": 120000000000,
+       "used": 52800000000,
+       "free": 67200000000,
+       "pct": 44,
+       "limit": 80,
+       "perWeek": 0,
+       "days": null
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "disksRead",
+     true
+    ],
+    [
+     "Alerts",
+     "diskTold",
+     {
+      "/": 4,
+      "/home/ada/Depot": 4,
+      "/home/ada/Storage": 4
+     }
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "system/disks-soon",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "memApps": [
+     {
+      "app": "Firefox",
+      "mb": 4600,
+      "count": 14
+     },
+     {
+      "app": "Steam",
+      "mb": 2100,
+      "count": 9
+     },
+     {
+      "app": "Code",
+      "mb": 1700,
+      "count": 11
+     },
+     {
+      "app": "Spotify",
+      "mb": 780,
+      "count": 6
+     },
+     {
+      "app": "Quickshell",
+      "mb": 520,
+      "count": 1
+     },
+     {
+      "app": "Kitty",
+      "mb": 330,
+      "count": 3
+     }
+    ],
+    "showDisks": true
+   },
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ],
+    [
+     "Alerts",
+     "last",
+     {
+      "disks": []
+     }
+    ],
+    [
+     "Alerts",
+     "trend",
+     [
+      {
+       "mount": "/",
+       "name": "System",
+       "total": 194000000000,
+       "used": 137740000000,
+       "free": 56260000000,
+       "pct": 71,
+       "limit": 75,
+       "perWeek": 3435973836,
+       "days": 9
+      },
+      {
+       "mount": "/home/ada/Depot",
+       "name": "Depot",
+       "total": 213000000000,
+       "used": 129930000000,
+       "free": 83070000000,
+       "pct": 61,
+       "limit": 80,
+       "perWeek": 858993459,
+       "days": null
+      },
+      {
+       "mount": "/home/ada/Storage",
+       "name": "Storage",
+       "total": 120000000000,
+       "used": 52800000000,
+       "free": 67200000000,
+       "pct": 44,
+       "limit": 80,
+       "perWeek": 0,
+       "days": null
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "disksRead",
+     true
+    ],
+    [
+     "Alerts",
+     "diskTold",
+     {
+      "/": 4,
+      "/home/ada/Depot": 4,
+      "/home/ada/Storage": 4
+     }
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "system/disks-over",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "memApps": [
+     {
+      "app": "Firefox",
+      "mb": 4600,
+      "count": 14
+     },
+     {
+      "app": "Steam",
+      "mb": 2100,
+      "count": 9
+     },
+     {
+      "app": "Code",
+      "mb": 1700,
+      "count": 11
+     },
+     {
+      "app": "Spotify",
+      "mb": 780,
+      "count": 6
+     },
+     {
+      "app": "Quickshell",
+      "mb": 520,
+      "count": 1
+     },
+     {
+      "app": "Kitty",
+      "mb": 330,
+      "count": 3
+     }
+    ],
+    "showDisks": true
+   },
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ],
+    [
+     "Alerts",
+     "last",
+     {
+      "disks": []
+     }
+    ],
+    [
+     "Alerts",
+     "trend",
+     [
+      {
+       "mount": "/",
+       "name": "System",
+       "total": 194000000000,
+       "used": 137740000000,
+       "free": 56260000000,
+       "pct": 71,
+       "limit": 75,
+       "perWeek": 2254857830,
+       "days": 12
+      },
+      {
+       "mount": "/home/ada/Depot",
+       "name": "Depot",
+       "total": 213000000000,
+       "used": 183180000000,
+       "free": 29820000000,
+       "pct": 86,
+       "limit": 80,
+       "perWeek": 6871947673,
+       "days": 0
+      },
+      {
+       "mount": "/home/ada/Storage",
+       "name": "Storage",
+       "total": 120000000000,
+       "used": 91200000000,
+       "free": 28800000000,
+       "pct": 76,
+       "limit": 80,
+       "perWeek": 1503238553,
+       "days": 16
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "disksRead",
+     true
+    ],
+    [
+     "Alerts",
+     "diskTold",
+     {
+      "/": 4,
+      "/home/ada/Depot": 4,
+      "/home/ada/Storage": 4
+     }
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "system/disks-critical",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "memApps": [
+     {
+      "app": "Firefox",
+      "mb": 4600,
+      "count": 14
+     },
+     {
+      "app": "Steam",
+      "mb": 2100,
+      "count": 9
+     },
+     {
+      "app": "Code",
+      "mb": 1700,
+      "count": 11
+     },
+     {
+      "app": "Spotify",
+      "mb": 780,
+      "count": 6
+     },
+     {
+      "app": "Quickshell",
+      "mb": 520,
+      "count": 1
+     },
+     {
+      "app": "Kitty",
+      "mb": 330,
+      "count": 3
+     }
+    ],
+    "showDisks": true
+   },
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ],
+    [
+     "Alerts",
+     "last",
+     {
+      "disks": []
+     }
+    ],
+    [
+     "Alerts",
+     "trend",
+     [
+      {
+       "mount": "/",
+       "name": "System",
+       "total": 194000000000,
+       "used": 137740000000,
+       "free": 56260000000,
+       "pct": 71,
+       "limit": 75,
+       "perWeek": 2254857830,
+       "days": 12
+      },
+      {
+       "mount": "/home/ada/Depot",
+       "name": "Depot",
+       "total": 213000000000,
+       "used": 208740000000,
+       "free": 4260000000,
+       "pct": 98,
+       "limit": 80,
+       "perWeek": 6871947673,
+       "days": 0
+      },
+      {
+       "mount": "/home/ada/Storage",
+       "name": "Storage",
+       "total": 120000000000,
+       "used": 52800000000,
+       "free": 67200000000,
+       "pct": 44,
+       "limit": 80,
+       "perWeek": 0,
+       "days": null
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "disksRead",
+     true
+    ],
+    [
+     "Alerts",
+     "diskTold",
+     {
+      "/": 4,
+      "/home/ada/Depot": 4,
+      "/home/ada/Storage": 4
+     }
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "system/disks-worst",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "worst",
+   "props": {
+    "memApps": [
+     {
+      "app": "Firefox",
+      "mb": 4600,
+      "count": 14
+     },
+     {
+      "app": "Steam",
+      "mb": 2100,
+      "count": 9
+     },
+     {
+      "app": "Code",
+      "mb": 1700,
+      "count": 11
+     },
+     {
+      "app": "Spotify",
+      "mb": 780,
+      "count": 6
+     },
+     {
+      "app": "Quickshell",
+      "mb": 520,
+      "count": 1
+     },
+     {
+      "app": "Kitty",
+      "mb": 330,
+      "count": 3
+     }
+    ],
+    "showDisks": true
+   },
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ],
+    [
+     "Alerts",
+     "last",
+     {
+      "disks": []
+     }
+    ],
+    [
+     "Alerts",
+     "trend",
+     [
+      {
+       "mount": "/",
+       "name": "System",
+       "total": 4096000000000,
+       "used": 4055040000000,
+       "free": 40960000000,
+       "pct": 99,
+       "limit": 75,
+       "perWeek": 1020054732800,
+       "days": 0
+      },
+      {
+       "mount": "/home/ada/Depot",
+       "name": "Projects and every clone I keep around",
+       "total": 213000000000,
+       "used": 198090000000,
+       "free": 14910000000,
+       "pct": 93,
+       "limit": null,
+       "perWeek": 0,
+       "days": null
+      },
+      {
+       "mount": "/mnt/archive",
+       "name": "Archive",
+       "total": 18000000000000,
+       "used": 14580000000000,
+       "free": 3420000000000,
+       "pct": 81,
+       "limit": 80,
+       "perWeek": 128849018880,
+       "days": 3
+      },
+      {
+       "mount": "/boot",
+       "name": "boot",
+       "total": 1000000000,
+       "used": 150000000,
+       "free": 850000000,
+       "pct": 15,
+       "limit": null,
+       "perWeek": 0,
+       "days": null
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "disksRead",
+     true
+    ],
+    [
+     "Alerts",
+     "diskTold",
+     {
+      "/": 4,
+      "/home/ada/Depot": 4,
+      "/mnt/archive": 4,
+      "/boot": 4
+     }
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "system/disks-contrast",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "memApps": [
+     {
+      "app": "Firefox",
+      "mb": 4600,
+      "count": 14
+     },
+     {
+      "app": "Steam",
+      "mb": 2100,
+      "count": 9
+     },
+     {
+      "app": "Code",
+      "mb": 1700,
+      "count": 11
+     },
+     {
+      "app": "Spotify",
+      "mb": 780,
+      "count": 6
+     },
+     {
+      "app": "Quickshell",
+      "mb": 520,
+      "count": 1
+     },
+     {
+      "app": "Kitty",
+      "mb": 330,
+      "count": 3
+     }
+    ],
+    "showDisks": true
+   },
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ],
+    [
+     "Alerts",
+     "last",
+     {
+      "disks": []
+     }
+    ],
+    [
+     "Alerts",
+     "trend",
+     [
+      {
+       "mount": "/",
+       "name": "System",
+       "total": 194000000000,
+       "used": 137740000000,
+       "free": 56260000000,
+       "pct": 71,
+       "limit": 75,
+       "perWeek": 2254857830,
+       "days": 12
+      },
+      {
+       "mount": "/home/ada/Depot",
+       "name": "Depot",
+       "total": 213000000000,
+       "used": 183180000000,
+       "free": 29820000000,
+       "pct": 86,
+       "limit": 80,
+       "perWeek": 6871947673,
+       "days": 0
+      },
+      {
+       "mount": "/home/ada/Storage",
+       "name": "Storage",
+       "total": 120000000000,
+       "used": 91200000000,
+       "free": 28800000000,
+       "pct": 76,
+       "limit": 80,
+       "perWeek": 1503238553,
+       "days": 16
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "disksRead",
+     true
+    ],
+    [
+     "@setting",
+     "highContrast",
+     true
+    ],
+    [
+     "Alerts",
+     "diskTold",
+     {
+      "/": 4,
+      "/home/ada/Depot": 4,
+      "/home/ada/Storage": 4
+     }
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "system/disks-critical-contrast",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "memApps": [
+     {
+      "app": "Firefox",
+      "mb": 4600,
+      "count": 14
+     },
+     {
+      "app": "Steam",
+      "mb": 2100,
+      "count": 9
+     },
+     {
+      "app": "Code",
+      "mb": 1700,
+      "count": 11
+     },
+     {
+      "app": "Spotify",
+      "mb": 780,
+      "count": 6
+     },
+     {
+      "app": "Quickshell",
+      "mb": 520,
+      "count": 1
+     },
+     {
+      "app": "Kitty",
+      "mb": 330,
+      "count": 3
+     }
+    ],
+    "showDisks": true
+   },
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ],
+    [
+     "Alerts",
+     "last",
+     {
+      "disks": []
+     }
+    ],
+    [
+     "Alerts",
+     "trend",
+     [
+      {
+       "mount": "/",
+       "name": "System",
+       "total": 194000000000,
+       "used": 137740000000,
+       "free": 56260000000,
+       "pct": 71,
+       "limit": 75,
+       "perWeek": 2254857830,
+       "days": 12
+      },
+      {
+       "mount": "/home/ada/Depot",
+       "name": "Depot",
+       "total": 213000000000,
+       "used": 208740000000,
+       "free": 4260000000,
+       "pct": 98,
+       "limit": 80,
+       "perWeek": 6871947673,
+       "days": 0
+      },
+      {
+       "mount": "/home/ada/Storage",
+       "name": "Storage",
+       "total": 120000000000,
+       "used": 52800000000,
+       "free": 67200000000,
+       "pct": 44,
+       "limit": 80,
+       "perWeek": 0,
+       "days": null
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "disksRead",
+     true
+    ],
+    [
+     "@setting",
+     "highContrast",
+     true
+    ],
+    [
+     "Alerts",
+     "diskTold",
+     {
+      "/": 4,
+      "/home/ada/Depot": 4,
+      "/home/ada/Storage": 4
+     }
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "system/disks-motion",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "memApps": [
+     {
+      "app": "Firefox",
+      "mb": 4600,
+      "count": 14
+     },
+     {
+      "app": "Steam",
+      "mb": 2100,
+      "count": 9
+     },
+     {
+      "app": "Code",
+      "mb": 1700,
+      "count": 11
+     },
+     {
+      "app": "Spotify",
+      "mb": 780,
+      "count": 6
+     },
+     {
+      "app": "Quickshell",
+      "mb": 520,
+      "count": 1
+     },
+     {
+      "app": "Kitty",
+      "mb": 330,
+      "count": 3
+     }
+    ],
+    "showDisks": true
+   },
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ],
+    [
+     "Alerts",
+     "last",
+     {
+      "disks": []
+     }
+    ],
+    [
+     "Alerts",
+     "trend",
+     [
+      {
+       "mount": "/",
+       "name": "System",
+       "total": 194000000000,
+       "used": 137740000000,
+       "free": 56260000000,
+       "pct": 71,
+       "limit": 75,
+       "perWeek": 2254857830,
+       "days": 12
+      },
+      {
+       "mount": "/home/ada/Depot",
+       "name": "Depot",
+       "total": 213000000000,
+       "used": 183180000000,
+       "free": 29820000000,
+       "pct": 86,
+       "limit": 80,
+       "perWeek": 6871947673,
+       "days": 0
+      },
+      {
+       "mount": "/home/ada/Storage",
+       "name": "Storage",
+       "total": 120000000000,
+       "used": 91200000000,
+       "free": 28800000000,
+       "pct": 76,
+       "limit": 80,
+       "perWeek": 1503238553,
+       "days": 16
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "disksRead",
+     true
+    ],
+    [
+     "Alerts",
+     "diskTold",
+     {
+      "/": 4,
+      "/home/ada/Depot": 4,
+      "/home/ada/Storage": 4
+     }
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ]
+   ],
+   "motion": true
+  },
+  {
+   "id": "system/disks-from-alert",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "memApps": [
+     {
+      "app": "Firefox",
+      "mb": 4600,
+      "count": 14
+     },
+     {
+      "app": "Steam",
+      "mb": 2100,
+      "count": 9
+     },
+     {
+      "app": "Code",
+      "mb": 1700,
+      "count": 11
+     },
+     {
+      "app": "Spotify",
+      "mb": 780,
+      "count": 6
+     },
+     {
+      "app": "Quickshell",
+      "mb": 520,
+      "count": 1
+     },
+     {
+      "app": "Kitty",
+      "mb": 330,
+      "count": 3
+     }
+    ]
+   },
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ],
+    [
+     "Alerts",
+     "last",
+     {
+      "disks": []
+     }
+    ],
+    [
+     "Alerts",
+     "trend",
+     [
+      {
+       "mount": "/",
+       "name": "System",
+       "total": 194000000000,
+       "used": 137740000000,
+       "free": 56260000000,
+       "pct": 71,
+       "limit": 75,
+       "perWeek": 2254857830,
+       "days": 12
+      },
+      {
+       "mount": "/home/ada/Depot",
+       "name": "Depot",
+       "total": 213000000000,
+       "used": 183180000000,
+       "free": 29820000000,
+       "pct": 86,
+       "limit": 80,
+       "perWeek": 6871947673,
+       "days": 0
+      },
+      {
+       "mount": "/home/ada/Storage",
+       "name": "Storage",
+       "total": 120000000000,
+       "used": 91200000000,
+       "free": 28800000000,
+       "pct": 76,
+       "limit": 80,
+       "perWeek": 1503238553,
+       "days": 16
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "disksRead",
+     true
+    ],
+    [
+     "Alerts",
+     "diskTold",
+     {
+      "/": 4,
+      "/home/ada/Depot": 4,
+      "/home/ada/Storage": 4
+     }
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ]
+   ],
+   "set": [
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "disk-trend:/home/ada/Depot",
+       "level": "warn",
+       "glyph": "󰋊",
+       "panel": "caches",
+       "action": "Free space",
+       "disk": "/home/ada/Depot",
+       "step": 2,
+       "title": "Depot disk at 86%",
+       "detail": "Over its 80% limit · 30 GB free",
+       "name": "Depot",
+       "brief": "Over its 80% limit"
+      }
+     ]
+    ]
+   ]
+  },
+  {
    "id": "system/activity-loading",
    "name": "system",
    "panel": "SystemPanel",
@@ -51074,11 +53047,15 @@
       {
        "id": "disk-trend:/",
        "level": "warn",
-       "quiet": true,
        "glyph": "󰋊",
-       "panel": "cleanup",
-       "title": "System disk at 84%, over its 75% limit",
-       "detail": "+1.2 GB a week · 28 GB free"
+       "panel": "caches",
+       "action": "Free space",
+       "disk": "/",
+       "step": 2,
+       "title": "System disk at 84%",
+       "detail": "Over its 75% limit · 28 GB free",
+       "name": "System",
+       "brief": "Over its 75% limit"
       }
      ]
     ],
@@ -51128,11 +53105,15 @@
       {
        "id": "disk-trend:/d",
        "level": "warn",
-       "quiet": true,
        "glyph": "󰋊",
-       "panel": "cleanup",
-       "title": "Depot disk reaches its limit in 12 days",
-       "detail": "62% now · +3.3 GB a week"
+       "panel": "caches",
+       "action": "Free space",
+       "disk": "/d",
+       "step": 1,
+       "title": "Depot disk at 62%",
+       "detail": "Limit in 12 days · +3.3 GB a week",
+       "name": "Depot",
+       "brief": "Limit in 12 days"
       }
      ]
     ],
@@ -51145,6 +53126,218 @@
      "T3Code",
      "alive",
      false
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/disk-told",
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "a",
+       "status": "running",
+       "title": "Refactor the notch"
+      },
+      {
+       "thread": "b",
+       "status": "running",
+       "title": "Pill states"
+      }
+     ]
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+1200000ms",
+       "end": "@now+3000000ms",
+       "title": "Standup",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "disk-trend:/home/ada/Depot",
+       "level": "warn",
+       "glyph": "󰋊",
+       "panel": "caches",
+       "action": "Free space",
+       "disk": "/home/ada/Depot",
+       "step": 2,
+       "title": "Depot disk at 86%",
+       "detail": "Over its 80% limit · 30 GB free",
+       "name": "Depot",
+       "brief": "Over its 80% limit"
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "banner",
+     {
+      "id": "disk-trend:/home/ada/Depot",
+      "level": "warn",
+      "glyph": "󰋊",
+      "panel": "caches",
+      "action": "Free space",
+      "disk": "/home/ada/Depot",
+      "step": 2,
+      "title": "3 disks need room",
+      "detail": "Depot: over its 80% limit",
+      "name": "Depot",
+      "brief": "Over its 80% limit"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/disk-told-critical",
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "a",
+       "status": "running",
+       "title": "Refactor the notch"
+      },
+      {
+       "thread": "b",
+       "status": "running",
+       "title": "Pill states"
+      }
+     ]
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+1200000ms",
+       "end": "@now+3000000ms",
+       "title": "Standup",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "disk:/home/ada/Depot",
+       "level": "crit",
+       "glyph": "󰋊",
+       "panel": "caches",
+       "action": "Free space",
+       "disk": "/home/ada/Depot",
+       "step": 4,
+       "title": "Depot disk at 98%",
+       "detail": "Almost full · 4.3 GB free",
+       "name": "Depot",
+       "brief": "Almost full"
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "banner",
+     {
+      "id": "disk:/home/ada/Depot",
+      "level": "crit",
+      "glyph": "󰋊",
+      "panel": "caches",
+      "action": "Free space",
+      "disk": "/home/ada/Depot",
+      "step": 4,
+      "title": "Depot disk at 98%",
+      "detail": "Almost full · 4.3 GB free",
+      "name": "Depot",
+      "brief": "Almost full"
+     }
     ]
    ]
   },

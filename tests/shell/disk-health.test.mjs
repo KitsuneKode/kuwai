@@ -231,3 +231,18 @@ describe("the notch's capsule and the Disks card say the same", () => {
     expect(loud.brief).toBe(Disk.brief(d));
   });
 });
+
+describe("the card opens on the disk the capsule leads with", () => {
+  test("the worst disk by the notices' own steps, the first on a tie", () => {
+    const list = Disk.shown(Disk.withLive(today, liveToday));
+    const lead = Disk.notices(list, liveToday)[0];
+    expect(list[Disk.worst(list)].mount).toBe(lead.disk);
+    expect(Disk.worst(Disk.rows([disk({ pct: 40 }), disk({ mount: "/d", pct: 50 })]))).toBe(0);
+    expect(Disk.worst([])).toBe(0);
+  });
+  test("almost full outranks over its limit; critical outranks both", () => {
+    const r = Disk.rows([disk({ pct: 80 }), disk({ mount: "/d", pct: 94, limit: null }), disk({ mount: "/s", pct: 98, limit: null })]);
+    expect(r.map(Disk.stepOf)).toEqual([Disk.STEP.over, Disk.STEP.loud, Disk.STEP.critical]);
+    expect(Disk.worst(r)).toBe(2);
+  });
+});

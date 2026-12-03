@@ -111,6 +111,22 @@ export function level(d) {
     return "";
 }
 
+/** @param {Disk} d */
+export function stepOf(d) {
+    if (d.state === "critical") return STEP.critical;
+    if (d.pct >= LOUD_PCT) return STEP.loud;
+    if (d.state === "over") return STEP.over;
+    if (d.state === "soon" && d.days !== null) return STEP.soon;
+    return 0;
+}
+
+/** @param {Disk[]} list */
+export function worst(list) {
+    let at = 0;
+    for (let i = 1; i < list.length; i++) if (stepOf(list[i]) > stepOf(list[at])) at = i;
+    return at;
+}
+
 /** @param {number} n */
 function inDays(n) {
     return n <= 1 ? "a day" : n + " days";
