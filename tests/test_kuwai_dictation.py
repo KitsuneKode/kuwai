@@ -50,7 +50,8 @@ def env(tmp_path):
     tools.mkdir()
     (tools / "python3").symlink_to(shutil.which("python3") or sys.executable)
     fake(bin_, "systemctl", f'echo "$*" >> "{bin_}/systemctl.calls"\n')
-    e = {"PATH": f"{bin_}:{tools}", "HOME": str(tmp_path), "XDG_RUNTIME_DIR": str(run), "XDG_CONFIG_HOME": str(cfg)}
+    e = {"PATH": f"{bin_}:{tools}", "HOME": str(tmp_path), "XDG_RUNTIME_DIR": str(run), "XDG_CONFIG_HOME": str(cfg),
+         "SHUUSH_LOCAL_URL": "http://127.0.0.1:9"}
     return {"bin": bin_, "run": run, "cfg": cfg, "env": e}
 
 
@@ -201,3 +202,127 @@ def test_restart_says_when_systemd_refuses(env):
 def test_unknown_commands_print_the_usage(env):
     out = subprocess.run([str(HELPER), "record"], env=env["env"], capture_output=True, text=True, timeout=10)
     assert out.returncode == 2 and out.stdout == "" and "kuwai-dictation read" in out.stderr
+
+
+PROVIDERS = [
+    {"id": "groq", "label": "Groq", "state": "ready", "in_use": True, "until": 0, "reset": "when secrets.env changes",
+     "p50_ms": 320, "left": "~90k tokens left today", "keys": 1},
+    {"id": "cloudflare", "label": "Cloudflare", "state": "key refused", "in_use": True, "until": 0, "p50_ms": 0},
+    {"id": "local", "label": "Local", "state": "ready", "in_use": True, "until": 0, "p50_ms": 140},
+]
+
+
+def shuush_with_pool(env, rows=PROVIDERS):
+    home = env["bin"].parent / "shuush-home"
+    (home / "bin").mkdir(parents=True)
+    (home / "libexec").mkdir()
+    answers(home / "bin", "shuush", {"doctor --json": DOCTOR, "learn stats --json": LEARN, "stats latency --json": LATENCY})
+    (env["bin"] / "shuush").symlink_to(home / "bin" / "shuush")
+    (home / "libexec" / "shuush_providers.py").write_text(
+        "import json, sys\n"
+        f"assert sys.argv[1:] == ['status', '--json']\nprint({json.dumps(rows)!r})\n")
+
+
+def env_file(env):
+    return env["cfg"] / "voxtype" / "postprocess.env"
+
+
+def test_cleanup_settings_read_shuushs_env_with_its_defaults(env):
+    shuush(env)
+    s = run(env, "read")[1]["shuush"]["settings"]
+    assert s == {"local_only": False, "speculative": False, "spoken_send": True}
+    env_file(env).write_text('PP_ORDER="local"\nPP_SPECULATIVE=1\nexport PP_SPOKEN_SEND=0\n')
+    assert run(env, "read")[1]["shuush"]["settings"] == {"local_only": True, "speculative": True, "spoken_send": False}
+
+
+def test_local_only_keeps_the_chain_to_come_back_to(env):
+    shuush(env)
+    env_file(env).write_text('PP_LOCAL_MODEL="qwen3:4b"\nPP_ORDER="groq cloudflare local"\nPP_GATE=1\n')
+    env_file(env).chmod(0o600)
+    code, r = run(env, "set", "local", "on")
+    assert code == 0 and r == {"ok": True, "why": "", "name": "local", "value": "on", "live": True}
+    text = env_file(env).read_text()
+    assert text == 'PP_LOCAL_MODEL="qwen3:4b"\nPP_ORDER="local"\nPP_GATE=1\nPP_ORDER_PREV="groq cloudflare local"\n'
+    assert env_file(env).stat().st_mode & 0o777 == 0o600
+    assert run(env, "read")[1]["shuush"]["settings"]["local_only"] is True
+    assert run(env, "set", "local", "off")[0] == 0
+    assert 'PP_ORDER="groq local"\n' in env_file(env).read_text(), "Cloudflare is gone; the rest comes back in order"
+    assert run(env, "read")[1]["shuush"]["order"] == ["groq", "local"]
+
+
+def test_local_only_off_with_nothing_to_come_back_to_uses_the_default_chain(env):
+    shuush(env)
+    env_file(env).write_text('PP_ORDER="local"\n')
+    assert run(env, "set", "local", "off")[0] == 0
+    assert env_file(env).read_text() == 'PP_ORDER="local groq"\n'
+
+
+@pytest.mark.parametrize("name,value,line", [
+    ("speculative", "on", "PP_SPECULATIVE=1\n"), ("speculative", "off", "PP_SPECULATIVE=0\n"),
+    ("spoken-send", "off", "PP_SPOKEN_SEND=0\n"), ("spoken-send", "on", "PP_SPOKEN_SEND=1\n"),
+])
+def test_cleanup_switches_are_written_as_shuush_reads_them(env, name, value, line):
+    shuush(env)
+    env_file(env).write_text("PP_SPECULATIVE=0\nPP_SPOKEN_SEND=1\n")
+    code, r = run(env, "set", name, value)
+    assert code == 0 and r["live"] is True
+    assert line in env_file(env).read_text()
+    assert len(env_file(env).read_text().splitlines()) == 2
+    assert calls(env, "voxtype") == []
+
+
+@pytest.mark.parametrize("name,value", [("local", "maybe"), ("speculative", ""), ("spoken-send", "1; rm -rf ~"), ("PP_ORDER", "on")])
+def test_cleanup_switches_refuse_anything_else(env, name, value):
+    shuush(env)
+    env_file(env).write_text("PP_ORDER=\"groq\"\n")
+    code, r = run(env, "set", name, value)
+    assert code == 1 and r["ok"] is False
+    assert env_file(env).read_text() == "PP_ORDER=\"groq\"\n"
+
+
+def test_cleanup_switches_need_shuush(env):
+    code, r = run(env, "set", "local", "on")
+    assert code == 1 and r == {"ok": False, "why": "missing"}
+    assert not env_file(env).exists()
+
+
+def test_health_is_groq_and_local_only_in_a_few_words(env):
+    shuush_with_pool(env)
+    h = run(env, "read")[1]["shuush"]["health"]
+    assert h == [
+        {"id": "groq", "state": "ready", "in_use": True, "until": 0, "p50": 320},
+        {"id": "local", "state": "not running", "in_use": True, "until": 0, "p50": 140},
+    ], "Cloudflare is dropped; Local is checked, not assumed"
+    assert "secrets.env" not in json.dumps(h)
+
+
+def test_local_is_ready_when_its_server_answers(env):
+    import http.server
+    import threading
+
+    class Tags(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200 if self.path == "/api/tags" else 404)
+            self.end_headers()
+            self.wfile.write(b'{"models": []}')
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Tags)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        shuush_with_pool(env)
+        env["env"]["SHUUSH_LOCAL_URL"] = f"http://127.0.0.1:{server.server_port}"
+        h = run(env, "read")[1]["shuush"]["health"]
+        assert [x["state"] for x in h] == ["ready", "ready"]
+    finally:
+        server.shutdown()
+
+
+def test_health_drops_states_it_does_not_know(env):
+    shuush_with_pool(env, rows=[{"id": "groq", "state": "<b>on fire</b>", "in_use": True},
+                                {"id": "local", "state": "busy", "in_use": False, "until": 1900000000, "p50_ms": -5}])
+    env["env"]["SHUUSH_LOCAL_URL"] = "http://example.com"
+    assert run(env, "read")[1]["shuush"]["health"] == [
+        {"id": "local", "state": "busy", "in_use": False, "until": 1900000000, "p50": 0}]

@@ -170,3 +170,55 @@ describe("the page", () => {
     expect(page).not.toMatch(/execDetached/);
   });
 });
+
+describe("cleanup health", () => {
+  const now = Date.UTC(2026, 11, 3, 10, 0, 0);
+  test("Groq and Local only, each a status of three words or fewer", () => {
+    const h = D.health([
+      { id: "groq", state: "ready", in_use: true, p50: 320 },
+      { id: "cloudflare", state: "key refused", in_use: true },
+      { id: "local", state: "not running", in_use: true },
+    ], now);
+    expect(h.map(x => x.label)).toEqual(["Groq", "Local"]);
+    expect(h.map(x => [x.chip, x.tone])).toEqual([["Ready", "ok"], ["Not running", "bad"]]);
+    expect(h[0].detail).toBe("320 ms typical");
+    for (const state of ["ready", "no key", "out of quota", "busy", "resting", "key refused", "no credit", "out", "not running"]) {
+      const [c] = D.health([{ id: "groq", state, in_use: true }], now);
+      expect(c.chip.split(" ").length).toBeLessThanOrEqual(3);
+      expect(c.chip + c.detail).not.toMatch(INSIDES);
+      expect(c.chip + c.detail).not.toMatch(/\/|\.env|helper/);
+    }
+  });
+  test("a provider out of the chain is quiet, and one resting says when it is back", () => {
+    const [g] = D.health([{ id: "groq", state: "resting", in_use: false, until: now / 1000 + 3600 }], now);
+    expect(g.tone).toBe("quiet");
+    expect(g.detail).toMatch(/^Not in use · Back at \d\d:\d\d$/);
+    const [past] = D.health([{ id: "groq", state: "resting", in_use: true, until: now / 1000 - 5 }], now);
+    expect(past.detail).toBe("");
+  });
+  test("unknown states and empty reports show nothing", () => {
+    expect(D.health([{ id: "groq", state: "on fire" }], now)).toEqual([]);
+    expect(D.health(null, now)).toEqual([]);
+  });
+});
+
+describe("the cleanup switches are live", () => {
+  const page = readFileSync(new URL("../../shell/modules/island/DictationPage.qml", import.meta.url), "utf8");
+  const svc = readFileSync(new URL("../../shell/services/Dictation.qml", import.meta.url), "utf8");
+  test("Local only, Tidy while you speak and Say send each write the real setting", () => {
+    expect(page).toContain('onToggled: Dictation.tidy("local", ');
+    expect(page).toContain('onToggled: Dictation.tidy("speculative", ');
+    expect(page).toContain('onToggled: Dictation.tidy("spoken-send", ');
+    expect(page).not.toContain('"Offline only"');
+    expect(svc).toContain('setter.command = [bin, "set", name, on ? "on" : "off"];');
+  });
+  test("they need no restart, and a refusal puts the switch back", () => {
+    expect(svc).toMatch(/if \(ok && p && p\.live\) \{\n\s*root\.note = "";\n\s*reread\.restart\(\);\n\s*return;/);
+    expect(svc).toContain("st[p.name] = p.was;");
+  });
+  test("the health chips and the edge glow look are on the page", () => {
+    expect(page).toContain("D.health(sh ? sh.health : null, readAt)");
+    expect(page).toContain('onPicked: id => Settings.set("dictationEdgeStyle", id)');
+    expect(D.edgeChoices(["trace", "halo", "aurora"]).map(c => c.id)).toEqual(["aurora", "trace", "halo"]);
+  });
+});

@@ -13,6 +13,8 @@
  * @typedef {{ rate?: number, n: number }} DeliveredSpec
  * @typedef {{ group?: string, text: string, keys?: string }} KeyEntry
  * @typedef {{ id: string, label: string, detail: string }} ChoiceItem
+ * @typedef {{ id?: string, state?: string, in_use?: boolean, until?: number, p50?: number }} HealthSpec
+ * @typedef {{ id: string, label: string, chip: string, tone: string, detail: string }} HealthChip
  */
 
 /** @type {Record<string, string>} */
@@ -141,6 +143,39 @@ export function lastTake(last, now) {
 export function providerName(id) {
     const s = String(id || "");
     return PROVIDERS[s] || (s ? s[0].toUpperCase() + s.slice(1) : "");
+}
+
+/** @type {Record<string, [string, string]>} */
+const HEALTH_STATES = {
+    "ready": ["Ready", "ok"], "no key": ["No key", "warn"], "out of quota": ["Out of quota", "warn"],
+    "busy": ["Busy", "warn"], "resting": ["Resting", "warn"], "key refused": ["Key refused", "bad"],
+    "no credit": ["No credit", "bad"], "out": ["Unavailable", "bad"], "not running": ["Not running", "bad"]
+};
+/** @type {Record<string, string>} */
+const HEALTH_NAMES = { groq: "Groq", local: "Local" };
+
+/** @param {number} at @returns {string} */
+function clockAt(at) {
+    const d = new Date(at * 1000);
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+
+/** @param {HealthSpec[] | null | undefined} list @param {number} nowMs @returns {HealthChip[]} */
+export function health(list, nowMs) {
+    /** @type {HealthChip[]} */
+    const out = [];
+    for (const id of ["groq", "local"]) {
+        const h = (Array.isArray(list) ? list : []).find(x => x && x.id === id);
+        const known = h && h.state ? HEALTH_STATES[h.state] : null;
+        if (!h || !known) continue;
+        const used = h.in_use === true;
+        const tone = !used && known[1] !== "ok" ? "quiet" : known[1];
+        const back = h.until && h.until * 1000 > nowMs ? "Back at " + clockAt(h.until) : "";
+        const typical = h.p50 && h.p50 > 0 ? Math.round(h.p50) + " ms typical" : "";
+        const detail = [used ? "" : "Not in use", back, typical].filter(x => x).join(" · ");
+        out.push({ id, label: HEALTH_NAMES[id], chip: known[0], tone, detail });
+    }
+    return out;
 }
 
 /** @param {CleanupSpec | null | undefined} sh @returns {{ chain: string, where: string, local: boolean, offline: boolean }} */

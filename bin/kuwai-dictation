@@ -5,7 +5,9 @@
                                     and shuush's report (cleanup order, learning, speed); a part that
                                     isn't installed is {"installed": false}
   kuwai-dictation set NAME VALUE    warm 0|3|5 · tail 0|200|400|600 · queue on|off · preedit on|off,
-                                    through `voxtype config set` (needs a restart of the daemon)
+                                    through `voxtype config set` (needs a restart of the daemon);
+                                    local on|off · speculative on|off · spoken-send on|off, in shuush's
+                                    postprocess.env as Studio writes them (the next take uses them)
   kuwai-dictation restart           restarts voxtype.service only while voxtype's state file says idle;
                                     prints {"restarted": bool, "state": "idle|recording|…|stopped"}
 
@@ -17,7 +19,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 CHOICES = {
@@ -33,6 +37,11 @@ OUTCOMES = {
 }
 SOURCES = ("seed", "auto", "user fix", "accepted hint", "edit-watch")
 PROVIDER = re.compile(r"^[a-z0-9_-]{1,32}$")
+FLAGS = {"speculative": ("PP_SPECULATIVE", "0"), "spoken-send": ("PP_SPOKEN_SEND", "1")}
+DEFAULT_ORDER = ["local", "groq"]
+DROPPED = {"cloudflare"}
+HEALTH = ("groq", "local")
+STATES = {"ready", "no key", "out of quota", "busy", "resting", "key refused", "no credit", "out"}
 
 
 def runtime():
@@ -133,14 +142,128 @@ def voxtype_part(status, config, state, last, now_ms):
     }
 
 
-def env_order():
-    text = read_text(os.path.join(config_home(), "voxtype", "postprocess.env"))
-    order = "local groq"
+def env_path():
+    return os.path.join(config_home(), "voxtype", "postprocess.env")
+
+
+def env_flag(name, default=""):
+    text = read_text(env_path())
+    value = default
     for line in (text or "").splitlines():
-        m = re.match(r"\s*(?:export\s+)?PP_ORDER=(['\"]?)([^'\"#]*)\1\s*(?:#.*)?$", line)
+        m = re.match(rf"\s*(?:export\s+)?{re.escape(name)}=(['\"]?)([^'\"#]*)\1\s*(?:#.*)?$", line)
         if m:
-            order = m.group(2)
-    return order.split()
+            value = m.group(2).strip()
+    return value
+
+
+def env_order():
+    return env_flag("PP_ORDER", " ".join(DEFAULT_ORDER)).split()
+
+
+def write_flags(values):
+    path = env_path()
+    text = read_text(path, 1 << 20)
+    lines = (text or "").splitlines(keepends=True)
+    out, done = [], set()
+    for line in lines:
+        m = re.match(r"\s*(?:export\s+)?([A-Z0-9_]+)=", line)
+        if m and m.group(1) in values:
+            out.append(render_flag(m.group(1), values[m.group(1)]))
+            done.add(m.group(1))
+        else:
+            out.append(line)
+    if out and not out[-1].endswith("\n"):
+        out[-1] += "\n"
+    out += [render_flag(k, v) for k, v in values.items() if k not in done]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".postprocess.", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("".join(out))
+        if os.path.exists(path):
+            os.chmod(tmp, os.stat(path).st_mode & 0o777)
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def render_flag(name, value):
+    return f'{name}="{value}"\n' if name.startswith("PP_ORDER") else f"{name}={value}\n"
+
+
+def cleanup_settings():
+    return {
+        "local_only": clean_order(env_order()) == ["local"],
+        "speculative": env_flag(*FLAGS["speculative"]) == "1",
+        "spoken_send": env_flag(*FLAGS["spoken-send"]) != "0",
+    }
+
+
+def set_cleanup(name, on):
+    if name == "local":
+        order = clean_order(env_order())
+        if on:
+            values = {"PP_ORDER": "local"}
+            if order and order != ["local"]:
+                values["PP_ORDER_PREV"] = " ".join(order)
+        else:
+            if order != ["local"]:
+                return
+            prev = [p for p in clean_order(env_flag("PP_ORDER_PREV", "").split()) if p not in DROPPED]
+            values = {"PP_ORDER": " ".join(prev if prev and prev != ["local"] else DEFAULT_ORDER)}
+    else:
+        key, _ = FLAGS[name]
+        values = {key: "1" if on else "0"}
+    write_flags(values)
+
+
+def libexec(sh):
+    here = os.path.dirname(os.path.realpath(sh)) if sh else ""
+    for d in (os.path.join(here, "..", "libexec"), os.path.join(here, "..", "lib", "shuush", "libexec"),
+              os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share"), "shuush", "libexec")):
+        if os.path.isfile(os.path.join(d, "shuush_providers.py")):
+            return os.path.normpath(d)
+    return ""
+
+
+def providers(sh):
+    d = libexec(sh)
+    if not d:
+        return None
+    return run_json([sys.executable, "-I", os.path.join(d, "shuush_providers.py"), "status", "--json"])
+
+
+def local_up():
+    url = (os.environ.get("SHUUSH_LOCAL_URL") or "http://127.0.0.1:11434").rstrip("/")
+    if not re.match(r"^http://(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?$", url):
+        return None
+    try:
+        with urllib.request.urlopen(url + "/api/tags", timeout=1) as r:
+            return 200 <= r.status < 300
+    except (OSError, ValueError):
+        return False
+
+
+def health(rows, up):
+    rows = rows if isinstance(rows, list) else []
+    out = []
+    for pid in HEALTH:
+        row = next((r for r in rows if isinstance(r, dict) and r.get("id") == pid), None)
+        state = str(row.get("state") or "") if row else ""
+        state = state if state in STATES else ""
+        if pid == "local" and up is not None:
+            state = "ready" if up and state in ("", "ready") else state if up else "not running"
+        if not state:
+            continue
+        until = number(row.get("until")) if row else None
+        p50 = number(row.get("p50_ms")) if row else None
+        out.append({"id": pid, "state": state, "in_use": bool(row and row.get("in_use") is True),
+                    "until": int(until) if until and until > 0 else 0, "p50": int(p50) if p50 and p50 > 0 else 0})
+    return out
 
 
 def clean_order(order):
@@ -187,7 +310,7 @@ def learn_part(learn):
     }
 
 
-def shuush_part(doctor, learn, latency, rel):
+def shuush_part(doctor, learn, latency, rel, pool=None, up=None):
     doctor = doctor if isinstance(doctor, dict) else {}
     cleanup = doctor.get("cleanup") if isinstance(doctor.get("cleanup"), dict) else {}
     order = clean_order(cleanup.get("order") or doctor.get("provider_order") or env_order())
@@ -202,6 +325,8 @@ def shuush_part(doctor, learn, latency, rel):
         "learn": learn_part(learn),
         "speed": metric(latency, "release_to_done_ms"),
         "delivered": delivered(rel),
+        "settings": cleanup_settings(),
+        "health": health(pool, up),
     }
 
 
@@ -217,6 +342,8 @@ def read():
             jobs["learn"] = pool.submit(run_json, [sh, "learn", "stats", "--json"])
             jobs["latency"] = pool.submit(run_json, [sh, "stats", "latency", "--json"])
             jobs["reliability"] = pool.submit(run_json, [sh, "stats", "reliability", "--json"])
+            jobs["providers"] = pool.submit(providers, sh)
+            jobs["local"] = pool.submit(local_up)
         got = {k: f.result() for k, f in jobs.items()}
     now_ms = int(time.time() * 1000)
     last = last_take() if vox else None
@@ -224,11 +351,23 @@ def read():
         "at": now_ms,
         "voxtype": voxtype_part(got.get("status"), got.get("config"), vox_state(), last, now_ms) if vox else {"installed": False},
         "last": last,
-        "shuush": shuush_part(got.get("doctor"), got.get("learn"), got.get("latency"), got.get("reliability")) if sh else {"installed": False},
+        "shuush": shuush_part(got.get("doctor"), got.get("learn"), got.get("latency"), got.get("reliability"),
+                              got.get("providers"), got.get("local")) if sh else {"installed": False},
     }
 
 
 def set_choice(name, value):
+    if name == "local" or name in FLAGS:
+        on = SWITCH.get(value)
+        if on is None:
+            return {"ok": False, "why": "value"}
+        if not shutil.which("shuush"):
+            return {"ok": False, "why": "missing"}
+        try:
+            set_cleanup(name, on == "true")
+        except OSError:
+            return {"ok": False, "why": "failed"}
+        return {"ok": True, "why": "", "name": name, "value": "on" if on == "true" else "off", "live": True}
     if name not in CHOICES:
         return {"ok": False, "why": "unknown"}
     key, allowed = CHOICES[name]
