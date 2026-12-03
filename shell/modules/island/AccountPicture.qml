@@ -17,7 +17,7 @@ SettingsGroup {
     SettingsRow {
         visible: !g.editing && !g.counting
         label: "Your picture"
-        detail: "On the login screen, the lock screen and in apps that ask"
+        detail: "On the login and lock screens"
         Button { height: Theme.sp(30); size: Theme.tSub; text: Account.choosing ? "Choosing…" : "Choose…"; visible: Account.info.chooser !== false; enabled: !Account.choosing; onClicked: Account.browse() }
         Button { height: Theme.sp(30); size: Theme.tSub; text: "Take Photo"; visible: !!Account.info.camera; onClicked: Account.takePhoto() }
         Button { height: Theme.sp(30); size: Theme.tSub; kind: "quiet"; text: "Remove"; visible: Account.face !== ""; enabled: !Account.savingPicture; onClicked: Account.removePicture() }

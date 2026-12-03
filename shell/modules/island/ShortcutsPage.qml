@@ -105,8 +105,8 @@ Column {
     SettingsGroup {
         SettingsRow {
             label: "Find a shortcut"
-            detail: !KeyBinds.loaded ? "Reading Hyprland's shortcuts…"
-                : KeyBinds.failed || !KeyBinds.entries.length ? "Hyprland didn't list kuwai's shortcuts"
+            detail: !KeyBinds.loaded ? "Reading your shortcuts…"
+                : KeyBinds.failed || !KeyBinds.entries.length ? "Couldn't read your shortcuts"
                 : KeyBinds.entries.length + " shortcuts" + (KeyBinds.changed ? ", " + KeyBinds.changed + " of them yours" : ", all as they came")
             Rectangle {
                 Layout.fillWidth: true
@@ -147,7 +147,7 @@ Column {
         SettingsRow {
             visible: KeyBinds.changed > 0
             label: "Your shortcuts"
-            detail: KeyBinds.changed === 1 ? "One is yours; the rest are as they came" : KeyBinds.changed + " are yours; the rest are as they came"
+            detail: KeyBinds.changed === 1 ? "One changed by you" : KeyBinds.changed + " changed by you"
             Button { height: Theme.sp(30); size: Theme.tSub; kind: "secondary"; text: "Reset all"; enabled: !KeyBinds.busy; onClicked: KeyBinds.resetAll() }
         }
         SettingsRow {

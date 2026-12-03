@@ -23,8 +23,8 @@ Column {
         SettingsRow {
             label: "Power mode"
             detail: !PowerMode.available
-                ? (PowerMode.fw.label ? "The laptop's own mode: " + PowerMode.fw.label + " (Fn+Q). Power modes aren't set up on this computer yet." : "Power modes aren't set up on this computer yet")
-                : groups.firmwareOwn ? PowerMode.fw.label + ", chosen with Fn+Q. Pick a mode to leave it."
+                ? (PowerMode.fw.label ? PowerMode.fw.label + " (Fn+Q) · not set up yet" : "Not set up on this computer")
+                : groups.firmwareOwn ? PowerMode.fw.label + ", chosen with Fn+Q"
                 : PowerMode.degraded || (groups.place(PowerMode.sit) + " now" + (PowerMode.fw.label && PowerMode.fw.label !== PowerMode.label ? " · the laptop's own mode is " + PowerMode.fw.label : ""))
             Segmented {
                 visible: PowerMode.available
@@ -36,7 +36,7 @@ Column {
         SettingsRow {
             key: "powerAuto"
             label: "Switch by itself"
-            detail: Settings.powerAuto ? "Docked, plugged in or on battery: each gets the mode it last had there, Fn+Q included" : "The mode stays where you put it"
+            detail: Settings.powerAuto ? "Each place keeps its last mode" : "Stays where you put it"
             Toggle { on: Settings.powerAuto; label: "Switch by itself"; onToggled: Settings.set("powerAuto", !Settings.powerAuto) }
         }
         Repeater {
@@ -73,14 +73,14 @@ Column {
         SettingsRow {
             visible: PowerMode.gpu.profile !== "" && PowerMode.gpuNext !== PowerMode.gpu.profile
             label: "Next login"
-            detail: Power.gpuText(PowerMode.gpuNext, PowerMode.gpuNext === "docked" ? "nvidia" : "intel") + ". The screens are drawn by one GPU for a whole session, so this waits until you log out; your windows stay until then."
+            detail: Power.gpuText(PowerMode.gpuNext, PowerMode.gpuNext === "docked" ? "nvidia" : "intel") + " · after you log out"
             Chip { text: Power.SITUATION_LABELS[PowerMode.gpuNext] || ""; tone: Theme.orange }
         }
         SettingsRow {
             label: "Drawn by"
             detail: PowerMode.gpuChoice === "nvidia" ? "NVIDIA always: smoothest, more battery"
-                : PowerMode.gpuChoice === "intel" ? "Intel always: the external screen gets a copy from it"
-                : "NVIDIA when an external screen is plugged in at login, Intel otherwise. Apps that ask for the fast GPU still get it."
+                : PowerMode.gpuChoice === "intel" ? "Intel always, external screen too"
+                : "NVIDIA with an external screen at login"
             Segmented {
                 options: [{ id: "auto", label: "Automatic" }, { id: "intel", label: "Intel" }, { id: "nvidia", label: "NVIDIA" }]
                 current: PowerMode.gpuChoice

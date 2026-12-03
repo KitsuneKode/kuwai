@@ -1,9 +1,9 @@
-// Agents at work (kittymux), as their marks stacked one over the next, the
-// first on top (three at most, then "+2"). One blocked on you (an unread
-// needs-you event) comes first, ringed in orange. Resting on it, the stack fans
-// a little apart: there's more than one in there.
+// Agents at work (kittymux): their marks stacked, three at most, each provider
+// once, nothing after them (rule 3). One blocked on you (an unread needs-you
+// event) comes first, ringed in orange. Resting on it, the stack fans a little
+// apart: there's more than one in there.
 //
-//   ✳◐◑ +2     click: the island grows into every agent (AgentsPanel: kitty
+//   ✳◐◑        click: the island grows into every agent (AgentsPanel: kitty
 //              panes and T3 threads, the model each runs, what it asks)
 //              right-click: straight to the one that needs you most
 import QtQuick
@@ -94,23 +94,7 @@ Item {
                         }
                     }
                 }
-                Label {
-                    visible: m.modelData.count > 1
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.verticalCenterOffset: 1
-                    text: String(m.modelData.count)
-                    size: Theme.tCaption; weight: Theme.wBold; rounded: true
-                    color: m.modelData.failed ? Theme.red : m.modelData.needs ? Theme.orange : Theme.textSecondary
-                    tabular: true
-                }
             }
-        }
-        Label {
-            visible: stack.marks.more > 0
-            anchors.verticalCenter: parent.verticalCenter
-            text: "+" + stack.marks.more
-            size: Theme.tFootnote; weight: Theme.wSemibold; rounded: true
-            color: Theme.textSecondary
         }
     }
 
@@ -120,11 +104,12 @@ Item {
         : (stack.list[0].where ? stack.list[0].where + " " : "") + Kittymux.agentLabel(stack.list[0].agent) + ", " + stack.list[0].title + ", " + stack.list[0].status
     Accessible.description: stack.jumpOnClick ? "Jumps to the first agent" : "Opens every agent"
     Accessible.onPressAction: if (stack.list.length) { if (stack.jumpOnClick) stack.go(stack.list[0]); else Island.open("agents", stack.bar.screenName, "pointer"); }
-    TapHandler {
+    MouseArea {
+        anchors { fill: parent; topMargin: -Math.max(0, (Theme.hitMin - stack.height) / 2); bottomMargin: -Math.max(0, (Theme.hitMin - stack.height) / 2) }
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onTapped: (point, button) => {
+        onClicked: mouse => {
             if (!stack.list.length) return;
-            const jump = stack.jumpOnClick ? (button === Qt.LeftButton) : (button === Qt.RightButton);
+            const jump = stack.jumpOnClick ? (mouse.button === Qt.LeftButton) : (mouse.button === Qt.RightButton);
             if (jump) stack.go(stack.list[0]);
             else Island.open("agents", stack.bar.screenName, "pointer");
         }

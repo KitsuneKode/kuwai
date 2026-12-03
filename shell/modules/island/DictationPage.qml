@@ -76,7 +76,7 @@ Column {
         SettingsRow {
             visible: typeof page.cfg.warm === "number"
             label: "Keep the microphone warm"
-            detail: "Open a few seconds after a take, so the next one catches its first word"
+            detail: "Catches the first word of the next take"
             Segmented {
                 options: D.options([0, 3, 5], page.cfg.warm, n => n + " s")
                 current: String(page.cfg.warm)
@@ -86,7 +86,7 @@ Column {
         SettingsRow {
             visible: typeof page.cfg.tail === "number"
             label: "Listen after you let go"
-            detail: "Keeps the microphone open this long after the key, for the end of the last word"
+            detail: "For the end of the last word"
             Segmented {
                 options: D.options([0, 200, 400, 600], page.cfg.tail, n => n + " ms")
                 current: String(page.cfg.tail)
@@ -96,19 +96,19 @@ Column {
         SettingsRow {
             visible: typeof page.cfg.queue === "boolean"
             label: "Queue takes"
-            detail: "Start the next take while the last one is still being written; they arrive in order"
+            detail: "Start the next while one is written"
             Toggle { on: page.cfg.queue === true; label: "Queue takes"; onToggled: Dictation.choose("queue", page.cfg.queue !== true) }
         }
         SettingsRow {
             visible: typeof page.cfg.preedit === "boolean"
             label: "Words in the field as you speak"
-            detail: "Shown in the field, not yet final, where the app allows it"
+            detail: "Not final yet, where the app allows"
             Toggle { on: page.cfg.preedit === true; label: "Words in the field as you speak"; onToggled: Dictation.choose("preedit", page.cfg.preedit !== true) }
         }
         SettingsRow {
             visible: Dictation.restartNeeded || Dictation.restartWaiting
             label: "Restart dictation"
-            detail: Dictation.restartWaiting ? "Restarts with these settings once the current take is written" : "These settings apply once dictation restarts; it takes a few seconds"
+            detail: Dictation.restartWaiting ? "After the current take is written" : "Applies these settings"
             Button {
                 height: Theme.sp(30); size: Theme.tSub
                 text: Dictation.restartWaiting ? "Waiting" : "Restart"
@@ -151,18 +151,18 @@ Column {
         visible: !page.reading && !Dictation.failed
         SettingsRow {
             label: "Tidied by"
-            detail: page.hasShuush ? page.clean.chain + ". " + page.clean.where : "Nothing is installed to tidy your words: they arrive as they were heard, and nothing learns your fixes or measures speed"
+            detail: page.hasShuush ? page.clean.chain + ". " + page.clean.where : "Nothing: words arrive as heard"
             Chip { visible: page.hasShuush; text: page.clean.local ? "This computer" : "Online"; tone: page.clean.local ? Theme.green : Theme.textSecondary }
         }
         SettingsRow {
             visible: page.hasShuush && page.sh.cleanup_ready === false
             label: "No service is ready"
-            detail: "Takes arrive as they were heard until one is set up in Studio"
+            detail: "Set one up in Studio"
         }
         SettingsRow {
             visible: page.hasShuush
             label: "Offline only"
-            detail: page.clean.offline ? "On: only this computer tidies your words" : "Off. Studio's settings turn it on and change the order"
+            detail: page.clean.offline ? "Only this computer tidies your words" : "Off; change it in Studio"
         }
         SettingsRow {
             visible: page.hasShuush
@@ -232,7 +232,7 @@ Column {
         }
         SettingsRow {
             label: "Change them"
-            detail: "In Shortcuts, with the rest of the desktop's keys"
+            detail: "With the rest of the desktop's keys"
             Button { height: Theme.sp(30); size: Theme.tSub; text: "Shortcuts"; onClicked: Island.settingsPage = "shortcuts" }
         }
     }

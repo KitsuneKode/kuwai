@@ -33,7 +33,7 @@ Column {
         icon: "warning"
         tone: Theme.orange
         title: Account.failed ? "Your account details couldn't be read" : "Your name and picture stay with kuwai"
-        detail: Account.failed ? "Try again in a moment." : "The system's accounts service isn't running, so other apps won't see them."
+        detail: Account.failed ? "" : "Other apps won't see them"
         action: Account.failed ? "Try Again" : ""
         detailLines: 6
         onActed: Account.load()
@@ -79,7 +79,7 @@ Column {
         title: "Name"
         SettingsRow {
             label: "Full name"
-            detail: Account.nameNote || "Shown on the login and lock screens, and to apps that ask"
+            detail: Account.nameNote || "On the login and lock screens"
             Field {
                 id: nameField
                 implicitWidth: Theme.sp(220)
@@ -157,7 +157,7 @@ Column {
         visible: (Account.info.groups || []).length > 0
         SettingsRow {
             label: "Groups"
-            detail: page.groups.risky.length ? "Each one gives every app you run what it allows, not only the apps you trust. An administrator can take you out of one you don't use." : "None of yours lets an app reach past your own files"
+            detail: page.groups.risky.length ? "Every app you run gets what these allow" : "None reach past your own files"
         }
         Repeater {
             model: page.groups.risky

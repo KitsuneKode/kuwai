@@ -14,7 +14,7 @@ SettingsGroup {
         label: "Say a command"
         detail: VoiceCommands.failed
             ? VoiceCommands.problem
-            : "Hold F10, say it, let go: it is done in the window you were in. Closing and quitting ask first; a tap of F10 answers"
+            : "Hold F10, say it, let go"
         Button {
             height: Theme.sp(30); size: Theme.tSub
             text: "All commands"
@@ -37,6 +37,6 @@ SettingsGroup {
     SettingsRow {
         visible: VoiceCommands.groups.length > 0
         label: "Not heard right?"
-        detail: "When a command isn't caught, the island offers the nearest one; tap F10 to do it, and next time those words mean it"
+        detail: "The island offers the nearest one"
     }
 }

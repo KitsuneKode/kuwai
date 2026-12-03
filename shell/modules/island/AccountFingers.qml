@@ -16,10 +16,10 @@ SettingsGroup {
 
     SettingsRow {
         label: "Fingerprint"
-        detail: !g.reader ? (g.f.service ? "No fingerprint reader found. Connect one to unlock with a touch" : "No fingerprint reader found: fingerprint support isn't installed on this computer")
+        detail: !g.reader ? (g.f.service ? "No fingerprint reader found" : "Fingerprints aren't supported here")
               : !g.enrolled.length ? (g.f.name ? g.f.name + ": " : "") + "unlock and approve changes with a touch"
               : g.f.pam ? "Unlocks the lock screen and approves changes"
-              : "The lock screen doesn't ask for fingerprints yet: an administrator has to turn on fingerprint login"
+              : "An administrator has to turn it on"
         Button { height: Theme.sp(30); size: Theme.tSub; text: g.enrolled.length ? "Add Another…" : "Add…"; visible: g.reader && !g.busy && g.nextOne !== ""; enabled: !Account.fingerBusy; onClicked: Account.enroll(g.nextOne) }
     }
     Repeater {

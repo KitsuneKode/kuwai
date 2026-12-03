@@ -224,7 +224,7 @@ Item {
                     title: "Do Not Disturb"
                     subtitle: Notifs.dnd ? "On" : "Off"
                     on: Notifs.dnd
-                    tone: Theme.focus
+                    tone: Theme.textPrimary
                     onToggled: Notifs.toggleUserDnd()
                 }
                 Tile {

@@ -56,14 +56,7 @@ function restCounts(source, file = "<planted>") {
     return out;
 }
 
-const KNOWN = [
-    ["shell/modules/island/AgentStack.qml", 'text: "+" + stack.marks.more'],
-    ["shell/modules/island/IslandRest.qml", 'text: hintBox.apps.length ? "+" + (hintBox.apps.length - 2) : "empty"'],
-    ["shell/modules/island/DictationMark.qml", 'text: "+" + DictationLive.queued'],
-];
-
 const found = RESTING.flatMap((f) => restCounts(readFileSync(join(ROOT, f), "utf8"), f));
-const known = (h) => KNOWN.some(([f, t]) => f === h.file && h.text === t);
 
 describe("rule 1 and 2: resting island surfaces carry no counts", () => {
     test("a planted '+N' is caught in every way it is built", () => {
@@ -105,12 +98,7 @@ describe("rule 1 and 2: resting island surfaces carry no counts", () => {
         for (const f of RESTING) expect(readFileSync(join(ROOT, f), "utf8").length).toBeGreaterThan(0);
     });
 
-    test("no new count on a resting surface", () => {
-        expect(found.filter((h) => !known(h)).map((h) => `${h.file}:${h.line} ${h.kind}: ${h.text}`)).toEqual([]);
-    });
-
-    test("every known offender is still there (fixed ones leave the list)", () => {
-        const gone = KNOWN.filter(([f, t]) => !found.some((h) => h.file === f && h.text === t));
-        expect(gone).toEqual([]);
+    test("no count on a resting surface", () => {
+        expect(found.map((h) => `${h.file}:${h.line} ${h.kind}: ${h.text}`)).toEqual([]);
     });
 });

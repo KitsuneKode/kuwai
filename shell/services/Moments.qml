@@ -438,7 +438,7 @@ Singleton {
     }
     function focusMoment() {
         if (!root.armed || !Notifs.loaded) return;
-        root.show({ kind: "focus", glyph: "moon-stars", label: "Do Not Disturb", value: focusMomentValue(), ring: -1, tone: Theme.focus }, 2400);
+        root.show({ kind: "focus", glyph: "moon-stars", label: "Do Not Disturb", value: focusMomentValue(), ring: -1, tone: Theme.textPrimary }, 2400);
     }
 
     // ── Caffeine (Super+\, Super+Shift+C, Controls, the cup) ───────────
@@ -447,7 +447,7 @@ Singleton {
         target: Caffeine
         function onOnChanged() {
             if (!root.armed || !Caffeine.loaded) return;
-            root.show({ kind: "caffeine", glyph: "coffee", label: "Caffeine", value: Caffeine.on ? "On" : "Off", ring: -1, tone: Caffeine.on ? Theme.yellow : Theme.textSecondary }, 2400);
+            root.show({ kind: "caffeine", glyph: "coffee", label: "Caffeine", value: Caffeine.on ? "" : "Off", ring: -1, tone: Caffeine.on ? Theme.yellow : Theme.textSecondary }, 2400);
         }
     }
 

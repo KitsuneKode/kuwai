@@ -42518,6 +42518,145 @@
    "window": true,
    "kind": "typical",
    "settle": 1600,
+   "id": "island/rest-agents-many",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "ra-1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       },
+       {
+        "key": "ra-2",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Write the rehearsal notes",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       },
+       {
+        "key": "ra-3",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       },
+       {
+        "key": "ra-4",
+        "agent": "gemini",
+        "brand": "googlegemini",
+        "title": "Audit tokens",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       },
+       {
+        "key": "ra-5",
+        "agent": "cursor",
+        "brand": "cursor",
+        "title": "Fix layout",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       },
+       {
+        "key": "ra-6",
+        "agent": "kiro",
+        "brand": "kiro",
+        "title": "Pill states",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
    "id": "island/budget-two",
    "set": [
     [
@@ -45444,6 +45583,362 @@
      "limits"
     ]
    ]
+  },
+  {
+   "id": "island/hover-many-accounts",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "worst",
+   "settle": 1600,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "h0",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s0",
+           "kind": "session",
+           "label": "Session",
+           "used": 40,
+           "resetsAt": "@now+3600000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w0",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 50,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "h1",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 62,
+           "resetsAt": "@now+4200000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 72,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "h2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s2",
+           "kind": "session",
+           "label": "Session",
+           "used": 86,
+           "resetsAt": "@now+4800000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w2",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 95,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "cursor",
+       "label": "Cursor",
+       "color": "#7c7c7c",
+       "accounts": [
+        {
+         "key": "h3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s3",
+           "kind": "session",
+           "label": "Session",
+           "used": 20,
+           "resetsAt": "@now+5400000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w3",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 30,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "grok",
+       "label": "Grok",
+       "color": "#7c7c7c",
+       "accounts": [
+        {
+         "key": "h4",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s4",
+           "kind": "session",
+           "label": "Session",
+           "used": 55,
+           "resetsAt": "@now+6000000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w4",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 65,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "kiro",
+       "label": "Kiro",
+       "color": "#7c3aed",
+       "accounts": [
+        {
+         "key": "h5",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s5",
+           "kind": "session",
+           "label": "Session",
+           "used": 10,
+           "resetsAt": "@now+6600000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w5",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 20,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "kimi",
+       "label": "Kimi",
+       "color": "#7c7c7c",
+       "accounts": [
+        {
+         "key": "h6",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s6",
+           "kind": "session",
+           "label": "Session",
+           "used": 72,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w6",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 82,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "qwen",
+       "label": "Qwen",
+       "color": "#7c7c7c",
+       "accounts": [
+        {
+         "key": "h7",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s7",
+           "kind": "session",
+           "label": "Session",
+           "used": 33,
+           "resetsAt": "@now+7800000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w7",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 43,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "devin",
+       "label": "Devin",
+       "color": "#7c7c7c",
+       "accounts": [
+        {
+         "key": "h8",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s8",
+           "kind": "session",
+           "label": "Session",
+           "used": 5,
+           "resetsAt": "@now+8400000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w8",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 15,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ]
+   ],
+   "windows": {
+    "grown": true,
+    "full": true
+   }
   },
   {
    "id": "island/notch-menu",
