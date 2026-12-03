@@ -25,6 +25,7 @@ import qs.config
 import qs.services
 import "../../services/faillock.mjs" as Faillock
 import "../../services/pamTurn.mjs" as PamTurn
+import "../../services/pamSession.mjs" as PamSession
 
 Scope {
     id: root
@@ -127,12 +128,16 @@ Scope {
     readonly property string pamFinger: Omarchy.lockPam.finger
     onPamFingerChanged: if (locked && !leaving && !talking) { enrolled.running = false; enrolled.running = true; }
     property bool fingerTurn: false
-    property bool switching: false
+    property var pamRun: PamSession.session()
     function listen() {
         if (!fingers || !locked || leaving || lockLeft > 0 || talking) return;
         held = ""; asked = false; note = "";
         talking = true;
-        fingerTurn = true;
+        startPam(true);
+    }
+    function startPam(finger) {
+        fingerTurn = finger;
+        PamSession.begin(pamRun, finger);
         pam.start();
     }
     property string challenge: ""
@@ -159,20 +164,17 @@ Scope {
         held = password;
         checking = true;
         if (talking) {
-            if (fingerTurn && pamFinger !== pamPassword && !switching) { switching = true; pam.abort(); afterAbort(); }
+            if (PamSession.submitDuring(pamRun, pamFinger !== pamPassword) === "switch") { pam.abort(); afterAbort(); }
             return;
         }
         note = "";
         talking = true;
-        fingerTurn = false;
-        pam.start();
+        startPam(false);
     }
     function afterAbort() {
-        if (!switching || pam.active) return;
-        switching = false;
+        if (!PamSession.settled(pamRun, pam.active)) return;
         talking = true;
-        fingerTurn = false;
-        Qt.callLater(() => pam.start());
+        Qt.callLater(() => root.startPam(false));
     }
 
     PamContext {
@@ -194,14 +196,15 @@ Scope {
             root.challenge = PamTurn.label(message);
         }
         onCompleted: result => {
-            if (root.switching) return;
+            const end = PamSession.finish(root.pamRun, result === PamResult.Success);
+            if (end === "stale") return;
             root.talking = false;
             root.asked = false;
             root.checking = false;
             root.challenge = "";
             root.held = "";
             root.note = "";
-            if (result === PamResult.Success) {
+            if (end === "unlock") {
                 root.password = "";
                 root.fails = 0; root.lockedUntil = 0; root.missed = false;
                 root.leaving = true;
@@ -220,7 +223,7 @@ Scope {
             }
         }
         onError: err => {
-            if (root.switching) return;
+            if (!PamSession.current(root.pamRun)) return;
             root.talking = false;
             root.asked = false;
             root.checking = false;
