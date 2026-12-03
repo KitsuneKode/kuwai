@@ -228,18 +228,77 @@ the DPTF tables (`INTC1041:00`).
 - Until then, the enlarged zram stays: one fast layer that rarely spills.
 
 **The `session` part: protecting the desktop.**
-- `MemoryLow=768M` on `session.slice` (the shell) and on `session-N.scope`
-  (Hyprland). The user slice gets 1536M, so the parents grant it; cgroup2 is mounted
+- `MemoryLow=1024M` on `session.slice` (the shell) and on `session-N.scope`
+  (Hyprland). The user slice gets 2048M, so the parents grant it; cgroup2 is mounted
   with `memory_recursiveprot`.
-- `CPUWeight=500` on `session.slice`.
+- `CPUWeight=500` on `session.slice` and on `session-N.scope`.
+- `app-batch.slice` (CPU and I/O weight 20, oomd may end it) for `kuwai batch`, and
+  the same weight on `app-t3code.slice` (below).
 - voxtype moves from `app.slice` into `session.slice`. It was in `app.slice`, which
   systemd-oomd may empty.
 
 **What it leaves out:**
-- No `MemorySwapMax=0`: a leak there would pin RAM.
+- No `MemorySwapMax=0`: a leak there would pin RAM. The opt-in `session-noswap`
+  below adds it with caps.
 - **The OOM guard stays systemd-oomd alone**, on `app.slice` only (already on). An
   earlyoom beside it would be a second guard fighting the first, the same mistake as
   zram plus zswap.
+
+**Swappiness follows the swap layer (part `zswap`).**
+- `vm.swappiness=100` came from `/etc/sysctl.d/99-zram-perf.conf` (not kuwai's, now
+  gone), a zram-era value: swapping to zram is a compressed copy in RAM. On zswap
+  plus disk, what passes zswap's pool is disk I/O, and 100 or more evicts the
+  compositor's pages before file cache (the 2026-12-01 audit; Omarchy's 150 was a
+  measured regression for this).
+- `95-kuwai-zswap.conf` sets 60 and `page-cluster=0` (no multi-page decompression on
+  zswap hits).
+- `kuwai-swappiness.service` (oneshot, after `swap.target` and `systemd-sysctl`) reads
+  `/proc/swaps` at every boot and when the part is installed: any zram swap up → 100,
+  otherwise 60. So between installing the part and the reboot that removes zram the
+  value is 100, and 60 after. `cat /run/kuwai/swappiness` says `zram 100`, `zswap 60`
+  or `disk 60`.
+
+**Session never swaps, with caps (opt-in part `session-noswap`).**
+- Omarchy [#20033](https://github.com/omacom/omarchy/pull/20033): with the session's
+  pages kept out of swap, the worst Wayland frame under memory pressure went from
+  162 ms to 17 ms, Hyprland IPC from 56 to 0.7 ms.
+- `session.slice`: `MemorySwapMax=0`, `MemoryHigh=6G`, `MemoryMax=7G`.
+  `kuwai-shell.service`: `MemorySwapMax=0`, `MemoryHigh=2G`, `MemoryMax=3G`.
+  `MemoryLow=1024M` and `CPUWeight=500` from `session` stay.
+- **The trade-off.** Nothing in the slice can swap, so idle pages stay in RAM:
+  voxtype's model (about 2.3 GiB while it transcribes) and the shell's 0.2–0.4 GiB.
+  A leak no longer drifts into swap: past `MemoryHigh` it is throttled (it stutters),
+  past `MemoryMax` the kernel ends the largest process in the cgroup, and systemd
+  starts the shell again a second later. Sized from the journal (11 days, 21 shell
+  runs): the shell's peaks were 0.7–2.7 GiB and once 4.4 GiB, which the cap would have
+  ended; voxtype's 2.2–2.5 GiB. The slice peaked at 15 GiB once in those days.
+- **Not Hyprland, yet.** Its login scope (`session-N.scope`) held every app a
+  Hyprland bind or `exec` started: browsers, Electron apps, kitty and what runs inside
+  it (3.5 GiB plus 3.7 GiB swapped on 2026-12-01, of which Hyprland itself was 0.4).
+  `MemorySwapMax=0` there would pin all of them. The app binds now go through
+  `kuwai-launch` into `app.slice`; after a fresh login, if `kuwai perf`'s header shows
+  the scope holding only Hyprland and Xwayland (`systemd-cgls -u session-N.scope`),
+  the scope can join this part.
+- When: after the zswap reboot, as the second A/B of the measurement plan (below).
+
+**Batch work at a low CPU weight (`kuwai batch`, part `session`).**
+- CPU weight only counts between siblings. The shell has 500 in `session.slice`,
+  Hyprland 500 in its scope, apps 100 in `app.slice`.
+- `kuwai batch [--weight N] -- CMD` runs CMD in its own scope in `app-batch.slice`
+  at CPU and I/O weight 20, with `oom_score_adj` 700. It's work-conserving: idle cores
+  are all its; the browser and the terminal win any contention five to one. The exit
+  status is the command's. `kuwai-agent` starts agent CLIs this way. For builds and
+  test suites: `kuwai batch -- make -j16`.
+- T3 Code starts each agent in `app-t3code-agents-<id>.slice` under
+  `app-t3code.slice`. A prefix drop-in (`app-t3code-agents-.slice.d`) would match those,
+  but they only compete with each other; the weight belongs on `app-t3code.slice`,
+  where they meet the browser. T3 Code sets 10 there at runtime itself; the `session`
+  part's drop-in (20) is the floor when it doesn't.
+- Cursor's agents run in `app-app\x2dcursor\x2dcursor.agents.slice`. No prefix
+  drop-in matches only that name, so it isn't a tune file; set it once, as you:
+  `systemctl --user set-property 'app-app\x2dcursor\x2dcursor.agents.slice' CPUWeight=20`
+  (kept in `~/.config/systemd/user.control`).
+- No ananicy: it demotes the wrong things and fights the weights above.
 
 ## 6. teo and NVMe APST (parts `cpuidle`, `nvme`)
 
@@ -333,6 +392,20 @@ Everything is from root's checked release copy after `kuwai promote`:
 8. `sudo $T --only hibernate`. With work open, run `systemctl hibernate` once and
    check it comes back, docked and undocked, with a GPU app open.
 
+**Performance tier 1 (2026-12-01), around the zswap reboot:**
+
+9. Before the reboot: `sudo $T --only zswap,session`, then `systemctl --user daemon-reload`.
+   `cat /run/kuwai/swappiness` → `zram 100` (zram is still up).
+10. Baseline, before the reboot (optional; it's the machine that goes away):
+    `kuwai perf run pre-reboot --seconds 300 -- kuwai batch -- <your usual build>`.
+11. Reboot (zswap and hibernate take effect). Then:
+    - `cat /proc/swaps` (no zram), `cat /run/kuwai/swappiness` → `zswap 60`;
+    - `kuwai perf run post-reboot --seconds 300 -- kuwai batch -- <the same build>`.
+12. Swappiness A/B on the new baseline (see the measurement plan).
+13. Session protection: `sudo $T --only session-noswap`, `systemctl --user daemon-reload`,
+    then `systemctl --user show session.slice kuwai-shell.service -p MemorySwapMax -p MemoryHigh -p MemoryMax`.
+    Undo: `sudo $T --undo --only session-noswap` and `systemctl --user daemon-reload`.
+
 **Optional, GRUB (root, reboot):**
 - Remove `zswap.enabled=0` (tmpfiles overrides it anyway).
 - Remove `nvidia.NVreg_PreserveVideoMemoryAllocations=1` (redundant on 620 with kernel
@@ -391,6 +464,38 @@ Expect several watts from D3cold; the research note estimates 8–12 W.
 **Sleep.** `sleep-stats` already logs each sleep to
 `/var/lib/kuwai/sleep-history.tsv`: deep vs suspend-then-hibernate overnight, drain
 in W.
+
+**`kuwai perf`: memory, reclaim and frame tails** (from 2026-12-01).
+
+Each run writes `~/power-runs/<date>-<case>.txt`: the setup (swappiness and where it
+came from, swaps, zswap, THP, governor, profile, the cgroups' limits, the screens),
+a per-second table, and a summary: PSI (system, Hyprland's scope, `session.slice`),
+`pswpin`/`pswpout`, zswap in/out/writeback, direct reclaim (`allocstall`,
+`pgscan_direct`), refaults, `session.slice`'s `memory.events`, and frame times per
+screen (p50/p95/p99/max, frames over twice the median, over 50 ms). Frame times
+come from an invisible 1×1 surface per screen that animates like an app
+(`lib/kuwai_frameprobe.py`, in `app.slice`); `--no-frames` leaves the screens alone.
+turbostat only with `--turbostat` (it asks for sudo first). Nothing is changed.
+
+Same workload for every case: a browser on a heavy page, a terminal, and one build
+under `kuwai batch` (`--` WORKLOAD, recorded until it ends; its time is the
+throughput). Alternate the order; compare tails, not averages.
+
+```sh
+# after the reboot: swappiness 100 vs 60
+kuwai perf ab swap100 swap60 --rounds 2 --seconds 300 \
+  --set-a 'sudo sysctl -q vm.swappiness=100' --set-b 'sudo sysctl -q vm.swappiness=60'
+# session protection: install session-noswap between rounds by hand (no --set: it asks)
+kuwai perf ab session-swaps session-noswap --rounds 2 -- kuwai batch -- make -j16
+# a build at weight 100 vs 20: the case is in the workload, so two runs per round, ABBA
+kuwai perf run w100 -- kuwai batch --weight 100 -- make -j16; kuwai perf run w20 -- kuwai batch -- make -j16
+kuwai perf run w20 -- kuwai batch -- make -j16; kuwai perf run w100 -- kuwai batch --weight 100 -- make -j16
+kuwai perf compare ~/power-runs/2026-12-0*-swap*.txt
+```
+
+Keep 60 unless 100 has fewer `over_50ms` frames and less `hyprland.memory.full_pct`
+with the build no slower. Keep `session-noswap` unless `session.events.high` climbs
+(the caps are throttling) or the build gets OOM-killed.
 
 **Memory under a build** (a week):
 - `cat /proc/pressure/memory`;

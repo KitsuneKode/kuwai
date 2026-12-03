@@ -35,7 +35,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai player cider love|library|alive · cider-token · link URL   what the playing app can do beyond play and pause
   kuwai fonts apply|restore|status   the interface font for GTK, Qt and Electron apps (kuwai fonts --help)
   kuwai disk [--json]             each disk: how full, its limit, how soon it gets there
-  kuwai batch [--weight N] -- CMD run a build or an agent at low CPU weight
+  kuwai batch [--weight N] -- CMD run a build or an agent at low CPU weight: idle cores yes, the desktop first
   kuwai perf run CASE | ab A B | compare FILES   record memory pressure, swap, reclaim and frame times (kuwai perf --help)
   kuwai reload
 KUWAI_USAGE
