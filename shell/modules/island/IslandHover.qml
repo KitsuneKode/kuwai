@@ -788,7 +788,7 @@ Item {
                       tip: (spkMuted ? "Muted" : "Volume " + vol + "%") + " · scroll to change",
                       toggle: () => { if (sink && sink.audio) sink.audio.muted = !sink.audio.muted; },
                       wheel: steps => { if (sink && sink.audio) { sink.audio.muted = false; sink.audio.volume = Math.max(0, Math.min(1.5, Math.round((sink.audio.volume + steps * 0.05) * 20) / 20)); } } },
-                    { id: "dnd", icon: "moon-stars", on: Notifs.dnd, alert: Notifs.dnd, tone: Theme.focus,
+                    { id: "dnd", icon: "moon-stars", on: Notifs.dnd, alert: Notifs.dnd, tone: Theme.textPrimary,
                       tip: Notifs.dnd ? "Do Not Disturb is on: notifications held" : "Do Not Disturb", toggle: () => { Notifs.toggleUserDnd(); } },
                     { id: "night", icon: "sun-horizon", on: Display.nightOn, alert: false, tone: Theme.accent,
                       tip: Display.nightHeld ? "Night Shift paused while Accurate" : Display.nightOn ? "Night Shift on" : "Night Shift", toggle: () => Display.toggleNight() },

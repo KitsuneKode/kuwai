@@ -64,7 +64,7 @@ Rectangle {
             nerd: tile.glyph
             size: Theme.glyphS
             active: tile.on
-            color: tile.on && tile.tone === Theme.yellow ? Theme.inkOnLight : Theme.textPrimary
+            color: tile.on && (tile.tone === Theme.yellow || tile.tone === Theme.textPrimary) ? Theme.inkOnLight : Theme.textPrimary
         }
     }
     Column {

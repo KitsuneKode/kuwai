@@ -25,7 +25,7 @@ Item {
         name: muted ? "bell-slash" : "bell"
         size: Theme.glyphM
         active: count > 0 || missed
-        color: dnd ? Theme.focus : muted ? Theme.textTertiary : (count > 0 ? Theme.accent : Theme.textSecondary)
+        color: dnd ? Theme.textPrimary : muted ? Theme.textTertiary : (count > 0 ? Theme.accent : Theme.textSecondary)
     }
 
     Rectangle {
