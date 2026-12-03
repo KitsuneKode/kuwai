@@ -29,6 +29,7 @@ READABLE_LARGE = 3.0
 FAINT = 3.0
 INKLESS = 24
 ISLAND = (1080, 600)
+FADE_REACH = 18
 
 INSIDES = re.compile(r"\bkuwai-[a-z]{3,}\b|\bexit(?:ed)?(?: with| code| status)? \d+\b|\(exit \d+\)|\bundefined\b|\bNaN\b|\[object |\bqs ipc\b")
 GAVE_UP = re.compile(r"\b(?:didn'?t|couldn'?t|can'?t|failed|unable)\b", re.I)
@@ -226,10 +227,19 @@ def judge(frame: dict, image=None) -> list[Fault]:
     for c in frame.get("chosen", []):
         if not (c.get("scroll") and c.get("clip")) or midway:
             continue
+        sides = ["left", "top", "right", "bottom"]
         over = _outside(c["box"], c["clip"])
         if any(over):
-            side = ["left", "top", "right", "bottom"][max(range(4), key=lambda i: over[i])]
+            side = sides[max(range(4), key=lambda i: over[i])]
             add("chosen-cut", "fail", f"the chosen item runs {max(over):.0f} px past the {side} of its scrolling area: what is chosen is always shown whole", _inter(c["box"], c["clip"]))
+            continue
+        reach = FADE_REACH * scale
+        b, k = c["box"], c["clip"]
+        into = [k[0] + reach - b[0], k[1] + reach - b[1], b[0] + b[2] - (k[0] + k[2] - reach), b[1] + b[3] - (k[1] + k[3] - reach)]
+        faded = [i for i, on in enumerate(c.get("fades") or []) if on and into[i] > 1.5]
+        if faded:
+            side = sides[max(faded, key=lambda i: into[i])]
+            add("chosen-cut", "fail", f"the chosen item reaches {into[sides.index(side)]:.0f} px into the fade at the {side} of its list, where more lies: its edge and ring fade out and it reads as cut", _inter(c["box"], c["clip"]))
 
     shaders = frame.get("shaders", [])
     for sh in shaders:

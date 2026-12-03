@@ -141,7 +141,7 @@ Wrong, whoever looks (red on the sheet, fails the gate):
 | `too-big` | the panel wants more than the island can give (1080 × 600 on a 1080p screen) |
 | `insides` | a helper's name, an exit status, `NaN`, `undefined` shown as words (not text set in the code face: a command to copy or a log is shown as code on purpose) |
 | `missing-font` | an icon drawn in a font it didn't ask for (stray letters) |
-| `chosen-cut` | the item a list has chosen (it says `chosen: true`: the clipboard's selected card) runs past the side of its scrolling area: what is chosen is always shown whole |
+| `chosen-cut` | the item a list has chosen (it says `chosen: true`: the clipboard's selected card) runs past the side of its scrolling area, or into the fade at a side where more lies (its edge and ring fade out and it reads as cut): what is chosen is always shown whole |
 | `cut-row` | a scrolling list ends on a line of text cut through its middle at full strength (a list with more that way fades its rows out: `components/ScrollFade`) |
 | `hidden` | text that should read (its colour stands off its ground) leaves no stroke on the picture: something opaque is drawn over it (ScrollFade's mask once covered the whole Updates list, and white on that black passed as 21:1) |
 | `says-nothing` | fewer than three words on the panel |

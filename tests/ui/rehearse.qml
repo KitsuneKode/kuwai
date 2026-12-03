@@ -119,7 +119,7 @@ ShellRoot {
         function walk(item, ctx, out) {
             if (!item.visible || item.opacity < 0.02) return;
             const name = kind(item);
-            const here = { clip: ctx.clip, op: ctx.op * item.opacity, on: ctx.on !== false && item.enabled, scroll: ctx.scroll, path: ctx.path.concat(name).slice(-5), layer: ctx.layer, more: ctx.more };
+            const here = { clip: ctx.clip, op: ctx.op * item.opacity, on: ctx.on !== false && item.enabled, scroll: ctx.scroll, path: ctx.path.concat(name).slice(-5), layer: ctx.layer, more: ctx.more, fades: ctx.fades };
             if (item.isScrim === true) {
                 const b = box(item, 0, 0, item.width, item.height);
                 out.scrims.push(b);
@@ -135,6 +135,10 @@ ShellRoot {
                 out.scrolls.push({ box: b, clips: item.clip, w: r1(item.contentWidth), h: r1(item.contentHeight) });
                 here.scroll = true;
                 here.clip = meet(here.clip, b);
+                here.fades = [item.contentWidth + item.leftMargin + item.rightMargin > item.width + 1 && !item.atXBeginning,
+                              item.contentHeight + item.topMargin + item.bottomMargin > item.height + 1 && !item.atYBeginning,
+                              item.contentWidth + item.leftMargin + item.rightMargin > item.width + 1 && !item.atXEnd,
+                              item.contentHeight + item.topMargin + item.bottomMargin > item.height + 1 && !item.atYEnd];
                 here.more = item.contentWidth > item.width + 1
                     ? [item.contentX - item.originX > 1, item.originX + item.contentWidth - item.width - item.contentX > 1, b[0], b[2]] : null;
             } else if (item.clip || name === "ClippingRectangle") {
@@ -163,7 +167,7 @@ ShellRoot {
                                    log: String(item.log || "").slice(0, 200), path: here.path.join(">") });
             if (name === "Skeleton") out.waiting++;
             if (item.wordless === true) out.wordless = true;
-            if (item.chosen === true) out.chosen.push({ box: box(item, 0, 0, item.width, item.height), clip: here.clip, scroll: here.scroll, path: here.path.join(">") });
+            if (item.chosen === true) out.chosen.push({ box: box(item, 0, 0, item.width, item.height), clip: here.clip, scroll: here.scroll, fades: here.fades || null, path: here.path.join(">") });
             if (item instanceof MouseArea && here.on && item.acceptedButtons !== Qt.NoButton)
                 out.targets.push({ box: box(item, 0, 0, item.width, item.height), how: "area", edge: item.screenEdge === true, clip: here.clip, scroll: here.scroll, path: here.path.join(">"), layer: here.layer });
             const more = item.resources || [];
@@ -240,9 +244,15 @@ ShellRoot {
         function pressKey(chord) {
             const names = chord.split("+");
             let mods = 0;
-            for (const m of names.slice(0, -1)) mods |= Qt[m + "Modifier"];
+            const named = { Ctrl: Qt.ControlModifier, Shift: Qt.ShiftModifier, Alt: Qt.AltModifier };
+            for (const m of names.slice(0, -1)) mods |= named[m];
             const ev = { key: Qt["Key_" + names[names.length - 1]], modifiers: mods, isAutoRepeat: false, accepted: false, text: "" };
             hosted.key(ev);
+        }
+        function stepReady(step) {
+            const names = Object.keys(step.after || {}).concat((step.calls || []).map(c => c[0]));
+            if ((step.keys || []).length) names.push("key");
+            return names.every(n => { const t = holderOf(n); return !!t.on && t.on[t.name] !== undefined; });
         }
         function applyStep(s, step) {
             if (step.set && !applySets(s, step.set)) return false;
@@ -336,8 +346,16 @@ ShellRoot {
             onTriggered: {
                 const s = stage.scenes[stage.at];
                 if (s.steps && stage.stepAt < s.steps.length) {
-                    const step = s.steps[stage.stepAt++];
-                    if (!stage.applyStep(s, step)) return;
+                    const step = s.steps[stage.stepAt];
+                    if (!stage.stepReady(step) && stage.windowWaits < 20) { stage.windowWaits++; settle.interval = 250; settle.restart(); return; }
+                    stage.stepAt++;
+                    stage.windowWaits = 0;
+                    try {
+                        if (!stage.applyStep(s, step)) return;
+                    } catch (err) {
+                        stage.fail("scene " + s.id + ": step " + stage.stepAt + " did not apply: " + err);
+                        return;
+                    }
                     settle.interval = step.wait || 300;
                     settle.restart();
                     return;

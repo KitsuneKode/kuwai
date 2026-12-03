@@ -106,6 +106,12 @@ def test_the_chosen_card_of_a_shelf_is_shown_whole():
     assert "chosen-cut" not in rules(frame(chosen=[chosen(36)]))
     assert "chosen-cut" not in rules(frame(chosen=[chosen(8, scroll=False, clip=None)]))
     assert "chosen-cut" not in rules(frame(chosen=[chosen(8)], midway=True))
+    fading = [True, False, True, False]
+    assert "chosen-cut" in rules(frame(chosen=[chosen(20, fades=fading)]))
+    assert "chosen-cut" in rules(frame(chosen=[chosen(220, fades=fading)]))
+    assert "chosen-cut" not in rules(frame(chosen=[chosen(20, fades=[False, False, True, False])]))
+    assert "chosen-cut" not in rules(frame(chosen=[chosen(38, fades=fading)]))
+    assert "chosen-cut" in rules(frame(chosen=[chosen(38, fades=fading)], scale=2))
 
 
 def test_targets_and_panel_size():

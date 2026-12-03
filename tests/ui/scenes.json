@@ -21830,7 +21830,218 @@
    "steps": [
     {
      "keys": [
-      "Ctrl+End"
+      "End"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clipboard/shelf-home-after-scroll",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "60",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "59",
+        "preview": "git push -u origin HEAD",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "58",
+        "preview": "kuwai restart",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "57",
+        "preview": "docker compose up -d",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "56",
+        "preview": "rg -n TODO shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "55",
+        "preview": "lsblk -f /dev/sda",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "54",
+        "preview": "bun test",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "53",
+        "preview": "pnpm install",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "52",
+        "preview": "ssh build-box",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "51",
+        "preview": "sudo mount /dev/sdb1 /mnt",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "50",
+        "preview": "cargo build --release",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "49",
+        "preview": "journalctl --user -b",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "48",
+        "preview": "hyprctl clients",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "47",
+        "preview": "make check",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "46",
+        "preview": "fdisk -l /dev/sdc",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "45",
+        "preview": "du -sh ~/.cache",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "calls": [
+      [
+       "listView.notches",
+       [
+        4
+       ]
+      ]
+     ],
+     "wait": 500
+    },
+    {
+     "keys": [
+      "Home"
      ]
     }
    ]
