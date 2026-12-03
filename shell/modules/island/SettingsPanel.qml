@@ -292,8 +292,9 @@ FocusScope {
                         id: chip
                         x: 8; anchors.verticalCenter: parent.verticalCenter
                         width: Theme.sp(24); height: Theme.sp(24); radius: Theme.r1 - 1
-                        color: item.modelData.tint
-                        Icon { anchors.centerIn: parent; nerd: item.modelData.glyph; size: Theme.sp(Theme.tBody); color: Theme.inkOnFill(item.modelData.tint) }
+                        color: item.on ? Theme.accent : Theme.wash(2)
+                        Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                        Icon { anchors.centerIn: parent; nerd: item.modelData.glyph; size: Theme.sp(Theme.tBody); color: item.on ? Theme.onAccent : Theme.textSecondary }
                     }
                     Label { id: sideLabel; anchors { left: chip.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                     wrapMode: Text.Wrap; maximumLineCount: 2
@@ -331,8 +332,8 @@ FocusScope {
                         id: resChip
                         x: 8; anchors.verticalCenter: parent.verticalCenter
                         width: Theme.sp(22); height: Theme.sp(22); radius: Theme.r1 - 2
-                        color: res.modelData.section.tint
-                        Icon { anchors.centerIn: parent; nerd: res.modelData.section.glyph; size: Theme.sp(Theme.tSub); color: Theme.inkOnFill(res.modelData.section.tint) }
+                        color: Theme.wash(2)
+                        Icon { anchors.centerIn: parent; nerd: res.modelData.section.glyph; size: Theme.sp(Theme.tSub); color: Theme.textSecondary }
                     }
                     Column {
                         id: resText
