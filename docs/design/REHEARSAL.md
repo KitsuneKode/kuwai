@@ -87,6 +87,17 @@ the output prompt caught half-way up a swipe). A window must have an
 (`voxring/*`) is staged this way: `calls` feeds `read` what `hyprctl` would
 say (a window, maximised, fullscreen) and `after` sets the voice's `peak`.
 
+`steps` play a sequence on a `window: true` scene once it is up, each a
+moment after the one before (`wait`, 300 ms by default): `after` assigns
+properties of the scope (a dotted name reaches further in,
+`"searchField.text": "sd"` types a search), `calls` runs its methods
+(`["listView.notches", [3]]` turns the wheel three notches), `keys` presses
+keys through the scope's own `key` (`"Right"`, `"Ctrl+End"`) and `set` puts
+services in state as `set` does (`["Clipboard", "open", false]` closes it).
+The clipboard's `clipboard/shelf-*` scenes are built so: a search typed over
+a selection, from the far end, after the wheel, Home and End, a cleared
+search, a reopen.
+
 A scene may carry `scales` (a list of text sizes) with a `why` when its surface
 does not follow Text size yet. Since the clipboard shelf learned Text size
 (2026-12-01) none does, and a test keeps it so.
@@ -130,6 +141,7 @@ Wrong, whoever looks (red on the sheet, fails the gate):
 | `too-big` | the panel wants more than the island can give (1080 × 600 on a 1080p screen) |
 | `insides` | a helper's name, an exit status, `NaN`, `undefined` shown as words (not text set in the code face: a command to copy or a log is shown as code on purpose) |
 | `missing-font` | an icon drawn in a font it didn't ask for (stray letters) |
+| `chosen-cut` | the item a list has chosen (it says `chosen: true`: the clipboard's selected card) runs past the side of its scrolling area, or into the fade at a side where more lies (its edge and ring fade out and it reads as cut): what is chosen is always shown whole |
 | `cut-row` | a scrolling list ends on a line of text cut through its middle at full strength (a list with more that way fades its rows out: `components/ScrollFade`) |
 | `hidden` | text that should read (its colour stands off its ground) leaves no stroke on the picture: something opaque is drawn over it (ScrollFade's mask once covered the whole Updates list, and white on that black passed as 21:1) |
 | `says-nothing` | fewer than three words on the panel |

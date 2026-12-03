@@ -67,6 +67,7 @@ Item {
     Item {
         id: body
         visible: !card.header
+        readonly property bool chosen: card.selected
         anchors.fill: parent
         anchors.topMargin: 4
         anchors.bottomMargin: 4

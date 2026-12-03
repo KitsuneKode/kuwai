@@ -282,7 +282,12 @@ Scope {
         const keep = {};
         for (const k in marked) if (entries.some(r => r.key === k)) keep[k] = true;
         if (Object.keys(keep).length !== markedCount) marked = keep;
-        reveal(false);
+        if (!listView) return;
+        if (toStart) {
+            toStart = false;
+            listView.showStart();
+        }
+        listView.show(rows.findIndex(r => r.key === curKey));
     }
 
     // ── Several at once ──────────────────────────────────────────────────
@@ -340,23 +345,17 @@ Scope {
         return true;
     }
     onQueryChanged: first()
-    onFilterChanged: Qt.callLater(root.reveal, false)
-    onFromMsChanged: Qt.callLater(root.reveal, false)
+    onFilterChanged: retarget()
+    onFromMsChanged: retarget()
+    function retarget() { if (listView) listView.letGo(); Qt.callLater(root.settleRows); }
+    property bool toStart: true
     function first() {
         selKey = "";
         anchorKey = "";
-        reveal(true);
+        toStart = true;
+        Qt.callLater(root.settleRows);
     }
-    function reveal(atStart) {
-        if (!listView) return;
-        const i = rows.findIndex(r => r.key === curKey);
-        if (atStart || i <= 0 || (i === 1 && rows[0] && rows[0].header)) {
-            listView.positionViewAtBeginning();
-            return;
-        }
-        listView.positionViewAtIndex(i, ListView.Contain);
-    }
-    onCurKeyChanged: { revealed = false; reveal(false); }
+    onCurKeyChanged: { revealed = false; retarget(); }
     property string lastKey: ""
     function backToLast() { if (lastKey && entries.some(r => r.key === lastKey)) selKey = lastKey; }
     function focusSearch() { if (searchField) searchField.forceActiveFocus(); }
@@ -539,7 +538,7 @@ Scope {
             { k: ["↑", "↓"], t: "Previous or next card, always" },
             { k: ["Shift", "← →"], t: "Search empty: mark several (Ctrl-click one, Shift-click a run, Ctrl+A all)" },
             { k: ["PgUp", "PgDn"], t: "Five at a time" },
-            { k: ["Ctrl", "Home"], t: "First or last (Ctrl+End)" },
+            { k: ["Ctrl", "Home"], t: "First or last (Ctrl+End; Home and End with the search empty)" },
             { k: ["Tab"], t: "Next filter (Shift+Tab back)" },
             { k: ["⌫"], t: "Clear the filter (empty search)" } ] },
         { title: "Keep and tidy", items: [
@@ -1404,9 +1403,10 @@ Scope {
             // ── Shelf of cards ───────────────────────────────────────────
             ListView {
                 id: shelf
-                Component.onCompleted: { root.listView = shelf; root.reveal(true); }
+                Component.onCompleted: { root.listView = shelf; root.toStart = true; Qt.callLater(root.settleRows); }
                 Component.onDestruction: if (root.listView === shelf) root.listView = null
-                onCountChanged: if (root.selKey === "" && count > 0) Qt.callLater(root.reveal, true)
+                onCountChanged: Qt.callLater(root.settleRows)
+                onWidthChanged: { root.toStart = true; Qt.callLater(root.settleRows); }
                 anchors { left: parent.left; right: parent.right; top: head.bottom }
                 leftMargin: 16
                 rightMargin: 16
@@ -1423,32 +1423,59 @@ Scope {
                 // A touchpad scrolls 1:1 on either axis; a wheel notch moves one
                 // card, gliding to a target that more notches extend. Once it
                 // stops, the selection follows if it scrolled out of view.
-                readonly property real minX: originX - leftMargin
-                readonly property real maxX: Math.max(minX, originX + contentWidth + rightMargin - width)
-                function clampX(x) { return Math.max(minX, Math.min(maxX, x)); }
+                function startX() { return originX - leftMargin; }
+                function clampX(x) { return Math.max(startX(), Math.min(Math.max(startX(), originX + contentWidth + rightMargin - width), x)); }
+                readonly property real keepIn: Math.max(leftMargin, shelfFade.reach)
+                readonly property bool pointerOwns: wheelGlide.running || scrollSettle.running || moving
+                function letGo() { wheelGlide.stop(); scrollSettle.stop(); cancelFlick(); }
+                function showStart() {
+                    letGo();
+                    forceLayout();
+                    if (count > 0 && !itemAtIndex(0)) positionViewAtBeginning();
+                    contentX = startX();
+                }
+                function show(i) {
+                    if (pointerOwns) { forceLayout(); contentX = clampX(contentX); return; }
+                    forceLayout();
+                    if (i < 0 || i >= count) { contentX = clampX(contentX); return; }
+                    const lead = root.rows.slice(0, i).every(r => r.header);
+                    if (!itemAtIndex(i)) { if (lead) positionViewAtBeginning(); else positionViewAtIndex(i, ListView.Contain); }
+                    const it = itemAtIndex(i);
+                    if (!it || width < it.width + 2 * keepIn) return;
+                    contentX = ClipState.shelfX({ x: it.x, w: it.width, lead: lead },
+                                                { at: contentX, width: width, keep: keepIn, start: startX(), end: originX + contentWidth + rightMargin - width });
+                }
                 property real wheelTo: 0
                 property int lastDir: 0
+                property real dragFrom: 0
+                onMovementStarted: { wheelGlide.stop(); dragFrom = contentX; }
+                onMovementEnded: { lastDir = contentX >= dragFrom ? 1 : -1; scrollSettle.restart(); }
                 NumberAnimation { id: wheelGlide; target: shelf; property: "contentX"; duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                function scrollBy(d) {
+                    wheelGlide.stop();
+                    shelf.lastDir = d > 0 ? 1 : -1;
+                    shelf.contentX = shelf.clampX(shelf.contentX + d);
+                    scrollSettle.restart();
+                }
+                function notches(n) {
+                    const step = (root.cardW + shelf.spacing) * n;
+                    shelf.lastDir = step > 0 ? 1 : -1;
+                    const from = wheelGlide.running ? shelf.wheelTo : shelf.contentX;
+                    shelf.wheelTo = shelf.clampX(from + step);
+                    wheelGlide.stop();
+                    wheelGlide.to = shelf.wheelTo;
+                    if (Theme.reduceMotion) shelf.contentX = shelf.wheelTo; else wheelGlide.start();
+                    scrollSettle.restart();
+                }
                 WheelHandler {
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                     onWheel: event => {
                         const px = event.pixelDelta, ad = event.angleDelta;
-                        if (px.x !== 0 || px.y !== 0) {
-                            wheelGlide.stop();
-                            const d = Math.abs(px.x) > Math.abs(px.y) ? -px.x : -px.y;
-                            shelf.lastDir = d > 0 ? 1 : -1;
-                            shelf.contentX = shelf.clampX(shelf.contentX + d);
-                        } else {
+                        if (px.x !== 0 || px.y !== 0) shelf.scrollBy(Math.abs(px.x) > Math.abs(px.y) ? -px.x : -px.y);
+                        else {
                             const d = Math.abs(ad.x) > Math.abs(ad.y) ? ad.x : ad.y;
-                            const step = (d > 0 ? -1 : 1) * (root.cardW + shelf.spacing) * Math.max(1, Math.round(Math.abs(d) / 120));
-                            shelf.lastDir = step > 0 ? 1 : -1;
-                            const from = wheelGlide.running ? shelf.wheelTo : shelf.contentX;
-                            shelf.wheelTo = shelf.clampX(from + step);
-                            wheelGlide.stop();
-                            wheelGlide.to = shelf.wheelTo;
-                            if (Theme.reduceMotion) shelf.contentX = shelf.wheelTo; else wheelGlide.start();
+                            shelf.notches((d > 0 ? -1 : 1) * Math.max(1, Math.round(Math.abs(d) / 120)));
                         }
-                        scrollSettle.restart();
                         root.touched();
                         event.accepted = true;
                     }
@@ -1457,21 +1484,15 @@ Scope {
                     id: scrollSettle
                     interval: 180
                     onTriggered: {
-                        // The selection, if it's out of view: the first card fully in view on the side you scrolled toward.
-                        const i = root.rows.findIndex(r => r.key === root.curKey);
-                        const it = i >= 0 ? shelf.itemAtIndex(i) : null;
-                        const inView = it && it.x >= shelf.contentX - 1 && it.x + it.width <= shelf.contentX + shelf.width + 1;
-                        if (inView) return;
-                        const probe = shelf.lastDir >= 0 ? Math.max(0, shelf.contentX + 4) : shelf.contentX + shelf.width - 4;
-                        let j = shelf.indexAt(probe, 20);
-                        const cand = j >= 0 ? shelf.itemAtIndex(j) : null;
-                        if (cand && (cand.x < shelf.contentX - 1 || cand.x + cand.width > shelf.contentX + shelf.width + 1)) j += shelf.lastDir >= 0 ? 1 : -1;
-                        const r = root.rows[Math.max(0, Math.min(root.rows.length - 1, j))];
-                        if (r && r.key) root.selKey = r.key;
+                        if (shelf.moving || wheelGlide.running) { restart(); return; }
+                        const cards = root.rows.map((r, j) => { const it = shelf.itemAtIndex(j); return it ? { x: it.x, w: it.width, header: !!r.header } : null; });
+                        const j = ClipState.followScroll(cards, root.rows.findIndex(r => r.key === root.curKey),
+                                                         { at: shelf.contentX, width: shelf.width, keep: shelf.keepIn }, shelf.lastDir);
+                        if (j >= 0) root.selKey = root.rows[j].key;
                     }
                 }
             }
-            ScrollFade { flickable: shelf; horizontal: true }
+            ScrollFade { id: shelfFade; flickable: shelf; horizontal: true }
 
             // Loading: the shelf's shape until cliphist answers.
             Row {
@@ -1609,7 +1630,7 @@ Scope {
                 visible: opacity > 0.01
                 scale: root.status || Theme.reduceMotion ? 1 : 0.96
                 z: 20
-                Behavior on opacity { NumberAnimation { duration: root.status ? 140 : 100; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                Behavior on opacity { NumberAnimation { duration: root.status ? Theme.enterMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 Behavior on scale { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 width: statusRow.implicitWidth + 28
                 Row {
@@ -1819,8 +1840,7 @@ Scope {
         else if (k === Qt.Key_Left || k === Qt.Key_Up) move(-1);
         else if (k === Qt.Key_PageDown) move(5);
         else if (k === Qt.Key_PageUp) move(-5);
-        else if (ctrl && k === Qt.Key_Home) move(-1e6);
-        else if (ctrl && k === Qt.Key_End) move(1e6);
+        else if ((k === Qt.Key_Home || k === Qt.Key_End) && (ctrl || (field && field.text === ""))) move(k === Qt.Key_Home ? -1e6 : 1e6);
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && ctrl) run("open");
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && shift) run("copy");
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) run("paste");
