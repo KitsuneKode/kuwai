@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, ONSET_RELEASE_MS, RELEASE_MS, RING_TONE, TARGET_STYLES, VARIANTS, breathe, companionHue, companionLightness, drift, edgeLook, edgeZone, onset, ribbonPlace, targetKind, variantMix, captionWanted, fieldBox, fieldWait, pillSeat, seatKey, COMPOSERS, FIELD_WAIT_MS, TERMINAL, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot, under } from '../../shell/modules/voxtype/voxRing.mjs';
+import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, EDGE_INSET, EDGE_REACH, EDGE_STYLES, RELEASE_MS, RING_TONE, TARGET_STYLES, VARIANTS, breathe, companionHue, companionLightness, drift, edgeFrame, edgeLook, travel, ribbonPlace, targetKind, variantMix, captionWanted, fieldBox, fieldWait, pillSeat, seatKey, COMPOSERS, FIELD_WAIT_MS, TERMINAL, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot, under } from '../../shell/modules/voxtype/voxRing.mjs';
 import { tone, words, LIVE } from '../../shell/services/dictationLive.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -574,43 +574,59 @@ describe('the edge-glow target style', () => {
     }
     expect(RING_TONE.failed).toBe('bad');
   });
-  test('the U zone scales with the target window and stays bounded on tiny and fullscreen windows', () => {
-    expect(edgeZone(1200, 700)).toEqual({ zoneH: 280, bandH: 84, sideW: 42 });
-    expect(edgeZone(2560, 1440)).toEqual({ zoneH: 560, bandH: 170, sideW: 60 });
-    expect(edgeZone(200, 100)).toEqual({ zoneH: 100, bandH: 50, sideW: 22 });
-    expect(edgeZone(0, 700)).toEqual({ zoneH: 0, bandH: 0, sideW: 0 });
+  test('the frame is the window and its border, with the room outside each side up to the screen, the bar and the next window', () => {
+    const lk = { border: 2, rounding: 18 };
+    const free = place('0xa', [win({ at: [2320, 300], size: [1200, 700] })], [dp], look);
+    expect(edgeFrame(free, [], lk)).toEqual({ x: 398, y: 298, w: 1204, h: 704, radius: 20, room: { l: 398, t: 262, r: 958, b: 438 }, inner: 8 });
+    const tiled = place('0xa', [win({ at: [1937, 48], size: [1260, 1380] })], [dp], look);
+    const f = edgeFrame(tiled, [{ x: 1287, y: 48, w: 1256, h: 1380 }], lk);
+    expect(f.room).toEqual({ l: 15, t: 10, r: 6, b: 10 });
+    expect(f.inner).toBe(8);
+    const under = edgeFrame(free, [{ x: 0, y: 0, w: 2560, h: 1440 }], lk);
+    expect(under.room).toEqual(edgeFrame(free, [], lk).room);
+    const max = place('0xa', [win({ fullscreen: 1, at: [1920, 36], size: [2560, 1404] })], [dp], look);
+    const m = edgeFrame(max, [], lk);
+    expect(m.room).toEqual({ l: 0, t: 0, r: 0, b: 0 });
+    expect(m.inner).toBe(EDGE_INSET + Math.ceil(20 * 0.3) + 2);
+    const full = place('0xa', [win({ fullscreen: 2, at: [1920, 0], size: [2560, 1440] })], [dp], look);
+    expect(edgeFrame(full, [{ x: 10, y: 10, w: 100, h: 100 }], lk)).toMatchObject({ x: 0, y: 0, w: 2560, h: 1440, radius: 0, room: { l: 0, t: 0, r: 0, b: 0 } });
+    expect(edgeFrame(null, [], lk)).toBeNull();
   });
-  test('AC breathes and sweeps while transcribing; battery slows ticks, trims swell and drops the sweep', () => {
+  test('the looks: aurora first, then the line and the wave', () => {
+    expect(EDGE_STYLES).toEqual(['trace', 'halo', 'aurora']);
+    const schema = JSON.parse(readFileSync(new URL('../../shell/config/settings-schema.json', import.meta.url), 'utf8'));
+    const e = schema.settings.find(x => x.key === 'dictationEdgeStyle');
+    expect([...e.enum].sort()).toEqual([...EDGE_STYLES].sort());
+    expect(e.default).toBe('aurora');
+  });
+  test('AC waves with the voice and sweeps while transcribing; battery only brightens, slower, shorter, no sweep', () => {
     const ac = edgeLook('listening', { hearing: true });
-    expect(ac.breathes).toBe(true);
-    expect(ac.sweep).toBe(false);
-    expect(ac.riseMax).toBe(1);
+    expect(ac).toMatchObject({ breathes: true, wave: true, sweep: false, reach: EDGE_REACH });
     expect(ac.tickMs).toBeLessThan(BATTERY_TICK_MS);
-    const acWrite = edgeLook('writing', {});
-    expect(acWrite.breathes).toBe(false);
-    expect(acWrite.sweep).toBe(true);
+    expect(edgeLook('writing', {})).toMatchObject({ breathes: false, wave: false, sweep: true });
+    expect(edgeLook('command', { hearing: true })).toMatchObject({ wave: true, sweep: true });
     const bat = edgeLook('listening', { hearing: true, battery: true });
-    expect(bat.breathes).toBe(true);
-    expect(bat.riseMax).toBeLessThan(ac.riseMax);
-    expect(bat.brightMax).toBeLessThan(ac.brightMax);
-    expect(bat.tickMs).toBe(BATTERY_TICK_MS);
+    expect(bat).toMatchObject({ breathes: true, wave: false, sweep: false, tickMs: BATTERY_TICK_MS });
+    expect(bat.glowMax).toBeLessThan(ac.glowMax);
+    expect(bat.reach).toBeLessThan(ac.reach);
     expect(edgeLook('writing', { battery: true }).sweep).toBe(false);
+    expect(edgeLook('command', { hearing: true, battery: true }).sweep).toBe(false);
   });
   test('reduced motion, high contrast, private, delivered and failed keep motion off', () => {
-    expect(edgeLook('listening', { hearing: true, still: true })).toMatchObject({ breathes: false, sweep: false });
-    expect(edgeLook('writing', { still: true })).toMatchObject({ breathes: false, sweep: false });
-    expect(edgeLook('listening', { hearing: true, contrast: true })).toMatchObject({ breathes: false, sweep: false });
-    expect(edgeLook('writing', { contrast: true })).toMatchObject({ breathes: false, sweep: false });
-    expect(edgeLook('private', { hearing: true })).toMatchObject({ breathes: false, sweep: false });
-    expect(edgeLook('done', { hearing: true }).brightRest).toBeGreaterThan(0.8);
-    expect(edgeLook('failed', { hearing: true }).brightRest).toBeGreaterThan(0.8);
+    for (const k of ['listening', 'writing', 'command', 'warn']) {
+      expect(edgeLook(k, { hearing: true, still: true })).toMatchObject({ breathes: false, wave: false, sweep: false });
+      expect(edgeLook(k, { hearing: true, contrast: true })).toMatchObject({ breathes: false, wave: false, sweep: false });
+    }
+    expect(edgeLook('private', { hearing: true })).toMatchObject({ breathes: false, wave: false, sweep: false });
+    expect(edgeLook('private', {}).reach).toBeLessThan(EDGE_REACH);
+    expect(edgeLook('done', { hearing: true }).glowRest).toBeGreaterThan(0.8);
+    expect(edgeLook('failed', { hearing: true }).glowRest).toBeGreaterThan(0.8);
   });
-  test('onset jumps on rising speech and settles to exactly zero', () => {
-    const hit = onset(0, 0.1, 0.4, 40);
-    expect(hit).toBeGreaterThan(0.8);
-    let o = hit;
-    for (let t = 0; t < ONSET_RELEASE_MS * 8; t += 40) o = onset(o, 0.4, 0.4, 40);
-    expect(o).toBe(0);
+  test('the wave travels faster with the voice and stays a fraction', () => {
+    expect(travel(0, 0, 1000)).toBeCloseTo(0.4);
+    expect(travel(0, 1, 500)).toBeCloseTo(0.9);
+    expect(travel(0.9, 1, 500)).toBeCloseTo(0.8);
+    expect(travel(0.5, 1, 0)).toBe(0.5);
   });
   test('edge glow reuses the target surface, never opens a mic stream or polls hyprctl, and never displays dictated text', () => {
     const target = readFileSync(new URL('../../shell/modules/voxtype/VoxTarget.qml', import.meta.url), 'utf8');
@@ -621,6 +637,8 @@ describe('the edge-glow target style', () => {
     expect(target).toContain('WlrLayershell.keyboardFocus: WlrKeyboardFocus.None');
     expect((target.match(/PwNodePeakMonitor/g) || []).length).toBe(1);
     expect(edge).toContain('voxedge.frag.qsb');
+    expect((edge.match(/^\s*Strip \{/gm) || []).length).toBe(4);
+    expect(edge).not.toMatch(/\bTimer\b|FrameAnimation/);
     expect(edge).toContain('readonly property bool wordless: true');
     expect(edge).not.toMatch(/Animation\.Infinite|hyprctl|PwNodePeakMonitor|voxText|DictationLive\.final|\bLabel\b|\bText\b/);
     expect(edge).not.toMatch(/Theme\.(red|orange|green|accent)\b/);

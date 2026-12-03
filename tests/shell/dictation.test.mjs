@@ -139,6 +139,17 @@ describe("words on screen", () => {
     expect(D.targetDetail(c, "edge-glow")).toContain("transcribing");
     expect(D.targetChoices(undefined)).toEqual([]);
   });
+  test("edge glow looks: aurora, line and wave, each with a plain description, shown only for the edge glow", () => {
+    const c = D.edgeChoices(schema.settings.find(e => e.key === "dictationEdgeStyle").enum);
+    expect(c.map(x => x.id)).toEqual(["aurora", "trace", "halo"]);
+    expect(c.map(x => x.label)).toEqual(["Aurora", "Line", "Wave"]);
+    for (const x of c) {
+      expect(x.detail.length).toBeGreaterThan(20);
+      expect(INSIDES.test(x.detail)).toBe(false);
+    }
+    const page = readFileSync(new URL("../../shell/modules/island/DictationPage.qml", import.meta.url), "utf8");
+    expect(page).toContain('visible: Settings.dictationTarget === "edge-glow"');
+  });
 });
 
 describe("the page", () => {

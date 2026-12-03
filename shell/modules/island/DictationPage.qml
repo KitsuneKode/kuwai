@@ -30,6 +30,7 @@ Column {
     readonly property var binds: D.keys(KeyBinds.entries)
     readonly property var pills: D.pillChoices((Settings.schema.settings.find(e => e.key === "dictationPill") || {}).enum)
     readonly property var targets: D.targetChoices((Settings.schema.settings.find(e => e.key === "dictationTarget") || {}).enum)
+    readonly property var edges: D.edgeChoices((Settings.schema.settings.find(e => e.key === "dictationEdgeStyle") || {}).enum)
 
     Component.onCompleted: { Dictation.open(); KeyBinds.load(); }
     Component.onDestruction: Dictation.close()
@@ -142,6 +143,17 @@ Column {
                 options: page.targets
                 current: Settings.dictationTarget
                 onPicked: id => Settings.set("dictationTarget", id)
+            }
+        }
+        SettingsRow {
+            key: "dictationEdgeStyle"
+            visible: Settings.dictationTarget === "edge-glow"
+            label: "Edge glow look"
+            detail: D.targetDetail(page.edges, Settings.dictationEdgeStyle)
+            Segmented {
+                options: page.edges
+                current: Settings.dictationEdgeStyle
+                onPicked: id => Settings.set("dictationEdgeStyle", id)
             }
         }
     }

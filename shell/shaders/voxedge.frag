@@ -5,79 +5,116 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     vec2 size;
+    vec2 origin;
+    vec2 frame;
     float radius;
-    float bandHeight;
-    float sideDepth;
-    float rise;
-    float brightness;
+    float reach;
+    float inset;
+    float style;
+    float bright;
     float level;
-    float onset;
+    float wave;
+    float phase;
     float sweep;
-    float sweepAlpha;
     float contrast;
     float light;
+    vec4 room;
+    vec4 hist0;
+    vec4 hist1;
     vec4 tint;
     vec4 tint2;
 };
 
-void main() {
-    vec2 px = qt_TexCoord0 * size;
-    float w = max(size.x, 1.0);
-    float h = max(size.y, 1.0);
-    float r = clamp(radius, 0.0, min(w * 0.5, h));
+float sdBox(vec2 p, vec2 b, float r) {
+    vec2 q = abs(p) - b + vec2(r);
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
 
-    vec2 pCorner = vec2(abs(px.x - w * 0.5) - (w * 0.5 - r), px.y - (h - r));
-    float dCorner = length(max(pCorner, 0.0)) + min(max(pCorner.x, pCorner.y), 0.0) - r;
-    float insideMask = 1.0 - smoothstep(-0.75, 0.75, dCorner);
-    if (insideMask <= 0.001) {
+float hist(float i) {
+    return i < 0.5 ? hist0.x : i < 1.5 ? hist0.y : i < 2.5 ? hist0.z : i < 3.5 ? hist0.w
+         : i < 4.5 ? hist1.x : i < 5.5 ? hist1.y : i < 6.5 ? hist1.z : hist1.w;
+}
+
+float along(float s) {
+    float f = clamp(s, 0.0, 1.0) * 7.0;
+    float i = floor(f);
+    return mix(hist(i), hist(min(i + 1.0, 7.0)), smoothstep(0.0, 1.0, f - i));
+}
+
+float band(float x, float c, float w) {
+    return 1.0 - smoothstep(w * 0.5 - 0.6, w * 0.5 + 0.6, abs(x - c));
+}
+
+void main() {
+    vec2 p = origin + qt_TexCoord0 * size;
+    vec2 hs = max(frame * 0.5, vec2(1.0));
+    float r = min(radius, min(hs.x, hs.y));
+    float d = sdBox(p, hs, r);
+
+    vec2 q = abs(p) - hs;
+    float k = smoothstep(-6.0, 6.0, q.x - q.y);
+    float roomHere = mix(p.y < 0.0 ? room.y : room.w, p.x < 0.0 ? room.x : room.z, k);
+    float inward = 1.0 - smoothstep(2.0, 5.0, roomHere);
+    float outside = step(0.0, d);
+    float side = mix(1.0 - inward, inward, 1.0 - outside);
+    float reachHere = max(mix(min(reach, max(roomHere - 1.0, 0.0)), inset, 1.0 - outside), 1.0);
+    float o = abs(d);
+    if (side <= 0.001 || o > reachHere + 1.0) {
         fragColor = vec4(0.0);
         return;
     }
+    float t = o / reachHere;
+    float fade = 1.0 - smoothstep(0.7, 1.0, t);
 
-    float fromBottom = max(h - px.y, 0.0);
-    float fromSide = max(min(px.x, w - px.x), 0.0);
-    float edgeDist = max(-dCorner, 0.0);
+    vec2 n = p / hs;
+    float s = 1.0 - abs(atan(n.x, -n.y)) / 3.14159265;
+    float run = s * (hs.x + hs.y);
+    float lv = wave > 0.5 ? along(s) : 0.0;
+    float tau = 6.2831853;
+    float wv = sin(run / 11.0 - phase * tau) * 0.75 + sin(run / 23.0 + phase * tau + 1.3) * 0.25;
+    float ds = (s - sweep) / 0.11;
+    float lit = sweep > 0.0 && sweep < 1.0 ? exp(-ds * ds) : 0.0;
+    float hot = clamp(bright + 0.6 * lit, 0.0, 1.0);
+    float bloom = exp(-o / (6.0 + 7.0 * level)) * (0.3 + 0.3 * level + 0.3 * lit);
 
-    float yScaled = fromBottom / max(rise, 0.2);
-    float vNorm = clamp(yScaled / h, 0.0, 1.0);
-    float vInv = 1.0 - vNorm;
-    float sideVert = vInv * vInv;
+    float a = 0.0;
+    float shade = 0.0;
+    if (style < 0.5) {
+        float env = mix(1.0, 0.65, smoothstep(0.15, 0.9, s));
+        float c = min(3.5, 0.35 * reachHere);
+        float amp = max(0.0, min(7.0, reachHere - c - 2.0));
+        float at = c + amp * lv * wv;
+        float w = mix(1.6, 2.6, contrast) + 0.6 * lv;
+        float line = band(o, at, w);
+        a = (line * mix(0.85, 1.0, contrast) + bloom * 0.8) * hot * env;
+        shade = 0.12 + 0.35 * lv;
+    } else if (style < 1.5) {
+        float env = mix(1.0, 0.22, smoothstep(0.1, 0.85, s));
+        float voice = max(lv, level * 0.5);
+        float h1 = reachHere * env * (0.45 + 0.55 * voice) * (0.85 + 0.15 * wv * wave);
+        float wv2 = sin(run / 11.0 - phase * tau + 2.1);
+        float h2 = h1 * (0.55 + 0.12 * wv2 * wave);
+        float body = (1.0 - smoothstep(h1 - 1.0, h1 + 1.0, o)) * max(1.0 - o / max(h1, 1.0), 0.0);
+        float crest = band(o, h1, mix(1.4, 2.2, contrast)) * smoothstep(1.5, 4.0, h1);
+        float echo = band(o, h2, 1.2) * smoothstep(2.0, 5.0, h2) * (0.3 + 0.5 * voice);
+        a = (body * mix(0.62, 0.8, contrast) + crest * 0.9 + echo * 0.45 + lit * bloom) * hot * mix(0.35, 1.0, env);
+        shade = clamp(o / max(h1, 1.0), 0.0, 1.0) * (0.25 + 0.4 * voice);
+    } else {
+        float env = mix(1.0, 0.75, smoothstep(0.15, 0.9, s));
+        float halo = exp(-o / (5.0 + 9.0 * level)) * (0.36 + 0.4 * level + 0.3 * lit);
+        float amp = max(0.0, min(6.0, reachHere - 4.0));
+        float seen = smoothstep(0.02, 0.12, lv);
+        float w1 = band(o, 2.5 + amp * lv * sin(run / 9.0 - phase * tau), 1.6) * seen;
+        float w2 = band(o, 2.5 + amp * lv * 0.7 * sin(run / 14.0 + phase * tau + 1.7), 1.3) * seen;
+        float rim = band(o, 0.9, mix(1.4, 2.4, contrast)) * mix(0.55, 0.95, contrast);
+        a = (halo + rim + (w1 * 0.85 + w2 * 0.6) * (0.4 + 0.6 * lv)) * hot * env;
+        float g = 0.5 + 0.5 * sin(s * tau + phase * tau);
+        shade = clamp(g * (0.25 + 0.5 * level) + w2 * 0.5, 0.0, 1.0);
+    }
 
-    float sNorm = clamp(fromSide / max(sideDepth, 1.0), 0.0, 1.0);
-    float sInv = 1.0 - sNorm;
-    float sideHoriz = mix(sInv * sInv, sInv * sInv * sInv, 0.25) * 0.85;
-    float sideMist = sideHoriz * sideVert;
-
-    float bNorm = clamp(yScaled / max(bandHeight, 1.0), 0.0, 1.0);
-    float bInv = 1.0 - bNorm;
-    float bottomMist = mix(bInv * bInv, bInv * bInv * bInv, 0.4) * 0.70;
-
-    float mistAlpha = bottomMist + sideMist * (1.0 - bottomMist);
-
-    float rimWidth = mix(2.5, 4.0, contrast);
-    float rimFade = vInv * sqrt(max(vInv, 0.0));
-    float rimBase = (1.0 - smoothstep(0.0, rimWidth, edgeDist)) * rimFade;
-    float rimStrength = mix(0.28 + 0.18 * level + 0.34 * onset, 0.92, contrast);
-
-    float sweepOn = sweepAlpha * step(0.001, sweep) * step(sweep, 0.999);
-    float sweepCenter = mix(-0.18, 1.18, sweep) * w;
-    float sweepHalf = max(w * 0.16, 48.0);
-    float sx = (px.x - sweepCenter) / sweepHalf;
-    float sweepX = exp(-sx * sx);
-    float sweepLine = 1.0 - smoothstep(0.0, 3.5, edgeDist);
-    float sweepHalo = exp(-edgeDist / 14.0) * 0.36;
-    float sweepBand = 1.0 - smoothstep(0.0, max(bandHeight * 0.75, 24.0), fromBottom);
-    float sweepHit = sweepOn * sweepX * (sweepLine * 0.92 + sweepHalo) * sweepBand;
-
-    float bodyAlpha = clamp(mistAlpha * brightness + rimBase * rimStrength, 0.0, 0.92);
-    float totalAlpha = clamp(bodyAlpha + sweepHit * (1.0 - bodyAlpha * 0.45), 0.0, 1.0);
-
-    vec3 baseRgb = mix(tint.rgb, tint2.rgb, clamp(0.08 + 0.28 * vNorm + 0.16 * level + 0.14 * onset, 0.0, 0.55));
-    vec3 mistRgb = mix(baseRgb, vec3(1.0), mix(0.16, 0.0, light) * (1.0 - 0.5 * contrast));
-    vec3 sweepRgb = mix(tint.rgb, vec3(1.0), mix(0.75, 0.35, light));
-    float sweepMix = totalAlpha > 0.001 ? clamp(sweepHit / totalAlpha, 0.0, 1.0) : 0.0;
-    vec3 rgb = mix(mistRgb, sweepRgb, sweepMix);
-
-    float finalAlpha = totalAlpha * insideMask * qt_Opacity;
-    fragColor = vec4(rgb * finalAlpha, finalAlpha);
+    a = clamp(a * fade * mix(1.0, 0.85, inward * (1.0 - outside)), 0.0, 1.0);
+    vec3 rgb = mix(tint.rgb, tint2.rgb, clamp(shade, 0.0, 1.0));
+    rgb = mix(rgb, vec3(1.0), lit * mix(0.55, 0.25, light));
+    float alpha = a * side * qt_Opacity;
+    fragColor = vec4(rgb * alpha, alpha);
 }

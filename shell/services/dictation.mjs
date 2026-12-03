@@ -10,8 +10,13 @@ const PILLS = [
 ];
 const TARGETS = [
     ["ring", "Ring", "A thin ring around the take's window that breathes with your voice"],
-    ["edge-glow", "Edge glow", "A soft glow rising from the bottom and sides of the take's window, with a sweep while transcribing"],
+    ["edge-glow", "Edge glow", "A glow just outside the take's window that moves with your voice, with a sweep while transcribing"],
     ["off", "Off", "No ring or glow around the take's window"]
+];
+const EDGES = [
+    ["aurora", "Aurora", "A soft glow all round the window, with waves of colour that rise with your voice, like the ring's"],
+    ["trace", "Line", "A thin line round the window's edge that ripples into a wave as you speak"],
+    ["halo", "Wave", "A glow under the window and up its sides whose edge rises and falls with your voice"]
 ];
 const OUTCOMES = {
     ok: ["Delivered", "", "ok"],
@@ -154,11 +159,15 @@ export function keys(entries) {
     return rows;
 }
 
-export function pillChoices(allowed) {
+function choicesFrom(list, allowed) {
     const ids = Array.isArray(allowed) ? allowed.map(String) : [];
-    const known = PILLS.filter(p => ids.includes(p[0]));
-    const more = ids.filter(id => id && !PILLS.some(p => p[0] === id)).map(id => [id, id[0].toUpperCase() + id.slice(1), ""]);
+    const known = list.filter(p => ids.includes(p[0]));
+    const more = ids.filter(id => id && !list.some(p => p[0] === id)).map(id => [id, id[0].toUpperCase() + id.slice(1), ""]);
     return known.concat(more).map(p => ({ id: p[0], label: p[1], detail: p[2] }));
+}
+
+export function pillChoices(allowed) {
+    return choicesFrom(PILLS, allowed);
 }
 
 export function pillDetail(choices, current) {
@@ -167,10 +176,11 @@ export function pillDetail(choices, current) {
 }
 
 export function targetChoices(allowed) {
-    const ids = Array.isArray(allowed) ? allowed.map(String) : [];
-    const known = TARGETS.filter(p => ids.includes(p[0]));
-    const more = ids.filter(id => id && !TARGETS.some(p => p[0] === id)).map(id => [id, id[0].toUpperCase() + id.slice(1), ""]);
-    return known.concat(more).map(p => ({ id: p[0], label: p[1], detail: p[2] }));
+    return choicesFrom(TARGETS, allowed);
+}
+
+export function edgeChoices(allowed) {
+    return choicesFrom(EDGES, allowed);
 }
 
 export function targetDetail(choices, current) {
