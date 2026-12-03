@@ -127,6 +127,18 @@ describe("words on screen", () => {
     expect(D.pillDetail(D.pillChoices(["island"]), "island")).toMatch(/^In the island/);
     expect(D.pillChoices(undefined)).toEqual([]);
   });
+  test("target window choices cover ring, edge-glow and off with plain descriptions", () => {
+    const allowedTarget = schema.settings.find(e => e.key === "dictationTarget").enum;
+    const c = D.targetChoices(allowedTarget);
+    expect(c.map(x => x.id)).toEqual(["ring", "edge-glow", "off"]);
+    expect(c.map(x => x.label)).toEqual(["Ring", "Edge glow", "Off"]);
+    for (const x of c) {
+      expect(x.detail.length).toBeGreaterThan(20);
+      expect(INSIDES.test(x.detail)).toBe(false);
+    }
+    expect(D.targetDetail(c, "edge-glow")).toContain("transcribing");
+    expect(D.targetChoices(undefined)).toEqual([]);
+  });
 });
 
 describe("the page", () => {

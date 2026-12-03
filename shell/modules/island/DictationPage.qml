@@ -29,6 +29,7 @@ Column {
     readonly property var kept: D.delivered(sh ? sh.delivered : null)
     readonly property var binds: D.keys(KeyBinds.entries)
     readonly property var pills: D.pillChoices((Settings.schema.settings.find(e => e.key === "dictationPill") || {}).enum)
+    readonly property var targets: D.targetChoices((Settings.schema.settings.find(e => e.key === "dictationTarget") || {}).enum)
 
     Component.onCompleted: { Dictation.open(); KeyBinds.load(); }
     Component.onDestruction: Dictation.close()
@@ -131,6 +132,16 @@ Column {
                 options: page.pills
                 current: Settings.dictationPill
                 onPicked: id => Settings.set("dictationPill", id)
+            }
+        }
+        SettingsRow {
+            key: "dictationTarget"
+            label: "Target window"
+            detail: D.targetDetail(page.targets, Settings.dictationTarget)
+            Segmented {
+                options: page.targets
+                current: Settings.dictationTarget
+                onPicked: id => Settings.set("dictationTarget", id)
             }
         }
     }

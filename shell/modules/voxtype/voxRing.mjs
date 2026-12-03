@@ -61,6 +61,8 @@ export function listen(s, peak, dtMs) {
 export const ATTACK_MS = 30;
 export const RELEASE_MS = 180;
 export const REST = 0.004;
+export const ONSET_RELEASE_MS = 160;
+export const ONSET_GAIN = 3.2;
 
 export function breathe(s, peak, dtMs, attackMs, releaseMs) {
     const was = s || quiet();
@@ -70,9 +72,18 @@ export function breathe(s, peak, dtMs, attackMs, releaseMs) {
     return { noise: l.noise, top: l.top, glow: g < REST ? 0 : Math.min(1, g) };
 }
 
+export function onset(prev, before, after, dtMs) {
+    const decay = Math.max(0, Number(prev) || 0) * Math.exp(-Math.max(0, Number(dtMs) || 0) / ONSET_RELEASE_MS);
+    const rise = Math.max(0, (Number(after) || 0) - (Number(before) || 0)) * ONSET_GAIN;
+    const v = Math.min(1, Math.max(decay, rise));
+    return v < REST ? 0 : v;
+}
+
+export const TARGET_STYLES = ['ring', 'edge-glow', 'off'];
+
 export const RING_KINDS = ['listening', 'writing', 'command', 'done', 'warn', 'private'];
 
-export const RING_TONE = { listening: 'listening', writing: 'listening', command: 'writing', done: 'done', warn: 'warn' };
+export const RING_TONE = { listening: 'listening', writing: 'listening', command: 'writing', done: 'done', warn: 'warn', failed: 'bad' };
 
 export function ringKind(phase, tone, privateTake) {
     if (!phase) return '';
@@ -82,6 +93,14 @@ export function ringKind(phase, tone, privateTake) {
     if (command) return 'command';
     if (during) return tone === 'warn' ? 'warn' : phase === 'writing' ? 'writing' : 'listening';
     return tone === 'done' && (phase === 'delivered' || phase === 'sent' || phase === 'did') ? 'done' : '';
+}
+
+export function targetKind(style, phase, tone, privateTake) {
+    if (style === 'off') return '';
+    const k = ringKind(phase, tone, privateTake);
+    if (k) return k;
+    if (style === 'edge-glow' && !privateTake && tone === 'bad') return 'failed';
+    return '';
 }
 
 export const DICTATION_MOTION = { attackMs: ATTACK_MS, releaseMs: RELEASE_MS };
@@ -103,6 +122,48 @@ export function ringLook(kind, seen) {
     return Object.assign(flat, base, { alpha, glowMax: live ? (s.light ? 0.3 : 0.45) : 0, breathes: live, sweep });
 }
 
+export function edgeZone(w, h) {
+    const ww = Math.max(0, Number(w) || 0);
+    const hh = Math.max(0, Number(h) || 0);
+    if (ww <= 0 || hh <= 0) return { zoneH: 0, bandH: 0, sideW: 0 };
+    const zoneH = Math.min(hh, Math.round(Math.max(120, Math.min(hh * 0.4, 560))));
+    const bandH = Math.min(zoneH, Math.round(Math.max(50, Math.min(hh * 0.12, 170))));
+    const sideW = Math.min(Math.round(ww / 2), Math.round(Math.max(22, Math.min(ww * 0.035, 60))));
+    return { zoneH, bandH, sideW };
+}
+
+export function edgeLook(kind, seen) {
+    const s = seen || {};
+    const motion = kind === 'command' ? COMMAND_MOTION : DICTATION_MOTION;
+    const tickMs = s.battery ? BATTERY_TICK_MS : AC_TICK_MS;
+    const flat = Object.assign({ riseMin: 0.58, riseMax: 1.0, riseRest: 0.72, brightMin: 0.42, brightMax: 0.95, brightRest: 0.62, breathes: false, sweep: false, tickMs }, motion);
+    if (kind === 'private') return Object.assign(flat, { riseRest: 0.55, brightRest: s.light ? 0.42 : 0.36 });
+    if (s.contrast) {
+        const b = kind === 'writing' ? 0.72 : kind === 'done' || kind === 'failed' ? 0.92 : 0.80;
+        return Object.assign(flat, { riseRest: 0.72, brightRest: b });
+    }
+    if (kind === 'done') return Object.assign(flat, { riseRest: 0.86, brightRest: s.light ? 0.88 : 0.85 });
+    if (kind === 'failed') return Object.assign(flat, { riseRest: 0.86, brightRest: s.light ? 0.90 : 0.88 });
+    if (kind === 'writing') {
+        const sweep = !s.still && !s.battery;
+        return Object.assign(flat, { riseRest: sweep ? 0.76 : 0.72, brightRest: s.light ? 0.62 : 0.55, sweep });
+    }
+    const live = !!s.hearing && !s.still && (kind === 'listening' || kind === 'command' || kind === 'warn');
+    const sweep = kind === 'command' && !s.still && !s.battery;
+    if (s.battery) {
+        return Object.assign(flat, {
+            riseMin: 0.62, riseMax: 0.80, riseRest: 0.68,
+            brightMin: s.light ? 0.44 : 0.40, brightMax: s.light ? 0.76 : 0.72, brightRest: s.light ? 0.58 : 0.54,
+            breathes: live, sweep: false
+        });
+    }
+    return Object.assign(flat, {
+        riseMin: kind === 'command' ? 0.62 : 0.58, riseMax: kind === 'warn' ? 0.88 : 1.0, riseRest: 0.72,
+        brightMin: s.light ? 0.48 : 0.42, brightMax: s.light ? 0.88 : 0.95, brightRest: s.light ? 0.68 : 0.62,
+        breathes: live, sweep
+    });
+}
+
 export const VARIANTS = ['aurora', 'breathe', 'wave', 'ribbon', 'spectrum'];
 
 export function variantMix(variant, look) {
@@ -116,7 +177,7 @@ export function companionLightness(l, light) {
     return light ? Math.min(Number(l) || 0, 0.55) : Number(l) || 0;
 }
 
-export const COMPANION_HUE = { listening: 0.09, command: -0.14, warn: 0.04 };
+export const COMPANION_HUE = { listening: 0.09, command: -0.14, warn: 0.04, failed: 0.05 };
 
 export function companionHue(kind, hue) {
     const off = COMPANION_HUE[kind] || 0;
