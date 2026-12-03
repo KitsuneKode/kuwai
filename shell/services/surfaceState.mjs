@@ -1,3 +1,13 @@
+// @ts-check
+
+/**
+ * @typedef {"closed" | "opening" | "entering" | "open" | "leaving"} SurfacePhase
+ * @typedef {{ phase: SurfacePhase, armed: boolean, capturing: boolean, peeking: boolean, seq: number }} SurfaceState
+ * @typedef {{ type: string, peeking?: boolean, seq?: number, capturingTool?: boolean }} SurfaceEvent
+ * @typedef {{ type: string, seq: number, reopening?: boolean }} SurfaceEffect
+ */
+
+/** @returns {SurfaceState} */
 export function createSurfaceState() {
     return {
         phase: "closed",
@@ -8,6 +18,7 @@ export function createSurfaceState() {
     };
 }
 
+/** @param {SurfaceState} s */
 export function surfaceOutputs(s) {
     const open = s.phase === "opening" || s.phase === "entering" || s.phase === "open";
     const folding = s.phase === "leaving";
@@ -25,6 +36,7 @@ export function surfaceOutputs(s) {
     };
 }
 
+/** @param {SurfaceState | null | undefined} state @param {SurfaceEvent | null | undefined} event @returns {{ state: SurfaceState, effects: SurfaceEffect[] }} */
 export function stepSurface(state, event) {
     const s = state || createSurfaceState();
     const ev = event || { type: "" };

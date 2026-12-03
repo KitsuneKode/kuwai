@@ -1,9 +1,22 @@
+// @ts-check
+
+/**
+ * @typedef {{ group: string, text: string }} NoteItem
+ * @typedef {{ lead: string, detail: string, text: string }} SplitNote
+ * @typedef {{ group: string, icon: string, tone: string, items: SplitNote[] }} NoteGroup
+ */
+
+/** @param {unknown} text @param {string} version @param {number} [max] @returns {NoteItem[]} */
 export function notesFor(text, version, max = 8) {
   const lines = String(text || "").split("\n");
   const start = lines.findIndex(l => new RegExp("^## " + version.replace(/\./g, "\\.") + "(\\s|$)").test(l));
   if (start < 0) return [];
+  /** @type {NoteItem[]} */
   const out = [];
-  let cur = null, group = "";
+  /** @type {NoteItem | null} */
+  let cur = null;
+  let group = "";
+  /** @param {string} s @returns {string} */
   const plain = s => s.replace(/`([^`]*)`/g, "$1").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\*\*([^*]*)\*\*/g, "$1").trim();
   for (let i = start + 1; i < lines.length; i++) {
     const l = lines[i];
@@ -18,6 +31,7 @@ export function notesFor(text, version, max = 8) {
   return out.slice(0, max);
 }
 
+/** @param {unknown} group @returns {string} */
 export function iconForGroup(group) {
   const g = String(group || "").toLowerCase();
   if (/notch|island/.test(g)) return "app-window";
@@ -30,6 +44,7 @@ export function iconForGroup(group) {
   return "list-bullets";
 }
 
+/** @param {unknown} group @returns {string} */
 export function toneForGroup(group) {
   const g = String(group || "").toLowerCase();
   if (/secur|privac|auth/.test(g)) return "green";
@@ -39,6 +54,7 @@ export function toneForGroup(group) {
   return "muted";
 }
 
+/** @param {unknown} text @returns {SplitNote} */
 export function splitNote(text) {
   const full = String(text || "").trim();
   if (!full) return { lead: "", detail: "", text: "" };
@@ -57,9 +73,12 @@ export function splitNote(text) {
   return { lead: full, detail: "", text: full };
 }
 
+/** @param {(NoteItem | null | undefined)[] | null | undefined} notes @returns {NoteGroup[]} */
 export function groupNotes(notes) {
   const list = Array.isArray(notes) ? notes : [];
+  /** @type {Map<string, NoteGroup>} */
   const byName = new Map();
+  /** @type {NoteGroup[]} */
   const out = [];
   for (const item of list) {
     if (!item || !String(item.text || "").trim()) continue;
@@ -75,9 +94,11 @@ export function groupNotes(notes) {
   return out;
 }
 
+/** @param {unknown} seen @param {unknown} version @returns {"" | "first" | "new"} */
 export function due(seen, version) {
   if (!version) return "";
   if (!seen) return "first";
+  /** @param {unknown} v @returns {number[]} */
   const p = v => String(v).split(".").map(n => parseInt(n, 10) || 0);
   const a = p(version), b = p(seen);
   for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0) ? "new" : "";

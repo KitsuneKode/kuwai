@@ -1,7 +1,8 @@
+// @ts-check
 const KUWAIN = new Set(["notifs", "bar", "mode", "center", "launcher", "island", "capsule", "feature", "backup"]);
 const EXTN = new Set(["capsule", "providers"]);
 
-/** @param {unknown} argv @param {string} bin */
+/** @param {unknown} argv @param {string} bin @returns {string[] | null} */
 export function safeRun(argv, bin) {
     if (!Array.isArray(argv) || !argv.length || argv.length > 16) return null;
     if (!argv.every(x => typeof x === "string" && x.length > 0 && x.length < 512 && !x.includes("\0"))) return null;

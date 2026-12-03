@@ -1,18 +1,23 @@
+// @ts-check
 const RUNS_WHEN_OPENED = /\.(desktop|sh|bash|zsh|fish|csh|ksh|command|run|bin|appimage|exe|msi|bat|cmd|com|jar|x86_64|flatpakref|flatpakrepo|deb|rpm|pkg)$/i;
 
+/** @param {unknown} path @returns {string[] | null} */
 function segments(path) {
     const parts = String(path).split("/").filter(p => p !== "" && p !== ".");
     return parts.indexOf("..") >= 0 ? null : parts;
 }
 
+/** @param {unknown} path @returns {string} */
 export function fileUri(path) {
     return "file://" + String(path).split("/").map(encodeURIComponent).join("/");
 }
 
+/** @param {unknown} raw @param {string | null | undefined} sandboxDir @param {string | null | undefined} home @returns {string} */
 export function chipPath(raw, sandboxDir, home) {
     const p = String(raw === undefined || raw === null ? "" : raw).trim();
     const box = segments(sandboxDir || "");
     if (!p || /[\0\r\n]/.test(p) || !box || !box.length || !String(sandboxDir).startsWith("/")) return "";
+    /** @type {string[]} */
     let parts;
     if (p.startsWith("/work/") || p === "/work" || !/^[/~]/.test(p)) {
         let rel = p;
@@ -35,6 +40,7 @@ export function chipPath(raw, sandboxDir, home) {
     return "/" + parts.join("/");
 }
 
+/** @param {unknown} raw @param {string | null | undefined} sandboxDir @param {string | null | undefined} home @returns {string} */
 export function chipUri(raw, sandboxDir, home) {
     const path = chipPath(raw, sandboxDir, home);
     return path ? fileUri(path) : "";

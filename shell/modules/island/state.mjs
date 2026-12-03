@@ -1,5 +1,25 @@
+// @ts-check
+
+/**
+ * @typedef {{
+ *   hovered: boolean, grown: boolean, full: boolean, near: boolean, pushed: boolean,
+ *   holdCompact: boolean, menus: number, panelHere: boolean, armed: boolean,
+ *   armSeq: number, dwellRetries: number, glanceDragging: boolean, peeked: boolean
+ * }} IslandState
+ * @typedef {{
+ *   overPills?: boolean, bannerHere?: boolean, peekHere?: boolean,
+ *   deviceHere?: boolean, agentMoment?: boolean
+ * }} GrowFlags
+ * @typedef {{
+ *   type: string, hovered?: boolean, compact?: boolean, panelHere?: boolean,
+ *   seq?: number, nearHovered?: boolean, proximityAvailable?: boolean,
+ *   edgeSettled?: boolean, available?: boolean, peeked?: boolean
+ * }} IslandEvent
+ */
+
 export const MAX_DWELL_RETRIES = 6;
 
+/** @returns {IslandState} */
 export function createIslandState() {
     return {
         hovered: false,
@@ -18,6 +38,7 @@ export function createIslandState() {
     };
 }
 
+/** @param {IslandState} s @param {GrowFlags | null | undefined} [flags] @returns {boolean} */
 export function canGrow(s, flags) {
     const f = flags || {};
     return !!(
@@ -32,6 +53,7 @@ export function canGrow(s, flags) {
     );
 }
 
+/** @param {IslandState | null | undefined} state @param {IslandEvent | null | undefined} event @returns {IslandState} */
 export function stepIsland(state, event) {
     const s = state || createIslandState();
     const ev = event || { type: "" };
