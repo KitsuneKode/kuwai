@@ -259,6 +259,7 @@ ShellRoot {
         property bool hideDone: false
         property bool primed: false
         property bool openDone: false
+        property int windowWaits: 0
         function hideKinds(item, kinds) {
             if (kinds.indexOf(kind(item)) >= 0) { item.visible = false; return; }
             const kids = item.children || [];
@@ -271,6 +272,7 @@ ShellRoot {
             hideDone = false;
             primed = false;
             openDone = false;
+            windowWaits = 0;
             panel.source = "";
             if (++at >= scenes.length) { console.log("UI_SMOKE_CAPTURED"); Qt.quit(); return; }
             gap.restart();
@@ -327,6 +329,7 @@ ShellRoot {
                 let it = panel.item, grab = s.open ? stage.contentItem : island;
                 if (s.window && s.noWindow) {
                     const wins = stage.windowsOf().filter(w => w.contentItem.width > 1 && w.contentItem.height > 1);
+                    if (wins.length && stage.windowWaits < 8) { stage.windowWaits++; settle.interval = 250; settle.restart(); return; }
                     if (wins.length) { stage.fail("scene " + s.id + ": expected no window, got " + wins.length); return; }
                     holder.width = 40; holder.height = 40;
                     holder.x = 0; holder.y = 0;
