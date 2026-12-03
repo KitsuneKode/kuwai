@@ -174,3 +174,85 @@ export function stateValue(text, key) {
     }
     return found;
 }
+
+export const LOW = 20;
+
+export const CRITICAL = 10;
+
+export const NO_BATTERY = Object.freeze({ kind: "none", level: "none", pct: 0, glyph: "", tone: "ink", eta: 0, word: "" });
+
+function percent(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < 0) return -1;
+    return Math.min(100, Math.round(n > 1 ? n : n * 100));
+}
+
+function levelGlyph(pct, level) {
+    if (level === "critical") return "battery-warning";
+    if (level === "low") return "battery-low";
+    return pct >= 85 ? "battery-full" : pct >= 55 ? "battery-high" : "battery-medium";
+}
+
+export function span(secs) {
+    const m = Math.round(Number(secs) / 60);
+    if (!Number.isFinite(m) || m <= 0) return "";
+    return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+}
+
+export function battery(reading) {
+    const r = reading || {};
+    const pct = percent(r.percentage);
+    if (!r.present || r.laptop === false || pct < 0) return NO_BATTERY;
+    const state = String(r.state || "unknown");
+    const kind = state === "charging" ? "charging" : r.onBattery === false ? "plugged" : "battery";
+    const level = kind !== "battery" ? "normal" : pct <= CRITICAL ? "critical" : pct <= LOW ? "low" : "normal";
+    const full = kind === "plugged" && (state === "full" || pct >= 100);
+    const eta = kind === "charging" ? Math.max(0, Number(r.timeToFull) || 0) : kind === "battery" ? Math.max(0, Number(r.timeToEmpty) || 0) : 0;
+    return {
+        kind, level, pct, eta,
+        glyph: kind === "charging" ? "battery-charging" : kind === "plugged" ? "plug" : levelGlyph(pct, level),
+        tone: kind === "charging" ? "positive" : level === "critical" ? "critical" : level === "low" ? "caution" : "ink",
+        word: kind === "charging" ? "Charging" : kind === "plugged" ? (full ? "Charged" : "Plugged in")
+            : level === "critical" ? "Battery very low" : level === "low" ? "Battery low" : "On battery",
+    };
+}
+
+export function shows(info, place) {
+    if (!info || info.kind === "none") return false;
+    if (place !== "minimal") return true;
+    return info.kind !== "battery" || info.level !== "normal";
+}
+
+export function number(info, place) {
+    if (!shows(info, place)) return false;
+    return place !== "minimal" || info.kind !== "plugged";
+}
+
+export function status(info) {
+    if (!info || info.kind === "none") return "";
+    const left = span(info.eta);
+    const when = !left ? "" : info.kind === "charging" ? "full in " + left : left + " left";
+    return [info.word, when].filter(x => x).join(" · ");
+}
+
+export function detail(info) {
+    if (!info || info.kind === "none") return "";
+    return info.pct + "% · " + status(info);
+}
+
+export const SETTLE_MS = 700;
+
+export function holdFor(shownKind, rawKind, ms = SETTLE_MS) {
+    if (!shownKind || shownKind === rawKind || shownKind === "none" || rawKind === "none" || rawKind === "charging") return 0;
+    return ms;
+}
+
+export function settle(held, raw, now, ms = SETTLE_MS) {
+    const shown = held && held.shown;
+    if (!shown || holdFor(shown.kind, raw.kind, ms) === 0) return { shown: raw, pending: null, at: 0 };
+    if (held.pending && held.pending.kind === raw.kind) {
+        if (now - held.at >= ms) return { shown: raw, pending: null, at: 0 };
+        return { shown, pending: raw, at: held.at };
+    }
+    return { shown, pending: raw, at: now };
+}

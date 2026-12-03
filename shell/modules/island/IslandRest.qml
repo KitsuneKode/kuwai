@@ -98,6 +98,7 @@ Item {
         if (Notifs.missed.length > 0) want.push("missed");
         if (!!Display.hdrOn[bar.screenName]) want.push("hdr");
         if (Caffeine.on && Caffeine.news && !Settings.islandSplit) want.push("caffeine");
+        if (Settings.restStatus && Battery.shows("minimal") && want.length < markBudget) want.push("power");
         return want;
     }
     readonly property var miniShown: miniMarks.slice(0, markBudget)
@@ -796,6 +797,7 @@ Item {
         || (!!Display.hdrOn[rest.bar.screenName] && rest.shows("hdr"))
         || (Caffeine.on && !Settings.islandSplit && (rest.mini ? rest.shows("caffeine") : !rest.compact || Caffeine.news))
         || rest.miniHeld.length > 0
+        || (rest.mini && rest.miniShown.indexOf("power") >= 0)
         || !rest.compact
     )
     Row {
@@ -902,6 +904,13 @@ Item {
             Accessible.name: rest.miniHeld.length + " more"
             Accessible.onPressAction: { rest.bar.full = true; rest.bar.grown = true; }
         }
+        PowerGlyph {
+            visible: rest.mini && rest.miniShown.indexOf("power") >= 0
+            anchors.verticalCenter: parent.verticalCenter
+            place: "minimal"
+            glyphSize: Theme.sp(Theme.glyphS)
+            textSize: Theme.tCaption
+        }
         IslandStatus { id: statusControl; visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; bar: rest.bar }
         HoverHandler { enabled: !rest.compact; cursorShape: Qt.PointingHandCursor }
         TapHandler { enabled: parent.width > 0 && !rest.compact; margin: Math.max(Theme.s1, Math.ceil((Theme.s5 - Math.min(parent.width, parent.height)) / 2)); onTapped: if (!agents.hovered && !moreHit.containsMouse && !missedHover.hovered && !t3mark.hovered && !trailSys.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
@@ -939,14 +948,13 @@ Item {
             color: parent.m.tone || Theme.green
             text: ""; label: ""
         }
-        // Low battery: the battery itself, nearly empty, in red.
-        Item {
+        // Low battery: the battery glyph the rest of the shell shows, in its tone.
+        Icon {
             visible: parent.m.kind === "battery"
             anchors.verticalCenter: parent.verticalCenter
-            width: 26; height: 12
-            Rectangle { anchors.fill: parent; anchors.rightMargin: 2; radius: 3.5; color: Qt.alpha(Theme.red, 0.25) }
-            Rectangle { height: parent.height; radius: 3.5; width: Math.max(5, (parent.width - 2) * 0.2); color: Theme.red }
-            Rectangle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 2; height: 5; radius: 1; color: Qt.alpha(Theme.red, 0.5) }
+            name: Battery.low ? Battery.glyph : "battery-low"
+            size: Theme.sp(Theme.glyphM)
+            color: parent.m.tone || Theme.caution
         }
     }
     Item {

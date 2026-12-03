@@ -13,7 +13,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Services.UPower
 import qs.config
 import "sizes.mjs" as Sizes
 import "diskHealth.mjs" as DiskHealth
@@ -30,9 +29,7 @@ Singleton {
     property var shown: ({})             // id -> level last announced
     property int hot: 0                  // consecutive hot CPU samples
 
-    readonly property var battery: UPower.displayDevice
-    readonly property bool batteryLow: battery && battery.isLaptopBattery && battery.isPresent && UPower.onBattery
-        && (battery.percentage > 1 ? battery.percentage : battery.percentage * 100) <= 10
+    readonly property bool batteryLow: Battery.critical
 
     property var last: ({})
     property bool quiet: false
