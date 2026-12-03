@@ -45853,14 +45853,16 @@
      ]
     ],
     [
-     "Clipboard",
-     "recTarget",
-     "the screen"
-    ],
-    [
-     "Clipboard",
-     "recSince",
-     "@now-42000ms"
+     "Timers",
+     "timers",
+     [
+      {
+       "id": "tea",
+       "label": "Tea",
+       "start": "@now-60000ms",
+       "end": "@now+240000ms"
+      }
+     ]
     ]
    ]
   },
@@ -45986,14 +45988,16 @@
      ]
     ],
     [
-     "Clipboard",
-     "recTarget",
-     "the screen"
-    ],
-    [
-     "Clipboard",
-     "recSince",
-     "@now-42000ms"
+     "Timers",
+     "timers",
+     [
+      {
+       "id": "tea",
+       "label": "Tea",
+       "start": "@now-60000ms",
+       "end": "@now+240000ms"
+      }
+     ]
     ]
    ]
   },
@@ -61733,6 +61737,150 @@
      "Clipboard",
      "reaperRecSince",
      "@now-83s"
+    ],
+    [
+     "Clipboard",
+     "call",
+     "syncRecState",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "record/here-dot-music",
+   "name": "record",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "wordless": true,
+   "expectWindow": {
+    "recShow": "dot",
+    "recOut": false
+   },
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "recordControls",
+     "away"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Clipboard",
+     "screenNames",
+     [
+      "@screen",
+      "DP-3"
+     ]
+    ],
+    [
+     "Clipboard",
+     "reaperRecInfo",
+     {
+      "active": true,
+      "id": "rehearsal",
+      "since": "@now-83s",
+      "target": "@screen",
+      "pid": "",
+      "paused": false,
+      "pausedTotalMs": 0,
+      "pausedSince": 0,
+      "screens": [
+       "@screen"
+      ],
+      "mode": "display"
+     }
+    ],
+    [
+     "Clipboard",
+     "reaperRecTarget",
+     "@screen"
+    ],
+    [
+     "Clipboard",
+     "reaperRecSince",
+     "@now-83s"
+    ],
+    [
+     "@setting",
+     "restMedia",
+     true
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "trackArtUrl": "file:///home/test/cover-sample.png",
+       "metadata": {},
+       "playbackState": 2,
+       "isPlaying": false,
+       "lengthSupported": true,
+       "length": 243,
+       "positionSupported": true,
+       "position": 81,
+       "canSeek": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true,
+       "canControl": true,
+       "canRaise": true,
+       "loopSupported": true,
+       "loopState": 0,
+       "shuffleSupported": true,
+       "shuffle": false
+      }
+     ]
     ],
     [
      "Clipboard",

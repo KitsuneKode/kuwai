@@ -174,7 +174,7 @@ Item {
     // Paused a while (10 min): the music leaves the notch until it plays
     // again (a dim cover and a still waveform sat there all afternoon).
     readonly property bool musicInPill: Settings.islandSplit && (!!bar.mediaAside || ["vox", "meet", "timer", "update", "shazam"].indexOf(activity) >= 0)
-    readonly property bool restMusic: bar.player && Settings.restMedia && !!Media.active && !musicInPill && (Media.playing || !pauseStale)
+    readonly property bool restMusic: bar.player && Settings.restMedia && !!Media.active && !musicInPill && !recDot && (Media.playing || !pauseStale)
     property bool pauseStale: false
     Timer { id: pauseStaleT; interval: 600000; onTriggered: rest.pauseStale = true }
     Connections {
