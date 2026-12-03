@@ -11,7 +11,9 @@ FocusScope {
     onTabChanged: tabSpring.replay(0.4)
     Spring { id: tabSpring; tier: Theme.springModerate; target: 1; epsilon: 0.005; Component.onCompleted: settle() }
     readonly property bool showTabs: Sweep.alive && !embedded
-    readonly property real maxH: Math.min(Theme.panelMaxH, Theme.screenSize(Screen, "height", 1080) - Theme.s5) - Theme.s5 - Theme.s4 - Theme.sp(34)
+    property real room: -1
+    readonly property real ownH: Math.min(Theme.panelMaxH, Theme.screenSize(Screen, "height", 1080) - Theme.s5) - Theme.s5 - Theme.s4 - Theme.sp(34)
+    readonly property real maxH: room >= 0 ? Math.min(room, ownH) : ownH
     implicitWidth: Theme.panelS
     implicitHeight: Math.min(maxH, (showTabs ? tabBar.height + Theme.s3 : 0) + panel.implicitHeight)
     focus: true
