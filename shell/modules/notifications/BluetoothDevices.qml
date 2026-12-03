@@ -119,7 +119,7 @@ Item {
             required property var modelData
             readonly property var dev: modelData
             readonly property Connections live: Connections {
-                target: dev
+                target: dev && dev.objectName !== undefined ? dev : null
                 ignoreUnknownSignals: true
                 function onPairedChanged() {
                     if (dev.paired && bt.localWantConnect[dev.address]) {

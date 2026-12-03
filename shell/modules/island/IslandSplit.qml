@@ -1832,8 +1832,8 @@ Item {
                     Item {
                         id: rowsBox
                         width: parent.width
-                        readonly property Item cut: fanRep.count > 7 ? fanRep.itemAt(6) : null
-                        height: cut ? Math.ceil(cut.y + cut.height / 2) : rowsCol.implicitHeight
+                        readonly property Item cut: fanRep.count > 7 ? fanRep.itemAt(5) : null
+                        height: cut ? Math.ceil(cut.y + cut.height) : rowsCol.implicitHeight
                         Flickable {
                             id: rowsFlick
                             anchors.fill: parent
