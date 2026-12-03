@@ -53,9 +53,9 @@ hands_off() {
 if [ "${1:-}" = undo-last ]; then
     hands_off
     if command -v shuush >/dev/null 2>&1; then
-        shuush do say "scratch that" >/dev/null 2>&1 || exit 4
+        shuush "do" say "scratch that" >/dev/null 2>&1 || exit 4
     else
-        "${XDG_DATA_HOME:-$HOME/.local/share}/shuush/bin/shuush" do say "scratch that" >/dev/null 2>&1 || exit 4
+        "${XDG_DATA_HOME:-$HOME/.local/share}/shuush/bin/shuush" "do" say "scratch that" >/dev/null 2>&1 || exit 4
     fi
     exit 0
 fi
