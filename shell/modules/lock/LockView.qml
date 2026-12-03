@@ -31,6 +31,7 @@ Item {
     property bool preview: false
     property string previewWall: ""
     property string screenName: ""
+    property bool resting: !preview && Idle.lockResting
 
     readonly property string home: Quickshell.env("HOME")
     readonly property date now: clockFace.now
@@ -192,6 +193,7 @@ Item {
         id: content
         anchors.fill: parent
         opacity: 1 - view.u
+        visible: !rest.covering
         transform: Translate { y: -view.u * 40 * view.move }
         scale: 1 + view.u * 0.03 * view.move
 
@@ -296,6 +298,8 @@ Item {
 
     // Above what lifts away: it says "Unlocked" until the lock goes.
     LockIsland { lock: view.lock; preview: view.preview; entered: view.entered }
+
+    LockRest { id: rest; anchors.fill: parent; resting: view.resting && !view.lock.leaving && !Alarms.ringing; instant: view.preview }
 
     // Any click wakes the password pill too.
     TapHandler { onTapped: view.ask() }

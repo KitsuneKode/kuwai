@@ -97,6 +97,10 @@ Scope {
             c.destroy();
             return r;
         }
+        function idle(): string {
+            return JSON.stringify({ enabled: Idle.enabled, caffeine: Caffeine.on, awake: Idle.awake, watching: Idle.watching,
+                warning: Idle.warning, fading: Idle.fading, resting: Idle.lockResting, locked: Saver.locked, steps: Idle.steps });
+        }
         function gallery(state: string): void { galleryLoader.active = state !== "off"; }
         function settings(page: int): void { hook.settingsPage = page; settingsLoader.active = page >= 0; }
         // The same, with words in its search: `test settingsSearch "hover delay"`.

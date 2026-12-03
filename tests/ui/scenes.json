@@ -25939,6 +25939,109 @@
    ]
   },
   {
+   "id": "lock/resting",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true,
+    "resting": true
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaper",
+     "/home/test/walls/bright.jpg"
+    ],
+    [
+     "@setting",
+     "notifPrivacy",
+     "never"
+    ],
+    [
+     "Weather",
+     "ok",
+     true
+    ],
+    [
+     "Weather",
+     "temp",
+     14
+    ],
+    [
+     "Weather",
+     "desc",
+     "Light rain"
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "lock/resting-night",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    2560,
+    1440
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true,
+    "resting": true
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaper",
+     "/home/test/walls/night.jpg"
+    ],
+    [
+     "Weather",
+     "ok",
+     false
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "lock/fade",
+   "name": "lock",
+   "panel": "../lock/IdleFade",
+   "window": true,
+   "kind": "typical",
+   "wordless": true,
+   "settle": 900,
+   "after": {
+    "level": 0.6
+   },
+   "expectWindow": {
+    "shade": 0.6
+   }
+  },
+  {
    "id": "lock/opening",
    "name": "lock",
    "panel": "../lock/LockView",

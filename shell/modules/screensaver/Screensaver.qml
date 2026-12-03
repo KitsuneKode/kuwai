@@ -35,10 +35,10 @@ Scope {
     readonly property bool showing: (forced || wakeGrace || (allowed && idleShown && !dismissed))
         && !fullscreenAnywhere && !Saver.locked && !Saver.screensOff && (forced || !Idle.appHeld)
 
-    IdleMonitor {
+    IdleStep {
         id: idle
-        enabled: root.allowed && !Activities.voxBusy
-        timeout: Math.max(1, Idle.saverAfter)
+        wanted: root.allowed && !Activities.voxBusy
+        after: Idle.saverAfter
         respectInhibitors: true
         onIsIdleChanged: {
             if (isIdle) { root.idleShown = true; return; }

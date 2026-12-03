@@ -1242,7 +1242,7 @@ FocusScope {
                 SettingsRow {
                     key: "idleAwakeLockMins"
                     label: "When kept awake, lock after"
-                    detail: "Even with Caffeine, a film or a call"
+                    detail: "Not with Caffeine, in a call or while a film plays"
                     Segmented {
                         options: [{ id: "30", label: "30 min" }, { id: "60", label: "1 h" }, { id: "120", label: "2 h" }, { id: "240", label: "4 h" }]
                         current: String(Settings.idleAwakeLockMins)
@@ -1255,7 +1255,7 @@ FocusScope {
                 opacity: Settings.idleOwner === "shell" ? 1 : 0.45
                 SettingsRow { key: "idleDimAc"; label: "Dim the screen"; SecondsChoice { key: "idleDimAc"; values: [120, 180, 300, 0] } }
                 SettingsRow { key: "idleLockAc"; label: "Lock"; SecondsChoice { key: "idleLockAc"; values: [180, 300, 900, 0] } }
-                SettingsRow { key: "idleOffAc"; label: "Screen off"; SecondsChoice { key: "idleOffAc"; values: [240, 300, 600, 1800, 0] } }
+                SettingsRow { key: "idleOffAc"; label: "Screen off"; detail: "On the lock screen"; SecondsChoice { key: "idleOffAc"; values: [300, 600, 1200, 1800, 0] } }
                 SettingsRow { key: "idleSleepAc"; label: "Sleep"; SecondsChoice { key: "idleSleepAc"; values: [1800, 3600, 0] } }
             }
             SettingsGroup {
@@ -1263,7 +1263,7 @@ FocusScope {
                 opacity: Settings.idleOwner === "shell" ? 1 : 0.45
                 SettingsRow { key: "idleDimBattery"; label: "Dim the screen"; SecondsChoice { key: "idleDimBattery"; values: [30, 60, 120, 0] } }
                 SettingsRow { key: "idleLockBattery"; label: "Lock"; SecondsChoice { key: "idleLockBattery"; values: [120, 180, 600, 0] } }
-                SettingsRow { key: "idleOffBattery"; label: "Screen off"; SecondsChoice { key: "idleOffBattery"; values: [90, 120, 300, 0] } }
+                SettingsRow { key: "idleOffBattery"; label: "Screen off"; detail: "On the lock screen"; SecondsChoice { key: "idleOffBattery"; values: [60, 120, 300, 600, 0] } }
                 SettingsRow { key: "idleSleepBattery"; label: "Sleep"; SecondsChoice { key: "idleSleepBattery"; values: [600, 900, 1800, 0] } }
             }
         }
@@ -1276,7 +1276,7 @@ FocusScope {
                 SettingsRow {
                     key: "screensaverWhen"
                     label: "Show the screensaver"
-                    detail: Settings.screensaverWhen === "caffeine" ? "Only while Caffeine is on" : Settings.screensaverWhen === "always" ? "First, before the dim" : "Never"
+                    detail: Settings.screensaverWhen === "caffeine" ? "While Caffeine is on, and over the lock" : Settings.screensaverWhen === "always" ? "Before the dim, and over the lock" : "Never"
                     Segmented {
                         options: [{ id: "always", label: "Always" }, { id: "caffeine", label: "With Caffeine" }, { id: "off", label: "Off" }]
                         current: Settings.screensaverWhen
@@ -1291,6 +1291,18 @@ FocusScope {
                         options: [1, 2, 3, 5, 10].map(n => ({ id: String(n), label: n + " min" }))
                         current: String(Settings.screensaverMins)
                         onPicked: id => Settings.set("screensaverMins", Number(id))
+                    }
+                }
+                SettingsRow {
+                    key: "lockSaverMins"
+                    label: "On the lock screen"
+                    visible: Settings.screensaverWhen !== "off"
+                    detail: Idle.steps.lockSaver > 0 ? "After " + Idle.lockSaverText + " untouched; screens off after " + Idle.lockedOffText
+                        : Settings.lockSaverMins > 0 && Idle.steps.lockedOff > 0 ? "Screens go off first, after " + Idle.lockedOffText : ""
+                    Segmented {
+                        options: [{ id: "2", label: "2 min" }, { id: "5", label: "5 min" }, { id: "10", label: "10 min" }, { id: "30", label: "30 min" }, { id: "0", label: "Never" }]
+                        current: String(Settings.lockSaverMins)
+                        onPicked: id => Settings.set("lockSaverMins", Number(id))
                     }
                 }
                 SettingsRow {

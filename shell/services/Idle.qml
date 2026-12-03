@@ -1,9 +1,9 @@
 pragma Singleton
 
-// Idle: the ladder of docs/IDLE.md (screensaver, dim, fade, screens off,
-// lock, sleep), owned by the shell. idleLadder.mjs says when each step
-// comes; this file runs them. A step held never fires; the lock still comes
-// after Settings.idleAwakeLockMins of no input whatever holds the screen.
+// Idle: the ladder of docs/IDLE.md (dim, fade, lock, then the screensaver
+// over the lock and the screens off; sleep), owned by the shell.
+// idleLadder.mjs says when each step comes; this file runs them. A step held
+// never fires. Caffeine holds the lock too; other holds only until lockAnyway.
 //
 // Before any sleep the screen locks first (kuwai-sleepguard), and
 // `loginctl lock-session` locks too. If the shell can't run, kuwai-shell
@@ -80,6 +80,8 @@ Singleton {
         }
     }
     readonly property bool inCall: Activities.micInUse || Activities.camInUse
+    readonly property bool sharing: PwState.nodes.some(n => n && /^xdph/.test(String(n.name || "")))
+    readonly property bool watching: inCall || sharing || (Media.playing && (fullscreen || appHeld))
     readonly property bool awake: dictating || fullscreen || inCall || appHeld || (Platform.omarchy && Omarchy.stayAwake)
     readonly property bool held: Caffeine.on || awake
     readonly property var steps: Ladder.ladder({
@@ -91,8 +93,10 @@ Singleton {
         saverMins: Settings.screensaverMins,
         saverWhen: Settings.screensaverWhen,
         saverBattery: Settings.screensaverBattery,
+        lockSaverMins: Settings.lockSaverMins,
         caffeine: Caffeine.on,
         awake: awake,
+        watching: watching,
         awakeLock: Settings.idleAwakeLockMins * 60
     })
     readonly property int dimAfter: steps.dim
@@ -103,7 +107,11 @@ Singleton {
     readonly property bool saverAllowed: saverAfter > 0
     readonly property string saverLook: steps.look
     readonly property string saverAfterText: Ladder.afterText(saverAfter)
-    readonly property var saverLong: Ladder.longIdle(Settings.screensaverLongMins, steps.saver, steps.lock || steps.lockAnyway, steps.off)
+    readonly property bool saverCaffeineOnly: Settings.screensaverWhen === "caffeine"
+    readonly property var saverLong: Ladder.longIdle(Settings.screensaverLongMins, steps.saver,
+        saverCaffeineOnly ? 0 : steps.lock || steps.lockAnyway, saverCaffeineOnly ? 0 : steps.off)
+    readonly property string lockSaverText: Ladder.afterText(steps.lockSaver)
+    readonly property string lockedOffText: Ladder.afterText(steps.lockedOff)
     readonly property int saverLongAfter: saverLong.action === "clock" ? saverLong.at : 0
     readonly property string saverLongText: Ladder.afterText(saverLong.at)
     readonly property string awakeLockText: Ladder.afterText(Settings.idleAwakeLockMins * 60)
@@ -139,9 +147,9 @@ Singleton {
 
     function run(cmd) { Quickshell.execDetached(["sh", "-c", cmd]); }
 
-    IdleMonitor {
-        enabled: root.enabled && root.steps.dim > 0
-        timeout: Math.max(1, root.steps.dim)
+    IdleStep {
+        wanted: root.enabled && root.steps.dim > 0
+        after: root.steps.dim
         respectInhibitors: true
         property bool down: false
         onIsIdleChanged: {
@@ -150,30 +158,39 @@ Singleton {
         }
         onEnabledChanged: if (!enabled && down) { down = false; Dim.up(); root.run("brightnessctl -qrd rgb:kbd_backlight 2>/dev/null"); }
     }
-    IdleMonitor {
-        enabled: root.enabled && root.steps.fade > 0
-        timeout: Math.max(1, root.steps.fade)
-        respectInhibitors: true
-        property bool fading: false
-        onIsIdleChanged: {
-            if (isIdle && enabled) { fading = true; Quickshell.execDetached([root.kuwai, "fade", "start"]); }
-            else if (fading) { fading = false; Quickshell.execDetached([root.kuwai, "fade", "stop"]); }
-        }
-        onEnabledChanged: if (!enabled && fading) { fading = false; Quickshell.execDetached([root.kuwai, "fade", "stop"]); }
-    }
     function lockNow() { if (!Saver.locked) Quickshell.execDetached([root.kuwai, "lock"]); }
-    IdleMonitor {
-        enabled: root.enabled && root.steps.lock > 0
-        timeout: Math.max(1, root.steps.lock)
+    IdleStep {
+        id: lockWarn
+        wanted: root.enabled && root.steps.lock > 0
+        after: root.steps.fade || root.steps.lock
         respectInhibitors: true
-        onIsIdleChanged: if (isIdle && enabled) root.lockNow()
+        onIsIdleChanged: root.syncWarning()
+        onEnabledChanged: root.syncWarning()
     }
-    IdleMonitor {
-        enabled: root.enabled && root.steps.lockAnyway > 0
-        timeout: Math.max(1, root.steps.lockAnyway)
+    IdleStep {
+        id: anywayWarn
+        wanted: root.enabled && root.steps.lockAnyway > 0
+        after: root.steps.anywayFade || root.steps.lockAnyway
         respectInhibitors: false
-        onIsIdleChanged: if (isIdle && enabled) root.lockNow()
+        onIsIdleChanged: root.syncWarning()
+        onEnabledChanged: root.syncWarning()
     }
+    readonly property bool warnNormal: lockWarn.isIdle && lockWarn.wanted
+    readonly property bool warnAnyway: anywayWarn.isIdle && anywayWarn.wanted
+    readonly property bool warning: !Saver.locked && (warnNormal || warnAnyway)
+    property bool fading: false
+    function syncWarning() {
+        if (!warning) { fading = false; lockSoon.stop(); return; }
+        if (lockSoon.running) return;
+        const lead = warnNormal ? (steps.fade > 0 ? steps.lock - steps.fade : 0)
+            : (steps.anywayFade > 0 ? steps.lockAnyway - steps.anywayFade : 0);
+        if (lead <= 0) { root.lockNow(); return; }
+        fading = true;
+        lockSoon.interval = lead * 1000;
+        lockSoon.restart();
+    }
+    onWarningChanged: syncWarning()
+    Timer { id: lockSoon; onTriggered: { if (root.warning) root.lockNow(); } }
     readonly property bool screensHeld: Settings.idleScreensWhileWork && Caffeine.workNow.length > 0
     property string dpmsPending: ""
     function screens(off) {
@@ -194,45 +211,42 @@ Singleton {
             }
         }
     }
-    IdleMonitor {
+    IdleStep {
         id: offMonitor
-        enabled: root.enabled && root.steps.off > 0
-        timeout: Math.max(1, root.steps.off)
+        wanted: root.enabled && root.steps.off > 0
+        after: root.steps.off
         respectInhibitors: true
         onIsIdleChanged: root.syncScreens()
         onEnabledChanged: root.syncScreens()
     }
-    property bool lockedOffArmed: false
-    Timer { id: lockedOffGrace; interval: Math.max(1000, root.steps.lockedOff * 1000); onTriggered: if (Saver.locked) root.lockedOffArmed = true }
-    Connections {
-        target: Saver
-        function onLockedChanged() {
-            root.lockedOffArmed = false;
-            if (Saver.locked && root.enabled && root.steps.off > 0 && root.steps.lockedOff > 0) lockedOffGrace.restart();
-            else lockedOffGrace.stop();
-            root.syncScreens();
-        }
+    IdleStep {
+        id: lockRest
+        wanted: root.enabled && Saver.locked && root.steps.lockSaver > 0
+        after: root.steps.lockSaver
+        respectInhibitors: false
     }
-    IdleMonitor {
+    readonly property bool lockResting: lockRest.isIdle && lockRest.wanted && !Saver.screensOff
+    IdleStep {
         id: lockedOff
-        enabled: root.enabled && Saver.locked && root.steps.off > 0 && root.lockedOffArmed
-        timeout: root.steps.lockedOff
+        wanted: root.enabled && Saver.locked && root.steps.lockedOff > 0
+        after: root.steps.lockedOff
         respectInhibitors: false
         onIsIdleChanged: root.syncScreens()
         onEnabledChanged: root.syncScreens()
     }
+    Connections { target: Saver; function onLockedChanged() { root.syncScreens(); root.syncWarning(); } }
     readonly property bool screensWanted: !screensHeld
-        && ((offMonitor.enabled && offMonitor.isIdle) || (lockedOff.enabled && lockedOff.isIdle))
+        && ((offMonitor.isIdle && offMonitor.wanted) || (lockedOff.isIdle && lockedOff.wanted))
     property bool screensDone: false
     function syncScreens() {
         if (screensWanted) { screensDone = true; screens(true); }
         else if (screensDone || Saver.screensOff) { screensDone = false; screens(false); }
     }
     onScreensHeldChanged: syncScreens()
-    IdleMonitor {
+    IdleStep {
         id: sleepIdle
-        enabled: root.enabled && !Caffeine.working && root.steps.sleep > 0
-        timeout: Math.max(1, root.steps.sleep)
+        wanted: root.enabled && !Caffeine.working && root.steps.sleep > 0
+        after: root.steps.sleep
         respectInhibitors: true
         onIsIdleChanged: root.sleepIfIdle()
     }
@@ -277,7 +291,7 @@ Singleton {
         onIsIdleChanged: root.syncScreenTime()
         onEnabledChanged: root.syncScreenTime()
     }
-    readonly property bool stIdleWanted: (screenTimeIdle.enabled && screenTimeIdle.isIdle) || Saver.showing || Saver.screensOff
+    readonly property bool stIdleWanted: (screenTimeIdle.isIdle && screenTimeIdle.enabled) || Saver.showing || Saver.screensOff
     readonly property bool stLockWanted: Saver.locked
     property int stIdleSent: -1
     property int stLockSent: -1

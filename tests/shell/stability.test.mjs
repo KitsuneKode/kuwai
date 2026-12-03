@@ -62,7 +62,7 @@ test('the screens stay on while work runs on power, and go off after', () => {
   const idle = readFileSync(new URL('../../shell/services/Idle.qml', import.meta.url), 'utf8');
   const caf = readFileSync(new URL('../../shell/services/Caffeine.qml', import.meta.url), 'utf8');
   expect(idle).toMatch(/screensHeld: Settings\.idleScreensWhileWork && Caffeine\.workNow\.length > 0/);
-  expect(idle).toMatch(/screensWanted: !screensHeld\n\s*&& \(\(offMonitor\.enabled && offMonitor\.isIdle\) \|\| \(lockedOff\.enabled && lockedOff\.isIdle\)\)/);
+  expect(idle).toMatch(/screensWanted: !screensHeld\n\s*&& \(\(offMonitor\.isIdle && offMonitor\.wanted\) \|\| \(lockedOff\.isIdle && lockedOff\.wanted\)\)/);
   expect(idle).toMatch(/onScreensHeldChanged: syncScreens\(\)/);
   expect(idle).toMatch(/else if \(screensDone \|\| Saver\.screensOff\) \{ screensDone = false; screens\(false\); \}/);
   // workNow ignores Keep awake; Keep awake's "work" mode is still only that mode's.
