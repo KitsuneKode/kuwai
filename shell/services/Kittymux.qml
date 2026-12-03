@@ -27,6 +27,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import qs.config
 import "approvals.mjs" as Ap
+import "kittyFeed.mjs" as FeedLogic
 
 Singleton {
     id: root
@@ -68,8 +69,9 @@ Singleton {
     // its PID alive kept an agy from a closed window "working" for good. No
     // `published_at` is an older kittymux: kept, as it always was.
     readonly property real staleS: 30
-    function fresh(a) { return !a.published_at || Math.max(root.now, Date.now()) / 1000 - a.published_at <= staleS; }
-    readonly property bool heartbeats: live && feed.agents.some(a => !!a.published_at)
+    readonly property var beatBox: ({ beats: {}, sig: "" })
+    function fresh(a) { return FeedLogic.fresh(a, beatBox.beats, Math.max(root.now, Date.now()), staleS); }
+    property bool heartbeats: false
     readonly property var running: (live ? feed.agents.filter(fresh).map(fromFeed) : rows.filter(r => r.kind === "running").map(parse))
         .filter(r => !isQuiet(r))
     // A limit or an error you put away (× or a swipe in the Agents panel, a
@@ -495,7 +497,15 @@ Singleton {
 
     function load(text) {
         if (root.feedPinned) return;       // a test's fake states hold (kittymux heartbeats every ~1 s)
-        try { root.feed = JSON.parse(text); root.loaded = true; } catch (e) {}
+        let doc = null;
+        try { doc = JSON.parse(text); } catch (e) { return; }
+        const next = FeedLogic.ingest(beatBox.sig, beatBox.beats, doc, Date.now(), staleS);
+        beatBox.beats = next.beats;
+        beatBox.sig = next.sig;
+        root.heartbeats = next.hasBeats;
+        root.loaded = true;
+        if (next.changed) root.feed = next.doc;
+        else if (next.revived) root.now = Date.now();
     }
     FileView {
         path: root.available ? root.stateDir + "/agents.json" : ""
@@ -503,7 +513,7 @@ Singleton {
         printErrors: false
         onFileChanged: reload()
         onLoaded: root.load(text())
-        onLoadFailed: if (!root.feedPinned) root.feed = null           // no file: an older kittymux, so pick stays the source
+        onLoadFailed: if (!root.feedPinned) { root.beatBox.sig = ""; root.heartbeats = false; root.feed = null; }           // no file: an older kittymux, so pick stays the source
     }
 
     FileView {
