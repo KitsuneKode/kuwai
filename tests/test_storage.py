@@ -358,7 +358,8 @@ def test_disks_take_limits_and_pace_from_depot(tmp_path):
 def test_disks_without_depot_list_home_and_root_with_no_limit(tmp_path):
     out = run(tmp_path, "disks", path=str(tools(tmp_path)))
     assert out["source"] == "plain"
-    assert out["disks"] and all(d["limit"] is None and d["state"] == "unknown" for d in out["disks"])
+    assert out["disks"] and all(d["limit"] is None for d in out["disks"])
+    assert all(d["state"] == ("critical" if d["pct"] >= module().CRIT_PCT else "unknown") for d in out["disks"])
 
 
 def test_a_broken_depot_falls_back_to_plain(tmp_path):
