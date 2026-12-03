@@ -153,6 +153,7 @@ Item {
     }
     MouseArea {
         id: capsArea
+        Accessible.ignored: true
         readonly property real span: caps.capSpan.hi - caps.capSpan.lo
         visible: span > 0
         x: pillRow.x + caps.capSpan.lo - Math.max(0, Theme.hitMin - span) / 2
