@@ -31,6 +31,7 @@ Scope {
     property string targetStyle: Settings.dictationTarget
     readonly property bool targetVisible: targetStyle !== "off"
     readonly property bool edgeGlow: targetStyle === "edge-glow"
+    property string edgeStyle: Settings.dictationEdgeStyle
     property bool still: Theme.reduceMotion
     property bool battery: Idle.battery
     readonly property bool taking: Activities.voxBusy && !Saver.away
@@ -75,6 +76,8 @@ Scope {
     readonly property color tint2: Qt.hsla(VoxRing.companionHue(shownKind, tint.hslHue), tint.hslSaturation, VoxRing.companionLightness(tint.hslLightness, light), 1)
     readonly property var mix: VoxRing.variantMix(variant, ringPaint)
     readonly property var ribbonAt: VoxRing.ribbonPlace(box, seat)
+    readonly property var edgeFrame: edgeGlow && box ? VoxRing.edgeFrame(box, obstacles, { border: border, rounding: rounding }) : null
+    readonly property real edgeSweepAt: edgeSweep ? writeSweep : edgePaint.sweep && shownKind === "command" ? sweep : 1
     property real drift: 0
 
     property var island: null
@@ -220,7 +223,7 @@ Scope {
         function onFrameReceived(p) { root.held = Math.max(root.held, p); }
     }
     property var level: VoxRing.quiet()
-    property real onset: 0
+    property real phase: 0
     property vector4d hist0: Qt.vector4d(0, 0, 0, 0)
     property vector4d hist1: Qt.vector4d(0, 0, 0, 0)
     property int ticks: 0
@@ -231,16 +234,15 @@ Scope {
         onTriggered: {
             const p = root.bridge ? root.held : root.peak;
             root.held = 0;
-            const prevGlow = root.level.glow;
             root.level = VoxRing.breathe(root.level, p, interval, root.paint.attackMs, root.paint.releaseMs);
-            if (root.edgeGlow) { root.onset = VoxRing.onset(root.onset, prevGlow, root.level.glow, interval); return; }
+            if (root.edgeGlow && root.edgePaint.wave) root.phase = VoxRing.travel(root.phase, root.level.glow, interval);
             if (root.mix.spectrum) root.drift = VoxRing.drift(root.drift, root.level.glow, interval);
-            if (!(root.mix.wave || root.mix.ribbon) || ++root.ticks % 3) return;
+            if (!(root.edgeGlow ? root.edgePaint.wave : root.mix.wave || root.mix.ribbon) || ++root.ticks % 3) return;
             const h = VoxRing.shift([root.hist0.x, root.hist0.y, root.hist0.z, root.hist0.w], [root.hist1.x, root.hist1.y, root.hist1.z, root.hist1.w], root.level.glow);
             root.hist0 = Qt.vector4d(h.h0[0], h.h0[1], h.h0[2], h.h0[3]);
             root.hist1 = Qt.vector4d(h.h1[0], h.h1[1], h.h1[2], h.h1[3]);
         }
-        onRunningChanged: { root.level = VoxRing.quiet(); root.onset = 0; root.hist0 = Qt.vector4d(0, 0, 0, 0); root.hist1 = Qt.vector4d(0, 0, 0, 0); }
+        onRunningChanged: { root.level = VoxRing.quiet(); root.phase = 0; root.hist0 = Qt.vector4d(0, 0, 0, 0); root.hist1 = Qt.vector4d(0, 0, 0, 0); }
     }
     readonly property bool captionPossible: Activities.voxListening && VoxRing.captionWanted(Settings.dictationPill, Activities.voxInField) && Activities.voxText !== "" && !Notifs.sharing && !DictationLive.privateTake
     readonly property string target: on && fresh && box && (targetVisible || captionPossible) ? box.monitor : ""
@@ -319,22 +321,20 @@ Scope {
                     }
                 }
                 VoxEdgeGlow {
-                    id: edgeGlowView
                     box: root.box
+                    frame: root.edgeFrame
                     shown: slot.here && root.edgeGlow && ring.born
-                    still: root.still
+                    look: root.edgeStyle
                     gx: root.gx.value
                     gy: root.gy.value
                     gw: root.gw.value
                     gh: root.gh.value
-                    inset: root.box && root.box.inside ? 0 : root.gap + root.stroke
-                    cornerRadius: root.box && root.box.full ? 0 : root.rounding + root.border
                     paint: root.edgePaint
                     level: root.level.glow
-                    onset: root.onset
-                    commandSweep: root.sweep
-                    writeSweep: root.writeSweep
-                    writingSweep: root.edgeSweep
+                    hist0: root.hist0
+                    hist1: root.hist1
+                    phase: root.phase
+                    sweep: root.edgeSweepAt
                     light: root.light
                     tint: root.tint
                     tint2: root.tint2

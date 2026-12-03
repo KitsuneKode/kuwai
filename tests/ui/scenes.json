@@ -22454,6 +22454,237 @@
    ]
   },
   {
+   "id": "settings/dictation-edge-glow",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "dictation",
+    "searchText": "edge glow look"
+   },
+   "set": [
+    [
+     "Dictation",
+     "pinned",
+     true
+    ],
+    [
+     "Dictation",
+     "loaded",
+     true
+    ],
+    [
+     "Dictation",
+     "failed",
+     false
+    ],
+    [
+     "Dictation",
+     "report",
+     {
+      "at": "@now-0ms",
+      "voxtype": {
+       "installed": true,
+       "answered": true,
+       "running": true,
+       "state": "idle",
+       "engine": "parakeet",
+       "model": "parakeet-unified-en-0.6b-fp16",
+       "backend": "GPU (Vulkan)",
+       "gpu": true,
+       "model_state": "loaded",
+       "unload_after": 120,
+       "config": {
+        "warm": 3,
+        "tail": 400,
+        "queue": true,
+        "preedit": true
+       }
+      },
+      "last": {
+       "outcome": "ok",
+       "at": "@now-720000ms",
+       "chars": 157,
+       "limit": false
+      },
+      "shuush": {
+       "installed": true,
+       "answered": true,
+       "order": [
+        "groq",
+        "groq2",
+        "openrouter"
+       ],
+       "offline": false,
+       "cleanup_ready": true,
+       "learn": {
+        "rules": 43,
+        "by_source": {
+         "seed": 32,
+         "auto": 6,
+         "user fix": 4,
+         "accepted hint": 1,
+         "edit-watch": 0
+        },
+        "pending_fixes": 6,
+        "pending_vocab": 0,
+        "vocab": 55
+       },
+       "speed": {
+        "n": 48,
+        "p50": 610,
+        "p90": 1180
+       },
+       "delivered": {
+        "n": 100,
+        "rate": 0.97
+       }
+      }
+     }
+    ],
+    [
+     "Dictation",
+     "restartNeeded",
+     false
+    ],
+    [
+     "Dictation",
+     "restartWaiting",
+     false
+    ],
+    [
+     "Dictation",
+     "note",
+     ""
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "KeyBinds",
+     "pinned",
+     true
+    ],
+    [
+     "KeyBinds",
+     "loaded",
+     true
+    ],
+    [
+     "KeyBinds",
+     "entries",
+     [
+      {
+       "id": "b198",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + CTRL + D",
+       "aid": "SUPER+CTRL+D",
+       "def": "SUPER + CTRL + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b199",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + SHIFT + F23",
+       "aid": "SUPER+SHIFT+F23",
+       "def": "SUPER + SHIFT + F23",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b200",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Cancel dictation",
+       "keys": "SUPER + SHIFT + D",
+       "aid": "SUPER+SHIFT+D",
+       "def": "SUPER + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b201",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Bring back the cancelled dictation",
+       "keys": "SUPER + CTRL + ALT + D",
+       "aid": "SUPER+CTRL+ALT+D",
+       "def": "SUPER + CTRL + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b202",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Teach a dictation fix",
+       "keys": "SUPER + CTRL + SHIFT + D",
+       "aid": "SUPER+CTRL+SHIFT+D",
+       "def": "SUPER + CTRL + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b203",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Voxtype Studio (history, corrections, vocabulary, snippets)",
+       "keys": "SUPER + ALT + D",
+       "aid": "SUPER+ALT+D",
+       "def": "SUPER + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b204",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate while held (tap: hands-free)",
+       "keys": "F9",
+       "aid": "F9",
+       "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Tap to send · hold to say a command",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b205",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Edit the selection by voice",
+       "keys": "SUPER + CTRL + E",
+       "aid": "SUPER+CTRL+E",
+       "def": "SUPER + CTRL + E",
+       "custom": false,
+       "fixed": false
+      }
+     ]
+    ],
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ]
+   ]
+  },
+  {
    "id": "settings/dictation-no-engine",
    "name": "settings",
    "panel": "SettingsPanel",
@@ -30311,7 +30542,7 @@
    }
   },
   {
-   "id": "voxring/edge-glow-loud",
+   "id": "voxring/edge-aurora-loud",
    "name": "voxring",
    "panel": "../voxtype/VoxTarget",
    "window": true,
@@ -30321,6 +30552,11 @@
      "@setting",
      "dictationTarget",
      "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
     ],
     [
      "Notifs",
@@ -30401,12 +30637,14 @@
    ],
    "after": {
     "peak": 0.05,
-    "still": false
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
    },
    "needsShader": true
   },
   {
-   "id": "voxring/edge-glow-quiet",
+   "id": "voxring/edge-aurora-quiet",
    "name": "voxring",
    "panel": "../voxtype/VoxTarget",
    "window": true,
@@ -30416,6 +30654,11 @@
      "@setting",
      "dictationTarget",
      "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
     ],
     [
      "Notifs",
@@ -30496,12 +30739,14 @@
    ],
    "after": {
     "peak": 0.0025,
-    "still": false
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
    },
    "needsShader": true
   },
   {
-   "id": "voxring/edge-glow-writing",
+   "id": "voxring/edge-aurora-writing",
    "name": "voxring",
    "panel": "../voxtype/VoxTarget",
    "window": true,
@@ -30511,6 +30756,11 @@
      "@setting",
      "dictationTarget",
      "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
     ],
     [
      "Notifs",
@@ -30590,13 +30840,15 @@
     ]
    ],
    "after": {
-    "still": false
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
    },
    "settle": 700,
    "needsShader": true
   },
   {
-   "id": "voxring/edge-glow-done",
+   "id": "voxring/edge-aurora-done",
    "name": "voxring",
    "panel": "../voxtype/VoxTarget",
    "window": true,
@@ -30606,6 +30858,11 @@
      "@setting",
      "dictationTarget",
      "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
     ],
     [
      "Notifs",
@@ -30688,7 +30945,2124 @@
     ]
    ],
    "after": {
-    "tail": true
+    "tail": true,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
+   },
+   "settle": 300,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-aurora-loud-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-aurora-quiet-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.0025,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-aurora-writing-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "transcribing"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
+   },
+   "settle": 700,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-aurora-done-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "verb": "typed"
+     }
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "tail": true,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
+   },
+   "settle": 300,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-loud",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-quiet",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.0025,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-writing",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "transcribing"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "settle": 700,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-done",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "verb": "typed"
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "tail": true,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "settle": 300,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-loud-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-quiet-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.0025,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-writing-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "transcribing"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "settle": 700,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-done-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "verb": "typed"
+     }
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "tail": true,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "settle": 300,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-loud",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-quiet",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.0025,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-writing",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "transcribing"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
+   },
+   "settle": 700,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-done",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "verb": "typed"
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "tail": true,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
+   },
+   "settle": 300,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-loud-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-quiet-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.0025,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-writing-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "transcribing"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
+   },
+   "settle": 700,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-done-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "verb": "typed"
+     }
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "tail": true,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
    },
    "settle": 300,
    "needsShader": true
@@ -30785,7 +33159,8 @@
     ]
    ],
    "after": {
-    "tail": true
+    "tail": true,
+    "targetStyle": "edge-glow"
    },
    "settle": 300,
    "needsShader": true
@@ -30901,7 +33276,8 @@
    ],
    "after": {
     "peak": 0.04,
-    "still": false
+    "still": false,
+    "targetStyle": "edge-glow"
    },
    "needsShader": true
   },
@@ -30997,7 +33373,8 @@
    "after": {
     "peak": 0.05,
     "still": false,
-    "battery": true
+    "battery": true,
+    "targetStyle": "edge-glow"
    },
    "needsShader": true
   },
@@ -31092,107 +33469,8 @@
    ],
    "after": {
     "peak": 0.05,
-    "still": true
-   },
-   "needsShader": true
-  },
-  {
-   "id": "voxring/edge-glow-light",
-   "name": "voxring",
-   "panel": "../voxtype/VoxTarget",
-   "window": true,
-   "kind": "typical",
-   "set": [
-    [
-     "@setting",
-     "dictationTarget",
-     "edge-glow"
-    ],
-    [
-     "Notifs",
-     "shareKnown",
-     true
-    ],
-    [
-     "Activities",
-     "voxState",
-     "streaming"
-    ],
-    [
-     "Activities",
-     "voxInField",
-     true
-    ],
-    [
-     "Theme",
-     "themeBg",
-     "#f2efe9"
-    ]
-   ],
-   "calls": [
-    [
-     "read",
-     [
-      "0xa",
-      [
-       {
-        "address": "0xa",
-        "mapped": true,
-        "hidden": false,
-        "monitor": 0,
-        "fullscreen": 0,
-        "focusHistoryID": 0,
-        "workspace": {
-         "id": 1,
-         "name": "1"
-        },
-        "at": [
-         400,
-         200
-        ],
-        "size": [
-         1200,
-         700
-        ]
-       }
-      ],
-      [
-       {
-        "id": 0,
-        "name": "@screen",
-        "x": 0,
-        "y": 0,
-        "width": 2400,
-        "height": 1400,
-        "scale": 1,
-        "transform": 0,
-        "reserved": [
-         0,
-         36,
-         0,
-         0
-        ],
-        "activeWorkspace": {
-         "id": 1,
-         "name": "1"
-        },
-        "specialWorkspace": {
-         "name": ""
-        }
-       }
-      ],
-      {
-       "int": 18
-      },
-      {
-       "int": 2
-      }
-     ]
-    ]
-   ],
-   "after": {
-    "peak": 0.05,
-    "still": false
+    "still": true,
+    "targetStyle": "edge-glow"
    },
    "needsShader": true
   },
@@ -31287,7 +33565,321 @@
    ],
    "after": {
     "peak": 0.05,
-    "still": false
+    "still": false,
+    "targetStyle": "edge-glow"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-glow-contrast",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "@setting",
+     "highContrast",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-glow-tiled",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         17,
+         53
+        ],
+        "size": [
+         1356,
+         1332
+        ]
+       },
+       {
+        "address": "0xb",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 1,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         1383,
+         53
+        ],
+        "size": [
+         1000,
+         1332
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-glow-maximised",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 1,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         0,
+         36
+        ],
+        "size": [
+         2400,
+         1364
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow"
    },
    "needsShader": true
   },
@@ -31382,7 +33974,10 @@
    ],
    "settle": 300,
    "noWindow": true,
-   "wordless": true
+   "wordless": true,
+   "after": {
+    "targetStyle": "off"
+   }
   },
   {
    "id": "meeting/offer",
