@@ -104,14 +104,13 @@ Rectangle {
                     clip: true
                     onTextChanged: root.query = text
                     Keys.onEscapePressed: event => { if (text) { text = ""; event.accepted = true; } else event.accepted = false; }
-                    Text {
+                    Label {
                         anchors.fill: parent
                         verticalAlignment: Text.AlignVCenter
                         visible: !search.text
                         text: "Search"
                         color: Theme.textTertiary
-                        font.family: Theme.fontText
-                        font.pixelSize: 13
+                        size: Theme.tSub
                     }
                 }
             }

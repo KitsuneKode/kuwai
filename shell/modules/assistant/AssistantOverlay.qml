@@ -829,10 +829,10 @@ Scope {
                                         selectByMouse: true
                                         clip: true
 
-                                        Text {
+                                        Label {
                                             text: "Search apps to launch… (↑↓ to select, ↵ to run)"
                                             color: Theme.textDim
-                                            font.pixelSize: 14
+                                            size: Theme.tBody
                                             visible: !appSearchInput.text && !appSearchInput.inputMethodComposing
                                         }
 

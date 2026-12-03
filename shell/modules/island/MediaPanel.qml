@@ -36,13 +36,13 @@ FocusScope {
     function button(id, p, playing, shuffle, loop) {
         const none = !p;
         switch (id) {
-        case "shuffle": return { g: "\u{f049d}", tip: "Shuffle", show: !none && p.shuffleSupported, on: !none && shuffle, ok: !none && p.canControl, size: Theme.glyphM, act: () => p.shuffle = !p.shuffle };
-        case "previous": return { g: "\u{f04ae}", tip: "Previous", show: true, ok: !none && p.canGoPrevious, size: Theme.tTitle1, act: () => p.previous() };
-        case "play": return { g: playing ? "\u{f03e4}" : "\u{f040a}", tip: playing ? "Pause" : "Play", show: true, ok: !none && p.canTogglePlaying, size: Theme.glyphPlay, big: true, act: () => p.togglePlaying() };
-        case "next": return { g: "\u{f04ad}", tip: "Next", show: true, ok: !none && p.canGoNext, size: Theme.tTitle1, act: () => p.next() };
-        case "loop": return { g: loop === MprisLoopState.Track ? "\u{f0458}" : "\u{f0456}", tip: loop === MprisLoopState.Track ? "Repeat one" : "Repeat", show: !none && p.loopSupported,
+        case "shuffle": return { g: "shuffle", tip: "Shuffle", show: !none && p.shuffleSupported, on: !none && shuffle, ok: !none && p.canControl, size: Theme.glyphM, act: () => p.shuffle = !p.shuffle };
+        case "previous": return { g: "skip-back", tip: "Previous", show: true, ok: !none && p.canGoPrevious, size: Theme.tTitle1, act: () => p.previous() };
+        case "play": return { g: playing ? "pause" : "play", tip: playing ? "Pause" : "Play", show: true, ok: !none && p.canTogglePlaying, size: Theme.glyphPlay, big: true, act: () => p.togglePlaying() };
+        case "next": return { g: "skip-forward", tip: "Next", show: true, ok: !none && p.canGoNext, size: Theme.tTitle1, act: () => p.next() };
+        case "loop": return { g: loop === MprisLoopState.Track ? "repeat-once" : "repeat", tip: loop === MprisLoopState.Track ? "Repeat one" : "Repeat", show: !none && p.loopSupported,
                               on: !none && loop !== MprisLoopState.None, ok: !none && p.canControl, size: Theme.glyphM, act: () => np.cycleLoop() };
-        default: return { g: "\u{f02cb}", tip: "Plays on " + (PwState.defaultSink ? (PwState.defaultSink.nickname || PwState.defaultSink.description) : "…"), show: true, ok: true, size: Theme.glyphM,
+        default: return { g: "headphones", tip: "Plays on " + (PwState.defaultSink ? (PwState.defaultSink.nickname || PwState.defaultSink.description) : "…"), show: true, ok: true, size: Theme.glyphM,
                           act: () => { Island.close(); Notifs.toggleCenter("sound", "pointer", Island.screen); } };
         }
     }
@@ -173,15 +173,14 @@ FocusScope {
                 color: ctxArea.containsMouse ? Theme.ghostHover : np.isLoved && np.kind === "cider" ? Qt.alpha(np.tint, 0.18) : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             }
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 anchors.centerIn: parent
-                text: np.kind === "cider" ? (np.isLoved ? "\u{f02d1}" : "\u{f02d5}") : "\u{f0337}"
-                font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphS
                 color: np.kind === "cider" && np.isLoved ? np.tint : Theme.textPrimary
                 opacity: act.running ? 0.5 : 1
                 scale: ctxArea.pressed ? Theme.pressScaleSmall : 1
                 Behavior on scale { NumberAnimation { duration: ctxArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                nerd: np.kind === "cider" ? (np.isLoved ? "heart" : "heart-straight") : "link"
+                size: Theme.glyphS
             }
             MouseArea { id: ctxArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: np.contextAct() }
             Accessible.role: np.kind === "cider" ? Accessible.CheckBox : Accessible.Button
@@ -359,15 +358,14 @@ FocusScope {
             Keys.onEnterPressed: btn.b.act()
             FocusRing {}
         }
-        Text {
-            textFormat: Text.PlainText
+        Icon {
             anchors.centerIn: parent
-            text: btn.b.g
-            font.family: Theme.fontGlyph
-            font.pixelSize: Theme.sp(btn.b.size)
             color: btn.b.on ? np.tint : Theme.textPrimary
             scale: btnArea.pressed ? Theme.pressScale : 1
             Behavior on scale { NumberAnimation { duration: btnArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            name: btn.b.g
+            style: ["play", "pause", "skip-back", "skip-forward"].indexOf(btn.b.g) >= 0 ? "fill" : "auto"
+            size: Theme.sp(btn.b.size)
         }
         Rectangle {
             visible: !!btn.b.on

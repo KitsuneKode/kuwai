@@ -186,12 +186,11 @@ Column {
                         visible: icon.status !== Image.Ready
                         radius: 19
                         color: card.loud ? Qt.alpha(card.tone, 0.25) : Theme.wash(3)
-                        Text {
-                            textFormat: Text.PlainText
+                        Icon {
                             anchors.centerIn: parent
-                            text: card.item.severity === "critical" ? "\u{f0026}" : card.item.severity === "warning" ? "\u{f0029}" : "\u{f009a}"
-                            font.family: Theme.fontGlyph; font.pixelSize: 18
                             color: card.loud ? card.tone : "white"
+                            name: card.item.severity === "critical" ? "warning" : card.item.severity === "warning" ? "warning-octagon" : "bell"
+                            size: Theme.sp(18)
                         }
                     }
                     // How many in this conversation.
@@ -251,12 +250,11 @@ Column {
                         visible: !!card.item.status && !Notifs.lockHidden(card.item)
                         topPadding: 2
                         spacing: 5
-                        Text {
-                            textFormat: Text.PlainText
+                        Icon {
                             visible: !!card.item.statusGlyph
                             anchors.verticalCenter: parent.verticalCenter
-                            text: card.item.statusGlyph || ""
-                            font.family: Theme.fontGlyph; font.pixelSize: 13
+                            nerd: card.item.statusGlyph || ""
+                            size: Theme.sp(13)
                             color: card.statusColor
                         }
                         Label {

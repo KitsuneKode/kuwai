@@ -137,7 +137,7 @@ FocusScope {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     spacing: 4
                     Repeater {
-                        model: [{ g: "\u{f0141}", d: -1 }, { g: "\u{f0142}", d: 1 }]
+                        model: [{ g: "caret-left", d: -1 }, { g: "caret-right", d: 1 }]
                         Rectangle {
                             id: nav
                             required property var modelData
@@ -146,7 +146,7 @@ FocusScope {
                             scale: navArea.pressed ? Theme.pressScaleSmall : 1
                             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                             Behavior on scale { NumberAnimation { duration: navArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                            Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: nav.modelData.g; font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
+                            Icon { anchors.centerIn: parent; color: Theme.textSecondary; nerd: nav.modelData.g; size: Theme.sp(Theme.glyphS) }
                             MouseArea { id: navArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: cal.shiftMonth(nav.modelData.d) }
                             Accessible.role: Accessible.Button
                             Accessible.name: nav.modelData.d < 0 ? "Previous month" : "Next month"
@@ -258,7 +258,7 @@ FocusScope {
                 Ui.EmptyState {
                     visible: !Calendar.configured
                     width: parent.width
-                    glyph: "\u{f00ed}"
+                    glyph: "calendar-blank"
                     title: "No calendars yet"
                     body: "Add one: paste an iCal link or the path of an .ics file, one per line."
                     actionLabel: "Add a calendar"

@@ -115,7 +115,7 @@ Item {
                     id: b
                     required property string modelData
                     readonly property bool big: modelData === "toggle"
-                    readonly property string g: modelData === "previous" ? "\u{f04ae}" : modelData === "next" ? "\u{f04ad}" : media.player && media.player.isPlaying ? "\u{f03e4}" : "\u{f040a}"
+                    readonly property string g: modelData === "previous" ? "skip-back" : modelData === "next" ? "skip-forward" : media.player && media.player.isPlaying ? "pause" : "play"
                     readonly property bool ok: !!media.player && (modelData === "previous" ? media.player.canGoPrevious : modelData === "next" ? media.player.canGoNext : media.player.canTogglePlaying)
                     function press() {
                         const p = media.player;
@@ -129,7 +129,7 @@ Item {
                     color: bArea.containsMouse ? Theme.wash(4) : "transparent"
                     scale: bArea.pressed ? Theme.pressScaleSmall : 1
                     Behavior on scale { NumberAnimation { duration: bArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: b.g; font.family: Theme.fontGlyph; font.pixelSize: b.big ? 22 : 17; color: "white" }
+                    Icon { anchors.centerIn: parent; color: "white"; name: b.g; style: "fill"; size: Theme.sp(b.big ? 22 : 17) }
                     MouseArea { id: bArea; anchors.fill: parent; enabled: b.ok; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: b.press() }
                     activeFocusOnTab: b.ok
                     onActiveFocusChanged: transport.keyed = activeFocus

@@ -42,12 +42,11 @@ Column {
             x: Theme.s3 + 2; anchors.verticalCenter: parent.verticalCenter
             width: Theme.sp(32); height: width; radius: width / 2
             color: row.isPlaying ? Qt.alpha(Theme.green, 0.18) : Theme.wash(1)
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 anchors.centerIn: parent
-                text: row.glyph
-                font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphM)
                 color: row.isPlaying ? Theme.green : row.item.present ? Theme.textPrimary : Theme.textTertiary
+                nerd: row.glyph
+                size: Theme.sp(Theme.glyphM)
             }
         }
         Column {
@@ -79,13 +78,12 @@ Column {
             Accessible.description: row.open ? "Hide its choices" : "Show its choices"
             Accessible.onPressAction: row.toggled()
         }
-        Text {
+        Icon {
             id: moves
-            textFormat: Text.PlainText
             anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
-            text: row.open ? "\u{f0143}" : "\u{f0140}"
-            font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphS)
             color: Theme.textTertiary
+            nerd: row.open ? "caret-up" : "caret-down"
+            size: Theme.sp(Theme.glyphS)
         }
     }
 
@@ -127,12 +125,12 @@ Column {
             label: "Place in the list"
             detail: row.item.index === 0 ? "First: plays whenever it's here" : "Number " + (row.item.index + 1) + " of " + row.count
             Button {
-                kind: "quiet"; glyph: "\u{f005d}"; label: "Move " + row.item.title + " up"
+                kind: "quiet"; glyph: "arrow-up"; label: "Move " + row.item.title + " up"
                 enabled: row.item.index > 0
                 onClicked: Outputs.move(row.item.name, -1)
             }
             Button {
-                kind: "quiet"; glyph: "\u{f0045}"; label: "Move " + row.item.title + " down"
+                kind: "quiet"; glyph: "arrow-down"; label: "Move " + row.item.title + " down"
                 enabled: row.item.index < row.count - 1
                 onClicked: Outputs.move(row.item.name, 1)
             }

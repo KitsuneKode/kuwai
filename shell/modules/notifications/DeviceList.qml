@@ -67,13 +67,12 @@ Column {
                         border.width: dev.on ? 0 : 1.5
                         border.color: pickArea.containsMouse ? Theme.textSecondary : Theme.textTertiary
                         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                        Text {
+                        Icon {
                             anchors.centerIn: parent
                             visible: dev.on
-                            text: "\u{f012c}"
-                            font.family: Theme.fontGlyph
-                            font.pixelSize: 14
                             color: "white"
+                            name: "check"
+                            size: Theme.sp(14)
                         }
                     }
                     Label {
@@ -108,13 +107,11 @@ Column {
                         readonly property bool muted: dev.audio ? dev.audio.muted : false
                         color: muted ? Qt.alpha(Theme.red, 0.85) : muteDevArea.containsMouse ? Theme.pillHover : Theme.pill
                         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                        Text {
-                            textFormat: Text.PlainText
+                        Icon {
                             anchors.centerIn: parent
-                            text: muteBtn.muted ? "\u{f075f}" : "\u{f057e}"
-                            font.family: Theme.fontGlyph
-                            font.pixelSize: 13
                             color: muteBtn.muted ? "white" : Theme.textSecondary
+                            name: muteBtn.muted ? "speaker-none" : "speaker-high"
+                            size: Theme.sp(13)
                         }
                         MouseArea {
                             id: muteDevArea

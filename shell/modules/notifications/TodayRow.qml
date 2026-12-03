@@ -64,12 +64,11 @@ Rectangle {
             visible: Weather.ok
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.s1
-            Text {
+            Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: Weather.glyph
-                font.family: Theme.fontGlyph; font.pixelSize: Theme.tTitle3
                 color: Theme.textSecondary
+                nerd: Weather.glyph
+                size: Theme.tTitle3
             }
             Label { anchors.verticalCenter: parent.verticalCenter; text: Weather.temp + "°"; size: Theme.tHeadline; weight: Theme.wSemibold; tabular: true }
         }

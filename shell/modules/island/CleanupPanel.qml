@@ -188,7 +188,7 @@ FocusScope {
         active: cp.view === "projects"
         visible: active
         focus: active
-        sourceComponent: SweepPanel { embedded: true }
+        sourceComponent: SweepPanel { embedded: true; maxH: Theme.panelMaxH - (cp.inStrip ? Theme.sp(34) : 0) - projects.y - Theme.s2 }
     }
     Loader {
         id: caches
@@ -207,7 +207,7 @@ FocusScope {
 
         Ui.Notice {
             visible: cp.phase === "error"
-            glyph: "\u{f0026}"
+            icon: "warning"
             title: cp.error
             action: "Try again"
             onActed: cp.load(true)
@@ -236,7 +236,7 @@ FocusScope {
                 visible: cp.phase === "empty"
                 width: parent.width
                 topPadding: 8; bottomPadding: 8
-                glyph: "\u{f0e7b}"
+                icon: "atom"
                 title: "No agent skills yet"
                 body: "Skills your agents never use show up here, with what they cost each session."
             }
@@ -401,7 +401,7 @@ FocusScope {
                 Ui.Button {
                     visible: cp.canPutBack
                     kind: "secondary"
-                    glyph: "\u{f054d}"
+                    glyph: "arrow-counter-clockwise"
                     text: "Put back"
                     onClicked: cp.act(["restore"], true, "")
                 }

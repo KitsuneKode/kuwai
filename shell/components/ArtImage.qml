@@ -52,13 +52,11 @@ Item {
         running: !!shot.captureSource && art.visible
         onTriggered: shot.captureFrame()
     }
-    Text {
-        textFormat: Text.PlainText
+    Icon {
         visible: !art.ready && !art.framed
         anchors.centerIn: parent
-        text: "\u{f0387}"                         // music-note
-        font.family: Theme.fontGlyph
-        font.pixelSize: Math.max(Theme.tSub, Math.round(art.height * 0.5))
+        name: "music-note"
+        size: Math.max(Theme.tSub, Math.round(art.height * 0.5))
         color: Theme.textSecondary
     }
 }

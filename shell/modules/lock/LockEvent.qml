@@ -28,13 +28,11 @@ Item {
         id: row
         anchors.centerIn: parent
         spacing: Theme.sp(Theme.s1)
-        Text {
+        Icon {
             id: mark
-            rightPadding: Theme.sp(Theme.s1)
             anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: "\u{f00f0}"
-            font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphS)
+            name: "clock"
+            size: Theme.sp(Theme.glyphS)
             color: Qt.rgba(1, 1, 1, 0.72)
         }
         Label {

@@ -303,9 +303,9 @@ Item {
         spacing: 30
         opacity: view.shown(view.tPower) * view.mix(0.75, 1, view.f)
         transform: Translate { y: view.lift(view.tPower) }
-        HoldButton { glyph: "\u{f04b2}"; label: "Sleep"; verb: "sleep"; accent: view.accent; onFired: view.lock.power("suspend") }
-        HoldButton { glyph: "\u{f0709}"; label: "Restart"; verb: "restart"; accent: view.accent; onFired: view.lock.power("reboot") }
-        HoldButton { glyph: "\u{f0425}"; label: "Shut Down"; verb: "shut down"; accent: view.accent; onFired: view.lock.power("poweroff") }
+        HoldButton { glyph: "moon-stars"; label: "Sleep"; verb: "sleep"; accent: view.accent; onFired: view.lock.power("suspend") }
+        HoldButton { glyph: "arrow-counter-clockwise"; label: "Restart"; verb: "restart"; accent: view.accent; onFired: view.lock.power("reboot") }
+        HoldButton { glyph: "power"; label: "Shut Down"; verb: "shut down"; accent: view.accent; onFired: view.lock.power("poweroff") }
     }
 
     LockCorner { shown: view.shown(view.tCorner) }

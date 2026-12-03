@@ -36,6 +36,18 @@ Item {
                 onClicked: view.refresh()
             }
         }
+        SkeletonRows {
+            visible: view.state !== "ready" && view.state !== "error"
+            Layout.fillWidth: true
+            count: Theme.textScale >= 1.5 ? 1 : Theme.textScale > 1 ? 2 : 3
+            plates: true
+            rowH: Theme.sp(72)
+            mark: Theme.sp(48)
+            markRadius: Theme.r2
+            inset: Theme.s3
+            lines: [Theme.sp(140), Theme.sp(220)]
+            trail: Theme.sp(80)
+        }
         ColumnLayout {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop

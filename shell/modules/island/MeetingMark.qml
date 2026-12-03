@@ -46,12 +46,11 @@ Row {
                 Rectangle { width: 3; height: Theme.s3 - 1; radius: 1.5; color: Theme.orange }
             }
         }
-        Text {
-            textFormat: Text.PlainText
+        Icon {
             visible: mark.phase === "ending"
             anchors.centerIn: parent
-            text: "\u{f0772}"
-            font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphS
+            name: "spinner"
+            size: Theme.glyphS
             color: Theme.textSecondary
             RotationAnimation on rotation {
                 running: mark.moving && mark.visible && mark.phase === "ending" && !Theme.reduceMotion

@@ -159,15 +159,14 @@ Column {
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             scale: goPress.pressed ? Theme.pressScaleSmall : 1
             Behavior on scale { NumberAnimation { duration: goPress.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 anchors.centerIn: parent
-                text: entry.lock.checking ? "\u{f0772}" : "\u{f0054}"
-                font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphS)
+                name: entry.lock.checking ? "spinner" : "arrow-right"
+                size: Theme.sp(Theme.glyphS)
                 color: entry.lock.password ? entry.onAccent : "white"
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                 RotationAnimation on rotation { running: entry.lock.checking && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
-                onTextChanged: rotation = 0
+                onNameChanged: rotation = 0
             }
             MouseArea { id: goPress; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: entry.lock.submit() }
             Accessible.role: Accessible.Button

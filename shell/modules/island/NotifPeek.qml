@@ -109,12 +109,11 @@ Item {
             visible: icon.status !== Image.Ready
             radius: 21
             color: peek.loud ? Qt.alpha(peek.tone, 0.22) : Theme.platter
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 anchors.centerIn: parent
-                text: !peek.item ? "" : peek.item.severity === "critical" ? "\u{f0026}" : peek.item.severity === "warning" ? "\u{f0029}" : "\u{f009a}"
-                font.family: Theme.fontGlyph; font.pixelSize: 20
                 color: peek.loud ? peek.tone : Theme.textPrimary
+                name: !peek.item ? "" : peek.item.severity === "critical" ? "warning" : peek.item.severity === "warning" ? "warning-octagon" : "bell"
+                size: 20
             }
         }
     }
@@ -236,7 +235,7 @@ Item {
         anchors { right: go.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
         width: 22; height: 22; radius: 11
         color: dismissArea.containsMouse ? Theme.pillHover : Theme.wash(1)
-        Text { anchors.centerIn: parent; text: "\u{f0056}"; font.family: Theme.fontGlyph; font.pixelSize: 12; color: Theme.textSecondary }
+        Icon { anchors.centerIn: parent; color: Theme.textSecondary; nerd: "x"; size: Theme.sp(12) }
         MouseArea {
             id: dismissArea
             anchors { fill: parent; margins: -Theme.s1 }

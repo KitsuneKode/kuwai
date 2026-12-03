@@ -140,11 +140,10 @@ Item {
             color: card.tone
             text: ""; label: ""
         }
-        Text {
-            textFormat: Text.PlainText
+        Icon {
             anchors.centerIn: parent
-            text: card.kind === "timer" ? "\u{f012c}" : card.kind === "reminder" ? "\u{f009a}" : card.kind === "meeting" ? "\u{f036c}" : "\u{f0020}"
-            font.family: Theme.fontGlyph; font.pixelSize: 24
+            name: card.kind === "timer" ? "check" : card.kind === "reminder" ? "bell" : card.kind === "meeting" ? "microphone" : "alarm"
+            size: Theme.sp(24)
             color: card.tone
             // The bell swings from its top, where it would hang.
             transform: Rotation { origin.x: 13; origin.y: 4; angle: card.swing }
@@ -222,12 +221,11 @@ Item {
             scale: priArea.pressed ? Theme.pressScaleSmall : 1
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             Behavior on scale { NumberAnimation { duration: priArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 anchors.centerIn: parent
-                text: acts.a.primary && acts.a.primary[0] === "Done" ? "\u{f012c}" : card.kind === "meeting" ? "\u{f044a}" : "\u{f0156}"
-                font.family: Theme.fontGlyph; font.pixelSize: 20
                 color: card.kind === "meeting" ? Theme.red : Theme.textPrimary
+                nerd: acts.a.primary && acts.a.primary[0] === "Done" ? "check" : card.kind === "meeting" ? "phone-x" : "x"
+                size: Theme.sp(20)
             }
             MouseArea { id: priArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: acts.answer("primary") }
             id: priBtn

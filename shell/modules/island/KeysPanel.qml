@@ -170,7 +170,7 @@ FocusScope {
         id: searchBar
         x: 20; y: 12
         width: parent.width - 40; height: 40
-        Text { id: lens; anchors.verticalCenter: parent.verticalCenter; text: "\u{f0349}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphM; color: Theme.textTertiary }
+        Icon { id: lens; anchors.verticalCenter: parent.verticalCenter; color: Theme.textTertiary; name: "magnifying-glass"; size: Theme.glyphM }
         TextInput {
             id: field
             anchors { left: lens.right; leftMargin: 12; right: parent.right; verticalCenter: parent.verticalCenter }
@@ -467,7 +467,7 @@ FocusScope {
             visible: pal.empty
             anchors.centerIn: parent
             width: Math.min(parent.width - 40, Theme.sp(300))
-            glyph: "\u{f030c}"
+            icon: "keyboard"
             title: "No shortcuts to show"
             body: "Hyprland didn't list its key bindings."
             actionLabel: "Try again"

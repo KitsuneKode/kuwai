@@ -152,7 +152,7 @@ Item {
                             node: view.source
                             title: "Mic"
                             input: true
-                            glyph: "\u{f036c}"
+                            glyph: "microphone"
                             // Orange means "recording now" (the island's dot too).
                             tint: Activities.micInUse ? Theme.orange : "white"
                             caption: view.deviceName(view.source)
@@ -164,7 +164,7 @@ Item {
                                 node: modelData
                                 title: view.appName(modelData)
                                 icon: view.appIcon(modelData)
-                                glyph: "\u{f075a}"
+                                glyph: "music-notes"
                                 tint: view.tintFor(modelData, title)
                                 routable: true
                             }
@@ -186,7 +186,7 @@ Item {
                         anchors.centerIn: parent
                         node: view.sink
                         title: "Master"
-                        glyph: "\u{f057e}"
+                        glyph: "speaker-high"
                         tint: "white"
                         caption: view.deviceName(view.sink)
                     }
@@ -206,7 +206,7 @@ Item {
             DeviceList {
                 view: view
                 title: "Output"
-                glyph: "\u{f04c3}"
+                glyph: "speaker-high"
                 nodes: { const names = Outputs.rows.map(r => r.name); return view.sinks.slice().sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name)); }
                 current: view.sink
                 onPicked: n => Outputs.play(n.name)
@@ -214,7 +214,7 @@ Item {
             DeviceList {
                 view: view
                 title: "Input"
-                glyph: "\u{f036c}"
+                glyph: "microphone"
                 nodes: view.sources
                 current: view.source
                 onPicked: n => Pipewire.preferredDefaultAudioSource = n
@@ -266,14 +266,12 @@ Item {
                     visible: strip.icon !== "" && appImg.status === Image.Ready
                     Image { id: appImg; anchors.fill: parent; source: strip.icon; sourceSize: Qt.size(48, 48); smooth: true; mipmap: true }
                 }
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     anchors.centerIn: parent
                     visible: !(strip.icon !== "" && appImg.status === Image.Ready)
-                    text: strip.glyph
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: Theme.sp(15)
                     color: strip.tint
+                    nerd: strip.glyph
+                    size: Theme.sp(15)
                 }
             }
             Label {
@@ -379,14 +377,12 @@ Item {
                 scale: muteArea.pressed ? Theme.pressScaleSmall : 1
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                 Behavior on scale { NumberAnimation { duration: muteArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     anchors.centerIn: parent
                     readonly property bool input: strip.input || (!!strip.node && !strip.node.isSink && !strip.node.isStream)
-                    text: input ? (strip.muted ? "\u{f036d}" : "\u{f036c}") : (strip.muted ? "\u{f0581}" : "\u{f057e}")
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: Theme.sp(Theme.glyphS)
                     color: strip.muted ? "white" : Theme.textSecondary
+                    nerd: input ? (strip.muted ? "microphone-slash" : "microphone") : (strip.muted ? "speaker-simple-x" : "speaker-high")
+                    size: Theme.sp(Theme.glyphS)
                 }
                 MouseArea {
                     id: muteArea

@@ -90,12 +90,11 @@ Item {
                 PathAngleArc { centerX: 22; centerY: 22; radiusX: 21; radiusY: 21; startAngle: -90; sweepAngle: 360 * btn.held }
             }
         }
-        Text {
-            textFormat: Text.PlainText
+        Icon {
             anchors.centerIn: parent
-            text: btn.glyph
-            font.family: Theme.fontGlyph; font.pixelSize: 18
             color: "white"
+            nerd: btn.glyph
+            size: Theme.sp(18)
         }
     }
     Label {

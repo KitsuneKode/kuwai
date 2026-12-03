@@ -35,7 +35,7 @@ Row {
         id: updRun
         visible: sys.showUpdates && sys.updateOffStage
         anchors.verticalCenter: parent.verticalCenter
-        glyph: "\u{f06b0}"
+        glyph: "arrow-clockwise"
         value: String(Math.round(Math.max(0, Math.min(0.99, Updates.progress)) * 100))
         ring: "spin"
         tone: Theme.accent
@@ -49,7 +49,7 @@ Row {
         // back (the hover view and Super+Ctrl+Shift+U still have it).
         visible: sys.showUpdates && Updates.fresh && !Updates.running && !sys.quiet
         anchors.verticalCenter: parent.verticalCenter
-        glyph: "\u{f06b0}"
+        glyph: "arrow-clockwise"
         value: Updates.total > 9 ? "9+" : String(Updates.total)
         previews: true
         onPreviewRequested: if (Island.panel === "" && sys.bar) Island.preview("updates", sys.bar.screenName)
@@ -59,7 +59,7 @@ Row {
         id: rst
         visible: sys.restartShown
         anchors.verticalCenter: parent.verticalCenter
-        glyph: "\u{f0709}"
+        glyph: "arrow-counter-clockwise"
         tone: Theme.textTertiary
         tip: sys.suppressTip ? "" : ("Restart when ready · " + Updates.restartSummary)
         onClicked: Island.open("updates", sys.bar ? sys.bar.screenName : "", "pointer", "island")
@@ -68,7 +68,7 @@ Row {
         id: swp
         visible: sys.showUpdates && Sweep.fresh && !sys.quiet
         anchors.verticalCenter: parent.verticalCenter
-        glyph: "\u{f00e2}"
+        glyph: "broom"
         value: Sweep.compact
         tip: sys.suppressTip ? "" : Sweep.tip
         previews: true

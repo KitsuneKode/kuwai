@@ -28,12 +28,12 @@ FocusScope {
     focus: true
 
     readonly property var actions: [
-        { id: "lock", label: Tr.t("Lock"), hint: Tr.t("Click or press ↵ to lock"), glyph: "\u{f033e}", hold: false, cmd: [Paths.bin + "/kuwai", "lock"] },
-        { id: "sleep", label: Tr.t("Sleep"), hint: Tr.t("Hold to sleep"), glyph: "\u{f0594}", hold: true, bye: "suspend", cmd: ["sh", "-c", '"$1" lock --wait && exec "$1" sleep', "sh", Paths.bin + "/kuwai"] },
-        { id: "logout", label: Tr.t("Log Out"), hint: Tr.t("Hold to log out"), glyph: "\u{f0343}", hold: true, bye: "logout", cmd: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
-        { id: "reboot", label: Tr.t("Restart"), hint: Tr.t("Hold to restart"), glyph: "\u{f0709}", hold: true, bye: "reboot", cmd: ["systemctl", "reboot"] },
-        { id: "firmware", label: Tr.t("Firmware"), hint: Tr.t("Hold to restart into the firmware setup"), glyph: "\u{f061a}", hold: true, bye: "reboot", cmd: ["systemctl", "reboot", "--firmware-setup"] },
-        { id: "off", label: Tr.t("Shut Down"), hint: Tr.t("Hold to shut down"), glyph: "\u{f0425}", hold: true, danger: true, bye: "poweroff", cmd: ["systemctl", "poweroff"] }
+        { id: "lock", label: Tr.t("Lock"), hint: Tr.t("Click or press ↵ to lock"), glyph: "lock", hold: false, cmd: [Paths.bin + "/kuwai", "lock"] },
+        { id: "sleep", label: Tr.t("Sleep"), hint: Tr.t("Hold to sleep"), glyph: "moon-stars", hold: true, bye: "suspend", cmd: ["sh", "-c", '"$1" lock --wait && exec "$1" sleep', "sh", Paths.bin + "/kuwai"] },
+        { id: "logout", label: Tr.t("Log Out"), hint: Tr.t("Hold to log out"), glyph: "sign-out", hold: true, bye: "logout", cmd: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
+        { id: "reboot", label: Tr.t("Restart"), hint: Tr.t("Hold to restart"), glyph: "arrow-counter-clockwise", hold: true, bye: "reboot", cmd: ["systemctl", "reboot"] },
+        { id: "firmware", label: Tr.t("Firmware"), hint: Tr.t("Hold to restart into the firmware setup"), glyph: "cpu", hold: true, bye: "reboot", cmd: ["systemctl", "reboot", "--firmware-setup"] },
+        { id: "off", label: Tr.t("Shut Down"), hint: Tr.t("Hold to shut down"), glyph: "power", hold: true, danger: true, bye: "poweroff", cmd: ["systemctl", "poweroff"] }
     ]
     property int current: 0
     property int holding: -1
@@ -171,13 +171,11 @@ FocusScope {
                     id: tileCol
                     anchors.centerIn: parent
                     spacing: 8
-                    Text {
-                        textFormat: Text.PlainText
+                    Icon {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: tile.modelData.glyph
-                        font.family: Theme.fontGlyph
-                        font.pixelSize: Theme.glyphXL
                         color: tile.modelData.danger && tile.on ? Theme.red : Theme.textPrimary
+                        nerd: tile.modelData.glyph
+                        size: Theme.glyphXL
                     }
                     Label {
                         anchors.horizontalCenter: parent.horizontalCenter

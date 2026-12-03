@@ -584,7 +584,7 @@ Scope {
                                 color: closeArea.containsMouse ? Theme.red : Qt.rgba(0.12, 0.12, 0.14, 0.92)
                                 Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                                 border.width: 1; border.color: Theme.edge(2)
-                                Text { anchors.centerIn: parent; text: "\u{f0156}"; font.family: Theme.fontGlyph; font.pixelSize: 13; color: Theme.textPrimary }
+                                Icon { anchors.centerIn: parent; color: Theme.textPrimary; name: "x"; size: Theme.sp(13) }
                                 MouseArea { id: closeArea; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.closeWindow(card.toplevel) }
                                 Accessible.role: Accessible.Button
                                 Accessible.name: "Close " + (card.toplevel.title || (card.ipc["class"] || "the window"))

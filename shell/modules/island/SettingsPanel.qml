@@ -780,7 +780,7 @@ FocusScope {
                             required property var modelData
                             height: Theme.sp(30); size: Theme.tSub
                             text: modelData.label
-                            glyph: kbPage.layouts.includes(modelData.id) ? "\u{f012c}" : ""   // a check on the ones in use
+                            icon: kbPage.layouts.includes(modelData.id) ? "check" : ""   // a check on the ones in use
                             onClicked: kbPage.toggle(modelData.id)
                         }
                     }
@@ -1006,7 +1006,7 @@ FocusScope {
             }
             Notice {
                 visible: dpCol.screens.length === 0 && dpCol.read
-                glyph: "\u{f0026}"
+                icon: "warning"
                 title: "Couldn't read your screens"
                 detail: "Hyprland didn't answer"
                 action: "Try again"
@@ -1014,7 +1014,7 @@ FocusScope {
             }
             Notice {
                 visible: dpCol.revertLeft > 0
-                glyph: "\u{f0379}"
+                icon: "monitor"
                 title: "Keep display change on " + dpCol.revertScreen + "?"
                 detail: "Reverting in " + dpCol.revertLeft + "s"
                 action: "Keep"

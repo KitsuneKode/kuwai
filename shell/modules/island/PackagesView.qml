@@ -76,6 +76,17 @@ Item {
         }
     }
 
+    SkeletonRows {
+        visible: !pv.list
+        anchors { left: parent.left; right: parent.right; top: head.bottom; topMargin: Theme.s3; leftMargin: Theme.s5; rightMargin: Theme.s5 }
+        count: 7
+        rowH: Theme.sp(46)
+        mark: Theme.sp(30)
+        markRadius: Theme.sp(15)
+        inset: Theme.s2
+        lines: [Theme.sp(140), Theme.sp(240)]
+        trail: Theme.sp(28)
+    }
     ListView {
         id: rows
         anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: note.top; topMargin: Theme.s3; leftMargin: Theme.s5; rightMargin: Theme.s5; bottomMargin: Theme.s2 }
@@ -130,12 +141,11 @@ Item {
                 anchors { right: parent.right; rightMargin: Theme.s3; top: parent.top; topMargin: Theme.s2 }
                 width: Theme.sp(30); height: width; radius: width / 2
                 color: row.held ? Theme.pillHover : lockHover.hovered ? Theme.pillHover : Theme.pill
-                Text {
+                Icon {
                     anchors.centerIn: parent
-                    textFormat: Text.PlainText
-                    text: row.held ? "\u{f033e}" : "\u{f0fc6}"
-                    font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphM
                     color: row.held ? Theme.textPrimary : Theme.textSecondary
+                    name: row.held ? "lock" : "lock-open"
+                    size: Theme.glyphM
                 }
                 HoverHandler { id: lockHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: Updates.setHeld(row.modelData.name, !row.held) }
