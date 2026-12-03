@@ -24369,6 +24369,745 @@
    ]
   },
   {
+   "id": "settings/dictation-cleanup-live",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "dictation",
+    "searchText": "local only"
+   },
+   "set": [
+    [
+     "Dictation",
+     "pinned",
+     true
+    ],
+    [
+     "Dictation",
+     "loaded",
+     true
+    ],
+    [
+     "Dictation",
+     "failed",
+     false
+    ],
+    [
+     "Dictation",
+     "report",
+     {
+      "at": "@now-0ms",
+      "voxtype": {
+       "installed": true,
+       "answered": true,
+       "running": true,
+       "state": "idle",
+       "engine": "parakeet",
+       "model": "parakeet-unified-en-0.6b-fp16",
+       "backend": "GPU (Vulkan)",
+       "gpu": true,
+       "model_state": "loaded",
+       "unload_after": 120,
+       "config": {
+        "warm": 3,
+        "tail": 400,
+        "queue": true,
+        "preedit": true
+       }
+      },
+      "last": {
+       "outcome": "ok",
+       "at": "@now-720000ms",
+       "chars": 157,
+       "limit": false
+      },
+      "shuush": {
+       "installed": true,
+       "answered": true,
+       "order": [
+        "groq",
+        "local"
+       ],
+       "offline": false,
+       "cleanup_ready": true,
+       "learn": {
+        "rules": 43,
+        "by_source": {
+         "seed": 32,
+         "auto": 6,
+         "user fix": 4,
+         "accepted hint": 1,
+         "edit-watch": 0
+        },
+        "pending_fixes": 6,
+        "pending_vocab": 0,
+        "vocab": 55
+       },
+       "speed": {
+        "n": 48,
+        "p50": 610,
+        "p90": 1180
+       },
+       "delivered": {
+        "n": 100,
+        "rate": 0.97
+       },
+       "settings": {
+        "local_only": false,
+        "speculative": true,
+        "spoken_send": true
+       },
+       "health": [
+        {
+         "id": "groq",
+         "state": "ready",
+         "in_use": true,
+         "until": 0,
+         "p50": 320
+        },
+        {
+         "id": "local",
+         "state": "not running",
+         "in_use": true,
+         "until": 0,
+         "p50": 0
+        }
+       ]
+      }
+     }
+    ],
+    [
+     "Dictation",
+     "restartNeeded",
+     false
+    ],
+    [
+     "Dictation",
+     "restartWaiting",
+     false
+    ],
+    [
+     "Dictation",
+     "note",
+     ""
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "KeyBinds",
+     "pinned",
+     true
+    ],
+    [
+     "KeyBinds",
+     "loaded",
+     true
+    ],
+    [
+     "KeyBinds",
+     "entries",
+     [
+      {
+       "id": "b198",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + CTRL + D",
+       "aid": "SUPER+CTRL+D",
+       "def": "SUPER + CTRL + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b199",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + SHIFT + F23",
+       "aid": "SUPER+SHIFT+F23",
+       "def": "SUPER + SHIFT + F23",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b200",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Cancel dictation",
+       "keys": "SUPER + SHIFT + D",
+       "aid": "SUPER+SHIFT+D",
+       "def": "SUPER + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b201",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Bring back the cancelled dictation",
+       "keys": "SUPER + CTRL + ALT + D",
+       "aid": "SUPER+CTRL+ALT+D",
+       "def": "SUPER + CTRL + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b202",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Teach a dictation fix",
+       "keys": "SUPER + CTRL + SHIFT + D",
+       "aid": "SUPER+CTRL+SHIFT+D",
+       "def": "SUPER + CTRL + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b203",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Voxtype Studio (history, corrections, vocabulary, snippets)",
+       "keys": "SUPER + ALT + D",
+       "aid": "SUPER+ALT+D",
+       "def": "SUPER + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b204",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate while held (tap: hands-free)",
+       "keys": "F9",
+       "aid": "F9",
+       "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Tap to send · hold to say a command",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b205",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Edit the selection by voice",
+       "keys": "SUPER + CTRL + E",
+       "aid": "SUPER+CTRL+E",
+       "def": "SUPER + CTRL + E",
+       "custom": false,
+       "fixed": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "settings/dictation-cleanup-local-only",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "dictation",
+    "searchText": "local only"
+   },
+   "set": [
+    [
+     "Dictation",
+     "pinned",
+     true
+    ],
+    [
+     "Dictation",
+     "loaded",
+     true
+    ],
+    [
+     "Dictation",
+     "failed",
+     false
+    ],
+    [
+     "Dictation",
+     "report",
+     {
+      "at": "@now-0ms",
+      "voxtype": {
+       "installed": true,
+       "answered": true,
+       "running": true,
+       "state": "idle",
+       "engine": "parakeet",
+       "model": "parakeet-unified-en-0.6b-fp16",
+       "backend": "GPU (Vulkan)",
+       "gpu": true,
+       "model_state": "loaded",
+       "unload_after": 120,
+       "config": {
+        "warm": 3,
+        "tail": 400,
+        "queue": true,
+        "preedit": true
+       }
+      },
+      "last": {
+       "outcome": "ok",
+       "at": "@now-720000ms",
+       "chars": 157,
+       "limit": false
+      },
+      "shuush": {
+       "installed": true,
+       "answered": true,
+       "order": [
+        "local"
+       ],
+       "offline": true,
+       "cleanup_ready": true,
+       "learn": {
+        "rules": 43,
+        "by_source": {
+         "seed": 32,
+         "auto": 6,
+         "user fix": 4,
+         "accepted hint": 1,
+         "edit-watch": 0
+        },
+        "pending_fixes": 6,
+        "pending_vocab": 0,
+        "vocab": 55
+       },
+       "speed": {
+        "n": 48,
+        "p50": 610,
+        "p90": 1180
+       },
+       "delivered": {
+        "n": 100,
+        "rate": 0.97
+       },
+       "settings": {
+        "local_only": true,
+        "speculative": false,
+        "spoken_send": false
+       },
+       "health": [
+        {
+         "id": "groq",
+         "state": "ready",
+         "in_use": false,
+         "until": 0,
+         "p50": 0
+        },
+        {
+         "id": "local",
+         "state": "ready",
+         "in_use": true,
+         "until": 0,
+         "p50": 140
+        }
+       ]
+      }
+     }
+    ],
+    [
+     "Dictation",
+     "restartNeeded",
+     false
+    ],
+    [
+     "Dictation",
+     "restartWaiting",
+     false
+    ],
+    [
+     "Dictation",
+     "note",
+     ""
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "KeyBinds",
+     "pinned",
+     true
+    ],
+    [
+     "KeyBinds",
+     "loaded",
+     true
+    ],
+    [
+     "KeyBinds",
+     "entries",
+     [
+      {
+       "id": "b198",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + CTRL + D",
+       "aid": "SUPER+CTRL+D",
+       "def": "SUPER + CTRL + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b199",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + SHIFT + F23",
+       "aid": "SUPER+SHIFT+F23",
+       "def": "SUPER + SHIFT + F23",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b200",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Cancel dictation",
+       "keys": "SUPER + SHIFT + D",
+       "aid": "SUPER+SHIFT+D",
+       "def": "SUPER + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b201",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Bring back the cancelled dictation",
+       "keys": "SUPER + CTRL + ALT + D",
+       "aid": "SUPER+CTRL+ALT+D",
+       "def": "SUPER + CTRL + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b202",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Teach a dictation fix",
+       "keys": "SUPER + CTRL + SHIFT + D",
+       "aid": "SUPER+CTRL+SHIFT+D",
+       "def": "SUPER + CTRL + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b203",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Voxtype Studio (history, corrections, vocabulary, snippets)",
+       "keys": "SUPER + ALT + D",
+       "aid": "SUPER+ALT+D",
+       "def": "SUPER + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b204",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate while held (tap: hands-free)",
+       "keys": "F9",
+       "aid": "F9",
+       "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Tap to send · hold to say a command",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b205",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Edit the selection by voice",
+       "keys": "SUPER + CTRL + E",
+       "aid": "SUPER+CTRL+E",
+       "def": "SUPER + CTRL + E",
+       "custom": false,
+       "fixed": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "settings/dictation-cleanup-health-worst",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "worst",
+   "props": {
+    "initialPage": "dictation",
+    "searchText": "local only"
+   },
+   "set": [
+    [
+     "Dictation",
+     "pinned",
+     true
+    ],
+    [
+     "Dictation",
+     "loaded",
+     true
+    ],
+    [
+     "Dictation",
+     "failed",
+     false
+    ],
+    [
+     "Dictation",
+     "report",
+     {
+      "at": "@now-0ms",
+      "voxtype": {
+       "installed": true,
+       "answered": true,
+       "running": true,
+       "state": "idle",
+       "engine": "parakeet",
+       "model": "parakeet-unified-en-0.6b-fp16",
+       "backend": "GPU (Vulkan)",
+       "gpu": true,
+       "model_state": "loaded",
+       "unload_after": 120,
+       "config": {
+        "warm": 3,
+        "tail": 400,
+        "queue": true,
+        "preedit": true
+       }
+      },
+      "last": {
+       "outcome": "ok",
+       "at": "@now-720000ms",
+       "chars": 157,
+       "limit": false
+      },
+      "shuush": {
+       "installed": true,
+       "answered": true,
+       "order": [
+        "groq",
+        "groq2",
+        "openrouter",
+        "local"
+       ],
+       "offline": false,
+       "cleanup_ready": true,
+       "learn": {
+        "rules": 43,
+        "by_source": {
+         "seed": 32,
+         "auto": 6,
+         "user fix": 4,
+         "accepted hint": 1,
+         "edit-watch": 0
+        },
+        "pending_fixes": 6,
+        "pending_vocab": 0,
+        "vocab": 55
+       },
+       "speed": {
+        "n": 48,
+        "p50": 610,
+        "p90": 1180
+       },
+       "delivered": {
+        "n": 100,
+        "rate": 0.97
+       },
+       "settings": {
+        "local_only": false,
+        "speculative": true,
+        "spoken_send": true
+       },
+       "health": [
+        {
+         "id": "groq",
+         "state": "out of quota",
+         "in_use": true,
+         "until": "@now+5400s",
+         "p50": 1840
+        },
+        {
+         "id": "local",
+         "state": "key refused",
+         "in_use": false,
+         "until": 0,
+         "p50": 0
+        }
+       ]
+      }
+     }
+    ],
+    [
+     "Dictation",
+     "restartNeeded",
+     false
+    ],
+    [
+     "Dictation",
+     "restartWaiting",
+     false
+    ],
+    [
+     "Dictation",
+     "note",
+     ""
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "KeyBinds",
+     "pinned",
+     true
+    ],
+    [
+     "KeyBinds",
+     "loaded",
+     true
+    ],
+    [
+     "KeyBinds",
+     "entries",
+     [
+      {
+       "id": "b198",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + CTRL + D",
+       "aid": "SUPER+CTRL+D",
+       "def": "SUPER + CTRL + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b199",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + SHIFT + F23",
+       "aid": "SUPER+SHIFT+F23",
+       "def": "SUPER + SHIFT + F23",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b200",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Cancel dictation",
+       "keys": "SUPER + SHIFT + D",
+       "aid": "SUPER+SHIFT+D",
+       "def": "SUPER + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b201",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Bring back the cancelled dictation",
+       "keys": "SUPER + CTRL + ALT + D",
+       "aid": "SUPER+CTRL+ALT+D",
+       "def": "SUPER + CTRL + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b202",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Teach a dictation fix",
+       "keys": "SUPER + CTRL + SHIFT + D",
+       "aid": "SUPER+CTRL+SHIFT+D",
+       "def": "SUPER + CTRL + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b203",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Voxtype Studio (history, corrections, vocabulary, snippets)",
+       "keys": "SUPER + ALT + D",
+       "aid": "SUPER+ALT+D",
+       "def": "SUPER + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b204",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate while held (tap: hands-free)",
+       "keys": "F9",
+       "aid": "F9",
+       "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Tap to send · hold to say a command",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b205",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Edit the selection by voice",
+       "keys": "SUPER + CTRL + E",
+       "aid": "SUPER+CTRL+E",
+       "def": "SUPER + CTRL + E",
+       "custom": false,
+       "fixed": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
    "id": "settings/dictation-speed",
    "name": "settings",
    "panel": "SettingsPanel",
@@ -24875,6 +25614,254 @@
        "keys": "SUPER + CTRL + E",
        "aid": "SUPER+CTRL+E",
        "def": "SUPER + CTRL + E",
+       "custom": false,
+       "fixed": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "settings/dictation-keys-undo-paste",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "searchText": "change them",
+    "initialPage": "dictation"
+   },
+   "set": [
+    [
+     "Dictation",
+     "pinned",
+     true
+    ],
+    [
+     "Dictation",
+     "loaded",
+     true
+    ],
+    [
+     "Dictation",
+     "failed",
+     false
+    ],
+    [
+     "Dictation",
+     "report",
+     {
+      "at": "@now-0ms",
+      "voxtype": {
+       "installed": true,
+       "answered": true,
+       "running": true,
+       "state": "idle",
+       "engine": "parakeet",
+       "model": "parakeet-unified-en-0.6b-fp16",
+       "backend": "GPU (Vulkan)",
+       "gpu": true,
+       "model_state": "loaded",
+       "unload_after": 120,
+       "config": {
+        "warm": 3,
+        "tail": 400,
+        "queue": true,
+        "preedit": true
+       }
+      },
+      "last": {
+       "outcome": "ok",
+       "at": "@now-720000ms",
+       "chars": 157,
+       "limit": false
+      },
+      "shuush": {
+       "installed": true,
+       "answered": true,
+       "order": [
+        "groq",
+        "groq2",
+        "openrouter"
+       ],
+       "offline": false,
+       "cleanup_ready": true,
+       "learn": {
+        "rules": 43,
+        "by_source": {
+         "seed": 32,
+         "auto": 6,
+         "user fix": 4,
+         "accepted hint": 1,
+         "edit-watch": 0
+        },
+        "pending_fixes": 6,
+        "pending_vocab": 0,
+        "vocab": 55
+       },
+       "speed": {
+        "n": 48,
+        "p50": 610,
+        "p90": 1180
+       },
+       "delivered": {
+        "n": 100,
+        "rate": 0.97
+       }
+      }
+     }
+    ],
+    [
+     "Dictation",
+     "restartNeeded",
+     false
+    ],
+    [
+     "Dictation",
+     "restartWaiting",
+     false
+    ],
+    [
+     "Dictation",
+     "note",
+     ""
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "KeyBinds",
+     "pinned",
+     true
+    ],
+    [
+     "KeyBinds",
+     "loaded",
+     true
+    ],
+    [
+     "KeyBinds",
+     "entries",
+     [
+      {
+       "id": "b198",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + CTRL + D",
+       "aid": "SUPER+CTRL+D",
+       "def": "SUPER + CTRL + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b199",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + SHIFT + F23",
+       "aid": "SUPER+SHIFT+F23",
+       "def": "SUPER + SHIFT + F23",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b200",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Cancel dictation",
+       "keys": "SUPER + SHIFT + D",
+       "aid": "SUPER+SHIFT+D",
+       "def": "SUPER + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b201",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Bring back the cancelled dictation",
+       "keys": "SUPER + CTRL + ALT + D",
+       "aid": "SUPER+CTRL+ALT+D",
+       "def": "SUPER + CTRL + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b202",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Teach a dictation fix",
+       "keys": "SUPER + CTRL + SHIFT + D",
+       "aid": "SUPER+CTRL+SHIFT+D",
+       "def": "SUPER + CTRL + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b203",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Voxtype Studio (history, corrections, vocabulary, snippets)",
+       "keys": "SUPER + ALT + D",
+       "aid": "SUPER+ALT+D",
+       "def": "SUPER + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b204",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate while held (tap: hands-free)",
+       "keys": "F9",
+       "aid": "F9",
+       "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Tap to send · hold to say a command",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b205",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Edit the selection by voice",
+       "keys": "SUPER + CTRL + E",
+       "aid": "SUPER+CTRL+E",
+       "def": "SUPER + CTRL + E",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b207",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Undo the last dictation",
+       "keys": "SUPER + CTRL + Z",
+       "aid": "SUPER+CTRL+Z",
+       "def": "SUPER + CTRL + Z",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b208",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Paste the last dictation again",
+       "keys": "SUPER + CTRL + V",
+       "aid": "SUPER+CTRL+V",
+       "def": "SUPER + CTRL + V",
        "custom": false,
        "fixed": false
       }
@@ -36453,6 +37440,321 @@
    ]
   },
   {
+   "id": "dictation/listening-terminal-first-words",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the plan for"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Ghostty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-1200ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     true
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "DictationLive",
+     "targetClass",
+     "com.mitchellh.ghostty"
+    ]
+   ]
+  },
+  {
+   "id": "dictation/listening-voice-loud",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     ""
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ]
+   ],
+   "late": [
+    [
+     "DictationLive",
+     "level",
+     {
+      "noise": -60,
+      "top": -42,
+      "glow": 0.9
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dictation/listening-voice-soft",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     ""
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ]
+   ],
+   "late": [
+    [
+     "DictationLive",
+     "level",
+     {
+      "noise": -60,
+      "top": -42,
+      "glow": 0.15
+     }
+    ]
+   ]
+  },
+  {
    "id": "dictation/listening-long",
    "name": "dictation",
    "panel": "IslandBar",
@@ -42838,6 +44140,382 @@
      "DictationLive",
      "wordsOpen",
      false
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-delivered-undo",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "at": "@now-300ms",
+      "take": "1796308576837568000",
+      "chars": 52,
+      "limit": false
+     }
+    ],
+    [
+     "DictationLive",
+     "final",
+     "So the idea is that we cache the tokens once.\nEvery later take reads them from the cache."
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "DictationLive",
+     "takeId",
+     "1796308576837568000"
+    ],
+    [
+     "DictationLive",
+     "cleaned",
+     {
+      "at": 1796308576837,
+      "via": "groq",
+      "take": "1796308576837568000",
+      "note": ""
+     }
+    ],
+    [
+     "DictationLive",
+     "cleanMs",
+     320
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-delivered-local-backup",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "at": "@now-300ms",
+      "take": "1796308576837568000",
+      "chars": 52,
+      "limit": false
+     }
+    ],
+    [
+     "DictationLive",
+     "final",
+     "So the idea is that we cache the tokens once.\nEvery later take reads them from the cache."
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "DictationLive",
+     "takeId",
+     "1796308576837568000"
+    ],
+    [
+     "DictationLive",
+     "cleaned",
+     {
+      "at": 1796308576837,
+      "via": "local",
+      "take": "1796308576837568000",
+      "note": "backup"
+     }
+    ],
+    [
+     "DictationLive",
+     "cleanMs",
+     140
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-clipboard-timed-out",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "clipboard",
+      "at": "@now-300ms",
+      "take": "1796308576837568000",
+      "chars": 52,
+      "limit": false
+     }
+    ],
+    [
+     "DictationLive",
+     "final",
+     "Book the room for Thursday at ten and send the agenda to the design group."
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "DictationLive",
+     "takeId",
+     "1796308576837568000"
+    ],
+    [
+     "DictationLive",
+     "cleaned",
+     {
+      "at": 1796308576837,
+      "via": "passthrough",
+      "take": "1796308576837568000",
+      "note": "off"
+     }
+    ],
+    [
+     "DictationLive",
+     "cleanMs",
+     6100
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-delivered-undo-worst",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "app",
+     "LibreOffice Writer (Untitled 12 — Quarterly planning notes)"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "at": "@now-300ms",
+      "take": "1796308576837568000",
+      "chars": 52,
+      "limit": false
+     }
+    ],
+    [
+     "DictationLive",
+     "final",
+     "So the idea is that we cache the tokens once.\nEvery later take reads them from the cache."
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "DictationLive",
+     "takeId",
+     "1796308576837568000"
+    ],
+    [
+     "DictationLive",
+     "cleaned",
+     {
+      "at": 1796308576837,
+      "via": "openrouter",
+      "take": "1796308576837568000",
+      "note": "backup"
+     }
+    ],
+    [
+     "DictationLive",
+     "cleanMs",
+     18450
     ]
    ]
   },
