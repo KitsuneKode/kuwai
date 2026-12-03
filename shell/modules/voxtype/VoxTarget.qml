@@ -19,6 +19,7 @@ import Quickshell.Services.Pipewire
 import qs.config
 import qs.components
 import qs.services
+import "."
 import "voxRing.mjs" as VoxRing
 import "../../services/dictationLive.mjs" as D
 
@@ -27,16 +28,19 @@ Scope {
 
     property var host: null
     property string variant: "aurora"
+    property string targetStyle: Settings.dictationTarget
+    readonly property bool targetVisible: targetStyle !== "off"
+    readonly property bool edgeGlow: targetStyle === "edge-glow"
     property bool still: Theme.reduceMotion
     property bool battery: Idle.battery
     readonly property bool taking: Activities.voxBusy && !Saver.away
-    readonly property string kind: VoxRing.ringKind(DictationLive.phase, D.tone(DictationLive.phase), DictationLive.privateTake)
+    readonly property string kind: VoxRing.targetKind(targetStyle, DictationLive.phase, D.tone(DictationLive.phase), DictationLive.privateTake)
     property string shownKind: "listening"
     Component.onCompleted: if (kind !== "") shownKind = kind
     onKindChanged: {
         if (kind !== "") shownKind = kind;
         if (taking) return;
-        if (kind === "done") { tail = true; tailHold.restart(); }
+        if (kind === "done" || kind === "failed") { tail = true; tailHold.restart(); }
         else if (DictationLive.phase !== "") tail = false;
     }
     property bool tail: false
@@ -44,11 +48,22 @@ Scope {
     Timer { id: tailHold; interval: Theme.durSlow; onTriggered: root.tail = false }
     readonly property bool on: taking || tail
     readonly property bool light: Theme.luminance(Theme.themeBg) > 0.5
-    readonly property var paint: VoxRing.ringLook(shownKind, { contrast: Theme.contrast, light: light, still: still, hearing: Activities.voxListening, battery: battery })
+    readonly property var ringPaint: VoxRing.ringLook(shownKind, { contrast: Theme.contrast, light: light, still: still, hearing: Activities.voxListening, battery: battery })
+    readonly property var edgePaint: VoxRing.edgeLook(shownKind, { contrast: Theme.contrast, light: light, still: still, hearing: Activities.voxListening, battery: battery })
+    readonly property var paint: edgeGlow ? edgePaint : ringPaint
     property real sweep: 1
-    readonly property bool commandLive: on && shownKind === "command"
+    readonly property bool commandLive: on && targetVisible && shownKind === "command"
     onCommandLiveChanged: { if (commandLive && paint.sweep) sweepRun.restart(); else if (!commandLive) { sweepRun.stop(); sweep = 1; } }
     NumberAnimation { id: sweepRun; target: root; property: "sweep"; from: 0; to: 1; duration: Theme.durGentle; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
+    property real writeSweep: 0
+    readonly property bool edgeSweep: edgeGlow && on && !!box && shownKind === "writing" && edgePaint.sweep
+    Timer {
+        id: writeSweepTick
+        interval: VoxRing.AC_TICK_MS; repeat: true
+        running: root.edgeSweep
+        onTriggered: root.writeSweep = (root.writeSweep + interval / Theme.shimmerMs) % 1
+        onRunningChanged: root.writeSweep = running ? 0.05 : 0
+    }
     readonly property string runtime: Paths.runtime
     property string address: ""
     property var box: null
@@ -58,7 +73,7 @@ Scope {
     readonly property int stroke: 3
     readonly property color tint: shownKind === "private" ? (light ? Theme.inkOnLight : Theme.textPrimary) : Theme.dictation[VoxRing.RING_TONE[shownKind]]
     readonly property color tint2: Qt.hsla(VoxRing.companionHue(shownKind, tint.hslHue), tint.hslSaturation, VoxRing.companionLightness(tint.hslLightness, light), 1)
-    readonly property var mix: VoxRing.variantMix(variant, paint)
+    readonly property var mix: VoxRing.variantMix(variant, ringPaint)
     readonly property var ribbonAt: VoxRing.ribbonPlace(box, seat)
     property real drift: 0
 
@@ -83,7 +98,7 @@ Scope {
     property size tagSize: Qt.size(0, 0)
     readonly property var notch: box ? VoxRing.notchRect(island, box.monitor, box.screen) : null
     readonly property var pillAt: box ? VoxRing.pillRect(seat, box.monitor, notch, box.screen) : null
-    readonly property bool tagWanted: on && !!box && !DictationLive.hidden && DictationLive.app !== "" && shownKind !== "private"
+    readonly property bool tagWanted: on && targetVisible && !edgeGlow && !!box && !DictationLive.hidden && DictationLive.app !== "" && shownKind !== "private"
     readonly property var tagAt: tagWanted ? VoxRing.tagSpot(box, stroke, { w: tagSize.width, h: tagSize.height }, obstacles.concat([notch, pillAt]), Theme.s2) : null
 
     property string cls: ""
@@ -186,7 +201,7 @@ Scope {
     }
 
     readonly property var bridge: host && host.audio && host.audio.running ? host.audio : null
-    readonly property bool hearing: on && !!box && Activities.voxListening && paint.breathes
+    readonly property bool hearing: on && targetVisible && !!box && Activities.voxListening && paint.breathes
     readonly property var heard: {
         if (!hearing || bridge) return null;
         return DictationLive.heardFrom(Activities.voxStreams[0]);
@@ -205,6 +220,7 @@ Scope {
         function onFrameReceived(p) { root.held = Math.max(root.held, p); }
     }
     property var level: VoxRing.quiet()
+    property real onset: 0
     property vector4d hist0: Qt.vector4d(0, 0, 0, 0)
     property vector4d hist1: Qt.vector4d(0, 0, 0, 0)
     property int ticks: 0
@@ -215,16 +231,19 @@ Scope {
         onTriggered: {
             const p = root.bridge ? root.held : root.peak;
             root.held = 0;
+            const prevGlow = root.level.glow;
             root.level = VoxRing.breathe(root.level, p, interval, root.paint.attackMs, root.paint.releaseMs);
+            if (root.edgeGlow) { root.onset = VoxRing.onset(root.onset, prevGlow, root.level.glow, interval); return; }
             if (root.mix.spectrum) root.drift = VoxRing.drift(root.drift, root.level.glow, interval);
             if (!(root.mix.wave || root.mix.ribbon) || ++root.ticks % 3) return;
             const h = VoxRing.shift([root.hist0.x, root.hist0.y, root.hist0.z, root.hist0.w], [root.hist1.x, root.hist1.y, root.hist1.z, root.hist1.w], root.level.glow);
             root.hist0 = Qt.vector4d(h.h0[0], h.h0[1], h.h0[2], h.h0[3]);
             root.hist1 = Qt.vector4d(h.h1[0], h.h1[1], h.h1[2], h.h1[3]);
         }
-        onRunningChanged: { root.level = VoxRing.quiet(); root.hist0 = Qt.vector4d(0, 0, 0, 0); root.hist1 = Qt.vector4d(0, 0, 0, 0); }
+        onRunningChanged: { root.level = VoxRing.quiet(); root.onset = 0; root.hist0 = Qt.vector4d(0, 0, 0, 0); root.hist1 = Qt.vector4d(0, 0, 0, 0); }
     }
-    readonly property string target: on && fresh && box ? box.monitor : ""
+    readonly property bool captionPossible: Activities.voxListening && VoxRing.captionWanted(Settings.dictationPill, Activities.voxInField) && Activities.voxText !== "" && !Notifs.sharing && !DictationLive.privateTake
+    readonly property string target: on && fresh && box && (targetVisible || captionPossible) ? box.monitor : ""
     property string shownOn: ""
     onTargetChanged: { if (target) { linger.stop(); shownOn = target; } else linger.restart(); }
     Timer { id: linger; interval: Theme.exitMs + 60; onTriggered: root.shownOn = root.target }
@@ -256,7 +275,7 @@ Scope {
                     id: ring
                     readonly property bool wordless: true
                     readonly property real pad: 24
-                    readonly property bool shown: slot.here && born
+                    readonly property bool shown: slot.here && root.targetVisible && !root.edgeGlow && born
                     property bool born: false
                     Component.onCompleted: born = true
                     x: root.gx.value - pad
@@ -270,23 +289,24 @@ Scope {
                     Behavior on scale { NumberAnimation { duration: ring.shown ? Theme.enterMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     ShaderEffect {
                         anchors.fill: parent
+                        visible: ring.visible
                         property vector2d size: Qt.vector2d(width, height)
                         property real pad: ring.pad
                         property real radius: root.box ? root.box.radius : 0
                         property real band: root.stroke
-                        property real stroke: root.paint.stroke
+                        property real stroke: root.ringPaint.stroke
                         property real inward: root.box && root.box.inside ? 1 : 0
-                        property real alpha: root.paint.alpha
-                        property real glowMax: root.paint.glowMax
-                        property real level: root.paint.breathes ? root.level.glow : 0
+                        property real alpha: root.ringPaint.alpha
+                        property real glowMax: root.ringPaint.glowMax
+                        property real level: root.ringPaint.breathes ? root.level.glow : 0
                         property real wave: root.mix.wave
                         property real ribbon: root.mix.ribbon
                         property real spectrum: root.mix.spectrum
                         property real aurora: root.mix.aurora
                         property real drift: root.drift
                         property vector4d ribbonAt: Qt.vector4d(root.ribbonAt.dx, root.ribbonAt.top ? 1 : 0, 0, 0)
-                        property real pulse: root.paint.pulse
-                        property real sweep: root.paint.sweep ? root.sweep : 1
+                        property real pulse: root.ringPaint.pulse
+                        property real sweep: root.ringPaint.sweep ? root.sweep : 1
                         readonly property var seated: root.pillAt && root.pillAt.seated ? root.pillAt : null
                         property vector4d hole: seated ? Qt.vector4d(seated.x - ring.x - Theme.s2, seated.y - ring.y - Theme.s2, seated.w + Theme.s2 * 2, seated.h + Theme.s2 * 2) : Qt.vector4d(-1, -1, 0, 0)
                         property vector4d hist0: root.hist0
@@ -297,6 +317,27 @@ Scope {
                         Behavior on tint2 { ColorAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         fragmentShader: Qt.resolvedUrl("../../shaders/voxring.frag.qsb")
                     }
+                }
+                VoxEdgeGlow {
+                    id: edgeGlowView
+                    box: root.box
+                    shown: slot.here && root.edgeGlow && ring.born
+                    still: root.still
+                    gx: root.gx.value
+                    gy: root.gy.value
+                    gw: root.gw.value
+                    gh: root.gh.value
+                    inset: root.box && root.box.inside ? 0 : root.gap + root.stroke
+                    cornerRadius: root.box && root.box.full ? 0 : root.rounding + root.border
+                    paint: root.edgePaint
+                    level: root.level.glow
+                    onset: root.onset
+                    commandSweep: root.sweep
+                    writeSweep: root.writeSweep
+                    writingSweep: root.edgeSweep
+                    light: root.light
+                    tint: root.tint
+                    tint2: root.tint2
                 }
                 Rectangle {
                     id: tag

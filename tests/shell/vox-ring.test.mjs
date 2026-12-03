@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, RELEASE_MS, RING_TONE, VARIANTS, breathe, companionHue, companionLightness, drift, ribbonPlace, variantMix, captionWanted, fieldBox, fieldWait, pillSeat, seatKey, COMPOSERS, FIELD_WAIT_MS, TERMINAL, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot, under } from '../../shell/modules/voxtype/voxRing.mjs';
+import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, ONSET_RELEASE_MS, RELEASE_MS, RING_TONE, TARGET_STYLES, VARIANTS, breathe, companionHue, companionLightness, drift, edgeLook, edgeZone, onset, ribbonPlace, targetKind, variantMix, captionWanted, fieldBox, fieldWait, pillSeat, seatKey, COMPOSERS, FIELD_WAIT_MS, TERMINAL, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot, under } from '../../shell/modules/voxtype/voxRing.mjs';
 import { tone, words, LIVE } from '../../shell/services/dictationLive.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -555,5 +555,74 @@ describe('the words are never read out twice', () => {
     for (const phase of [...LIVE, 'writing', 'delivered', 'clipboard'])
       expect(words({ phase, inField: true, open: true, text: 'so the idea is', final: 'So the idea is.' })).toEqual({ mode: '', text: '' });
     expect(words({ phase: 'listening', inField: false, open: true, text: 'so the idea is' }).text).toContain('so the idea is');
+  });
+});
+
+describe('the edge-glow target style', () => {
+  const kind = (style, phase, priv) => targetKind(style, phase, tone(phase), !!priv);
+  test('target styles are ring, edge-glow and off; edge-glow adds a failed flash while off stays silent', () => {
+    expect(TARGET_STYLES).toEqual(['ring', 'edge-glow', 'off']);
+    expect(kind('ring', 'failed')).toBe('');
+    for (const p of ['failed', 'untyped', 'silent', 'send-failed', 'stopped', 'do-failed']) {
+      expect(kind('edge-glow', p)).toBe('failed');
+      expect(kind('edge-glow', p, true)).toBe('');
+      expect(kind('off', p)).toBe('');
+    }
+    for (const p of ['listening', 'writing', 'delivered', 'do-listening']) {
+      expect(kind('edge-glow', p)).toBe(kind('ring', p));
+      expect(kind('off', p)).toBe('');
+    }
+    expect(RING_TONE.failed).toBe('bad');
+  });
+  test('the U zone scales with the target window and stays bounded on tiny and fullscreen windows', () => {
+    expect(edgeZone(1200, 700)).toEqual({ zoneH: 280, bandH: 84, sideW: 42 });
+    expect(edgeZone(2560, 1440)).toEqual({ zoneH: 560, bandH: 170, sideW: 60 });
+    expect(edgeZone(200, 100)).toEqual({ zoneH: 100, bandH: 50, sideW: 22 });
+    expect(edgeZone(0, 700)).toEqual({ zoneH: 0, bandH: 0, sideW: 0 });
+  });
+  test('AC breathes and sweeps while transcribing; battery slows ticks, trims swell and drops the sweep', () => {
+    const ac = edgeLook('listening', { hearing: true });
+    expect(ac.breathes).toBe(true);
+    expect(ac.sweep).toBe(false);
+    expect(ac.riseMax).toBe(1);
+    expect(ac.tickMs).toBeLessThan(BATTERY_TICK_MS);
+    const acWrite = edgeLook('writing', {});
+    expect(acWrite.breathes).toBe(false);
+    expect(acWrite.sweep).toBe(true);
+    const bat = edgeLook('listening', { hearing: true, battery: true });
+    expect(bat.breathes).toBe(true);
+    expect(bat.riseMax).toBeLessThan(ac.riseMax);
+    expect(bat.brightMax).toBeLessThan(ac.brightMax);
+    expect(bat.tickMs).toBe(BATTERY_TICK_MS);
+    expect(edgeLook('writing', { battery: true }).sweep).toBe(false);
+  });
+  test('reduced motion, high contrast, private, delivered and failed keep motion off', () => {
+    expect(edgeLook('listening', { hearing: true, still: true })).toMatchObject({ breathes: false, sweep: false });
+    expect(edgeLook('writing', { still: true })).toMatchObject({ breathes: false, sweep: false });
+    expect(edgeLook('listening', { hearing: true, contrast: true })).toMatchObject({ breathes: false, sweep: false });
+    expect(edgeLook('writing', { contrast: true })).toMatchObject({ breathes: false, sweep: false });
+    expect(edgeLook('private', { hearing: true })).toMatchObject({ breathes: false, sweep: false });
+    expect(edgeLook('done', { hearing: true }).brightRest).toBeGreaterThan(0.8);
+    expect(edgeLook('failed', { hearing: true }).brightRest).toBeGreaterThan(0.8);
+  });
+  test('onset jumps on rising speech and settles to exactly zero', () => {
+    const hit = onset(0, 0.1, 0.4, 40);
+    expect(hit).toBeGreaterThan(0.8);
+    let o = hit;
+    for (let t = 0; t < ONSET_RELEASE_MS * 8; t += 40) o = onset(o, 0.4, 0.4, 40);
+    expect(o).toBe(0);
+  });
+  test('edge glow reuses the target surface, never opens a mic stream or polls hyprctl, and never displays dictated text', () => {
+    const target = readFileSync(new URL('../../shell/modules/voxtype/VoxTarget.qml', import.meta.url), 'utf8');
+    const edge = readFileSync(new URL('../../shell/modules/voxtype/VoxEdgeGlow.qml', import.meta.url), 'utf8');
+    expect(target).toContain('property string targetStyle: Settings.dictationTarget');
+    expect(target).toContain('VoxEdgeGlow {');
+    expect(target).toContain('mask: Region {}');
+    expect(target).toContain('WlrLayershell.keyboardFocus: WlrKeyboardFocus.None');
+    expect((target.match(/PwNodePeakMonitor/g) || []).length).toBe(1);
+    expect(edge).toContain('voxedge.frag.qsb');
+    expect(edge).toContain('readonly property bool wordless: true');
+    expect(edge).not.toMatch(/Animation\.Infinite|hyprctl|PwNodePeakMonitor|voxText|DictationLive\.final|\bLabel\b|\bText\b/);
+    expect(edge).not.toMatch(/Theme\.(red|orange|green|accent)\b/);
   });
 });

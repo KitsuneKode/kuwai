@@ -43,6 +43,7 @@ Singleton {
     readonly property bool meetingsInIsland: value("meetingsInIsland")
     readonly property bool meetingOffers: value("meetingOffers")
     readonly property string dictationPill: value("dictationPill")
+    readonly property string dictationTarget: value("dictationTarget")
     readonly property int soundSafeLevel: value("soundSafeLevel")
     readonly property var favoriteThemes: value("favoriteThemes")
     readonly property bool updatesAutoRoutine: value("updatesAutoRoutine")

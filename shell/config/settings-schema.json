@@ -1156,6 +1156,24 @@
       "restartScope": "live"
     },
     {
+      "key": "dictationTarget",
+      "type": "string",
+      "default": "ring",
+      "enum": [
+        "ring",
+        "edge-glow",
+        "off"
+      ],
+      "maxLength": 512,
+      "section": "dictation",
+      "label": "Target window",
+      "detail": "How the take's window lights up while you speak",
+      "group": "Words on screen",
+      "searchTerms": "target window how the take's window lights up while you speak ring edge glow off dictation highlight mist words on screen",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "soundSafeLevel",
       "type": "integer",
       "default": 30,

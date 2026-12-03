@@ -8,6 +8,11 @@ const PILLS = [
     ["words", "Words", "Every word in the pill at the bottom of the screen, the newest sliding in; for when words in the field are off"],
     ["status", "Status", "The field shows the words; the pill shows only the level and the time, and a caption on the window shows them where the field can't"]
 ];
+const TARGETS = [
+    ["ring", "Ring", "A thin ring around the take's window that breathes with your voice"],
+    ["edge-glow", "Edge glow", "A soft glow rising from the bottom and sides of the take's window, with a sweep while transcribing"],
+    ["off", "Off", "No ring or glow around the take's window"]
+];
 const OUTCOMES = {
     ok: ["Delivered", "", "ok"],
     delivered: ["Delivered", "", "ok"],
@@ -157,6 +162,18 @@ export function pillChoices(allowed) {
 }
 
 export function pillDetail(choices, current) {
+    const c = (choices || []).find(x => x.id === current);
+    return c ? c.detail : "";
+}
+
+export function targetChoices(allowed) {
+    const ids = Array.isArray(allowed) ? allowed.map(String) : [];
+    const known = TARGETS.filter(p => ids.includes(p[0]));
+    const more = ids.filter(id => id && !TARGETS.some(p => p[0] === id)).map(id => [id, id[0].toUpperCase() + id.slice(1), ""]);
+    return known.concat(more).map(p => ({ id: p[0], label: p[1], detail: p[2] }));
+}
+
+export function targetDetail(choices, current) {
     const c = (choices || []).find(x => x.id === current);
     return c ? c.detail : "";
 }

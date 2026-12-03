@@ -19,6 +19,7 @@ import qs.modules.clipboard
 import qs.modules.assistant
 import qs.modules.osd
 import qs.modules.notifications
+import qs.modules.voxtype
 
 ShellRoot {
     Window {
@@ -324,7 +325,14 @@ ShellRoot {
                     return;
                 }
                 let it = panel.item, grab = s.open ? stage.contentItem : island;
-                if (s.window) {
+                if (s.window && s.noWindow) {
+                    const wins = stage.windowsOf().filter(w => w.contentItem.width > 1 && w.contentItem.height > 1);
+                    if (wins.length) { stage.fail("scene " + s.id + ": expected no window, got " + wins.length); return; }
+                    holder.width = 40; holder.height = 40;
+                    holder.x = 0; holder.y = 0;
+                    clipper.width = 40; clipper.height = 40;
+                    it = holder; grab = clipper; stage.ref = clipper;
+                } else if (s.window && stage.ref !== clipper) {
                     const wins = stage.windowsOf().filter(w => w.contentItem.width > 1 && w.contentItem.height > 1);
                     if (!wins.length) { stage.fail("scene " + s.id + ": " + s.panel + " opened no window"); return; }
                     for (const k in (s.expectWindow || {})) {
@@ -351,6 +359,8 @@ ShellRoot {
                     clipper.width = Math.max(1, x1 - x0); clipper.height = Math.max(1, y1 - y0);
                     for (const c of all) c.parent = holder;
                     it = holder; grab = clipper; stage.ref = clipper;
+                } else if (s.window) {
+                    it = holder; grab = clipper;
                 }
                 if (!it) { stage.fail("scene " + s.id + ": nothing loaded"); return; }
                 if (s.hide && !stage.hideDone) {
