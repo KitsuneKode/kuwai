@@ -215,7 +215,7 @@ Item {
                 spacing: 4
                 readonly property var u: card.e && card.e.kind === "link" ? card.e.preview.trim().replace(/^\w+:\/\//, "") : ""
                 Icon { name: "link"; size: Theme.sp(Theme.glyphL); color: Theme.accent }
-                Label { width: parent.width; elide: Text.ElideRight; text: parent.u ? parent.u.split("/")[0] : ""; size: Theme.tHeadline; weight: Theme.wSemibold }
+                Label { width: parent.width; elide: Text.ElideRight; text: parent.u ? parent.u.split("/")[0] : ""; size: Theme.tCallout; weight: Theme.wSemibold }
                 Label { width: parent.width; elide: Text.ElideMiddle; text: parent.u ? "/" + parent.u.split("/").slice(1).join("/") : ""; size: Theme.tFootnote; color: Theme.textTertiary; visible: text.length > 1 }
             }
 
@@ -233,7 +233,7 @@ Item {
                 text: card.rendered ? card.rendered : (card.e ? card.e.preview.slice(0, 400) : "")
                 color: Theme.textPrimary
                 font.family: card.e && card.e.kind === "code" ? Theme.fontMono : Theme.fontText
-                font.pixelSize: Theme.sp(card.e && card.e.kind === "code" ? Theme.tCaption : Theme.tFootnote)
+                font.pixelSize: Theme.sp(Theme.tFootnote)
                 renderType: Text.NativeRendering
             }
             Column {
