@@ -326,7 +326,7 @@ Item {
         visible: rest.momentHeld
     }
     property bool momentHeld: false
-    Timer { id: chromeAfterMoment; interval: Theme.durExit; onTriggered: { chromeRevealAnim.from = rest.chromeReveal; chromeRevealAnim.restart(); } }
+    Timer { id: chromeAfterMoment; interval: Theme.handoffMs; onTriggered: { chromeRevealAnim.from = rest.chromeReveal; chromeRevealAnim.restart(); } }
     property var lastMoment: ({})
     Connections { target: Moments; function onNowChanged() { if (Moments.now) rest.lastMoment = Moments.now; } }
     ParallelAnimation {

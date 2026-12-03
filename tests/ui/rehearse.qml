@@ -168,7 +168,7 @@ ShellRoot {
             const more = item.resources || [];
             for (let i = 0; i < more.length; i++) {
                 const h = more[i];
-                if (h instanceof TapHandler && h.enabled && (h.acceptedButtons & Qt.LeftButton)) {
+                if (h instanceof TapHandler && h.enabled && item.enabled && (h.acceptedButtons & Qt.LeftButton)) {
                     const m = h.margin || 0;
                     out.targets.push({ box: box(item, -m, -m, item.width + 2 * m, item.height + 2 * m), how: "tap", clip: here.clip, scroll: here.scroll, path: here.path.join(">"), layer: here.layer });
                 }
