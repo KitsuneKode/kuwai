@@ -30,6 +30,7 @@ Item {
     required property var lock
     property bool preview: false
     property string previewWall: ""
+    property string screenName: ""
 
     readonly property string home: Quickshell.env("HOME")
     readonly property date now: clockFace.now
@@ -45,8 +46,12 @@ Item {
     // Asking for the password, or just showing the time.
     property bool asking: false
     function ask() { asking = true; settle.restart(); entry.focusField(); stir(); }
-    Timer { id: settle; interval: 12000; onTriggered: if (view.lock.password === "" && !view.lock.checking) view.asking = false }
-    Connections { target: view.lock; function onPasswordChanged() { view.stir(); if (view.lock.password !== "") { view.asking = true; settle.restart(); } } }
+    Timer { id: settle; interval: 12000; onTriggered: if (view.lock.password === "" && !view.lock.checking && view.lock.error === "") view.asking = false }
+    Connections {
+        target: view.lock
+        function onPasswordChanged() { view.stir(); if (view.lock.password !== "") { view.asking = true; settle.restart(); } }
+        function onErrorChanged() { if (view.lock.error !== "") view.asking = true; }
+    }
 
     // Unlocking: the blur clears and the wallpaper settles to the desktop's
     // own size while everything on it lifts away; then the lock goes, onto
@@ -59,7 +64,9 @@ Item {
         entered = true;
         enterWait.stop();
         enterAnim.restart();
+        if (!preview) focusGrab.arm();
     }
+    FocusGrabber { id: focusGrab; target: view.preview ? null : entry.inputField }
     Connections { target: view.lock; ignoreUnknownSignals: true; function onSecureChanged() { if (view.lock.secure) view.enter(); } }
     Timer { id: enterWait; interval: Theme.lockClaimMs / 4; running: !view.preview; onTriggered: view.enter() }
     Component.onCompleted: {
@@ -236,7 +243,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Math.round(parent.height * 0.08)
-            width: Theme.lockPillW; height: 76
+            width: Theme.sp(Theme.lockPillW); height: Math.max(Theme.sp(76), entry.implicitHeight)
 
             Rectangle {
                 anchors.centerIn: hint
@@ -302,6 +309,9 @@ Item {
 
     // Volume and brightness keys: their HUD (the session's own is under the lock).
     LockOsd {
+        active: !view.preview && !view.lock.leaving
+        lock: view.lock
+        screenName: view.screenName
         brightnessFeed: true
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 72 }
         z: 50

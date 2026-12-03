@@ -425,28 +425,29 @@ Item {
 
                 Label { x: 4; text: "Brightness"; size: Theme.tCallout; weight: Theme.wSemibold; color: Theme.textSecondary }
                 Repeater {
-                    model: Display.outputs
+                    model: Display.outputNames
                     Column {
                         id: out
-                        required property var modelData
+                        required property string modelData
+                        readonly property var info: Display.outputMap[modelData] || ({ name: modelData, value: 0, internal: false, error: "" })
                         width: column.width
                         spacing: 4
                         Slider {
                             width: parent.width
                             from: 0; to: 100; stepSize: 1
-                            value: out.modelData.value
-                            icon: out.modelData.internal ? "laptop" : "monitor"     // laptop / monitor
-                            label: out.modelData.internal ? "Built-in Display" : (view.modelOf(out.modelData.name) || out.modelData.name)
-                            valueText: Math.round(out.modelData.value) + "%"
-                            fillColor: Qt.rgba(1, 1, 1, 0.42)   // white you can see, like the Warmth fill's weight
-                            onMoved: v => Display.setBrightness(out.modelData.name, v)
+                            value: out.info.value
+                            icon: out.info.internal ? "laptop" : "monitor"
+                            label: out.info.internal ? "Built-in Display" : (view.modelOf(out.info.name) || out.info.name)
+                            valueText: Math.round(out.info.value) + "%"
+                            fillColor: Qt.rgba(1, 1, 1, 0.42)
+                            onMoved: v => Display.setBrightness(out.info.name, v)
                         }
                         Label {
-                            visible: out.modelData.error !== ""
+                            visible: out.info.error !== ""
                             x: 4
                             width: parent.width - 8
                             elide: Text.ElideRight
-                            text: out.modelData.error
+                            text: out.info.error
                             size: Theme.tFootnote
                             color: Theme.caution
                         }
@@ -467,12 +468,13 @@ Item {
                 }
                 Slider {
                     width: parent.width
-                    // Warmer to the right; 6500K is neutral (Night Shift off).
                     from: 6500; to: 2500; stepSize: 100
                     value: Display.temperature
+                    enabled: !Display.nightHeld
+                    dim: Display.nightHeld
                     icon: "sun"
                     label: "Warmth"
-                    valueText: Display.nightOn ? Display.temperature + " K" : "Off"
+                    valueText: Display.nightHeld ? "Held" : (Display.nightOn ? Display.temperature + " K" : "Off")
                     fillColor: Qt.alpha(Theme.orange, 0.28 + 0.4 * Math.max(0, (6500 - Display.temperature) / 4000))
                     onMoved: v => Display.setTemperature(v)
                 }

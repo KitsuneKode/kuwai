@@ -111,6 +111,15 @@ export function isoDateOffset(offsetDays) {
     return y + "-" + m + "-" + d;
 }
 
+export function isoDayDiff(fromIso, toIso) {
+    const a = String(fromIso || "").split("-").map(Number);
+    const b = String(toIso || "").split("-").map(Number);
+    if (a.length !== 3 || b.length !== 3 || a.some(n => !Number.isFinite(n)) || b.some(n => !Number.isFinite(n))) return 0;
+    const msA = Date.UTC(a[0], a[1] - 1, a[2]);
+    const msB = Date.UTC(b[0], b[1] - 1, b[2]);
+    return Math.round((msA - msB) / 86400000);
+}
+
 export function categoryMeta(id) {
     const key = String(id || "uncategorized").toLowerCase();
     const known = CATEGORY_META[key];
@@ -154,7 +163,7 @@ function parseAgents(raw) {
         }));
 }
 
-function parseAppEntry(a) {
+function parseAppEntry(a, checkDailyLimit = true) {
     const lim = Math.max(0, Number(a.limit_seconds) || 0);
     const sec = Math.max(0, Number(a.seconds) || 0);
     return {
@@ -163,7 +172,7 @@ function parseAppEntry(a) {
         category: String(a.category || "uncategorized"),
         seconds: sec,
         limitSeconds: lim,
-        overLimit: !!(a.over_limit || (lim > 0 && sec >= lim)),
+        overLimit: !!(a.over_limit || (checkDailyLimit && lim > 0 && sec >= lim)),
     };
 }
 
@@ -182,7 +191,7 @@ export function parseDay(raw) {
             focus: parseFocus(d.focus),
             switches: Math.max(0, Math.round(Number(d.switches) || 0)),
             pickups: Math.max(0, Math.round(Number(d.pickups) || 0)),
-            apps: Array.isArray(d.apps) ? d.apps.map(parseAppEntry) : [],
+            apps: Array.isArray(d.apps) ? d.apps.map(a => parseAppEntry(a, true)) : [],
             categories: d.categories && typeof d.categories === "object" ? d.categories : {},
             hours: Array.isArray(d.hours) ? d.hours.map(h => ({
                 bucketUtcUs: Number(h.bucket_utc_us) || 0,
@@ -224,7 +233,7 @@ export function parseWeek(raw) {
                 pickups: Math.max(0, Math.round(Number(x.pickups) || 0)),
                 gapCount: Math.max(0, Number(x.gap_count) || 0),
             })) : [],
-            apps: Array.isArray(d.apps) ? d.apps.map(parseAppEntry) : [],
+            apps: Array.isArray(d.apps) ? d.apps.map(a => parseAppEntry(a, false)) : [],
         };
     } catch (e) {
         return null;
@@ -523,16 +532,16 @@ export function categoryChips(apps, totalSeconds) {
         });
 }
 
-export function appRows(apps, totalSeconds, categoryFilter) {
+export function appRows(apps, totalSeconds, categoryFilter, isWeek = false) {
     const filtered = (apps || []).filter(a => !categoryFilter || a.category === categoryFilter);
     const maxSec = filtered.reduce((m, a) => Math.max(m, a.seconds || 0), 0) || 1;
     const denom = totalSeconds > 0 ? totalSeconds : 1;
     return filtered.map(a => {
         const meta = categoryMeta(a.category);
         const lim = a.limitSeconds || 0;
-        const limRatio = lim > 0 ? Math.min(1, a.seconds / lim) : 0;
-        const over = !!(a.overLimit || (lim > 0 && a.seconds >= lim));
-        const near = !over && lim > 0 && limRatio >= 0.85;
+        const limRatio = !isWeek && lim > 0 ? Math.min(1, a.seconds / lim) : 0;
+        const over = !!(a.overLimit || (!isWeek && lim > 0 && a.seconds >= lim));
+        const near = !isWeek && !over && lim > 0 && limRatio >= 0.85;
         const subParts = [meta.label, Math.round(a.seconds / denom * 100) + "%"];
         if (over) subParts.push("Over " + formatDuration(lim));
         else if (lim > 0) subParts.push(formatDuration(lim) + " limit");
@@ -545,7 +554,7 @@ export function appRows(apps, totalSeconds, categoryFilter) {
             seconds: a.seconds,
             timeText: formatDuration(a.seconds),
             pct: Math.round(a.seconds / denom * 100),
-            ratio: lim > 0 ? Math.max(0.06, limRatio) : Math.max(0.04, Math.min(1, a.seconds / maxSec)),
+            ratio: !isWeek && lim > 0 ? Math.max(0.06, limRatio) : Math.max(0.04, Math.min(1, a.seconds / maxSec)),
             limitSeconds: lim,
             overLimit: over,
             nearLimit: near,

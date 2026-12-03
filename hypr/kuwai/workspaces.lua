@@ -90,16 +90,21 @@ function W.block(m)
 		return 0
 	end
 	local mons = hl.get_monitors() or {}
+	local internal_present = has_internal(mons)
 	local plain_key = "wsblock." .. raw_ident(m):gsub("[^%w]", "_")
+	local disambig_key = m.name and ("wsblock." .. (raw_ident(m) .. "@" .. m.name):gsub("[^%w]", "_")) or plain_key
 	local key = "wsblock." .. ident(m, mons):gsub("[^%w]", "_")
+	if key == plain_key and disambig_key ~= plain_key and K.state[disambig_key] ~= nil then
+		key = disambig_key
+	end
 	local b = tonumber(K.state[key])
-	if b then
+	if b and not (b == 0 and internal_present) then
 		return b
 	end
 	if key ~= plain_key then
 		local prev_plain = tonumber(K.state[plain_key])
 		local prev_base = tonumber(K.state["wsbase." .. (m.name or "")])
-		if prev_plain ~= nil and prev_base ~= nil and prev_base == prev_plain * 10 then
+		if prev_plain ~= nil and not (prev_plain == 0 and internal_present) and prev_base ~= nil and prev_base == prev_plain * 10 then
 			local taken = false
 			for _, o in ipairs(mons) do
 				if o.name ~= m.name then
@@ -116,7 +121,7 @@ function W.block(m)
 		end
 	end
 	local used = {}
-	if has_internal(mons) then
+	if internal_present then
 		used[0] = true
 	end
 	for k, v in pairs(K.state) do
@@ -526,7 +531,8 @@ function W.minimize()
 	if not w then
 		return
 	end
-	hidden[#hidden + 1] = w.address
+	local ws_id = w.workspace and w.workspace.id or 1
+	hidden[#hidden + 1] = { addr = w.address, from_ws = ws_id, at = os.time() }
 	hl.dispatch(dsp.window.move({ window = "address:" .. w.address, workspace = "special:minimized", follow = false }))
 end
 
@@ -537,7 +543,9 @@ function W.restore()
 	end
 	local target
 	while #hidden > 0 and not target do
-		target = present[table.remove(hidden)]
+		local entry = table.remove(hidden)
+		local addr = type(entry) == "table" and entry.addr or entry
+		target = present[addr]
 	end
 	if not target then
 		for _, w in pairs(present) do
@@ -554,6 +562,41 @@ function W.restore()
 	local ws = hl.get_active_workspace()
 	hl.dispatch(dsp.window.move({ window = "address:" .. target.address, workspace = ws and ws.id or 1 }))
 	hl.dispatch(dsp.focus({ window = "address:" .. target.address }))
+end
+
+function W.minimized_json()
+	local present = {}
+	local list = windows_on("special:minimized")
+	for _, w in ipairs(list) do
+		present[w.address] = w
+	end
+	local ordered, seen = {}, {}
+	for i = #hidden, 1, -1 do
+		local entry = hidden[i]
+		local addr = type(entry) == "table" and entry.addr or entry
+		if addr and present[addr] and not seen[addr] then
+			seen[addr] = true
+			ordered[#ordered + 1] = {
+				address = addr,
+				from_ws = type(entry) == "table" and (entry.from_ws or 0) or 0,
+				at = type(entry) == "table" and (entry.at or 0) or 0,
+			}
+		end
+	end
+	table.sort(list, function(a, b)
+		return (a.focus_history_id or 99) < (b.focus_history_id or 99)
+	end)
+	for _, w in ipairs(list) do
+		if not seen[w.address] then
+			seen[w.address] = true
+			ordered[#ordered + 1] = { address = w.address, from_ws = 0, at = 0 }
+		end
+	end
+	local out = {}
+	for _, item in ipairs(ordered) do
+		out[#out + 1] = ('{"address":%s,"from_ws":%d,"at":%d}'):format(K.json_str(item.address), item.from_ws, item.at)
+	end
+	return "[" .. table.concat(out, ",") .. "]"
 end
 
 function W.restore_all()
@@ -578,6 +621,7 @@ end
 
 _G.kuwai = _G.kuwai or {}
 kuwai.workspaces = W
+kuwai.minimized_json = W.minimized_json
 local function key_of(m)
 	return ident(m):gsub("[^%w]", "_")
 end

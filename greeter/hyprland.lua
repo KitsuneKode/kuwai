@@ -189,6 +189,8 @@ pcall(hl.config, {
 		disable_hyprland_logo = true,
 		disable_splash_rendering = true,
 		background_color = 0x000000,
+		allow_session_lock_restore = true,
+		lockdead_screen_delay = 5000,
 		session_lock_xray = false,
 	},
 	animations = { enabled = false },

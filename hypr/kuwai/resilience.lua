@@ -4,7 +4,25 @@ local dsp = hl.dsp
 local R = {}
 
 local function internal(m)
-	return m and m.name and m.name:match("^eDP") ~= nil
+	local n = m and m.name or ""
+	return n:match("^eDP") ~= nil or n:match("^LVDS") ~= nil or n:match("^DSI") ~= nil
+end
+
+local auto_panel = nil
+local function resolve_panel()
+	if K.panel then
+		return K.panel
+	end
+	for _, m in ipairs(hl.get_monitors() or {}) do
+		if internal(m) then
+			local mode = (m.width and m.height and m.refresh_rate and m.refresh_rate > 0)
+				and ("%dx%d@%d"):format(m.width, m.height, math.floor(m.refresh_rate + 0.5)) or "preferred"
+			local pos = (m.x ~= nil and m.y ~= nil) and ("%dx%d"):format(m.x, m.y) or "auto"
+			auto_panel = { output = m.name, mode = mode, position = pos, scale = m.scale or "auto" }
+			return auto_panel
+		end
+	end
+	return auto_panel
 end
 
 local function externals()
@@ -31,11 +49,12 @@ local function lid_closed()
 end
 
 local function disable_panel()
-	if not K.panel then
+	local panel = resolve_panel()
+	if not panel then
 		return false
 	end
 	local spec = {}
-	for k, v in pairs(K.panel) do
+	for k, v in pairs(panel) do
 		spec[k] = v
 	end
 	spec.disabled = true
@@ -56,7 +75,7 @@ local function wired_externals()
 	local n = 0
 	for _, c in ipairs((K.gpu or {}).cards or {}) do
 		for _, o in ipairs(c.outputs or {}) do
-			if not o:match("^eDP") then
+			if not (o:match("^eDP") or o:match("^LVDS") or o:match("^DSI")) then
 				n = n + 1
 			end
 		end
@@ -65,8 +84,12 @@ local function wired_externals()
 end
 
 local function panel_off()
+	local panel = resolve_panel()
+	if not panel then
+		return
+	end
 	local spec = {}
-	for k, v in pairs(K.panel) do
+	for k, v in pairs(panel) do
 		spec[k] = v
 	end
 	spec.disabled = true
@@ -74,7 +97,7 @@ local function panel_off()
 end
 
 function R.clamshell_at_load()
-	if K.feature("clamshell") and K.panel and R.lid_closed() and wired_externals() > 0 then
+	if K.feature("clamshell") and resolve_panel() and R.lid_closed() and wired_externals() > 0 then
 		panel_off()
 		return true
 	end
@@ -83,25 +106,27 @@ end
 
 if K.feature("clamshell") then
 	hl.on("monitor.removed", function()
-		if not K.panel or not R.lid_closed() then
+		if not resolve_panel() or not R.lid_closed() then
 			return
 		end
 		hl.timer(function()
-			if not K.shutting_down and R.lid_closed() and externals() == 0 then
-				pcall(hl.monitor, K.panel)
+			local panel = resolve_panel()
+			if not K.shutting_down and panel and R.lid_closed() and externals() == 0 then
+				pcall(hl.monitor, panel)
 			end
 		end, { timeout = 300, type = "oneshot" })
 	end)
 	K.bind("switch:on:Lid Switch", "", function()
-		if externals() > 0 and K.panel then
+		if externals() > 0 and resolve_panel() then
 			panel_off()
 		else
 			hl.exec_cmd(LOCK)
 		end
 	end, { locked = true })
 	K.bind("switch:off:Lid Switch", "", function()
-		if K.panel then
-			pcall(hl.monitor, K.panel)
+		local panel = resolve_panel()
+		if panel then
+			pcall(hl.monitor, panel)
 		end
 	end, { locked = true })
 else
@@ -128,12 +153,13 @@ hl.on("monitor.added", function(m)
 end)
 
 hl.on("monitor.removed", function()
-	if K.feature("clamshell") and externals() == 0 and K.panel and lid_closed() then
+	if K.feature("clamshell") and externals() == 0 and resolve_panel() and lid_closed() then
 		lid_recheck = lid_recheck + 1
 		local mine = lid_recheck
 		hl.timer(function()
-			if mine == lid_recheck and externals() == 0 and K.panel and lid_closed() then
-				pcall(hl.monitor, K.panel)
+			local panel = resolve_panel()
+			if mine == lid_recheck and externals() == 0 and panel and lid_closed() then
+				pcall(hl.monitor, panel)
 				hl.exec_cmd(LOCK)
 			end
 		end, { timeout = 3000, type = "oneshot" })

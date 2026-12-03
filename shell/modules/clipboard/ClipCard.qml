@@ -4,7 +4,7 @@
 // masked. Under it: what it is and when it was copied. A section header
 // (Pinned, Today…) is a slim vertical label between cards.
 //
-// Chosen: a blue ring and a lighter plate, drawn at once (keys step it,
+// Chosen: an accent ring and a subtle tint, drawn at once (keys step it,
 // nothing glides or grows). Hovered: pin / open / delete on the card's
 // corner. Alt held: the ⌥n that pastes it.
 import QtQuick
@@ -76,10 +76,10 @@ Item {
         Rectangle {
             id: plate
             anchors.fill: parent
-            radius: Theme.r4
-            color: card.selected || hover.hovered ? Theme.wash(2) : Theme.wash(1)
-            border.width: card.selected || card.marked ? 2 : 1
-            border.color: card.selected ? Qt.alpha(Theme.blue, 0.85) : card.marked ? Qt.alpha(Theme.accent, 0.7) : Theme.edge(1)
+            radius: Theme.r3
+            color: card.selected ? Qt.alpha(Theme.accent, 0.08) : hover.hovered ? Theme.wash(2) : Theme.wash(1)
+            border.width: card.selected ? 2 : card.marked ? 1.5 : 1
+            border.color: card.selected ? Qt.alpha(Theme.accent, 0.90) : card.marked ? Qt.alpha(Theme.accent, 0.60) : Theme.edge(1)
         }
         HoverHandler { id: hover }
         // Screen readers: one entry of the list; pressing it pastes, as a double click does.
@@ -117,12 +117,12 @@ Item {
             Icon { anchors.centerIn: parent; name: "check"; style: "bold"; size: Theme.sp(Theme.tFootnote); color: Theme.onAccent }
         }
 
-        // Face: the entry itself.
+        // Face: the entry itself (4 px inset inside r3 = concentric r2).
         ClippingRectangle {
             id: face
-            x: 6; y: 6
-            width: parent.width - 12
-            height: parent.height - Theme.sp(40)
+            x: 4; y: 4
+            width: parent.width - 8
+            height: parent.height - Theme.sp(38)
             radius: Theme.r2
             color: card.e && card.e.kind === "color" ? card.panel.colorOf(card.e.preview)
                  : card.e && card.e.kind === "image" ? Qt.rgba(0, 0, 0, 0.25)
@@ -144,6 +144,7 @@ Item {
                 Behavior on opacity { NumberAnimation { duration: Theme.quickMs } }
             }
             Skeleton { anchors.fill: parent; radius: Theme.r2; visible: card.e && card.e.kind === "image" && img.status !== Image.Ready }
+            ImageEdge { radius: Theme.r2; visible: card.e && (card.e.kind === "image" || (card.isFiles && !!(card.file0 && card.file0.preview))) }
 
             // Files: a PDF's first page or the image itself; else its kind.
             Image {
@@ -213,7 +214,7 @@ Item {
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 12 }
                 spacing: 4
                 readonly property var u: card.e && card.e.kind === "link" ? card.e.preview.trim().replace(/^\w+:\/\//, "") : ""
-                Icon { name: "link"; size: Theme.sp(Theme.glyphL); color: Theme.blue }
+                Icon { name: "link"; size: Theme.sp(Theme.glyphL); color: Theme.accent }
                 Label { width: parent.width; elide: Text.ElideRight; text: parent.u ? parent.u.split("/")[0] : ""; size: Theme.tHeadline; weight: Theme.wSemibold }
                 Label { width: parent.width; elide: Text.ElideMiddle; text: parent.u ? "/" + parent.u.split("/").slice(1).join("/") : ""; size: Theme.tFootnote; color: Theme.textTertiary; visible: text.length > 1 }
             }
@@ -254,7 +255,7 @@ Item {
             // Quick actions on hover, Alt numbers while ⌥ is held.
             Row {
                 visible: hover.hovered && !card.panel.altHeld
-                anchors { right: parent.right; top: parent.top; margins: 6 }
+                anchors { right: parent.right; top: parent.top; margins: 4 }
                 spacing: 3
                 Repeater {
                     model: card.e && card.e.dictation ? [
@@ -310,7 +311,8 @@ Item {
         // One line under the face: what it is and when; a file's name; while you search, why it matched.
         Label {
             readonly property bool hit: !!(card.r.m && card.r.m.pos && card.r.m.pos.length) && !card.masked && !card.isFiles
-            anchors { left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12; top: face.bottom; topMargin: Theme.sp(9) }
+            anchors { left: parent.left; right: parent.right; leftMargin: 10; rightMargin: 10; top: face.bottom; bottom: parent.bottom }
+            verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
             textFormat: (card.isFiles && card.file0) || hit ? Text.StyledText : Text.PlainText
             text: !card.e ? ""

@@ -55,3 +55,30 @@ def test_whole_screen_modes_need_only_grim(capture, tmp_path, mode, want):
     files = list(directory.glob('*.png'))
     assert len(files) == 1
     assert files[0].read_text().split() == want
+
+
+def test_locked_session_skips_interactive_picker_and_satty(capture, tmp_path):
+    env, directory = capture
+    tools = tmp_path / 'tools'
+    run = tmp_path / 'run'
+    (run / 'kuwai').mkdir(parents=True)
+    (run / 'kuwai/locked-sig1').touch()
+    satty_hit = tmp_path / 'satty.hit'
+    slurp_hit = tmp_path / 'slurp.hit'
+    (tools / 'hyprctl').write_text('#!/bin/sh\necho \'[{"name":"DP-2","focused":true}]\'\n')
+    (tools / 'slurp').write_text(f'#!/bin/sh\necho hit > {slurp_hit}\necho "10,10 100x100"\n')
+    (tools / 'satty').write_text(f'#!/bin/sh\necho hit > {satty_hit}\n')
+    for t in ('hyprctl', 'slurp', 'satty'):
+        (tools / t).chmod(0o755)
+
+    locked_env = dict(env, XDG_RUNTIME_DIR=str(run), HYPRLAND_INSTANCE_SIGNATURE='sig1', CAPTURE_TEXT='locked-shot')
+
+    r_area = subprocess.run([str(ROOT / 'bin/kuwai-shot'), 'area'], env=locked_env, capture_output=True, text=True, timeout=5)
+    assert r_area.returncode == 0
+    assert not slurp_hit.exists()
+    assert not list(directory.glob('*.png'))
+
+    r_mon = subprocess.run([str(ROOT / 'bin/kuwai-shot'), 'monitor'], env=locked_env, capture_output=True, text=True, timeout=5)
+    assert r_mon.returncode == 0
+    assert len(list(directory.glob('*.png'))) == 1
+    assert not satty_hit.exists()

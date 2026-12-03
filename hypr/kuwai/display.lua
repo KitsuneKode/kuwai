@@ -188,11 +188,11 @@ local function hdr_capable(m, r)
 		end
 		return not internal(m) and r.base.max_luminance ~= nil
 	end
-	if m.hdr == false then
-		return false
+	if type(m.hardware_details) == "table" and m.hardware_details.hdr ~= nil then
+		return m.hardware_details.hdr == true
 	end
-	if m.hdr == true then
-		return true
+	if m.hdr ~= nil then
+		return m.hdr == true
 	end
 	return not internal(m)
 end
@@ -250,49 +250,61 @@ local function original(m)
 	return unruled_base(m), nil
 end
 
-local function apply_screens(preset)
+local function compose_screen(m, r, mons, preset)
+	local shared = r ~= nil and rule_shared(r, mons)
+	local k = screen_key(m, r, mons)
+	local base
+	if r and not shared then
+		local spec = {}
+		for sk, sv in pairs(r.orig) do
+			spec[sk] = sv
+		end
+		base = D.override(spec, m, k)
+		r.base.scale, r.base.mode = base.scale, base.mode
+	else
+		local spec = original(m)
+		spec.output = m.name
+		base = D.override(spec, m, k)
+	end
 	local hdr = D.hdr_active(preset)
+	local mode = mode_for(m, base.mode, preset) or base.mode
+	local cm = (hdr and hdr_capable(m, r)) and "hdredid" or base.cm
+	local icc = preset == "accurate" and D.icc_for(m) or nil
+	local eff = {}
+	for sk, sv in pairs(base) do
+		eff[sk] = sv
+	end
+	if shared or not r then
+		eff.output = m.name
+	end
+	eff.mode = mode
+	if cm ~= nil then
+		eff.cm = cm
+	end
+	if icc then
+		eff.icc = icc
+	end
+	return eff, base, shared, mode, cm, icc
+end
+
+local function apply_screens(preset)
 	local mons = hl.get_monitors() or {}
 	for _, m in ipairs(mons) do
 		local r = rule_for(m)
-		local shared = r ~= nil and rule_shared(r, mons)
-		local k = screen_key(m, r, mons)
-		local base
+		local eff, base, shared, mode, cm, icc = compose_screen(m, r, mons, preset)
 		if r and not shared then
-			base = r.base
-		else
-			local spec = original(m)
-			spec.output = m.name
-			base = D.override(spec, m, k)
-		end
-		local mode = mode_for(m, base.mode, preset) or base.mode
-		local cm = (hdr and hdr_capable(m, r)) and "hdredid" or base.cm
-		if r and not shared then
+			r.ref.scale = eff.scale
 			r.ref.mode = mode
 			r.ref.cm = cm
 		end
-		local icc = preset == "accurate" and D.icc_for(m) or nil
 		local changed = mode ~= base.mode or cm ~= base.cm or icc ~= nil
 		local prev = applied_screens[m.name]
 		local revert = (not r or shared) and prev ~= nil and (prev.mode ~= mode or prev.cm ~= cm or prev.icc ~= icc)
 		if changed or revert then
-			local spec = {}
-			for sk, sv in pairs(base) do
-				spec[sk] = sv
+			if eff.cm == nil and revert and prev.cm ~= nil then
+				eff.cm = "srgb"
 			end
-			if shared or not r then
-				spec.output = m.name
-			end
-			spec.mode = mode
-			if cm ~= nil then
-				spec.cm = cm
-			elseif revert and prev.cm ~= nil then
-				spec.cm = "srgb"
-			end
-			if icc then
-				spec.icc = icc
-			end
-			pcall(raw_monitor, spec)
+			pcall(raw_monitor, eff)
 			if not r or shared then
 				applied_screens[m.name] = changed and { mode = mode, cm = cm, icc = icc } or nil
 			end
@@ -486,18 +498,15 @@ end
 
 local function apply_override(m)
 	local mons = hl.get_monitors() or {}
-	local spec, r = original(m)
-	local shared = r ~= nil and rule_shared(r, mons)
-	local k = screen_key(m, r, mons)
-	if shared or not r then
-		spec.output = m.name
+	local r = rule_for(m)
+	local eff, _, shared, mode, cm, icc = compose_screen(m, r, mons, D.current())
+	local ok = pcall(raw_monitor, eff)
+	if ok and r and not shared then
+		r.ref.scale, r.ref.mode, r.ref.cm = eff.scale, mode, cm
+	elseif ok and (not r or shared) then
+		applied_screens[m.name] = { mode = mode, cm = cm, icc = icc }
 	end
-	local applied = D.override(spec, m, k)
-	if r and not shared then
-		r.base.scale, r.base.mode = applied.scale, applied.mode
-		r.ref.scale, r.ref.mode = applied.scale, applied.mode
-	end
-	return pcall(raw_monitor, applied), applied
+	return ok, eff
 end
 
 function kuwai.screen(name, field, value)
@@ -507,6 +516,8 @@ function kuwai.screen(name, field, value)
 	end
 	local mons = hl.get_monitors() or {}
 	local k = screen_key(m, rule_for(m), mons)
+	local prev_scale = K.state[k .. ".scale"]
+	local prev_rate = K.state[k .. ".rate"]
 	if field == "reset" then
 		K.set_state(k .. ".scale", nil)
 		K.set_state(k .. ".rate", nil)
@@ -517,21 +528,34 @@ function kuwai.screen(name, field, value)
 		end
 		K.set_state(k .. ".scale", ("%g"):format(n))
 	elseif field == "rate" then
-		local n, ok = tonumber(value), false
+		local n, matched = tonumber(value), nil
 		for _, am in ipairs(m.available_modes or {}) do
-			if am.width == m.width and am.height == m.height and n and math.abs(am.refresh_rate - n) < 0.5 then
-				ok = true
+			if am.width == m.width and am.height == m.height and n then
+				if math.abs(am.refresh_rate - n) < 0.02 then
+					matched = am.refresh_rate
+					break
+				elseif not matched and math.abs(am.refresh_rate - n) < 0.5 then
+					matched = am.refresh_rate
+				end
 			end
 		end
-		if not ok then
+		if not matched then
 			return ("%s has no %s Hz at %dx%d"):format(name, tostring(value), m.width, m.height)
 		end
-		K.set_state(k .. ".rate", ("%g"):format(n))
+		local rate_str = math.abs(matched - math.floor(matched + 0.5)) < 0.01
+			and tostring(math.floor(matched + 0.5))
+			or (("%.2f"):format(matched):gsub("0+$", ""):gsub("%.$", ""))
+		K.set_state(k .. ".rate", rate_str)
 	else
 		return "usage: scale N | rate HZ | reset"
 	end
 	local ok, applied = apply_override(m)
-	return ok and (name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)) or ("couldn't apply it to " .. name)
+	if not ok then
+		K.set_state(k .. ".scale", prev_scale)
+		K.set_state(k .. ".rate", prev_rate)
+		return "couldn't apply it to " .. name
+	end
+	return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
 end
 
 function kuwai.screens_json()

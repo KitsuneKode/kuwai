@@ -61,23 +61,20 @@ test('full-width edge swipes sit behind controls (click-safe) while a dedicated 
   expect(edge).not.toMatch(/WheelHandler/);
 });
 
-test('the grabber has a faint 32 x 3 handle and a single unclipped window-level touchpad wheel handler keeps hit bounds stable while shrinking', () => {
+test('the grabber has a 32 x 3 drag-only handle (no click-close, no panel scroll hijack) and a passive mask keeps hit bounds stable while shrinking', () => {
   expect(edge).toMatch(/property bool grabber: false/);
   expect(edge).toMatch(/width: 32; height: 3; radius: height \/ 2/);
-  expect(bar).toMatch(/id: panelWheelHandler/);
+  expect(edge).toMatch(/dragThreshold: 4/);
+  expect(edge).toMatch(/fling\.add\(0, 0\)/);
+  expect(edge).not.toMatch(/TapHandler/);
   expect(bar).toMatch(/id: panelWheelMask/);
-  expect(bar).toMatch(/Region \{ item: win\.panelHere && win\.panelTracking \? panelWheelMask : null \}/);
-  expect((bar.match(/win\.wheelSwipe\(up\)/g) || []).length).toBe(1);
+  expect(bar).not.toMatch(/id: panelWheelHandler/);
+  expect(bar).toMatch(/Region \{ item: \(win\.panelHere && win\.panelTracking\) \|\| \(win\.grown && win\.glanceDragging\) \? panelWheelMask : null \}/);
 });
 
-test('a two-finger swipe tracks with no 90 px dead zone through the single non-blocking click-free handler', () => {
-  expect(bar).not.toMatch(/if \(sum < 90\) return/);
-  const h = bar.slice(bar.indexOf('id: panelWheelHandler'), bar.indexOf('id: notchBand'));
-  expect(h).toMatch(/acceptedButtons: Qt\.NoButton/);
-  expect(h).toMatch(/hoverEnabled: false/);
-  expect(h).toMatch(/PanelSwipe\.isTouchpadWheel\(/);
-  expect(h).toMatch(/wheel\.accepted = false/);
-  expect(h).toMatch(/win\.wheelSwipe\(up\)/);
+test('open panels do not hijack scroll events to close, leaving scrolling strictly to panel content', () => {
+  expect(bar).not.toMatch(/function wheelSwipe\(/);
+  expect(bar).not.toMatch(/onWheel:[\s\S]*wheelSwipe/);
 });
 
 test('a click on the notch closes the open panel, and the notch takes input while it shows', () => {
@@ -103,9 +100,22 @@ test('wheelUpDelta respects Wayland natural scrolling and phased touchpad frames
   expect(isTouchpadWheel(4, 0, 0, 0, 0, 0)).toBe(true);
   expect(isTouchpadWheel(1, -12, 0, 0, 0, 0)).toBe(true);
   expect(bar).toMatch(/PanelSwipe\.wheelUpDelta\(/);
-  expect(bar).toMatch(/win\.hasScrollable\(panelLoader\.item/);
   const caps = readFileSync(new URL('../../shell/modules/island/Capsules.qml', import.meta.url), 'utf8');
   expect(caps).toMatch(/^Item \{\n\s+id: caps/m);
   expect(caps).toMatch(/id: pillRow/);
   expect(caps).toMatch(/PanelSwipe\.isTouchpadWheel\(/);
+});
+
+test('clipboard panel uses accent theming, concentric r3/r2 cards, keeps the leading header unclipped, and supports drag-up close', () => {
+  const clip = readFileSync(new URL('../../shell/modules/clipboard/ClipboardPanel.qml', import.meta.url), 'utf8');
+  const card = readFileSync(new URL('../../shell/modules/clipboard/ClipCard.qml', import.meta.url), 'utf8');
+  const dp = readFileSync(new URL('../../shell/modules/clipboard/DatePicker.qml', import.meta.url), 'utf8');
+  const ql = readFileSync(new URL('../../shell/modules/clipboard/QuickLook.qml', import.meta.url), 'utf8');
+  for (const src of [clip, card, dp, ql]) expect(src).not.toMatch(/Theme\.blue\b/);
+  expect(card).toMatch(/radius: Theme\.r3/);
+  expect(card).toMatch(/radius: Theme\.r2/);
+  expect(clip).toMatch(/i === 1 && rows\[0\] && rows\[0\]\.header/);
+  expect(clip).toMatch(/leftMargin: 16/);
+  expect(clip).toMatch(/id: clipGrabber/);
+  expect(clip).toMatch(/LiquidRim \{/);
 });

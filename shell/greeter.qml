@@ -247,12 +247,14 @@ ShellRoot {
     // The session lock: one surface per screen, keyboard on whichever has
     // the pointer, and nothing else drawn or reachable meanwhile.
     WlSessionLock {
+        id: sessionLock
         onSecureChanged: if (secure && Quickshell.env("KUWAI_GREETER_RUN"))
             Quickshell.execDetached([root.greeterStart, "--ready"])
         locked: Greetd.available && root.locked
         WlSessionLockSurface {
+            id: greeterSurface
             color: "black"
-            GreeterView { anchors.fill: parent; lock: root }
+            GreeterView { anchors.fill: parent; lock: root; screenName: greeterSurface.screen ? greeterSurface.screen.name : "" }
             Rectangle {
                 anchors.fill: parent
                 color: "black"
@@ -260,6 +262,15 @@ ShellRoot {
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: root.dimmed ? Theme.ambientFadeMs : Theme.exitMs } }
             }
+        }
+    }
+    Timer {
+        id: lockClaimGuard
+        interval: Theme.lockClaimMs
+        running: Greetd.available && root.locked && !sessionLock.secure && !root.leaving
+        onTriggered: {
+            root.trace("lock-claim-timeout");
+            Qt.quit();
         }
     }
 
@@ -316,6 +327,7 @@ ShellRoot {
     }
     Timer { running: root.demo === "leave"; interval: root.film ? 300 : 2000; onTriggered: root.leaving = true }
     Component.onCompleted: {
+        Quickshell.watchFiles = false;
         if (demo === "typing" || demo === "checking") password = "hunter22";
         if (demo === "checking") checking = true;
         if (demo === "error") { error = "Incorrect password"; failures = 1; }

@@ -79,7 +79,7 @@ Item {
     // Backdrop: the shelf steps back.
     Rectangle {
         anchors.fill: parent
-        radius: 24
+        radius: 30
         color: Qt.rgba(0.05, 0.05, 0.07, 0.78 * Math.min(1, t.value))
         MouseArea { anchors.fill: parent; enabled: ql.open; onClicked: ql.panel.setMode("browse") }
         Accessible.role: Accessible.Button
@@ -94,11 +94,11 @@ Item {
         y: ql.lerp(ql.from.y, ql.to.y, t.value)
         width: Math.max(1, ql.lerp(ql.from.width, ql.to.width, t.value))
         height: Math.max(1, ql.lerp(ql.from.height, ql.to.height, t.value))
-        radius: ql.lerp(13, ql.isImage ? 14 : 18, Math.min(1, t.value))
+        radius: ql.lerp(Theme.r2, Theme.r3, Math.min(1, t.value))
         color: ql.isColor && ql.entry ? ql.panel.colorOf(ql.entry.preview)
              : ql.isImage ? Qt.rgba(0, 0, 0, 0.3) : Qt.rgba(0.13, 0.13, 0.16, 0.97)
         border.width: 1
-        border.color: ql.editing ? Qt.alpha(Theme.blue, 0.6) : Qt.rgba(1, 1, 1, 0.10 * Math.min(1, t.value))
+        border.color: ql.editing ? Qt.alpha(Theme.accent, 0.65) : Qt.rgba(1, 1, 1, 0.10 * Math.min(1, t.value))
 
         Image {
             visible: ql.isImage
@@ -171,7 +171,7 @@ Item {
                 wrapMode: TextEdit.Wrap
                 text: ql.rich ? (ql.rendered.html || "") : ""
                 color: Theme.textPrimary
-                selectionColor: Qt.alpha(Theme.blue, 0.5)
+                selectionColor: Qt.alpha(Theme.accent, 0.45)
                 font.family: Theme.fontText
                 font.pixelSize: Theme.sp(Theme.tCallout)
                 onLinkActivated: link => { if (/^(https?:\/\/|mailto:)/i.test(link)) Apps.open(link); }   // the web and mail only: a copied text can carry any scheme
@@ -208,7 +208,7 @@ Item {
                 wrapMode: TextEdit.Wrap
                 text: ql.masked ? "•".repeat(32) : (ql.full || (ql.entry ? ql.entry.preview : ""))
                 color: ql.masked ? Theme.textTertiary : Theme.textPrimary
-                selectionColor: Qt.alpha(Theme.blue, 0.5)
+                selectionColor: Qt.alpha(Theme.accent, 0.45)
                 font.family: ql.entry && (ql.entry.kind === "code" || ql.rendered.kind === "code") ? Theme.fontMono : Theme.fontText
                 font.pixelSize: Theme.sp(ql.entry && (ql.entry.kind === "code" || ql.rendered.kind === "code") ? Theme.tBody : Theme.tHeadline)
                 renderType: Text.NativeRendering

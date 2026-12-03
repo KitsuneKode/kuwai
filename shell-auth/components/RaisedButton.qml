@@ -12,12 +12,13 @@ Item {
 
     implicitHeight: Theme.sp(34)
     implicitWidth: Math.max(Theme.sp(88), row.implicitWidth + Theme.s6 + Theme.s1)
+    readonly property real radius: Math.min(height / 2, Theme.r3)
 
     readonly property bool pressed: area.pressed && enabled
     readonly property bool lit: area.containsMouse && enabled
-    readonly property color fill: !enabled ? Theme.wash(1)
+    readonly property color fill: !enabled ? Theme.wash(2)
         : kind === "danger" ? Theme.redFill
-        : kind === "secondary" ? Theme.pill
+        : kind === "secondary" ? Theme.wash(2)
         : Qt.colorEqual(Theme.accent, Theme.blue) ? Theme.blueFill : Theme.accentFill
     readonly property bool solid: enabled && kind !== "secondary"
     readonly property color ink: !enabled ? Theme.textTertiary
@@ -27,40 +28,34 @@ Item {
     Item {
         id: plate
         anchors.fill: parent
-        scale: b.pressed ? Theme.pressScaleSmall : 1
+        scale: b.pressed ? Theme.pressScale : 1
         Behavior on scale { NumberAnimation { duration: b.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
-        Repeater {
-            model: b.solid ? 3 : 1
-            Rectangle {
-                required property int index
-                readonly property real s: index * 2
-                x: -s; y: -s + 1 + index * 2
-                width: plate.width + s * 2; height: plate.height + s * 2
-                radius: height / 2
-                color: Qt.rgba(0, 0, 0, (b.pressed ? 0.04 : 0.12) / (index + 1))
-                Behavior on color { ColorAnimation { duration: Theme.uiMs } }
-            }
+        Rectangle {
+            y: b.pressed ? 1 : 2
+            width: plate.width
+            height: plate.height
+            radius: b.radius
+            visible: b.enabled
+            color: Qt.rgba(0, 0, 0, b.pressed ? 0.22 : 0.45)
+            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         }
         Rectangle {
             id: face
+            readonly property color base: b.lit && b.solid ? Qt.lighter(b.fill, 1.07) : b.lit ? Theme.wash(4) : b.fill
             anchors.fill: parent
-            radius: height / 2
-            color: b.lit && b.solid ? Qt.lighter(b.fill, 1.08) : b.lit ? Theme.wash(4) : b.fill
-            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-            border.width: 1
-            border.color: b.solid ? Qt.darker(b.fill, 1.45) : Theme.edge(1)
-        }
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 1
-            radius: height / 2
-            opacity: b.pressed ? 0.4 : 1
+            radius: b.radius
             gradient: Gradient {
-                GradientStop { position: 0.0; color: b.solid ? Theme.glassRim0 : Theme.glassRim1 }
-                GradientStop { position: 0.08; color: b.solid ? Theme.glassRim1 : Theme.wash(0) }
-                GradientStop { position: 0.5; color: Theme.glassRim3 }
-                GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, b.solid ? 0.08 : 0.04) }
+                GradientStop { position: 0.0; color: b.enabled ? (b.solid ? face.base : Qt.lighter(face.base, 1.16)) : face.base }
+                GradientStop { position: 1.0; color: b.enabled && b.solid ? Qt.darker(face.base, 1.10) : face.base }
+            }
+            border.width: 1
+            border.color: b.activeFocus ? Theme.accent : (b.solid ? Qt.darker(b.fill, 1.18) : Theme.edge(3))
+            Rectangle {
+                visible: b.enabled
+                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Math.max(4, b.radius * 0.55); rightMargin: Math.max(4, b.radius * 0.55); topMargin: 1 }
+                height: 1
+                color: Theme.wash(b.solid ? 2 : 3)
             }
         }
     }
@@ -74,7 +69,7 @@ Item {
             visible: b.glyph !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: b.glyph
-            font.family: Theme.fontGlyph; font.pixelSize: b.size
+            font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(b.size)
             color: b.ink
         }
         Label {
@@ -92,7 +87,9 @@ Item {
         cursorShape: b.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: if (b.enabled) b.clicked()
     }
+    activeFocusOnTab: b.enabled
     Accessible.role: Accessible.Button
     Accessible.name: b.text
     Accessible.onPressAction: if (b.enabled) b.clicked()
+    Keys.onPressed: e => { if (b.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { b.clicked(); e.accepted = true; } }
 }

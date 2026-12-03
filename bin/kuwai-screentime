@@ -3,6 +3,7 @@
 import argparse
 import csv
 import datetime as dt
+import fcntl
 import io
 import json
 import os
@@ -114,6 +115,16 @@ def parse_timestamp(val):
     return None
 
 
+def dbus_label_escape(text):
+    out = []
+    for i, ch in enumerate(str(text or "")):
+        if (i == 0 and ch.isdigit()) or not (ch.isascii() and ch.isalnum()):
+            out.append(f"_{ord(ch):02x}")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
 def current_logind_session_marker():
     sid = os.environ.get("XDG_SESSION_ID", "").strip()
     if not sid:
@@ -131,9 +142,42 @@ def current_logind_session_marker():
                 sid = best
         except (OSError, subprocess.SubprocessError):
             pass
-    if sid:
-        return f"/org/freedesktop/login1/session/_{sid}", sid
-    return None, ""
+    if not sid:
+        return None, ""
+    try:
+        r = subprocess.run(
+            ["busctl", "--system", "call", "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "GetSession", "s", sid],
+            capture_output=True, text=True, timeout=2,
+        )
+        if r.returncode == 0:
+            parts = r.stdout.strip().split('"')
+            if len(parts) >= 2 and parts[1].startswith("/org/freedesktop/login1/session/"):
+                return parts[1], sid
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return f"/org/freedesktop/login1/session/{dbus_label_escape(sid)}", sid
+
+
+def query_logind_session_state(sid):
+    state = {"locked": False, "idle": False, "active": True}
+    if not sid:
+        return state
+    try:
+        r = subprocess.run(
+            ["loginctl", "show-session", sid, "-p", "LockedHint", "-p", "IdleHint", "-p", "Active"],
+            capture_output=True, text=True, timeout=2,
+        )
+        if r.returncode == 0:
+            for line in r.stdout.splitlines():
+                if line.startswith("LockedHint="):
+                    state["locked"] = line.split("=", 1)[1].strip().lower() == "yes"
+                elif line.startswith("IdleHint="):
+                    state["idle"] = line.split("=", 1)[1].strip().lower() == "yes"
+                elif line.startswith("Active="):
+                    state["active"] = line.split("=", 1)[1].strip().lower() != "no"
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return state
 
 
 def hypr_monitors_dpms():
@@ -181,7 +225,7 @@ def agent_activity_providers():
                         items = doc.get("items") or []
                         matched = False
                         for it in items:
-                            if isinstance(it, dict) and it.get("status") == "working":
+                            if isinstance(it, dict) and it.get("status") in ("working", "running"):
                                 prov = it.get("provider") or it.get("agent") or "t3"
                                 found.add(normalize_agent_provider(prov))
                                 matched = True
@@ -227,6 +271,29 @@ def lock_flag_path():
     return state_dir() / "screentime.locked"
 
 
+def watch_lock_path():
+    return state_dir() / "screentime.watch.lock"
+
+
+def is_watcher_running():
+    lp = watch_lock_path()
+    if not lp.exists():
+        return False
+    fd = None
+    try:
+        fd = os.open(str(lp), os.O_RDWR)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        return False
+    except BlockingIOError:
+        return True
+    except OSError:
+        return False
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
 def read_idle_flag():
     p = idle_flag_path()
     if not p.exists():
@@ -241,6 +308,14 @@ def read_idle_flag():
 
 
 def run_watch(db_path):
+    lock_file = watch_lock_path()
+    lock_file.parent.mkdir(parents=True, exist_ok=True)
+    lock_fd = os.open(str(lock_file), os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(lock_fd)
+        return 0
     cfg = load_user_config()
     aliases = cfg.get("aliases") or {}
     overrides = cfg.get("categories") or {}
@@ -255,12 +330,15 @@ def run_watch(db_path):
     epoch_id = store.start_epoch(boot_id(), mono, utc, zone)
     reducer = ScreenTimeReducer()
     reducer.paused = pause_flag_path().exists()
+    session_marker, session_id = current_logind_session_marker()
+    init_logind = query_logind_session_state(session_id)
     flag_idle, _ = read_idle_flag()
     flag_locked = lock_flag_path().exists()
-    logind_idle = False
-    logind_locked = False
-    reducer.idle = flag_idle
-    reducer.locked = flag_locked
+    logind_idle = init_logind["idle"]
+    logind_locked = init_logind["locked"]
+    reducer.idle = flag_idle or logind_idle
+    reducer.locked = flag_locked or logind_locked
+    reducer.session_active = init_logind["active"]
     monitor_dpms = hypr_monitors_dpms()
     if monitor_dpms and not any(monitor_dpms.values()):
         reducer.display_off = True
@@ -268,10 +346,10 @@ def run_watch(db_path):
     pending_closed = []
     pending_gaps = []
     notified_limits = set()
-    session_marker, session_id = current_logind_session_marker()
     last_flush = mono
     last_beat = mono
     last_poll = mono
+    last_logind_retry = mono
     stop_flag = [False]
 
     def on_stop(*_):
@@ -296,7 +374,7 @@ def run_watch(db_path):
                 send_limit_nudge(app["label"], app["limit_seconds"])
 
     def flush_store(force=False):
-        nonlocal last_flush
+        nonlocal last_flush, epoch_id
         m, _, u = now_clocks()
         state_spans = reducer.drain_state_spans()
         agent_spans = reducer.drain_agent_spans()
@@ -304,7 +382,7 @@ def run_watch(db_path):
         has_work = bool(pending_closed or pending_gaps or state_spans or agent_spans or switches or pickups)
         if not force and not has_work and (m - last_flush) < 30_000_000:
             return
-        store.commit_batch(
+        ok = store.commit_batch(
             epoch_id,
             pending_closed,
             pending_gaps,
@@ -315,6 +393,15 @@ def run_watch(db_path):
             pickups=pickups,
             metric_utc_us=u,
         )
+        if not ok:
+            epoch_id = store.start_epoch(boot_id(), m, u, zone)
+            store.commit_batch(
+                epoch_id,
+                [],
+                [],
+                reducer.open_span,
+                metric_utc_us=u,
+            )
         pending_closed.clear()
         pending_gaps.clear()
         last_flush = m
@@ -380,7 +467,7 @@ def run_watch(db_path):
             return True
         if "/org/freedesktop/login1/session/" not in line:
             return True
-        return session_marker in line or (session_id and f"/session/{session_id}" in line)
+        return (session_marker + ":") in line or (session_marker + " ") in line or line.rstrip().endswith(session_marker)
 
     def sync_presence_gates(m, u, b, idle_backdate_us=0):
         want_locked = logind_locked or flag_locked
@@ -426,20 +513,44 @@ def run_watch(db_path):
         elif "'IdleHint': <false>" in line:
             logind_idle = False
             sync_presence_gates(m, u, b)
+        elif "'Active': <false>" in line:
+            c, g = reducer.set_gate("session_active", False, m, u, b)
+            pending_closed.extend(c)
+            pending_gaps.extend(g)
+            reanchor_if_sleep_jump(g, m, u)
+        elif "'Active': <true>" in line:
+            c, g = reducer.set_gate("session_active", True, m, u, b)
+            pending_closed.extend(c)
+            pending_gaps.extend(g)
+            reanchor_if_sleep_jump(g, m, u)
 
     logind = None
     logind_fd = None
     logind_buf = ""
-    try:
-        logind = subprocess.Popen(
-            ["setpriv", "--pdeathsig", "KILL", "--", "gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1"],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        )
-        if logind.stdout is not None:
-            logind_fd = logind.stdout.fileno()
-            os.set_blocking(logind_fd, False)
-    except OSError:
-        logind = None
+
+    def start_logind_monitor():
+        nonlocal logind, logind_fd, logind_buf
+        if logind is not None:
+            try:
+                logind.terminate()
+                logind.wait(timeout=1)
+            except (OSError, subprocess.SubprocessError):
+                pass
+            logind = None
+        logind_fd = None
+        logind_buf = ""
+        try:
+            logind = subprocess.Popen(
+                ["setpriv", "--pdeathsig", "KILL", "--", "gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1"],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            )
+            if logind.stdout is not None:
+                logind_fd = logind.stdout.fileno()
+                os.set_blocking(logind_fd, False)
+        except OSError:
+            logind = None
+
+    start_logind_monitor()
 
     sock = None
     buf = ""
@@ -523,6 +634,17 @@ def run_watch(db_path):
                 flag_idle = next_flag_idle
                 flag_locked = next_flag_locked
                 sync_presence_gates(m, u, b, idle_backdate_us=backdate_us)
+            if logind_fd is None and (m - last_logind_retry) >= 10_000_000:
+                last_logind_retry = m
+                start_logind_monitor()
+                fresh_logind = query_logind_session_state(session_id)
+                logind_idle = fresh_logind["idle"]
+                logind_locked = fresh_logind["locked"]
+                if fresh_logind["active"] != reducer.session_active:
+                    c, g = reducer.set_gate("session_active", fresh_logind["active"], m, u, b)
+                    pending_closed.extend(c)
+                    pending_gaps.extend(g)
+                sync_presence_gates(m, u, b)
             if (m - last_poll) >= 15_000_000:
                 last_poll = m
                 if not reducer.sleeping and not reducer.paused:
@@ -548,6 +670,11 @@ def run_watch(db_path):
         if logind:
             logind.terminate()
         store.close()
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        except OSError:
+            pass
+        os.close(lock_fd)
     return 0
 
 
@@ -635,13 +762,15 @@ def main(argv):
         return 0
     if args.cmd == "status":
         paused = pause_flag_path().exists()
+        running = is_watcher_running()
         exists = db.exists()
         size = db.stat().st_size if exists else 0
-        out = {"db": str(db), "exists": exists, "size_bytes": size, "paused": paused, "zone": zone}
+        out = {"db": str(db), "exists": exists, "size_bytes": size, "paused": paused, "running": running, "zone": zone}
         if args.json:
             print(json.dumps(out))
         else:
-            print(f"screentime: {'paused' if paused else 'active'} · zone {zone} · db {size} B")
+            state_lbl = "paused" if paused else ("active" if running else "stopped")
+            print(f"screentime: {state_lbl} · zone {zone} · db {size} B")
         return 0
 
     store = ScreenTimeStore(db, overrides=cfg.get("categories") or {})

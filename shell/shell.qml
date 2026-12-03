@@ -45,10 +45,16 @@ ShellRoot {
     // The dev tree keeps live reload for editing.
     // And after a crash Quickshell re-execs in place (same PID): the run
     // before it left its helpers running as our children. Stop those once.
+    readonly property bool devWatch: !Quickshell.shellDir.includes("/.local/share/kuwai/")
+    function syncWatchFiles() { Quickshell.watchFiles = devWatch && !lockMod.locked; }
     Component.onCompleted: {
         console.info("kuwai-handoff", Quickshell.env("KUWAI_HANDOFF_ID") || "unknown", "shell-config-loaded");
-        Quickshell.watchFiles = !Quickshell.shellDir.includes("/.local/share/kuwai/");
+        syncWatchFiles();
         reaper.running = true;
+    }
+    Connections {
+        target: lockMod
+        function onLockedChanged() { syncWatchFiles(); }
     }
     property string _fontSyncSig: ""
     readonly property string _wantFontSig: Settings.fontProfile + "|" + Settings.monoFont + "|" + (Settings.appsUseKuwaiFonts ? "1" : "0")

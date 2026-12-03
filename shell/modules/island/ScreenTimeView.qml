@@ -23,8 +23,22 @@ FocusScope {
     height: implicitHeight
     focus: true
 
-    Component.onCompleted: ScreenTime.watch()
-    Component.onDestruction: ScreenTime.unwatch()
+    function syncInnerBack() {
+        if (inAppDetail && visible) {
+            Island.innerBack = () => ScreenTime.closeApp();
+            Island.innerBackLabel = "Screen Time";
+        } else if (Island.innerBackLabel === "Screen Time") {
+            Island.innerBack = null;
+            Island.innerBackLabel = "";
+        }
+    }
+    onInAppDetailChanged: syncInnerBack()
+    onVisibleChanged: syncInnerBack()
+    Component.onCompleted: { ScreenTime.watch(); syncInnerBack(); }
+    Component.onDestruction: {
+        ScreenTime.unwatch();
+        if (Island.innerBackLabel === "Screen Time") { Island.innerBack = null; Island.innerBackLabel = ""; }
+    }
 
     function toneColor(name) {
         if (name === "accent") return Theme.accent;
@@ -65,7 +79,7 @@ FocusScope {
                 id: summaryBar
                 width: parent.width
                 spacing: Theme.s2
-                visible: !st.inAppDetail && (st.view === "ready" || st.view === "loading")
+                visible: !st.inAppDetail && (st.view === "ready" || st.view === "loading" || st.view === "empty")
 
                 Column {
                     id: totalCol
@@ -79,7 +93,7 @@ FocusScope {
                         phase: st.sheen
                     }
                     Row {
-                        visible: st.view === "ready"
+                        visible: st.view === "ready" || st.view === "empty"
                         width: parent.width
                         spacing: Theme.s2
                         Label {
@@ -108,7 +122,7 @@ FocusScope {
                         }
                     }
                     Label {
-                        visible: st.view === "ready"
+                        visible: st.view === "ready" || st.view === "empty"
                         width: parent.width
                         elide: Text.ElideRight
                         text: ScreenTime.subText
@@ -975,7 +989,8 @@ FocusScope {
                                 HoverHandler { id: limHover }
                                 MouseArea {
                                     anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
+                                    enabled: ScreenTime.appReady || ScreenTime.staged
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                     onClicked: ScreenTime.setAppLimit(ScreenTime.selectedApp, limChip.modelData.id)
                                     Accessible.role: Accessible.RadioButton
                                     Accessible.name: "Limit " + limChip.modelData.label
@@ -1018,7 +1033,8 @@ FocusScope {
                                 HoverHandler { id: catPickHover }
                                 MouseArea {
                                     anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
+                                    enabled: ScreenTime.appReady || ScreenTime.staged
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                     onClicked: ScreenTime.setAppCategory(ScreenTime.selectedApp, catPick.modelData.id)
                                     Accessible.role: Accessible.RadioButton
                                     Accessible.name: "Category " + catPick.modelData.label

@@ -367,7 +367,10 @@ function kuwai.where()
 	local focused = hl.get_active_monitor()
 	local pointer
 	for _, m in ipairs(hl.get_monitors() or {}) do
-		local w, h = m.width / (m.scale or 1), m.height / (m.scale or 1)
+		local rot = (m.transform or 0) % 2 == 1
+		local pw = rot and m.height or m.width
+		local ph = rot and m.width or m.height
+		local w, h = pw / (m.scale or 1), ph / (m.scale or 1)
 		if p and p.x >= m.x and p.y >= m.y and p.x < m.x + w and p.y < m.y + h then
 			pointer = m.name
 		end
