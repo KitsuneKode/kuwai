@@ -62,7 +62,6 @@ Singleton {
     }
 
     property color accent: blue
-    Behavior on accent { ColorAnimation { duration: root.artMs; easing.type: Easing.OutCubic } }
     function luminance(c) {
         function linear(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
         return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
@@ -141,6 +140,8 @@ Singleton {
         kuwaiLookState.reload();
         kuwaiLook.reload();
         statercFile.reload();
+        if (themeDcol.path !== "") themeDcol.reload();
+        if (themeKitty.path !== "") themeKitty.reload();
         wallDcol.reload();
         prefsFile.reload();
         stateFile.reload();
@@ -157,7 +158,13 @@ Singleton {
             const n = t.match(/^HYDE_THEME="?([^"\n]+)"?/m);
             const rawTheme = n ? n[1].trim() : "";
             root.colorMode = m ? parseInt(m[1]) : 0;
-            root.themeName = rawTheme && /^[A-Za-z0-9 ._+-]+$/.test(rawTheme) && rawTheme.indexOf("..") < 0 ? rawTheme : "";
+            const nextTheme = rawTheme && /^[A-Za-z0-9 ._+-]+$/.test(rawTheme) && rawTheme.indexOf("..") < 0 ? rawTheme : "";
+            const sameTheme = nextTheme === root.themeName;
+            root.themeName = nextTheme;
+            if (sameTheme && nextTheme !== "") {
+                themeDcol.reload();
+                themeKitty.reload();
+            }
             root.recolor();
         }
     }

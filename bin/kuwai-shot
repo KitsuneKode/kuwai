@@ -26,6 +26,12 @@ notify() { [ -x "$NOTIFY" ] && "$NOTIFY" "$@" || command -v notify-send >/dev/nu
 
 mode="${1:-area}"
 case "$mode" in area|quick|freeze|window|delay|ocr|monitor|all) ;; *) usage; exit 2 ;; esac
+lock_flag="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/kuwai/locked-${HYPRLAND_INSTANCE_SIGNATURE:-session}"
+locked=0
+[ -e "$lock_flag" ] && locked=1
+if [ "$locked" -eq 1 ]; then
+    case "$mode" in area|quick|freeze|window|ocr) exit 0 ;; esac
+fi
 dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
 mkdir -p "$dir" || exit 1
 out=$(mktemp "$dir/Screenshot_$(date +%Y%m%d_%H%M%S)_XXXXXX.png") || exit 1
@@ -56,7 +62,15 @@ pick() {
 
 if [ "$mode" = area ] || [ "$mode" = quick ] || [ "$mode" = freeze ]; then
     frz=""
-    if [ "$mode" = freeze ]; then hyprpicker -r -z >/dev/null 2>&1 & frz=$!; sleep 0.15; fi
+    if [ "$mode" = freeze ]; then
+        if command -v setpriv >/dev/null 2>&1; then
+            setpriv --pdeathsig KILL -- hyprpicker -r -z >/dev/null 2>&1 &
+        else
+            hyprpicker -r -z >/dev/null 2>&1 &
+        fi
+        frz=$!
+        sleep 0.15
+    fi
     geo=$(pick); ok=$?
     if [ -n "$frz" ]; then kill "$frz" 2>/dev/null || true; frz=""; fi
     [ $ok -eq 0 ] && [ -n "$geo" ] || exit 0
@@ -126,6 +140,7 @@ if [ $rc -ne 0 ] || [ ! -s "$out" ]; then
 fi
 
 case "$mode" in quick|window|delay) exit 0 ;; esac
+[ "$locked" -eq 1 ] && exit 0
 
 if ! command -v satty >/dev/null; then
     notify -a "Screenshot" "Screenshot copied" "Install satty to mark it up before it's copied."

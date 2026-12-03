@@ -1,0 +1,157 @@
+"""Lock screen, greeter, screensaver, and brightness OSD hardening tests."""
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def make_stub(path: Path, body: str) -> None:
+    path.write_text("#!/bin/sh\n" + body + "\n")
+    path.chmod(0o755)
+
+
+def setup_recover_fixture(tmp_path: Path):
+    repo = tmp_path / "repo"
+    (repo / "bin").mkdir(parents=True)
+    (repo / "lib").mkdir(parents=True)
+    shutil.copy2(ROOT / "bin/kuwai-lock-recover", repo / "bin/kuwai-lock-recover")
+    shutil.copy2(ROOT / "lib/fallback-lock.sh", repo / "lib/fallback-lock.sh")
+    shutil.copy2(ROOT / "lib/hyprlock.conf", repo / "lib/hyprlock.conf")
+
+    trace = tmp_path / "trace"
+    make_stub(repo / "bin/kuwai-shell", f'echo "shell-restart" >> "{trace}"')
+
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    make_stub(tools / "pidof", 'exit "${PIDOF_EXIT:-1}"')
+    make_stub(tools / "hyprlock", f'echo "hyprlock $*" >> "{trace}"\necho onLockLocked')
+
+    run = tmp_path / "run"
+    (run / "kuwai").mkdir(parents=True, mode=0o700)
+    home = tmp_path / "home"
+    home.mkdir()
+
+    env = {
+        "PATH": f"{tools}:/usr/bin:/bin",
+        "HOME": str(home),
+        "XDG_RUNTIME_DIR": str(run),
+        "HYPRLAND_INSTANCE_SIGNATURE": "sig1",
+    }
+    flag = run / "kuwai/locked-sig1"
+    return repo, run, flag, trace, env
+
+
+def test_lock_recover_noop_when_hyprlock_running(tmp_path):
+    repo, _, flag, trace, env = setup_recover_fixture(tmp_path)
+    flag.touch()
+    r = subprocess.run([str(repo / "bin/kuwai-lock-recover")], env=dict(env, PIDOF_EXIT="0"), capture_output=True, text=True, timeout=5)
+    assert r.returncode == 0, r.stderr
+    assert not trace.exists()
+
+
+def test_lock_recover_noop_when_unlocked(tmp_path):
+    repo, _, _, trace, env = setup_recover_fixture(tmp_path)
+    r = subprocess.run([str(repo / "bin/kuwai-lock-recover")], env=env, capture_output=True, text=True, timeout=5)
+    assert r.returncode == 0, r.stderr
+    assert not trace.exists()
+
+
+def test_lock_recover_restarts_once_then_falls_back_to_hyprlock(tmp_path):
+    repo, run, flag, trace, env = setup_recover_fixture(tmp_path)
+    flag.touch()
+
+    r1 = subprocess.run([str(repo / "bin/kuwai-lock-recover")], env=env, capture_output=True, text=True, timeout=5)
+    assert r1.returncode == 0, r1.stderr
+    assert trace.read_text().splitlines() == ["shell-restart"]
+    assert (run / "kuwai/lock-recover").exists()
+
+    r2 = subprocess.run([str(repo / "bin/kuwai-lock-recover")], env=env, capture_output=True, text=True, timeout=5)
+    assert r2.returncode == 0, r2.stderr
+    for _ in range(40):
+        lines = trace.read_text().splitlines()
+        if any(line.startswith("hyprlock ") for line in lines):
+            break
+        time.sleep(0.05)
+    assert any(line.startswith("hyprlock ") for line in trace.read_text().splitlines())
+
+
+def test_greeter_keys_writes_output_name_for_internal_and_external(tmp_path):
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    run = tmp_path / "greeter-run"
+    run.mkdir()
+
+    make_stub(
+        tools / "hyprctl",
+        'printf "Monitor eDP-1 (ID 0):\\n\\tfocused: %s\\nMonitor DP-3 (ID 1):\\n\\tfocused: %s\\n" "$EDP_FOCUSED" "$DP_FOCUSED"',
+    )
+    make_stub(
+        tools / "brightnessctl",
+        'if [ "$1" = "-m" ]; then echo "intel_backlight,backlight,55,55%,100"; fi',
+    )
+    make_stub(
+        tools / "ddcutil",
+        'case "$1" in detect) printf "Display 1\\n   I2C bus:  /dev/i2c-15\\n   DRM connector: card1-DP-3\\n" ;; *) if [ "$3" = getvcp ]; then echo "VCP 10 C 60 100"; fi ;; esac',
+    )
+
+    base_env = {
+        "PATH": f"{tools}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "KUWAI_GREETER_RUN": str(run),
+    }
+
+    r_int = subprocess.run(
+        [str(ROOT / "greeter/keys"), "brightness", "up"],
+        env=dict(base_env, EDP_FOCUSED="yes", DP_FOCUSED="no"),
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    assert r_int.returncode == 0, r_int.stderr
+    assert (run / "brightness").read_text().strip() == "eDP-1 55"
+
+    r_ext = subprocess.run(
+        [str(ROOT / "greeter/keys"), "brightness", "up"],
+        env=dict(base_env, EDP_FOCUSED="no", DP_FOCUSED="yes"),
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    assert r_ext.returncode == 0, r_ext.stderr
+    assert (run / "brightness").read_text().strip() == "DP-3 65"
+
+
+def test_lock_greeter_screensaver_and_osd_hardening_invariants():
+    shell_qml = (ROOT / "shell/shell.qml").read_text()
+    assert "Quickshell.watchFiles = devWatch && !lockMod.locked" in shell_qml
+    assert "function onLockedChanged() { syncWatchFiles(); }" in shell_qml
+
+    greeter_qml = (ROOT / "shell/greeter.qml").read_text()
+    assert "Quickshell.watchFiles = false" in greeter_qml
+    assert "id: lockClaimGuard" in greeter_qml
+    assert "screenName: greeterSurface.screen ? greeterSurface.screen.name : \"\"" in greeter_qml
+
+    greeter_lua = (ROOT / "greeter/hyprland.lua").read_text()
+    assert "allow_session_lock_restore = true" in greeter_lua
+    assert "lockdead_screen_delay = 5000" in greeter_lua
+
+    lock_qml = (ROOT / "shell/modules/lock/Lock.qml").read_text()
+    assert "id: claimGuard" in lock_qml
+    assert "kuwai-lock-recover" in lock_qml
+    assert "signal brightnessUpdate(string output, real value)" in lock_qml
+    assert "screenName: lockSurface.screen ? lockSurface.screen.name : \"\"" in lock_qml
+
+    lock_osd = (ROOT / "shell/modules/lock/LockOsd.qml").read_text()
+    assert "LockOsdState.matchesScreen(" in lock_osd
+    assert "LockOsdState.shouldPollBacklight(" in lock_osd
+    assert "LockOsdState.matchesVolumeScreen(" in lock_osd
+    assert "kuwai-brightness" not in lock_osd
+
+    saver_qml = (ROOT / "shell/modules/screensaver/Screensaver.qml").read_text()
+    assert "if (Saver.locked) { root.forced = false; root.wakeGrace = false; }" in saver_qml
+
+    osd_qml = (ROOT / "shell/modules/osd/Osd.qml").read_text()
+    assert "if (Saver.locked || quietFor(\"controls\")) return;" in osd_qml
+    assert "if (Saver.locked && hud.mapped) hud.dismiss();" in osd_qml

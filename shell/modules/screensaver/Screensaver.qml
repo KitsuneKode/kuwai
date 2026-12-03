@@ -22,6 +22,10 @@ Scope {
     readonly property bool allowed: Idle.saverAllowed
     property bool forced: false
     onFullscreenAnywhereChanged: if (fullscreenAnywhere) { forced = false; wakeGrace = false; }
+    Connections {
+        target: Saver
+        function onLockedChanged() { if (Saver.locked) { root.forced = false; root.wakeGrace = false; } }
+    }
     readonly property bool fullscreenAnywhere: Idle.fullscreen
     // Put away by hand (`kuwai screensaver stop`, a key or the pointer on it)
     // while the session is still idle: it stays away until you have been back.

@@ -157,7 +157,7 @@ Column {
             Item {
                 id: face
                 width: parent.width
-                height: Math.max(64, words.implicitHeight + 27)
+                height: Math.max(Theme.sp(64), Math.max(iconBox.height + 28, words.implicitHeight + 27))
 
                 GlassCard {
                     id: faceBg
@@ -173,7 +173,7 @@ Column {
                 Item {
                     id: iconBox
                     x: 14; y: 14
-                    width: 38; height: 38
+                    width: Theme.sp(38); height: width
                     ClippingRectangle {
                         anchors.fill: parent
                         radius: 10
@@ -184,7 +184,7 @@ Column {
                     Rectangle {
                         anchors.fill: parent
                         visible: icon.status !== Image.Ready
-                        radius: 19
+                        radius: width / 2
                         color: card.loud ? Qt.alpha(card.tone, 0.25) : Theme.wash(3)
                         Icon {
                             anchors.centerIn: parent
@@ -196,8 +196,8 @@ Column {
                     // How many in this conversation.
                     Rectangle {
                         visible: card.stacked
-                        anchors { right: parent.right; top: parent.top; rightMargin: -6; topMargin: -6 }
-                        width: Math.max(18, countLabel.implicitWidth + 10); height: 18; radius: 9
+                        anchors { right: parent.right; top: parent.top; rightMargin: -Theme.s2; topMargin: -Theme.s2 }
+                        width: Math.max(height, countLabel.implicitWidth + 10); height: Math.max(Theme.sp(18), countLabel.implicitHeight + 2); radius: height / 2
                         color: "white"
                         Label { id: countLabel; anchors.centerIn: parent; text: card.group.count; size: Theme.tFootnote; weight: Theme.wBold; rounded: true; color: Theme.inkOnLight }
                     }
