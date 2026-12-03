@@ -285,8 +285,7 @@ Singleton {
                 return;
             }
             if (!root.panel || root.panel === "switcher") return;
-            const launched = Date.now() - Math.max(Apps.lastLaunchAt, Apps.lastUserLaunchAt) <= 5000;
-            const addr = launched ? NewWindow.parseOpen(event.data).address : root.keyless ? "" : root.yieldsTo(event.data);
+            const addr = root.windowToFollow(event.data, root.keyless);
             if (!addr) return;
             root.close();
             // Give the new window the keyboard (the panel held it): Super+Q
@@ -304,6 +303,10 @@ Singleton {
         return names;
     }
     function yieldsTo(data) { return NewWindow.takesKeyboard(data, shownWorkspaces()); }
+    function windowToFollow(data, keyless) {
+        const launched = Date.now() - Math.max(Apps.lastLaunchAt, Apps.lastUserLaunchAt) <= 5000;
+        return NewWindow.follows(data, shownWorkspaces(), launched, keyless);
+    }
     signal dismissed()
     // Give a window that just opened the keyboard, once the surface that held
     // it has let go (the island, the clipboard, the assistant).

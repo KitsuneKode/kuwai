@@ -22,6 +22,7 @@ import "notifTidy.mjs" as Tidy
 import "notifTriage.mjs" as Triage
 import "notifMarkup.mjs" as Markup
 import "notifPrivacy.mjs" as Privacy
+import "links.mjs" as Links
 
 Singleton {
     property real copyAskedAt: 0
@@ -62,7 +63,7 @@ Singleton {
         Hyprland.dispatch("kuwai.privacy_resync()");
     }
     function clearSharing() {
-        Hyprland.dispatch("kuwai.privacy_clear()");
+        Hyprland.dispatch("kuwai.privacy_clear(true)");
     }
     Timer {
         interval: [1000, 2000, 4000, 8000, 15000, 30000][Math.min(5, root.shareSyncTries)]
@@ -422,16 +423,18 @@ Singleton {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name !== "openwindow" || !root.centerOpen) return;
+            if (event.name !== "openwindow" || !root.centerOpen || Island.hostsCenter) return;
+            const addr = Island.windowToFollow(event.data, false);
+            if (!addr) return;
             root.setCenter(false, "pointer");
-            const addr = String(event.data || "").split(",")[0];
-            if (/^[0-9a-f]+$/i.test(addr)) focusNew.addr = addr, focusNew.restart();
+            focusNew.addr = addr;
+            focusNew.restart();
         }
     }
     Timer {
         id: focusNew
         property string addr: ""
-        interval: 120     // after the center has let go of the keyboard
+        interval: 120
         onTriggered: Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})")
     }
     // Read it in the island: the Read & Reply panel (modules/island/
@@ -565,12 +568,9 @@ Singleton {
     // Its sender gone (a restart since), a link still opens (bin/kuwai-feeds).
     function openUrl(item) {
         // Web and mail links only, and never with a newline or NUL smuggled in.
-        const u = String(item.url || "");
-        if (!/^(https?:\/\/[^\s]+|mailto:[^\s]+)$/.test(u) || /[\0\n\r]/.test(u)) return;
-        // Its own transient unit (as bin/kuwai-feeds does): a browser started
-        // from the shell's process died with the shell's next restart.
-        const p = jumper.createObject(root, { command: ["systemd-run", "--user", "--collect", "--quiet", "--slice=app.slice", "--property=UnsetEnvironment=ELECTRON_RUN_AS_NODE ELECTRON_NO_ASAR ELECTRON_NO_ATTACH_CONSOLE ELECTRON_ENABLE_LOGGING ELECTRON_ENABLE_STACK_DUMPING ELECTRON_LOG_FILE NODE_OPTIONS", "--", "xdg-open", u] });
-        p.running = true;
+        const u = Links.webLink(item.url);
+        if (!u || /[\s\0]/.test(u)) return;
+        Apps.open(u);
     }
 
     // A kittymux agent pane: kitty focuses it (and its tab), then exactly its

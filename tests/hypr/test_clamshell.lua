@@ -4,7 +4,7 @@ local function load(t)
     for k in pairs(package.loaded) do
         if k:match('^kuwai') then package.loaded[k] = nil end
     end
-    local monitors, timers, handlers, binds = {}, {}, {}, {}
+    local monitors, timers, handlers, binds, cmds = {}, {}, {}, {}, {}
     local K = {
         state = {}, home = '/nonexistent', bin = '/k/bin', config_home = '/nonexistent',
         state_dir = '/nonexistent/state',
@@ -28,13 +28,17 @@ local function load(t)
         dsp = {},
         on = function(ev, fn) handlers[ev] = handlers[ev] or {}; table.insert(handlers[ev], fn) end,
         monitor = function(spec) monitors[#monitors + 1] = spec end,
-        exec_cmd = function() end,
+        exec_cmd = function(c) cmds[#cmds + 1] = c end,
         timer = function(fn, o) timers[#timers + 1] = { fn = fn, timeout = o.timeout } end,
         get_monitors = function() return live end,
         get_windows = function() return {} end,
     }
     _G.kuwai = {}
+    local popen = io.popen
+    io.popen = function() error('the lid is read without a shell inside an event callback') end
     local R = dofile('hypr/kuwai/resilience.lua')
+    io.popen = popen
+    t.K, t.cmds = K, cmds
     return R, monitors, timers, handlers, binds, live, t
 end
 
@@ -48,25 +52,66 @@ assert(R.clamshell_at_load() == false and #mons == 0, 'lid open: both screens st
 R, mons = load({ lid = 'closed', docked = false })
 assert(R.clamshell_at_load() == false and #mons == 0, 'lid shut, nothing else plugged in: the panel stays (logind sleeps the laptop)')
 
+local function fire(handlers, ev, ...)
+    local popen = io.popen
+    io.popen = function() error('the lid is read without a shell inside an event callback') end
+    for _, fn in ipairs(handlers[ev] or {}) do fn(...) end
+    io.popen = popen
+end
+local function due(timers)
+    local popen = io.popen
+    io.popen = function() error('the lid is read without a shell inside an event callback') end
+    local list = {}
+    for i, tm in ipairs(timers) do list[i] = tm end
+    for i = #timers, 1, -1 do timers[i] = nil end
+    for _, tm in ipairs(list) do tm.fn() end
+    io.popen = popen
+end
+local function panel_back(mons)
+    for _, m in ipairs(mons) do if m.output == 'eDP-1' and not m.disabled then return m end end
+end
+
 local timers, handlers, live, t
 R, mons, timers, handlers, _, live, t = load({ lid = 'closed', docked = true, live = { { name = 'DP-3' } } })
+assert(#handlers['monitor.removed'] == 1, 'one handler decides what a screen going means')
 for i = #live, 1, -1 do live[i] = nil end
-for _, fn in ipairs(handlers['monitor.removed']) do fn() end
-local found
-for _, tm in ipairs(timers) do if tm.timeout == 300 then found = tm end end
-assert(found, 'the last external screen going with the lid shut is checked again a moment later')
-found.fn()
-local back
-for _, m in ipairs(mons) do if m.output == 'eDP-1' and not m.disabled then back = m end end
-assert(back, 'no screen left: the panel comes back, so the session is never without one')
+fire(handlers, 'monitor.removed')
+assert(#timers == 1 and timers[1].timeout == 3000, 'the last external screen going with the lid shut is checked again once it has settled')
+due(timers)
+assert(panel_back(mons), 'no screen left: the panel comes back, so the session is never without one')
+assert(t.cmds[#t.cmds] == '/k/bin/kuwai lock', 'and the laptop locks: its owner unplugged and walked away')
+
+R, mons, timers, handlers, _, live, t = load({ lid = 'closed', docked = true, live = { { name = 'DP-3' } } })
+local dp = live[1]
+live[1] = nil
+fire(handlers, 'monitor.removed')
+live[1] = dp
+fire(handlers, 'monitor.added', dp)
+due(timers)
+assert(not panel_back(mons), 'a screen that blinks off and back (DPMS, a loose cable) leaves the shut panel off')
+for _, c in ipairs(t.cmds) do assert(c ~= '/k/bin/kuwai lock', 'and never locks the session') end
+
+R, mons, timers, handlers, _, live, t = load({ lid = 'closed', docked = true, live = { { name = 'DP-3' } } })
+live[1] = nil
+t.K.shutting_down = true
+fire(handlers, 'monitor.removed')
+due(timers)
+assert(not panel_back(mons) and #t.cmds == 0, 'screens going while the session shuts down wake nothing and lock nothing')
+
+R, mons, timers, handlers, _, live, t = load({ lid = 'closed', docked = true, live = { { name = 'DP-3' } } })
+live[1] = nil
+fire(handlers, 'monitor.removed')
+t.K.shutting_down = true
+due(timers)
+assert(not panel_back(mons) and #t.cmds == 0, 'a shutdown that starts during the settle wins')
 
 R, mons, timers, handlers, _, live = load({ lid = 'closed', docked = true, live = { { name = 'DP-3' }, { name = 'HDMI-A-5' } } })
 table.remove(live, 2)
-for _, fn in ipairs(handlers['monitor.removed']) do fn() end
-for _, tm in ipairs(timers) do if tm.timeout == 300 then tm.fn() end end
+fire(handlers, 'monitor.removed')
+due(timers)
 for _, m in ipairs(mons) do assert(m.disabled or m.output ~= 'eDP-1', 'one external screen left: the shut panel stays off') end
 
 R, mons, timers, handlers = load({ lid = 'open', docked = true })
-for _, fn in ipairs(handlers['monitor.removed']) do fn() end
+fire(handlers, 'monitor.removed')
 assert(#timers == 0, 'lid open: a screen going is none of the clamshell rule\'s business')
 print('clamshell fixtures pass')

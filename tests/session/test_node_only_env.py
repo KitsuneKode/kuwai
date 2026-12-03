@@ -21,7 +21,9 @@ def test_every_launcher_drops_the_same_list():
     assert f'"--property=UnsetEnvironment={SPACED}"' in apps
     scrub = re.search(r"const scrub = \{([^}]*)\}", apps)[1]
     assert all(f"{n}: null" in scrub for n in NODE_ONLY)
-    assert f'"--property=UnsetEnvironment={SPACED}"' in (REPO / "shell/services/Notifs.qml").read_text()
+    notifs = (REPO / "shell/services/Notifs.qml").read_text()
+    open_url = notifs[notifs.index("function openUrl("):notifs.index("function jumpTo(")]
+    assert "Apps.open(u)" in open_url and "systemd-run" not in open_url
     for path in ("bin/kuwai-feeds", "lib/transient.py"):
         src = (REPO / path).read_text()
         assert f'NODE_ONLY = "{SPACED}"' in src and "UnsetEnvironment={NODE_ONLY}" in src, path

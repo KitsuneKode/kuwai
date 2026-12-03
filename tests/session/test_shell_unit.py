@@ -78,18 +78,58 @@ def test_a_restart_asked_from_inside_the_shell_outlives_it():
     assert "exec systemd-run --user" in body
 
 
-OPENS_APP = re.compile(r"""execDetached\(\[\s*"xdg-open"|openUrlExternally\(|\b(?:entry|found|modelData)\.execute\(\)""")
+APP_PROGRAMS = r'(?:xdg-open|gio|satty|swappy|mpv|imv|loupe|gimp)'
+OPENS_APP = re.compile(
+    r'execDetached\(\[\s*"xdg-open"|openUrlExternally\(|\b(?:entry|found|modelData)\.execute\(\)'
+    + r'|\.command\s*=\s*\[[^\]]*"' + APP_PROGRAMS + '"'
+    + r'|createObject\([^\n]*\bcommand:\s*\[[^\]]*"' + APP_PROGRAMS + '"'
+)
+PROCESS_RUNS_APP = re.compile(r'\bcommand:\s*\[[^\]]*"' + APP_PROGRAMS + '"')
+
+
+def process_blocks(text):
+    for m in re.finditer(r"\bProcess\s*\{", text):
+        depth, i = 0, m.end() - 1
+        while i < len(text):
+            depth += {"{": 1, "}": -1}.get(text[i], 0)
+            if depth == 0:
+                break
+            i += 1
+        yield text.count("\n", 0, m.start()) + 1, text[m.start():i + 1]
+
+
+def apps_opened_in_the_shell(files):
+    found = []
+    for f in files:
+        text = f.read_text()
+        name = f.relative_to(REPO) if f.is_relative_to(REPO) else f.name
+        for i, line in enumerate(text.splitlines(), 1):
+            if OPENS_APP.search(line):
+                found.append(f"{name}:{i}: {line.strip()[:100]}")
+        for i, block in process_blocks(text):
+            if PROCESS_RUNS_APP.search(block):
+                found.append(f"{name}:{i}: a Process runs an app")
+    return found
 
 
 def test_what_the_shell_opens_for_you_goes_through_apps():
-    found = []
-    for f in sorted((REPO / "shell").rglob("*.qml")):
-        if f.name == "Apps.qml":
-            continue
-        for i, line in enumerate(f.read_text().splitlines(), 1):
-            if OPENS_APP.search(line):
-                found.append(f"{f.relative_to(REPO)}:{i}: {line.strip()[:100]}")
+    found = apps_opened_in_the_shell(f for f in sorted((REPO / "shell").rglob("*.qml")) if f.name != "Apps.qml")
     assert not found, "opened inside the shell's cgroup (a restart would close it); use Apps.open/run/launch:\n" + "\n".join(found)
+
+
+def test_the_lint_sees_a_process_that_runs_an_app(tmp_path):
+    cases = {
+        "assigned.qml": 'Process { id: annotate }\nfunction f() { annotate.command = ["satty", "--filename", src]; annotate.running = true; }\n',
+        "declared.qml": 'Process {\n    id: opener\n    command: ["xdg-open", root.path]\n}\n',
+        "created.qml": 'const p = jumper.createObject(root, { command: ["systemd-run", "--user", "--", "xdg-open", u] });\n',
+    }
+    for name, body in cases.items():
+        f = tmp_path / name
+        f.write_text(body)
+        assert apps_opened_in_the_shell([f]), name
+    data = tmp_path / "data.qml"
+    data.write_text('return { name: "Zoom", command: ["xdg-open", "zoommtg://x"] };\nApps.run(h.command);\n')
+    assert not apps_opened_in_the_shell([data]), "a handler's argv handed to Apps.run is not a launch"
 
 
 def test_a_link_opened_in_an_app_from_the_clipboard_outlives_the_shell():

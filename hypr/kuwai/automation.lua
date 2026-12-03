@@ -73,12 +73,6 @@ if K.feature("screenshare_privacy") then
 		end
 		return math.min(2, n)
 	end
-	local function live_capture_active()
-		if type(K.live_capture_active) == "function" then
-			return not not K.live_capture_active()
-		end
-		return true
-	end
 	function kuwai.capture_reset()
 		slots = {}
 		if shares > 0 then
@@ -126,7 +120,7 @@ if K.feature("screenshare_privacy") then
 		return hl.dsp.no_op()
 	end
 	function kuwai.privacy_clear(force)
-		if not force and shares > 0 and live_capture_active() then
+		if not force and shares > 0 then
 			privacy(true)
 			return hl.dsp.no_op()
 		end
