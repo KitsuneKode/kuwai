@@ -39,7 +39,7 @@ Item {
         SkeletonRows {
             visible: view.state !== "ready" && view.state !== "error"
             Layout.fillWidth: true
-            count: 3
+            count: Theme.textScale >= 1.5 ? 1 : Theme.textScale > 1 ? 2 : 3
             plates: true
             rowH: Theme.sp(72)
             mark: Theme.sp(48)
