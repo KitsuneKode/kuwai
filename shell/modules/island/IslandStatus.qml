@@ -104,7 +104,7 @@ Row {
             }
         }
         HoverHandler { id: netHover; cursorShape: status.bar ? Qt.PointingHandCursor : Qt.ArrowCursor }
-        TapHandler { enabled: !!status.bar; acceptedButtons: status.showBluetooth ? Qt.LeftButton | Qt.RightButton : Qt.RightButton; onTapped: (p, b) => { if (b === Qt.RightButton) netMenu.open = !netMenu.open; else Notifs.openControls("wifi", "pointer", status.bar.screenName); } }
+        MouseArea { enabled: !!status.bar; anchors { fill: parent; leftMargin: -status.spacing / 2; rightMargin: -status.spacing / 2; topMargin: -Math.max(0, (Theme.hitMin - parent.height) / 2); bottomMargin: -Math.max(0, (Theme.hitMin - parent.height) / 2) } acceptedButtons: status.showBluetooth ? Qt.LeftButton | Qt.RightButton : Qt.RightButton; onClicked: m => { if (m.button === Qt.RightButton) netMenu.open = !netMenu.open; else Notifs.openControls("wifi", "pointer", status.bar.screenName); } }
         Accessible.role: Accessible.ButtonMenu
         Accessible.name: status.wired ? "Network, wired" : !status.wifiDev ? "No Wi-Fi" : status.net ? "Wi-Fi, " + status.net.name + ", " + Math.round(status.signal * 100) + "%" : "Wi-Fi, not connected"
         Accessible.onPressAction: if (status.bar) Notifs.openControls("wifi", "key", status.bar.screenName)
