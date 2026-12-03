@@ -1,4 +1,8 @@
+// @ts-check
+
+/** @param {string} line @returns {string[]} */
 export function nmFields(line) {
+  /** @type {string[]} */
   const out = [];
   let cur = "";
   for (let i = 0; i < line.length; i++) {
@@ -11,13 +15,16 @@ export function nmFields(line) {
   return out;
 }
 
+/** @param {unknown} text @returns {{ name: string, uuid: string, kind: "WireGuard" | "VPN", active: boolean }[]} */
 export function vpns(text) {
   return String(text || "").split("\n").filter(l => l.trim()).map(nmFields)
     .filter(f => f.length >= 4 && (f[2] === "vpn" || f[2] === "wireguard"))
     .map(f => ({ name: f[0], uuid: f[1], kind: f[2] === "wireguard" ? "WireGuard" : "VPN", active: f[3] === "yes" }));
 }
 
+/** @param {unknown} text @returns {{ name: string, state: string, default: boolean }[]} */
 export function printers(text) {
+  /** @type {{ name: string, state: string }[]} */
   const list = [];
   let def = "";
   for (const l of String(text || "").split("\n")) {
@@ -29,11 +36,15 @@ export function printers(text) {
   return list.map(p => Object.assign(p, { default: p.name === def }));
 }
 
+/** @param {unknown} text @returns {{ id: string, printer: string, user: string, bytes: number }[]} */
 export function jobs(text) {
-  return String(text || "").split("\n").map(l => l.match(/^(\S+-\d+)\s+(\S+)\s+(\d+)/)).filter(m => m)
+  return String(text || "").split("\n")
+    .map(l => l.match(/^(\S+-\d+)\s+(\S+)\s+(\d+)/))
+    .filter(/** @type {(m: RegExpMatchArray | null) => m is RegExpMatchArray} */ (m => !!m))
     .map(m => ({ id: m[1], printer: m[1].replace(/-\d+$/, ""), user: m[2], bytes: Number(m[3]) }));
 }
 
+/** @param {unknown} text @returns {{ network: string, state: string }} */
 export function iwdStation(text) {
   const t = String(text || "");
   const net = t.match(/Connected network\s+(.+?)\s*$/m);

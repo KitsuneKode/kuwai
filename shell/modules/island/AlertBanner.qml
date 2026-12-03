@@ -1,6 +1,6 @@
 // A warning grown out of the island (services/Alerts): a mark in the
-// alert's colour (amber warn, red crit; info is calm frosted glass with a
-// cool mark), what's wrong, the detail, and a way in. Tap the text to expand.
+// alert's colour (amber warn, red crit; info is calm frosted glass with an
+// accent mark), what's wrong, the detail, and a way in. Tap the text to expand.
 import QtQuick
 import qs.config
 import qs.components
@@ -16,7 +16,7 @@ Item {
                              : Math.max(Theme.sp(72), copyCol.implicitHeight + Theme.s5)
     readonly property bool roomy: Theme.textScale >= 1.5
     readonly property bool calm: !!alert && alert.level === "info"
-    readonly property color tone: !alert ? Theme.orange : alert.level === "crit" ? Theme.red : calm ? Theme.blue : Theme.orange
+    readonly property color tone: !alert ? Theme.orange : alert.level === "crit" ? Theme.red : calm ? Theme.accent : Theme.orange
 
     HoverHandler { onHoveredChanged: Alerts.held = hovered }
 
@@ -26,11 +26,11 @@ Item {
         anchors.top: expanded ? parent.top : undefined
         anchors.topMargin: 14
         anchors.verticalCenter: expanded ? undefined : parent.verticalCenter
-        width: Theme.sp(38); height: width; radius: Theme.r3
+        width: Theme.sp(38); height: width; radius: Theme.r2
         color: banner.calm ? Theme.wash(3) : Qt.alpha(banner.tone, 0.2)
-        border.width: banner.calm ? 1 : 0
-        border.color: Theme.edge(2)
-        Icon { anchors.centerIn: parent; nerd: banner.alert ? banner.alert.glyph : ""; size: Theme.sp(Theme.glyphM); color: banner.tone }
+        border.width: 1
+        border.color: banner.calm ? Theme.edge(2) : Qt.alpha(banner.tone, 0.35)
+        Icon { anchors.centerIn: parent; nerd: banner.alert ? banner.alert.glyph : ""; size: Theme.sp(Theme.glyphM); color: banner.calm ? Theme.accentText : Qt.lighter(banner.tone, 1.15) }
     }
     Item {
         id: copy
@@ -102,8 +102,8 @@ Item {
         height: Theme.sp(28); radius: Theme.r2
         width: goLabel.implicitWidth + 22
         color: banner.calm ? (goArea.containsMouse ? Theme.wash(4) : Theme.wash(2)) : goArea.containsMouse ? Qt.alpha(banner.tone, 0.35) : Qt.alpha(banner.tone, 0.2)
-        border.width: banner.calm ? 1 : 0
-        border.color: Theme.edge(2)
+        border.width: 1
+        border.color: banner.calm ? Theme.edge(2) : Qt.alpha(banner.tone, 0.35)
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
         Label { id: goLabel; anchors.centerIn: parent; text: banner.alert && banner.alert.action ? banner.alert.action : "Details"; size: Theme.tSub; weight: Theme.wMedium; color: Theme.textPrimary }
         MouseArea {

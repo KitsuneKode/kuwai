@@ -135,6 +135,7 @@ FocusScope {
     function gb(b) { return Sizes.bytes(b); }
 
     Keys.onPressed: e => {
+        Island.noteKey();
         if (e.key === Qt.Key_Escape && confirm) { confirm = false; e.accepted = true; return; }
         if (e.key === Qt.Key_Tab && (e.modifiers & Qt.ControlModifier)) {
             const ids = viewSwitch.options.map(o => o.id);

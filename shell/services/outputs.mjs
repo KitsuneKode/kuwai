@@ -1,3 +1,34 @@
+// @ts-check
+
+/**
+ * @typedef {"ask" | "switch" | "never"} OutputPolicy
+ * @typedef {{ onConnect: OutputPolicy, eq: string, limit: number, volume: number | null }} OutputDefaults
+ * @typedef {{
+ *   title: string, kind: string, onConnect: string, eq: string,
+ *   limit: number, volume: number | null, seen: number,
+ *   started?: number, detail?: string
+ * }} OutputRecord
+ * @typedef {{ version: number, order: string[], devices: Record<string, OutputRecord> }} OutputStore
+ * @typedef {{
+ *   name: string, kind?: string, title?: string, detail?: string,
+ *   volume?: number, codec?: string, seen?: number, glyph?: string,
+ *   image?: string, address?: string
+ * }} OutputDevice
+ * @typedef {{ readable?: boolean, sinks?: Record<string, { eq?: string | null, legacy?: string | null }> } | null | undefined} EqReport
+ * @typedef {{
+ *   name: string, index: number, present: boolean, known: boolean, kind: string,
+ *   title: string, detail: string, onConnect: string, eq: string, limit: number,
+ *   volume: number | null, started: number | null, seen: number, codec: string
+ * }} OutputRow
+ * @typedef {{
+ *   prev?: string, next?: string, behind?: string, intent?: string, intentAt?: number,
+ *   now: number, freshAt?: Record<string, number>, store: OutputStore, kind?: string,
+ *   present?: string[]
+ * }} GuardCtx
+ * @typedef {{ name?: string, address?: string, title?: string, kind?: string, at: number }} GoneDevice
+ * @typedef {{ name?: string, playing?: boolean, paused?: boolean, stoppedAt?: number }} PlayerState
+ */
+
 export const VERSION = 1;
 export const FLAT = "No effects";
 export const POLICIES = ["ask", "switch", "never"];
@@ -5,26 +36,32 @@ export const LIMITS = [0, 0.5, 0.7, 0.85];
 export const SAFE_DEFAULT = 0.3;
 export const FRESH_MS = 6000;
 export const INTENT_MS = 5000;
+/** @type {Record<string, number>} */
 export const RANKS = { usb: 0, bluetooth: 1, other: 2, builtin: 3, hdmi: 4 };
 export const MAKERS = ["Kiwi Ears", "Audio-Technica", "Sennheiser", "Soundcore", "Moondrop", "Truthear", "JadeAudio", "Samsung", "OnePlus",
                        "Xiaomi", "Nothing", "Google", "Realme", "Anker", "Jabra", "Apple", "Beats", "Sony", "Bose", "FiiO", "JBL", "7Hz", "BOYA"];
+/** @type {Record<string, string>} */
 const CODECS = { sbc: "SBC", sbc_xq: "SBC XQ", aac: "AAC", aac_eld: "AAC-ELD", aptx: "aptX", aptx_hd: "aptX HD", aptx_ll: "aptX LL",
                  ldac: "LDAC", lc3: "LC3", lc3plus_h3: "LC3plus", opus_05: "Opus", opus_g: "Opus", faststream: "FastStream", msbc: "mSBC", cvsd: "CVSD" };
 
+/** @returns {OutputStore} */
 export function empty() {
     return { version: VERSION, order: [], devices: {} };
 }
 
+/** @param {unknown} t @returns {string} */
 export function short(t) {
-    t = String(t || "");
-    for (const m of MAKERS) if (t.toLowerCase().startsWith(m.toLowerCase() + " ") && t.length > m.length + 1) return t.slice(m.length + 1);
-    return t;
+    const s = String(t || "");
+    for (const m of MAKERS) if (s.toLowerCase().startsWith(m.toLowerCase() + " ") && s.length > m.length + 1) return s.slice(m.length + 1);
+    return s;
 }
 
+/** @param {unknown} name @returns {boolean} */
 export function isEffects(name) {
     return /^(easyeffects_|ee_)/.test(String(name || ""));
 }
 
+/** @param {Record<string, unknown> | null | undefined} props @param {unknown} [name] @returns {"bluetooth" | "hdmi" | "usb" | "builtin" | "other"} */
 export function kindOf(props, name) {
     const p = props || {};
     const n = String(name || p["node.name"] || "");
@@ -35,36 +72,43 @@ export function kindOf(props, name) {
     return "other";
 }
 
+/** @param {string | undefined} kind @returns {number} */
 export function rank(kind) {
-    return Object.prototype.hasOwnProperty.call(RANKS, kind) ? RANKS[kind] : RANKS.other;
+    return kind && Object.prototype.hasOwnProperty.call(RANKS, kind) ? RANKS[kind] : RANKS.other;
 }
 
+/** @param {unknown} codec @returns {string} */
 export function codecLabel(codec) {
     const c = String(codec || "").toLowerCase();
     if (!c) return "";
     return CODECS[c] || c.toUpperCase();
 }
 
+/** @param {string} kind @returns {OutputDefaults} */
 export function defaults(kind) {
     return { onConnect: kind === "hdmi" ? "never" : "ask", eq: "", limit: 0, volume: null };
 }
 
+/** @param {unknown} v @returns {number} */
 function clamp01(v) {
     return Math.max(0, Math.min(1, Number(v) || 0));
 }
 
+/** @param {unknown} v @returns {number} */
 function round2(v) {
     return Math.round(clamp01(v) * 100) / 100;
 }
 
+/** @param {string} name @param {Record<string, unknown> | null | undefined} r @returns {OutputRecord | null} */
 function cleanRecord(name, r) {
     if (!r || typeof r !== "object") return null;
-    const kind = Object.prototype.hasOwnProperty.call(RANKS, r.kind) ? r.kind : "other";
+    const kind = typeof r.kind === "string" && Object.prototype.hasOwnProperty.call(RANKS, r.kind) ? r.kind : "other";
     const d = defaults(kind);
+    /** @type {OutputRecord} */
     const out = {
         title: typeof r.title === "string" ? r.title.slice(0, 120) : name,
         kind: kind,
-        onConnect: POLICIES.indexOf(r.onConnect) >= 0 ? r.onConnect : d.onConnect,
+        onConnect: typeof r.onConnect === "string" && POLICIES.indexOf(r.onConnect) >= 0 ? r.onConnect : d.onConnect,
         eq: typeof r.eq === "string" && validPreset(r.eq) ? r.eq : d.eq,
         limit: typeof r.limit === "number" && r.limit > 0 && r.limit <= 1 ? round2(r.limit) : 0,
         volume: typeof r.volume === "number" && Number.isFinite(r.volume) ? round2(r.volume) : null,
@@ -75,14 +119,17 @@ function cleanRecord(name, r) {
     return out;
 }
 
+/** @param {unknown} name @returns {name is string} */
 export function validName(name) {
     return typeof name === "string" && name.length > 0 && name.length <= 256 && !/[\/\0\n]/.test(name) && !isEffects(name);
 }
 
+/** @param {unknown} p @returns {p is string} */
 export function validPreset(p) {
     return typeof p === "string" && p.length <= 128 && !/[\/\0\n\\]/.test(p) && !/^\./.test(p);
 }
 
+/** @param {string} text @returns {OutputStore} */
 export function parse(text) {
     let doc = null;
     try { doc = JSON.parse(text); } catch (e) { return empty(); }
@@ -100,16 +147,20 @@ export function parse(text) {
     return out;
 }
 
+/** @param {OutputStore} store @returns {string} */
 export function serialize(store) {
     return JSON.stringify({ version: VERSION, order: store.order, devices: store.devices }, null, 2) + "\n";
 }
 
+/** @param {OutputStore} store @returns {OutputStore} */
 function copy(store) {
+    /** @type {Record<string, OutputRecord>} */
     const devices = {};
     for (const k of Object.keys(store.devices || {})) devices[k] = Object.assign({}, store.devices[k]);
     return { version: VERSION, order: (store.order || []).slice(), devices: devices };
 }
 
+/** @param {{ devices: Record<string, { kind?: string }> }} store @param {string[]} order @param {string} name @param {string} kind @returns {string[]} */
 function insertByRank(store, order, name, kind) {
     const r = rank(kind);
     const at = order.findIndex(n => rank((store.devices[n] || {}).kind) > r);
@@ -119,18 +170,22 @@ function insertByRank(store, order, name, kind) {
     return out;
 }
 
+/** @param {OutputStore} store @param {string} name @param {string} [kind] @returns {string} */
 export function policy(store, name, kind) {
     const r = store.devices[name];
     return r ? r.onConnect : defaults(kind || "other").onConnect;
 }
 
+/** @param {OutputStore} store @param {OutputDevice} dev @param {number} now @param {string | null} [eqFound] @returns {OutputStore} */
 export function adopt(store, dev, now, eqFound) {
     const s = copy(store);
     if (!validName(dev.name)) return s;
     const was = s.devices[dev.name];
-    const d = defaults(dev.kind);
+    const kind = dev.kind || "other";
+    const d = defaults(kind);
+    /** @type {OutputRecord} */
     const rec = was ? Object.assign({}, was) : {
-        title: dev.title || dev.name, kind: dev.kind, onConnect: d.onConnect,
+        title: dev.title || dev.name, kind: kind, onConnect: d.onConnect,
         eq: typeof eqFound === "string" && validPreset(eqFound) ? eqFound : d.eq, limit: 0, volume: null, seen: now
     };
     rec.title = dev.title || rec.title;
@@ -142,10 +197,12 @@ export function adopt(store, dev, now, eqFound) {
     return s;
 }
 
+/** @param {OutputStore} store @param {OutputDevice} dev @param {number} now @param {number} [safe] @param {string | null} [eqFound] @returns {{ store: OutputStore, volume: number | null, action: "switch" | "none" | "ask", isNew: boolean }} */
 export function appear(store, dev, now, safe, eqFound) {
     const known = !!store.devices[dev.name];
     const s = adopt(store, dev, now, eqFound);
     const rec = s.devices[dev.name];
+    if (!rec) return { store: s, volume: null, action: "none", isNew: false };
     const level = typeof safe === "number" && safe > 0 ? safe : SAFE_DEFAULT;
     let volume = null;
     if (!known && typeof dev.volume === "number" && dev.volume > level + 0.005) { volume = round2(level); rec.started = volume; }
@@ -157,6 +214,7 @@ export function appear(store, dev, now, safe, eqFound) {
     return { store: s, volume: volume, action: action, isNew: !known };
 }
 
+/** @param {GuardCtx} ctx @returns {"accept" | "behind" | "revert"} */
 export function guard(ctx) {
     const prev = ctx.prev || "", next = ctx.next || "";
     if (!next || next === prev) return "accept";
@@ -169,6 +227,7 @@ export function guard(ctx) {
     return "revert";
 }
 
+/** @param {{ armed?: boolean, inUse?: string, liveDefault?: string, configured?: string, present?: string[] } | null | undefined} ctx @returns {string} */
 export function anchor(ctx) {
     const c = ctx || {};
     if (!c.armed || !c.inUse || isEffects(c.inUse)) return "";
@@ -177,13 +236,15 @@ export function anchor(ctx) {
     return c.inUse;
 }
 
+/** @param {EqReport} report @param {string} name @param {boolean} isNew @returns {boolean} */
 export function needsFlat(report, name, isNew) {
     const st = ((report || {}).sinks || {})[name];
     return !!isNew && !!(report && report.readable) && !!st && st.eq === null && st.legacy === null;
 }
 
+/** @param {OutputStore} store @param {string} gone @param {(OutputDevice | null | undefined)[] | null | undefined} present @returns {string | null} */
 export function fallback(store, gone, present) {
-    const here = (present || []).filter(p => p && p.name !== gone && !isEffects(p.name));
+    const here = (present || []).filter(/** @type {(p: OutputDevice | null | undefined) => p is OutputDevice} */ (p => !!p && p.name !== gone && !isEffects(p.name)));
     if (!here.length) return null;
     const rows = ordered(store, here).filter(r => r.present);
     const allowed = rows.filter(r => r.onConnect !== "never");
@@ -191,30 +252,35 @@ export function fallback(store, gone, present) {
     return pick ? pick.name : null;
 }
 
+/** @param {EqReport} report @param {string} name @returns {string | null} */
 export function autoloadEq(report, name) {
     const st = ((report || {}).sinks || {})[name];
     if (!st || typeof st.eq !== "string") return null;
     return st.eq === FLAT ? "" : st.eq;
 }
 
+/** @param {OutputStore} store @param {(OutputDevice | null | undefined)[] | null | undefined} present @param {EqReport} [report] @returns {OutputRow[]} */
 export function ordered(store, present, report) {
+    /** @type {Record<string, OutputDevice>} */
     const live = {};
     for (const p of present || []) if (p && validName(p.name)) live[p.name] = p;
     let order = (store.order || []).filter(n => store.devices[n]);
+    /** @type {{ devices: Record<string, { kind?: string }> }} */
     const temp = { devices: Object.assign({}, store.devices) };
     for (const n of Object.keys(live)) if (!temp.devices[n]) temp.devices[n] = { kind: live[n].kind || "other" };
-    for (const n of Object.keys(live)) if (order.indexOf(n) < 0) order = insertByRank(temp, order, n, temp.devices[n].kind);
+    for (const n of Object.keys(live)) if (order.indexOf(n) < 0) order = insertByRank(temp, order, n, temp.devices[n].kind || "other");
     return order.map((n, i) => {
         const r = store.devices[n] || null;
         const p = live[n] || null;
         const kind = (p && p.kind) || (r && r.kind) || "other";
         const d = defaults(kind);
+        const eqAuto = p ? autoloadEq(report, n) : null;
         return {
             name: n, index: i, present: !!p, known: !!r, kind: kind,
             title: (p && p.title) || (r && r.title) || n,
             detail: (p && p.detail) || (r && r.detail) || "",
             onConnect: r ? r.onConnect : d.onConnect,
-            eq: p && autoloadEq(report, n) !== null ? autoloadEq(report, n) : r ? r.eq : d.eq,
+            eq: eqAuto !== null ? eqAuto : r ? r.eq : d.eq,
             limit: r ? r.limit : 0,
             volume: p && typeof p.volume === "number" ? round2(p.volume) : r ? r.volume : null,
             started: r && typeof r.started === "number" ? r.started : null,
@@ -224,6 +290,7 @@ export function ordered(store, present, report) {
     });
 }
 
+/** @param {OutputStore} store @param {OutputDevice[] | null | undefined} present @param {string} name @param {number} delta @returns {OutputStore} */
 export function move(store, present, name, delta) {
     const names = ordered(store, present).map(r => r.name);
     const i = names.indexOf(name);
@@ -237,18 +304,22 @@ export function move(store, present, name, delta) {
     return s;
 }
 
+/** @param {OutputStore} store @param {OutputDevice | null | undefined} dev @param {string} field @param {unknown} value @returns {OutputStore} */
 export function setField(store, dev, field, value) {
     const name = dev && dev.name;
     if (!validName(name)) return store;
-    if (field === "onConnect" && POLICIES.indexOf(value) < 0) return store;
+    if (field === "onConnect" && (typeof value !== "string" || POLICIES.indexOf(value) < 0)) return store;
     if (field === "eq" && !validPreset(value)) return store;
     if (field === "limit" && !(typeof value === "number" && value >= 0 && value <= 1)) return store;
     if (["onConnect", "eq", "limit"].indexOf(field) < 0) return store;
-    const s = store.devices[name] ? copy(store) : adopt(store, { name: name, kind: dev.kind || "other", title: dev.title || name }, dev.seen || 0);
-    s.devices[name][field] = field === "limit" ? round2(value) : value;
+    const s = store.devices[name] ? copy(store) : adopt(store, { name: name, kind: (dev && dev.kind) || "other", title: (dev && dev.title) || name }, (dev && dev.seen) || 0);
+    if (field === "onConnect" && typeof value === "string") s.devices[name].onConnect = value;
+    else if (field === "eq" && typeof value === "string") s.devices[name].eq = value;
+    else if (field === "limit" && typeof value === "number") s.devices[name].limit = round2(value);
     return s;
 }
 
+/** @param {OutputStore} store @param {string} name @returns {OutputStore} */
 export function forget(store, name) {
     if (!store.devices[name]) return store;
     const s = copy(store);
@@ -257,6 +328,7 @@ export function forget(store, name) {
     return s;
 }
 
+/** @param {OutputStore} store @param {string} name @param {number} vol @returns {OutputStore} */
 export function noteVolume(store, name, vol) {
     const r = store.devices[name];
     if (!r || typeof vol !== "number" || !Number.isFinite(vol)) return store;
@@ -267,6 +339,7 @@ export function noteVolume(store, name, vol) {
     return s;
 }
 
+/** @param {OutputStore} store @param {string} name @param {number} now @returns {OutputStore} */
 export function gone(store, name, now) {
     if (!store.devices[name]) return store;
     const s = copy(store);
@@ -274,17 +347,20 @@ export function gone(store, name, now) {
     return s;
 }
 
+/** @param {OutputStore} store @param {string} name @param {unknown} vol @returns {number | null} */
 export function overLimit(store, name, vol) {
     const r = store.devices[name];
     if (!r || !(r.limit > 0) || typeof vol !== "number") return null;
     return vol > r.limit + 0.005 ? r.limit : null;
 }
 
+/** @param {string | null | undefined} preset @returns {string} */
 export function eqLabel(preset) {
     if (!preset || preset === FLAT) return "";
     return preset.charAt(0).toUpperCase() + preset.slice(1);
 }
 
+/** @param {{ running?: boolean, effects?: boolean, bypass?: boolean, preset?: string, codec?: string, detail?: string, name?: string, title?: string } | null | undefined} r */
 export function route(r) {
     const o = r || {};
     const running = o.running !== false;
@@ -299,6 +375,7 @@ export function route(r) {
     };
 }
 
+/** @param {{ name: string, present: boolean, seen: number, codec?: string, detail?: string }} row @param {string} playing @param {number} now @param {{ eqLine?: string } | null | undefined} [rt] @returns {string} */
 export function rowLine(row, playing, now, rt) {
     const here = row.name === playing;
     const parts = [status(row, playing, now)];
@@ -308,25 +385,30 @@ export function rowLine(row, playing, now, rt) {
     return parts.join(" · ");
 }
 
+/** @param {{ detail?: string, codec?: string } | null | undefined} rt @returns {string} */
 export function playingDetail(rt) {
     const o = rt || {};
     return [o.detail || "", o.codec || ""].filter(x => x).join(" · ");
 }
 
+/** @param {string[] | null | undefined} presets @param {string | null | undefined} current @returns {{ id: string, label: string }[]} */
 export function presetChoices(presets, current) {
     const list = (presets || []).filter(p => validPreset(p) && p !== FLAT);
     if (current && current !== FLAT && list.indexOf(current) < 0 && validPreset(current)) list.push(current);
     return [{ id: "", label: "None" }].concat(list.map(p => ({ id: p, label: eqLabel(p) })));
 }
 
+/** @returns {{ id: string, label: string }[]} */
 export function policyChoices() {
     return [{ id: "ask", label: "Ask" }, { id: "switch", label: "Always" }, { id: "never", label: "Never" }];
 }
 
+/** @returns {{ id: string, label: string }[]} */
 export function limitChoices() {
     return LIMITS.map(v => ({ id: String(v), label: v ? Math.round(v * 100) + " %" : "None" }));
 }
 
+/** @param {{ name: string, present: boolean, seen: number }} row @param {string} playing @param {number} now @returns {string} */
 export function status(row, playing, now) {
     if (row.name === playing) return "Playing";
     if (row.present) return "Connected";
@@ -334,6 +416,7 @@ export function status(row, playing, now) {
     return "Not connected · " + ago(now - row.seen);
 }
 
+/** @param {number} ms @returns {string} */
 export function ago(ms) {
     const m = Math.max(0, Math.round(ms / 60000));
     if (m < 2) return "just now";
@@ -344,6 +427,7 @@ export function ago(ms) {
     return d === 1 ? "yesterday" : d + " days ago";
 }
 
+/** @param {OutputDevice} dev */
 export function askCard(dev) {
     return {
         key: "output:" + dev.name, kind: "output", id: dev.name, name: dev.name,
@@ -353,6 +437,7 @@ export function askCard(dev) {
     };
 }
 
+/** @param {{ glyph?: string, title?: string }} to */
 export function fallbackNote(to) {
     return { kind: "output", glyph: to.glyph || "", label: "Sound on " + short(to.title), value: "", ring: -1 };
 }
@@ -361,6 +446,7 @@ export const ASKS = ["bluetooth", "usb"];
 export const CHURN_MS = 2000;
 export const REAPPEAR_MS = 5000;
 
+/** @param {{ name?: string, address?: string, title?: string, kind?: string } | null | undefined} a @param {{ name?: string, address?: string, title?: string, kind?: string } | null | undefined} b @returns {boolean} */
 export function sameDevice(a, b) {
     if (!a || !b) return false;
     if (a.name && a.name === b.name) return true;
@@ -368,12 +454,14 @@ export function sameDevice(a, b) {
     return !!a.title && a.title === b.title && a.kind === b.kind;
 }
 
+/** @param {(GoneDevice | null | undefined)[] | null | undefined} gone @param {number} now @returns {GoneDevice[]} */
 export function recentGone(gone, now) {
-    return (gone || []).filter(g => g && now - g.at >= 0 && now - g.at < REAPPEAR_MS);
+    return (gone || []).filter(/** @type {(g: GoneDevice | null | undefined) => g is GoneDevice} */ (g => !!g && now - g.at >= 0 && now - g.at < REAPPEAR_MS));
 }
 
+/** @param {OutputDevice | null | undefined} dev @param {(GoneDevice | null | undefined)[] | null | undefined} gone @param {number} now @returns {boolean} */
 export function freshConnect(dev, gone, now) {
-    if (!dev || ASKS.indexOf(dev.kind) < 0) return false;
+    if (!dev || !dev.kind || ASKS.indexOf(dev.kind) < 0) return false;
     for (const g of recentGone(gone, now)) {
         if (now - g.at < CHURN_MS) return false;
         if (sameDevice(g, dev)) return false;
@@ -384,16 +472,20 @@ export function freshConnect(dev, gone, now) {
 export const RESUME_BEFORE_MS = 1000;
 export const RESUME_AFTER_MS = 3000;
 
+/** @param {(PlayerState | null | undefined)[] | null | undefined} players @param {number} at @param {string} toKind @returns {{ at: number, names: string[] } | null} */
 export function resumeArm(players, at, toKind) {
     if (ASKS.indexOf(toKind) < 0) return null;
-    const names = (players || []).filter(p => p && p.name && (p.playing || (typeof p.stoppedAt === "number" && at - p.stoppedAt >= 0 && at - p.stoppedAt <= RESUME_BEFORE_MS)))
-                                 .map(p => p.name);
+    const names = (players || [])
+        .filter(/** @type {(p: PlayerState | null | undefined) => p is PlayerState & { name: string }} */ (p => !!p && !!p.name && (!!p.playing || (typeof p.stoppedAt === "number" && at - p.stoppedAt >= 0 && at - p.stoppedAt <= RESUME_BEFORE_MS))))
+        .map(p => p.name);
     return names.length ? { at: at, names: names } : null;
 }
 
+/** @param {{ at: number, names: string[] } | null | undefined} arm @param {(PlayerState | null | undefined)[] | null | undefined} players @param {number} now @returns {string[]} */
 export function toResume(arm, players, now) {
     if (!arm || now - arm.at > RESUME_AFTER_MS || now < arm.at) return [];
-    return (players || []).filter(p => p && arm.names.indexOf(p.name) >= 0 && p.paused && typeof p.stoppedAt === "number"
-                                       && p.stoppedAt >= arm.at - RESUME_BEFORE_MS && p.stoppedAt <= arm.at + RESUME_AFTER_MS)
-                          .map(p => p.name);
+    return (players || [])
+        .filter(/** @type {(p: PlayerState | null | undefined) => p is PlayerState & { name: string }} */ (p => !!p && !!p.name && arm.names.indexOf(p.name) >= 0 && !!p.paused && typeof p.stoppedAt === "number"
+                                       && p.stoppedAt >= arm.at - RESUME_BEFORE_MS && p.stoppedAt <= arm.at + RESUME_AFTER_MS))
+        .map(p => p.name);
 }

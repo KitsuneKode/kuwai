@@ -62,6 +62,22 @@ Item {
     readonly property real mediaRowH: hover.media ? Theme.sp(42) : 0
     implicitHeight: Theme.sp(148) + mediaRowH + (OllamaService.recentWork.length || OllamaService.bgWorking ? Theme.sp(38) : 0)
 
+    Item {
+        id: menuBackdrop
+        anchors.fill: parent
+        z: -2
+        Accessible.role: Accessible.Grouping
+        Accessible.name: "Island hover"
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: eventPoint => {
+                const s = hoverStatus.mapFromItem(menuBackdrop, eventPoint.position.x, eventPoint.position.y);
+                if (hoverStatus.visible && s.x >= 0 && s.x <= hoverStatus.width && s.y >= 0 && s.y <= hoverStatus.height) return;
+                hover.bar.toggleNotchMenu();
+            }
+        }
+    }
+
     // Recent background work from the assistant (done or failed while its panel
     // was closed): click one to open that chat.
     Row {
@@ -996,7 +1012,7 @@ Item {
                 }
             }
             TrayRow { window: hover.bar; anchors.verticalCenter: parent.verticalCenter }
-            IslandStatus { anchors.verticalCenter: parent.verticalCenter; bar: hover.bar; showBluetooth: true }
+            IslandStatus { id: hoverStatus; anchors.verticalCenter: parent.verticalCenter; bar: hover.bar; showBluetooth: true }
         }
     }
     Item {

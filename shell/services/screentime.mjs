@@ -1,3 +1,34 @@
+// @ts-check
+
+/**
+ * @typedef {{ active: number, idle: number, locked: number, sleep: number, paused: number, agent: number }} ScreenStates
+ * @typedef {{ score: number, productiveSeconds: number, deepSeconds: number, deepBlocks: number, longestSeconds: number, longestApp: string, peakHour: number | null }} ScreenFocus
+ * @typedef {{ provider: string, label: string, seconds: number }} ScreenAgent
+ * @typedef {{ key: string, label: string, category: string, seconds: number, limitSeconds: number, overLimit: boolean }} ScreenAppEntry
+ * @typedef {{ bucketUtcUs: number, hour: number, offset: string, seconds: number, agentSeconds: number, byCategory: Record<string, number> }} ScreenHour
+ * @typedef {{ date: string, label: string, seconds: number, agentSeconds: number, idleSeconds: number, byCategory: Record<string, number>, switches: number, pickups: number, gapCount: number }} ScreenWeekDay
+ * @typedef {{
+ *   date: string, zone: string, totalSeconds: number, dailyAverageSeconds: number,
+ *   deltaVsAvgPct: number | null, states: ScreenStates, agents: ScreenAgent[],
+ *   focus: ScreenFocus, switches: number, pickups: number, apps: ScreenAppEntry[],
+ *   categories: Record<string, unknown>, hours: ScreenHour[], gaps: unknown[]
+ * }} ScreenDay
+ * @typedef {{
+ *   zone: string, recordedDays?: number, days: ScreenWeekDay[], totalSeconds: number,
+ *   dailyAverageSeconds: number, states: ScreenStates, agents: ScreenAgent[],
+ *   focus: ScreenFocus, switches: number, pickups: number, apps: ScreenAppEntry[]
+ * }} ScreenWeek
+ * @typedef {{
+ *   key: string, label: string, category: string, date: string, zone: string,
+ *   limitSeconds: number, overLimit: boolean, todaySeconds: number, weekSeconds: number,
+ *   dailyAverageSeconds: number, sessionCount: number,
+ *   todaySessions: { startLabel: string, endLabel: string, durationS: number, durationText: string }[],
+ *   hours: { hour: number, seconds: number }[],
+ *   days: { date: string, label: string, seconds: number }[]
+ * }} ScreenAppDetail
+ */
+
+/** @type {Record<string, { label: string, tone: string }>} */
 const CATEGORY_META = {
     development: { label: "Development", tone: "accent" },
     design: { label: "Design", tone: "indigo" },
@@ -26,14 +57,17 @@ export const LIMIT_PRESETS = [
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/** @returns {ScreenStates} */
 export function emptyStates() {
     return { active: 0, idle: 0, locked: 0, sleep: 0, paused: 0, agent: 0 };
 }
 
+/** @returns {ScreenFocus} */
 export function emptyFocus() {
     return { score: 0, productiveSeconds: 0, deepSeconds: 0, deepBlocks: 0, longestSeconds: 0, longestApp: "", peakHour: null };
 }
 
+/** @returns {ScreenDay} */
 export function emptyDay() {
     return {
         date: "", zone: "", totalSeconds: 0, dailyAverageSeconds: 0, deltaVsAvgPct: null,
@@ -42,6 +76,7 @@ export function emptyDay() {
     };
 }
 
+/** @returns {ScreenWeek} */
 export function emptyWeek() {
     return {
         zone: "", days: [], totalSeconds: 0, dailyAverageSeconds: 0,
@@ -49,6 +84,7 @@ export function emptyWeek() {
     };
 }
 
+/** @returns {ScreenAppDetail} */
 export function emptyApp() {
     return {
         key: "", label: "", category: "uncategorized", date: "", zone: "",
@@ -57,6 +93,7 @@ export function emptyApp() {
     };
 }
 
+/** @param {{ failed?: boolean, ready?: boolean, paused?: boolean, totalSeconds: number, appCount: number }} state @returns {"error" | "loading" | "paused" | "empty" | "ready"} */
 export function viewState({ failed, ready, paused, totalSeconds, appCount }) {
     if (failed) return "error";
     if (!ready) return "loading";
@@ -65,6 +102,7 @@ export function viewState({ failed, ready, paused, totalSeconds, appCount }) {
     return "ready";
 }
 
+/** @param {unknown} seconds @returns {string} */
 export function formatDuration(seconds) {
     const s = Math.max(0, Math.round(Number(seconds) || 0));
     if (s === 0) return "0m";
@@ -77,6 +115,7 @@ export function formatDuration(seconds) {
     return m + "m";
 }
 
+/** @param {unknown} hour @returns {string} */
 export function formatHour(hour) {
     const h = ((Number(hour) || 0) % 24 + 24) % 24;
     if (h === 0) return "12a";
@@ -84,6 +123,7 @@ export function formatHour(hour) {
     return h < 12 ? h + "a" : (h - 12) + "p";
 }
 
+/** @param {unknown} isoDate @returns {string} */
 export function formatDayShort(isoDate) {
     const parts = String(isoDate || "").split("-").map(Number);
     if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) return "";
@@ -91,6 +131,7 @@ export function formatDayShort(isoDate) {
     return DAYS[d.getUTCDay()] || "";
 }
 
+/** @param {number} offset @param {unknown} isoDate @returns {string} */
 export function formatDayLabel(offset, isoDate) {
     if (offset === 0) return "Today";
     if (offset === -1) return "Yesterday";
@@ -102,6 +143,7 @@ export function formatDayLabel(offset, isoDate) {
     return Math.abs(offset) + "d ago";
 }
 
+/** @param {number} offsetDays @returns {string} */
 export function isoDateOffset(offsetDays) {
     const now = new Date();
     now.setDate(now.getDate() + (Number(offsetDays) || 0));
@@ -111,6 +153,7 @@ export function isoDateOffset(offsetDays) {
     return y + "-" + m + "-" + d;
 }
 
+/** @param {unknown} fromIso @param {unknown} toIso @returns {number} */
 export function isoDayDiff(fromIso, toIso) {
     const a = String(fromIso || "").split("-").map(Number);
     const b = String(toIso || "").split("-").map(Number);
@@ -120,6 +163,7 @@ export function isoDayDiff(fromIso, toIso) {
     return Math.round((msA - msB) / 86400000);
 }
 
+/** @param {unknown} id @returns {{ id: string, label: string, tone: string }} */
 export function categoryMeta(id) {
     const key = String(id || "uncategorized").toLowerCase();
     const known = CATEGORY_META[key];
@@ -127,8 +171,9 @@ export function categoryMeta(id) {
     return { id: key, label: key.slice(0, 1).toUpperCase() + key.slice(1), tone: "gray" };
 }
 
+/** @param {unknown} raw @returns {ScreenStates} */
 function parseStates(raw) {
-    const src = raw && typeof raw === "object" ? raw : {};
+    const src = /** @type {Record<string, unknown>} */ (raw && typeof raw === "object" ? raw : {});
     return {
         active: Math.max(0, Number(src.active) || 0),
         idle: Math.max(0, Number(src.idle) || 0),
@@ -139,8 +184,9 @@ function parseStates(raw) {
     };
 }
 
+/** @param {unknown} raw @returns {ScreenFocus} */
 function parseFocus(raw) {
-    const src = raw && typeof raw === "object" ? raw : {};
+    const src = /** @type {Record<string, unknown>} */ (raw && typeof raw === "object" ? raw : {});
     return {
         score: Math.max(0, Math.min(100, Math.round(Number(src.score) || 0))),
         productiveSeconds: Math.max(0, Number(src.productive_seconds) || 0),
@@ -152,17 +198,19 @@ function parseFocus(raw) {
     };
 }
 
+/** @param {unknown} raw @returns {ScreenAgent[]} */
 function parseAgents(raw) {
     if (!Array.isArray(raw)) return [];
     return raw
-        .filter(a => a && Number(a.seconds) > 0)
-        .map(a => ({
+        .filter((/** @type {Record<string, unknown> | null | undefined} */ a) => !!a && Number(a.seconds) > 0)
+        .map((/** @type {Record<string, unknown>} */ a) => ({
             provider: String(a.provider || "agent"),
             label: String(a.label || a.provider || "Agent"),
             seconds: Math.max(0, Number(a.seconds) || 0),
         }));
 }
 
+/** @param {Record<string, unknown>} a @param {boolean} [checkDailyLimit] @returns {ScreenAppEntry} */
 function parseAppEntry(a, checkDailyLimit = true) {
     const lim = Math.max(0, Number(a.limit_seconds) || 0);
     const sec = Math.max(0, Number(a.seconds) || 0);
@@ -176,6 +224,7 @@ function parseAppEntry(a, checkDailyLimit = true) {
     };
 }
 
+/** @param {unknown} raw @returns {ScreenDay | null} */
 export function parseDay(raw) {
     try {
         const d = typeof raw === "string" ? JSON.parse(raw) : raw;
@@ -191,15 +240,15 @@ export function parseDay(raw) {
             focus: parseFocus(d.focus),
             switches: Math.max(0, Math.round(Number(d.switches) || 0)),
             pickups: Math.max(0, Math.round(Number(d.pickups) || 0)),
-            apps: Array.isArray(d.apps) ? d.apps.map(a => parseAppEntry(a, true)) : [],
+            apps: Array.isArray(d.apps) ? d.apps.map((/** @type {Record<string, unknown>} */ a) => parseAppEntry(a, true)) : [],
             categories: d.categories && typeof d.categories === "object" ? d.categories : {},
-            hours: Array.isArray(d.hours) ? d.hours.map(h => ({
+            hours: Array.isArray(d.hours) ? d.hours.map((/** @type {Record<string, unknown>} */ h) => ({
                 bucketUtcUs: Number(h.bucket_utc_us) || 0,
                 hour: Number(h.hour) || 0,
                 offset: String(h.offset || ""),
                 seconds: Math.max(0, Number(h.seconds) || 0),
                 agentSeconds: Math.max(0, Number(h.agent_seconds) || 0),
-                byCategory: h.by_category && typeof h.by_category === "object" ? h.by_category : {},
+                byCategory: /** @type {Record<string, number>} */ (h.by_category && typeof h.by_category === "object" ? h.by_category : {}),
             })) : [],
             gaps: Array.isArray(d.gaps) ? d.gaps : [],
         };
@@ -208,6 +257,7 @@ export function parseDay(raw) {
     }
 }
 
+/** @param {unknown} raw @returns {ScreenWeek | null} */
 export function parseWeek(raw) {
     try {
         const d = typeof raw === "string" ? JSON.parse(raw) : raw;
@@ -222,24 +272,25 @@ export function parseWeek(raw) {
             focus: parseFocus(d.focus),
             switches: Math.max(0, Math.round(Number(d.switches) || 0)),
             pickups: Math.max(0, Math.round(Number(d.pickups) || 0)),
-            days: Array.isArray(d.days) ? d.days.map(x => ({
+            days: Array.isArray(d.days) ? d.days.map((/** @type {Record<string, unknown>} */ x) => ({
                 date: String(x.date || ""),
                 label: formatDayShort(x.date),
                 seconds: Math.max(0, Number(x.total_seconds) || 0),
                 agentSeconds: Math.max(0, Number(x.agent_seconds) || 0),
                 idleSeconds: Math.max(0, Number(x.idle_seconds) || 0),
-                byCategory: x.by_category && typeof x.by_category === "object" ? x.by_category : {},
+                byCategory: /** @type {Record<string, number>} */ (x.by_category && typeof x.by_category === "object" ? x.by_category : {}),
                 switches: Math.max(0, Math.round(Number(x.switches) || 0)),
                 pickups: Math.max(0, Math.round(Number(x.pickups) || 0)),
                 gapCount: Math.max(0, Number(x.gap_count) || 0),
             })) : [],
-            apps: Array.isArray(d.apps) ? d.apps.map(a => parseAppEntry(a, false)) : [],
+            apps: Array.isArray(d.apps) ? d.apps.map((/** @type {Record<string, unknown>} */ a) => parseAppEntry(a, false)) : [],
         };
     } catch (e) {
         return null;
     }
 }
 
+/** @param {unknown} raw @returns {ScreenAppDetail | null} */
 export function parseApp(raw) {
     try {
         const d = typeof raw === "string" ? JSON.parse(raw) : raw;
@@ -258,17 +309,17 @@ export function parseApp(raw) {
             weekSeconds: Math.max(0, Number(d.week_seconds) || 0),
             dailyAverageSeconds: Math.max(0, Number(d.daily_average_seconds) || 0),
             sessionCount: Math.max(0, Math.round(Number(d.session_count) || 0)),
-            todaySessions: Array.isArray(d.today_sessions) ? d.today_sessions.map(s => ({
+            todaySessions: Array.isArray(d.today_sessions) ? d.today_sessions.map((/** @type {Record<string, unknown>} */ s) => ({
                 startLabel: String(s.start_label || ""),
                 endLabel: String(s.end_label || ""),
                 durationS: Math.max(0, Number(s.duration_s) || 0),
                 durationText: formatDuration(s.duration_s),
             })) : [],
-            hours: Array.isArray(d.hours) ? d.hours.map(h => ({
+            hours: Array.isArray(d.hours) ? d.hours.map((/** @type {Record<string, unknown>} */ h) => ({
                 hour: Number(h.hour) || 0,
                 seconds: Math.max(0, Number(h.seconds) || 0),
             })) : [],
-            days: Array.isArray(d.days) ? d.days.map(x => ({
+            days: Array.isArray(d.days) ? d.days.map((/** @type {Record<string, unknown>} */ x) => ({
                 date: String(x.date || ""),
                 label: formatDayShort(x.date),
                 seconds: Math.max(0, Number(x.seconds) || 0),
@@ -279,6 +330,7 @@ export function parseApp(raw) {
     }
 }
 
+/** @param {unknown} raw @returns {{ paused: boolean, exists: boolean, zone: string } | null} */
 export function parseStatus(raw) {
     try {
         const d = typeof raw === "string" ? JSON.parse(raw) : raw;
@@ -289,6 +341,7 @@ export function parseStatus(raw) {
     }
 }
 
+/** @param {string} mode @param {ScreenDay | null | undefined} day @returns {{ text: string, tone: string }} */
 export function deltaBadge(mode, day) {
     if (mode !== "day" || !day || typeof day.deltaVsAvgPct !== "number") return { text: "", tone: "gray" };
     const pct = day.deltaVsAvgPct;
@@ -300,9 +353,11 @@ export function deltaBadge(mode, day) {
     };
 }
 
+/** @param {string} mode @param {ScreenDay | null | undefined} day @param {ScreenWeek | null | undefined} week @returns {string} */
 export function insightLine(mode, day, week) {
     const src = mode === "week" ? week : day;
     const f = (src && src.focus) || emptyFocus();
+    /** @type {string[]} */
     const parts = [];
     if (f.longestSeconds >= 300 && f.longestApp) {
         parts.push("Longest focus " + formatDuration(f.longestSeconds) + " in " + f.longestApp);
@@ -316,6 +371,7 @@ export function insightLine(mode, day, week) {
     return parts.join(" · ");
 }
 
+/** @param {string} mode @param {ScreenDay | null | undefined} day @param {ScreenWeek | null | undefined} week */
 export function agentChips(mode, day, week) {
     const src = mode === "week" ? week : day;
     const list = (src && Array.isArray(src.agents) ? src.agents : []).slice(0, 4);
@@ -327,6 +383,7 @@ export function agentChips(mode, day, week) {
     }));
 }
 
+/** @param {string} mode @param {ScreenDay | null | undefined} day @param {ScreenWeek | null | undefined} week */
 export function kpiStats(mode, day, week) {
     const src = mode === "week" ? week : day;
     const st = (src && src.states) || emptyStates();
@@ -371,13 +428,15 @@ export function kpiStats(mode, day, week) {
     ];
 }
 
+/** @param {Record<string, number> | null | undefined} byCategory @param {number} barSec @param {string} categoryFilter @returns {{ id: string, tone: string, ratio: number }[]} */
 function stackedSegments(byCategory, barSec, categoryFilter) {
     if (barSec <= 0) return [];
     if (categoryFilter) {
         return [{ id: categoryFilter, tone: categoryMeta(categoryFilter).tone, ratio: 1 }];
     }
+    /** @type {[string, number][]} */
     const entries = Object.entries(byCategory || {})
-        .map(([k, v]) => [k, Math.max(0, Number(v) || 0)])
+        .map(([k, v]) => /** @type {[string, number]} */ ([k, Math.max(0, Number(v) || 0)]))
         .filter(([, v]) => v > 0)
         .sort((a, b) => b[1] - a[1]);
     if (entries.length === 0) {
@@ -393,6 +452,7 @@ function stackedSegments(byCategory, barSec, categoryFilter) {
     return segs;
 }
 
+/** @param {string} mode @param {ScreenDay} day @param {ScreenWeek} week @param {{ showAgents?: boolean, categoryFilter?: string } | null | undefined} [options] */
 export function chartBars(mode, day, week, options) {
     const opts = options || {};
     const showAgents = opts.showAgents !== false;
@@ -471,6 +531,7 @@ export function chartBars(mode, day, week, options) {
     };
 }
 
+/** @param {string} mode @param {ScreenAppDetail} appData */
 export function appChartBars(mode, appData) {
     const tone = categoryMeta(appData.category).tone;
     const src = mode === "week"
@@ -507,7 +568,9 @@ export function appChartBars(mode, appData) {
     };
 }
 
+/** @param {ScreenAppEntry[] | null | undefined} apps @param {number} totalSeconds */
 export function categoryChips(apps, totalSeconds) {
+    /** @type {Record<string, number>} */
     const totals = {};
     for (const a of (apps || [])) {
         const c = a.category || "uncategorized";
@@ -532,6 +595,7 @@ export function categoryChips(apps, totalSeconds) {
         });
 }
 
+/** @param {ScreenAppEntry[] | null | undefined} apps @param {number} totalSeconds @param {string} [categoryFilter] @param {boolean} [isWeek] */
 export function appRows(apps, totalSeconds, categoryFilter, isWeek = false) {
     const filtered = (apps || []).filter(a => !categoryFilter || a.category === categoryFilter);
     const maxSec = filtered.reduce((m, a) => Math.max(m, a.seconds || 0), 0) || 1;
@@ -563,12 +627,14 @@ export function appRows(apps, totalSeconds, categoryFilter, isWeek = false) {
     });
 }
 
+/** @param {unknown} limitSeconds @returns {string} */
 export function limitPresetId(limitSeconds) {
     const s = Math.max(0, Math.round(Number(limitSeconds) || 0));
     const found = LIMIT_PRESETS.find(p => p.seconds === s);
     return found ? found.id : (s > 0 ? "custom" : "off");
 }
 
+/** @param {unknown} gaps @returns {string} */
 export function gapSummary(gaps) {
     const n = Array.isArray(gaps) ? gaps.length : 0;
     if (n <= 0) return "";

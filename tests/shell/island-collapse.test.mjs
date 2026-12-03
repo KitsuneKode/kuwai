@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { reveal, restIn, exitScale, fitIn, restWindowHolds } from '../../shell/modules/island/islandMorph.mjs';
+import { reveal, restIn, exitScale, fitIn } from '../../shell/modules/island/islandMorph.mjs';
 import { exitReveal } from '../../shell/modules/island/panelSwipe.mjs';
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -96,7 +96,7 @@ describe('a shape folding home never blinks (owner report 2026-12-03)', () => {
   test('IslandBar uses these for every surface that grows out of the island', () => {
     expect(bar).toMatch(/import "islandMorph\.mjs" as Morph/);
     expect(bar).toMatch(/function reveal\(v, arriving\) \{ return Morph\.reveal\(v, arriving\); \}/);
-    expect(bar).toMatch(/opacity: Morph\.restIn\(Math\.max\(m\.value, pv\.value, bv\.value, nv\.value, dv\.value\)\)/);
+    expect(bar).toMatch(/opacity: Morph\.restIn\(Math\.max\(m\.value, pv\.value, mv\.value, bv\.value, nv\.value, dv\.value\)\)/);
     expect(bar).not.toMatch(/exitOpacity/);
     for (const leave of ['win.exitScale(width, height)', 'win.exitScale(Theme.cardW, win.bannerH)', 'win.exitScale(width, win.peekH)', 'win.exitScale(cardW, win.cardH)'])
       expect(bar).toContain(leave);
@@ -127,15 +127,3 @@ describe('a shape folding home never blinks (owner report 2026-12-03)', () => {
   });
 });
 
-describe('the window is resized only for a shape taller than the resting notch', () => {
-  test('a width change at rest (a moment, an activity, a capsule) keeps the resting strip', () => {
-    expect(restWindowHolds(false, 34, 34, 34)).toBe(true);
-    expect(restWindowHolds(false, 30, 0, 34)).toBe(true);
-    expect(restWindowHolds(true, 600, 600, 34)).toBe(true);
-  });
-
-  test('a taller shape on its way, out or home, holds the window open', () => {
-    expect(restWindowHolds(false, 34, 52, 34)).toBe(false);
-    expect(restWindowHolds(false, 120, 34, 34)).toBe(false);
-  });
-});

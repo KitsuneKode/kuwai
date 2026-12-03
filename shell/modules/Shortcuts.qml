@@ -39,6 +39,7 @@ Scope {
             Island.closeNotchMenu();
             if (Notifs.centerOpen) Notifs.setCenter(false, "key");
             if (Clipboard.open || Clipboard.recordSetup) { Clipboard.open = false; Clipboard.recordSetup = false; }
+            if (Notes.shown) Notes.hide();
             if (Assistant.open && !Assistant.yielded) Assistant.hide();
             Island.cardKeys = false;
             Island.dismissed();
@@ -194,6 +195,7 @@ Scope {
     GlobalShortcut { appid: "kuwai"; name: "emoji"; description: "Emoji (the launcher's : mode)"; onPressed: Island.openWith(":") }
     GlobalShortcut { appid: "kuwai"; name: "glyphs"; description: "Nerd Font glyphs (the launcher's ; mode)"; onPressed: Island.openWith(";") }
     GlobalShortcut { appid: "kuwai"; name: "note"; description: "Quick note (a line in ~/Notes/inbox.md)"; onPressed: Island.openWith("note ") }
+    GlobalShortcut { appid: "kuwai"; name: "notes"; description: "Notes: the scratchpad (~/Notes, Ctrl+E hands it to Neovim)"; onPressed: Notes.toggle("") }
     GlobalShortcut { appid: "kuwai"; name: "remind"; description: "Remind me (\"in 20m tea\", \"at 5 call mum\")"; onPressed: Island.openWith("remind me ") }
     GlobalShortcut { appid: "kuwai"; name: "switch-next"; description: "Windows: next (hold Alt)"; onPressed: Switcher.begin(1, false) }
     GlobalShortcut { appid: "kuwai"; name: "switch-prev"; description: "Windows: previous"; onPressed: Switcher.begin(-1, false) }

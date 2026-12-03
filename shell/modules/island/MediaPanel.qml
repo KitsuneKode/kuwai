@@ -48,6 +48,7 @@ FocusScope {
     }
     function nudge(s) { if (p && p.canSeek && Media.length > 0) Media.seekTo((Media.position + s) / Media.length); }
     Keys.onPressed: event => {
+        Island.noteKey();
         const k = event.key, shift = event.modifiers & Qt.ShiftModifier;
         if (!p) return;
         if (k === Qt.Key_Space) p.togglePlaying();

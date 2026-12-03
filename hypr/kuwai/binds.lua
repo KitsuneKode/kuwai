@@ -202,6 +202,7 @@ bind(S .. " + CTRL + space", "Controls: Wi-Fi, Bluetooth, sound, Do Not Disturb"
 bind(S .. " + CTRL + ALT + W", "Wi-Fi networks", kuwai("wifi"))
 bind(S .. " + SHIFT + ALT + N", "Open the newest notification", kuwai("open-latest"))
 bind(S .. " + CTRL + Return", "Island: answer its card (a notification, an alarm) from the keyboard", kuwai("island-card"))
+bind(S .. " + CTRL + N", "Notes", kuwai("notes"))
 bind(S .. " + CTRL + J", "Quick note (jot)", kuwai("note"))
 bind(S .. " + CTRL + SHIFT + J", "Remind me", kuwai("remind"))
 bind(S .. " + V", "Clipboard", kuwai("clipboard"))
@@ -252,9 +253,13 @@ bind(S .. " + CTRL + SHIFT + T", "Reaper: copy text from screen (OCR)", reaper_r
 bind(S .. " + CTRL + SHIFT + K", "Reaper: recent captures & pins tray", reaper_run .. "pins")
 bind(S .. " + ALT + K", "Reaper: launch video & screenshot studio", reaper_run .. "studio")
 do
-	local reaper_active = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/reaper/recording.active"
+	local runtime_dir = os.getenv("XDG_RUNTIME_DIR")
+	local reaper_active = (runtime_dir and runtime_dir ~= "") and (runtime_dir .. "/reaper/recording.active") or nil
+	local function reaper_is_recording()
+		return reaper_active ~= nil and K.exists(reaper_active)
+	end
 	local function emit_click(btn)
-		if not K.exists(reaper_active) then
+		if not reaper_is_recording() then
 			return
 		end
 		local p = hl.get_cursor_pos and hl.get_cursor_pos() or nil
@@ -327,6 +332,9 @@ do
 		return false
 	end
 	if hl.on then
+		hl.on("window.active", function()
+			held_codes = {}
+		end)
 		hl.on("input.keyboard.key", function(code, _, state)
 			local m = mod_keys[code]
 			if m then
@@ -337,11 +345,14 @@ do
 				end
 				return
 			end
-			if state ~= 1 or not K.exists(reaper_active) then
+			if state ~= 1 or not reaper_is_recording() then
 				return
 			end
 			local has_cmd_mod = mod_active("Ctrl") or mod_active("Alt") or mod_active("Super")
-			local key_label = special_keys[code] or (has_cmd_mod and char_keys[code])
+			if not has_cmd_mod then
+				return
+			end
+			local key_label = special_keys[code] or char_keys[code]
 			if not key_label then
 				return
 			end

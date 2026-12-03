@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Print the firmware power profile once, then again each time it changes.
+
+  kuwai-power-watch [path]
+
+The path defaults to $KUWAI_PLATFORM_PROFILE, else
+/sys/firmware/acpi/platform_profile. sysfs raises no inotify event when a
+key (Lenovo's Fn+Q) changes the profile: the kernel wakes poll() with
+POLLPRI instead, so this sleeps in poll() and costs nothing between presses.
+A file outside /sys (a test's) is read again every few seconds instead.
+Exits quietly when the file goes away or the reader does.
+"""
+import os
+import select
+import signal
+import sys
+import time
+
+DEFAULT = "/sys/firmware/acpi/platform_profile"
+SLOW_MS = 3000
+SETTLE_S = 0.25
+
+
+def read(fd):
+    os.lseek(fd, 0, os.SEEK_SET)
+    return os.read(fd, 256).decode("utf-8", "replace").strip()
+
+
+def say(line):
+    print(line, flush=True)
+
+
+def watch(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_CLOEXEC)
+        last = read(fd)
+    except OSError:
+        return 1
+    say(last)
+    sysfs = os.path.realpath(path).startswith("/sys/")
+    poller = select.poll()
+    poller.register(fd, select.POLLPRI | select.POLLERR)
+    while True:
+        woke = poller.poll(None if sysfs else SLOW_MS)
+        try:
+            now = read(fd)
+        except OSError:
+            return 0
+        if now != last:
+            last = now
+            say(now)
+        elif woke:
+            time.sleep(SETTLE_S)
+
+
+def main(argv):
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, lambda *_: sys.exit(0))
+    path = argv[1] if len(argv) > 1 else os.environ.get("KUWAI_PLATFORM_PROFILE") or DEFAULT
+    try:
+        return watch(path)
+    except BrokenPipeError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

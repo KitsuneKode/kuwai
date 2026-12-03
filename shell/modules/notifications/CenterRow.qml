@@ -158,12 +158,13 @@ Item {
     Rectangle {
         id: plate
         anchors.fill: parent
-        radius: 18
+        radius: Theme.r3
         // Hover and the keyboard ring are the view's one gliding highlight.
         color: Theme.wash(1)
         border.width: 1
-        border.color: row.selected ? Qt.rgba(1, 1, 1, row.critical || row.warning ? 0.28 : 0.18)
-            : row.critical || row.warning ? Qt.alpha(row.accent, 0.35) : Theme.wash(1)
+        border.color: row.selected ? (row.critical || row.warning ? Qt.alpha(row.accent, 0.55) : Qt.alpha(Theme.accent, 0.45))
+            : row.critical || row.warning ? Qt.alpha(row.accent, 0.35) : Theme.edge(1)
+        Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
 
         Rectangle {
             anchors.fill: parent
@@ -192,9 +193,11 @@ Item {
                 Rectangle {
                     visible: row.critical || row.warning
                     anchors.verticalCenter: titleText.verticalCenter
-                    height: 16; radius: Theme.r1
+                    height: Theme.sp(18); radius: height / 2
                     width: chip.implicitWidth + 12
                     color: Qt.alpha(row.accent, 0.24)
+                    border.width: 1
+                    border.color: Qt.alpha(row.accent, 0.35)
                     Label {
                         id: chip
                         anchors.centerIn: parent
@@ -226,7 +229,7 @@ Item {
                 Rectangle {
                     visible: row.unread
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 7; height: 7; radius: 3.5
+                    width: 7; height: 7; radius: height / 2
                     color: Theme.textPrimary         // unread: white, like the island's dot
                 }
                 Label {
@@ -239,13 +242,16 @@ Item {
                 // Snooze, beside close while hovered (or selected from the keyboard: S)
                 Rectangle {
                     visible: hover.hovered || row.snoozing || (row.selected && row.center && row.center.keyboard)
-                    width: 20; height: 20; radius: 10
+                    width: Theme.sp(22); height: width; radius: height / 2
                     color: snoozeArea.containsMouse || row.snoozing ? Theme.pillHover : Theme.pill
+                    border.width: 1
+                    border.color: snoozeArea.containsMouse || row.snoozing ? Theme.edge(2) : Theme.edge(1)
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                    Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                     Accessible.role: Accessible.Button
                     Accessible.name: "Snooze"
                     Accessible.onPressAction: row.toggleSnooze()
-                    Icon { anchors.centerIn: parent; name: "bell-z"; size: Theme.sp(11); color: Theme.textPrimary }
+                    Icon { anchors.centerIn: parent; name: "bell-z"; size: Theme.sp(Theme.tCaption); color: Theme.textPrimary }
                     MouseArea { id: snoozeArea; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: row.toggleSnooze() }
                 }
                 // Close, in place of the time while hovered
@@ -254,14 +260,17 @@ Item {
                     Accessible.name: "Dismiss"
                     Accessible.onPressAction: row.remove()
                     visible: hover.hovered
-                    width: 20; height: 20; radius: 10
+                    width: Theme.sp(22); height: width; radius: height / 2
                     color: closeArea.containsMouse ? Theme.pillHover : Theme.pill
+                    border.width: 1
+                    border.color: closeArea.containsMouse ? Theme.edge(2) : Theme.edge(1)
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                    Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                     Icon {
                         anchors.centerIn: parent
                         color: Theme.textPrimary
                         name: "x"
-                        size: 11
+                        size: Theme.sp(Theme.tCaption)
                     }
                     MouseArea {
                         id: closeArea
@@ -411,15 +420,19 @@ Item {
         // Reply in place: Enter sends, Esc puts it away.
         Rectangle {
             visible: row.replying
-            width: parent.width; height: 34; radius: 10
+            width: parent.width; height: Theme.sp(34); radius: Theme.r2
             color: Theme.wash(2)
-            border.width: 1; border.color: replyField.activeFocus ? Theme.edge(3) : Theme.edge(1)
+            border.width: 1; border.color: replyField.activeFocus ? Qt.alpha(Theme.accent, 0.55) : Theme.edge(1)
+            Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
             TextInput {
                 id: replyField
                 anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
                 verticalAlignment: TextInput.AlignVCenter
                 color: Theme.textPrimary
-                font.family: Theme.fontText; font.pixelSize: 13
+                selectionColor: Qt.alpha(Theme.accent, 0.45)
+                selectedTextColor: Theme.textPrimary
+                cursorDelegate: SpringCaret { color: Theme.accent }
+                font.family: Theme.fontText; font.pixelSize: Theme.sp(Theme.tSub)
                 clip: true
                 Accessible.name: "Reply to " + (row.it.app || "the app")
                 Keys.onPressed: event => {

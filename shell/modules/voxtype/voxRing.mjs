@@ -1,12 +1,53 @@
+// @ts-check
+
+/**
+ * @typedef {{
+ *   id: number, name: string, x: number, y: number, width: number, height: number,
+ *   scale?: number, transform?: number, reserved?: [number, number, number, number],
+ *   activeWorkspace?: { name?: string }, specialWorkspace?: { name?: string }
+ * }} HyprMonitor
+ * @typedef {{
+ *   address: string, monitor: number, mapped?: boolean, hidden?: boolean,
+ *   at: [number, number], size: [number, number], fullscreen?: number,
+ *   focusHistoryID?: number, workspace?: { name?: string }
+ * }} HyprClient
+ * @typedef {{ border: number, gap: number, stroke: number, rounding: number }} RingPlaceLook
+ * @typedef {{ x: number, y: number, w: number, h: number }} Rect
+ * @typedef {{
+ *   address: string, monitor: string, focused: boolean, screen: { w: number, h: number },
+ *   win: Rect, inside: boolean, x: number, y: number, w: number, h: number, radius: number,
+ *   full?: boolean
+ * }} RingBox
+ * @typedef {{ noise: number, top: number, glow: number }} GlowState
+ * @typedef {{ contrast?: boolean, light?: boolean, hearing?: boolean, still?: boolean, battery?: boolean }} LookSeen
+ * @typedef {{ monitor?: string, x: number, y: number, w: number, h: number }} SeatRect
+ * @typedef {{ bottom: number, h: number, w: number, pad: number, charW: number, line: number, base: number, grow: number }} ComposerSpec
+ * @typedef {{ address?: string, x: number, y: number, w: number, h: number, frame?: { w: number, h: number } }} FieldSeen
+ * @typedef {{ x: number, y: number, w: number, h: number, from: "field" | "app" }} FieldBox
+ * @typedef {{
+ *   address: string, monitor: string, x: number, y: number, w: number, h: number,
+ *   seam: number | null, top: number, field?: Rect
+ * }} PillWishTarget
+ * @typedef {{
+ *   style: string, textScale: number, target: PillWishTarget | null,
+ *   glide: { stiffness: number, damping: number } | null, still: boolean,
+ *   palette?: Record<string, string>, hide?: boolean, contrast?: boolean,
+ *   under?: Record<string, number>, away?: boolean, seat?: string, at?: number,
+ *   wait?: boolean, tag?: { monitor: string, x: number, y: number, w: number, h: number }
+ * }} PillWish
+ */
+
 export const FLOOR_DB = -72;
 export const SPAN_DB = 18;
 
+/** @param {HyprMonitor} m @returns {{ w: number, h: number }} */
 export function logical(m) {
     const s = m.scale || 1;
     const turned = (m.transform || 0) % 2 === 1;
     return { w: Math.round((turned ? m.height : m.width) / s), h: Math.round((turned ? m.width : m.height) / s) };
 }
 
+/** @param {HyprClient} c @param {HyprMonitor} m @returns {boolean} */
 export function onShow(c, m) {
     const ws = (c.workspace || {}).name;
     if (!ws) return false;
@@ -14,19 +55,26 @@ export function onShow(c, m) {
     return ws === (m.activeWorkspace || {}).name || (!!special && ws === special);
 }
 
+/**
+ * @param {string} address
+ * @param {(HyprClient | null | undefined)[] | null | undefined} clients
+ * @param {(HyprMonitor | null | undefined)[] | null | undefined} monitors
+ * @param {RingPlaceLook} look
+ * @returns {RingBox | null}
+ */
 export function place(address, clients, monitors, look) {
     const c = (clients || []).find(x => x && x.address === address);
     const m = c && (monitors || []).find(x => x && x.id === c.monitor);
     if (!c || !m || !c.mapped || c.hidden || !onShow(c, m)) return null;
     const screen = logical(m);
     const win = { x: c.at[0] - m.x, y: c.at[1] - m.y, w: c.size[0], h: c.size[1] };
-    const full = (c.fullscreen | 0) >= 2;
+    const full = ((c.fullscreen || 0) | 0) >= 2;
     const r = m.reserved || [0, 0, 0, 0];
     const out = look.border + look.gap + look.stroke;
-    const room = !full && (c.fullscreen | 0) === 0
+    const room = !full && ((c.fullscreen || 0) | 0) === 0
         && win.x - out >= r[0] && win.y - out >= r[1]
         && win.x + win.w + out <= screen.w - r[2] && win.y + win.h + out <= screen.h - r[3];
-    const focused = (c.focusHistoryID | 0) === 0;
+    const focused = ((c.focusHistoryID || 0) | 0) === 0;
     if (room)
         return { address, monitor: m.name, focused, screen, win, inside: false, x: win.x - out, y: win.y - out, w: win.w + out * 2, h: win.h + out * 2, radius: look.rounding + out };
     if (full)
@@ -37,10 +85,12 @@ export function place(address, clients, monitors, look) {
     return { address, monitor: m.name, focused, screen, win, inside: true, x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0), radius: look.rounding + b };
 }
 
+/** @returns {GlowState} */
 export function quiet() {
     return { noise: FLOOR_DB + SPAN_DB, top: FLOOR_DB + SPAN_DB * 2, glow: 0 };
 }
 
+/** @param {GlowState | null | undefined} s @param {number} peak @param {number} dtMs @returns {{ noise: number, top: number, v: number }} */
 export function loudness(s, peak, dtMs) {
     const was = s || quiet();
     const p = Math.max(0, Number(peak) || 0);
@@ -51,6 +101,7 @@ export function loudness(s, peak, dtMs) {
     return { noise, top, v: Math.max(0, Math.min(1, (db - noise) / (top - noise))) };
 }
 
+/** @param {GlowState | null | undefined} s @param {number} peak @param {number} dtMs @returns {GlowState} */
 export function listen(s, peak, dtMs) {
     const was = s || quiet();
     const l = loudness(was, peak, dtMs);
@@ -64,6 +115,7 @@ export const REST = 0.004;
 export const ONSET_RELEASE_MS = 160;
 export const ONSET_GAIN = 3.2;
 
+/** @param {GlowState | null | undefined} s @param {number} peak @param {number} dtMs @param {number} [attackMs] @param {number} [releaseMs] @returns {GlowState} */
 export function breathe(s, peak, dtMs, attackMs, releaseMs) {
     const was = s || quiet();
     const l = loudness(was, peak, dtMs);
@@ -72,6 +124,7 @@ export function breathe(s, peak, dtMs, attackMs, releaseMs) {
     return { noise: l.noise, top: l.top, glow: g < REST ? 0 : Math.min(1, g) };
 }
 
+/** @param {number} prev @param {number} before @param {number} after @param {number} dtMs @returns {number} */
 export function onset(prev, before, after, dtMs) {
     const decay = Math.max(0, Number(prev) || 0) * Math.exp(-Math.max(0, Number(dtMs) || 0) / ONSET_RELEASE_MS);
     const rise = Math.max(0, (Number(after) || 0) - (Number(before) || 0)) * ONSET_GAIN;
@@ -85,6 +138,7 @@ export const RING_KINDS = ['listening', 'writing', 'command', 'done', 'warn', 'p
 
 export const RING_TONE = { listening: 'listening', writing: 'listening', command: 'writing', done: 'done', warn: 'warn', failed: 'bad' };
 
+/** @param {string} phase @param {string} tone @param {boolean} [privateTake] @returns {string} */
 export function ringKind(phase, tone, privateTake) {
     if (!phase) return '';
     const command = phase === 'do-listening' || phase === 'do-working';
@@ -95,6 +149,7 @@ export function ringKind(phase, tone, privateTake) {
     return tone === 'done' && (phase === 'delivered' || phase === 'sent' || phase === 'did') ? 'done' : '';
 }
 
+/** @param {string} style @param {string} phase @param {string} tone @param {boolean} [privateTake] @returns {string} */
 export function targetKind(style, phase, tone, privateTake) {
     if (style === 'off') return '';
     const k = ringKind(phase, tone, privateTake);
@@ -108,6 +163,7 @@ export const COMMAND_MOTION = { attackMs: 120, releaseMs: 600 };
 export const AC_TICK_MS = 40;
 export const BATTERY_TICK_MS = 100;
 
+/** @param {string} kind @param {LookSeen | null | undefined} [seen] */
 export function ringLook(kind, seen) {
     const s = seen || {};
     const motion = kind === 'command' ? COMMAND_MOTION : DICTATION_MOTION;
@@ -122,6 +178,7 @@ export function ringLook(kind, seen) {
     return Object.assign(flat, base, { alpha, glowMax: live ? (s.light ? 0.3 : 0.45) : 0, breathes: live, sweep });
 }
 
+/** @param {number} w @param {number} h @returns {{ zoneH: number, bandH: number, sideW: number }} */
 export function edgeZone(w, h) {
     const ww = Math.max(0, Number(w) || 0);
     const hh = Math.max(0, Number(h) || 0);
@@ -132,6 +189,7 @@ export function edgeZone(w, h) {
     return { zoneH, bandH, sideW };
 }
 
+/** @param {string} kind @param {LookSeen | null | undefined} [seen] */
 export function edgeLook(kind, seen) {
     const s = seen || {};
     const motion = kind === 'command' ? COMMAND_MOTION : DICTATION_MOTION;
@@ -166,6 +224,7 @@ export function edgeLook(kind, seen) {
 
 export const VARIANTS = ['aurora', 'breathe', 'wave', 'ribbon', 'spectrum'];
 
+/** @param {string} variant @param {{ glowMax: number } | null | undefined} look */
 export function variantMix(variant, look) {
     const on = !!look && look.glowMax > 0;
     const aurora = on && variant === 'aurora' ? 1 : 0;
@@ -173,12 +232,15 @@ export function variantMix(variant, look) {
              spectrum: on && variant === 'spectrum' ? 1 : 0, aurora };
 }
 
+/** @param {number} l @param {boolean} light @returns {number} */
 export function companionLightness(l, light) {
     return light ? Math.min(Number(l) || 0, 0.55) : Number(l) || 0;
 }
 
+/** @type {Record<string, number>} */
 export const COMPANION_HUE = { listening: 0.09, command: -0.14, warn: 0.04, failed: 0.05 };
 
+/** @param {string} kind @param {number} hue @returns {number} */
 export function companionHue(kind, hue) {
     const off = COMPANION_HUE[kind] || 0;
     return ((Number(hue) || 0) + off + 1) % 1;
@@ -186,10 +248,12 @@ export function companionHue(kind, hue) {
 
 export const DRIFT_PER_S = 0.15;
 
+/** @param {number} d @param {number} level @param {number} dtMs @returns {number} */
 export function drift(d, level, dtMs) {
     return ((Number(d) || 0) + Math.max(0, level) * DRIFT_PER_S * Math.max(0, dtMs) / 1000) % 1;
 }
 
+/** @param {RingBox | null | undefined} box @param {SeatRect | null | undefined} seat @returns {{ dx: number, top: boolean }} */
 export function ribbonPlace(box, seat) {
     if (!box || !seat || seat.monitor !== box.monitor || !(seat.w > 0)) return { dx: 0, top: false };
     const cx = seat.x + seat.w / 2, cy = seat.y + seat.h / 2;
@@ -197,6 +261,12 @@ export function ribbonPlace(box, seat) {
     return { dx: Math.max(-half, Math.min(half, cx - (box.x + half))), top: cy < box.y + box.h / 2 };
 }
 
+/**
+ * @param {{ screens?: Record<string, { w?: unknown, h?: unknown, top?: unknown }> } | null | undefined} island
+ * @param {string} monitor
+ * @param {{ w: number, h: number } | null | undefined} screen
+ * @returns {Rect | null}
+ */
 export function notchRect(island, monitor, screen) {
     const n = island && island.screens && island.screens[monitor];
     if (!n || !screen) return null;
@@ -210,6 +280,13 @@ export const PILL_LINE_H = 44;
 
 export const SEEK_MS = 400;
 
+/**
+ * @param {SeatRect | null | undefined} seat
+ * @param {string} monitor
+ * @param {Rect | null | undefined} notch
+ * @param {{ w: number, h: number } | null | undefined} screen
+ * @returns {(Rect & { seated: boolean }) | null}
+ */
 export function pillRect(seat, monitor, notch, screen) {
     if (seat && seat.monitor === monitor && seat.w > 0 && seat.h > 0) return { x: seat.x, y: seat.y, w: seat.w, h: seat.h, seated: true };
     if (!screen) return null;
@@ -217,17 +294,33 @@ export function pillRect(seat, monitor, notch, screen) {
     return { x: Math.round((screen.w - PILL_GUESS.w) / 2), y: top, w: PILL_GUESS.w, h: PILL_GUESS.h, seated: false };
 }
 
+/**
+ * @param {string} address
+ * @param {(HyprClient | null | undefined)[] | null | undefined} clients
+ * @param {(HyprMonitor | null | undefined)[] | null | undefined} monitors
+ * @param {string} monitorName
+ * @returns {Rect[]}
+ */
 export function others(address, clients, monitors, monitorName) {
     const m = (monitors || []).find(x => x && x.name === monitorName);
     if (!m) return [];
-    return (clients || []).filter(c => c && c.address !== address && c.monitor === m.id && c.mapped && !c.hidden && onShow(c, m))
+    return (clients || []).filter(/** @type {(c: HyprClient | null | undefined) => c is HyprClient} */ (c => !!c && c.address !== address && c.monitor === m.id && !!c.mapped && !c.hidden && onShow(c, m)))
         .map(c => ({ x: c.at[0] - m.x, y: c.at[1] - m.y, w: c.size[0], h: c.size[1] }));
 }
 
+/** @param {Rect} a @param {Rect} b @param {number} gap @returns {boolean} */
 function meets(a, b, gap) {
     return a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 }
 
+/**
+ * @param {RingBox | null | undefined} box
+ * @param {number} band
+ * @param {{ w: number, h: number } | null | undefined} size
+ * @param {(Rect | null | undefined)[] | null | undefined} keep
+ * @param {number} gap
+ * @returns {(Rect & { edge: string }) | null}
+ */
 export function tagSpot(box, band, size, keep, gap) {
     if (!box || !box.screen || !size || !(size.w > 0) || !(size.h > 0)) return null;
     const inset = Math.max(box.radius, gap * 2);
@@ -248,6 +341,7 @@ export function tagSpot(box, band, size, keep, gap) {
     return null;
 }
 
+/** @param {number[]} h0 @param {number[]} h1 @param {number} level @returns {{ h0: number[], h1: number[] }} */
 export function shift(h0, h1, level) {
     return { h0: [level, h0[0], h0[1], h0[2]], h1: [h0[3], h1[0], h1[1], h1[2]] };
 }
@@ -256,8 +350,10 @@ export const PILL_STYLES = ['island', 'field', 'words', 'ticker', 'status'];
 
 export const PALETTE_KEYS = ['listening', 'writing', 'done', 'warn', 'bad'];
 
+/** @param {Record<string, unknown> | null | undefined} p @returns {Record<string, string> | null} */
 export function palette(p) {
     if (!p || typeof p !== 'object') return null;
+    /** @type {Record<string, string>} */
     const out = {};
     for (const k of PALETTE_KEYS) {
         const v = String(p[k] || '').toLowerCase();
@@ -266,7 +362,9 @@ export function palette(p) {
     return Object.keys(out).length === PALETTE_KEYS.length ? out : null;
 }
 
+/** @param {Record<string, unknown> | null | undefined} reaches @param {number} gap @returns {Record<string, number>} */
 export function under(reaches, gap) {
+    /** @type {Record<string, number>} */
     const out = {};
     for (const [name, y] of Object.entries(reaches || {})) {
         const v = Number(y);
@@ -277,6 +375,7 @@ export function under(reaches, gap) {
 
 export const TERMINAL = /(^|[-._])(kitty|ghostty|alacritty|foot|footclient|wezterm|konsole|xterm|terminal|terminator|tilix|rio|st)($|[-._])/i;
 
+/** @type {Record<string, ComposerSpec>} */
 export const COMPOSERS = {
     'com.t3tools.T3Code': { bottom: 16, h: 146, w: 918, pad: 32, charW: 7.5, line: 23, base: 2, grow: 154 },
 };
@@ -285,15 +384,24 @@ export const FIELD_MOST = 0.6;
 export const FIELD_WAIT_MS = 320;
 export const FIELD_POLL_MS = 40;
 
+/** @param {Rect} r @returns {boolean} */
 function bounded(r) {
     return [r.x, r.y, r.w, r.h].every(Number.isFinite) && r.w > 0 && r.h > 0;
 }
 
+/** @param {ComposerSpec} app @param {number} w @param {number} [typed] @returns {number} */
 function composerLines(app, w, typed) {
     const perLine = Math.max(1, Math.floor((w - app.pad) / app.charW));
     return Math.max(0, Math.ceil((Number(typed) || 0) / perLine) - 1);
 }
 
+/**
+ * @param {RingBox | null | undefined} box
+ * @param {FieldSeen | null | undefined} seen
+ * @param {string} cls
+ * @param {number} [typed]
+ * @returns {FieldBox | null}
+ */
 export function fieldBox(box, seen, cls, typed) {
     const win = box && box.win;
     if (!win || box.full) return null;
@@ -315,12 +423,14 @@ export function fieldBox(box, seen, cls, typed) {
     return w > 0 && h > 0 ? { x: Math.round(win.x + (win.w - w) / 2), y: win.y + win.h - app.bottom - h, w, h, from: 'app' } : null;
 }
 
+/** @param {RingBox | null | undefined} box @param {FieldSeen | null | undefined} seen @param {string} cls @param {number} sinceMs @returns {boolean} */
 export function fieldWait(box, seen, cls, sinceMs) {
     if (!box || box.full || TERMINAL.test(cls || '') || COMPOSERS[cls]) return false;
     if (seen && seen.address === box.address) return false;
     return (Number(sinceMs) || 0) < FIELD_WAIT_MS;
 }
 
+/** @param {RingBox | null | undefined} box @param {FieldBox | null | undefined} field @param {{ h?: number, gap?: number } | null | undefined} pill @returns {"island" | "field" | "seam"} */
 export function pillSeat(box, field, pill) {
     if (!box || !box.win || box.full) return 'island';
     const win = box.win, need = (pill && pill.h) || 0, gap = (pill && pill.gap) || 0;
@@ -328,18 +438,32 @@ export function pillSeat(box, field, pill) {
     return 'seam';
 }
 
+/** @param {RingBox | null | undefined} box @param {FieldBox | null | undefined} field @returns {string} */
 export function seatKey(box, field) {
     return box && box.win ? [box.address, box.monitor, box.full ? 'full' : '', box.win.x, box.win.y, box.win.w, box.win.h, field ? field.from : ''].join(' ') : '';
 }
 
+/**
+ * @param {string} style
+ * @param {number} textScale
+ * @param {RingBox | null | undefined} box
+ * @param {number} [stroke]
+ * @param {{ tier?: { stiffness: number, damping: number }, still?: boolean } | null | undefined} [motion]
+ * @param {Record<string, unknown> | null | undefined} [colours]
+ * @param {{ hide?: boolean, contrast?: boolean, tag?: { monitor: string, x: number, y: number, w: number, h: number } } | null | undefined} [seen]
+ * @param {{ field?: Rect | null, under?: Record<string, number>, away?: boolean, kind?: string, at?: number, wait?: boolean } | null | undefined} [seat]
+ * @returns {PillWish}
+ */
 export function pillWish(style, textScale, box, stroke, motion, colours, seen, seat) {
     const field = seat && seat.field;
+    /** @type {PillWishTarget | null} */
     const target = box && box.address && box.win
         ? { address: box.address, monitor: box.monitor, x: box.win.x, y: box.win.y, w: box.win.w, h: box.win.h,
             seam: box.inside ? null : box.y + box.h - (stroke || 0) / 2,
             top: box.y + (stroke || 0) / 2 } : null;
     if (target && field) target.field = { x: field.x, y: field.y, w: field.w, h: field.h };
     const tier = motion && motion.tier;
+    /** @type {PillWish} */
     const wish = { style: PILL_STYLES.includes(style) ? style : 'island', textScale: Math.max(1, Math.min(2, Number(textScale) || 1)), target,
                    glide: tier ? { stiffness: tier.stiffness, damping: tier.damping } : null, still: !!(motion && motion.still) };
     const pal = palette(colours);
@@ -349,12 +473,13 @@ export function pillWish(style, textScale, box, stroke, motion, colours, seen, s
     if (seat && seat.under && Object.keys(seat.under).length) wish.under = seat.under;
     if (seat && seat.away && (!box || box.focused === false)) wish.away = true;
     if (seat && seat.kind) wish.seat = seat.kind;
-    if (seat && seat.at > 0) wish.at = seat.at;
+    if (seat && seat.at && seat.at > 0) wish.at = seat.at;
     if (seat && seat.wait) wish.wait = true;
     if (seen && seen.tag) wish.tag = { monitor: seen.tag.monitor, x: seen.tag.x, y: seen.tag.y, w: seen.tag.w, h: seen.tag.h };
     return wish;
 }
 
+/** @param {string} style @param {boolean} inField @returns {boolean} */
 export function captionWanted(style, inField) {
     return style === 'island' || style === 'words' || style === 'ticker' ? false : !inField;
 }

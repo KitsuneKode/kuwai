@@ -64,6 +64,7 @@ FocusScope {
     }
     Component.onDestruction: SystemStats.unwatch()
     Keys.onPressed: e => {
+        Island.noteKey();
         if (e.key === Qt.Key_Tab && (e.modifiers & Qt.ControlModifier)) {
             tab = tabOrder[(tabOrder.indexOf(tab) + 1) % tabOrder.length];
             e.accepted = true;

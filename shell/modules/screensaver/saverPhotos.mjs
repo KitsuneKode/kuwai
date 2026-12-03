@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * The order the photos come in: a shuffle that is the same for the same seed.
  * @param {number} count  how many pictures
@@ -6,6 +7,7 @@
  */
 export function order(count, seed) {
     const n = Math.max(0, Math.floor(Number(count) || 0));
+    /** @type {number[]} */
     const out = [];
     for (let i = 0; i < n; i++) out.push(i);
     let a = (Math.floor(Number(seed) || 0) >>> 0) || 1;
@@ -49,7 +51,7 @@ export function fileUrl(path) {
  * picture fits within, never past what a picture on the saver gains from.
  * @param {number} width
  * @param {number} height
- * @param {number} cap
+ * @param {number} [cap]
  * @returns {number}
  */
 export function decodeSide(width, height, cap) {
@@ -61,7 +63,7 @@ export function decodeSide(width, height, cap) {
  * The one after this, skipping what failed to decode.
  * @param {number} at  index in the order now showing
  * @param {number} count
- * @param {Object<number, boolean>} bad  indices (in the order) that did not load
+ * @param {Record<number, boolean> | null | undefined} bad  indices (in the order) that did not load
  * @returns {number}  -1 when nothing else can be shown
  */
 export function after(at, count, bad) {

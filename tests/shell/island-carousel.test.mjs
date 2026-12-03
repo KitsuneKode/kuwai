@@ -79,17 +79,16 @@ describe("islandCarousel", () => {
 
     test("the notch menu gives the keyboard back when you click another window", () => {
         const bar = readFileSync(resolve(ROOT, "shell/modules/island/IslandBar.qml"), "utf8");
-        expect(bar).toMatch(/HyprlandFocusGrab \{\s*windows: \[win\]\s*active: win\.notchMenuOpen && !win\.panelHere/);
+        expect(bar).toMatch(/HyprlandFocusGrab \{\s*windows: \[win\]\s*active: win\.notchMenuOpen && win\.menuArmed && !win\.panelHere/);
     });
 
-    test("NotchMenu offers all six actions with keyboard and Esc support", () => {
+    test("NotchMenu offers curated actions with keyboard and Esc support inside the notch", () => {
         const menu = readFileSync(resolve(ROOT, "shell/modules/island/NotchMenu.qml"), "utf8");
-        for (const label of ["Settings", "Wi-Fi", "Bluetooth", "Sound", "Notifications", "Do Not Disturb"]) {
+        for (const label of ["Settings", "Controls", "Themes & Wallpapers", "Quick Notes", "Keyboard Shortcuts", "Do Not Disturb", "Caffeine", "Updates", "Lock", "Power"]) {
             expect(menu).toContain(`text: "${label}"`);
         }
         expect(menu).toContain("Qt.Key_Escape");
-        expect(menu).toContain("origin.x: card.width / 2");
-        expect(menu).toContain("origin.y: 0");
+        expect(menu).not.toContain("MenuSurface");
     });
 
     test("agentStackSummary caps overlapping avatars at 3, uses total count, and prioritizes single status dot", () => {
