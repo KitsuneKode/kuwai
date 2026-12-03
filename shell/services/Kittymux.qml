@@ -493,15 +493,16 @@ Singleton {
         }
     }
 
+    function load(text) {
+        if (root.feedPinned) return;       // a test's fake states hold (kittymux heartbeats every ~1 s)
+        try { root.feed = JSON.parse(text); root.loaded = true; } catch (e) {}
+    }
     FileView {
         path: root.available ? root.stateDir + "/agents.json" : ""
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: {
-            if (root.feedPinned) return;       // a test's fake states hold (kittymux heartbeats every ~1 s)
-            try { root.feed = JSON.parse(text()); root.loaded = true; } catch (e) {}
-        }
+        onLoaded: root.load(text())
         onLoadFailed: if (!root.feedPinned) root.feed = null           // no file: an older kittymux, so pick stays the source
     }
 

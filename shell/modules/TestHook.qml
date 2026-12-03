@@ -29,6 +29,24 @@ Scope {
     property var realFeed: null
     property var demoTimers: []
     property var voxWas: null
+    property int beatAgents: 0
+    property var churned: ({ feed: 0, running: 0, sessions: 0, items: 0, tally: 0 })
+    Connections { target: Kittymux; function onFeedChanged() { hook.churned.feed++; } function onRunningChanged() { hook.churned.running++; } }
+    Connections { target: Agents; function onSessionsChanged() { hook.churned.sessions++; } function onItemsChanged() { hook.churned.items++; } function onTallyChanged() { hook.churned.tally++; } }
+    Timer {
+        interval: 1000
+        repeat: true
+        running: hook.beatAgents > 0
+        onTriggered: {
+            const t = Date.now() / 1000, names = ["claude", "codex", "agy", "opencode", "gemini"], agents = [];
+            for (let i = 0; i < hook.beatAgents; i++)
+                agents.push({ key: "beat" + i, agent: names[i % names.length], brand: names[i % names.length], title: "Test task " + (i + 1),
+                              tab_title: "test", cwd: "~/Projects/test", state: i === 0 ? "waiting" : "working", since: 1796000000,
+                              question: i === 0 ? "Allow Bash: npm test?" : "", progress: null, account: "",
+                              action: { op: "jump", pid: 4000 + i, w: String(i) }, published_at: t });
+            Kittymux.load(JSON.stringify({ version: 1, t: t, agents: agents, needs_you: 1 }));
+        }
+    }
     LazyLoader { id: galleryLoader; active: false; Gallery {} }
     property int settingsPage: 0
     property string settingsQuery: ""
@@ -135,7 +153,14 @@ Scope {
             Notifs.peekOn = screen;
             if (expanded === "expanded") Notifs.expandPeek();
         }
+        function heartbeat(n: int): void { hook.beatAgents = Math.max(0, n); }
+        function churn(): string {
+            const out = JSON.stringify(hook.churned);
+            hook.churned = { feed: 0, running: 0, sessions: 0, items: 0, tally: 0 };
+            return out;
+        }
         function clear(): void {
+            hook.beatAgents = 0;
             Alerts.active = [];
             if (Notifs.peek && Notifs.peek.test) { Notifs.peekHeld = false; Notifs.peek = null; }
             Moments.now = null;
