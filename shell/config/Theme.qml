@@ -96,6 +96,7 @@ Singleton {
     readonly property int glyphXL: 28
     readonly property int glyphPlay: 32
     readonly property int recordDot: 10
+    readonly property real recordDim: 0.5
     readonly property int rowInset: 10
     readonly property int rowMark: 30
     readonly property int rowGap: 12

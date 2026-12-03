@@ -35,11 +35,14 @@ Item {
     readonly property string clock: Clipboard.recClock(Clipboard.recElapsed)
     readonly property bool several: Clipboard.screenNames.length > 1
     readonly property bool follow: Clipboard.recMode === "follow"
-    readonly property string where: Clipboard.recMode === "region" ? "Area"
+    readonly property bool here: !!sat.bar && sat.bar.recHere
+    readonly property string where: Clipboard.recMode === "region" ? "Region"
         : Clipboard.recMode === "window" ? "Window"
+        : sat.follow && sat.here ? "Screen"
         : Clipboard.recKnown ? Clipboard.recordedOn.join(" + ") : ""
-    readonly property string whereLong: Clipboard.recMode === "region" ? "an area of " + (Clipboard.recKnown ? Clipboard.recordedOn.join(" and ") : "the screen")
+    readonly property string whereLong: Clipboard.recMode === "region" ? "a region of " + (Clipboard.recKnown ? Clipboard.recordedOn.join(" and ") : "the screen")
         : Clipboard.recMode === "window" ? "a window"
+        : sat.follow && sat.here ? "this screen"
         : Clipboard.recKnown ? Clipboard.recordedOn.join(" and ") : "the screen"
 
     Spring { id: wv; tier: sat.naturalW > wv.value ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.25; target: sat.naturalW; Component.onCompleted: settle() }
@@ -109,7 +112,9 @@ Item {
 
             RecordMark {
                 anchors.verticalCenter: parent.verticalCenter
-                pulsing: sat.shown && sat.moving && !sat.paused && !sat.saving
+                pulsing: sat.shown && sat.moving
+                paused: sat.paused
+                saving: sat.saving
             }
             Label {
                 id: time

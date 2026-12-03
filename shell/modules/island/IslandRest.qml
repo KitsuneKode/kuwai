@@ -476,6 +476,8 @@ Item {
         RecordMark {
             objectName: "recordDot"
             visible: rest.activity === "rec"
+            paused: Clipboard.recPaused
+            saving: Clipboard.recStopping
             anchors.centerIn: parent
         }
         // A timer: a ring that empties as it runs.
