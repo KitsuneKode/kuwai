@@ -49,9 +49,13 @@ import qs.services
 // changing clipstate.mjs, save this file too (or restart).
 import "../../services/clipstate.mjs" as ClipState
 import "../../services/surfaceState.mjs" as Surface
+import "../island/panelSwipe.mjs" as PanelSwipe
 
 Scope {
     id: root
+    signal dragPulled(real up)
+    signal dragReleased(real vy)
+    signal dragCanceled()
 
     readonly property bool open: Clipboard.open
     property string query: ""
@@ -345,9 +349,12 @@ Scope {
     }
     function reveal(atStart) {
         if (!listView) return;
-        if (atStart) listView.positionViewAtBeginning();
         const i = rows.findIndex(r => r.key === curKey);
-        if (i >= 0) listView.positionViewAtIndex(i, ListView.Contain);
+        if (atStart || i <= 0 || (i === 1 && rows[0] && rows[0].header)) {
+            listView.positionViewAtBeginning();
+            return;
+        }
+        listView.positionViewAtIndex(i, ListView.Contain);
     }
     onCurKeyChanged: { revealed = false; reveal(false); }
     property string lastKey: ""
@@ -793,7 +800,7 @@ Scope {
             readonly property real scrW: Theme.screenSize(modelData, "width", 1920)
             readonly property real scrH: Theme.screenSize(modelData, "height", 1080)
             readonly property real shelfW: root.setup ? 540 : Math.min(Theme.sp(1000), scrW - 80)
-            readonly property real shelfH: root.setup ? 262 : root.headH + root.cardH + root.footH + Theme.sp(102)
+            readonly property real shelfH: root.setup ? 262 : root.headH + root.cardH + root.footH + Theme.sp(56)
             // Reading size: most of the screen, still clear of its edges.
             readonly property real readW: Math.min(1280, scrW - 80)
             readonly property real readH: Math.min(1020, scrH - 150)
@@ -826,14 +833,64 @@ Scope {
             WlrLayershell.namespace: "kuwai-island"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: up && root.expanded && !Island.authShowing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            mask: Region { item: win.up && (root.expanded || root.toasting || root.recording || root.saved) ? frame : null }
+            mask: Region {
+                item: win.up && (root.expanded || root.toasting || root.recording || root.saved) ? frame : null
+                Region { item: win.up && root.expanded && win.dragClosing ? dragMask : null }
+            }
+
+            property real pull: 0
+            property bool dragClosing: false
+            property bool committing: false
+            Behavior on pull { enabled: !win.dragClosing && !win.committing; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            function applyPull(up) {
+                if (!win.hosts || !root.expanded) return;
+                dragClosing = true;
+                pull = PanelSwipe.pullFor(up, Math.max(0, baseH - win.pillH));
+            }
+            function finishPull(vy) {
+                if (!win.hosts) return;
+                dragClosing = false;
+                if (!root.expanded || !PanelSwipe.closes(pull, vy, Theme.swipeThreshold, Theme.swipeFlick)) { pull = 0; return; }
+                const span = Math.max(1, win.shelfH - win.pillH);
+                const frac = Math.max(0, Math.min(1, (baseH - pull - win.pillH) / span));
+                committing = true;
+                melt.value = Math.pow(frac, 1 / 0.78);
+                melt.velocity = Math.min(0, vy * 1000 / span);
+                pull = 0;
+                committing = false;
+                Clipboard.open = false;
+                Clipboard.recordSetup = false;
+            }
+            function cancelPull() {
+                if (!win.hosts) return;
+                dragClosing = false;
+                pull = 0;
+            }
+            Connections {
+                target: root
+                enabled: win.hosts
+                function onDragPulled(up) { win.applyPull(up); }
+                function onDragReleased(vy) { win.finishPull(vy); }
+                function onDragCanceled() { win.cancelPull(); }
+            }
+            Connections {
+                target: root
+                function onExpandedChanged() { if (!root.expanded) { win.dragClosing = false; win.pull = 0; } }
+            }
 
             HyprlandFocusGrab {
                 windows: [win]
                 active: win.up && root.expanded && root.surfaceOut.grabActive && !Island.authShowing
                 onCleared: root.dispatchSurface({ type: "grabCleared" })
             }
-            HoverHandler { onHoveredChanged: if (win.hosts) root.pointerIn = hovered }
+            HoverHandler { id: winHover; onHoveredChanged: if (win.hosts) root.pointerIn = hovered }
+            Item {
+                id: dragMask
+                visible: win.up && root.expanded && win.dragClosing
+                x: frame.x; y: frame.y
+                width: frame.width
+                height: Math.max(frame.height, win.baseH)
+            }
             Item {
                 focus: true
                 Keys.onPressed: event => {
@@ -848,17 +905,40 @@ Scope {
             readonly property real pv: pill.value
             // Height runs a little ahead of width: it melts down, not scales.
             readonly property real mh: Math.pow(Math.max(0, Math.min(1, m)), 0.78)
+            readonly property real baseH: Math.max(1, win.lerp(win.lerp(win.pillH, win.shelfH, win.mh), win.readH, win.rd))
+            readonly property real ear: win.notch ? 9 + 5 * Math.max(0, Math.min(1, (frame.height - win.pillH) / 24)) : 0
+            readonly property real shapeRadius: win.lerp(win.notch ? 14 : win.pillH / 2, 30, Math.min(1, win.m))
 
-            Elevation { target: frame; radius: frame.radius; strength: Math.min(1, win.pv) * (0.55 + 0.45 * Math.min(1, win.m)) }
+            Elevation { target: frame; radius: Math.min(frame.height / 2, win.shapeRadius); strength: Math.min(1, win.pv) * (0.55 + 0.45 * Math.min(1, win.m)) }
             NotchShape {
                 visible: win.notch && frame.visible
-                x: frame.x - ear
+                x: frame.x - win.ear
                 y: frame.y
-                ear: 9
+                ear: win.ear
                 w: frame.width
                 h: frame.height
-                radius: Math.min(frame.radius, 30)
+                radius: win.shapeRadius
                 fill: Qt.rgba(0, 0, 0, 0.94)
+                expand: Math.min(1, win.m)
+                capH: win.pillH
+                drawStroke: !clipRim.visible || clipRim.strength < 0.25
+                strokeLevel: clipRim.visible ? 1 - clipRim.strength / 0.25 : 1
+                opacity: frame.opacity
+            }
+            LiquidRim {
+                id: clipRim
+                visible: win.up && frame.visible
+                x: frame.x - (win.notch ? win.ear : 0)
+                y: frame.y
+                width: frame.width + (win.notch ? win.ear * 2 : 0)
+                height: frame.height
+                ear: win.notch ? win.ear : 0
+                radius: win.notch ? win.shapeRadius : Math.min(frame.height / 2, 30)
+                full: win.notch ? 0 : 1
+                strength: Math.min(1, win.m)
+                light: winHover.hovered && !Theme.reduceMotion
+                    ? Qt.point(winHover.point.position.x - x, winHover.point.position.y - y)
+                    : Qt.point(width * 0.22, height + 90)
                 opacity: frame.opacity
             }
             Rectangle {
@@ -867,14 +947,14 @@ Scope {
                 // Grows from the island's own size when the island is the bar.
                 readonly property real baseW: win.lerp(win.inIsland ? win.islandW : 44, win.pillW, Math.min(1, win.pv))
                 width: Math.max(1, win.lerp(win.lerp(baseW, win.shelfW, win.m), win.readW, win.rd))
-                height: Math.max(1, win.lerp(win.lerp(win.pillH, win.shelfH, win.mh), win.readH, win.rd))
+                height: Math.max(1, win.baseH - win.pull)
                 x: Math.round((win.width - width) / 2)
                 // With the island bar, the clipboard is the island growing:
                 // flush with the top edge (or the floating pill's place), black.
                 y: win.inIsland ? (win.notch ? 0 : 6) : 6
                 // From the island's own corners (a floating capsule's are half
-                // its height; the notch's 14) to the shelf's.
-                radius: win.lerp(win.notch ? 14 : win.pillH / 2, 26, Math.min(1, win.m))
+                // its height; the notch's 14) to the shelf's 30 (matching IslandBar).
+                radius: win.shapeRadius
                 // The same liquid glass (and grain) as the center and the
                 // toasts: one material across kuwai. The pill is the
                 // glass's elevated tint, a touch denser so words read on it.
@@ -1021,8 +1101,8 @@ Scope {
                     y: 0
                     width: win.shelfW
                     height: win.shelfH
-                    opacity: root.setup ? 0 : Math.max(0, Math.min(1, (win.m - 0.5) / 0.4))
-                    visible: opacity > 0.01 || root.open
+                    opacity: (root.setup ? 0 : Math.max(0, Math.min(1, (win.m - 0.5) / 0.4))) * (1 - 0.5 * Math.min(1, Math.max(0, win.pull) / Math.max(80, win.shelfH * 0.35)))
+                    visible: opacity > 0.01 || root.open || win.dragClosing
                     sourceComponent: shelfBody
                 }
                 Loader {
@@ -1056,9 +1136,36 @@ Scope {
                 id: head
                 anchors { left: parent.left; right: parent.right; top: parent.top }
                 height: root.headH
+                DragHandler {
+                    target: null
+                    xAxis.enabled: false
+                    dragThreshold: 4
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
+                    readonly property Fling fling: Fling {}
+                    property bool canceled: false
+                    onCanceled: canceled = true
+                    onActiveChanged: {
+                        if (active) {
+                            canceled = false;
+                            fling.reset();
+                            fling.add(0, 0);
+                            const dy0 = centroid.scenePosition.y - centroid.scenePressPosition.y;
+                            if (dy0 !== 0) { fling.add(0, dy0); root.dragPulled(-dy0); }
+                            return;
+                        }
+                        if (canceled) { root.dragCanceled(); return; }
+                        root.dragReleased(fling.vy());
+                    }
+                    onCentroidChanged: {
+                        if (!active) return;
+                        const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
+                        fling.add(0, dy);
+                        root.dragPulled(-dy);
+                    }
+                }
                 Icon {
                     id: glyph
-                    x: 22
+                    x: 20
                     anchors.verticalCenter: parent.verticalCenter
                     name: "magnifying-glass"
                     size: Theme.sp(Theme.glyphM)
@@ -1070,9 +1177,9 @@ Scope {
                     anchors { left: glyph.right; leftMargin: 10; verticalCenter: parent.verticalCenter }
                     width: visible ? scopeRow.implicitWidth + 16 : 0
                     height: Theme.sp(26); radius: Theme.r1
-                    color: Qt.alpha(Theme.blue, 0.22)
+                    color: Qt.alpha(Theme.accent, 0.20)
                     border.width: 1
-                    border.color: Qt.alpha(Theme.blue, 0.4)
+                    border.color: Qt.alpha(Theme.accent, 0.45)
                     Row {
                         id: scopeRow
                         anchors.centerIn: parent
@@ -1129,7 +1236,7 @@ Scope {
                     Component.onDestruction: if (root.searchField === search) root.searchField = null
                     anchors { left: whenTag.visible ? whenTag.right : scope.visible ? scope.right : glyph.right; leftMargin: 12; right: dateBtn.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                     color: Theme.textPrimary
-                    selectionColor: Qt.alpha(Theme.blue, 0.5)
+                    selectionColor: Qt.alpha(Theme.accent, 0.45)
                     font.family: Theme.fontText
                     font.pixelSize: Theme.sp(Theme.tTitle3)
                     font.variableAxes: ({ "opsz": Theme.opszFor(Theme.tTitle3), "wght": Theme.wRegular })
@@ -1154,12 +1261,18 @@ Scope {
                     anchors { right: typeBtn.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
                     height: Theme.sp(30); radius: Theme.r2
                     width: dateRow.implicitWidth + 20
-                    color: dateArea.containsMouse || root.mode === "date" ? Theme.pillHover : Theme.pill
+                    readonly property bool lit: root.mode === "date" || root.whenLabel !== ""
+                    color: lit ? Qt.alpha(Theme.accent, 0.14) : dateArea.containsMouse ? Theme.pillHover : Theme.wash(2)
+                    border.width: 1
+                    border.color: lit ? Qt.alpha(Theme.accent, 0.45) : Theme.edge(1)
+                    scale: dateArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
+                    Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     Row {
                         id: dateRow
                         anchors.centerIn: parent
                         spacing: 6
-                        Icon { anchors.verticalCenter: parent.verticalCenter; name: "calendar"; size: Theme.sp(Theme.tSub); color: Theme.textSecondary }
+                        Icon { anchors.verticalCenter: parent.verticalCenter; name: "calendar"; size: Theme.sp(Theme.tSub); color: dateBtn.lit ? Theme.accent : Theme.textSecondary }
                         Label { anchors.verticalCenter: parent.verticalCenter; text: root.whenLabel || "Any time"; size: Theme.tSub; weight: Theme.wMedium }
                     }
                     MouseArea {
@@ -1177,13 +1290,15 @@ Scope {
                     Accessible.expanded: root.mode === "date"
                     Accessible.onPressAction: { root.toggleMode("date"); root.focusSearch(); }
                 }
-                // Close by mouse (Esc, a click outside, or the idle timeout too).
+                // Close by mouse (Esc, a click outside, drag up, or the idle timeout too).
                 Rectangle {
                     id: closeBtn
-                    anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                    width: Theme.sp(30); height: width; radius: width / 2
-                    color: closeArea.containsMouse ? Qt.alpha(Theme.red, 0.85) : Theme.pill
-                    scale: closeArea.pressed ? Theme.pressScaleHold : 1
+                    anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                    width: Theme.sp(30); height: width; radius: Theme.r2
+                    color: closeArea.containsMouse ? Theme.pillHover : "transparent"
+                    border.width: closeArea.containsMouse ? 1 : 0
+                    border.color: Theme.edge(1)
+                    scale: closeArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                     Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     Icon { anchors.centerIn: parent; name: "x"; style: "bold"; size: Theme.sp(Theme.glyphS); color: closeArea.containsMouse ? Theme.textPrimary : Theme.textSecondary }
@@ -1205,13 +1320,19 @@ Scope {
                     anchors { right: closeBtn.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
                     height: Theme.sp(30); radius: Theme.r2
                     width: typeRow.implicitWidth + 20
-                    color: typeArea.containsMouse || root.mode === "filter" ? Theme.pillHover : Theme.pill
+                    readonly property bool lit: root.mode === "filter" || root.filter !== "all"
+                    color: lit ? Qt.alpha(Theme.accent, 0.14) : typeArea.containsMouse ? Theme.pillHover : Theme.wash(2)
+                    border.width: 1
+                    border.color: lit ? Qt.alpha(Theme.accent, 0.45) : Theme.edge(1)
+                    scale: typeArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
+                    Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     Row {
                         id: typeRow
                         anchors.centerIn: parent
                         spacing: 6
                         Label { anchors.verticalCenter: parent.verticalCenter; text: root.filterLabel(root.filter); size: Theme.tSub; weight: Theme.wMedium }
-                        Icon { anchors.verticalCenter: parent.verticalCenter; name: "caret-down"; size: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
+                        Icon { anchors.verticalCenter: parent.verticalCenter; name: "caret-down"; size: Theme.sp(Theme.glyphS); color: typeBtn.lit ? Theme.accent : Theme.textSecondary }
                     }
                     MouseArea {
                         id: typeArea
@@ -1235,7 +1356,10 @@ Scope {
                 id: shelf
                 Component.onCompleted: { root.listView = shelf; root.reveal(true); }
                 Component.onDestruction: if (root.listView === shelf) root.listView = null
-                anchors { left: parent.left; right: parent.right; top: head.bottom; leftMargin: 14; rightMargin: 14 }
+                onCountChanged: if (root.selKey === "" && count > 0) Qt.callLater(root.reveal, true)
+                anchors { left: parent.left; right: parent.right; top: head.bottom }
+                leftMargin: 16
+                rightMargin: 16
                 height: root.cardH
                 orientation: ListView.Horizontal
                 spacing: 8
@@ -1249,8 +1373,9 @@ Scope {
                 // A touchpad scrolls 1:1 on either axis; a wheel notch moves one
                 // card, gliding to a target that more notches extend. Once it
                 // stops, the selection follows if it scrolled out of view.
-                readonly property real maxX: Math.max(originX, originX + contentWidth - width)
-                function clampX(x) { return Math.max(originX, Math.min(maxX, x)); }
+                readonly property real minX: originX - leftMargin
+                readonly property real maxX: Math.max(minX, originX + contentWidth + rightMargin - width)
+                function clampX(x) { return Math.max(minX, Math.min(maxX, x)); }
                 property real wheelTo: 0
                 property int lastDir: 0
                 NumberAnimation { id: wheelGlide; target: shelf; property: "contentX"; duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
@@ -1287,7 +1412,7 @@ Scope {
                         const it = i >= 0 ? shelf.itemAtIndex(i) : null;
                         const inView = it && it.x >= shelf.contentX - 1 && it.x + it.width <= shelf.contentX + shelf.width + 1;
                         if (inView) return;
-                        const probe = shelf.lastDir >= 0 ? shelf.contentX + 4 : shelf.contentX + shelf.width - 4;
+                        const probe = shelf.lastDir >= 0 ? Math.max(0, shelf.contentX + 4) : shelf.contentX + shelf.width - 4;
                         let j = shelf.indexAt(probe, 20);
                         const cand = j >= 0 ? shelf.itemAtIndex(j) : null;
                         if (cand && (cand.x < shelf.contentX - 1 || cand.x + cand.width > shelf.contentX + shelf.width + 1)) j += shelf.lastDir >= 0 ? 1 : -1;
@@ -1301,13 +1426,13 @@ Scope {
             // Loading: the shelf's shape until cliphist answers.
             Row {
                 visible: !root.historyLoaded
-                anchors { left: shelf.left; top: shelf.top; leftMargin: 4; topMargin: 4 }
+                anchors { left: shelf.left; top: shelf.top; leftMargin: 16; topMargin: 4 }
                 spacing: 8
                 Repeater {
                     model: 5
                     Column {
                         spacing: 10
-                        Skeleton { width: root.cardW - 8; height: 182; radius: Theme.r3 }
+                        Skeleton { width: root.cardW; height: 182; radius: Theme.r3 }
                         Skeleton { width: Theme.sp(130); height: Theme.sp(11) }
                         Skeleton { width: Theme.sp(80); height: Theme.sp(9) }
                     }
@@ -1355,8 +1480,7 @@ Scope {
             // ── The selected card, in words ──────────────────────────────
             Item {
                 id: detail
-                anchors { left: parent.left; right: parent.right; top: shelf.bottom; leftMargin: 22; rightMargin: 22; topMargin: 10 }
-                height: Theme.sp(44)
+                anchors { left: parent.left; right: parent.right; top: shelf.bottom; bottom: foot.top; leftMargin: 20; rightMargin: 20 }
                 Label {
                     id: detailTitle
                     anchors { left: parent.left; right: detailMeta.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
@@ -1389,14 +1513,14 @@ Scope {
                 Behavior on opacity { NumberAnimation { duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 color: Qt.rgba(0.11, 0.11, 0.13, 0.98)
                 border.width: 1
-                border.color: Qt.alpha(Theme.blue, 0.6)
+                border.color: Qt.alpha(Theme.accent, 0.6)
                 Icon { id: saveGlyph; x: 12; anchors.verticalCenter: parent.verticalCenter; name: "floppy-disk"; size: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
                 TextInput {
                     id: nameInput
                     Component.onCompleted: root.nameField = nameInput
                     anchors { left: saveGlyph.right; leftMargin: 10; right: ext.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
                     color: Theme.textPrimary
-                    selectionColor: Qt.alpha(Theme.blue, 0.5)
+                    selectionColor: Qt.alpha(Theme.accent, 0.45)
                     font.family: Theme.fontText
                     font.pixelSize: Theme.sp(Theme.tBody)
                     renderType: Text.NativeRendering
@@ -1454,9 +1578,9 @@ Scope {
                 id: foot
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: root.footH
-                Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 14; rightMargin: 14 } height: 1; color: Theme.wash(1) }
+                Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 16; rightMargin: 16 } height: 1; color: Theme.wash(1) }
                 Row {
-                    x: 22
+                    x: 20
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 16
                     visible: root.entry !== null
@@ -1486,7 +1610,7 @@ Scope {
                 }
                 Rectangle {
                     id: actionsBtn
-                    anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                    anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
                     height: Theme.sp(30); radius: Theme.r2
                     width: actRow.implicitWidth + 20
                     color: actArea.containsMouse || root.mode === "actions" ? Theme.pillHover : "transparent"
@@ -1514,6 +1638,52 @@ Scope {
                     Accessible.expandable: true
                     Accessible.expanded: root.mode === "actions"
                     Accessible.onPressAction: { root.toggleMode("actions"); root.focusSearch(); }
+                }
+                Item {
+                    id: clipGrabber
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height - height
+                    width: Math.min(parent.width - 300, 180)
+                    height: Theme.s5
+                    visible: width >= 48
+                    DragHandler {
+                        id: clipDrag
+                        target: null
+                        xAxis.enabled: false
+                        dragThreshold: 4
+                        grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
+                        readonly property Fling fling: Fling {}
+                        property bool canceled: false
+                        onCanceled: canceled = true
+                        onActiveChanged: {
+                            if (active) {
+                                canceled = false;
+                                fling.reset();
+                                fling.add(0, 0);
+                                const dy0 = centroid.scenePosition.y - centroid.scenePressPosition.y;
+                                if (dy0 !== 0) { fling.add(0, dy0); root.dragPulled(-dy0); }
+                                return;
+                            }
+                            if (canceled) { root.dragCanceled(); return; }
+                            root.dragReleased(fling.vy());
+                        }
+                        onCentroidChanged: {
+                            if (!active) return;
+                            const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
+                            fling.add(0, dy);
+                            root.dragPulled(-dy);
+                        }
+                    }
+                    HoverHandler { id: clipGrabHover; cursorShape: clipDrag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height - height - Theme.s1 - 1
+                        width: 32; height: 3; radius: height / 2
+                        color: clipDrag.active || clipGrabHover.hovered ? Theme.edge(4) : Theme.edge(1)
+                        Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                    }
+                    Tip { shown: clipGrabHover.hovered && !clipDrag.active; below: true; text: "Drag up to close" }
                 }
             }
 

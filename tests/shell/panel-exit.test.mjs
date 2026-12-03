@@ -47,18 +47,17 @@ describe('the content leaves with the shape', () => {
     expect(exitOpacity(0.8, 415, 500)).toBeLessThan(0.15);
     expect(exitOpacity(0.7, 380, 500)).toBe(0);
     expect(bar).toMatch(/readonly property real k: !leaving \? [^\n]* : PanelSwipe\.exitReveal\(pv\.value\)/);
-    expect(bar).toMatch(/opacity: leaving \? PanelSwipe\.exitOpacity\(pv\.value, frame\.height, height\) : k \* win\.fitIn\(width, height\)\.shown/);
+    expect(bar).toMatch(/opacity: leaving \? PanelSwipe\.exitOpacity\(pv\.value, frame\.height, height\) : k \* \(win\.panelTracking \? 1 : win\.fitIn\(width, height\)\.shown\)/);
     expect(bar).toMatch(/\(panelScope\.leaving \? -12 : -8\) \* \(1 - panelScope\.k\)/);
   });
 
-  test('stale wheel timers are cancelled, clear pull, and are sequence-guarded across panel/hover/full changes', () => {
-    expect(bar).toMatch(/function resetPanelWheel\(\)/);
+  test('drag and glance-wheel state resets cleanly and is sequence-guarded across panel/hover/full changes', () => {
+    expect(bar).toMatch(/function resetPanelDrag\(\)/);
     expect(bar).toMatch(/function resetGlanceWheel\(\)/);
     expect(bar).toMatch(/if \(had\) pull = 0/);
     expect(bar).toMatch(/onHoverFullChanged: \{ glanceSeq\+\+; resetGlanceWheel\(\); \}/);
-    expect(bar).toMatch(/win\.wheelSeq !== win\.panelSeq/);
     expect(bar).toMatch(/win\.glanceWheelSeq !== win\.glanceSeq/);
-    expect(closing).toMatch(/resetPanelWheel\(\)/);
+    expect(closing).toMatch(/resetPanelDrag\(\)/);
     expect(closing).toMatch(/resetGlanceWheel\(\)/);
   });
 });

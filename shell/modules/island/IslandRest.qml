@@ -1169,6 +1169,7 @@ Item {
                     canceled = false;
                     axis = "";
                     pullFling.reset();
+                    pullFling.add(0, 0);
                     pull.snap(pull.value);
                     nudgeX.snap(nudgeX.value);
                     return;

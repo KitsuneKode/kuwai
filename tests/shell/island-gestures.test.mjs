@@ -116,21 +116,22 @@ describe("islandGestures", () => {
         expect(musicBlock).not.toContain("mediaDetached = false");
     });
 
-    test("the hover and glance views fold on swipe up or non-blocking two-finger wheel up without swallowing clicks", () => {
+    test("the hover view folds via deterministic click-and-push drag without scroll hijack or grabber click-close, while glance keeps swipe and wheel", () => {
         const hover = readFileSync(resolve(root, "shell/modules/island/IslandHover.qml"), "utf8");
         const fold = hover.slice(hover.indexOf("id: foldSwipe"));
         expect(fold).toMatch(/z: -1/);
         expect(fold).toMatch(/id: foldGrabber/);
-        expect(fold).toMatch(/hover\.bar\.glanceRelease\(translation\.y, foldFling\.vy\(\)\)/);
-        expect(fold).toMatch(/hover\.bar\.glancePull\(translation\.y\)/);
+        expect(fold).toMatch(/hover\.bar\.glanceRelease\(dy, foldFling\.vy\(\)\)/);
+        expect(fold).toMatch(/hover\.bar\.glancePull\(dy\)/);
         expect(fold).toMatch(/width: 32; height: 3; radius: height \/ 2/);
-        expect(hover).toMatch(/acceptedButtons: Qt\.NoButton/);
-        expect(hover).toMatch(/hover\.bar\.glanceWheel\(up\)/);
+        expect(fold).not.toMatch(/TapHandler/);
+        expect(hover).not.toMatch(/id: hoverWheel/);
         const glance = readFileSync(resolve(root, "shell/modules/island/IslandGlance.qml"), "utf8");
         expect(glance).toMatch(/acceptedButtons: Qt\.NoButton/);
         expect(glance).toMatch(/glance\.bar\.glanceWheel\(up\)/);
         const bar = readFileSync(resolve(root, "shell/modules/island/IslandBar.qml"), "utf8");
         expect(bar).toMatch(/function glanceWheel\(up\)/);
+        expect(bar).toMatch(/visible: opacity > 0\.01 \|\| \(win\.glanceDragging && win\.grown && win\.hoverFull\)/);
     });
 
     test("specific restore exposes restoreOne, hiddenItemsFor, and minimized-only Switcher shortcut", () => {

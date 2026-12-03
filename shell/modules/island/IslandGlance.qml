@@ -214,17 +214,34 @@ Item {
         property bool canceled: false
         onCanceled: canceled = true
         onActiveChanged: {
-            if (active) { canceled = false; axis = ""; pullFling.reset(); return; }
-            if (canceled) { glance.bar.glancePull(0); return; }
-            const usedAxis = axis || IslandGestures.lockAxis(translation.x, translation.y, "", 4);
-            if (usedAxis === "x") glance.bar.sideSwipe(translation.x, pullFling.vx() * 1000);
-            else glance.bar.glanceRelease(translation.y, pullFling.vy());
+            if (active) {
+                canceled = false;
+                axis = "";
+                pullFling.reset();
+                pullFling.add(0, 0);
+                const dx0 = centroid.scenePosition.x - centroid.scenePressPosition.x;
+                const dy0 = centroid.scenePosition.y - centroid.scenePressPosition.y;
+                if (dx0 !== 0 || dy0 !== 0) {
+                    pullFling.add(dx0, dy0);
+                    axis = IslandGestures.lockAxis(dx0, dy0, axis, 4);
+                    if (axis === "y") glance.bar.glancePull(dy0);
+                }
+                return;
+            }
+            if (canceled) { glance.bar.glancePull(0); glance.bar.glanceDragging = false; return; }
+            const dx = centroid.scenePosition.x - centroid.scenePressPosition.x;
+            const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
+            const usedAxis = axis || IslandGestures.lockAxis(dx, dy, "", 4);
+            if (usedAxis === "x") glance.bar.sideSwipe(dx, pullFling.vx() * 1000);
+            else glance.bar.glanceRelease(dy, pullFling.vy());
         }
-        onTranslationChanged: {
+        onCentroidChanged: {
             if (!active) return;
-            pullFling.add(translation.x, translation.y);
-            axis = IslandGestures.lockAxis(translation.x, translation.y, axis, 6);
-            if (axis === "y") glance.bar.glancePull(translation.y);
+            const dx = centroid.scenePosition.x - centroid.scenePressPosition.x;
+            const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
+            pullFling.add(dx, dy);
+            axis = IslandGestures.lockAxis(dx, dy, axis, 4);
+            if (axis === "y") glance.bar.glancePull(dy);
         }
     }
     TapHandler {
