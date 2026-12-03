@@ -20,28 +20,6 @@ end
 local LOCK = K.bin .. "/kuwai lock"
 local lid_recheck = 0
 
-local function lid_closed()
-	local f = io.popen("cat /proc/acpi/button/lid/*/state 2>/dev/null")
-	if not f then
-		return false
-	end
-	local s = f:read("*a") or ""
-	f:close()
-	return s:match("closed") ~= nil
-end
-
-local function disable_panel()
-	if not K.panel then
-		return false
-	end
-	local spec = {}
-	for k, v in pairs(K.panel) do
-		spec[k] = v
-	end
-	spec.disabled = true
-	return pcall(hl.monitor, spec)
-end
-
 function R.lid_closed()
 	for _, name in ipairs({ "LID0", "LID", "LID1" }) do
 		local s = K.read("/proc/acpi/button/lid/" .. name .. "/state")
@@ -82,16 +60,6 @@ function R.clamshell_at_load()
 end
 
 if K.feature("clamshell") then
-	hl.on("monitor.removed", function()
-		if not K.panel or not R.lid_closed() then
-			return
-		end
-		hl.timer(function()
-			if not K.shutting_down and R.lid_closed() and externals() == 0 then
-				pcall(hl.monitor, K.panel)
-			end
-		end, { timeout = 300, type = "oneshot" })
-	end)
 	K.bind("switch:on:Lid Switch", "", function()
 		if externals() > 0 and K.panel then
 			panel_off()
@@ -109,9 +77,9 @@ else
 end
 
 hl.on("monitor.added", function(m)
-	if not internal(m) and K.feature("clamshell") and lid_closed() then
+	if not internal(m) and K.feature("clamshell") and K.panel and R.lid_closed() then
 		lid_recheck = lid_recheck + 1
-		disable_panel()
+		panel_off()
 	end
 	local g = K.gpu or {}
 	if internal(m) or not g.nvidia or g.mode ~= "auto" then
@@ -128,11 +96,11 @@ hl.on("monitor.added", function(m)
 end)
 
 hl.on("monitor.removed", function()
-	if K.feature("clamshell") and externals() == 0 and K.panel and lid_closed() then
+	if K.feature("clamshell") and not K.shutting_down and externals() == 0 and K.panel and R.lid_closed() then
 		lid_recheck = lid_recheck + 1
 		local mine = lid_recheck
 		hl.timer(function()
-			if mine == lid_recheck and externals() == 0 and K.panel and lid_closed() then
+			if mine == lid_recheck and not K.shutting_down and externals() == 0 and K.panel and R.lid_closed() then
 				pcall(hl.monitor, K.panel)
 				hl.exec_cmd(LOCK)
 			end
