@@ -20570,6 +20570,2336 @@
    ]
   },
   {
+   "id": "clipboard/shelf-search-after-pick",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "60",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "59",
+        "preview": "git push -u origin HEAD",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "58",
+        "preview": "kuwai restart",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "57",
+        "preview": "docker compose up -d",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "56",
+        "preview": "rg -n TODO shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "55",
+        "preview": "lsblk -f /dev/sda",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "54",
+        "preview": "bun test",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "53",
+        "preview": "pnpm install",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "52",
+        "preview": "ssh build-box",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "51",
+        "preview": "sudo mount /dev/sdb1 /mnt",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "50",
+        "preview": "cargo build --release",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "49",
+        "preview": "journalctl --user -b",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "48",
+        "preview": "hyprctl clients",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "47",
+        "preview": "make check",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "46",
+        "preview": "fdisk -l /dev/sdc",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "45",
+        "preview": "du -sh ~/.cache",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "keys": [
+      "Right",
+      "Right",
+      "Right"
+     ]
+    },
+    {
+     "after": {
+      "searchField.text": "s"
+     },
+     "wait": 120
+    },
+    {
+     "after": {
+      "searchField.text": "sd"
+     },
+     "wait": 120
+    }
+   ]
+  },
+  {
+   "id": "clipboard/shelf-search-first",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "60",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "59",
+        "preview": "git push -u origin HEAD",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "58",
+        "preview": "kuwai restart",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "57",
+        "preview": "docker compose up -d",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "56",
+        "preview": "rg -n TODO shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "55",
+        "preview": "lsblk -f /dev/sda",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "54",
+        "preview": "bun test",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "53",
+        "preview": "pnpm install",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "52",
+        "preview": "ssh build-box",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "51",
+        "preview": "sudo mount /dev/sdb1 /mnt",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "50",
+        "preview": "cargo build --release",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "49",
+        "preview": "journalctl --user -b",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "48",
+        "preview": "hyprctl clients",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "47",
+        "preview": "make check",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "46",
+        "preview": "fdisk -l /dev/sdc",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "45",
+        "preview": "du -sh ~/.cache",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "after": {
+      "searchField.text": "s"
+     },
+     "wait": 120
+    },
+    {
+     "after": {
+      "searchField.text": "sd"
+     },
+     "wait": 120
+    }
+   ],
+   "motion": true
+  },
+  {
+   "id": "clipboard/shelf-search-from-far-right",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "60",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "59",
+        "preview": "git push -u origin HEAD",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "58",
+        "preview": "kuwai restart",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "57",
+        "preview": "docker compose up -d",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "56",
+        "preview": "rg -n TODO shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "55",
+        "preview": "lsblk -f /dev/sda",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "54",
+        "preview": "bun test",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "53",
+        "preview": "pnpm install",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "52",
+        "preview": "ssh build-box",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "51",
+        "preview": "sudo mount /dev/sdb1 /mnt",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "50",
+        "preview": "cargo build --release",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "49",
+        "preview": "journalctl --user -b",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "48",
+        "preview": "hyprctl clients",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "47",
+        "preview": "make check",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "46",
+        "preview": "fdisk -l /dev/sdc",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "45",
+        "preview": "du -sh ~/.cache",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "keys": [
+      "Ctrl+End"
+     ],
+     "wait": 400
+    },
+    {
+     "after": {
+      "searchField.text": "s"
+     },
+     "wait": 120
+    },
+    {
+     "after": {
+      "searchField.text": "sd"
+     },
+     "wait": 120
+    }
+   ],
+   "motion": true
+  },
+  {
+   "id": "clipboard/shelf-wheel-then-keys",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "60",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "59",
+        "preview": "git push -u origin HEAD",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "58",
+        "preview": "kuwai restart",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "57",
+        "preview": "docker compose up -d",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "56",
+        "preview": "rg -n TODO shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "55",
+        "preview": "lsblk -f /dev/sda",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "54",
+        "preview": "bun test",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "53",
+        "preview": "pnpm install",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "52",
+        "preview": "ssh build-box",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "51",
+        "preview": "sudo mount /dev/sdb1 /mnt",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "50",
+        "preview": "cargo build --release",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "49",
+        "preview": "journalctl --user -b",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "48",
+        "preview": "hyprctl clients",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "47",
+        "preview": "make check",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "46",
+        "preview": "fdisk -l /dev/sdc",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "45",
+        "preview": "du -sh ~/.cache",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "calls": [
+      [
+       "listView.notches",
+       [
+        3
+       ]
+      ]
+     ],
+     "wait": 500
+    },
+    {
+     "keys": [
+      "Right"
+     ]
+    }
+   ],
+   "motion": true
+  },
+  {
+   "id": "clipboard/shelf-wheel-back-then-keys",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "60",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "59",
+        "preview": "git push -u origin HEAD",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "58",
+        "preview": "kuwai restart",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "57",
+        "preview": "docker compose up -d",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "56",
+        "preview": "rg -n TODO shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "55",
+        "preview": "lsblk -f /dev/sda",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "54",
+        "preview": "bun test",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "53",
+        "preview": "pnpm install",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "52",
+        "preview": "ssh build-box",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "51",
+        "preview": "sudo mount /dev/sdb1 /mnt",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "50",
+        "preview": "cargo build --release",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "49",
+        "preview": "journalctl --user -b",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "48",
+        "preview": "hyprctl clients",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "47",
+        "preview": "make check",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "46",
+        "preview": "fdisk -l /dev/sdc",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "45",
+        "preview": "du -sh ~/.cache",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "keys": [
+      "Ctrl+End"
+     ],
+     "wait": 400
+    },
+    {
+     "calls": [
+      [
+       "listView.notches",
+       [
+        -2
+       ]
+      ]
+     ],
+     "wait": 500
+    },
+    {
+     "keys": [
+      "Left"
+     ]
+    }
+   ],
+   "motion": true
+  },
+  {
+   "id": "clipboard/shelf-end",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "60",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "59",
+        "preview": "git push -u origin HEAD",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "58",
+        "preview": "kuwai restart",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "57",
+        "preview": "docker compose up -d",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "56",
+        "preview": "rg -n TODO shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "55",
+        "preview": "lsblk -f /dev/sda",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "54",
+        "preview": "bun test",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "53",
+        "preview": "pnpm install",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "52",
+        "preview": "ssh build-box",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "51",
+        "preview": "sudo mount /dev/sdb1 /mnt",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "50",
+        "preview": "cargo build --release",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "49",
+        "preview": "journalctl --user -b",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "48",
+        "preview": "hyprctl clients",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "47",
+        "preview": "make check",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "46",
+        "preview": "fdisk -l /dev/sdc",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "45",
+        "preview": "du -sh ~/.cache",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "keys": [
+      "End"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clipboard/shelf-home-after-scroll",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "60",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "59",
+        "preview": "git push -u origin HEAD",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "58",
+        "preview": "kuwai restart",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "57",
+        "preview": "docker compose up -d",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "56",
+        "preview": "rg -n TODO shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "55",
+        "preview": "lsblk -f /dev/sda",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "54",
+        "preview": "bun test",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "53",
+        "preview": "pnpm install",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "52",
+        "preview": "ssh build-box",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "51",
+        "preview": "sudo mount /dev/sdb1 /mnt",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "50",
+        "preview": "cargo build --release",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "49",
+        "preview": "journalctl --user -b",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "48",
+        "preview": "hyprctl clients",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "47",
+        "preview": "make check",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "46",
+        "preview": "fdisk -l /dev/sdc",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "45",
+        "preview": "du -sh ~/.cache",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "calls": [
+      [
+       "listView.notches",
+       [
+        4
+       ]
+      ]
+     ],
+     "wait": 500
+    },
+    {
+     "keys": [
+      "Home"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clipboard/shelf-end-then-home",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "60",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "59",
+        "preview": "git push -u origin HEAD",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "58",
+        "preview": "kuwai restart",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "57",
+        "preview": "docker compose up -d",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "56",
+        "preview": "rg -n TODO shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "55",
+        "preview": "lsblk -f /dev/sda",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "54",
+        "preview": "bun test",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "53",
+        "preview": "pnpm install",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "52",
+        "preview": "ssh build-box",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "51",
+        "preview": "sudo mount /dev/sdb1 /mnt",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "50",
+        "preview": "cargo build --release",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "49",
+        "preview": "journalctl --user -b",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "48",
+        "preview": "hyprctl clients",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "47",
+        "preview": "make check",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "46",
+        "preview": "fdisk -l /dev/sdc",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "45",
+        "preview": "du -sh ~/.cache",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "keys": [
+      "Ctrl+End"
+     ],
+     "wait": 400
+    },
+    {
+     "keys": [
+      "Ctrl+Home"
+     ]
+    }
+   ],
+   "motion": true
+  },
+  {
+   "id": "clipboard/shelf-search-cleared",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "60",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "59",
+        "preview": "git push -u origin HEAD",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "58",
+        "preview": "kuwai restart",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "57",
+        "preview": "docker compose up -d",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "56",
+        "preview": "rg -n TODO shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "55",
+        "preview": "lsblk -f /dev/sda",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "54",
+        "preview": "bun test",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "53",
+        "preview": "pnpm install",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "52",
+        "preview": "ssh build-box",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "51",
+        "preview": "sudo mount /dev/sdb1 /mnt",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "50",
+        "preview": "cargo build --release",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "49",
+        "preview": "journalctl --user -b",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "48",
+        "preview": "hyprctl clients",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "47",
+        "preview": "make check",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "46",
+        "preview": "fdisk -l /dev/sdc",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "45",
+        "preview": "du -sh ~/.cache",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "after": {
+      "searchField.text": "s"
+     },
+     "wait": 120
+    },
+    {
+     "after": {
+      "searchField.text": "sd"
+     },
+     "wait": 120
+    },
+    {
+     "keys": [
+      "Right"
+     ]
+    },
+    {
+     "after": {
+      "searchField.text": ""
+     }
+    }
+   ],
+   "motion": true
+  },
+  {
+   "id": "clipboard/shelf-reopened",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "60",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "59",
+        "preview": "git push -u origin HEAD",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "58",
+        "preview": "kuwai restart",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "57",
+        "preview": "docker compose up -d",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "56",
+        "preview": "rg -n TODO shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "55",
+        "preview": "lsblk -f /dev/sda",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "54",
+        "preview": "bun test",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "53",
+        "preview": "pnpm install",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "52",
+        "preview": "ssh build-box",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "51",
+        "preview": "sudo mount /dev/sdb1 /mnt",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "50",
+        "preview": "cargo build --release",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "49",
+        "preview": "journalctl --user -b",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "48",
+        "preview": "hyprctl clients",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "47",
+        "preview": "make check",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "46",
+        "preview": "fdisk -l /dev/sdc",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "45",
+        "preview": "du -sh ~/.cache",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "keys": [
+      "Ctrl+End"
+     ],
+     "wait": 400
+    },
+    {
+     "set": [
+      [
+       "Clipboard",
+       "open",
+       false
+      ]
+     ],
+     "wait": 600
+    },
+    {
+     "set": [
+      [
+       "Clipboard",
+       "open",
+       true
+      ]
+     ],
+     "wait": 900
+    }
+   ],
+   "motion": true
+  },
+  {
+   "id": "clipboard/shelf-type-filter",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "60",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "59",
+        "preview": "git push -u origin HEAD",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "58",
+        "preview": "kuwai restart",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "57",
+        "preview": "docker compose up -d",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "56",
+        "preview": "rg -n TODO shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "55",
+        "preview": "lsblk -f /dev/sda",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "54",
+        "preview": "bun test",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "53",
+        "preview": "pnpm install",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "52",
+        "preview": "ssh build-box",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "51",
+        "preview": "sudo mount /dev/sdb1 /mnt",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "50",
+        "preview": "cargo build --release",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "49",
+        "preview": "journalctl --user -b",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "48",
+        "preview": "hyprctl clients",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "47",
+        "preview": "make check",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "46",
+        "preview": "fdisk -l /dev/sdc",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "45",
+        "preview": "du -sh ~/.cache",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "keys": [
+      "Ctrl+End"
+     ],
+     "wait": 400
+    },
+    {
+     "after": {
+      "filter": "code"
+     }
+    }
+   ]
+  },
+  {
    "id": "assistant/opt-in",
    "name": "assistant",
    "panel": "../assistant/AssistantOverlay",
@@ -22454,6 +24784,237 @@
    ]
   },
   {
+   "id": "settings/dictation-edge-glow",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "dictation",
+    "searchText": "edge glow look"
+   },
+   "set": [
+    [
+     "Dictation",
+     "pinned",
+     true
+    ],
+    [
+     "Dictation",
+     "loaded",
+     true
+    ],
+    [
+     "Dictation",
+     "failed",
+     false
+    ],
+    [
+     "Dictation",
+     "report",
+     {
+      "at": "@now-0ms",
+      "voxtype": {
+       "installed": true,
+       "answered": true,
+       "running": true,
+       "state": "idle",
+       "engine": "parakeet",
+       "model": "parakeet-unified-en-0.6b-fp16",
+       "backend": "GPU (Vulkan)",
+       "gpu": true,
+       "model_state": "loaded",
+       "unload_after": 120,
+       "config": {
+        "warm": 3,
+        "tail": 400,
+        "queue": true,
+        "preedit": true
+       }
+      },
+      "last": {
+       "outcome": "ok",
+       "at": "@now-720000ms",
+       "chars": 157,
+       "limit": false
+      },
+      "shuush": {
+       "installed": true,
+       "answered": true,
+       "order": [
+        "groq",
+        "groq2",
+        "openrouter"
+       ],
+       "offline": false,
+       "cleanup_ready": true,
+       "learn": {
+        "rules": 43,
+        "by_source": {
+         "seed": 32,
+         "auto": 6,
+         "user fix": 4,
+         "accepted hint": 1,
+         "edit-watch": 0
+        },
+        "pending_fixes": 6,
+        "pending_vocab": 0,
+        "vocab": 55
+       },
+       "speed": {
+        "n": 48,
+        "p50": 610,
+        "p90": 1180
+       },
+       "delivered": {
+        "n": 100,
+        "rate": 0.97
+       }
+      }
+     }
+    ],
+    [
+     "Dictation",
+     "restartNeeded",
+     false
+    ],
+    [
+     "Dictation",
+     "restartWaiting",
+     false
+    ],
+    [
+     "Dictation",
+     "note",
+     ""
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "KeyBinds",
+     "pinned",
+     true
+    ],
+    [
+     "KeyBinds",
+     "loaded",
+     true
+    ],
+    [
+     "KeyBinds",
+     "entries",
+     [
+      {
+       "id": "b198",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + CTRL + D",
+       "aid": "SUPER+CTRL+D",
+       "def": "SUPER + CTRL + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b199",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + SHIFT + F23",
+       "aid": "SUPER+SHIFT+F23",
+       "def": "SUPER + SHIFT + F23",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b200",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Cancel dictation",
+       "keys": "SUPER + SHIFT + D",
+       "aid": "SUPER+SHIFT+D",
+       "def": "SUPER + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b201",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Bring back the cancelled dictation",
+       "keys": "SUPER + CTRL + ALT + D",
+       "aid": "SUPER+CTRL+ALT+D",
+       "def": "SUPER + CTRL + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b202",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Teach a dictation fix",
+       "keys": "SUPER + CTRL + SHIFT + D",
+       "aid": "SUPER+CTRL+SHIFT+D",
+       "def": "SUPER + CTRL + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b203",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Voxtype Studio (history, corrections, vocabulary, snippets)",
+       "keys": "SUPER + ALT + D",
+       "aid": "SUPER+ALT+D",
+       "def": "SUPER + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b204",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate while held (tap: hands-free)",
+       "keys": "F9",
+       "aid": "F9",
+       "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Tap to send · hold to say a command",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b205",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Edit the selection by voice",
+       "keys": "SUPER + CTRL + E",
+       "aid": "SUPER+CTRL+E",
+       "def": "SUPER + CTRL + E",
+       "custom": false,
+       "fixed": false
+      }
+     ]
+    ],
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ]
+   ]
+  },
+  {
    "id": "settings/dictation-no-engine",
    "name": "settings",
    "panel": "SettingsPanel",
@@ -24138,6 +26699,745 @@
    ]
   },
   {
+   "id": "settings/dictation-cleanup-live",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "dictation",
+    "searchText": "local only"
+   },
+   "set": [
+    [
+     "Dictation",
+     "pinned",
+     true
+    ],
+    [
+     "Dictation",
+     "loaded",
+     true
+    ],
+    [
+     "Dictation",
+     "failed",
+     false
+    ],
+    [
+     "Dictation",
+     "report",
+     {
+      "at": "@now-0ms",
+      "voxtype": {
+       "installed": true,
+       "answered": true,
+       "running": true,
+       "state": "idle",
+       "engine": "parakeet",
+       "model": "parakeet-unified-en-0.6b-fp16",
+       "backend": "GPU (Vulkan)",
+       "gpu": true,
+       "model_state": "loaded",
+       "unload_after": 120,
+       "config": {
+        "warm": 3,
+        "tail": 400,
+        "queue": true,
+        "preedit": true
+       }
+      },
+      "last": {
+       "outcome": "ok",
+       "at": "@now-720000ms",
+       "chars": 157,
+       "limit": false
+      },
+      "shuush": {
+       "installed": true,
+       "answered": true,
+       "order": [
+        "groq",
+        "local"
+       ],
+       "offline": false,
+       "cleanup_ready": true,
+       "learn": {
+        "rules": 43,
+        "by_source": {
+         "seed": 32,
+         "auto": 6,
+         "user fix": 4,
+         "accepted hint": 1,
+         "edit-watch": 0
+        },
+        "pending_fixes": 6,
+        "pending_vocab": 0,
+        "vocab": 55
+       },
+       "speed": {
+        "n": 48,
+        "p50": 610,
+        "p90": 1180
+       },
+       "delivered": {
+        "n": 100,
+        "rate": 0.97
+       },
+       "settings": {
+        "local_only": false,
+        "speculative": true,
+        "spoken_send": true
+       },
+       "health": [
+        {
+         "id": "groq",
+         "state": "ready",
+         "in_use": true,
+         "until": 0,
+         "p50": 320
+        },
+        {
+         "id": "local",
+         "state": "not running",
+         "in_use": true,
+         "until": 0,
+         "p50": 0
+        }
+       ]
+      }
+     }
+    ],
+    [
+     "Dictation",
+     "restartNeeded",
+     false
+    ],
+    [
+     "Dictation",
+     "restartWaiting",
+     false
+    ],
+    [
+     "Dictation",
+     "note",
+     ""
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "KeyBinds",
+     "pinned",
+     true
+    ],
+    [
+     "KeyBinds",
+     "loaded",
+     true
+    ],
+    [
+     "KeyBinds",
+     "entries",
+     [
+      {
+       "id": "b198",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + CTRL + D",
+       "aid": "SUPER+CTRL+D",
+       "def": "SUPER + CTRL + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b199",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + SHIFT + F23",
+       "aid": "SUPER+SHIFT+F23",
+       "def": "SUPER + SHIFT + F23",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b200",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Cancel dictation",
+       "keys": "SUPER + SHIFT + D",
+       "aid": "SUPER+SHIFT+D",
+       "def": "SUPER + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b201",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Bring back the cancelled dictation",
+       "keys": "SUPER + CTRL + ALT + D",
+       "aid": "SUPER+CTRL+ALT+D",
+       "def": "SUPER + CTRL + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b202",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Teach a dictation fix",
+       "keys": "SUPER + CTRL + SHIFT + D",
+       "aid": "SUPER+CTRL+SHIFT+D",
+       "def": "SUPER + CTRL + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b203",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Voxtype Studio (history, corrections, vocabulary, snippets)",
+       "keys": "SUPER + ALT + D",
+       "aid": "SUPER+ALT+D",
+       "def": "SUPER + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b204",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate while held (tap: hands-free)",
+       "keys": "F9",
+       "aid": "F9",
+       "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Tap to send · hold to say a command",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b205",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Edit the selection by voice",
+       "keys": "SUPER + CTRL + E",
+       "aid": "SUPER+CTRL+E",
+       "def": "SUPER + CTRL + E",
+       "custom": false,
+       "fixed": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "settings/dictation-cleanup-local-only",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "dictation",
+    "searchText": "local only"
+   },
+   "set": [
+    [
+     "Dictation",
+     "pinned",
+     true
+    ],
+    [
+     "Dictation",
+     "loaded",
+     true
+    ],
+    [
+     "Dictation",
+     "failed",
+     false
+    ],
+    [
+     "Dictation",
+     "report",
+     {
+      "at": "@now-0ms",
+      "voxtype": {
+       "installed": true,
+       "answered": true,
+       "running": true,
+       "state": "idle",
+       "engine": "parakeet",
+       "model": "parakeet-unified-en-0.6b-fp16",
+       "backend": "GPU (Vulkan)",
+       "gpu": true,
+       "model_state": "loaded",
+       "unload_after": 120,
+       "config": {
+        "warm": 3,
+        "tail": 400,
+        "queue": true,
+        "preedit": true
+       }
+      },
+      "last": {
+       "outcome": "ok",
+       "at": "@now-720000ms",
+       "chars": 157,
+       "limit": false
+      },
+      "shuush": {
+       "installed": true,
+       "answered": true,
+       "order": [
+        "local"
+       ],
+       "offline": true,
+       "cleanup_ready": true,
+       "learn": {
+        "rules": 43,
+        "by_source": {
+         "seed": 32,
+         "auto": 6,
+         "user fix": 4,
+         "accepted hint": 1,
+         "edit-watch": 0
+        },
+        "pending_fixes": 6,
+        "pending_vocab": 0,
+        "vocab": 55
+       },
+       "speed": {
+        "n": 48,
+        "p50": 610,
+        "p90": 1180
+       },
+       "delivered": {
+        "n": 100,
+        "rate": 0.97
+       },
+       "settings": {
+        "local_only": true,
+        "speculative": false,
+        "spoken_send": false
+       },
+       "health": [
+        {
+         "id": "groq",
+         "state": "ready",
+         "in_use": false,
+         "until": 0,
+         "p50": 0
+        },
+        {
+         "id": "local",
+         "state": "ready",
+         "in_use": true,
+         "until": 0,
+         "p50": 140
+        }
+       ]
+      }
+     }
+    ],
+    [
+     "Dictation",
+     "restartNeeded",
+     false
+    ],
+    [
+     "Dictation",
+     "restartWaiting",
+     false
+    ],
+    [
+     "Dictation",
+     "note",
+     ""
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "KeyBinds",
+     "pinned",
+     true
+    ],
+    [
+     "KeyBinds",
+     "loaded",
+     true
+    ],
+    [
+     "KeyBinds",
+     "entries",
+     [
+      {
+       "id": "b198",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + CTRL + D",
+       "aid": "SUPER+CTRL+D",
+       "def": "SUPER + CTRL + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b199",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + SHIFT + F23",
+       "aid": "SUPER+SHIFT+F23",
+       "def": "SUPER + SHIFT + F23",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b200",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Cancel dictation",
+       "keys": "SUPER + SHIFT + D",
+       "aid": "SUPER+SHIFT+D",
+       "def": "SUPER + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b201",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Bring back the cancelled dictation",
+       "keys": "SUPER + CTRL + ALT + D",
+       "aid": "SUPER+CTRL+ALT+D",
+       "def": "SUPER + CTRL + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b202",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Teach a dictation fix",
+       "keys": "SUPER + CTRL + SHIFT + D",
+       "aid": "SUPER+CTRL+SHIFT+D",
+       "def": "SUPER + CTRL + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b203",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Voxtype Studio (history, corrections, vocabulary, snippets)",
+       "keys": "SUPER + ALT + D",
+       "aid": "SUPER+ALT+D",
+       "def": "SUPER + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b204",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate while held (tap: hands-free)",
+       "keys": "F9",
+       "aid": "F9",
+       "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Tap to send · hold to say a command",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b205",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Edit the selection by voice",
+       "keys": "SUPER + CTRL + E",
+       "aid": "SUPER+CTRL+E",
+       "def": "SUPER + CTRL + E",
+       "custom": false,
+       "fixed": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "settings/dictation-cleanup-health-worst",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "worst",
+   "props": {
+    "initialPage": "dictation",
+    "searchText": "local only"
+   },
+   "set": [
+    [
+     "Dictation",
+     "pinned",
+     true
+    ],
+    [
+     "Dictation",
+     "loaded",
+     true
+    ],
+    [
+     "Dictation",
+     "failed",
+     false
+    ],
+    [
+     "Dictation",
+     "report",
+     {
+      "at": "@now-0ms",
+      "voxtype": {
+       "installed": true,
+       "answered": true,
+       "running": true,
+       "state": "idle",
+       "engine": "parakeet",
+       "model": "parakeet-unified-en-0.6b-fp16",
+       "backend": "GPU (Vulkan)",
+       "gpu": true,
+       "model_state": "loaded",
+       "unload_after": 120,
+       "config": {
+        "warm": 3,
+        "tail": 400,
+        "queue": true,
+        "preedit": true
+       }
+      },
+      "last": {
+       "outcome": "ok",
+       "at": "@now-720000ms",
+       "chars": 157,
+       "limit": false
+      },
+      "shuush": {
+       "installed": true,
+       "answered": true,
+       "order": [
+        "groq",
+        "groq2",
+        "openrouter",
+        "local"
+       ],
+       "offline": false,
+       "cleanup_ready": true,
+       "learn": {
+        "rules": 43,
+        "by_source": {
+         "seed": 32,
+         "auto": 6,
+         "user fix": 4,
+         "accepted hint": 1,
+         "edit-watch": 0
+        },
+        "pending_fixes": 6,
+        "pending_vocab": 0,
+        "vocab": 55
+       },
+       "speed": {
+        "n": 48,
+        "p50": 610,
+        "p90": 1180
+       },
+       "delivered": {
+        "n": 100,
+        "rate": 0.97
+       },
+       "settings": {
+        "local_only": false,
+        "speculative": true,
+        "spoken_send": true
+       },
+       "health": [
+        {
+         "id": "groq",
+         "state": "out of quota",
+         "in_use": true,
+         "until": "@now+5400s",
+         "p50": 1840
+        },
+        {
+         "id": "local",
+         "state": "key refused",
+         "in_use": false,
+         "until": 0,
+         "p50": 0
+        }
+       ]
+      }
+     }
+    ],
+    [
+     "Dictation",
+     "restartNeeded",
+     false
+    ],
+    [
+     "Dictation",
+     "restartWaiting",
+     false
+    ],
+    [
+     "Dictation",
+     "note",
+     ""
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "KeyBinds",
+     "pinned",
+     true
+    ],
+    [
+     "KeyBinds",
+     "loaded",
+     true
+    ],
+    [
+     "KeyBinds",
+     "entries",
+     [
+      {
+       "id": "b198",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + CTRL + D",
+       "aid": "SUPER+CTRL+D",
+       "def": "SUPER + CTRL + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b199",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + SHIFT + F23",
+       "aid": "SUPER+SHIFT+F23",
+       "def": "SUPER + SHIFT + F23",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b200",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Cancel dictation",
+       "keys": "SUPER + SHIFT + D",
+       "aid": "SUPER+SHIFT+D",
+       "def": "SUPER + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b201",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Bring back the cancelled dictation",
+       "keys": "SUPER + CTRL + ALT + D",
+       "aid": "SUPER+CTRL+ALT+D",
+       "def": "SUPER + CTRL + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b202",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Teach a dictation fix",
+       "keys": "SUPER + CTRL + SHIFT + D",
+       "aid": "SUPER+CTRL+SHIFT+D",
+       "def": "SUPER + CTRL + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b203",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Voxtype Studio (history, corrections, vocabulary, snippets)",
+       "keys": "SUPER + ALT + D",
+       "aid": "SUPER+ALT+D",
+       "def": "SUPER + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b204",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate while held (tap: hands-free)",
+       "keys": "F9",
+       "aid": "F9",
+       "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Tap to send · hold to say a command",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b205",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Edit the selection by voice",
+       "keys": "SUPER + CTRL + E",
+       "aid": "SUPER+CTRL+E",
+       "def": "SUPER + CTRL + E",
+       "custom": false,
+       "fixed": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
    "id": "settings/dictation-speed",
    "name": "settings",
    "panel": "SettingsPanel",
@@ -24644,6 +27944,254 @@
        "keys": "SUPER + CTRL + E",
        "aid": "SUPER+CTRL+E",
        "def": "SUPER + CTRL + E",
+       "custom": false,
+       "fixed": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "settings/dictation-keys-undo-paste",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "searchText": "change them",
+    "initialPage": "dictation"
+   },
+   "set": [
+    [
+     "Dictation",
+     "pinned",
+     true
+    ],
+    [
+     "Dictation",
+     "loaded",
+     true
+    ],
+    [
+     "Dictation",
+     "failed",
+     false
+    ],
+    [
+     "Dictation",
+     "report",
+     {
+      "at": "@now-0ms",
+      "voxtype": {
+       "installed": true,
+       "answered": true,
+       "running": true,
+       "state": "idle",
+       "engine": "parakeet",
+       "model": "parakeet-unified-en-0.6b-fp16",
+       "backend": "GPU (Vulkan)",
+       "gpu": true,
+       "model_state": "loaded",
+       "unload_after": 120,
+       "config": {
+        "warm": 3,
+        "tail": 400,
+        "queue": true,
+        "preedit": true
+       }
+      },
+      "last": {
+       "outcome": "ok",
+       "at": "@now-720000ms",
+       "chars": 157,
+       "limit": false
+      },
+      "shuush": {
+       "installed": true,
+       "answered": true,
+       "order": [
+        "groq",
+        "groq2",
+        "openrouter"
+       ],
+       "offline": false,
+       "cleanup_ready": true,
+       "learn": {
+        "rules": 43,
+        "by_source": {
+         "seed": 32,
+         "auto": 6,
+         "user fix": 4,
+         "accepted hint": 1,
+         "edit-watch": 0
+        },
+        "pending_fixes": 6,
+        "pending_vocab": 0,
+        "vocab": 55
+       },
+       "speed": {
+        "n": 48,
+        "p50": 610,
+        "p90": 1180
+       },
+       "delivered": {
+        "n": 100,
+        "rate": 0.97
+       }
+      }
+     }
+    ],
+    [
+     "Dictation",
+     "restartNeeded",
+     false
+    ],
+    [
+     "Dictation",
+     "restartWaiting",
+     false
+    ],
+    [
+     "Dictation",
+     "note",
+     ""
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "KeyBinds",
+     "pinned",
+     true
+    ],
+    [
+     "KeyBinds",
+     "loaded",
+     true
+    ],
+    [
+     "KeyBinds",
+     "entries",
+     [
+      {
+       "id": "b198",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + CTRL + D",
+       "aid": "SUPER+CTRL+D",
+       "def": "SUPER + CTRL + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b199",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate (again to stop)",
+       "keys": "SUPER + SHIFT + F23",
+       "aid": "SUPER+SHIFT+F23",
+       "def": "SUPER + SHIFT + F23",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b200",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Cancel dictation",
+       "keys": "SUPER + SHIFT + D",
+       "aid": "SUPER+SHIFT+D",
+       "def": "SUPER + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b201",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Bring back the cancelled dictation",
+       "keys": "SUPER + CTRL + ALT + D",
+       "aid": "SUPER+CTRL+ALT+D",
+       "def": "SUPER + CTRL + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b202",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Teach a dictation fix",
+       "keys": "SUPER + CTRL + SHIFT + D",
+       "aid": "SUPER+CTRL+SHIFT+D",
+       "def": "SUPER + CTRL + SHIFT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b203",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Voxtype Studio (history, corrections, vocabulary, snippets)",
+       "keys": "SUPER + ALT + D",
+       "aid": "SUPER+ALT+D",
+       "def": "SUPER + ALT + D",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b204",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Dictate while held (tap: hands-free)",
+       "keys": "F9",
+       "aid": "F9",
+       "def": "F9",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b206",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Tap to send · hold to say a command",
+       "keys": "F10",
+       "aid": "F10",
+       "def": "F10",
+       "custom": false,
+       "fixed": true
+      },
+      {
+       "id": "b205",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Edit the selection by voice",
+       "keys": "SUPER + CTRL + E",
+       "aid": "SUPER+CTRL+E",
+       "def": "SUPER + CTRL + E",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b207",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Undo the last dictation",
+       "keys": "SUPER + CTRL + Z",
+       "aid": "SUPER+CTRL+Z",
+       "def": "SUPER + CTRL + Z",
+       "custom": false,
+       "fixed": false
+      },
+      {
+       "id": "b208",
+       "kind": "bind",
+       "group": "Dictation",
+       "text": "Paste the last dictation again",
+       "keys": "SUPER + CTRL + V",
+       "aid": "SUPER+CTRL+V",
+       "def": "SUPER + CTRL + V",
        "custom": false,
        "fixed": false
       }
@@ -25937,6 +29485,109 @@
      true
     ]
    ]
+  },
+  {
+   "id": "lock/resting",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true,
+    "resting": true
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaper",
+     "/home/test/walls/bright.jpg"
+    ],
+    [
+     "@setting",
+     "notifPrivacy",
+     "never"
+    ],
+    [
+     "Weather",
+     "ok",
+     true
+    ],
+    [
+     "Weather",
+     "temp",
+     14
+    ],
+    [
+     "Weather",
+     "desc",
+     "Light rain"
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "lock/resting-night",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    2560,
+    1440
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true,
+    "resting": true
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaper",
+     "/home/test/walls/night.jpg"
+    ],
+    [
+     "Weather",
+     "ok",
+     false
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "lock/fade",
+   "name": "lock",
+   "panel": "../lock/IdleFade",
+   "window": true,
+   "kind": "typical",
+   "wordless": true,
+   "settle": 900,
+   "after": {
+    "level": 0.6
+   },
+   "expectWindow": {
+    "shade": 0.6
+   }
   },
   {
    "id": "lock/opening",
@@ -30311,7 +33962,7 @@
    }
   },
   {
-   "id": "voxring/edge-glow-loud",
+   "id": "voxring/edge-aurora-loud",
    "name": "voxring",
    "panel": "../voxtype/VoxTarget",
    "window": true,
@@ -30321,6 +33972,11 @@
      "@setting",
      "dictationTarget",
      "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
     ],
     [
      "Notifs",
@@ -30401,12 +34057,14 @@
    ],
    "after": {
     "peak": 0.05,
-    "still": false
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
    },
    "needsShader": true
   },
   {
-   "id": "voxring/edge-glow-quiet",
+   "id": "voxring/edge-aurora-quiet",
    "name": "voxring",
    "panel": "../voxtype/VoxTarget",
    "window": true,
@@ -30416,6 +34074,11 @@
      "@setting",
      "dictationTarget",
      "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
     ],
     [
      "Notifs",
@@ -30496,12 +34159,14 @@
    ],
    "after": {
     "peak": 0.0025,
-    "still": false
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
    },
    "needsShader": true
   },
   {
-   "id": "voxring/edge-glow-writing",
+   "id": "voxring/edge-aurora-writing",
    "name": "voxring",
    "panel": "../voxtype/VoxTarget",
    "window": true,
@@ -30511,6 +34176,11 @@
      "@setting",
      "dictationTarget",
      "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
     ],
     [
      "Notifs",
@@ -30590,13 +34260,15 @@
     ]
    ],
    "after": {
-    "still": false
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
    },
    "settle": 700,
    "needsShader": true
   },
   {
-   "id": "voxring/edge-glow-done",
+   "id": "voxring/edge-aurora-done",
    "name": "voxring",
    "panel": "../voxtype/VoxTarget",
    "window": true,
@@ -30606,6 +34278,11 @@
      "@setting",
      "dictationTarget",
      "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
     ],
     [
      "Notifs",
@@ -30688,7 +34365,2124 @@
     ]
    ],
    "after": {
-    "tail": true
+    "tail": true,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
+   },
+   "settle": 300,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-aurora-loud-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-aurora-quiet-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.0025,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-aurora-writing-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "transcribing"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
+   },
+   "settle": 700,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-aurora-done-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "aurora"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "verb": "typed"
+     }
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "tail": true,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "aurora"
+   },
+   "settle": 300,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-loud",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-quiet",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.0025,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-writing",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "transcribing"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "settle": 700,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-done",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "verb": "typed"
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "tail": true,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "settle": 300,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-loud-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-quiet-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.0025,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-writing-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "transcribing"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "settle": 700,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-trace-done-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "trace"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "verb": "typed"
+     }
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "tail": true,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "trace"
+   },
+   "settle": 300,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-loud",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-quiet",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.0025,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-writing",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "transcribing"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
+   },
+   "settle": 700,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-done",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "verb": "typed"
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "tail": true,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
+   },
+   "settle": 300,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-loud-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-quiet-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.0025,
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-writing-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "transcribing"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "still": false,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
+   },
+   "settle": 700,
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-halo-done-light",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "@setting",
+     "dictationEdgeStyle",
+     "halo"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "verb": "typed"
+     }
+    ],
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "tail": true,
+    "targetStyle": "edge-glow",
+    "edgeStyle": "halo"
    },
    "settle": 300,
    "needsShader": true
@@ -30785,7 +36579,8 @@
     ]
    ],
    "after": {
-    "tail": true
+    "tail": true,
+    "targetStyle": "edge-glow"
    },
    "settle": 300,
    "needsShader": true
@@ -30901,7 +36696,8 @@
    ],
    "after": {
     "peak": 0.04,
-    "still": false
+    "still": false,
+    "targetStyle": "edge-glow"
    },
    "needsShader": true
   },
@@ -30997,7 +36793,8 @@
    "after": {
     "peak": 0.05,
     "still": false,
-    "battery": true
+    "battery": true,
+    "targetStyle": "edge-glow"
    },
    "needsShader": true
   },
@@ -31092,107 +36889,8 @@
    ],
    "after": {
     "peak": 0.05,
-    "still": true
-   },
-   "needsShader": true
-  },
-  {
-   "id": "voxring/edge-glow-light",
-   "name": "voxring",
-   "panel": "../voxtype/VoxTarget",
-   "window": true,
-   "kind": "typical",
-   "set": [
-    [
-     "@setting",
-     "dictationTarget",
-     "edge-glow"
-    ],
-    [
-     "Notifs",
-     "shareKnown",
-     true
-    ],
-    [
-     "Activities",
-     "voxState",
-     "streaming"
-    ],
-    [
-     "Activities",
-     "voxInField",
-     true
-    ],
-    [
-     "Theme",
-     "themeBg",
-     "#f2efe9"
-    ]
-   ],
-   "calls": [
-    [
-     "read",
-     [
-      "0xa",
-      [
-       {
-        "address": "0xa",
-        "mapped": true,
-        "hidden": false,
-        "monitor": 0,
-        "fullscreen": 0,
-        "focusHistoryID": 0,
-        "workspace": {
-         "id": 1,
-         "name": "1"
-        },
-        "at": [
-         400,
-         200
-        ],
-        "size": [
-         1200,
-         700
-        ]
-       }
-      ],
-      [
-       {
-        "id": 0,
-        "name": "@screen",
-        "x": 0,
-        "y": 0,
-        "width": 2400,
-        "height": 1400,
-        "scale": 1,
-        "transform": 0,
-        "reserved": [
-         0,
-         36,
-         0,
-         0
-        ],
-        "activeWorkspace": {
-         "id": 1,
-         "name": "1"
-        },
-        "specialWorkspace": {
-         "name": ""
-        }
-       }
-      ],
-      {
-       "int": 18
-      },
-      {
-       "int": 2
-      }
-     ]
-    ]
-   ],
-   "after": {
-    "peak": 0.05,
-    "still": false
+    "still": true,
+    "targetStyle": "edge-glow"
    },
    "needsShader": true
   },
@@ -31287,7 +36985,321 @@
    ],
    "after": {
     "peak": 0.05,
-    "still": false
+    "still": false,
+    "targetStyle": "edge-glow"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-glow-contrast",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ],
+    [
+     "@setting",
+     "highContrast",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         400,
+         200
+        ],
+        "size": [
+         1200,
+         700
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-glow-tiled",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         17,
+         53
+        ],
+        "size": [
+         1356,
+         1332
+        ]
+       },
+       {
+        "address": "0xb",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 0,
+        "focusHistoryID": 1,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         1383,
+         53
+        ],
+        "size": [
+         1000,
+         1332
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow"
+   },
+   "needsShader": true
+  },
+  {
+   "id": "voxring/edge-glow-maximised",
+   "name": "voxring",
+   "panel": "../voxtype/VoxTarget",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationTarget",
+     "edge-glow"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "read",
+     [
+      "0xa",
+      [
+       {
+        "address": "0xa",
+        "mapped": true,
+        "hidden": false,
+        "monitor": 0,
+        "fullscreen": 1,
+        "focusHistoryID": 0,
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "at": [
+         0,
+         36
+        ],
+        "size": [
+         2400,
+         1364
+        ]
+       }
+      ],
+      [
+       {
+        "id": 0,
+        "name": "@screen",
+        "x": 0,
+        "y": 0,
+        "width": 2400,
+        "height": 1400,
+        "scale": 1,
+        "transform": 0,
+        "reserved": [
+         0,
+         36,
+         0,
+         0
+        ],
+        "activeWorkspace": {
+         "id": 1,
+         "name": "1"
+        },
+        "specialWorkspace": {
+         "name": ""
+        }
+       }
+      ],
+      {
+       "int": 18
+      },
+      {
+       "int": 2
+      }
+     ]
+    ]
+   ],
+   "after": {
+    "peak": 0.05,
+    "still": false,
+    "targetStyle": "edge-glow"
    },
    "needsShader": true
   },
@@ -31382,7 +37394,10 @@
    ],
    "settle": 300,
    "noWindow": true,
-   "wordless": true
+   "wordless": true,
+   "after": {
+    "targetStyle": "off"
+   }
   },
   {
    "id": "meeting/offer",
@@ -33854,6 +39869,323 @@
      "DictationLive",
      "ending",
      null
+    ]
+   ]
+  },
+  {
+   "id": "dictation/listening-terminal-first-words",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     "so the plan for"
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Ghostty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-1200ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     true
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ],
+    [
+     "DictationLive",
+     "targetClass",
+     "com.mitchellh.ghostty"
+    ]
+   ]
+  },
+  {
+   "id": "dictation/listening-voice-loud",
+   "wordless": true,
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     ""
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ]
+   ],
+   "late": [
+    [
+     "DictationLive",
+     "level",
+     {
+      "noise": -60,
+      "top": -42,
+      "glow": 0.9
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dictation/listening-voice-soft",
+   "wordless": true,
+   "name": "dictation",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "streaming"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "Activities",
+     "voxText",
+     ""
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "since",
+     "@now-17000ms"
+    ],
+    [
+     "DictationLive",
+     "bars",
+     [
+      0.35,
+      0.7,
+      0.95,
+      0.6,
+      0.3
+     ]
+    ],
+    [
+     "DictationLive",
+     "lastSpeech",
+     "@now-200ms"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "final",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     null
+    ]
+   ],
+   "late": [
+    [
+     "DictationLive",
+     "level",
+     {
+      "noise": -60,
+      "top": -42,
+      "glow": 0.15
+     }
     ]
    ]
   },
@@ -40247,6 +46579,382 @@
    ]
   },
   {
+   "id": "dictation/panel-delivered-undo",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "at": "@now-300ms",
+      "take": "1796308576837568000",
+      "chars": 52,
+      "limit": false
+     }
+    ],
+    [
+     "DictationLive",
+     "final",
+     "So the idea is that we cache the tokens once.\nEvery later take reads them from the cache."
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "DictationLive",
+     "takeId",
+     "1796308576837568000"
+    ],
+    [
+     "DictationLive",
+     "cleaned",
+     {
+      "at": 1796308576837,
+      "via": "groq",
+      "take": "1796308576837568000",
+      "note": ""
+     }
+    ],
+    [
+     "DictationLive",
+     "cleanMs",
+     320
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-delivered-local-backup",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "at": "@now-300ms",
+      "take": "1796308576837568000",
+      "chars": 52,
+      "limit": false
+     }
+    ],
+    [
+     "DictationLive",
+     "final",
+     "So the idea is that we cache the tokens once.\nEvery later take reads them from the cache."
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "DictationLive",
+     "takeId",
+     "1796308576837568000"
+    ],
+    [
+     "DictationLive",
+     "cleaned",
+     {
+      "at": 1796308576837,
+      "via": "local",
+      "take": "1796308576837568000",
+      "note": "backup"
+     }
+    ],
+    [
+     "DictationLive",
+     "cleanMs",
+     140
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-clipboard-timed-out",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "app",
+     "Kitty"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "clipboard",
+      "at": "@now-300ms",
+      "take": "1796308576837568000",
+      "chars": 52,
+      "limit": false
+     }
+    ],
+    [
+     "DictationLive",
+     "final",
+     "Book the room for Thursday at ten and send the agenda to the design group."
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "DictationLive",
+     "takeId",
+     "1796308576837568000"
+    ],
+    [
+     "DictationLive",
+     "cleaned",
+     {
+      "at": 1796308576837,
+      "via": "passthrough",
+      "take": "1796308576837568000",
+      "note": "off"
+     }
+    ],
+    [
+     "DictationLive",
+     "cleanMs",
+     6100
+    ]
+   ]
+  },
+  {
+   "id": "dictation/panel-delivered-undo-worst",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "@setting",
+     "dictationPill",
+     "island"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "DictationLive",
+     "staged",
+     true
+    ],
+    [
+     "Activities",
+     "voxState",
+     "idle"
+    ],
+    [
+     "Activities",
+     "voxInField",
+     false
+    ],
+    [
+     "DictationLive",
+     "app",
+     "LibreOffice Writer (Untitled 12 — Quarterly planning notes)"
+    ],
+    [
+     "DictationLive",
+     "screen",
+     ""
+    ],
+    [
+     "DictationLive",
+     "ending",
+     {
+      "kind": "delivered",
+      "at": "@now-300ms",
+      "take": "1796308576837568000",
+      "chars": 52,
+      "limit": false
+     }
+    ],
+    [
+     "DictationLive",
+     "final",
+     "So the idea is that we cache the tokens once.\nEvery later take reads them from the cache."
+    ],
+    [
+     "DictationLive",
+     "fieldTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "privateTake",
+     false
+    ],
+    [
+     "DictationLive",
+     "wordsOpen",
+     false
+    ],
+    [
+     "DictationLive",
+     "takeId",
+     "1796308576837568000"
+    ],
+    [
+     "DictationLive",
+     "cleaned",
+     {
+      "at": 1796308576837,
+      "via": "openrouter",
+      "take": "1796308576837568000",
+      "note": "backup"
+     }
+    ],
+    [
+     "DictationLive",
+     "cleanMs",
+     18450
+    ]
+   ]
+  },
+  {
    "id": "dictation/panel-recovered",
    "name": "dictation",
    "panel": "DictationPanel",
@@ -42518,6 +49226,145 @@
    "window": true,
    "kind": "typical",
    "settle": 1600,
+   "id": "island/rest-agents-many",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "ra-1",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Fix the calendar header",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       },
+       {
+        "key": "ra-2",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Write the rehearsal notes",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       },
+       {
+        "key": "ra-3",
+        "agent": "codex",
+        "brand": "codex",
+        "title": "Review the updates panel",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       },
+       {
+        "key": "ra-4",
+        "agent": "gemini",
+        "brand": "googlegemini",
+        "title": "Audit tokens",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       },
+       {
+        "key": "ra-5",
+        "agent": "cursor",
+        "brand": "cursor",
+        "title": "Fix layout",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       },
+       {
+        "key": "ra-6",
+        "agent": "kiro",
+        "brand": "kiro",
+        "title": "Pill states",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
    "id": "island/budget-two",
    "set": [
     [
@@ -44121,7 +50968,7 @@
      "card",
      {
       "key": "test-power",
-      "glyph": "plugs-connected",
+      "glyph": "battery-charging",
       "image": "",
       "title": "Power adapter",
       "state": "Charging",
@@ -45444,6 +52291,362 @@
      "limits"
     ]
    ]
+  },
+  {
+   "id": "island/hover-many-accounts",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "worst",
+   "settle": 1600,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "h0",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s0",
+           "kind": "session",
+           "label": "Session",
+           "used": 40,
+           "resetsAt": "@now+3600000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w0",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 50,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "h1",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 62,
+           "resetsAt": "@now+4200000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 72,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "h2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s2",
+           "kind": "session",
+           "label": "Session",
+           "used": 86,
+           "resetsAt": "@now+4800000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w2",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 95,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "cursor",
+       "label": "Cursor",
+       "color": "#7c7c7c",
+       "accounts": [
+        {
+         "key": "h3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s3",
+           "kind": "session",
+           "label": "Session",
+           "used": 20,
+           "resetsAt": "@now+5400000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w3",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 30,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "grok",
+       "label": "Grok",
+       "color": "#7c7c7c",
+       "accounts": [
+        {
+         "key": "h4",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s4",
+           "kind": "session",
+           "label": "Session",
+           "used": 55,
+           "resetsAt": "@now+6000000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w4",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 65,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "kiro",
+       "label": "Kiro",
+       "color": "#7c3aed",
+       "accounts": [
+        {
+         "key": "h5",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s5",
+           "kind": "session",
+           "label": "Session",
+           "used": 10,
+           "resetsAt": "@now+6600000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w5",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 20,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "kimi",
+       "label": "Kimi",
+       "color": "#7c7c7c",
+       "accounts": [
+        {
+         "key": "h6",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s6",
+           "kind": "session",
+           "label": "Session",
+           "used": 72,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w6",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 82,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "qwen",
+       "label": "Qwen",
+       "color": "#7c7c7c",
+       "accounts": [
+        {
+         "key": "h7",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s7",
+           "kind": "session",
+           "label": "Session",
+           "used": 33,
+           "resetsAt": "@now+7800000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w7",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 43,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "devin",
+       "label": "Devin",
+       "color": "#7c7c7c",
+       "accounts": [
+        {
+         "key": "h8",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s8",
+           "kind": "session",
+           "label": "Session",
+           "used": 5,
+           "resetsAt": "@now+8400000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w8",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 15,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ]
+   ],
+   "windows": {
+    "grown": true,
+    "full": true
+   }
   },
   {
    "id": "island/notch-menu",
@@ -60851,6 +68054,1369 @@
      "Island",
      "panel",
      "settings"
+    ]
+   ]
+  },
+  {
+   "id": "lock/power-charging",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaper",
+     "/home/test/walls/bright.jpg"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "charging",
+      "onBattery": false,
+      "timeToFull": 2400,
+      "timeToEmpty": 0
+     }
+    ]
+   ]
+  },
+  {
+   "id": "greeter/power-charging",
+   "name": "greeter",
+   "panel": "../lock/GreeterView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "set": [
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "charging",
+      "onBattery": false,
+      "timeToFull": 2400,
+      "timeToEmpty": 0
+     }
+    ]
+   ],
+   "fake": {
+    "wallpaper": "/home/test/walls/bright.jpg"
+   }
+  },
+  {
+   "id": "lock/power-plugged",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaper",
+     "/home/test/walls/bright.jpg"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 80,
+      "state": "pending-charge",
+      "onBattery": false,
+      "timeToFull": 0,
+      "timeToEmpty": 0
+     }
+    ]
+   ]
+  },
+  {
+   "id": "greeter/power-plugged",
+   "name": "greeter",
+   "panel": "../lock/GreeterView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "set": [
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 80,
+      "state": "pending-charge",
+      "onBattery": false,
+      "timeToFull": 0,
+      "timeToEmpty": 0
+     }
+    ]
+   ],
+   "fake": {
+    "wallpaper": "/home/test/walls/bright.jpg"
+   }
+  },
+  {
+   "id": "lock/power-battery",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaper",
+     "/home/test/walls/bright.jpg"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "discharging",
+      "onBattery": true,
+      "timeToFull": 0,
+      "timeToEmpty": 12000
+     }
+    ]
+   ]
+  },
+  {
+   "id": "greeter/power-battery",
+   "name": "greeter",
+   "panel": "../lock/GreeterView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "set": [
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "discharging",
+      "onBattery": true,
+      "timeToFull": 0,
+      "timeToEmpty": 12000
+     }
+    ]
+   ],
+   "fake": {
+    "wallpaper": "/home/test/walls/bright.jpg"
+   }
+  },
+  {
+   "id": "lock/power-low",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaper",
+     "/home/test/walls/bright.jpg"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 18,
+      "state": "discharging",
+      "onBattery": true,
+      "timeToFull": 0,
+      "timeToEmpty": 2700
+     }
+    ]
+   ]
+  },
+  {
+   "id": "greeter/power-low",
+   "name": "greeter",
+   "panel": "../lock/GreeterView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "set": [
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 18,
+      "state": "discharging",
+      "onBattery": true,
+      "timeToFull": 0,
+      "timeToEmpty": 2700
+     }
+    ]
+   ],
+   "fake": {
+    "wallpaper": "/home/test/walls/bright.jpg"
+   }
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-minimal-charging",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "charging",
+      "onBattery": false,
+      "timeToFull": 2400,
+      "timeToEmpty": 0
+     }
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-minimal-plugged",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 80,
+      "state": "pending-charge",
+      "onBattery": false,
+      "timeToFull": 0,
+      "timeToEmpty": 0
+     }
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-minimal-battery",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "discharging",
+      "onBattery": true,
+      "timeToFull": 0,
+      "timeToEmpty": 12000
+     }
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-minimal-low",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 18,
+      "state": "discharging",
+      "onBattery": true,
+      "timeToFull": 0,
+      "timeToEmpty": 2700
+     }
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-minimal-critical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 8,
+      "state": "discharging",
+      "onBattery": true,
+      "timeToFull": 0,
+      "timeToEmpty": 900
+     }
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-full-charging",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "full"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "charging",
+      "onBattery": false,
+      "timeToFull": 2400,
+      "timeToEmpty": 0
+     }
+    ],
+    [
+     "@setting",
+     "restWorkspaces",
+     false
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-full-plugged",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "full"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 80,
+      "state": "pending-charge",
+      "onBattery": false,
+      "timeToFull": 0,
+      "timeToEmpty": 0
+     }
+    ],
+    [
+     "@setting",
+     "restWorkspaces",
+     false
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-full-battery",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "full"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "discharging",
+      "onBattery": true,
+      "timeToFull": 0,
+      "timeToEmpty": 12000
+     }
+    ],
+    [
+     "@setting",
+     "restWorkspaces",
+     false
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-full-low",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "full"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 18,
+      "state": "discharging",
+      "onBattery": true,
+      "timeToFull": 0,
+      "timeToEmpty": 2700
+     }
+    ],
+    [
+     "@setting",
+     "restWorkspaces",
+     false
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "id": "island/power-card-charging",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "charging",
+      "onBattery": false,
+      "timeToFull": 2400,
+      "timeToEmpty": 0
+     }
+    ],
+    [
+     "Moments",
+     "call",
+     "showPower",
+     [
+      600000
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "id": "island/power-card-plugged",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 80,
+      "state": "pending-charge",
+      "onBattery": false,
+      "timeToFull": 0,
+      "timeToEmpty": 0
+     }
+    ],
+    [
+     "Moments",
+     "call",
+     "showPower",
+     [
+      600000
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "id": "island/power-card-battery",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "discharging",
+      "onBattery": true,
+      "timeToFull": 0,
+      "timeToEmpty": 12000
+     }
+    ],
+    [
+     "Moments",
+     "call",
+     "showPower",
+     [
+      600000
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "power/charging",
+   "name": "power",
+   "panel": "PowerPanel",
+   "set": [
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "charging",
+      "onBattery": false,
+      "timeToFull": 2400,
+      "timeToEmpty": 0
+     }
+    ]
+   ]
+  },
+  {
+   "id": "power/plugged",
+   "name": "power",
+   "panel": "PowerPanel",
+   "set": [
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 100,
+      "state": "full",
+      "onBattery": false,
+      "timeToFull": 0,
+      "timeToEmpty": 0
+     }
+    ]
+   ]
+  },
+  {
+   "id": "power/low",
+   "name": "power",
+   "panel": "PowerPanel",
+   "set": [
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 18,
+      "state": "discharging",
+      "onBattery": true,
+      "timeToFull": 0,
+      "timeToEmpty": 2700
+     }
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-minimal-charging-split",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "charging",
+      "onBattery": false,
+      "timeToFull": 2400,
+      "timeToEmpty": 0
+     }
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
     ]
    ]
   },

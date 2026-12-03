@@ -57,6 +57,66 @@ blind replace (`size:` also means icon size).
   only on the lock's swipe snap-back (a flick) and its padlock shackle.
 - **Reduce motion:** fades only.
 
+## The clipboard shelf: who moves it, and when
+
+The shelf (`shell/modules/clipboard/ClipboardPanel.qml`, the `ListView`
+`shelf`) has two things that move: the **selection** (`selKey`, and `curKey`
+derived from it by `ClipState.pick`) and the **position** (`contentX`).
+Fixed 2026-12-04: a new search left the first card flush against the strip's
+edge (`positionViewAtBeginning` ignores `leftMargin`). The strip then did not
+count as being at its start, so ScrollFade faded its left 18 px and swallowed
+the card's edge and ring. Proof: `clipboard/shelf-*` scenes, rule `chosen-cut`.
+
+What sets the selection:
+
+| Who | Where |
+|---|---|
+| A new search (every keystroke), opening, a kept edit | `first()` from `onQueryChanged`, `onOpenChanged`, `onItemsChanged` |
+| Keys: ←→↑↓, PgUp/PgDn, Home/End (empty search) and Ctrl+Home/End, ⌥←, ⌥1–9 | `key()` → `move()`, `backToLast()` |
+| The pointer: a click, ⌃-click, ⇧-click | `ClipCard` taps → `select()`, `mark()`, `markRange()` |
+| The list changing under it (a delete, a pin, a filter) | `settleRows()`: a key that left falls to its neighbour (`anchorAround`) |
+| Undo | `undoDelete()` |
+| The pointer scrolled it out of view | `scrollSettle` → `ClipState.followScroll` |
+
+What sets the position: `settleRows()` → `shelf.showStart()` / `shelf.show(i)`
+(through `ClipState.shelfX`), and the pointer itself (`shelf.scrollBy`
+touchpad 1:1, `shelf.notches` wheel glide, a drag or flick). Nothing else
+writes `contentX`.
+
+The rules:
+
+1. **One placement.** Every change (rows, selection, filter, date, count,
+   width) asks for `settleRows` with `Qt.callLater`. It runs once the model
+   has changed and after `forceLayout()`, so it never places against a stale
+   list. It re-clamps `contentX` to the list's real ends every time, so a
+   list that shrank under the shelf never leaves it past its end.
+2. **The chosen card shows whole.** It is kept `keepIn` px clear of each side
+   (the margin, and past the fade, `max(16, fade reach)`), and the shelf moves
+   no further than that takes. The first entry (only headers before it) is
+   shown from the true start, header and margin included. That is where the
+   fade switches off.
+3. **A new search starts at the start**, like Spotlight. Each keystroke
+   selects the first result and puts the shelf at its start. Clearing the
+   search is a new search. A type or date filter keeps the selection if it is
+   still listed (shown whole); if not, the first entry is selected, at the
+   start.
+4. **One owner at a time.** The pointer owns the position while it scrolls
+   (`pointerOwns`: a glide, a drag or flick, or the 180 ms after the last
+   wheel tick). Meanwhile a list change only re-clamps. Anything you ask for
+   (a key, a click, typing, a filter) takes it back at once (`letGo()` stops
+   the glide, the settle timer and any flick). Keys and typing never animate.
+   Only the wheel glides (`microMs`, ease-out; instant under Reduce Motion).
+5. **After the pointer, the selection follows the view, not the other
+   way.** If the chosen card is still whole on screen, it stays. If not, the
+   first card clear of the sides becomes the selection, from the side the
+   shelf moved toward. Because that card already fits, nothing moves after
+   the scroll ends.
+6. **Reopening, or a new width, starts over.** Each open shows the newest
+   copy at the start. A width change (text size, first layout) puts the shelf
+   at its start, then shows the selection.
+7. **At rest nothing runs:** no timer or animation is left going once the
+   shelf settles.
+
 ## Quickshell practices (from bugs we actually hit)
 
 1. **Never hot-reload the live session.** Develop in the dev tree with a
@@ -93,3 +153,51 @@ blind replace (`size:` also means icon size).
    grab fix, hold-to-open with a fill, Esc and outside-click close.
 7. **Polish pass with the preview as the bar** — every surface should hold up
    frame-by-frame like `island-states.mp4`.
+
+## Idle: away from the machine
+
+Written 2026-12-04 after "it locked with Caffeine on, and didn't dim first".
+Times and holds are in [`docs/IDLE.md`](../IDLE.md); the times come from one
+function, `ladder()` in `shell/services/idleLadder.mjs`, and
+`tests/shell/idle-ladder.test.mjs` walks this chart against it.
+
+```
+                     any input: Active at once, brightness back exactly as it was
+      ┌──────────────────────────────┬───────────────────────────┐
+      │                              │                           │
+   Active ──dim──▶ Dimmed ──fade──▶ Fading (15 s, every screen) ──lock──▶ Locked
+      │                                                                    │ ▲
+      │        Super+L · lid closed · sleep from the menu · loginctl ─────▶│ │ any input:
+      │        (never held, Caffeine included)                             │ │ the lock's face,
+      │                                                                    ▼ │ never past it
+      │                                                      Saver over the lock (a still)
+      │                                                                    │ │
+      │                                                                    ▼ │
+      │                                                               Screens off
+      │
+      └── on battery, still away: Locked first, then Asleep (sleep is never before the lock)
+```
+
+| State | Entered when | Left when | On every monitor |
+|---|---|---|---|
+| Active | any input | the dim's time with no input | — |
+| Dimmed | `dim` without input, nothing holding | any input: each screen's own level back | brightness (DDC on monitors), keyboard light off |
+| Fading | `fade` (15 s before the lock) | any input: the fade lifts in `Theme.enterMs`, no lock; or 15 s: Locked | a black layer, click-through |
+| Locked | the fade ran out, or a lock asked for | the password | a lock surface each |
+| Saver over the lock | `lockSaver` untouched on the lock | any input, an alarm ringing, the screens off | inside each lock surface |
+| Screens off | `lockedOff` untouched on the lock (or `off` with Lock set to Never) | any input | DPMS |
+
+Holds (which steps each one stops) are the table in `docs/IDLE.md`. In short:
+
+- **Caffeine** stops every step before the lock and the lock itself until it
+  ends (its own timer, or off). It never stops a lock you ask for, the lid or
+  a sleep, and once locked it holds nothing.
+- **Someone is there** (a call, a screen share, a film playing) stops the same
+  steps, with no limit: the hold ends when the call or the film does.
+- **A hold that can be left behind** (an app's inhibit, a fullscreen window,
+  dictation) stops them too, but after `idleAwakeLockMins` (1 h) without input
+  the lock comes anyway, faded first like any other.
+- **Battery or power** picks the times (`idle*Ac`, `idle*Battery`); on battery
+  the screens go off on the lock before its saver would come.
+- **Several monitors** go through each state together: one idle clock, one
+  dim for all outputs, one fade layer and one lock surface per screen.

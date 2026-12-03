@@ -13,6 +13,8 @@
  * @typedef {{ rate?: number, n: number }} DeliveredSpec
  * @typedef {{ group?: string, text: string, keys?: string }} KeyEntry
  * @typedef {{ id: string, label: string, detail: string }} ChoiceItem
+ * @typedef {{ id?: string, state?: string, in_use?: boolean, until?: number, p50?: number }} HealthSpec
+ * @typedef {{ id: string, label: string, chip: string, tone: string, detail: string }} HealthChip
  */
 
 /** @type {Record<string, string>} */
@@ -32,8 +34,14 @@ const PILLS = [
 /** @type {[string, string, string][]} */
 const TARGETS = [
     ["ring", "Ring", "A thin ring around the take's window that breathes with your voice"],
-    ["edge-glow", "Edge glow", "A soft glow rising from the bottom and sides of the take's window, with a sweep while transcribing"],
+    ["edge-glow", "Edge glow", "A glow just outside the take's window that moves with your voice, with a sweep while transcribing"],
     ["off", "Off", "No ring or glow around the take's window"]
+];
+/** @type {[string, string, string][]} */
+const EDGES = [
+    ["aurora", "Aurora", "A soft glow all round the window, with waves of colour that rise with your voice, like the ring's"],
+    ["trace", "Line", "A thin line round the window's edge that ripples into a wave as you speak"],
+    ["halo", "Wave", "A glow under the window and up its sides whose edge rises and falls with your voice"]
 ];
 /** @type {Record<string, [string, string, string]>} */
 const OUTCOMES = {
@@ -137,6 +145,39 @@ export function providerName(id) {
     return PROVIDERS[s] || (s ? s[0].toUpperCase() + s.slice(1) : "");
 }
 
+/** @type {Record<string, [string, string]>} */
+const HEALTH_STATES = {
+    "ready": ["Ready", "ok"], "no key": ["No key", "warn"], "out of quota": ["Out of quota", "warn"],
+    "busy": ["Busy", "warn"], "resting": ["Resting", "warn"], "key refused": ["Key refused", "bad"],
+    "no credit": ["No credit", "bad"], "out": ["Unavailable", "bad"], "not running": ["Not running", "bad"]
+};
+/** @type {Record<string, string>} */
+const HEALTH_NAMES = { groq: "Groq", local: "Local" };
+
+/** @param {number} at @returns {string} */
+function clockAt(at) {
+    const d = new Date(at * 1000);
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+
+/** @param {HealthSpec[] | null | undefined} list @param {number} nowMs @returns {HealthChip[]} */
+export function health(list, nowMs) {
+    /** @type {HealthChip[]} */
+    const out = [];
+    for (const id of ["groq", "local"]) {
+        const h = (Array.isArray(list) ? list : []).find(x => x && x.id === id);
+        const known = h && h.state ? HEALTH_STATES[h.state] : null;
+        if (!h || !known) continue;
+        const used = h.in_use === true;
+        const tone = !used && known[1] !== "ok" ? "quiet" : known[1];
+        const back = h.until && h.until * 1000 > nowMs ? "Back at " + clockAt(h.until) : "";
+        const typical = h.p50 && h.p50 > 0 ? Math.round(h.p50) + " ms typical" : "";
+        const detail = [used ? "" : "Not in use", back, typical].filter(x => x).join(" · ");
+        out.push({ id, label: HEALTH_NAMES[id], chip: known[0], tone, detail });
+    }
+    return out;
+}
+
 /** @param {CleanupSpec | null | undefined} sh @returns {{ chain: string, where: string, local: boolean, offline: boolean }} */
 export function cleanup(sh) {
     const order = sh && Array.isArray(sh.order) ? sh.order : [];
@@ -196,13 +237,18 @@ export function keys(entries) {
     return rows;
 }
 
+/** @param {[string, string, string][]} list @param {unknown[] | null | undefined} allowed @returns {ChoiceItem[]} */
+function choicesFrom(list, allowed) {
+    const ids = Array.isArray(allowed) ? allowed.map(String) : [];
+    const known = list.filter(p => ids.includes(p[0]));
+    /** @type {[string, string, string][]} */
+    const more = ids.filter(id => id && !list.some(p => p[0] === id)).map(id => [id, id[0].toUpperCase() + id.slice(1), ""]);
+    return known.concat(more).map(p => ({ id: p[0], label: p[1], detail: p[2] }));
+}
+
 /** @param {unknown[] | null | undefined} allowed @returns {ChoiceItem[]} */
 export function pillChoices(allowed) {
-    const ids = Array.isArray(allowed) ? allowed.map(String) : [];
-    const known = PILLS.filter(p => ids.includes(p[0]));
-    /** @type {[string, string, string][]} */
-    const more = ids.filter(id => id && !PILLS.some(p => p[0] === id)).map(id => [id, id[0].toUpperCase() + id.slice(1), ""]);
-    return known.concat(more).map(p => ({ id: p[0], label: p[1], detail: p[2] }));
+    return choicesFrom(PILLS, allowed);
 }
 
 /** @param {ChoiceItem[] | null | undefined} choices @param {string} current @returns {string} */
@@ -213,11 +259,12 @@ export function pillDetail(choices, current) {
 
 /** @param {unknown[] | null | undefined} allowed @returns {ChoiceItem[]} */
 export function targetChoices(allowed) {
-    const ids = Array.isArray(allowed) ? allowed.map(String) : [];
-    const known = TARGETS.filter(p => ids.includes(p[0]));
-    /** @type {[string, string, string][]} */
-    const more = ids.filter(id => id && !TARGETS.some(p => p[0] === id)).map(id => [id, id[0].toUpperCase() + id.slice(1), ""]);
-    return known.concat(more).map(p => ({ id: p[0], label: p[1], detail: p[2] }));
+    return choicesFrom(TARGETS, allowed);
+}
+
+/** @param {unknown[] | null | undefined} allowed @returns {ChoiceItem[]} */
+export function edgeChoices(allowed) {
+    return choicesFrom(EDGES, allowed);
 }
 
 /** @param {ChoiceItem[] | null | undefined} choices @param {string} current @returns {string} */

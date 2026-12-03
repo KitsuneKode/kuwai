@@ -40,11 +40,11 @@ FocusScope {
         ];
         if (root.hiddenItems.length > 0) {
             for (const h of root.hiddenItems.slice(0, 4))
-                list.push({ kind: "item", id: "show-one:" + h.key, text: "Show " + h.title, icon: h.icon || "eye", enabled: true });
+                list.push({ kind: "item", id: "show-one:" + h.key, text: "Show " + (h.name || h.title), icon: h.icon || "eye", enabled: true });
             if (root.hiddenItems.length > 1)
-                list.push({ kind: "item", id: "show-hidden", text: "Show all hidden (" + root.hiddenItems.length + ")", icon: "eye", enabled: true });
+                list.push({ kind: "item", id: "show-hidden", text: "Show all hidden", icon: "eye", enabled: true });
         } else if (root.hiddenCount > 0) {
-            list.push({ kind: "item", id: "show-hidden", text: "Show all hidden (" + root.hiddenCount + ")", icon: "eye", enabled: true });
+            list.push({ kind: "item", id: "show-hidden", text: "Show all hidden", icon: "eye", enabled: true });
         }
         list.push({ kind: "separator", id: "sep-toggles" });
         list.push({ kind: "checkbox", id: "dnd", text: "Do Not Disturb", icon: "moon-stars", checked: Notifs.dnd, enabled: true });

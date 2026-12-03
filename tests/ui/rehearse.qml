@@ -119,7 +119,7 @@ ShellRoot {
         function walk(item, ctx, out) {
             if (!item.visible || item.opacity < 0.02) return;
             const name = kind(item);
-            const here = { clip: ctx.clip, op: ctx.op * item.opacity, scroll: ctx.scroll, path: ctx.path.concat(name).slice(-5), layer: ctx.layer, more: ctx.more };
+            const here = { clip: ctx.clip, op: ctx.op * item.opacity, on: ctx.on !== false && item.enabled, scroll: ctx.scroll, path: ctx.path.concat(name).slice(-5), layer: ctx.layer, more: ctx.more, fades: ctx.fades };
             if (item.isScrim === true) {
                 const b = box(item, 0, 0, item.width, item.height);
                 out.scrims.push(b);
@@ -135,6 +135,10 @@ ShellRoot {
                 out.scrolls.push({ box: b, clips: item.clip, w: r1(item.contentWidth), h: r1(item.contentHeight) });
                 here.scroll = true;
                 here.clip = meet(here.clip, b);
+                here.fades = [item.contentWidth + item.leftMargin + item.rightMargin > item.width + 1 && !item.atXBeginning,
+                              item.contentHeight + item.topMargin + item.bottomMargin > item.height + 1 && !item.atYBeginning,
+                              item.contentWidth + item.leftMargin + item.rightMargin > item.width + 1 && !item.atXEnd,
+                              item.contentHeight + item.topMargin + item.bottomMargin > item.height + 1 && !item.atYEnd];
                 here.more = item.contentWidth > item.width + 1
                     ? [item.contentX - item.originX > 1, item.originX + item.contentWidth - item.width - item.contentX > 1, b[0], b[2]] : null;
             } else if (item.clip || name === "ClippingRectangle") {
@@ -163,12 +167,13 @@ ShellRoot {
                                    log: String(item.log || "").slice(0, 200), path: here.path.join(">") });
             if (name === "Skeleton") out.waiting++;
             if (item.wordless === true) out.wordless = true;
-            if (item instanceof MouseArea && item.enabled && item.acceptedButtons !== Qt.NoButton)
+            if (item.chosen === true) out.chosen.push({ box: box(item, 0, 0, item.width, item.height), clip: here.clip, scroll: here.scroll, fades: here.fades || null, path: here.path.join(">") });
+            if (item instanceof MouseArea && here.on && item.acceptedButtons !== Qt.NoButton)
                 out.targets.push({ box: box(item, 0, 0, item.width, item.height), how: "area", edge: item.screenEdge === true, clip: here.clip, scroll: here.scroll, path: here.path.join(">"), layer: here.layer });
             const more = item.resources || [];
             for (let i = 0; i < more.length; i++) {
                 const h = more[i];
-                if (h instanceof TapHandler && h.enabled && (h.acceptedButtons & Qt.LeftButton)) {
+                if (h instanceof TapHandler && h.enabled && here.on && (h.acceptedButtons & Qt.LeftButton)) {
                     const m = h.margin || 0;
                     out.targets.push({ box: box(item, -m, -m, item.width + 2 * m, item.height + 2 * m), how: "tap", clip: here.clip, scroll: here.scroll, path: here.path.join(">"), layer: here.layer });
                 }
@@ -230,6 +235,32 @@ ShellRoot {
             if (v && typeof v === "object") { const o = {}; for (const k in v) o[k] = resolve(v[k]); return o; }
             return v;
         }
+        function holderOf(path) {
+            const parts = path.split(".");
+            let h = hosted;
+            for (let i = 0; i < parts.length - 1 && h; i++) h = h[parts[i]];
+            return { on: h, name: parts[parts.length - 1] };
+        }
+        function pressKey(chord) {
+            const names = chord.split("+");
+            let mods = 0;
+            const named = { Ctrl: Qt.ControlModifier, Shift: Qt.ShiftModifier, Alt: Qt.AltModifier };
+            for (const m of names.slice(0, -1)) mods |= named[m];
+            const ev = { key: Qt["Key_" + names[names.length - 1]], modifiers: mods, isAutoRepeat: false, accepted: false, text: "" };
+            hosted.key(ev);
+        }
+        function stepReady(step) {
+            const names = Object.keys(step.after || {}).concat((step.calls || []).map(c => c[0]));
+            if ((step.keys || []).length) names.push("key");
+            return names.every(n => { const t = holderOf(n); return !!t.on && t.on[t.name] !== undefined; });
+        }
+        function applyStep(s, step) {
+            if (step.set && !applySets(s, step.set)) return false;
+            for (const k in (step.after || {})) { const t = holderOf(k); t.on[t.name] = stage.resolve(step.after[k]); }
+            for (const c of (step.calls || [])) { const t = holderOf(c[0]); t.on[t.name].apply(t.on, stage.resolve(c[1] || [])); }
+            for (const k of (step.keys || [])) pressKey(k);
+            return true;
+        }
         function windowsOf() { return RehearsalWindows.store.list.filter(w => w && w.contentItem && w.visible); }
         function applySets(s, sets) {
             for (const one of sets) {
@@ -256,6 +287,7 @@ ShellRoot {
             return true;
         }
         property bool lateDone: false
+        property int stepAt: 0
         property bool hideDone: false
         property bool primed: false
         property bool openDone: false
@@ -269,6 +301,7 @@ ShellRoot {
         function next() {
             restore();
             lateDone = false;
+            stepAt = 0;
             hideDone = false;
             primed = false;
             openDone = false;
@@ -312,6 +345,21 @@ ShellRoot {
             id: settle
             onTriggered: {
                 const s = stage.scenes[stage.at];
+                if (s.steps && stage.stepAt < s.steps.length) {
+                    const step = s.steps[stage.stepAt];
+                    if (!stage.stepReady(step) && stage.windowWaits < 20) { stage.windowWaits++; settle.interval = 250; settle.restart(); return; }
+                    stage.stepAt++;
+                    stage.windowWaits = 0;
+                    try {
+                        if (!stage.applyStep(s, step)) return;
+                    } catch (err) {
+                        stage.fail("scene " + s.id + ": step " + stage.stepAt + " did not apply: " + err);
+                        return;
+                    }
+                    settle.interval = step.wait || 300;
+                    settle.restart();
+                    return;
+                }
                 if (s.late && !stage.lateDone) {
                     stage.lateDone = true;
                     if (!stage.applySets(s, s.late)) return;
@@ -380,7 +428,7 @@ ShellRoot {
                 }
                 const out = { id: s.id, panel: s.panel, kind: s.kind || "typical", scale: Theme.textScale,
                               w: grab.width, h: grab.height, wants: stage.screen && !(stage.cur && stage.cur.size) ? [grab.width, grab.height] : [stage.r1(it.implicitWidth), stage.r1(it.implicitHeight)],
-                              texts: [], targets: [], scrolls: [], covers: [], scrims: [], shaders: [], waiting: 0, wordless: s.wordless === true, midway: s.midway === true || stage.caught(s), motion: stage.caught(s), dialog: !!s.open, needsShader: s.needsShader === true };
+                              texts: [], targets: [], scrolls: [], chosen: [], covers: [], scrims: [], shaders: [], waiting: 0, wordless: s.wordless === true, midway: s.midway === true || stage.caught(s), motion: stage.caught(s), dialog: !!s.open, needsShader: s.needsShader === true };
                 stage.walk(it, { clip: null, op: 1, scroll: false, path: [], layer: 0 }, out);
                 if (s.open) {
                     stage.walk(stageScrim, { clip: null, op: 1, scroll: false, path: [], layer: 0 }, out);

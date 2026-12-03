@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { closeLanding, exitReveal, exitOpacity, holdsExpanded, COLLAPSE_HOLD_MS } from '../../shell/modules/island/panelSwipe.mjs';
+import { closeLanding, exitReveal, holdsExpanded, COLLAPSE_HOLD_MS } from '../../shell/modules/island/panelSwipe.mjs';
 
 const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
 const closing = bar.slice(bar.indexOf('onPanelHereChanged: {'), bar.indexOf('Connections {', bar.indexOf('onPanelHereChanged: {')));
@@ -42,20 +42,18 @@ describe('the content leaves with the shape', () => {
     for (let pv = 1; pv >= 0; pv -= 0.05) { const k = exitReveal(pv); expect(k).toBeLessThanOrEqual(last + 1e-9); last = k; }
   });
 
-  test('closing, exitOpacity accounts for the shrinking clip bounds so content dissolves before shearing', () => {
-    expect(exitOpacity(1, 500, 500)).toBe(1);
-    expect(exitOpacity(0.8, 415, 500)).toBeLessThan(0.15);
-    expect(exitOpacity(0.7, 380, 500)).toBe(0);
+  test('closing, it fades on its spring alone and shrinks with the shape instead of being cut when the shape clips it', () => {
     expect(bar).toMatch(/readonly property real k: !leaving \? [^\n]* : PanelSwipe\.exitReveal\(pv\.value\)/);
-    expect(bar).toMatch(/opacity: leaving \? PanelSwipe\.exitOpacity\(pv\.value, frame\.height, height\) : k \* \(win\.panelTracking \? 1 : win\.fitIn\(width, height\)\.shown\)/);
-    expect(bar).toMatch(/\(panelScope\.leaving \? -12 : -8\) \* \(1 - panelScope\.k\)/);
+    expect(bar).toMatch(/opacity: leaving \? k : k \* \(win\.panelTracking \? 1 : win\.fitIn\(width, height\)\.shown\)/);
+    expect(bar).toMatch(/leaving \? Math\.min\(0\.95 \+ 0\.05 \* k, win\.exitScale\(width, height\)\)/);
+    expect(bar).toMatch(/\(panelScope\.leaving \? 0 : -8\) \* \(1 - panelScope\.k\)/);
   });
 
   test('drag and glance-wheel state resets cleanly and is sequence-guarded across panel/hover/full changes', () => {
     expect(bar).toMatch(/function resetPanelDrag\(\)/);
     expect(bar).toMatch(/function resetGlanceWheel\(\)/);
     expect(bar).toMatch(/if \(had\) pull = 0/);
-    expect(bar).toMatch(/onHoverFullChanged: \{ glanceSeq\+\+; resetGlanceWheel\(\); \}/);
+    expect(bar).toMatch(/onHoverFullChanged: \{ glanceSeq\+\+; if \(!hoverFull\) markExit\(\); resetGlanceWheel\(\); \}/);
     expect(bar).toMatch(/win\.glanceWheelSeq !== win\.glanceSeq/);
     expect(closing).toMatch(/resetPanelDrag\(\)/);
     expect(closing).toMatch(/resetGlanceWheel\(\)/);

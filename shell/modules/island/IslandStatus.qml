@@ -7,7 +7,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Services.UPower
 import Quickshell.Networking
 import Quickshell.Bluetooth
 import qs.config
@@ -19,14 +18,13 @@ Row {
     spacing: 8
     // Status is white, like any status bar: the accent means "where you are"
     // (the current workspace) and nothing else. Colour here only says
-    // something: green charging, red low.
+    // something: green charging, amber low, red very low.
     property color tint: Theme.textPrimary
 
-    readonly property var battery: UPower.displayDevice
-    readonly property bool hasBattery: battery && battery.isLaptopBattery && battery.isPresent
-    readonly property int pct: hasBattery ? Math.round(battery.percentage > 1 ? battery.percentage : battery.percentage * 100) : 0
-    readonly property bool charging: hasBattery && battery.state === UPowerDeviceState.Charging
-    readonly property bool onAC: !UPower.onBattery
+    readonly property bool hasBattery: Battery.present
+    readonly property int pct: Battery.pct
+    readonly property bool charging: Battery.charging
+    readonly property bool onAC: Battery.charging || Battery.plugged
     readonly property var wifiDev: Networking.devices.values.find(d => d.type === DeviceType.Wifi) || null
     readonly property var net: wifiDev ? wifiDev.networks.values.find(n => n.connected) || null : null
     readonly property real signal: net ? net.signalStrength : 0
@@ -37,16 +35,13 @@ Row {
     property bool showBluetooth: false
     // The lock and login screens: Bluetooth whenever it's on.
     property bool bluetoothWhenOn: false
-    // Legacy: percent now lives inside the battery icon (showPercent unused).
-    property bool showPercent: false
     // What the battery shows, if not the charge (LockCorner's plug-in sweep).
     property real shownPct: -1
-    readonly property real drawnPct: shownPct >= 0 ? shownPct : pct
+    property bool overPicture: false
     readonly property Item batteryItem: batItem
     readonly property var bt: Bluetooth.defaultAdapter
     readonly property var btConnected: Bluetooth.devices.values.filter(d => d.connected)
     readonly property string mode: SessionState.values.mode || ""
-    function hm(s) { const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h ? h + "h " + m + "m" : m + "m"; }
 
     Item {
         id: btItem
@@ -104,7 +99,7 @@ Row {
             }
         }
         HoverHandler { id: netHover; cursorShape: status.bar ? Qt.PointingHandCursor : Qt.ArrowCursor }
-        TapHandler { enabled: !!status.bar; acceptedButtons: status.showBluetooth ? Qt.LeftButton | Qt.RightButton : Qt.RightButton; onTapped: (p, b) => { if (b === Qt.RightButton) netMenu.open = !netMenu.open; else Notifs.openControls("wifi", "pointer", status.bar.screenName); } }
+        MouseArea { enabled: !!status.bar; anchors { fill: parent; leftMargin: -status.spacing / 2; rightMargin: -status.spacing / 2; topMargin: -Math.max(0, (Theme.hitMin - parent.height) / 2); bottomMargin: -Math.max(0, (Theme.hitMin - parent.height) / 2) } acceptedButtons: status.showBluetooth ? Qt.LeftButton | Qt.RightButton : Qt.RightButton; onClicked: m => { if (m.button === Qt.RightButton) netMenu.open = !netMenu.open; else Notifs.openControls("wifi", "pointer", status.bar.screenName); } }
         Accessible.role: Accessible.ButtonMenu
         Accessible.name: status.wired ? "Network, wired" : !status.wifiDev ? "No Wi-Fi" : status.net ? "Wi-Fi, " + status.net.name + ", " + Math.round(status.signal * 100) + "%" : "Wi-Fi, not connected"
         Accessible.onPressAction: if (status.bar) Notifs.openControls("wifi", "key", status.bar.screenName)
@@ -118,32 +113,22 @@ Row {
         id: batItem
         visible: status.hasBattery
         anchors.verticalCenter: parent.verticalCenter
-        width: 32; height: 14
-        Rectangle { anchors.fill: parent; anchors.rightMargin: 2; radius: 4; color: Qt.alpha(status.tint, 0.22) }
-        Rectangle {
-            height: parent.height; radius: 4
-            width: Math.max(5, (parent.width - 2) * status.drawnPct / 100)
-            color: status.pct <= 20 && !status.onAC ? Theme.critical : status.charging ? Theme.positive : status.tint
-            Behavior on width { enabled: status.shownPct < 0; NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        }
-        Rectangle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 2; height: 5; radius: 1; color: Qt.alpha(status.tint, 0.45) }
-        Label {
-            z: 1
-            anchors.centerIn: parent
-            anchors.horizontalCenterOffset: -1
-            text: Math.round(status.drawnPct)
-            size: Theme.tCaption; weight: Theme.wBold
-            tabular: true
-            color: status.drawnPct > 38 ? Qt.rgba(0.08, 0.08, 0.1, 0.92) : status.tint
+        width: batGlyph.implicitWidth; height: Math.max(14, batGlyph.implicitHeight)
+        PowerGlyph {
+            id: batGlyph
+            anchors.verticalCenter: parent.verticalCenter
+            place: "full"
+            ink: status.tint
+            shownPct: status.shownPct
+            tintNumber: !status.overPicture
         }
         HoverHandler { id: batHover; cursorShape: status.bar ? Qt.PointingHandCursor : Qt.ArrowCursor }
         TapHandler { enabled: !!status.bar; acceptedButtons: status.showBluetooth ? Qt.LeftButton | Qt.RightButton : Qt.RightButton; onTapped: (p, b) => { if (b === Qt.RightButton) batMenu.open = !batMenu.open; else Notifs.openControls("", "pointer", status.bar.screenName); } }
         Accessible.role: Accessible.ButtonMenu
-        Accessible.name: "Battery " + status.pct + "%, " + (status.charging ? "charging" : status.onAC ? "plugged in" : "on battery")
+        Accessible.name: "Battery, " + Battery.detail
         Accessible.onPressAction: if (status.bar) Notifs.openControls("", "key", status.bar.screenName)
         Tip {
-            text: status.pct + "% · " + (status.charging ? "Charging" + (status.battery.timeToFull > 0 ? ", full in " + status.hm(status.battery.timeToFull) : "")
-                  : status.onAC ? "Plugged in" : "On battery" + (status.battery.timeToEmpty > 0 ? ", " + status.hm(status.battery.timeToEmpty) + " left" : ""))
+            text: Battery.detail
             shown: batHover.hovered && !batMenu.open
             below: true
         }
@@ -211,10 +196,8 @@ Row {
         id: batMenu
         anchorItem: batItem
         items: {
-            const b = status.battery;
-            const left = b && status.hasBattery ? (status.charging ? (b.timeToFull > 0 ? " · full in " + status.hm(b.timeToFull) : " · charging") : (!status.onAC && b.timeToEmpty > 0 ? " · " + status.hm(b.timeToEmpty) + " left" : status.onAC ? " · plugged in" : "")) : "";
             const modes = [["battery", "Battery saver", "battery-warning"], ["focus", "Focus", "target"], ["default", "As designed", "image"], ["glass", "Glass", "drop"], ["gaming", "Gaming", "game-controller"]];
-            const out = [{ text: status.pct + "%" + left, enabled: false }, { isSeparator: true }];
+            const out = [{ text: Battery.detail, enabled: false }, { isSeparator: true }];
             for (const m of modes) out.push({
                 text: m[1], glyph: status.mode === m[0] ? "check" : m[2],
                 triggered: () => Quickshell.execDetached([Paths.bin + "/kuwai", "mode", m[0]])

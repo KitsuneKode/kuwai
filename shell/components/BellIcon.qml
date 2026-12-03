@@ -15,33 +15,38 @@ Item {
     signal tapped()
     signal quickPressed()
 
-    implicitWidth: 34
-    implicitHeight: 26
+    implicitWidth: Math.max(34, glyph.width + (badge.visible ? badge.width - badge.tuck : 0) + Theme.sp(4))
+    implicitHeight: Math.max(26, badge.visible ? badge.height : 0)
 
     Icon {
         id: glyph
         anchors.centerIn: parent
-        anchors.horizontalCenterOffset: count > 0 && !muted ? -2 : 0
+        anchors.horizontalCenterOffset: badge.visible ? -(badge.width - badge.tuck) / 2 : 0
         name: muted ? "bell-slash" : "bell"
         size: Theme.glyphM
         active: count > 0 || missed
-        color: dnd ? Theme.focus : muted ? Theme.textTertiary : (count > 0 ? Theme.accent : Theme.textSecondary)
+        color: dnd ? Theme.textPrimary : muted ? Theme.textTertiary : (count > 0 ? Theme.accent : Theme.textSecondary)
     }
 
     Rectangle {
+        id: badge
+        readonly property real tuck: Math.floor((width - badgeLbl.implicitWidth) / 2)
         visible: count > 0 && !muted
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.topMargin: -1
-        height: 16
-        radius: Theme.r1
-        width: Math.max(16, badgeLbl.implicitWidth + 8)
+        anchors.left: glyph.right
+        anchors.leftMargin: -tuck
+        anchors.verticalCenter: glyph.top
+        anchors.verticalCenterOffset: Theme.sp(4)
+        height: badgeLbl.implicitHeight + Theme.sp(4)
+        radius: height / 2
+        width: Math.max(height, badgeLbl.implicitWidth + Theme.sp(8))
         color: badgeTone
-        border.width: 1.5
+        border.width: 1
         border.color: Qt.rgba(0, 0, 0, 0.85)
         Label {
             id: badgeLbl
             anchors.centerIn: parent
+            height: effectivePx
+            verticalAlignment: Text.AlignVCenter
             text: count > 9 ? "9+" : String(count)
             size: Theme.tCaption
             weight: Theme.wSemibold

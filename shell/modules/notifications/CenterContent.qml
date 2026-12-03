@@ -83,7 +83,7 @@ Item {
                 kind: "quiet"
                 icon: "moon-stars"
                 label: Notifs.dnd ? "Do Not Disturb is on" : Notifs.dndMute ? "Do Not Disturb (held while sharing)" : "Do Not Disturb"
-                tone: Notifs.dnd ? Theme.focus : Theme.textSecondary
+                tone: Notifs.dnd ? Theme.textPrimary : Theme.textSecondary
                 onClicked: Notifs.toggleUserDnd()
             }
             Ui.Button {

@@ -119,6 +119,55 @@ Item {
         }
     }
 
+    // One hit area over the pills: each pill owns its column with half of
+    // each gap (the first a little more) and the island's height, and the
+    // whole row is never under Theme.hitMin, though a pill is narrower.
+    property Item hotCap: null
+    function capsList() { const out = []; for (const k of pillRow.children) if (k.ws !== undefined) out.push(k); return out; }
+    function capAt(x) {
+        const ks = capsList();
+        let best = null, gap = Infinity;
+        for (const k of ks) {
+            const lo = k.x - spacing / 2 - (k.index === 0 ? 6 * scale : 0), hi = k.x + k.width + spacing / 2;
+            if (x >= lo && x < hi) return k;
+            const d = Math.min(Math.abs(x - lo), Math.abs(x - hi));
+            if (d < gap) { gap = d; best = k; }
+        }
+        return best;
+    }
+    function setHot(k) {
+        if (hotCap === k) return;
+        if (hotCap) hover(hotCap.ws, "", false);
+        hotCap = k;
+        if (k) hover(k.ws, "", true);
+    }
+    function go(k) {
+        if (!k) return;
+        Hyprland.dispatch(k.modelData.desktop ? "kuwai.desktop(" + k.modelData.desktop + ")" : "kuwai.show_ws(" + JSON.stringify(bar.screenName) + ", " + k.ws + ")");
+    }
+    readonly property var capSpan: {
+        const ks = capsList();
+        if (!ks.length || !pillRow.implicitWidth) return { lo: 0, hi: 0 };
+        const a = ks[0], b = ks[ks.length - 1];
+        return { lo: a.x - spacing / 2 - 6 * scale, hi: b.x + b.width + spacing / 2 };
+    }
+    MouseArea {
+        id: capsArea
+        Accessible.ignored: true
+        readonly property real span: caps.capSpan.hi - caps.capSpan.lo
+        visible: span > 0
+        x: pillRow.x + caps.capSpan.lo - Math.max(0, Theme.hitMin - span) / 2
+        y: -8 * caps.scale
+        width: Math.max(Theme.hitMin, span)
+        height: caps.height + 16 * caps.scale
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onPositionChanged: mouse => caps.setHot(caps.capAt(mouse.x + capsArea.x - pillRow.x))
+        onEntered: caps.setHot(caps.capAt(capsArea.mouseX + capsArea.x - pillRow.x))
+        onExited: caps.setHot(null)
+        onClicked: mouse => caps.go(caps.capAt(mouse.x + capsArea.x - pillRow.x))
+    }
+
     Row {
         id: pillRow
         spacing: caps.spacing
@@ -154,7 +203,8 @@ Item {
             // screen the current one keeps its size but is lit at half.
             property real lit: caps.bar.focusedHere ? 1 : 0.42
             Behavior on lit { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            readonly property real rest: cap.used ? (capArea.containsMouse ? 0.45 : 0.3) : (capArea.containsMouse ? 0.3 : 0.16)
+            readonly property bool hot: caps.hotCap === cap
+            readonly property real rest: cap.used ? (cap.hot ? 0.45 : 0.3) : (cap.hot ? 0.3 : 0.16)
             RectangularShadow {
                 anchors.fill: pill
                 radius: pill.radius
@@ -174,33 +224,16 @@ Item {
                      : Qt.alpha(Theme.accentLive, cap.rest + (cap.lit - cap.rest) * Math.max(0, Math.min(1, cap.g)))
                 // Guests (from a screen that's gone): hollow, so they read as visiting.
                 border.width: cap.guest && !cap.on ? 1.5 : 0
-                border.color: Qt.alpha(Theme.accentLive, capArea.containsMouse ? 0.8 : 0.5)
-            }
-            MouseArea {
-                id: capArea
-                // Hit area: the whole column, gaps included (half to each
-                // neighbour), and the island's height: no dead spots between
-                // pills, nothing to aim for. Only the pill itself is drawn.
-                anchors.fill: parent
-                anchors.leftMargin: -caps.spacing / 2 - (cap.index === 0 ? 6 * caps.scale : 0)
-                anchors.rightMargin: -caps.spacing / 2
-                anchors.topMargin: -8 * caps.scale
-                anchors.bottomMargin: -8 * caps.scale
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onContainsMouseChanged: caps.hover(cap.ws, "", containsMouse)
-                // On this island's screen; the lit one does nothing (no bounce).
-                // Desktops: every screen switches together (kuwai.desktop).
-                onClicked: Hyprland.dispatch(cap.modelData.desktop ? "kuwai.desktop(" + cap.modelData.desktop + ")" : "kuwai.show_ws(" + JSON.stringify(caps.bar.screenName) + ", " + cap.ws + ")")
+                border.color: Qt.alpha(Theme.accentLive, cap.hot ? 0.8 : 0.5)
             }
             Accessible.role: Accessible.PageTab
             Accessible.name: (cap.modelData.desktop ? "Desktop " : "Workspace ") + cap.label + (cap.guest ? ", from another screen" : "")
             Accessible.description: caps.apps(cap.ws)
             Accessible.selected: cap.on
-            Accessible.onPressAction: Hyprland.dispatch(cap.modelData.desktop ? "kuwai.desktop(" + cap.modelData.desktop + ")" : "kuwai.show_ws(" + JSON.stringify(caps.bar.screenName) + ", " + cap.ws + ")")
+            Accessible.onPressAction: caps.go(cap)
             Tip {
                 text: (cap.modelData.desktop ? "Desktop " : "Workspace ") + cap.label + (cap.guest ? " (from another screen)" : "") + " · " + caps.apps(cap.ws)
-                shown: caps.tips && capArea.containsMouse
+                shown: caps.tips && cap.hot
                 below: true
             }
         }

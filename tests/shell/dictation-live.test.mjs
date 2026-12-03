@@ -152,6 +152,48 @@ describe('the waveform', () => {
   });
 });
 
+describe('a terminal take shows its words at once', () => {
+  test('terminals never show words in the field, so the pill does not wait for them', () => {
+    for (const cls of ['kitty', 'foot', 'footclient', 'Alacritty', 'org.wezfurlong.wezterm', 'com.mitchellh.ghostty', 'org.kde.konsole', 'xterm'])
+      expect(D.wordsWaitFor(cls)).toBe(0);
+  });
+  test('a window that may show words in the field keeps the wait', () => {
+    for (const cls of ['firefox', 'com.t3tools.T3Code', 'org.gnome.TextEditor', 'code', 'stack', ''])
+      expect(D.wordsWaitFor(cls)).toBe(D.WORDS_WAIT_MS);
+    expect(D.wordsWaitFor(null)).toBe(D.WORDS_WAIT_MS);
+    expect(D.wordsWaitFor(undefined)).toBe(D.WORDS_WAIT_MS);
+  });
+  test('the island opens the words without the timer for a terminal, and knows the take\'s window class', () => {
+    const live = readFileSync(new URL('../../shell/services/DictationLive.qml', import.meta.url), 'utf8');
+    expect(live).toContain('const wait = D.wordsWaitFor(targetClass);');
+    expect(live).toContain('if (wait <= 0) { wordsWait.stop(); wordsOpen = true; return; }');
+    expect(live).toContain('root.targetClass = String(w.class || "");');
+  });
+});
+
+describe('after a take: undo it or paste it again', () => {
+  test('a typed take can be undone or pasted again; one left on the clipboard can be pasted', () => {
+    expect(D.afterTake('delivered')).toEqual(['undo', 'paste']);
+    expect(D.afterTake('clipboard')).toEqual(['paste']);
+    for (const p of ['', 'listening', 'writing', 'cancelled', 'failed', 'recovered', 'private', 'did'])
+      expect(D.afterTake(p)).toEqual([]);
+  });
+  test('nothing is offered while the words are hidden', () => {
+    expect(D.afterTake('delivered', true)).toEqual([]);
+  });
+  test('the panel offers both through shuush, and holds the ending while it is open', () => {
+    const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
+    const live = read('services/DictationLive.qml');
+    expect(live).toContain('function undoLast() { Quickshell.execDetached([Paths.bin + "/kuwai-clip", "undo-last"]); }');
+    expect(live).toContain('function pasteLast() { Quickshell.execDetached([Paths.bin + "/kuwai-clip", "paste-last", "clean"]); }');
+    expect(live).toContain('if (root.keepEnding()) return;');
+    expect(live).toContain('if (!after.length || Island.panel !== "dictation") return false;');
+    const panel = read('modules/island/DictationPanel.qml');
+    expect(panel).toContain('onClicked: DictationLive.undoLast()');
+    expect(panel).toContain('onClicked: DictationLive.pasteLast()');
+  });
+});
+
 describe('wiring', () => {
   const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
   test('the pill owns every take by default; the island hosts them only when chosen', () => {
@@ -396,4 +438,69 @@ test("the island still passes an agent ask and its preview through the merge wit
   const e = D.doEnding({ result: 'ask', at_ms: now, until_ms: now + 6000, verb: 'allow_always', say: 'Allow always?', voice: true, what: 'Claude · kuwai · Run: pnpm test' }, now);
   expect(D.words({ phase: 'do-ask', what: e.what, verb: e.verb })).toEqual({ mode: 'final', text: 'Claude · kuwai · Run: pnpm test' });
   expect(D.words({ phase: 'do-ask', verb: 'teach', heard: 'sand' })).toEqual({ mode: 'final', text: 'Heard “sand”' });
+});
+
+describe('where the cleanup came from', () => {
+  const at = 1796308576837;
+  const line = (via, take = '1796308576837568000', note = '-') => `${at} ${via} ${take} ${note}\n`;
+  const take = '1796308576837568000';
+  test('the source and how long it took', () => {
+    expect(D.cleanupSource(D.cleanupResult(line('local')), take, 140)).toBe('Local · 140 ms');
+    expect(D.cleanupSource(D.cleanupResult(line('groq')), take, 320)).toBe('Groq · 320 ms');
+    expect(D.cleanupSource(D.cleanupResult(line('groq2-partial')), take, 410)).toBe('Groq · 410 ms');
+    expect(D.cleanupSource(D.cleanupResult(line('local', take, 'backup')), take, 150)).toBe('Local · backup · 150 ms');
+    expect(D.cleanupSource(D.cleanupResult(line('rules')), take, 3)).toBe('Rules · 3 ms');
+    expect(D.cleanupSource(D.cleanupResult(line('groq')), take, -1)).toBe('Groq');
+  });
+  test('raw words say why', () => {
+    expect(D.cleanupSource(D.cleanupResult(line('passthrough', take, 'off')), take, 6000)).toBe('Raw · timed out');
+    expect(D.cleanupSource(D.cleanupResult(line('passthrough', take, 'off')), take, 80)).toBe('Raw · unavailable');
+    expect(D.cleanupSource(D.cleanupResult(line('rules', take, 'off')), take, D.TIMED_OUT_MS)).toBe('Rules · timed out');
+    expect(D.cleanupSource(D.cleanupResult(line('passthrough')), take, 2)).toBe('Raw');
+  });
+  test('only for this take, never for a private one, never from garbage', () => {
+    expect(D.cleanupSource(D.cleanupResult(line('groq', '17')), take, 320)).toBe('');
+    expect(D.cleanupSource(D.cleanupResult(line('private')), take, 5)).toBe('');
+    expect(D.cleanupSource(D.cleanupResult(line('cloudflare')), take, 5)).toBe('');
+    expect(D.cleanupResult(`${at} groq  -\n`)).toEqual({ at, via: 'groq', take: '', note: '' });
+    for (const bad of ['', 'groq', `${at} <b>x</b> 1 -`, `${at} groq 1 - extra`, `nope groq 1 -`, null])
+      expect(D.cleanupResult(bad)).toBeNull();
+  });
+  test('the time is the take\'s cleanup, from its timings only', () => {
+    expect(D.cleanupMs(JSON.stringify({ durations_ms: { cleanup_ms: 318.6, asr_ms: 90 } }))).toBe(319);
+    expect(D.cleanupMs('{"durations_ms": {}}')).toBe(-1);
+    expect(D.cleanupMs('not json')).toBe(-1);
+    expect(D.cleanupMs(JSON.stringify({ durations_ms: { cleanup_ms: -4 } }))).toBe(-1);
+  });
+  test('the panel shows it as one quiet line, and the service never reads the words for it', () => {
+    const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
+    const live = read('services/DictationLive.qml');
+    expect(live).toContain('path: root.dir + "/pp_result"');
+    expect(live).toContain('path: root.endedTake ? root.dir + "/takes/" + root.endedTake + "/timing.json" : ""');
+    expect(live).toMatch(/readonly property string source: hidden \|\|/);
+    const panel = read('modules/island/DictationPanel.qml');
+    expect(panel).toContain('text: DictationLive.source');
+    expect(panel).toMatch(/text: DictationLive\.source\n\s*size: Theme\.tFootnote/);
+  });
+});
+
+describe('the listening dot follows your voice', () => {
+  test('it grows a little and brightens with the voice, never past its size by a third', () => {
+    expect(D.voiceDot(0, false)).toEqual({ scale: 1, floor: 0.45 });
+    expect(D.voiceDot(1, false)).toEqual({ scale: 1 + D.VOICE_SCALE, floor: 1 });
+    expect(D.voiceDot(5, false).scale).toBe(1 + D.VOICE_SCALE);
+    expect(D.voiceDot(NaN, false)).toEqual({ scale: 1, floor: 0.45 });
+    expect(D.VOICE_SCALE).toBeLessThanOrEqual(1 / 3);
+  });
+  test('Reduce Motion keeps its size; only its brightness follows', () => {
+    expect(D.voiceDot(0.8, true).scale).toBe(1);
+    expect(D.voiceDot(0.8, true).floor).toBeCloseTo(0.89);
+  });
+  test('it reads the level DictationLive already meters, and only while listening', () => {
+    const mark = readFileSync(new URL('../../shell/modules/island/DictationMark.qml', import.meta.url), 'utf8');
+    expect(mark).toContain('readonly property var voice: mark.lead && mark.phase === "listening" ? D.voiceDot(DictationLive.level.glow, mark.still) : null');
+    expect(mark).toContain('scale: voice ? voice.scale : 1');
+    expect(mark).not.toMatch(/Behavior on scale/);
+    expect(mark).not.toMatch(/PwNodePeakMonitor|FrameAnimation/);
+  });
 });

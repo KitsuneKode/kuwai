@@ -97,6 +97,10 @@ Scope {
             c.destroy();
             return r;
         }
+        function idle(): string {
+            return JSON.stringify({ enabled: Idle.enabled, caffeine: Caffeine.on, awake: Idle.awake, watching: Idle.watching,
+                warning: Idle.warning, fading: Idle.fading, resting: Idle.lockResting, locked: Saver.locked, steps: Idle.steps });
+        }
         function gallery(state: string): void { galleryLoader.active = state !== "off"; }
         function settings(page: int): void { hook.settingsPage = page; settingsLoader.active = page >= 0; }
         // The same, with words in its search: `test settingsSearch "hover delay"`.
@@ -183,8 +187,13 @@ Scope {
             hook.churned = { feed: 0, running: 0, sessions: 0, items: 0, tally: 0 };
             return out;
         }
+        function power(kind: string, pct: int): void {
+            const state = { charging: "charging", plugged: "pending-charge", full: "full", battery: "discharging" }[kind] || "";
+            Battery.stage = { present: state !== "", laptop: true, percentage: Math.max(0, Math.min(100, pct)) / 100, state: state, onBattery: kind === "battery", timeToFull: kind === "charging" ? 2400 : 0, timeToEmpty: kind === "battery" ? 12000 : 0 };
+        }
         function clear(): void {
             hook.beatAgents = 0;
+            Battery.stage = null;
             Alerts.active = [];
             if (Notifs.peek && Notifs.peek.test) { Notifs.peekHeld = false; Notifs.peek = null; }
             Moments.now = null;

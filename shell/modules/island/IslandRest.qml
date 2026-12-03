@@ -98,6 +98,7 @@ Item {
         if (Notifs.missed.length > 0) want.push("missed");
         if (!!Display.hdrOn[bar.screenName]) want.push("hdr");
         if (Caffeine.on && Caffeine.news && !Settings.islandSplit) want.push("caffeine");
+        if (Settings.restStatus && Battery.shows("minimal") && want.length < markBudget) want.push("power");
         return want;
     }
     readonly property var miniShown: miniMarks.slice(0, markBudget)
@@ -184,7 +185,7 @@ Item {
 
     // Music owns the two sides (art leading, waveform trailing). Then a
     // second activity doesn't split itself around the clock as well: T3
-    // folds into one "T3 ②" mark after the time. (Split, it read as
+    // folds into one "T3" mark after the time. (Split, it read as
     // "T3 [art] 21:43 ② • ····", nothing in its place.)
     readonly property bool musicSides: activity === "media" || (restMusic && !Media.playing && activity === "")
     readonly property string timerLeft: Timers.next ? Timers.clock(Timers.remaining(Timers.next)) : ""
@@ -326,7 +327,7 @@ Item {
         visible: rest.momentHeld
     }
     property bool momentHeld: false
-    Timer { id: chromeAfterMoment; interval: Theme.durExit; onTriggered: { chromeRevealAnim.from = rest.chromeReveal; chromeRevealAnim.restart(); } }
+    Timer { id: chromeAfterMoment; interval: Theme.handoffMs; onTriggered: { chromeRevealAnim.from = rest.chromeReveal; chromeRevealAnim.restart(); } }
     property var lastMoment: ({})
     Connections { target: Moments; function onNowChanged() { if (Moments.now) rest.lastMoment = Moments.now; } }
     ParallelAnimation {
@@ -373,8 +374,8 @@ Item {
          : 0
       spacing: 10
     SysMarks { id: leadSys; opacity: rest.detail; bar: rest.bar; updateOffStage: Updates.running && rest.activity !== "update"; visible: rest.mini && any && !rest.helloFocus && !Settings.islandSplit && rest.shows("sys"); anchors.verticalCenter: parent.verticalCenter }
-    // Mini notch, T3 at work: its name leads the time and its count trails
-    // it (t3mark), a live activity's two sides with the time between.
+    // Mini notch, T3 at work: its name leads the time in its state's colour;
+    // which threads, and how many, is the hover's job (rule 1).
     RestMark {
         id: t3word
         opacity: rest.detail
@@ -604,12 +605,11 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
             // Another screen's: a small mark of which one.
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 visible: !!rest.shownHint && rest.shownHint.screen !== ""
                 anchors.verticalCenter: parent.verticalCenter
-                text: rest.shownHint && rest.shownHint.screen === "Laptop" ? "\u{f0322}" : "\u{f0379}"
-                font.family: Theme.fontGlyph; font.pixelSize: 13
+                name: rest.shownHint && rest.shownHint.screen === "Laptop" ? "laptop" : "monitor"
+                size: Theme.sp(Theme.tSub)
                 color: Theme.textTertiary
             }
             Label {
@@ -623,17 +623,17 @@ Item {
                 model: hintBox.apps.slice(0, 2)
                 Item {
                     required property var modelData
-                    width: 16; height: 16
+                    width: Theme.sp(16); height: width
                     anchors.verticalCenter: parent.verticalCenter
                     readonly property string path: NotifAdapters.iconSource(modelData.icon)
                     IconImage { anchors.fill: parent; visible: parent.path !== ""; source: parent.path; asynchronous: true }
-                    Text { visible: parent.path === ""; anchors.centerIn: parent; text: "\u{f05b5}"; font.family: Theme.fontGlyph; font.pixelSize: 13; color: Theme.textSecondary }
+                    Icon { visible: parent.path === ""; anchors.centerIn: parent; name: "app-window"; size: Theme.sp(Theme.tSub); color: Theme.textSecondary }
                 }
             }
             Label {
-                visible: hintBox.apps.length > 2 || hintBox.apps.length === 0
+                visible: hintBox.apps.length === 0
                 anchors.verticalCenter: parent.verticalCenter
-                text: hintBox.apps.length ? "+" + (hintBox.apps.length - 2) : "empty"
+                text: "empty"
                 size: Theme.tBody; weight: Theme.wMedium
                 color: Theme.textTertiary
             }
@@ -641,7 +641,7 @@ Item {
     }
 
     // A live activity has the stage (dictation, a recording, a timer): it
-    // keeps the two sides, and T3 ③ takes the middle where the time was.
+    // keeps the two sides, and T3 takes the middle where the time was.
     RestMark {
         id: t3centre
         opacity: rest.detail
@@ -652,8 +652,6 @@ Item {
         Spring { id: t3x; tier: t3x.target >= t3x.value ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.3; target: (rest.width - t3centre.width) / 2; Component.onCompleted: settle() }
         anchors.verticalCenter: parent.verticalCenter
         wordmark: "T3"
-        value: T3Code.waiting > 0 ? String(T3Code.waiting) : String(T3Code.running)
-        ring: T3Code.waiting > 0 ? "solid" : "spin"
         tone: T3Code.waiting > 0 ? Theme.orange : Theme.cyan
         previews: true
         onPreviewRequested: if (Island.panel === "") Island.preview("t3", rest.bar.screenName)
@@ -788,6 +786,7 @@ Item {
         || (!!Display.hdrOn[rest.bar.screenName] && rest.shows("hdr"))
         || (Caffeine.on && !Settings.islandSplit && (rest.mini ? rest.shows("caffeine") : !rest.compact || Caffeine.news))
         || rest.miniHeld.length > 0
+        || (rest.mini && rest.miniShown.indexOf("power") >= 0)
         || !rest.compact
     )
     Row {
@@ -796,21 +795,14 @@ Item {
         opacity: rest.detail
         spacing: 7
         anchors.verticalCenter: parent.verticalCenter
-        // (First: the count hugs the time, its name sits the other side.)
-        // T3 Code at work (services/T3Code): its icon and how many threads are
-        // running; orange with the count waiting for you. Click: T3.
-        // Like T3's own live activity ("T3 · 24 active"): the wordmark and
-        // the state in words, one colour; orange when a thread needs you.
+        // T3 Code at work (services/T3Code): its wordmark in its state's
+        // colour; orange when a thread needs you, red when one failed.
         // Rest on it: the T3 panel (threads, who's waiting). Click: T3 Code.
         RestMark {
             id: t3mark
-            visible: (T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !Settings.islandSplit && rest.shows("t3")
+            visible: (T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !Settings.islandSplit && rest.shows("t3") && !t3word.visible
             anchors.verticalCenter: parent.verticalCenter
-            wordmark: rest.mini && !rest.musicSides ? "" : "T3"
-            // T3 ③: the count in a ring that turns while threads work, solid
-            // orange (with how many) when one needs you. Hover says which.
-            value: T3Code.waiting > 0 ? String(T3Code.waiting) : Agents.t3FailedCount > 0 && T3Code.running === 0 ? String(Agents.t3FailedCount) : String(T3Code.running)
-            ring: T3Code.waiting > 0 || (Agents.t3FailedCount > 0 && T3Code.running === 0) ? "solid" : "spin"
+            wordmark: "T3"
             tone: T3Code.waiting > 0 ? Theme.orange : Agents.t3FailedCount > 0 && T3Code.running === 0 ? Theme.red : Theme.cyan
             previews: true
             onPreviewRequested: if (Island.panel === "") Island.preview("t3", rest.bar.screenName)
@@ -901,6 +893,13 @@ Item {
             Accessible.name: rest.miniHeld.length + " more"
             Accessible.onPressAction: { rest.bar.full = true; rest.bar.grown = true; }
         }
+        PowerGlyph {
+            visible: rest.mini && rest.miniShown.indexOf("power") >= 0
+            anchors.verticalCenter: parent.verticalCenter
+            place: "minimal"
+            glyphSize: Theme.sp(Theme.glyphS)
+            textSize: Theme.tCaption
+        }
         IslandStatus { id: statusControl; visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; bar: rest.bar }
         HoverHandler { enabled: !rest.compact; cursorShape: Qt.PointingHandCursor }
         TapHandler { enabled: parent.width > 0 && !rest.compact; margin: Math.max(Theme.s1, Math.ceil((Theme.s5 - Math.min(parent.width, parent.height)) / 2)); onTapped: if (!agents.hovered && !moreHit.containsMouse && !missedHover.hovered && !t3mark.hovered && !trailSys.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
@@ -938,14 +937,13 @@ Item {
             color: parent.m.tone || Theme.green
             text: ""; label: ""
         }
-        // Low battery: the battery itself, nearly empty, in red.
-        Item {
+        // Low battery: the battery glyph the rest of the shell shows, in its tone.
+        Icon {
             visible: parent.m.kind === "battery"
             anchors.verticalCenter: parent.verticalCenter
-            width: 26; height: 12
-            Rectangle { anchors.fill: parent; anchors.rightMargin: 2; radius: 3.5; color: Qt.alpha(Theme.red, 0.25) }
-            Rectangle { height: parent.height; radius: 3.5; width: Math.max(5, (parent.width - 2) * 0.2); color: Theme.red }
-            Rectangle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 2; height: 5; radius: 1; color: Qt.alpha(Theme.red, 0.5) }
+            name: Battery.low ? Battery.glyph : "battery-low"
+            size: Theme.sp(Theme.glyphM)
+            color: parent.m.tone || Theme.caution
         }
     }
     Item {

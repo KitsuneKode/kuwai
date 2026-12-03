@@ -1,17 +1,24 @@
 export const fadeLead = 15;
-export const lockedOffAfter = 30;
 export const awakeLockDefault = 3600;
 
 const secs = (v = 0) => Math.max(0, Math.round(Number(v) || 0));
+/** @param {number} t */
+const warnAt = t => (t > 2 * fadeLead ? t - fadeLead : 0);
 
 /**
- * The idle ladder (docs/IDLE.md): screensaver → dim → fade → screens off →
- * lock → sleep, each in seconds of no input; 0 is not a step now.
+ * The idle ladder (docs/IDLE.md): dim → fade → lock, then on the lock
+ * screen the screensaver over it and the screens off. Unlocked steps are
+ * seconds of no input; `lockSaver` and `lockedOff` are seconds untouched on
+ * the lock screen, however it came. 0 is not a step now.
  *
- * `awake` is anything that keeps the screen as it is (Caffeine, a fullscreen
- * window, a call, a dictation): no saver unless it is Caffeine's own, no dim,
- * no screens off, no sleep, and the lock waits until `lockAnyway`.
- * `lockAnyway` comes after `awakeLock` of no input whatever holds the screen.
+ * `fade` is when the screens start to darken; the lock follows `fadeLead`
+ * later unless something is touched. `off` is a step before any lock only
+ * when Lock is Never.
+ *
+ * Caffeine holds every unlocked step, the lock included, until it ends.
+ * `awake` (a fullscreen window, an app's hold, dictation) holds them too,
+ * but the lock still comes at `lockAnyway`, after a fade of its own, unless
+ * someone is `watching` (a call, a share, a film playing).
  *
  * @param {object} o
  * @param {boolean} o.battery
@@ -22,40 +29,67 @@ const secs = (v = 0) => Math.max(0, Math.round(Number(v) || 0));
  * @param {number} o.saverMins  Settings.screensaverMins
  * @param {string} o.saverWhen  "always" | "caffeine" | "off"
  * @param {string} o.saverBattery  "still" | "same" | "off"
+ * @param {number} o.lockSaverMins  Settings.lockSaverMins; 0 never
  * @param {boolean} o.caffeine
  * @param {boolean} o.awake
+ * @param {boolean} o.watching
  * @param {number} o.awakeLock  seconds
- * @returns {{saver: number, dim: number, fade: number, off: number, lock: number, lockAnyway: number, sleep: number, lockedOff: number, look: "still"|"same"}}
+ * @returns {{saver: number, dim: number, fade: number, lock: number, anywayFade: number, lockAnyway: number, off: number, sleep: number, lockSaver: number, lockedOff: number, look: "still"|"same"}}
  */
 export function ladder(o) {
     const dim = secs(o.dim), off = secs(o.off), lock = secs(o.lock), sleep = secs(o.sleep);
     const awakeLock = secs(o.awakeLock) || awakeLockDefault;
-    const when = o.saverWhen || "always";
+    const when = o.saverWhen || "caffeine";
     const onBattery = !!o.battery;
     const batteryLook = o.saverBattery || "still";
     const own = Math.max(1, secs(o.saverMins) || 2) * 60;
-    const lockAnyway = lock > 0 ? Math.max(lock, awakeLock) : 0;
+    /** @type {"still" | "same"} */
     const look = onBattery && batteryLook === "still" ? "still" : "same";
     const saverOff = when === "off" || (onBattery && batteryLook === "off");
-    const awake = !!o.awake || !!o.caffeine;
+    const caffeine = !!o.caffeine;
+    const held = caffeine || !!o.awake;
 
-    if (awake) {
-        const mine = !saverOff && when === "caffeine" && !!o.caffeine;
-        const cap = lockAnyway > 0 ? lockAnyway - 2 * fadeLead : Infinity;
-        return { saver: mine ? Math.max(1, Math.min(own, cap)) : 0, dim: 0, fade: 0, off: 0, lock: 0, lockAnyway, sleep: 0, lockedOff: lockedOffAfter, look };
+    const lockedOff = off;
+    const restAt = saverOff ? 0 : secs(o.lockSaverMins) * 60;
+    const lockSaver = restAt > 0 && (lockedOff === 0 || restAt < lockedOff) ? restAt : 0;
+    const lockAnyway = !caffeine && !o.watching && lock > 0 ? Math.max(lock, awakeLock) : 0;
+    const anywayFade = warnAt(lockAnyway);
+    const onLock = { lockSaver, lockedOff, lockAnyway, anywayFade, look };
+
+    if (held) {
+        const mine = !saverOff && when === "caffeine" && caffeine;
+        const cap = lockAnyway > 0 ? (anywayFade || lockAnyway) - fadeLead : Infinity;
+        return Object.assign({ saver: mine ? Math.max(1, Math.min(own, cap)) : 0, dim: 0, fade: 0, lock: 0, off: 0, sleep: 0 }, onLock);
     }
 
-    const ends = [off, lock].filter(v => v > 0);
-    const first = ends.length ? Math.min(...ends) : 0;
-    const fade = first > 20 ? first - fadeLead : 0;
+    const fade = warnAt(lock);
+    const offNow = lock > 0 ? 0 : off;
     let saver = 0;
     if (!saverOff && when === "always") {
         const caps = [own];
         if (dim > 0) caps.push(dim);
-        if (first > 0) caps.push((fade || first) - fadeLead);
+        const end = lock || offNow;
+        if (end > 0) caps.push((fade || end) - fadeLead);
         saver = Math.max(1, Math.min(...caps));
     }
-    return { saver, dim, fade, off, lock, lockAnyway, sleep, lockedOff: lockedOffAfter, look };
+    return Object.assign({ saver, dim, fade, lock, off: offNow, sleep }, onLock);
+}
+
+/**
+ * What the screensaver over the lock shows: always a still picture (the lock
+ * covers every other surface, and a still costs nothing to draw). A koi pond
+ * film has its own still; anything else shows the wallpaper.
+ * @param {string} style  Settings.screensaverStyle
+ * @param {string} film  the film's file name, "" for none
+ * @param {string} clipDir
+ * @param {string} wallpaper  a path, "" for none
+ * @returns {string}  a file:// URL, or "" for black
+ */
+export function lockStill(style, film, clipDir, wallpaper) {
+    const name = String(film || "").split("/").pop() || "";
+    if ((style === "night" || style === "live") && /^[0-9]+-koipond-(natural|garden|lagoon|ink)-[0-9]+\.mp4$/.test(name))
+        return "file://" + clipDir + "/" + name.replace(/\.mp4$/, ".jpg");
+    return wallpaper ? "file://" + wallpaper : "";
 }
 
 /**

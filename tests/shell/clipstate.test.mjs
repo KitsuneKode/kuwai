@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   MODES, OVERLAYS, parentOf, toggle, leave, surfaces, overlayCount, holdsOpen, route, escapeStep,
-  empty, hold, held, visible, withoutPins, withPins, canUndo, undo, commit, markGone, prune, toState, fromState, keysOf, parseReaperRecording, recordedSeconds, recordClock, reaperCmdlineAlive, pick, stepKey,
+  empty, hold, held, visible, withoutPins, withPins, canUndo, undo, commit, markGone, prune, toState, fromState, keysOf, parseReaperRecording, recordedSeconds, recordClock, reaperCmdlineAlive, pick, stepKey, shelfX, followScroll,
 } from "../../shell/services/clipstate.mjs";
 
 const UNDO = 5000;
@@ -365,5 +365,63 @@ describe("the chosen card", () => {
     expect(stepKey(rows, "i:7", 1)).toBe("i:7");
     expect(stepKey(rows, "", 1)).toBe("i:9");
     expect(stepKey([], "", 1)).toBe("");
+  });
+});
+
+describe("the shelf stands where the chosen card shows whole", () => {
+  const view = (at) => ({ at, width: 1000, keep: 18, start: -16, end: 3000 });
+  const card = (x, lead = false) => ({ x, w: 184, lead });
+
+  test("a card already clear of both sides leaves the shelf where it is", () => {
+    expect(shelfX(card(400), view(0))).toBe(0);
+  });
+
+  test("a card cut at the left comes in to the keep line, never flush with the edge", () => {
+    expect(shelfX(card(390), view(400))).toBe(372);
+    expect(shelfX(card(390), view(380))).toBe(372);
+  });
+
+  test("a card past the right comes in to the keep line on the right", () => {
+    expect(shelfX(card(1200), view(0))).toBe(1200 + 184 + 18 - 1000);
+  });
+
+  test("the first card shows from the very start, header and margin included", () => {
+    expect(shelfX(card(38, true), view(30))).toBe(-16);
+    expect(shelfX(card(38, true), view(-16))).toBe(-16);
+  });
+
+  test("never past either end, after the list shrank under the shelf", () => {
+    expect(shelfX(card(500), { at: 2500, width: 1000, keep: 18, start: -16, end: 300 })).toBe(300);
+    expect(shelfX(card(0, true), { at: 400, width: 1000, keep: 18, start: 22, end: -100 })).toBe(22);
+  });
+
+  test("a card wider than the room shows its left side", () => {
+    expect(shelfX({ x: 500, w: 1200, lead: false }, view(0))).toBe(482);
+  });
+});
+
+describe("after a scroll the selection follows into view", () => {
+  const cards = [{ x: 0, w: 30, header: true }, ...[0, 1, 2, 3, 4, 5, 6, 7].map((n) => ({ x: 38 + n * 192, w: 184 }))];
+  const view = (at) => ({ at, width: 1000, keep: 18 });
+
+  test("a selection still whole on screen stays, even near the edge", () => {
+    expect(followScroll(cards, 1, view(30), 1)).toBe(-1);
+  });
+
+  test("scrolled right past it: the first card clear of the left side", () => {
+    expect(followScroll(cards, 1, view(300), 1)).toBe(3);
+  });
+
+  test("scrolled left past it: the last card clear of the right side", () => {
+    expect(followScroll(cards, 8, view(0), -1)).toBe(4);
+  });
+
+  test("a card half out at the side is never the one chosen", () => {
+    const j = followScroll(cards, 1, view(240), 1);
+    expect(cards[j].x).toBeGreaterThanOrEqual(240 + 18 - 1);
+  });
+
+  test("a header is never chosen, and nothing on screen leaves it alone", () => {
+    expect(followScroll(cards.map((c, i) => (i ? null : c)), 4, view(0), 1)).toBe(-1);
   });
 });

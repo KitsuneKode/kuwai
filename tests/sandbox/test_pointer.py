@@ -198,7 +198,7 @@ def test_unknown_scenario_starts_nothing(monkeypatch):
     monkeypatch.setattr(scenarios.Sandbox, "call", lambda *a, **k: pytest.fail("no sandbox call expected"))
     res = scenarios.run("no-such-thing")
     assert res["ok"] is False and res["error"]["code"] == "no_such_scenario"
-    assert set(scenarios.SCENARIOS) >= {"notch", "bluetooth-forget"}
+    assert set(scenarios.SCENARIOS) >= {"notch", "bluetooth-forget", "hover-cards"}
 
 
 def test_bud_is_aimed_where_it_shows_beside_the_island():

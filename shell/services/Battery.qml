@@ -1,0 +1,70 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Services.UPower
+import qs.config
+import "power.mjs" as PowerLogic
+
+Singleton {
+    id: root
+
+    property var stage: null
+
+    readonly property var device: UPower.displayDevice
+    function stateName(s) {
+        return s === UPowerDeviceState.Charging ? "charging"
+             : s === UPowerDeviceState.Discharging ? "discharging"
+             : s === UPowerDeviceState.FullyCharged ? "full"
+             : s === UPowerDeviceState.PendingCharge ? "pending-charge"
+             : s === UPowerDeviceState.PendingDischarge ? "pending-discharge"
+             : s === UPowerDeviceState.Empty ? "empty" : "unknown";
+    }
+    readonly property var raw: PowerLogic.battery(stage ? stage : {
+        present: !!device && device.ready !== false && device.isPresent,
+        laptop: !!device && device.isLaptopBattery,
+        percentage: device ? device.percentage : -1,
+        state: device ? stateName(device.state) : "unknown",
+        onBattery: UPower.onBattery,
+        timeToFull: device ? device.timeToFull : 0,
+        timeToEmpty: device ? device.timeToEmpty : 0
+    })
+
+    property var held: ({ shown: null, pending: null, at: 0 })
+    function take(reading) {
+        held = stage ? { shown: reading, pending: null, at: 0 } : PowerLogic.settle(held, reading, Date.now());
+        if (held.pending) {
+            wait.interval = Math.max(1, PowerLogic.SETTLE_MS - (Date.now() - held.at));
+            wait.restart();
+        } else {
+            wait.stop();
+        }
+    }
+    onRawChanged: take(raw)
+    Component.onCompleted: take(raw)
+    Timer {
+        id: wait
+        onTriggered: if (root.held.pending) root.take(root.held.pending)
+    }
+
+    readonly property var info: held.shown || raw
+    readonly property bool present: info.kind !== "none"
+    readonly property int pct: info.pct
+    readonly property string kind: info.kind
+    readonly property bool charging: info.kind === "charging"
+    readonly property bool plugged: info.kind === "plugged"
+    readonly property bool onBattery: info.kind === "battery"
+    readonly property bool low: info.level === "low" || info.level === "critical"
+    readonly property bool critical: info.level === "critical"
+    readonly property string glyph: info.glyph
+    readonly property string word: info.word
+    readonly property string detail: PowerLogic.detail(info)
+    readonly property string status: PowerLogic.status(info)
+    readonly property color tone: toneOf(info)
+    function toneOf(i) {
+        return !i ? Theme.textPrimary : i.tone === "positive" ? Theme.positive : i.tone === "critical" ? Theme.critical
+             : i.tone === "caution" ? Theme.caution : Theme.textPrimary;
+    }
+    function shows(place) { return PowerLogic.shows(info, place); }
+    function number(place) { return PowerLogic.number(info, place); }
+}

@@ -113,7 +113,8 @@ test('clipboard panel uses accent theming, concentric r3/r2 cards, keeps the lea
   for (const src of [clip, card, dp, ql]) expect(src).not.toMatch(/Theme\.blue\b/);
   expect(card).toMatch(/radius: Theme\.r3/);
   expect(card).toMatch(/radius: Theme\.r2/);
-  expect(clip).toMatch(/i === 1 && rows\[0\] && rows\[0\]\.header/);
+  expect(clip).toMatch(/const lead = root\.rows\.slice\(0, i\)\.every\(r => r\.header\)/);
+  expect(clip).toMatch(/ClipState\.shelfX\(/);
   expect(clip).toMatch(/leftMargin: 16/);
   expect(clip).toMatch(/id: clipGrabber/);
   expect(clip).toMatch(/LiquidRim \{/);

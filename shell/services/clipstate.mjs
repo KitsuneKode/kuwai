@@ -379,3 +379,35 @@ export function stepKey(rows, at, step) {
     for (let j = 0; j < rows.length; j++) if (rows[j].key === at) { i = j; break; }
     return rows[Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i) + step))].key;
 }
+
+/** Where the shelf stands so a card shows whole and `keep` px clear of each side (its margin, and past the
+ * scroll fade), moving no further than it must. A card with only headers before it shows from the very
+ * start; a card wider than the room shows its left side.
+ * @param {{ x: number, w: number, lead: boolean }} card
+ * @param {{ at: number, width: number, keep: number, start: number, end: number }} view
+ * @returns {number} */
+export function shelfX(card, view) {
+    const lo = card.lead ? view.start : card.x - view.keep;
+    const hi = card.x + card.w + view.keep - view.width;
+    const want = Math.min(lo, Math.max(hi, view.at));
+    return Math.max(view.start, Math.min(Math.max(view.start, view.end), want));
+}
+
+/** After the pointer scrolled the shelf: the index the selection moves to, or -1 to leave it. It stays while
+ * its card is whole on screen; else it takes the first card clear of the sides, from the left when the
+ * shelf went right (`dir` ≥ 0) and from the right when it went left.
+ * @param {Array<{ x: number, w: number, header?: boolean } | null>} cards @param {number} at
+ * @param {{ at: number, width: number, keep: number }} view @param {number} dir
+ * @returns {number} */
+export function followScroll(cards, at, view, dir) {
+    /** @param {{ x: number, w: number, header?: boolean } | null} c */
+    const whole = (c) => !!c && c.x >= view.at - 1 && c.x + c.w <= view.at + view.width + 1;
+    /** @param {{ x: number, w: number, header?: boolean } | null} c */
+    const clear = (c) => !!c && !c.header && c.x >= view.at + view.keep - 1 && c.x + c.w <= view.at + view.width - view.keep + 1;
+    if (at >= 0 && whole(cards[at])) return -1;
+    for (let k = 0; k < cards.length; k++) {
+        const j = dir >= 0 ? k : cards.length - 1 - k;
+        if (clear(cards[j])) return j;
+    }
+    return -1;
+}

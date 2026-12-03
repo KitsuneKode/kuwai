@@ -31,6 +31,7 @@ import qs.services
 import "../../services/proximity.js" as Proximity
 import "state.mjs" as IslandState
 import "panelSwipe.mjs" as PanelSwipe
+import "islandMorph.mjs" as Morph
 import "islandGestures.mjs" as IslandGestures
 import "wheelFlick.mjs" as Flick
 import "../../services/dictationLive.mjs" as DL
@@ -82,8 +83,8 @@ Scope {
             property int panelSeq: 0
             property int glanceSeq: 0
             onShownPanelChanged: { panelSeq++; resetPanelDrag(); touchIdle(); }
-            onGrownChanged: { glanceSeq++; if (!grown) resetGlanceWheel(); }
-            onHoverFullChanged: { glanceSeq++; resetGlanceWheel(); }
+            onGrownChanged: { glanceSeq++; if (!grown) { markExit(); resetGlanceWheel(); } }
+            onHoverFullChanged: { glanceSeq++; if (!hoverFull) markExit(); resetGlanceWheel(); }
             onPanelHereChanged: {
                 panelSeq++;
                 resetPanelDrag();
@@ -104,6 +105,7 @@ Scope {
                     arm.restart();
                     win.touchIdle();
                 } else {
+                    markExit();
                     panelGhost.pending = "";
                     swapLater.stop();
                     ghostOut.stop();
@@ -239,6 +241,7 @@ Scope {
                     menuArm.restart();
                     if (notchMenuLoader.item) notchMenuLoader.item.forceActiveFocus();
                 } else {
+                    markExit();
                     win.holdNear();
                     menuArmed = false;
                     menuArmSeq++;
@@ -377,11 +380,12 @@ Scope {
             function inZone(slack) {
                 return onThisScreen && Proximity.inZone(localX - screen.width / 2, localY, zoneW, restH + top, slack);
             }
-            // On a capsule beside the island, or within 10 px of one (the margin
-            // the workspace pills have): that is where the pointer is going.
+            // On a capsule beside the island or its card, within 10 px of one, or
+            // coming up under one inside the zone: that is where the pointer is going.
             // It neither brings the island's details out nor lets them fold, so
-            // nothing moves under a hand that has arrived.
-            readonly property bool onCapsule: onThisScreen && split.hitAt(localX - (screen.width - width) / 2, localY, 10)
+            // nothing moves under a hand that has arrived or is arriving.
+            readonly property real splitX: localX - (screen.width - width) / 2
+            readonly property bool onCapsule: onThisScreen && (split.hitAt(splitX, localY, 10) || split.cardAt(splitX, localY) || (split.laneAt(splitX, 10) && inZone(20)))
             property int zoneHits: 0
             property bool nearHeld: false
             function holdNear() { near = false; zoneHits = 0; nearHeld = true; }
@@ -881,26 +885,15 @@ Scope {
             // once: centred with a rounded x but a fractional width, the left
             // edge stepped while the right glided, and centred content
             // re-rounded against both — the island shimmied ±1 px as it grew.
-            // How much of content w×h the shape holds right now: w (width
-            // share, for its scale) and shown (0 below ~80 % either way, 1 when
-            // it all fits, for its opacity). Shared by everything that grows
-            // out of the island, so it all arrives the same way.
-            // Content of something that grows out of the island, from its
-            // spring v (0..1): arriving, it fades in over the middle of the
-            // growth; leaving, it's gone by the time the spring is 40 % of the
-            // way home — content goes first, then the shape (it lingered at
-            // full strength while the shape shrank under it).
-            function reveal(v, arriving) {
-                return arriving ? Math.max(0, Math.min(1, (v - 0.25) / 0.5))
-                                : Math.max(0, Math.min(1, (v - 0.62) / 0.38));
-            }
-            function fitIn(cw, ch) {
-                const fw = Math.min(1, shapeW / Math.max(1, cw));
-                const fh = Math.min(1, frame.height / Math.max(1, ch));
-                const f = Math.min(fw, fh);
-                const t = Math.max(0, Math.min(1, (f - 0.8) / 0.2));
-                return { w: fw, shown: t * t * (3 - 2 * t) };
-            }
+            function reveal(v, arriving) { return Morph.reveal(v, arriving); }
+            function fitIn(cw, ch) { return Morph.fitIn(shapeW, frame.height, cw, ch); }
+            property real exitW: 0
+            property real exitH: 0
+            function markExit() { exitW = shapeW; exitH = frame.height; }
+            function exitScale(cw, ch) { return Morph.exitScale(shapeW, frame.height, Math.min(cw, exitW), Math.min(ch, exitH)); }
+            onBannerHereChanged: if (!bannerHere) markExit()
+            onPeekHereChanged: if (!peekHere) markExit()
+            onDeviceHereChanged: if (!deviceHere) markExit()
             readonly property real shapeW: 2 * Math.round(Math.max(0, sw.value) / 2)
             Spring { id: sw; tier: win.targetW >= sw.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetW; Component.onCompleted: settle() }
             Spring { id: sh; tier: win.targetH >= sh.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetH; Component.onCompleted: settle() }
@@ -1461,7 +1454,7 @@ Scope {
                         width: Math.max(0, rw.value)
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: Math.round((win.restH - height) / 2)
-                        opacity: Math.max(0, 1 - Math.max(m.value, pv.value, mv.value, bv.value, nv.value, dv.value) * 2)
+                        opacity: Morph.restIn(Math.max(m.value, pv.value, mv.value, bv.value, nv.value, dv.value))
                                  * Math.max(0, Math.min(1, (frame.height / Math.max(1, win.restH) - 0.5) / 0.4))
                         visible: opacity > 0.01
                     }
@@ -1525,6 +1518,7 @@ Scope {
                     // ── Hovered ──────────────────────────────────────────
                     Loader {
                         id: glanceLoader
+                        enabled: win.grown || win.glanceDragging
                         active: (win.grown && !win.hoverFull) || (m.value > 0.01 && fv.value < 0.99 && Settings.hoverView !== "full")
                         x: Math.round((body.width - width) / 2)
                         width: item ? item.implicitWidth : 460
@@ -1535,15 +1529,16 @@ Scope {
                         // appears once ~80 % of it fits (IslandBar.fitIn).
                         readonly property real fitW: win.fitIn(width, height).w
                         // Leaving the full view, the glance doesn't flash on the way down.
-                        opacity: (win.grown || !win.hoverFull ? 1 : 0) * k * (win.glanceDragging ? 1 : win.fitIn(width, height).shown) * Math.max(0, 1 - fv.value * 2.5) * Math.max(0, 1 - Math.max(pv.value, mv.value) * 3)
+                        opacity: (win.grown || !win.hoverFull ? 1 : 0) * k * (win.glanceDragging || !win.grown ? 1 : win.fitIn(width, height).shown) * Math.max(0, 1 - fv.value * 2.5) * Math.max(0, 1 - Math.max(pv.value, mv.value) * 3)
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                        scale: 0.92 + 0.08 * fitW
+                        scale: win.grown || win.glanceDragging ? 0.92 + 0.08 * fitW : win.exitScale(width, height)
                         transformOrigin: Item.Top
                         visible: opacity > 0.01 || (win.glanceDragging && win.grown && !win.hoverFull)
                         sourceComponent: IslandGlance { bar: win }
                     }
                     Loader {
                         id: hoverLoader
+                        enabled: (win.grown && win.hoverFull) || win.glanceDragging
                         active: (win.grown && win.hoverFull) || (m.value > 0.01 && fv.value > 0.01)
                         // Its own size, always (hoverSize is the glance's while
                         // a glance shows; the full view mustn't take it).
@@ -1551,10 +1546,11 @@ Scope {
                         height: item ? item.implicitHeight : 148
                         x: Math.round((body.width - width) / 2)
                         readonly property real k: win.reveal(Math.min(m.value, fv.value), win.grown && win.hoverFull)
-                        opacity: k * (win.glanceDragging ? 1 : win.fitIn(width, height).shown) * Math.max(0, 1 - Math.max(pv.value, mv.value) * 3)
+                        readonly property bool arriving: win.grown && win.hoverFull
+                        opacity: k * (win.glanceDragging || !arriving ? 1 : win.fitIn(width, height).shown) * Math.max(0, 1 - Math.max(pv.value, mv.value) * 3)
                         // Reduce motion: the shape jumps, the content fades (fades only).
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                        scale: 0.92 + 0.08 * win.fitIn(width, height).w
+                        scale: arriving || win.glanceDragging ? 0.92 + 0.08 * win.fitIn(width, height).w : win.exitScale(width, height)
                         transformOrigin: Item.Top
                         visible: opacity > 0.01 || (win.glanceDragging && win.grown && win.hoverFull)
                         sourceComponent: IslandHover { bar: win }
@@ -1563,12 +1559,13 @@ Scope {
                     // ── A warning ────────────────────────────────────────
                     Loader {
                         id: alertLoader
+                        enabled: win.bannerHere
                         active: win.bannerHere || bv.value > 0.01
                         x: Math.round((body.width - Theme.cardW) / 2)
                         readonly property real k: win.reveal(bv.value, win.bannerHere)
-                        opacity: k * win.fitIn(Theme.cardW, win.bannerH).shown * Math.max(0, 1 - Math.max(m.value, pv.value, mv.value) * 3)
+                        opacity: k * (win.bannerHere ? win.fitIn(Theme.cardW, win.bannerH).shown : 1) * Math.max(0, 1 - Math.max(m.value, pv.value, mv.value) * 3)
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                        scale: Theme.reduceMotion ? 1 : 0.94 + 0.06 * win.fitIn(Theme.cardW, win.bannerH).w
+                        scale: Theme.reduceMotion ? 1 : win.bannerHere ? 0.94 + 0.06 * win.fitIn(Theme.cardW, win.bannerH).w : win.exitScale(Theme.cardW, win.bannerH)
                         transformOrigin: Item.Top
                         visible: opacity > 0.01
                         property var keep: null
@@ -1579,16 +1576,17 @@ Scope {
                     // ── A notification that matters ──────────────────────
                     Loader {
                         id: peekLoader
+                        enabled: win.peekHere
                         active: win.peekHere || nv.value > 0.01
                         x: Math.round((body.width - Math.min(Theme.cardW, body.width)) / 2)
                         width: Math.min(Theme.cardW, Math.max(body.width, 1))
                         height: body.height
                         readonly property real k: win.reveal(nv.value, win.peekHere)
                         readonly property real fit: Math.min(1, body.width / Theme.cardW)
-                        opacity: k * win.fitIn(Theme.cardW, win.peekH).shown * Math.max(0, 1 - Math.max(m.value, pv.value, mv.value, bv.value) * 3)
+                        opacity: k * (win.peekHere ? win.fitIn(Theme.cardW, win.peekH).shown : 1) * Math.max(0, 1 - Math.max(m.value, pv.value, mv.value, bv.value) * 3)
                         // Reduce motion: the shape jumps, the content fades (fades only).
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                        scale: 0.92 + 0.08 * fit
+                        scale: (0.92 + 0.08 * fit) * (win.peekHere ? 1 : win.exitScale(width, win.peekH))
                         transformOrigin: Item.Top
                         visible: opacity > 0.01 && body.width > 120
                         property var keep: null
@@ -1599,16 +1597,17 @@ Scope {
                     // ── A device ─────────────────────────────────────────
                     Loader {
                         id: deviceLoader
+                        enabled: win.deviceHere
                         active: win.deviceHere || dv.value > 0.01
                         readonly property real cardW: alarmKind ? Theme.cardW : Theme.cardWNarrow
                         x: Math.round((body.width - cardW) / 2)
                         readonly property real k: win.reveal(dv.value, win.deviceHere)
                         readonly property real lift: win.deviceHere ? Math.max(0, win.pull) : 0
-                        opacity: k * win.fitIn(cardW, win.cardH - lift).shown * Math.max(0, 1 - lift / Math.max(1, win.cardH)) * Math.max(0, 1 - Math.max(m.value, pv.value, mv.value, bv.value, nv.value) * 3)
+                        opacity: k * (win.deviceHere ? win.fitIn(cardW, win.cardH - lift).shown : 1) * Math.max(0, 1 - lift / Math.max(1, win.cardH)) * Math.max(0, 1 - Math.max(m.value, pv.value, mv.value, bv.value, nv.value) * 3)
                         transform: Translate { y: -deviceLoader.lift }
                         // Reduce motion: the shape jumps, the content fades (fades only).
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                        scale: Theme.reduceMotion ? 1 : 0.94 + 0.06 * win.fitIn(cardW, win.cardH).w
+                        scale: Theme.reduceMotion ? 1 : win.deviceHere ? 0.94 + 0.06 * win.fitIn(cardW, win.cardH).w : win.exitScale(cardW, win.cardH)
                         transformOrigin: Item.Top
                         visible: opacity > 0.01
                         property var keep: null
@@ -1645,21 +1644,22 @@ Scope {
                         Accessible.role: Accessible.Pane
                         Accessible.name: Island.titleOf(win.shownPanel)
                         readonly property bool leaving: !win.panelHere
+                        enabled: !leaving
                         readonly property real k: !leaving ? Math.max(0, Math.min(1, (pv.value - 0.5) / 0.4)) : PanelSwipe.exitReveal(pv.value)
                         // Also from one panel to another (pv stays 1): the next
                         // one appears as the shape makes room for it, not clipped.
-                        opacity: leaving ? PanelSwipe.exitOpacity(pv.value, frame.height, height) : k * (win.panelTracking ? 1 : win.fitIn(width, height).shown)
+                        opacity: leaving ? k : k * (win.panelTracking ? 1 : win.fitIn(width, height).shown)
                         // Reduce motion: the shape jumps, the content fades (fades only).
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         readonly property real dragK: win.panelTracking && win.pull > 0 ? Math.min(1, win.pull / Math.max(1, height)) : 0
-                        scale: Theme.reduceMotion ? 1 : (leaving ? 0.95 + 0.05 * k : 0.96 + 0.04 * k * Math.min(1, win.fitIn(width, height).w)) * (1 - 0.03 * dragK)
+                        scale: Theme.reduceMotion ? 1 : (leaving ? Math.min(0.95 + 0.05 * k, win.exitScale(width, height)) : 0.96 + 0.04 * k * Math.min(1, win.fitIn(width, height).w)) * (1 - 0.03 * dragK)
                         transformOrigin: Item.Top
-                        visible: opacity > 0.01 || win.panelHere
+                        visible: win.panelHere || opacity > 0.05
                         // Materialize: the content comes into focus while it drops the
                         // last few pixels out of the island, and goes back the same
                         // way. The blur layer exists only mid-transition (never at
                         // rest, so no offscreen texture while you use the panel).
-                        transform: Translate { y: Theme.reduceMotion ? 0 : (panelScope.leaving ? -12 : -8) * (1 - panelScope.k) - (!panelScope.leaving && win.pull > 0 ? win.pull : 0) }
+                        transform: Translate { y: Theme.reduceMotion ? 0 : (panelScope.leaving ? 0 : -8) * (1 - panelScope.k) - (!panelScope.leaving && win.pull > 0 ? win.pull : 0) }
                         // Not from the keyboard: the launcher, settings and the switcher open
                         // dozens of times a day there, and a full-panel blur pass each time
                         // buys nothing at the keyed spring's speed (fade and drop remain).
@@ -1835,14 +1835,15 @@ Scope {
                         Accessible.role: Accessible.PopupMenu
                         Accessible.name: "Island menu"
                         readonly property bool leaving: !win.notchMenuOpen
+                        enabled: !leaving
                         readonly property real k: !leaving ? win.reveal(mv.value, true) : PanelSwipe.exitReveal(mv.value)
-                        opacity: leaving ? PanelSwipe.exitOpacity(mv.value, frame.height, height) : k * (win.menuTracking ? 1 : win.fitIn(width, height).shown) * Math.max(0, 1 - pv.value * 3)
+                        opacity: leaving ? k : k * (win.menuTracking ? 1 : win.fitIn(width, height).shown) * Math.max(0, 1 - pv.value * 3)
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         readonly property real dragK: win.menuTracking && win.pull > 0 ? Math.min(1, win.pull / Math.max(1, height)) : 0
-                        scale: Theme.reduceMotion ? 1 : (leaving ? 0.95 + 0.05 * k : 0.96 + 0.04 * k * Math.min(1, win.fitIn(width, height).w)) * (1 - 0.03 * dragK)
+                        scale: Theme.reduceMotion ? 1 : (leaving ? Math.min(0.95 + 0.05 * k, win.exitScale(width, height)) : 0.96 + 0.04 * k * Math.min(1, win.fitIn(width, height).w)) * (1 - 0.03 * dragK)
                         transformOrigin: Item.Top
-                        visible: opacity > 0.01 || win.notchMenuOpen
-                        transform: Translate { y: Theme.reduceMotion ? 0 : (notchMenuScope.leaving ? -10 : -6) * (1 - notchMenuScope.k) - (!notchMenuScope.leaving && win.pull > 0 ? win.pull : 0) }
+                        visible: win.notchMenuOpen || opacity > 0.05
+                        transform: Translate { y: Theme.reduceMotion ? 0 : (notchMenuScope.leaving ? 0 : -6) * (1 - notchMenuScope.k) - (!notchMenuScope.leaving && win.pull > 0 ? win.pull : 0) }
                         Loader {
                             id: notchMenuLoader
                             anchors.fill: parent

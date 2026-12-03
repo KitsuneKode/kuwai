@@ -9,6 +9,7 @@ so a miss is the shell's, not the driver's.
 
     kuwai-sandbox-session scenario notch [--monitors SPEC | --id ID] [--output NAME] [--out DIR]
     kuwai-sandbox-session scenario bluetooth-forget [...]
+    kuwai-sandbox-session scenario hover-cards [...]
 """
 import json
 import subprocess
@@ -260,9 +261,133 @@ def scenario_bluetooth_forget(sb):
         sb.park()
 
 
+HOVER_HOLD_S = 1.2
+
+
+def _card(sb):
+    d = sb.dump()
+    return d.get("card") or "", d.get("cardBox")
+
+
+def _holds(sb, kind, seconds=HOVER_HOLD_S):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        card, _box = _card(sb)
+        if card != kind:
+            raise ScenarioFailed(f"the {kind} card closed under the pointer (now {card or 'none'})")
+        time.sleep(0.1)
+
+
+def _walk(sb, a, b, steps, every):
+    for i in range(1, steps + 1):
+        sb.move(a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps)
+        time.sleep(every)
+
+
+def scenario_hover_cards(sb):
+    def stage():
+        sb.ipc("test", "quiet", "on")
+        sb.ipc("test", "agentStates", "working,waiting")
+        sb.ipc("test", "alert", "warn", "Disk almost full")
+        _stable_box(sb, lambda: (_pill(sb, "agents") or {}).get("box"), "the agents capsule to come out and settle", timeout=8.0)
+        return _stable_box(sb, lambda: (_pill(sb, "sys") or {}).get("box"), "the system capsule to come out and settle", timeout=8.0)
+
+    def rest():
+        sb.park()
+        sb.wait("the hover card to close", lambda: _card(sb)[0] == "", timeout=3.0)
+        _at_rest(sb)
+        time.sleep(PROXIMITY_IDLE_POLL_S)
+
+    def approach(kind, steps, every, dx=0.0, dy=120.0):
+        rest()
+        box = _stable_box(sb, lambda: (_pill(sb, kind) or {}).get("box"), f"the {kind} capsule")
+        x, y = sb.to_global(box)
+        _walk(sb, (x + dx, y + dy), (x, y), steps, every)
+        sb.wait(f"the {kind} card", lambda: _card(sb)[0] == kind, timeout=2.0)
+        moved = (_pill(sb, kind) or {}).get("box")
+        ox, _oy, _w, _h = sb.bar_origin()
+        if moved and not moved[0] <= x - ox <= moved[0] + moved[2]:
+            raise ScenarioFailed(f"the {kind} capsule moved from under the pointer ({box} to {moved})")
+        _holds(sb, kind)
+        return {"capsule": box, "card": _card(sb)[1]}
+
+    def pill_to_pill():
+        approach("agents", 1, 0.0)
+        a = sb.to_global((_pill(sb, "agents") or {})["box"])
+        b = sb.to_global((_pill(sb, "sys") or {})["box"])
+        _walk(sb, a, (a[0], a[1] + 60), 6, 0.02)
+        _walk(sb, (a[0], a[1] + 60), (b[0], b[1] + 60), 12, 0.02)
+        _walk(sb, (b[0], b[1] + 60), b, 6, 0.02)
+        sb.wait("the system card", lambda: _card(sb)[0] == "sys", timeout=2.0)
+        _holds(sb, "sys")
+        return {"from": a, "to": b}
+
+    def around_card():
+        approach("sys", 1, 0.0)
+        _kind, box = _card(sb)
+        if not box:
+            raise ScenarioFailed("the system card has no box")
+        ox, oy, _w, _h = sb.bar_origin()
+        x0, y0, w, h = ox + box[0], oy + box[1], box[2], box[3]
+        here = sb.to_global((_pill(sb, "sys") or {})["box"])
+        inset = 16
+        for to in [(x0 + w / 2, y0 + inset), (x0 + inset, y0 + h - inset), (x0 + w - inset, y0 + h - inset), (x0 + w - inset, y0 + inset), (x0 + w / 2, y0 + h / 2)]:
+            _walk(sb, here, to, 8, 0.03)
+            here = to
+            card, _b = _card(sb)
+            if card != "sys":
+                raise ScenarioFailed(f"the system card closed at {to} (now {card or 'none'})")
+        _holds(sb, "sys")
+        return {"card": box}
+
+    def out_and_back():
+        approach("sys", 1, 0.0)
+        at = sb.to_global((_pill(sb, "sys") or {})["box"])
+        sb.move(at[0] + 160, at[1] + 160)
+        time.sleep(0.12)
+        sb.move(*at)
+        _holds(sb, "sys")
+        return {"capsule": at}
+
+    def leave_closes():
+        approach("sys", 1, 0.0)
+        sb.park()
+        sb.wait("the card to close after the grace time", lambda: _card(sb)[0] == "", timeout=1.5)
+        time.sleep(0.6)
+        if _card(sb)[0]:
+            raise ScenarioFailed("the card came back with the pointer away")
+        return {}
+
+    def card_arrives():
+        approach("sys", 1, 0.0)
+        sb.ipc("test", "card", "alarm", "Wake")
+        sb.wait("the card to give way to the alarm", lambda: _card(sb)[0] == "", timeout=2.0)
+        sb.ipc("test", "clear")
+        sb.park()
+        stage()
+        return approach("sys", 1, 0.0)
+
+    try:
+        sb.park()
+        sb.step("stage", lambda: {"sys": stage()})
+        sb.step("straight-on", lambda: approach("sys", 1, 0.0))
+        sb.step("slow-from-below", lambda: approach("sys", 24, 0.04))
+        sb.step("fast-from-below", lambda: approach("sys", 3, 0.008))
+        sb.step("slow-from-the-side", lambda: approach("agents", 24, 0.04, dx=-160.0, dy=0.0))
+        sb.step("pill-to-pill", pill_to_pill)
+        sb.step("around-inside-the-card", around_card)
+        sb.step("out-and-back-within-grace", out_and_back)
+        sb.step("leave-closes", leave_closes)
+        sb.step("while-a-card-arrives", card_arrives)
+    finally:
+        sb.call("ipc", sb.sid, "test", "clear")
+        sb.park()
+
+
 SCENARIOS = {
     "notch": scenario_notch,
     "bluetooth-forget": scenario_bluetooth_forget,
+    "hover-cards": scenario_hover_cards,
 }
 
 

@@ -3,6 +3,7 @@ import QtQuick.Effects
 import qs.config
 import qs.components
 import qs.services
+import "../../services/dictationLive.mjs" as D
 
 Item {
     id: mark
@@ -41,7 +42,9 @@ Item {
                 width: parent.width; height: width; radius: width / 2
                 color: Theme.dictation.listening
                 property real breath: 1
-                opacity: breathing.running ? breath : 1
+                readonly property var voice: mark.lead && mark.phase === "listening" ? D.voiceDot(DictationLive.level.glow, mark.still) : null
+                scale: voice ? voice.scale : 1
+                opacity: breathing.running ? Math.max(breath, voice ? voice.floor : 0) : voice ? voice.floor : 1
                 SequentialAnimation on breath {
                     id: breathing
                     running: mark.visible && mark.lead && mark.phase === "listening" && !mark.still
@@ -158,23 +161,17 @@ Item {
                  : mark.phase === "cancelled" || mark.phase === "nothing" || mark.phase === "private" ? Theme.textSecondary
                  : DictationLive.tone
         }
-        Rectangle {
+        Item {
             visible: DictationLive.queued > 0
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(height, count.implicitWidth + Theme.s2)
-            height: count.implicitHeight + 2
-            radius: height / 2
-            color: Theme.wash(2)
-            Label {
-                id: count
+            width: Theme.s3; height: Theme.s5
+            Rectangle {
                 anchors.centerIn: parent
-                text: "+" + DictationLive.queued
-                size: Theme.tCaption; weight: Theme.wSemibold; rounded: true
-                color: Theme.textSecondary
-                tabular: true
+                width: Theme.sp(4); height: width; radius: width / 2
+                color: Qt.alpha(Theme.textSecondary, 0.75)
             }
             HoverHandler { id: queuedHover; margin: Theme.s2 }
-            Tip { text: DictationLive.queued === 1 ? "One more take is being written" : DictationLive.queued + " more takes are being written"; shown: queuedHover.hovered; below: true }
+            Tip { text: DictationLive.queued === 1 ? "Writing one more take" : "Writing " + DictationLive.queued + " more takes"; shown: queuedHover.hovered; below: true }
         }
     }
 }

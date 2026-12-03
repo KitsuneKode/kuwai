@@ -1,0 +1,469 @@
+#!/usr/bin/env python3
+"""Hardware video decode route detection, Chromium/Electron flag merger, and doctor check.
+
+Usage:
+  kuwai-video route [--json]
+  kuwai-video apply [--config-dir DIR] [--backup-dir DIR] [--targets LIST] [--dry-run]
+  kuwai-video doctor
+  kuwai-video packages
+"""
+import argparse
+import glob
+import json
+import os
+import platform
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+VENDORS = {"0x8086": "intel", "0x1002": "amd", "0x10de": "nvidia"}
+DEFAULT_TARGETS = (
+    "chrome",
+    "chromium",
+    "brave",
+    "brave-origin",
+    "microsoft-edge-stable",
+    "code",
+    "electron",
+    "vesktop",
+    "chatgpt",
+    "youtube-music",
+)
+VAAPI_FEATURES = (
+    "AcceleratedVideoDecodeLinuxGL",
+    "AcceleratedVideoDecodeLinuxZeroCopyGL",
+    "AcceleratedVideoEncoder",
+)
+NVIDIA_EXTRA_FEATURES = (
+    "VaapiIgnoreDriverChecks",
+    "VaapiOnNvidiaGPUs",
+)
+NVIDIA_EXTRA_FLAGS = (
+    "--ignore-gpu-blocklist",
+    "--use-gl=angle",
+    "--use-angle=gl",
+)
+V4L2_FEATURES = (
+    "AcceleratedVideoDecoder",
+    "PreferV4L2VideoAcceleration",
+)
+V4L2_FLAGS = ("--use-angle=gles-egl",)
+
+
+def read_text(path):
+    try:
+        return Path(path).read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def is_qualcomm_aarch64():
+    arch = os.environ.get("KUWAI_ARCH") or platform.machine()
+    if arch != "aarch64":
+        return False
+    dt_env = os.environ.get("KUWAI_DT_COMPATIBLE")
+    if dt_env is not None:
+        raw = read_text(dt_env) if os.path.isfile(dt_env) else dt_env
+    else:
+        raw = read_text("/proc/device-tree/compatible")
+    return "qcom," in raw.lower() or "qualcomm" in raw.lower()
+
+
+def scan_render_nodes():
+    dev_dri = os.environ.get("KUWAI_DEV_DRI", "/dev/dri")
+    sys_drm = os.environ.get("KUWAI_SYS_DRM", "/sys/class/drm")
+    nodes = []
+    for path in sorted(glob.glob(os.path.join(dev_dri, "renderD*"))):
+        name = os.path.basename(path)
+        vendor_id = read_text(os.path.join(sys_drm, name, "device", "vendor")).lower()
+        vendor = VENDORS.get(vendor_id)
+        if vendor:
+            nodes.append({"node": path, "vendor": vendor})
+    return nodes
+
+
+def compositor_primary():
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+    if not runtime and "KUWAI_DEV_DRI" not in os.environ and "KUWAI_SYS_DRM" not in os.environ:
+        runtime = f"/run/user/{os.getuid()}"
+    if runtime:
+        session = Path(runtime) / "kuwai-gpu"
+        if session.is_file():
+            for line in read_text(session).splitlines():
+                if line.startswith("primary="):
+                    val = line.split("=", 1)[1].strip()
+                    if val:
+                        return val
+    return os.environ.get("KUWAI_GPU_PRIMARY", "").strip()
+
+
+def dri_driver_exists(name):
+    dri_libs = os.environ.get("KUWAI_DRI_LIBS", "/usr/lib/dri")
+    return os.path.isfile(os.path.join(dri_libs, f"{name}_drv_video.so"))
+
+
+def detect_route():
+    if is_qualcomm_aarch64():
+        return {
+            "route": "v4l2",
+            "primary": "qualcomm",
+            "decoder": "v4l2",
+            "vaapi_driver": "",
+            "driver_present": True,
+            "render_node": "",
+            "hybrid": False,
+            "vendors": ["qualcomm"],
+            "mpv_hwdec": "auto-safe",
+            "chromium_features": list(V4L2_FEATURES),
+            "chromium_flags": list(V4L2_FLAGS),
+        }
+
+    nodes = scan_render_nodes()
+    by_vendor = {}
+    for entry in nodes:
+        by_vendor.setdefault(entry["vendor"], entry["node"])
+    vendors = list(by_vendor.keys())
+    hybrid = len(by_vendor) >= 2
+
+    want = compositor_primary()
+    if want in by_vendor:
+        primary = want
+    elif want == "none":
+        primary = "none"
+    else:
+        primary = next((v for v in ("intel", "amd", "nvidia") if v in by_vendor), "none")
+
+    if primary == "intel":
+        if dri_driver_exists("iHD"):
+            drv, present = "iHD", True
+        elif dri_driver_exists("i965"):
+            drv, present = "i965", True
+        else:
+            drv, present = "iHD", False
+        return {
+            "route": "intel",
+            "primary": "intel",
+            "decoder": "vaapi",
+            "vaapi_driver": drv,
+            "driver_present": present,
+            "render_node": by_vendor["intel"],
+            "hybrid": hybrid,
+            "vendors": vendors,
+            "mpv_hwdec": "vaapi,auto-safe",
+            "chromium_features": list(VAAPI_FEATURES),
+            "chromium_flags": [],
+        }
+
+    if primary == "amd":
+        return {
+            "route": "amd",
+            "primary": "amd",
+            "decoder": "vaapi",
+            "vaapi_driver": "radeonsi",
+            "driver_present": dri_driver_exists("radeonsi"),
+            "render_node": by_vendor["amd"],
+            "hybrid": hybrid,
+            "vendors": vendors,
+            "mpv_hwdec": "vaapi,auto-safe",
+            "chromium_features": list(VAAPI_FEATURES),
+            "chromium_flags": [],
+        }
+
+    if primary == "nvidia":
+        return {
+            "route": "nvidia",
+            "primary": "nvidia",
+            "decoder": "vaapi",
+            "vaapi_driver": "nvidia",
+            "driver_present": dri_driver_exists("nvidia"),
+            "render_node": by_vendor["nvidia"],
+            "hybrid": hybrid,
+            "vendors": vendors,
+            "mpv_hwdec": "nvdec,auto-safe",
+            "chromium_features": list(VAAPI_FEATURES) + list(NVIDIA_EXTRA_FEATURES),
+            "chromium_flags": list(NVIDIA_EXTRA_FLAGS),
+        }
+
+    return {
+        "route": "none",
+        "primary": "none",
+        "decoder": "cpu",
+        "vaapi_driver": "",
+        "driver_present": False,
+        "render_node": "",
+        "hybrid": False,
+        "vendors": [],
+        "mpv_hwdec": "no",
+        "chromium_features": [],
+        "chromium_flags": [],
+    }
+
+
+def split_comment(line):
+    m = re.search(r"(^|[ \t])#", line)
+    if not m:
+        return line, ""
+    idx = m.start() + (0 if m.group(1) == "" else 1)
+    return line[:idx], line[idx:]
+
+
+def feature_key(item):
+    return re.split(r"[:<]", item, maxsplit=1)[0]
+
+
+def merge_flags_text(text, features, extra_flags):
+    """Merge Chromium feature flags and standalone switches into a flags file without duplicating."""
+    lines = text.splitlines()
+    parsed = []
+    collected = []
+    seen_features = set()
+    first_feat_pos = None
+
+    for line in lines:
+        code, comment = split_comment(line)
+        tokens = code.split()
+        kept_tokens = []
+        had_tokens = bool(tokens)
+        in_features = False
+        for tok in tokens:
+            if tok.startswith("--enable-features="):
+                raw = tok.split("=", 1)[1]
+                for item in raw.split(","):
+                    item = item.strip()
+                    if not item:
+                        continue
+                    key = feature_key(item)
+                    if key not in seen_features:
+                        seen_features.add(key)
+                        collected.append(item)
+                if first_feat_pos is None:
+                    first_feat_pos = (len(parsed), len(kept_tokens))
+                    kept_tokens.append(None)
+                in_features = True
+            elif in_features and re.fullmatch(r"[A-Za-z][A-Za-z0-9_:<.=-]*", tok):
+                for item in tok.split(","):
+                    item = item.strip()
+                    if not item:
+                        continue
+                    key = feature_key(item)
+                    if key not in seen_features:
+                        seen_features.add(key)
+                        collected.append(item)
+            else:
+                in_features = False
+                kept_tokens.append(tok)
+        parsed.append((kept_tokens, comment, had_tokens))
+
+    for feat in features:
+        key = feature_key(feat)
+        if key not in seen_features:
+            seen_features.add(key)
+            collected.append(feat)
+
+    out_lines = []
+    active_tokens = []
+    for line_idx, (tokens, comment, had_tokens) in enumerate(parsed):
+        rebuilt = []
+        for tok_idx, tok in enumerate(tokens):
+            if tok is None and first_feat_pos == (line_idx, tok_idx):
+                if collected:
+                    merged = "--enable-features=" + ",".join(collected)
+                    rebuilt.append(merged)
+                    active_tokens.append(merged)
+            elif tok is not None:
+                rebuilt.append(tok)
+                active_tokens.append(tok)
+        if had_tokens and not rebuilt and not comment:
+            continue
+        code_str = " ".join(rebuilt)
+        if code_str and comment:
+            out_lines.append(f"{code_str} {comment}")
+        elif code_str:
+            out_lines.append(code_str)
+        elif comment:
+            out_lines.append(comment)
+        else:
+            out_lines.append("")
+
+    appended = []
+    if first_feat_pos is None and collected:
+        merged = "--enable-features=" + ",".join(collected)
+        appended.append(merged)
+        active_tokens.append(merged)
+
+    for flag in extra_flags:
+        if "=" in flag:
+            prefix = flag.split("=", 1)[0] + "="
+            if any(t.startswith(prefix) for t in active_tokens):
+                continue
+        else:
+            if flag in active_tokens:
+                continue
+        appended.append(flag)
+        active_tokens.append(flag)
+
+    if appended:
+        while out_lines and out_lines[-1] == "":
+            out_lines.pop()
+        out_lines.extend(appended)
+
+    if not out_lines:
+        return ""
+    return "\n".join(out_lines) + "\n"
+
+
+def safe_target_path(config_dir, name):
+    path = Path(config_dir) / f"{name}-flags.conf"
+    if not path.exists():
+        return None
+    if path.is_symlink():
+        try:
+            resolved = path.resolve(strict=True)
+            cfg_resolved = Path(config_dir).resolve(strict=True)
+            resolved.relative_to(cfg_resolved)
+        except (OSError, ValueError):
+            return None
+    if not path.is_file():
+        return None
+    return path
+
+
+def apply_flags(config_dir, backup_dir, targets, route, dry_run=False):
+    features = route["chromium_features"]
+    extra_flags = route["chromium_flags"]
+    if not features and not extra_flags:
+        return []
+    changed = []
+    for name in targets:
+        path = safe_target_path(config_dir, name)
+        if path is None:
+            continue
+        before = path.read_text(encoding="utf-8", errors="replace")
+        after = merge_flags_text(before, features, extra_flags)
+        if after == before:
+            continue
+        changed.append(path.name)
+        if dry_run:
+            continue
+        bdir = Path(backup_dir)
+        bdir.mkdir(parents=True, exist_ok=True)
+        backup = bdir / path.name
+        if not backup.exists():
+            shutil.copy2(path, backup)
+        mode = stat.S_IMODE(path.stat().st_mode)
+        fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fp:
+                fp.write(after)
+            os.chmod(tmp, mode)
+            os.replace(tmp, path)
+        except Exception:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            raise
+    return changed
+
+
+def probe_vainfo(route):
+    vainfo = shutil.which("vainfo")
+    if not vainfo:
+        return route["driver_present"] and bool(route["render_node"])
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LIBVA_DRIVER_NAME": route["vaapi_driver"]}
+    if route["vaapi_driver"] == "nvidia":
+        env["NVD_BACKEND"] = "direct"
+    try:
+        r = subprocess.run(
+            [vainfo, "--display", "drm", "--device", route["render_node"]],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0 and "VAEntrypointVLD" in r.stdout
+
+
+def doctor_check(route):
+    kind = route["route"]
+    if kind == "none":
+        return False, "Video: CPU decode"
+    if kind == "v4l2":
+        dev_dir = os.environ.get("KUWAI_DEV_VIDEO", "/dev")
+        has_v4l2 = bool(glob.glob(os.path.join(dev_dir, "video*")))
+        return (True, "Video: GPU decode") if has_v4l2 else (False, "Video: CPU decode")
+    if not route["driver_present"] or not route["render_node"]:
+        return False, "Video: CPU decode"
+    return (True, "Video: GPU decode") if probe_vainfo(route) else (False, "Video: CPU decode")
+
+
+def missing_packages(route):
+    kind = route["route"]
+    missing = []
+    if kind == "intel" and not route["driver_present"]:
+        missing.append(("intel-media-driver", "Intel hardware video decode (VA-API)"))
+    elif kind == "nvidia" and not route["driver_present"]:
+        missing.append(("libva-nvidia-driver", "NVIDIA hardware video decode (VA-API)"))
+    elif kind == "amd" and not route["driver_present"]:
+        missing.append(("mesa", "AMD hardware video decode (VA-API)"))
+    if kind in ("intel", "nvidia", "amd") and not shutil.which("vainfo"):
+        missing.append(("libva-utils", "verify hardware video decode with vainfo"))
+    return missing
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="kuwai-video")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_route = sub.add_parser("route")
+    p_route.add_argument("--json", action="store_true")
+
+    p_apply = sub.add_parser("apply")
+    p_apply.add_argument("--config-dir", default="")
+    p_apply.add_argument("--backup-dir", default="")
+    p_apply.add_argument("--targets", default="")
+    p_apply.add_argument("--dry-run", action="store_true")
+
+    sub.add_parser("doctor")
+    sub.add_parser("packages")
+
+    args = parser.parse_args(argv)
+    route = detect_route()
+
+    if args.cmd == "route":
+        if args.json:
+            print(json.dumps(route))
+        else:
+            print(route["route"])
+        return 0
+
+    if args.cmd == "apply":
+        cfg = args.config_dir or os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+        state = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local/state")
+        bdir = args.backup_dir or os.path.join(state, "kuwai", "backups", "video-flags")
+        targets = tuple(t.strip() for t in args.targets.split(",") if t.strip()) if args.targets else DEFAULT_TARGETS
+        changed = apply_flags(cfg, bdir, targets, route, dry_run=args.dry_run)
+        if changed:
+            prefix = "would update" if args.dry_run else "hardware video flags"
+            print(f"{prefix} ({route['route']}): {', '.join(changed)}")
+        return 0
+
+    if args.cmd == "doctor":
+        ok, msg = doctor_check(route)
+        print(msg)
+        return 0 if ok else 1
+
+    if args.cmd == "packages":
+        for pkg, why in missing_packages(route):
+            print(f"{pkg}\t{why}")
+        return 0
+
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

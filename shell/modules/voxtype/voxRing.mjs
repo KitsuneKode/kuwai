@@ -16,8 +16,10 @@
  * @typedef {{
  *   address: string, monitor: string, focused: boolean, screen: { w: number, h: number },
  *   win: Rect, inside: boolean, x: number, y: number, w: number, h: number, radius: number,
- *   full?: boolean
+ *   area: Rect, full?: boolean
  * }} RingBox
+ * @typedef {{ l: number, t: number, r: number, b: number }} EdgeRoom
+ * @typedef {{ x: number, y: number, w: number, h: number, radius: number, room: EdgeRoom, inner: number }} EdgeFrame
  * @typedef {{ noise: number, top: number, glow: number }} GlowState
  * @typedef {{ contrast?: boolean, light?: boolean, hearing?: boolean, still?: boolean, battery?: boolean }} LookSeen
  * @typedef {{ monitor?: string, x: number, y: number, w: number, h: number }} SeatRect
@@ -36,6 +38,13 @@
  *   wait?: boolean, tag?: { monitor: string, x: number, y: number, w: number, h: number }
  * }} PillWish
  */
+
+export const LOOK_MS = 60;
+
+/** @param {({ lastIpcObject?: unknown } | null | undefined)[] | null | undefined} list @returns {any[]} */
+export function ipcObjects(list) {
+    return (list || []).map(x => (x && x.lastIpcObject && typeof x.lastIpcObject === 'object' ? x.lastIpcObject : null)).filter(x => x);
+}
 
 export const FLOOR_DB = -72;
 export const SPAN_DB = 18;
@@ -75,14 +84,15 @@ export function place(address, clients, monitors, look) {
         && win.x - out >= r[0] && win.y - out >= r[1]
         && win.x + win.w + out <= screen.w - r[2] && win.y + win.h + out <= screen.h - r[3];
     const focused = ((c.focusHistoryID || 0) | 0) === 0;
+    const area = { x: r[0], y: r[1], w: screen.w - r[0] - r[2], h: screen.h - r[1] - r[3] };
     if (room)
-        return { address, monitor: m.name, focused, screen, win, inside: false, x: win.x - out, y: win.y - out, w: win.w + out * 2, h: win.h + out * 2, radius: look.rounding + out };
+        return { address, monitor: m.name, focused, screen, area, win, inside: false, x: win.x - out, y: win.y - out, w: win.w + out * 2, h: win.h + out * 2, radius: look.rounding + out };
     if (full)
-        return { address, monitor: m.name, focused, screen, full: true, win: { x: 0, y: 0, w: screen.w, h: screen.h }, inside: true, x: 0, y: 0, w: screen.w, h: screen.h, radius: 0 };
+        return { address, monitor: m.name, focused, screen, area, full: true, win: { x: 0, y: 0, w: screen.w, h: screen.h }, inside: true, x: 0, y: 0, w: screen.w, h: screen.h, radius: 0 };
     const b = look.border;
     const x0 = Math.max(0, win.x - b), y0 = Math.max(0, win.y - b);
     const x1 = Math.min(screen.w, win.x + win.w + b), y1 = Math.min(screen.h, win.y + win.h + b);
-    return { address, monitor: m.name, focused, screen, win, inside: true, x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0), radius: look.rounding + b };
+    return { address, monitor: m.name, focused, screen, area, win, inside: true, x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0), radius: look.rounding + b };
 }
 
 /** @returns {GlowState} */
@@ -112,8 +122,6 @@ export function listen(s, peak, dtMs) {
 export const ATTACK_MS = 30;
 export const RELEASE_MS = 180;
 export const REST = 0.004;
-export const ONSET_RELEASE_MS = 160;
-export const ONSET_GAIN = 3.2;
 
 /** @param {GlowState | null | undefined} s @param {number} peak @param {number} dtMs @param {number} [attackMs] @param {number} [releaseMs] @returns {GlowState} */
 export function breathe(s, peak, dtMs, attackMs, releaseMs) {
@@ -122,14 +130,6 @@ export function breathe(s, peak, dtMs, attackMs, releaseMs) {
     const tau = l.v > was.glow ? (attackMs || ATTACK_MS) : (releaseMs || RELEASE_MS);
     const g = was.glow + (l.v - was.glow) * (1 - Math.exp(-Math.max(0, dtMs) / tau));
     return { noise: l.noise, top: l.top, glow: g < REST ? 0 : Math.min(1, g) };
-}
-
-/** @param {number} prev @param {number} before @param {number} after @param {number} dtMs @returns {number} */
-export function onset(prev, before, after, dtMs) {
-    const decay = Math.max(0, Number(prev) || 0) * Math.exp(-Math.max(0, Number(dtMs) || 0) / ONSET_RELEASE_MS);
-    const rise = Math.max(0, (Number(after) || 0) - (Number(before) || 0)) * ONSET_GAIN;
-    const v = Math.min(1, Math.max(decay, rise));
-    return v < REST ? 0 : v;
 }
 
 export const TARGET_STYLES = ['ring', 'edge-glow', 'off'];
@@ -178,15 +178,46 @@ export function ringLook(kind, seen) {
     return Object.assign(flat, base, { alpha, glowMax: live ? (s.light ? 0.3 : 0.45) : 0, breathes: live, sweep });
 }
 
-/** @param {number} w @param {number} h @returns {{ zoneH: number, bandH: number, sideW: number }} */
-export function edgeZone(w, h) {
-    const ww = Math.max(0, Number(w) || 0);
-    const hh = Math.max(0, Number(h) || 0);
-    if (ww <= 0 || hh <= 0) return { zoneH: 0, bandH: 0, sideW: 0 };
-    const zoneH = Math.min(hh, Math.round(Math.max(120, Math.min(hh * 0.4, 560))));
-    const bandH = Math.min(zoneH, Math.round(Math.max(50, Math.min(hh * 0.12, 170))));
-    const sideW = Math.min(Math.round(ww / 2), Math.round(Math.max(22, Math.min(ww * 0.035, 60))));
-    return { zoneH, bandH, sideW };
+export const EDGE_STYLES = ['trace', 'halo', 'aurora'];
+export const EDGE_REACH = 28;
+export const EDGE_INSET = 12;
+export const EDGE_ROOM_MIN = 5;
+
+/**
+ * @param {RingBox | null | undefined} box
+ * @param {(Rect | null | undefined)[] | null | undefined} near
+ * @param {{ border?: number, rounding?: number } | null | undefined} look
+ * @returns {EdgeFrame | null}
+ */
+export function edgeFrame(box, near, look) {
+    if (!box || !box.win || !box.screen) return null;
+    const b = box.full ? 0 : Math.max(0, Number(look && look.border) || 0);
+    const w = box.win;
+    const x0 = w.x - b, y0 = w.y - b, x1 = w.x + w.w + b, y1 = w.y + w.h + b;
+    const a = !box.full && box.area ? box.area : { x: 0, y: 0, w: box.screen.w, h: box.screen.h };
+    const room = { l: x0 - a.x, t: y0 - a.y, r: a.x + a.w - x1, b: a.y + a.h - y1 };
+    for (const n of box.full ? [] : near || []) {
+        if (!n) continue;
+        const nx0 = n.x - b, ny0 = n.y - b, nx1 = n.x + n.w + b, ny1 = n.y + n.h + b;
+        const rows = ny0 < y1 && ny1 > y0, cols = nx0 < x1 && nx1 > x0;
+        if (rows && nx1 <= x0) room.l = Math.min(room.l, x0 - nx1);
+        if (rows && nx0 >= x1) room.r = Math.min(room.r, nx0 - x1);
+        if (cols && ny1 <= y0) room.t = Math.min(room.t, y0 - ny1);
+        if (cols && ny0 >= y1) room.b = Math.min(room.b, ny0 - y1);
+    }
+    room.l = Math.max(0, room.l);
+    room.t = Math.max(0, room.t);
+    room.r = Math.max(0, room.r);
+    room.b = Math.max(0, room.b);
+    const radius = box.full ? 0 : Math.max(0, (Number(look && look.rounding) || 0) + b);
+    const tight = Object.values(room).some(v => v < EDGE_ROOM_MIN);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, radius, room, inner: (tight ? EDGE_INSET : 0) + Math.ceil(radius * 0.3) + 2 };
+}
+
+/** @param {number} phase @param {number} level @param {number} dtMs @returns {number} */
+export function travel(phase, level, dtMs) {
+    const v = Math.max(0, Math.min(1, Number(level) || 0));
+    return ((Number(phase) || 0) + (0.4 + 1.4 * v) * Math.max(0, Number(dtMs) || 0) / 1000) % 1;
 }
 
 /** @param {string} kind @param {LookSeen | null | undefined} [seen] */
@@ -194,32 +225,15 @@ export function edgeLook(kind, seen) {
     const s = seen || {};
     const motion = kind === 'command' ? COMMAND_MOTION : DICTATION_MOTION;
     const tickMs = s.battery ? BATTERY_TICK_MS : AC_TICK_MS;
-    const flat = Object.assign({ riseMin: 0.58, riseMax: 1.0, riseRest: 0.72, brightMin: 0.42, brightMax: 0.95, brightRest: 0.62, breathes: false, sweep: false, tickMs }, motion);
-    if (kind === 'private') return Object.assign(flat, { riseRest: 0.55, brightRest: s.light ? 0.42 : 0.36 });
-    if (s.contrast) {
-        const b = kind === 'writing' ? 0.72 : kind === 'done' || kind === 'failed' ? 0.92 : 0.80;
-        return Object.assign(flat, { riseRest: 0.72, brightRest: b });
-    }
-    if (kind === 'done') return Object.assign(flat, { riseRest: 0.86, brightRest: s.light ? 0.88 : 0.85 });
-    if (kind === 'failed') return Object.assign(flat, { riseRest: 0.86, brightRest: s.light ? 0.90 : 0.88 });
-    if (kind === 'writing') {
-        const sweep = !s.still && !s.battery;
-        return Object.assign(flat, { riseRest: sweep ? 0.76 : 0.72, brightRest: s.light ? 0.62 : 0.55, sweep });
-    }
+    const flat = Object.assign({ glowMin: 0.55, glowMax: 1, glowRest: 0.7, reach: EDGE_REACH, breathes: false, wave: false, sweep: false, tickMs }, motion);
+    if (kind === 'private') return Object.assign(flat, { glowRest: s.light ? 0.42 : 0.36, reach: Math.round(EDGE_REACH * 0.6) });
+    if (s.contrast) return Object.assign(flat, { glowRest: kind === 'writing' ? 0.8 : 0.95 });
+    if (kind === 'done' || kind === 'failed') return Object.assign(flat, { glowRest: 0.95 });
+    if (kind === 'writing') return Object.assign(flat, { glowRest: s.light ? 0.7 : 0.62, sweep: !s.still && !s.battery });
     const live = !!s.hearing && !s.still && (kind === 'listening' || kind === 'command' || kind === 'warn');
-    const sweep = kind === 'command' && !s.still && !s.battery;
-    if (s.battery) {
-        return Object.assign(flat, {
-            riseMin: 0.62, riseMax: 0.80, riseRest: 0.68,
-            brightMin: s.light ? 0.44 : 0.40, brightMax: s.light ? 0.76 : 0.72, brightRest: s.light ? 0.58 : 0.54,
-            breathes: live, sweep: false
-        });
-    }
-    return Object.assign(flat, {
-        riseMin: kind === 'command' ? 0.62 : 0.58, riseMax: kind === 'warn' ? 0.88 : 1.0, riseRest: 0.72,
-        brightMin: s.light ? 0.48 : 0.42, brightMax: s.light ? 0.88 : 0.95, brightRest: s.light ? 0.68 : 0.62,
-        breathes: live, sweep
-    });
+    if (s.battery) return Object.assign(flat, { glowMin: 0.5, glowMax: 0.8, glowRest: 0.65, reach: Math.round(EDGE_REACH * 0.75), breathes: live });
+    return Object.assign(flat, { glowMin: s.light ? 0.6 : 0.55, glowRest: s.light ? 0.78 : 0.7, breathes: live, wave: live,
+                                 sweep: kind === 'command' && !s.still });
 }
 
 export const VARIANTS = ['aurora', 'breathe', 'wave', 'ribbon', 'spectrum'];

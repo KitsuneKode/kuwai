@@ -16,7 +16,7 @@ def test_fullscreen_non_glass_surfaces_use_dotted_kuwai_namespace():
         "shell/modules/screensaver/Screensaver.qml": "kuwai.screensaver",
         "shell/modules/wallpaper/LiveWallpaper.qml": "kuwai.wallpaper",
         "shell/services/WallFx.qml": "kuwai.wallfx",
-        "shell/modules/lock/Lock.qml": "kuwai.fade",
+        "shell/modules/lock/IdleFade.qml": "kuwai.fade",
     }
     for path, ns in expected.items():
         found = extract_namespaces(path)

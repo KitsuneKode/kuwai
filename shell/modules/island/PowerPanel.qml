@@ -18,7 +18,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
-import Quickshell.Services.UPower
 import qs.config
 import qs.components
 import qs.services
@@ -40,10 +39,6 @@ FocusScope {
     property real held: 0                 // 0–1 of the current hold
     property string uptime: ""
     readonly property string user: { const u = Quickshell.env("USER") || ""; return u.charAt(0).toUpperCase() + u.slice(1); }
-    readonly property var battery: UPower.displayDevice
-    readonly property bool hasBattery: battery && battery.isLaptopBattery && battery.isPresent
-    readonly property int pct: hasBattery ? Math.round(battery.percentage > 1 ? battery.percentage : battery.percentage * 100) : 0
-    readonly property bool charging: hasBattery && battery.state === UPowerDeviceState.Charging
 
     implicitWidth: Theme.panelM
     // As tall as its tiles and hint (they grow with Text size; it was 236).
@@ -128,7 +123,12 @@ FocusScope {
         Column {
             anchors { left: face.right; leftMargin: 12; verticalCenter: parent.verticalCenter }
             Label { text: power.user; size: Theme.tHeadline; weight: Theme.wSemibold }
-            Label { text: power.uptime + (power.hasBattery ? "  ·  " + power.pct + "%" + (power.charging ? " " + Tr.t("charging") : !UPower.onBattery ? " " + Tr.t("plugged in") : "") : ""); size: Theme.tSub; color: Theme.textTertiary }
+            Row {
+                spacing: Theme.s2
+                Label { anchors.verticalCenter: parent.verticalCenter; text: power.uptime; size: Theme.tSub; color: Theme.textTertiary }
+                PowerGlyph { anchors.verticalCenter: parent.verticalCenter; place: "full"; ink: Theme.textSecondary; glyphSize: Theme.sp(Theme.glyphS); textSize: Theme.tSub }
+                Label { visible: Battery.present; anchors.verticalCenter: parent.verticalCenter; text: Battery.status; size: Theme.tSub; color: Theme.textTertiary }
+            }
         }
     }
 

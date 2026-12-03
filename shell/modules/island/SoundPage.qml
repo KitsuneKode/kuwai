@@ -54,7 +54,7 @@ Column {
         visible: page.rows.length > 0
         x: Theme.s3 + 2; width: parent.width - x * 2
         wrapMode: Text.Wrap
-        text: "When the output playing goes away, the next one here that's connected plays. Something new never takes the sound without asking."
+        text: "If one goes away, the next one plays"
         size: Theme.tFootnote
         color: Theme.textTertiary
     }
@@ -64,7 +64,7 @@ Column {
         SettingsRow {
             key: "soundSafeLevel"
             label: "First volume"
-            detail: "Where something new starts the first time it appears, so headphones never start loud"
+            detail: "So headphones never start loud"
             Segmented {
                 options: [20, 30, 40, 50].map(n => ({ id: String(n), label: n + " %" }))
                 current: String(Settings.soundSafeLevel)

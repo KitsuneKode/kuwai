@@ -1,8 +1,8 @@
 // Caffeine: the screen stays as it is (docs/IDLE.md): no screensaver unless
-// you chose it for Caffeine, no dim, no screens off, no sleep. The lock still
-// comes after Settings.idleAwakeLockMins away. It lasts an hour, until turned
-// off, or while charging (Settings.caffeineFor), survives a shell restart (a
-// file in $XDG_RUNTIME_DIR) and ends with the session.
+// you chose it for Caffeine, no dim, no lock, no screens off, no sleep, until
+// it ends. Super+L, the lid and a sleep still lock. It lasts an hour, until
+// turned off, or while charging (Settings.caffeineFor), survives a shell
+// restart (a file in $XDG_RUNTIME_DIR) and ends with the session.
 pragma Singleton
 
 import QtQuick

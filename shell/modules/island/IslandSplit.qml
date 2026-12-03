@@ -32,6 +32,7 @@ import Quickshell.Hyprland
 import "islandGestures.mjs" as IslandGestures
 import "islandCarousel.mjs" as IslandCarousel
 import "panelSwipe.mjs" as PanelSwipe
+import "hoverCard.mjs" as HoverCard
 import "../../services/approvals.mjs" as Ap
 
 Item {
@@ -302,6 +303,7 @@ Item {
         return keys.map(k => ({
             key: k,
             title: titleFor(k),
+            name: k === "agents" ? "Agents" : titleFor(k),
             state: stateFor(k) || "Hidden",
             icon: iconFor(k),
             source: sourceFor(k),
@@ -348,43 +350,23 @@ Item {
         : caffeinePill.shown && caffeinePill.hovered && Caffeine.on ? "caffeine"
         : customPill.shown && customPill.hovered && UserCapsules.items.length > 0 ? "custom"
         : ""
-    property string keptHoverKind: ""
-    property string pinnedHoverKind: ""
-    property bool cardHovered: false
-    Timer {
-        id: hoverOpenTimer
-        interval: Math.max(80, Settings.hoverDelay)
-        onTriggered: {
-            if (split.pillHoverKind !== "") split.keptHoverKind = split.pillHoverKind;
-        }
+    property var hoverMachine: HoverCard.CLOSED
+    readonly property string keptHoverKind: hoverMachine.kept
+    readonly property string pinnedHoverKind: hoverMachine.pinned
+    readonly property bool cardHovered: !!hoverDetailLoader.item && hoverDetailLoader.item.hovered
+    function hoverEvent(event, kind) {
+        const r = HoverCard.hoverStep(hoverMachine, event, { pill: pillHoverKind, card: cardHovered, out: hoverCardOut }, kind || "");
+        if (r.state.kept !== hoverMachine.kept || r.state.pinned !== hoverMachine.pinned) hoverMachine = r.state;
+        if (r.open === "restart") hoverOpenTimer.restart(); else if (r.open === "stop") hoverOpenTimer.stop();
+        if (r.grace === "restart") hoverGrace.restart(); else if (r.grace === "stop") hoverGrace.stop();
     }
-    onPillHoverKindChanged: {
-        if (pillHoverKind !== "") {
-            hoverGrace.stop();
-            if (keptHoverKind !== "" || hoverCardOut) {
-                hoverOpenTimer.stop();
-                keptHoverKind = pillHoverKind;
-            } else {
-                hoverOpenTimer.restart();
-            }
-        } else {
-            hoverOpenTimer.stop();
-            if (!cardHovered && pinnedHoverKind === "") hoverGrace.restart();
-        }
-    }
-    onCardHoveredChanged: {
-        if (cardHovered) hoverGrace.stop();
-        else if (pillHoverKind === "" && pinnedHoverKind === "") hoverGrace.restart();
-    }
+    Timer { id: hoverOpenTimer; interval: Math.max(80, Settings.hoverDelay); onTriggered: split.hoverEvent("opened") }
+    Timer { id: hoverGrace; interval: Theme.hoverLeaveMs; onTriggered: split.hoverEvent("grace") }
+    onPillHoverKindChanged: hoverEvent("pill")
+    onCardHoveredChanged: hoverEvent("card")
     onAtRestChanged: if (!atRest) closeHoverCard()
-    Timer { id: hoverGrace; interval: Theme.hoverLeaveMs; onTriggered: { split.keptHoverKind = ""; } }
-    function pinHoverCard(kind) {
-        hoverOpenTimer.stop();
-        hoverGrace.stop();
-        pinnedHoverKind = pinnedHoverKind === kind ? "" : kind;
-        keptHoverKind = pinnedHoverKind;
-    }
-    function closeHoverCard() { hoverOpenTimer.stop(); hoverGrace.stop(); keptHoverKind = ""; pinnedHoverKind = ""; cardHovered = false; }
+    function pinHoverCard(kind) { hoverEvent("pin", kind); }
+    function closeHoverCard() { hoverEvent("close"); }
     function askOf(sess) {
         const r = sess && sess.pane && sess.pane.raw ? sess.pane.raw : null;
         const hook = r ? Kittymux.askFor(r) : null;
@@ -671,6 +653,16 @@ Item {
             if (p.visible && p.enabled && x >= p.x - m && x <= p.x + p.width + m && y >= p.y - m && y <= p.y + p.height + m) return true;
         for (const b of [leftBud, rightBud])
             if (b.visible && b.enabled && x >= b.x - m && x <= b.x + b.width + m && y >= b.y - m && y <= b.y + b.height + m) return true;
+        return false;
+    }
+
+    function cardAt(x, y) {
+        const c = hoverCardItem;
+        return !!c && hoverCardShown && x >= c.x && x <= c.x + c.width && y >= c.y && y <= c.y + c.height;
+    }
+    function laneAt(x, margin) {
+        for (const p of pills)
+            if (p.visible && p.enabled && !p.belowNotch && x >= p.x - margin && x <= p.x + p.width + margin) return true;
         return false;
     }
 
@@ -1302,6 +1294,7 @@ Item {
         SysMarks {
             id: sysMarks
             bar: split.bar
+            interactive: false
             showLimit: false
             showUpdates: false
             suppressTip: true
@@ -1318,6 +1311,7 @@ Item {
         SysMarks {
             id: updatesMarks
             bar: split.bar
+            interactive: false
             showLimit: false
             showWarn: false
             suppressTip: true
@@ -1518,6 +1512,7 @@ Item {
             anchors.fill: parent
             opacity: split.hoverFade
             readonly property Item card: hoverCard
+            readonly property bool hovered: cardHover.hovered
             Item {
                 id: hoverCard
                 focus: split.pinnedHoverKind !== ""
@@ -1548,7 +1543,7 @@ Item {
                     if (rows.length) choose(rows[i]);
                     e.accepted = true;
                 }
-                HoverHandler { onHoveredChanged: split.cardHovered = hovered }
+                HoverHandler { id: cardHover }
                 property int hot: -1
                 readonly property bool floats: true
                 readonly property string kind: split.heldHoverKind

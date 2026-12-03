@@ -117,6 +117,7 @@ Singleton {
     readonly property int s3: 12
     readonly property int s4: 16
     readonly property int s5: 24
+    readonly property int hitMin: 24
 
     readonly property color textPrimary: Qt.rgba(1, 1, 1, 0.96)
     readonly property color textSecondary: Qt.rgba(1, 1, 1, contrast ? 0.88 : 0.72)
@@ -599,14 +600,19 @@ Singleton {
     readonly property bool userReduce: prefs.reduceMotion
     readonly property bool envReduce: Quickshell.env("KUWAI_REDUCE_MOTION") === "1"
     property bool hyprStill: false
+    property int hyprRounding: 25
+    property int hyprBorder: 3
     function setReduceMotion(on) { prefs.reduceMotion = on; }
     Process {
         id: stillProbe
         running: true
-        command: ["hyprctl", "getoption", "animations:enabled", "-j"]
+        command: ["sh", "-c", 'hyprctl getoption animations:enabled -j; printf "\\036"; hyprctl getoption decoration:rounding -j; printf "\\036"; hyprctl getoption general:border_size -j']
         stdout: StdioCollector {
             onStreamFinished: {
-                try { root.hyprStill = JSON.parse(text).int === 0; } catch (e) {}
+                const parts = text.split("\x1e");
+                try { root.hyprStill = JSON.parse(parts[0]).int === 0; } catch (e) {}
+                try { const r = JSON.parse(parts[1]).int; if (r >= 0) root.hyprRounding = r; } catch (e) {}
+                try { const b = JSON.parse(parts[2]).int; if (b >= 0) root.hyprBorder = b; } catch (e) {}
             }
         }
     }

@@ -110,7 +110,7 @@ FocusScope {
         }
         if (event.key === Qt.Key_Down) current = (current + 1) % sections.length;
         else if (event.key === Qt.Key_Up) current = (current + sections.length - 1) % sections.length;
-        else if (event.key === Qt.Key_PageDown) pageFlick.contentY = Math.min(Math.max(0, pageFlick.contentHeight - pageFlick.height), pageFlick.contentY + pageFlick.height * 0.85);
+        else if (event.key === Qt.Key_PageDown) pageFlick.contentY = Math.min(Math.max(0, pageFlick.contentHeight + pageFlick.bottomMargin - pageFlick.height), pageFlick.contentY + pageFlick.height * 0.85);
         else if (event.key === Qt.Key_PageUp) pageFlick.contentY = Math.max(0, pageFlick.contentY - pageFlick.height * 0.85);
         else return;
         event.accepted = true;
@@ -295,8 +295,9 @@ FocusScope {
                         id: chip
                         x: 8; anchors.verticalCenter: parent.verticalCenter
                         width: Theme.sp(24); height: Theme.sp(24); radius: Theme.r1
-                        color: item.modelData.tint
-                        Icon { anchors.centerIn: parent; nerd: item.modelData.glyph; size: Theme.sp(Theme.tBody); color: Theme.inkOnFill(item.modelData.tint) }
+                        color: item.on ? Theme.accent : Theme.wash(2)
+                        Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                        Icon { anchors.centerIn: parent; nerd: item.modelData.glyph; size: Theme.sp(Theme.tBody); color: item.on ? Theme.onAccent : Theme.textSecondary }
                     }
                     Label { id: sideLabel; anchors { left: chip.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                     wrapMode: Text.Wrap; maximumLineCount: 2
@@ -337,15 +338,15 @@ FocusScope {
                         id: resChip
                         x: 8; anchors.verticalCenter: parent.verticalCenter
                         width: Theme.sp(22); height: Theme.sp(22); radius: Theme.r1
-                        color: res.modelData.section.tint
-                        Icon { anchors.centerIn: parent; nerd: res.modelData.section.glyph; size: Theme.sp(Theme.tSub); color: Theme.inkOnFill(res.modelData.section.tint) }
+                        color: Theme.wash(2)
+                        Icon { anchors.centerIn: parent; nerd: res.modelData.section.glyph; size: Theme.sp(Theme.tSub); color: Theme.textSecondary }
                     }
                     Column {
                         id: resText
                         anchors { left: resChip.right; leftMargin: 10; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                         spacing: 1
                         Label {
-                            width: parent.width; elide: Text.ElideRight
+                            width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                             text: res.modelData.row ? res.modelData.row.label : res.modelData.section.label
                             size: Theme.tBody; weight: res.on ? Theme.wMedium : Theme.wRegular
                         }
@@ -403,8 +404,8 @@ FocusScope {
             id: pageFlick
             x: 28; y: saveStatus.visible ? saveStatus.y + saveStatus.height + 12 : Math.max(62, heading.y + heading.height + 16)
             width: parent.width - 56
-            height: parent.height - y - Theme.s5
-            bottomMargin: Theme.s2
+            height: parent.height - y - Theme.s2
+            bottomMargin: Theme.s5
             contentHeight: page.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -427,7 +428,7 @@ FocusScope {
             spacing: 18
             SettingsGroup {
                 SettingsRow {
-                    label: "Top bar"; detail: "The island replaces Waybar; switch back any time"
+                    label: "Top bar"; detail: "The island, or Waybar"
                     Segmented {
                         options: [{ id: "waybar", label: "Waybar" }, { id: "island", label: "Island" }]
                         current: Settings.bar
@@ -436,7 +437,7 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "islandStyle"
-                    label: "Shape"; detail: "A floating island, or a notch hanging from the top edge"
+                    label: "Shape"; detail: "Floating, or hanging from the top"
                     Segmented {
                         options: [{ id: "floating", label: "Island" }, { id: "notch", label: "Notch" }]
                         current: Settings.islandStyle
@@ -445,7 +446,7 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "islandSplit"
-                    label: "Separate pills"; detail: "Agents, T3 and system news float in small capsules either side of the island, and music steps into one while something else has it"
+                    label: "Separate pills"; detail: "Agents, music and news beside the island"
                     Toggle { on: Settings.islandSplit; onToggled: Settings.set("islandSplit", !Settings.islandSplit) }
                 }
                 SettingsRow {
@@ -460,7 +461,7 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "workspaceCount"
-                    label: "Workspaces shown"; detail: "At least this many; more appear as they fill"
+                    label: "Workspaces shown"; detail: "More appear as they fill"
                     Segmented {
                         options: [3, 5, 7, 10].map(n => ({ id: String(n), label: String(n) }))
                         current: String(Settings.workspaceCount)
@@ -469,13 +470,13 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "limitAlerts"
-                    label: "Limit alerts in the notch"; detail: "A moment when an agent's usage window nears its cap; a mark on the notch while one is used up, until it resets"
+                    label: "Limit alerts in the notch"; detail: "When an agent nears or hits its cap"
                     Toggle { on: Settings.limitAlerts; onToggled: Settings.set("limitAlerts", !Settings.limitAlerts) }
                 }
                 SettingsRow {
                     key: "limitThreshold"
                     visible: Settings.limitAlerts
-                    label: "Alert at"; detail: "How much of a window is used before the notch says so"
+                    label: "Alert at"; detail: "How much is used first"
                     Segmented {
                         options: [70, 80, 90].map(n => ({ id: String(n), label: n + "%" }))
                         current: String(Settings.limitThreshold)
@@ -484,7 +485,7 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "agentBudget"
-                    label: "Daily agent budget"; detail: "An estimate at list prices from T3 Code's records; the Agents panel says when today passes it, each row says what its thread cost"
+                    label: "Daily agent budget"; detail: "Estimated at list prices"
                     Segmented {
                         options: [0, 10, 25, 50, 100].map(n => ({ id: String(n), label: n ? "$" + n : "Off" }))
                         current: String(Settings.agentBudget)
@@ -496,12 +497,12 @@ FocusScope {
                 title: "On hover"
                 SettingsRow {
                     key: "restMedia"
-                    label: "Music at rest"; detail: "Tiny art and bars beside the island while something plays"
+                    label: "Music at rest"; detail: "Art and bars beside the island"
                     Toggle { on: Settings.restMedia; onToggled: Settings.set("restMedia", !Settings.restMedia) }
                 }
                 SettingsRow {
                     key: "restWeather"
-                    label: "Weather"; detail: "In the island, for " + (Settings.weatherLocation || ((Weather.place ? Weather.place : "where you are") + ", found from your connection"))
+                    label: "Weather"; detail: "For " + (Settings.weatherLocation || Weather.place || "where you are")
                     Toggle { on: Settings.restWeather; onToggled: Settings.set("restWeather", !Settings.restWeather) }
                 }
                 SettingsRow {
@@ -511,7 +512,7 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "hoverView"
-                    label: "Hover shows"; detail: Settings.hoverView === "full" ? "Everything at once: the app, workspaces, time, music, machine and status" : "A glance (app, time, music); click it for everything. Super+Alt+I opens everything too"
+                    label: "Hover shows"; detail: Settings.hoverView === "full" ? "Everything at once" : "A glance; click for everything"
                     Segmented {
                         options: [{ id: "glance", label: "A glance" }, { id: "full", label: "Everything" }]
                         current: Settings.hoverView
@@ -520,7 +521,7 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "hoverDelay"
-                    label: "Hover delay"; detail: "How long the pointer rests before the island grows"
+                    label: "Hover delay"; detail: "Before the island grows"
                     Segmented {
                         options: [0, 120, 220, 400].map(n => ({ id: String(n), label: n ? n + " ms" : "None" }))
                         current: String(Settings.hoverDelay)
@@ -542,7 +543,7 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "showSeconds"
-                    label: "Show seconds"; detail: "The clock wakes every second instead of every five"
+                    label: "Show seconds"; detail: "Wakes the clock every second"
                     Toggle { on: Settings.showSeconds; onToggled: Settings.set("showSeconds", !Settings.showSeconds) }
                 }
             }
@@ -556,7 +557,7 @@ FocusScope {
                 SettingsRow {
                     key: "notifSurface"
                     label: "Where they appear"
-                    detail: Settings.notifSurface === "both" ? "In the island and as a toast" : "One place each: urgent, warnings and replies in the island; the rest as a toast; low ones only in the center"
+                    detail: Settings.notifSurface === "both" ? "In the island and as a toast" : "Urgent in the island, the rest as toasts"
                     Segmented {
                         options: [{ id: "one", label: "One place" }, { id: "both", label: "Both" }]
                         current: Settings.notifSurface
@@ -566,9 +567,9 @@ FocusScope {
                 SettingsRow {
                     key: "notifFullscreen"
                     label: "In fullscreen"
-                    detail: Settings.notifFullscreen === "off" ? "Nothing interrupts a fullscreen app; it all waits in the center"
-                          : Settings.notifFullscreen === "critical" ? "Only critical ones grow the notch over the game or film"
-                          : "The notch grows for critical ones, warnings and people you can reply to; the rest wait"
+                    detail: Settings.notifFullscreen === "off" ? "Everything waits in the center"
+                          : Settings.notifFullscreen === "critical" ? "Only critical ones show"
+                          : "Critical, warnings and messages show"
                     Segmented {
                         options: [{ id: "important", label: "Important" }, { id: "critical", label: "Critical" }, { id: "off", label: "Off" }]
                         current: Settings.notifFullscreen
@@ -578,10 +579,9 @@ FocusScope {
                 SettingsRow {
                     key: "notifPrivacy"
                     label: "Message privacy"
-                    detail: (Settings.notifPrivacy === "always" ? "Chats, mail and texts show who sent them, not what, until you open them"
-                          : Settings.notifPrivacy === "never" ? "Chats, mail and texts show in full, the lock screen too"
-                          : "Chats, mail and texts show on your desktop; the lock screen shows only who sent them")
-                          + (Settings.notifPrivateSenders ? "  ·  Kept private: " + Settings.notifPrivateSenders : "  ·  Passwords and card numbers stay hidden; nothing shows while you share your screen")
+                    detail: Settings.notifPrivacy === "always" ? "Messages show only who sent them"
+                          : Settings.notifPrivacy === "never" ? "Messages show in full everywhere"
+                          : "The lock screen shows only the sender"
                     Segmented {
                         options: [{ id: "lock", label: "Lock screen" }, { id: "always", label: "Always" }, { id: "never", label: "Never" }]
                         current: Settings.notifPrivacy
@@ -591,7 +591,7 @@ FocusScope {
                 SettingsRow {
                     key: "notifToastInstantOpen"
                     label: "Toast opens on first click"
-                    detail: Settings.notifToastInstantOpen ? "Tap a toast to open or run its default action" : "Tap to preview, then Open (center and island peek stay explicit)"
+                    detail: Settings.notifToastInstantOpen ? "A click opens it" : "A click previews it first"
                     Toggle {
                         on: Settings.notifToastInstantOpen
                         onToggled: Settings.set("notifToastInstantOpen", !Settings.notifToastInstantOpen)
@@ -600,7 +600,7 @@ FocusScope {
                 SettingsRow {
                     key: "notifEngageReply"
                     label: "Reply when toast opens"
-                    detail: Settings.notifEngageReply ? "Engaging a replyable toast focuses the reply field" : "Show Open and Reply chips first"
+                    detail: Settings.notifEngageReply ? "Opens straight to the reply field" : "Shows Open and Reply first"
                     Toggle {
                         on: Settings.notifEngageReply
                         onToggled: Settings.set("notifEngageReply", !Settings.notifEngageReply)
@@ -609,20 +609,13 @@ FocusScope {
                 SettingsRow {
                     key: "notifKeepSeenHours"
                     label: "Keep seen notifications"
-                    detail: "How long dismissed-but-unread rows stay in the center"
+                    detail: "Dismissed but unread, in the center"
                     Segmented {
                         options: [{ id: "6", label: "6 h" }, { id: "24", label: "1 day" }, { id: "72", label: "3 days" }, { id: "0", label: "Never" }]
                         current: String(Settings.notifKeepSeenHours)
                         onPicked: id => Settings.set("notifKeepSeenHours", Number(id))
                     }
                 }
-            }
-            Label {
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: "A notification you click, answer or open from the center leaves the list, and so does one the app withdraws (you read it there)."
-                size: Theme.tSub
-                color: Theme.textTertiary
             }
         }
     }
@@ -632,7 +625,7 @@ FocusScope {
             spacing: 18
             SettingsGroup {
                 SettingsRow {
-                    label: "Local assistant"; detail: Settings.assistantOptIn ? "Super+Ctrl+Shift+A opens the overlay (Ollama)" : "Off until you turn this on"
+                    label: "Local assistant"; detail: Settings.assistantOptIn ? "Opens with Super+Ctrl+Shift+A" : "Off"
                     Toggle {
                         on: Settings.assistantOptIn
                         onToggled: {
@@ -644,12 +637,12 @@ FocusScope {
                 SettingsRow {
                     key: "assistantTerminal"
                     label: "Include the terminal's last command"
-                    detail: "When you snapshot a terminal: its last command and output go to the assistant (secrets removed). Off: only its folder"
+                    detail: "Last command and output, secrets removed"
                     Toggle { on: Settings.assistantTerminal; onToggled: Settings.set("assistantTerminal", !Settings.assistantTerminal) }
                 }
                 SettingsRow {
                     label: "Crash diagnosis"
-                    detail: "Coredump toasts offer Diagnose → local assistant only; nothing sent upstream without you"
+                    detail: "Crashes offer Diagnose, on this computer"
                 }
             }
         }
@@ -661,9 +654,9 @@ FocusScope {
             SettingsGroup {
                 SettingsRow {
                     label: "Reduce motion"
-                    detail: Theme.envReduce ? "On for this session (KUWAI_REDUCE_MOTION)"
-                        : Theme.hyprStill && !Theme.userReduce ? "On while your desktop mode keeps animations off (Gaming, Battery)"
-                        : "Fades instead of slides and springs; digits change without rolling"
+                    detail: Theme.envReduce ? "On for this session"
+                        : Theme.hyprStill && !Theme.userReduce ? "On in Gaming and Battery modes"
+                        : "Fades instead of slides"
                     Toggle { on: Theme.reduceMotion; enabled: !Theme.envReduce && !(Theme.hyprStill && !Theme.userReduce); onToggled: Theme.setReduceMotion(!Theme.reduceMotion) }
                 }
             }
@@ -671,12 +664,12 @@ FocusScope {
                 title: "Seeing"
                 SettingsRow {
                     key: "highContrast"
-                    label: "Increase contrast"; detail: "Secondary text brighter, edges stronger, the glass nearly opaque (less of what's behind shows through)"
+                    label: "Increase contrast"; detail: "Brighter text, stronger edges, solid glass"
                     Toggle { on: Settings.highContrast; label: "Increase contrast"; onToggled: Settings.set("highContrast", !Settings.highContrast) }
                 }
                 SettingsRow {
                     key: "textScale"
-                    label: "Text size"; detail: "Every label in the shell; rows grow with it"
+                    label: "Text size"; detail: "Every label in the shell"
                     Segmented {
                         options: [{ id: "1", label: "100 %" }, { id: "1.1", label: "110 %" }, { id: "1.2", label: "120 %" }, { id: "1.5", label: "150 %" }, { id: "2", label: "200 %" }]
                         current: String(Settings.textScale)
@@ -744,7 +737,7 @@ FocusScope {
                 SettingsRow {
                     key: "appsUseKuwaiFonts"
                     label: "Apps use kuwai’s fonts"
-                    detail: "Match desktop apps and browsers to your font choices"
+                    detail: "Apps and browsers match these fonts"
                     Toggle {
                         on: Settings.appsUseKuwaiFonts
                         onToggled: Settings.set("appsUseKuwaiFonts", !on)
@@ -777,7 +770,7 @@ FocusScope {
             SettingsGroup {
                 SettingsRow {
                     label: "Layouts"
-                    detail: kbPage.layouts.length > 1 ? kbPage.layouts.join(" · ") + " (the first is the default)" : "One layout; pick more to switch between them"
+                    detail: kbPage.layouts.length > 1 ? kbPage.layouts.join(" · ") : "Pick more to switch between them"
                 }
                 Flow {
                     width: parent.width
@@ -796,7 +789,7 @@ FocusScope {
                     }
                 }
                 SettingsRow {
-                    label: "Switch layouts with"; detail: "Or any other: kuwai keyboard us,de --switch …"
+                    label: "Switch layouts with"; detail: "Or any other combination"
                     Segmented {
                         options: [{ id: "none", label: "Off" }, { id: "alt-shift", label: "Alt+Shift" }, { id: "win-space", label: "Super+Space" }, { id: "caps", label: "Caps Lock" }]
                         current: kbPage.kv.kb_switch || "none"
@@ -828,7 +821,7 @@ FocusScope {
                 SettingsRow {
                     key: "fKeys"
                     label: "F7 to F10"
-                    detail: Settings.fKeys === "plain" ? "Apps get F7 to F10; brightness stays on its own keys, and dictation on Super+Ctrl+D" : "F7 dims and F8 brightens; F9 and F10 are dictation’s. Plain leaves all four to apps: games, editors, or an Fn row that sends its own"
+                    detail: Settings.fKeys === "plain" ? "F7 to F10 go to apps" : "Brightness on F7, F8; dictation on F9, F10"
                     Segmented {
                         options: [{ id: "actions", label: "Actions" }, { id: "plain", label: "Plain" }]
                         current: Settings.fKeys
@@ -837,14 +830,14 @@ FocusScope {
                 }
                 SettingsRow {
                     label: "Shortcuts"
-                    detail: "Give any of kuwai's actions keys of your own"
+                    detail: "Your own keys for any action"
                     Button { height: Theme.sp(30); size: Theme.tSub; text: "Change shortcuts"; onClicked: settings.goTo("shortcuts") }
                 }
             }
             SettingsGroup {
                 SettingsRow {
                     label: "Input method"
-                    detail: "fcitx5 (or ibus) for Japanese, Chinese, Korean, Indic scripts; applies after a reload"
+                    detail: "Japanese, Chinese, Korean, Indic"
                     Toggle {
                         on: kbPage.kv["feature.input_method"] === "on"
                         onToggled: Quickshell.execDetached([kbPage.kuwai, "feature", "input_method", kbPage.kv["feature.input_method"] === "on" ? "off" : "on"])
@@ -886,7 +879,7 @@ FocusScope {
                 title: "Pointer"
                 SettingsRow {
                     label: "Speed"
-                    detail: "How far the pointer goes for a move of the mouse or a slide on the trackpad"
+                    detail: "How far the pointer moves"
                     Slider {
                         Layout.fillWidth: true; Layout.preferredWidth: Theme.sp(180); Layout.maximumWidth: Theme.sp(180); implicitHeight: Theme.sp(28)
                         from: -1; to: 1
@@ -897,7 +890,7 @@ FocusScope {
                 }
                 SettingsRow {
                     label: "Acceleration"
-                    detail: "Faster moves go further. Off: the same distance every time (most gamers' choice)"
+                    detail: "Faster moves go further"
                     Segmented {
                         options: [{ id: "flat", label: "Off" }, { id: "adaptive", label: "On" }]
                         current: ptCol.get("accel")
@@ -906,7 +899,7 @@ FocusScope {
                 }
                 SettingsRow {
                     label: "Natural scrolling with a mouse"
-                    detail: "The page follows the wheel, as on a touch screen"
+                    detail: "The page follows the wheel"
                     Toggle { on: ptCol.get("mouse-natural") === "on"; onToggled: ptCol.set("mouse-natural", on ? "off" : "on") }
                 }
             }
@@ -919,7 +912,7 @@ FocusScope {
                 }
                 SettingsRow {
                     label: "Tap to click"
-                    detail: "A light tap clicks; two fingers right-click"
+                    detail: "Two fingers right-click"
                     Toggle { on: ptCol.get("tap") === "on"; onToggled: ptCol.set("tap", on ? "off" : "on") }
                 }
                 SettingsRow {
@@ -1018,7 +1011,7 @@ FocusScope {
                 visible: dpCol.screens.length === 0 && dpCol.read
                 icon: "warning"
                 title: "Couldn't read your screens"
-                detail: "Hyprland didn't answer"
+                detail: ""
                 action: "Try again"
                 onActed: { dpCol.read = false; dpCol.load(); }
             }
@@ -1084,16 +1077,10 @@ FocusScope {
                     SettingsRow {
                         visible: scrGroup.modelData.changed
                         label: "Changed here"
-                        detail: "Over what monitors.lua says for this screen"
-                        Button { height: Theme.sp(30); size: Theme.tSub; text: "Use monitors.lua"; onClicked: dpCol.set(scrGroup.modelData.name, "reset", "", "") }
+                        detail: "Differs from the saved layout"
+                        Button { height: Theme.sp(30); size: Theme.tSub; text: "Use saved"; onClicked: dpCol.set(scrGroup.modelData.name, "reset", "", "") }
                     }
                 }
-            }
-            Label {
-                width: parent.width
-                wrapMode: Text.Wrap
-                text: "Monitor positions and defaults live in your monitors config."
-                size: Theme.tFootnote; color: Theme.textTertiary
             }
         }
     }
@@ -1112,9 +1099,9 @@ FocusScope {
                     id: styleRow
                     readonly property string style: Settings.islandTucked ? "hidden" : Settings.islandRest === "full" ? "full" : "minimal"
                     label: "Style"
-                    detail: style === "hidden" ? "Hidden until you near the top edge, press Ctrl+Alt+W, or something needs you"
-                          : style === "full" ? "Workspaces, time, and status always visible"
-                          : "Time and live activities only; near top edge for full bar"
+                    detail: style === "hidden" ? "Shows near the top or when needed"
+                          : style === "full" ? "Workspaces, time and status"
+                          : "Time and live activities"
                     Segmented {
                         options: [{ id: "minimal", label: "Minimal" }, { id: "hidden", label: "Hidden" }, { id: "full", label: "Everything" }]
                         current: styleRow.style
@@ -1126,11 +1113,11 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "islandProximity"
-                    label: "Reveal on approach"; detail: Settings.islandProximity ? "Appears as the pointer nears the top edge" : "Appears only when touching the top edge"
+                    label: "Reveal on approach"; detail: Settings.islandProximity ? "As the pointer nears the top" : "Only at the top edge"
                     Toggle { on: Settings.islandProximity; onToggled: Settings.set("islandProximity", !Settings.islandProximity) }
                 }
                 SettingsRow {
-                    label: "Quick switch"; detail: "First in hover shelf: " + (({ caffeine: "Caffeine", dnd: "Do Not Disturb", focus: "Do Not Disturb", mic: "Microphone", speaker: "Sound", night: "Night Shift", display: "Display", assistant: "Assistant" })[Settings.quickPrimary || "caffeine"] || Settings.quickPrimary) + " · hold another to swap"
+                    label: "Quick switch"; detail: "First: " + (({ caffeine: "Caffeine", dnd: "Do Not Disturb", focus: "Do Not Disturb", mic: "Microphone", speaker: "Sound", night: "Night Shift", display: "Display", assistant: "Assistant" })[Settings.quickPrimary || "caffeine"] || Settings.quickPrimary)
                 }
             }
             SettingsGroup {
@@ -1152,12 +1139,12 @@ FocusScope {
                 title: "Meetings"
                 SettingsRow {
                     key: "meetingsInIsland"
-                    label: "Meetings in the island"; detail: Settings.meetingsInIsland ? "Active meetings show in the island with time, audio level and live captions; click for transcript, speakers and notes" : "Meetings stay in their own window while the island shows only live activity"
+                    label: "Meetings in the island"; detail: Settings.meetingsInIsland ? "Time, level and captions in the island" : "In their own window"
                     Toggle { on: Settings.meetingsInIsland; label: "Meetings in the island"; onToggled: Settings.set("meetingsInIsland", !Settings.meetingsInIsland) }
                 }
                 SettingsRow {
                     key: "meetingOffers"
-                    label: "Offer to record calls"; detail: "Asks once when a call starts; never records automatically"
+                    label: "Offer to record calls"; detail: "Asks once; never records on its own"
                     Toggle { on: Settings.meetingOffers; label: "Offer to record calls"; onToggled: Settings.set("meetingOffers", !Settings.meetingOffers) }
                 }
                 SettingsRow {
@@ -1169,7 +1156,7 @@ FocusScope {
                 title: "Idle projects"
                 SettingsRow {
                     key: "sweepMark"
-                    label: "Idle projects mark"; detail: "Show a mark when Sweep finds reclaimable build folders"
+                    label: "Idle projects mark"; detail: "When old build folders can go"
                     Toggle { on: Settings.sweepMark; label: "Idle projects mark"; onToggled: Settings.set("sweepMark", !Settings.sweepMark) }
                 }
                 SettingsRow {
@@ -1195,7 +1182,7 @@ FocusScope {
                 title: "Wellbeing"
                 SettingsRow {
                     key: "breakReminders"
-                    label: "Break reminders"; detail: "Gentle nudge after long stretches; 5 min idle or lock resets"
+                    label: "Break reminders"; detail: "A nudge after long stretches"
                     Toggle { on: Settings.breakReminders; label: "Break reminders"; onToggled: Settings.set("breakReminders", !Settings.breakReminders) }
                 }
                 SettingsRow {
@@ -1210,7 +1197,7 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "sleepReminder"
-                    label: "Bedtime nudge"; detail: "Wind-down reminder past this hour (up to 3, 45 min apart)"
+                    label: "Bedtime nudge"; detail: "A wind-down nudge past this hour"
                     Toggle { on: Settings.sleepReminder; label: "Bedtime nudge"; onToggled: Settings.set("sleepReminder", !Settings.sleepReminder) }
                 }
                 SettingsRow {
@@ -1227,7 +1214,7 @@ FocusScope {
             SettingsGroup {
                 SettingsRow {
                     key: "idleOwner"
-                    label: "Who handles idle"; detail: Idle.ownerError || (Idle.confirmedOwner === "shell" ? "Kuwai dims, locks and sleeps on its own schedule." : "Managed externally by your custom idle config; the timers below don't apply.")
+                    label: "Who handles idle"; detail: Idle.ownerError || (Idle.confirmedOwner === "shell" ? "Kuwai dims, locks and sleeps" : "Your own setup; timers below are off")
                     Segmented {
                         options: [{ id: "shell", label: "Kuwai" }, { id: "hypridle", label: "External" }]
                         current: Settings.idleOwner
@@ -1242,15 +1229,15 @@ FocusScope {
                 SettingsRow {
                     key: "idleScreensWhileWork"
                     label: "Keep screens on while work runs"
-                    detail: "Dims and locks on AC without turning monitors off while agents or updates run"
+                    detail: "While agents or updates run, on power"
                     Toggle { on: Settings.idleScreensWhileWork; onToggled: Settings.set("idleScreensWhileWork", !Settings.idleScreensWhileWork) }
                 }
                 SettingsRow {
                     key: "caffeineMode"
                     label: "Keep awake"
-                    detail: Settings.caffeineMode === "login" ? "Caffeine starts automatically at login"
-                          : Settings.caffeineMode === "work" ? "Skip sleep on AC while agents or updates run"
-                          : "Only when Caffeine is toggled on"
+                    detail: Settings.caffeineMode === "login" ? "Caffeine starts at login"
+                          : Settings.caffeineMode === "work" ? "No sleep on power while work runs"
+                          : "Only while Caffeine is on"
                     Segmented {
                         options: [{ id: "manual", label: "Manual" }, { id: "login", label: "At login" }, { id: "work", label: "While work runs" }]
                         current: Settings.caffeineMode
@@ -1260,7 +1247,7 @@ FocusScope {
                 SettingsRow {
                     key: "caffeineFor"
                     label: "Caffeine lasts"
-                    detail: Caffeine.on ? "On now, " + Caffeine.endsText : "No screensaver, dim or screens off while it's on"
+                    detail: Caffeine.on ? "On now, " + Caffeine.endsText : "Keeps the screens on"
                     Segmented {
                         options: [{ id: "hour", label: "1 hour" }, { id: "until", label: "Until off" }, { id: "charging", label: "While charging" }]
                         current: Settings.caffeineFor
@@ -1270,7 +1257,7 @@ FocusScope {
                 SettingsRow {
                     key: "idleAwakeLockMins"
                     label: "When kept awake, lock after"
-                    detail: "With Caffeine, a film or a call holding the screen on, it still locks after this long with no input"
+                    detail: "Not with Caffeine, in a call or while a film plays"
                     Segmented {
                         options: [{ id: "30", label: "30 min" }, { id: "60", label: "1 h" }, { id: "120", label: "2 h" }, { id: "240", label: "4 h" }]
                         current: String(Settings.idleAwakeLockMins)
@@ -1283,7 +1270,7 @@ FocusScope {
                 opacity: Settings.idleOwner === "shell" ? 1 : 0.45
                 SettingsRow { key: "idleDimAc"; label: "Dim the screen"; SecondsChoice { key: "idleDimAc"; values: [120, 180, 300, 0] } }
                 SettingsRow { key: "idleLockAc"; label: "Lock"; SecondsChoice { key: "idleLockAc"; values: [180, 300, 900, 0] } }
-                SettingsRow { key: "idleOffAc"; label: "Screen off"; SecondsChoice { key: "idleOffAc"; values: [240, 300, 600, 1800, 0] } }
+                SettingsRow { key: "idleOffAc"; label: "Screen off"; detail: "On the lock screen"; SecondsChoice { key: "idleOffAc"; values: [300, 600, 1200, 1800, 0] } }
                 SettingsRow { key: "idleSleepAc"; label: "Sleep"; SecondsChoice { key: "idleSleepAc"; values: [1800, 3600, 0] } }
             }
             SettingsGroup {
@@ -1291,12 +1278,8 @@ FocusScope {
                 opacity: Settings.idleOwner === "shell" ? 1 : 0.45
                 SettingsRow { key: "idleDimBattery"; label: "Dim the screen"; SecondsChoice { key: "idleDimBattery"; values: [30, 60, 120, 0] } }
                 SettingsRow { key: "idleLockBattery"; label: "Lock"; SecondsChoice { key: "idleLockBattery"; values: [120, 180, 600, 0] } }
-                SettingsRow { key: "idleOffBattery"; label: "Screen off"; SecondsChoice { key: "idleOffBattery"; values: [90, 120, 300, 0] } }
+                SettingsRow { key: "idleOffBattery"; label: "Screen off"; detail: "On the lock screen"; SecondsChoice { key: "idleOffBattery"; values: [60, 120, 300, 600, 0] } }
                 SettingsRow { key: "idleSleepBattery"; label: "Sleep"; SecondsChoice { key: "idleSleepBattery"; values: [600, 900, 1800, 0] } }
-            }
-            Label {
-                width: parent.width; wrapMode: Text.WordWrap; size: Theme.tSub; color: Theme.textTertiary
-                text: "Screensaver, dim, screens off, lock, then sleep. Video, calls, fullscreen, dictation and Caffeine hold them; the lock still comes after " + Idle.awakeLockText + " away. The screen locks before sleep."
             }
         }
     }
@@ -1308,7 +1291,7 @@ FocusScope {
                 SettingsRow {
                     key: "screensaverWhen"
                     label: "Show the screensaver"
-                    detail: Settings.screensaverWhen === "caffeine" ? "Only while Caffeine keeps the screen on, after a while of no input" : Settings.screensaverWhen === "always" ? "The first step when you're away, before the dim and the screens going off" : "Never"
+                    detail: Settings.screensaverWhen === "caffeine" ? "While Caffeine is on, and over the lock" : Settings.screensaverWhen === "always" ? "Before the dim, and over the lock" : "Never"
                     Segmented {
                         options: [{ id: "always", label: "Always" }, { id: "caffeine", label: "With Caffeine" }, { id: "off", label: "Off" }]
                         current: Settings.screensaverWhen
@@ -1318,7 +1301,7 @@ FocusScope {
                 SettingsRow {
                     key: "screensaverMins"
                     label: "After"
-                    detail: Idle.saverAllowed && Idle.saverAfter < Settings.screensaverMins * 60 ? "Comes " + Idle.saverAfterText + " in here, with the dim" : ""
+                    detail: Idle.saverAllowed && Idle.saverAfter < Settings.screensaverMins * 60 ? "Comes " + Idle.saverAfterText + " in, with the dim" : ""
                     Segmented {
                         options: [1, 2, 3, 5, 10].map(n => ({ id: String(n), label: n + " min" }))
                         current: String(Settings.screensaverMins)
@@ -1326,12 +1309,24 @@ FocusScope {
                     }
                 }
                 SettingsRow {
+                    key: "lockSaverMins"
+                    label: "On the lock screen"
+                    visible: Settings.screensaverWhen !== "off"
+                    detail: Idle.steps.lockSaver > 0 ? "After " + Idle.lockSaverText + " untouched; screens off after " + Idle.lockedOffText
+                        : Settings.lockSaverMins > 0 && Idle.steps.lockedOff > 0 ? "Screens go off first, after " + Idle.lockedOffText : ""
+                    Segmented {
+                        options: [{ id: "2", label: "2 min" }, { id: "5", label: "5 min" }, { id: "10", label: "10 min" }, { id: "30", label: "30 min" }, { id: "0", label: "Never" }]
+                        current: String(Settings.lockSaverMins)
+                        onPicked: id => Settings.set("lockSaverMins", Number(id))
+                    }
+                }
+                SettingsRow {
                     key: "screensaverLongMins"
                     label: "Then go dark"
-                    detail: Settings.screensaverLongMins <= 0 ? "The screensaver stays as it is until you come back"
-                        : Idle.saverLong.action === "screens" ? "Your screens turn off first, " + Idle.saverLongText + " in"
-                        : Idle.saverLong.action === "none" ? "Not needed here: the screen locks first"
-                        : "A dim clock on black after " + Idle.saverLongText + " on the screensaver, easier on the panel"
+                    detail: Settings.screensaverLongMins <= 0 ? "Stays until you come back"
+                        : Idle.saverLong.action === "screens" ? "Screens turn off first, " + Idle.saverLongText + " in"
+                        : Idle.saverLong.action === "none" ? "The screen locks first"
+                        : "A dim clock on black after " + Idle.saverLongText
                     Segmented {
                         options: [{ id: "30", label: "30 min" }, { id: "60", label: "1 h" }, { id: "120", label: "2 h" }, { id: "0", label: "Never" }]
                         current: String(Settings.screensaverLongMins)
@@ -1341,9 +1336,9 @@ FocusScope {
                 SettingsRow {
                     key: "screensaverBattery"
                     label: "On battery"
-                    detail: Settings.screensaverBattery === "off" ? "No screensaver on battery: the screens dim, then turn off"
-                        : Settings.screensaverBattery === "same" ? "The same look as on power (a film or a scene costs battery)"
-                        : "Your wallpaper, still: the cheapest look"
+                    detail: Settings.screensaverBattery === "off" ? "The screens dim, then turn off"
+                        : Settings.screensaverBattery === "same" ? "Uses more battery"
+                        : "Your wallpaper, still"
                     Segmented {
                         options: [{ id: "still", label: "Still" }, { id: "same", label: "As on power" }, { id: "off", label: "Off" }]
                         current: Settings.screensaverBattery
@@ -1352,12 +1347,12 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "screensaverStyle"
-                    label: "Look"; detail: Settings.screensaverStyle === "dusk" ? "A slow dusk sky with drifting petals"
-                        : Settings.screensaverStyle === "borealis" ? "Northern lights in your theme's color over a night sky"
-                        : Settings.screensaverStyle === "night" ? "A dark film on the screen you were using; black on the others"
+                    label: "Look"; detail: Settings.screensaverStyle === "dusk" ? "A dusk sky with drifting petals"
+                        : Settings.screensaverStyle === "borealis" ? "Northern lights over a night sky"
+                        : Settings.screensaverStyle === "night" ? "A dark film on your screen"
                         : Settings.screensaverStyle === "live" ? "Your live wallpaper, full screen"
-                        : Settings.screensaverStyle === "flow" ? "A slow drift of your accent color on near-black, drawn at 15 frames a second"
-                        : Settings.screensaverStyle === "photos" ? "Your theme's wallpapers, or a folder of pictures, one at a time"
+                        : Settings.screensaverStyle === "flow" ? "Your accent color, slowly drifting"
+                        : Settings.screensaverStyle === "photos" ? "Your pictures, one at a time"
                         : "Your wallpaper, still, with the time"
                     Segmented {
                         options: [{ id: "dusk", label: "Dusk" }, { id: "borealis", label: "Borealis" }, { id: "night", label: "Night" }, { id: "live", label: "Live" }, { id: "still", label: "Still" }, { id: "photos", label: "Photos" }, { id: "flow", label: "Flow" }]
@@ -1379,13 +1374,13 @@ FocusScope {
                     key: "screensaverFolder"
                     visible: Settings.screensaverStyle === "photos"
                     label: "Photos from"
-                    detail: (Settings.screensaverFolder || "Your theme's wallpapers") + "  ·  kuwai set screensaverFolder \"~/Pictures\""
+                    detail: Settings.screensaverFolder ? Settings.screensaverFolder.replace(/^.*\//, "") : "Your theme's wallpapers"
                     Button { height: Theme.sp(30); size: Theme.tSub; text: "Theme wallpapers"; visible: Settings.screensaverFolder !== ""; onClicked: Settings.set("screensaverFolder", "") }
                 }
                 SettingsRow {
                     key: "screensaverClip"
                     visible: Settings.screensaverStyle === "night"
-                    label: "Film"; detail: "Ambient clips stored in your screensavers folder"
+                    label: "Film"; detail: "Ambient clips"
                     Row {
                         spacing: Theme.s2
                         Segmented {
@@ -1404,7 +1399,7 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "screensaverPulse"
-                    label: "Music pulse"; detail: "While music plays, a quiet ring breathes beside the track title; no cover art"
+                    label: "Music pulse"; detail: "A quiet ring while music plays"
                     Toggle { on: Settings.screensaverPulse; onToggled: Settings.set("screensaverPulse", !Settings.screensaverPulse) }
                 }
                 SettingsRow {
@@ -1417,10 +1412,10 @@ FocusScope {
                 SettingsRow {
                     key: "wallTransition"
                     label: "Wallpaper change"
-                    detail: Settings.wallTransition === "shards" ? "The new picture arrives in cut pieces, spreading from the island"
-                          : Settings.wallTransition === "glass" ? "The new picture grows from the island behind a lens of glass"
-                          : Settings.wallTransition === "contour" ? "The new picture's lines draw in from the island, then it fills in behind them"
-                          : "Its subject grows first when available, with pieces or glass for other pictures"
+                    detail: Settings.wallTransition === "shards" ? "Arrives in pieces from the island"
+                          : Settings.wallTransition === "glass" ? "Grows from the island behind glass"
+                          : Settings.wallTransition === "contour" ? "Its lines draw in, then it fills"
+                          : "Picked for each picture"
                     Segmented {
                         options: [{ id: "auto", label: "Auto" }, { id: "shards", label: "Pieces" }, { id: "contour", label: "Lines" }, { id: "glass", label: "Glass" }]
                         current: Settings.wallTransition
@@ -1438,14 +1433,14 @@ FocusScope {
                 title: "Live wallpaper"
                 SettingsRow {
                     key: "liveOnBattery"
-                    label: "Keep playing on battery"; detail: "Off: it pauses on battery to save power"
+                    label: "Keep playing on battery"; detail: "Off saves power"
                     Toggle { on: Settings.liveOnBattery; onToggled: Settings.set("liveOnBattery", !Settings.liveOnBattery) }
                 }
                 SettingsRow {
                     key: "pondFps"
                     label: "Koi pond frame rate"
-                    detail: Settings.pondFps === 60 ? "Smoothest, for about twice the power of 30"
-                          : "Paints on every few screen refreshes, the same number each time, for about half the power of 60"
+                    detail: Settings.pondFps === 60 ? "Smoothest, about twice the power"
+                          : "About half the power of 60"
                     Segmented {
                         options: [{ id: "30", label: "30" }, { id: "60", label: "60" }]
                         current: String(Settings.pondFps)
@@ -1463,7 +1458,7 @@ FocusScope {
                 title: "Reminders"
                 SettingsRow {
                     visible: Reminders.items.length === 0
-                    label: "None"; detail: "Type \"remind me in 20m tea\" or \"tomorrow 9am dentist\" in the launcher, or press Super+Ctrl+Shift+J"
+                    label: "None"; detail: "Try \"remind me in 20m tea\" in the launcher"
                 }
                 Repeater {
                     model: Reminders.items
@@ -1492,14 +1487,14 @@ FocusScope {
                 }
                 SettingsRow {
                     label: "Wake from sleep"
-                    detail: Alarms.canWake ? "On: the laptop wakes a minute before an alarm" : "Off: alarms ring when the laptop is next awake. Run kuwai setup to enable wake alarms."
+                    detail: Alarms.canWake ? "Wakes a minute before an alarm" : "Alarms ring when it next wakes"
                 }
             }
             SettingsGroup {
                 title: "Notes and focus"
-                SettingsRow { label: "Quick note"; detail: "Super+Ctrl+J, or \"note …\" in the launcher: a line in " + Notes.file.replace(Quickshell.env("HOME"), "~")
+                SettingsRow { label: "Quick note"; detail: "Super+Ctrl+J, or \"note …\" in the launcher"
                     Button { height: Theme.sp(30); size: Theme.tSub; text: "Open"; onClicked: Notes.open() } }
-                SettingsRow { label: "Pomodoro"; detail: "\"pomodoro\" in the launcher: 25 min focus, 5 min break, ×4, then 15" }
+                SettingsRow { label: "Pomodoro"; detail: "\"pomodoro\" in the launcher" }
             }
         }
     }
@@ -1511,8 +1506,8 @@ FocusScope {
                 title: "With more than one screen"
                 SettingsRow {
                     label: "Workspaces"
-                    detail: Island.desktops ? "Together: Super+3 or Super+Ctrl+→ switch every screen at once; one row of pills everywhere"
-                                            : "Per screen: each screen switches on its own (the one you're on); its pills are its own"
+                    detail: Island.desktops ? "Every screen switches at once"
+                                            : "Each screen switches on its own"
                     Segmented {
                         options: [{ id: "per_screen", label: "Per screen" }, { id: "desktops", label: "All together" }]
                         current: Island.desktops ? "desktops" : "per_screen"
@@ -1532,10 +1527,10 @@ FocusScope {
             SettingsGroup {
                 title: "Keys"
                 SettingsRow { label: "Go to 1–9"; detail: "Super+1…9" }
-                SettingsRow { label: "Previous / next"; detail: "Super+Ctrl+← →  (Shift: take the window along)" }
-                SettingsRow { label: "Move a window there"; detail: "Super+Shift+1…9  (Alt instead of Shift: send it, stay here)" }
+                SettingsRow { label: "Previous / next"; detail: "Super+Ctrl+← →" }
+                SettingsRow { label: "Move a window there"; detail: "Super+Shift+1…9" }
                 SettingsRow { label: "Window to the other screen"; detail: "Super+Ctrl+Alt+← →" }
-                SettingsRow { label: "See everything"; detail: "Super+Tab or Super+Ctrl+↑  (Mission Control)" }
+                SettingsRow { label: "See everything"; detail: "Super+Tab or Super+Ctrl+↑" }
             }
         }
     }
@@ -1547,14 +1542,14 @@ FocusScope {
                 title: "Order"
                 SettingsRow {
                     key: "clipPinsFirst"
-                    label: "Pinned first"; detail: "Off: pins sit in their place by time, with a pin. Type @pin to see only them."
+                    label: "Pinned first"; detail: "Off: pins sit in time order"
                     Toggle { on: Settings.clipPinsFirst; onToggled: Settings.set("clipPinsFirst", !Settings.clipPinsFirst) }
                 }
             }
             SettingsGroup {
                 title: "Search"
                 SettingsRow {
-                    label: "Filters you can type"; detail: "@pin @image @text @file @link @code @color @secret, and @today @week; mix with words"
+                    label: "Filters you can type"; detail: "@pin @image @link @code @today and more"
                 }
             }
         }
@@ -1567,7 +1562,7 @@ FocusScope {
                 title: "Checking"
                 SettingsRow {
                     key: "updatesCheckHours"
-                    label: "Check every"; detail: Settings.updatesCheckHours > 0 ? Settings.updatesCheckHours + (Settings.updatesCheckHours === 1 ? " hour" : " hours") + " (needs no password)" : "Only when you open Software Update"
+                    label: "Check every"; detail: Settings.updatesCheckHours > 0 ? Settings.updatesCheckHours + (Settings.updatesCheckHours === 1 ? " hour" : " hours") : "Only when you open Software Update"
                     Segmented {
                         options: [{ id: "0", label: "Never" }, { id: "1", label: "1 h" }, { id: "3", label: "3 h" }, { id: "12", label: "12 h" }]
                         current: String(Settings.updatesCheckHours)
@@ -1576,17 +1571,17 @@ FocusScope {
                 }
                 SettingsRow {
                     key: "updatesAnnounce"
-                    label: "Say when updates appear"; detail: "A short note from the island when there are new ones"
+                    label: "Say when updates appear"; detail: "A short note from the island"
                     Toggle { on: Settings.updatesAnnounce; onToggled: Settings.set("updatesAnnounce", !Settings.updatesAnnounce) }
                 }
                 SettingsRow {
                     key: "updatesFlatpak"
-                    label: "Include Flatpak apps"; detail: "Sandboxed and signed; your own installs need no password"
+                    label: "Include Flatpak apps"; detail: "Sandboxed and signed"
                     Toggle { on: Settings.updatesFlatpak; onToggled: Settings.set("updatesFlatpak", !Settings.updatesFlatpak) }
                 }
                 SettingsRow {
                     key: "updatesPruneCache"
-                    label: "Prune the package cache after updating"; detail: "Keeps the installed and one older version of each package; removed packages' files go. Off keeps every downloaded file for rolling back"
+                    label: "Prune the package cache after updating"; detail: "Keeps one older version of each"
                     Toggle { on: Settings.updatesPruneCache; onToggled: Settings.set("updatesPruneCache", !Settings.updatesPruneCache) }
                 }
             }
@@ -1595,11 +1590,11 @@ FocusScope {
                 SettingsRow {
                     key: "updatesAutoRoutine"
                     label: "Approve version bumps by themselves"
-                    detail: "Only when the build script moved nothing but versions and checksums, nothing is flagged, and the package is established in the AUR (100+ votes or popular, maintained, a year old). The program inside a -bin package is never reviewed: trust its author, not the label."
+                    detail: "Established, unflagged packages only"
                     Toggle { on: Settings.updatesAutoRoutine; onToggled: Settings.set("updatesAutoRoutine", !Settings.updatesAutoRoutine) }
                 }
                 SettingsRow {
-                    label: "Trusted packages"; detail: Updates.trusted.length ? Updates.trusted.join(", ") : "None: trust one from its review"
+                    label: "Trusted packages"; detail: Updates.trusted.length ? Updates.trusted.join(", ") : "None yet"
                     Button { height: Theme.sp(30); size: Theme.tSub; visible: Updates.trusted.length > 0; text: "Open Software Update"; onClicked: Island.open("updates", Island.screen, "pointer", "island") }
                 }
             }
@@ -1612,7 +1607,7 @@ FocusScope {
             SettingsGroup {
                 SettingsRow { label: "Shell"; Label { text: "Quickshell " + (Quickshell.version || ""); size: Theme.tBody; color: Theme.textSecondary } }
                 SettingsRow {
-                    label: "Backups"; detail: "Settings, shortcuts, reminders, alarms, notes and pins are saved daily and before every update (newest 30 kept)."
+                    label: "Backups"; detail: "Daily and before every update"
                     Button { height: Theme.sp(30); size: Theme.tSub; text: "Back up now"; onClicked: Quickshell.execDetached([settings.kuwai, "backup"]) }
                 }
                 SettingsRow {

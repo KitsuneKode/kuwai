@@ -145,6 +145,12 @@ check_deps() {
             b=${pair%%:*}; rest=${pair#*:}; p=${rest%%(*}; why=${rest#*(}; why=${why%)}
             has_pkg "$b" "$p" || warn "optional, not installed: $p — for ${why//-/ }"
         done <<<"$OPTIONAL_LIST"
+        if [ -x "$REPO/bin/kuwai-video" ]; then
+            while IFS=$'\t' read -r vpkg vwhy; do
+                [ -n "$vpkg" ] || continue
+                warn "suggested for GPU video decode: sudo pacman -S --needed $vpkg — $vwhy"
+            done < <("$REPO/bin/kuwai-video" packages 2>/dev/null || true)
+        fi
     fi
     local have; have=$(fc-list : family 2>/dev/null | tr ',' '\n' || true)
     local sf=0; grep -qx -- "SF Pro Text" <<<"$have" && grep -qx -- "SF Pro Display" <<<"$have" && sf=1
