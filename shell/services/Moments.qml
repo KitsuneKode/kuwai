@@ -22,6 +22,7 @@ import qs.config
 import "moments.mjs" as MomentsLogic
 import "outputs.mjs" as OutputsLogic
 import "sizes.mjs" as Sizes
+import "power.mjs" as PowerLogic
 
 Singleton {
     id: root
@@ -490,19 +491,15 @@ Singleton {
             powerSettle.restart();
         }
     }
-    function duration(secs) {
-        const m = Math.round(secs / 60);
-        return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
-    }
     function powerCard() {
-        const b = root.battery;
-        const on = !UPower.onBattery;
-        const holding = on && (b.state === UPowerDeviceState.PendingCharge || b.state === UPowerDeviceState.FullyCharged);
-        const est = on ? (b.timeToFull > 0 ? "Full in " + duration(b.timeToFull) : "") : (b.timeToEmpty > 0 ? duration(b.timeToEmpty) + " left" : "");
-        return { key: "power", glyph: on ? "plugs-connected" : "plugs", image: "", link: "", battery: root.pct / 100,
-                 title: !on ? "On Battery" : holding ? (b.state === UPowerDeviceState.FullyCharged ? "Fully Charged" : "Plugged In") : "Charging",
-                 state: on ? "Connected" : "Disconnected", tone: on ? Theme.green : Theme.textSecondary, gone: !on,
-                 detail: [holding ? "Running on power, battery at rest" : est, PowerMode.switchedLately() ? PowerMode.label : ""].filter(x => x).join(" · "),
+        const r = Battery.raw;
+        const on = r.kind === "charging" || r.kind === "plugged";
+        const left = PowerLogic.span(r.eta);
+        const est = !left ? "" : r.kind === "charging" ? "Full in " + left : left + " left";
+        return { key: "power", glyph: r.glyph || "plug", image: "", link: "", battery: root.pct / 100,
+                 title: r.kind === "charging" ? "Charging" : r.kind === "plugged" ? (r.word === "Charged" ? "Fully Charged" : "Plugged In") : "On Battery",
+                 state: on ? "Connected" : "Disconnected", tone: r.kind === "charging" ? Theme.positive : on ? Theme.textPrimary : Theme.textSecondary, gone: !on,
+                 detail: [r.kind === "plugged" ? "Running on power, battery at rest" : est, PowerMode.switchedLately() ? PowerMode.label : ""].filter(x => x).join(" · "),
                  open: () => Island.open("power", Screens.focusedName, "pointer", "island") };
     }
     // A charger that flickers (a loose plug) says so once, not every time:
@@ -791,13 +788,13 @@ Singleton {
 
     // ── Low battery (20 %, on battery; 10 % is the Alerts banner) ────────
     readonly property var battery: UPower.displayDevice
-    readonly property int pct: battery && battery.isLaptopBattery && battery.isPresent ? Math.round(battery.percentage > 1 ? battery.percentage : battery.percentage * 100) : 100
+    readonly property int pct: Battery.present ? Battery.pct : 100
     property bool warned: false
     onPctChanged: {
-        if (!UPower.onBattery || pct > 25) { warned = false; return; }
-        if (armed && !warned && pct <= 20) {
+        if (!Battery.onBattery || pct > PowerLogic.LOW + 5) { warned = false; return; }
+        if (armed && !warned && Battery.low) {
             warned = true;
-            show({ kind: "battery", label: "Low Battery", value: pct + "%", ring: -1, tone: Theme.red, glyph: "" }, 5000);
+            show({ kind: "battery", label: "Low Battery", value: pct + "%", ring: -1, tone: Battery.tone, glyph: "" }, 5000);
         }
     }
 }

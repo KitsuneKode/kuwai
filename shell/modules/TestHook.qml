@@ -183,8 +183,13 @@ Scope {
             hook.churned = { feed: 0, running: 0, sessions: 0, items: 0, tally: 0 };
             return out;
         }
+        function power(kind: string, pct: int): void {
+            const state = { charging: "charging", plugged: "pending-charge", full: "full", battery: "discharging" }[kind] || "";
+            Battery.stage = { present: state !== "", laptop: true, percentage: pct, state: state, onBattery: kind === "battery", timeToFull: kind === "charging" ? 2400 : 0, timeToEmpty: kind === "battery" ? 12000 : 0 };
+        }
         function clear(): void {
             hook.beatAgents = 0;
+            Battery.stage = null;
             Alerts.active = [];
             if (Notifs.peek && Notifs.peek.test) { Notifs.peekHeld = false; Notifs.peek = null; }
             Moments.now = null;

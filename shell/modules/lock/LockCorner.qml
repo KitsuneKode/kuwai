@@ -3,12 +3,13 @@
 // and the battery (IslandStatus, the island's own). It arrives from the
 // right a beat after the screen does; `shown` (0–1) drives it.
 //
-// Plugging in is a moment, as on an iPhone: the battery fills from empty to
-// its charge in green, the number counting with it, and a ring pings out of
+// Plugging in is a moment, as on an iPhone: the number counts from empty to
+// the charge beside the plug or the green battery, and a ring pings out of
 // it twice.
 import QtQuick
 import QtQuick.Effects
 import qs.config
+import qs.services
 import qs.modules.island
 
 Item {
@@ -48,10 +49,10 @@ Item {
             readonly property Item bat: status.batteryItem
             x: bat.x - 3; y: bat.y - 3
             width: bat.width + 6; height: bat.height + 6
-            radius: 7
+            radius: height / 2
             color: "transparent"
             border.width: 1.5
-            border.color: Theme.positive
+            border.color: Battery.tone
             opacity: 0
             SequentialAnimation {
                 running: sweep.running
