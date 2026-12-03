@@ -143,6 +143,17 @@ Item {
         }
 
         Label {
+            visible: text !== ""
+            width: parent.width
+            elide: Text.ElideRight
+            text: DictationLive.source
+            size: Theme.tFootnote
+            tabular: true
+            color: Theme.textTertiary
+            Accessible.name: "Cleaned by " + text
+        }
+
+        Label {
             visible: DictationLive.queued > 0
             width: parent.width
             wrapMode: Text.Wrap

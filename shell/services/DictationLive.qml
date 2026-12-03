@@ -69,6 +69,10 @@ Singleton {
     readonly property var seen: hidden ? D.redact(ending) : ending
     readonly property var seenDoing: hidden ? D.redact(doing) : doing
     readonly property var after: D.afterTake(phase, hidden)
+    property var cleaned: null
+    property int cleanMs: -1
+    readonly property string endedTake: ending && ending.take ? String(ending.take) : takeId
+    readonly property string source: hidden || !(phase === "delivered" || phase === "clipboard" || phase === "untyped") ? "" : D.cleanupSource(cleaned, endedTake, cleanMs)
     readonly property var told: commanding ? ({ heard: hidden ? "" : Activities.voxText }) : seen
     property bool warm: false
     Binding on warm { when: !root.staged; value: !Activities.voxActive && Activities.voxStreams.length > 0 }
@@ -217,7 +221,7 @@ Singleton {
     function show(e) {
         if (!e) return;
         lastAt = Math.max(lastAt, e.at);
-        if (e.kind === "delivered" || e.kind === "clipboard") finalFile.reload();
+        if (e.kind === "delivered" || e.kind === "clipboard") { finalFile.reload(); resultFile.reload(); timingFile.reload(); timingLate.restart(); }
         ending = e;
         endHold.interval = D.holdFor(e.kind, e);
         endHold.restart();
@@ -354,6 +358,23 @@ Singleton {
             if (t) root.final = t;
         }
     }
+    FileView {
+        id: resultFile
+        path: root.dir + "/pp_result"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.cleaned = D.cleanupResult(text())
+        onLoadFailed: root.cleaned = null
+    }
+    FileView {
+        id: timingFile
+        path: root.endedTake ? root.dir + "/takes/" + root.endedTake + "/timing.json" : ""
+        printErrors: false
+        onLoaded: root.cleanMs = D.cleanupMs(text())
+        onLoadFailed: root.cleanMs = -1
+    }
+    Timer { id: timingLate; interval: Theme.enterMs * 4; onTriggered: { resultFile.reload(); timingFile.reload(); } }
     FileView {
         id: sensitiveFile
         blockAllReads: true

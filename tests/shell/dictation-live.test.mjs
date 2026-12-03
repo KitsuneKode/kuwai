@@ -439,3 +439,47 @@ test("the island still passes an agent ask and its preview through the merge wit
   expect(D.words({ phase: 'do-ask', what: e.what, verb: e.verb })).toEqual({ mode: 'final', text: 'Claude · kuwai · Run: pnpm test' });
   expect(D.words({ phase: 'do-ask', verb: 'teach', heard: 'sand' })).toEqual({ mode: 'final', text: 'Heard “sand”' });
 });
+
+describe('where the cleanup came from', () => {
+  const at = 1796308576837;
+  const line = (via, take = '1796308576837568000', note = '-') => `${at} ${via} ${take} ${note}\n`;
+  const take = '1796308576837568000';
+  test('the source and how long it took', () => {
+    expect(D.cleanupSource(D.cleanupResult(line('local')), take, 140)).toBe('Local · 140 ms');
+    expect(D.cleanupSource(D.cleanupResult(line('groq')), take, 320)).toBe('Groq · 320 ms');
+    expect(D.cleanupSource(D.cleanupResult(line('groq2-partial')), take, 410)).toBe('Groq · 410 ms');
+    expect(D.cleanupSource(D.cleanupResult(line('local', take, 'backup')), take, 150)).toBe('Local · backup · 150 ms');
+    expect(D.cleanupSource(D.cleanupResult(line('rules')), take, 3)).toBe('Rules · 3 ms');
+    expect(D.cleanupSource(D.cleanupResult(line('groq')), take, -1)).toBe('Groq');
+  });
+  test('raw words say why', () => {
+    expect(D.cleanupSource(D.cleanupResult(line('passthrough', take, 'off')), take, 6000)).toBe('Raw · timed out');
+    expect(D.cleanupSource(D.cleanupResult(line('passthrough', take, 'off')), take, 80)).toBe('Raw · unavailable');
+    expect(D.cleanupSource(D.cleanupResult(line('rules', take, 'off')), take, D.TIMED_OUT_MS)).toBe('Rules · timed out');
+    expect(D.cleanupSource(D.cleanupResult(line('passthrough')), take, 2)).toBe('Raw');
+  });
+  test('only for this take, never for a private one, never from garbage', () => {
+    expect(D.cleanupSource(D.cleanupResult(line('groq', '17')), take, 320)).toBe('');
+    expect(D.cleanupSource(D.cleanupResult(line('private')), take, 5)).toBe('');
+    expect(D.cleanupSource(D.cleanupResult(line('cloudflare')), take, 5)).toBe('');
+    expect(D.cleanupResult(`${at} groq  -\n`)).toEqual({ at, via: 'groq', take: '', note: '' });
+    for (const bad of ['', 'groq', `${at} <b>x</b> 1 -`, `${at} groq 1 - extra`, `nope groq 1 -`, null])
+      expect(D.cleanupResult(bad)).toBeNull();
+  });
+  test('the time is the take\'s cleanup, from its timings only', () => {
+    expect(D.cleanupMs(JSON.stringify({ durations_ms: { cleanup_ms: 318.6, asr_ms: 90 } }))).toBe(319);
+    expect(D.cleanupMs('{"durations_ms": {}}')).toBe(-1);
+    expect(D.cleanupMs('not json')).toBe(-1);
+    expect(D.cleanupMs(JSON.stringify({ durations_ms: { cleanup_ms: -4 } }))).toBe(-1);
+  });
+  test('the panel shows it as one quiet line, and the service never reads the words for it', () => {
+    const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
+    const live = read('services/DictationLive.qml');
+    expect(live).toContain('path: root.dir + "/pp_result"');
+    expect(live).toContain('path: root.endedTake ? root.dir + "/takes/" + root.endedTake + "/timing.json" : ""');
+    expect(live).toMatch(/readonly property string source: hidden \|\|/);
+    const panel = read('modules/island/DictationPanel.qml');
+    expect(panel).toContain('text: DictationLive.source');
+    expect(panel).toMatch(/text: DictationLive\.source\n\s*size: Theme\.tFootnote/);
+  });
+});
