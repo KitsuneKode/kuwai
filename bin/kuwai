@@ -577,7 +577,7 @@ cmd_greeter() {
     local sub=${1:-status}
     [ $# -gt 0 ] && shift
     local dest=${KUWAI_GREETER_DIR:-/var/lib/kuwai-greeter}
-    local lib="${KUWAI_SYSROOT:-}/usr/local/lib/kuwai"
+    local LIB="${KUWAI_SYSROOT:-}/usr/local/lib/kuwai"
     case "$sub" in
         status)
             if [ ! -d "$dest" ]; then
@@ -635,20 +635,20 @@ cmd_greeter() {
             local a
             for a in "$@"; do
                 case "$a" in
-                    --trust-clone) trust=1; args+=(--trust-clone) ;;
+                    --trust-clone) trust=1 ;;
                     --code|--dirty|--yes|-y|--undo) args+=("$a") ;;
                     *) echo "kuwai greeter $sub: unknown option $a" >&2; return 2 ;;
                 esac
             done
             if [ "$trust" -eq 0 ]; then
-                if [ -x "$lib/current/greeter/install" ]; then
-                    exec sudo "$lib/current/greeter/install" "${args[@]}"
+                if [ -x "$LIB/current/greeter/install" ]; then
+                    exec sudo "$LIB/current/greeter/install" "${args[@]}"
                 fi
                 echo "The login screen installs from root's checked copy of a signed release, and there isn't one yet: kuwai setup puts it in place." >&2
                 echo "(Developing kuwai: kuwai greeter $sub --trust-clone uses this checkout as it is.)" >&2
                 return 1
             fi
-            exec sudo "$ROOT/greeter/install" "${args[@]}" ;;
+            exec sudo "$ROOT/greeter/install" --trust-clone "${args[@]}" ;;
         *)
             echo "kuwai greeter [status|sync|install|update|preview|undo]" >&2; return 2 ;;
     esac

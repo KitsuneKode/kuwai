@@ -99,7 +99,7 @@ def test_greeter_update_trust_clone_passes_flags_to_sudo(tmp_path):
     }
     r = run_kuwai(["greeter", "update", "--trust-clone", "--dirty"], env=env)
     assert r.returncode == 0, r.stderr
-    assert sudo_log.read_text().strip() == f"{ROOT / 'greeter/install'} --code --trust-clone --dirty"
+    assert sudo_log.read_text().strip() == f"{ROOT / 'greeter/install'} --trust-clone --code --dirty"
 
 
 def test_greeter_unknown_subcommand_exits_2(tmp_path):
