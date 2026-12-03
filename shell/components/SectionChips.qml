@@ -25,11 +25,10 @@ Row {
             Accessible.name: modelData.label + (badge > 0 ? ", " + badge + " unread" : "")
             Accessible.selected: on
             Accessible.onPressAction: chips.picked(sec.modelData.id)
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 anchors.centerIn: parent
-                text: sec.modelData.glyph
-                font.family: Theme.fontGlyph; font.pixelSize: 13
+                nerd: sec.modelData.glyph
+                size: Theme.sp(13)
                 color: sec.on ? Theme.textPrimary : secArea.containsMouse ? Theme.textSecondary : Theme.textTertiary
             }
             Rectangle {

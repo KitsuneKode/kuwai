@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Shellcheck ratchet for kuwai's shell scripts.
+
+Runs shellcheck at warning severity (errors and warnings; style and info
+notes are not counted) on every tracked shell script outside refs/, tests/,
+plugins/, site/, packages/, docs/ and themes/: `*.sh`, and extensionless files
+whose shebang is sh or bash. Counts are kept per file and per SC code in
+docs/shellcheck-baseline.json; a file absent from it has a budget of 0. A real
+finding is fixed; a false one gets `# shellcheck disable=SCnnnn` on the line
+above it (directives are not counted as comments).
+
+  kuwai-shellcheck            print the findings over the baseline, and the totals
+  kuwai-shellcheck --check    exit 1 if any file has a finding the baseline doesn't allow
+  kuwai-shellcheck --update   lower the baseline to today's counts (never raises it)
+  kuwai-shellcheck --list     print every finding, baselined or not
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+BASE = os.path.join(ROOT, "docs", "shellcheck-baseline.json")
+SKIP = ("refs/", "tests/", "plugins/", "site/", "packages/", "docs/", "themes/", "plans/", ".worktrees/")
+SEVERITY = "warning"
+
+
+def scripts():
+    out = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], capture_output=True, check=True).stdout
+    found = []
+    for rel in sorted(p for p in out.decode().split("\0") if p):
+        full = os.path.join(ROOT, rel)
+        if rel.startswith(SKIP) or os.path.islink(full) or not os.path.isfile(full):
+            continue
+        base = os.path.basename(rel)
+        if rel.endswith(".sh"):
+            found.append(rel)
+        elif "." not in base:
+            with open(full, "rb") as fp:
+                first = fp.readline(200).decode(errors="ignore")
+            if first.startswith("#!") and re.search(r"\b(ba)?sh\b", first):
+                found.append(rel)
+    return found
+
+
+def check_one(rel):
+    r = subprocess.run(["shellcheck", "-S", SEVERITY, "-f", "json1", rel], cwd=ROOT, capture_output=True, text=True)
+    if r.returncode not in (0, 1):
+        return [{"file": rel, "line": 0, "code": "run", "level": "error", "message": (r.stderr or r.stdout).strip()[:200]}]
+    return [dict(c, code=f"SC{c['code']}") for c in json.loads(r.stdout or '{"comments": []}')["comments"]]
+
+
+def findings():
+    with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+        return [c for batch in pool.map(check_one, scripts()) for c in batch]
+
+
+def load_base():
+    try:
+        with open(BASE) as fp:
+            return json.load(fp)
+    except FileNotFoundError:
+        return {}
+
+
+def counts(found):
+    per = {}
+    for (f, code), n in Counter((c["file"], c["code"]) for c in found).items():
+        per.setdefault(f, {})[code] = n
+    return per
+
+
+def over(found, base):
+    now = counts(found)
+    return [c for c in found if now[c["file"]][c["code"]] > base.get(c["file"], {}).get(c["code"], 0)]
+
+
+def show(c):
+    return f"{c['file']}:{c['line']}: {c['code']} {c['message']}"
+
+
+def main(argv):
+    if not shutil.which("shellcheck"):
+        print("kuwai-shellcheck: shellcheck isn't installed (pacman -S shellcheck)", file=sys.stderr)
+        return 2
+    mode = argv[1] if len(argv) > 1 else ""
+    found = findings()
+    base = load_base()
+    if mode == "--list":
+        for c in found:
+            print(show(c))
+        return 0
+    if mode == "--update":
+        now = counts(found)
+        lowered = {}
+        for f, codes in base.items():
+            kept = {code: min(n, now.get(f, {}).get(code, 0)) for code, n in codes.items()}
+            kept = {code: n for code, n in sorted(kept.items()) if n}
+            if kept:
+                lowered[f] = kept
+        with open(BASE, "w") as fp:
+            json.dump(dict(sorted(lowered.items())), fp, indent=2)
+            fp.write("\n")
+        print(f"shellcheck: baseline now {sum(sum(v.values()) for v in lowered.values())} findings")
+        return 0
+    new = over(found, base)
+    allowed = sum(sum(v.values()) for v in base.values())
+    if new:
+        if mode != "--check":
+            print("\n".join(show(c) for c in new))
+        else:
+            print(f"{len(new)} over the baseline:\n" + "\n".join("      " + show(c) for c in new))
+            return 1
+    print(f"shellcheck: {len(found)} findings ({SEVERITY}+) in {len({c['file'] for c in found})} files, baseline allows {allowed}")
+    return 1 if (new and mode == "--check") else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

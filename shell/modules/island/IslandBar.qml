@@ -26,10 +26,12 @@ import Quickshell.Io
 import Quickshell.Services.Mpris
 import qs.config
 import qs.components
+import qs.components.ui as Ui
 import qs.services
 import "../../services/proximity.js" as Proximity
 import "state.mjs" as IslandState
 import "panelSwipe.mjs" as PanelSwipe
+import "islandGestures.mjs" as IslandGestures
 import "../../services/dictationLive.mjs" as DL
 
 Scope {
@@ -75,26 +77,56 @@ Scope {
             // for when you near it.
             readonly property bool panelHere: Island.panel !== "" && Island.screen === screenName
             property string shownPanel: ""
+            property int panelSeq: 0
+            property int glanceSeq: 0
+            onShownPanelChanged: { panelSeq++; resetPanelWheel(); }
+            onGrownChanged: { glanceSeq++; if (!grown) resetGlanceWheel(); }
+            onHoverFullChanged: { glanceSeq++; resetGlanceWheel(); }
             onPanelHereChanged: {
+                panelSeq++;
+                resetPanelWheel();
                 // The calendar opened from a clock you clicked: that clock flies
                 // up into it. Closing, it flies back to the island's clock on show.
                 clockOpening = panelHere && Island.panel === "calendar" && !!clockStart && Date.now() - clockStartAt < 800;
                 if (!panelHere) clockClosing = shownPanel === "calendar" && (hovered || restRow.clockShown);
                 if (panelHere) {
+                    glanceSeq++;
+                    resetGlanceWheel();
                     shownPanel = Island.panel;
                     grown = false;
                     pushed = false;
+                    pull = 0;
                     armed = false;
                     armSeq++;
                     arm.seq = armSeq;
                     arm.restart();
                     idle.restart();
                 } else {
+                    panelGhost.pending = "";
+                    swapLater.stop();
+                    ghostOut.stop();
+                    panelGhost.show = 0;
+                    panelIn.stop();
+                    panelLoader.swapIn = 1;
                     win.holdNear();
                     armed = false;
                     armSeq++;
-                    if (hovered) grown = true;
+                    // Home to the notch; only Back to the island returns to the hover view.
+                    const p = frameHover.point.position;
+                    const landing = PanelSwipe.closeLanding({
+                        backHome: Date.now() - backAt < 600,
+                        hovered: hovered,
+                        inHoverBox: frameHover.hovered && Math.abs(p.x - frame.width / 2) <= hoverSize.width / 2 && p.y <= hoverSize.height
+                    });
+                    backAt = 0;
+                    grown = landing === "hover";
+                    if (!grown && hovered) pushed = true;
                 }
+            }
+            property real backAt: 0
+            function backByPointer() {
+                backAt = !Island.innerBack && Island.history.length === 1 && Island.history[0] === "island" ? Date.now() : 0;
+                Island.back();
             }
             Connections {
                 target: Island
@@ -103,12 +135,15 @@ Scope {
                     if (win.shownPanel !== "" && win.shownPanel !== Island.panel && pv.value > 0.9 && panelLoader.item && !Theme.reduceMotion && !win.keyed) {
                         panelGhost.width = panelLoader.width;
                         panelGhost.height = panelLoader.height;
-                        panelGhost.x = panelScope.x;
                         panelGhost.y = panelScope.y + win.backH;
                         panelGhost.pending = Island.panel;
                         panelGhost.scheduleUpdate();
                         swapLater.restart();
-                    } else win.shownPanel = Island.panel;
+                    } else {
+                        panelGhost.pending = "";
+                        swapLater.stop();
+                        win.shownPanel = Island.panel;
+                    }
                 }
             }
             function swapNow() {
@@ -167,11 +202,19 @@ Scope {
             // high-scale output); panels then fit inside it (panelSize).
             readonly property real maxWinW: Math.min(1120, Theme.screenSize(modelData, "width", 1120))
             readonly property real maxWinH: Math.min(640, Theme.screenSize(modelData, "height", 664) - 24)
-            readonly property bool splitActive: Object.keys(split.demand).some(k => split.demand[k]) || split.pills.some(p => p.visible)
+            readonly property bool splitActive: Object.keys(split.demand).some(k => split.demand[k]) || split.pills.some(p => p.visible) || split.hasHidden
             readonly property bool notchMenuOpen: Island.notchMenu && (Island.notchMenuScreen === "" || Island.notchMenuScreen === screenName) && !Saver.showing && !Saver.locked && !Saver.screensOff
-            readonly property bool islandExpanded: panelHere || bannerHere || peekHere || deviceHere || grown || notchMenuOpen || split.hoverCardOut
+            readonly property bool expandWanted: panelHere || bannerHere || peekHere || deviceHere || grown || notchMenuOpen || split.hoverCardOut
                 || m.value > 0.005 || pv.value > 0.005 || bv.value > 0.005 || nv.value > 0.005 || dv.value > 0.005 || wv.value > 0.005 || voxWords
                 || clockFlying || glanceDragging
+            readonly property bool springsHome: sw.settled && sh.settled && m.settled && pv.settled && bv.settled && nv.settled && dv.settled && wv.settled
+            readonly property bool expandHeld: PanelSwipe.holdsExpanded({ wanted: expandWanted, settled: springsHome, loaded: panelLoader.active })
+            property bool islandExpanded: false
+            onExpandHeldChanged: {
+                if (expandHeld) { collapseHold.stop(); islandExpanded = true; }
+                else collapseHold.restart();
+            }
+            Timer { id: collapseHold; interval: PanelSwipe.COLLAPSE_HOLD_MS; onTriggered: if (!win.expandHeld) win.islandExpanded = false }
             readonly property real restWinW: Math.min(maxWinW, Math.max(520, Math.ceil((Math.max(restW, nearStrip.visible ? nearStrip.width : 0) + 96) / 64) * 64))
             readonly property real screenW: Theme.screenSize(modelData, "width", 1120)
             readonly property var voxStage: DL.stage({ phase: DictationLive.phase, here: voxHere, away: Saver.showing || Saver.locked || Saver.screensOff,
@@ -194,7 +237,7 @@ Scope {
             // resting the pointer on the notch stole typing from the window,
             // and a window that opened then (Satty) came up without focus.
             // (And for its card while you asked for it: Super+Ctrl+↵, Island.cardKeys.)
-            WlrLayershell.keyboardFocus: (panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere)) || notchMenuOpen
+            WlrLayershell.keyboardFocus: !Island.authShowing && ((panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere)) || notchMenuOpen)
                 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             mask: Region {
                 item: frame.visible && frame.opacity > 0.01 ? frame : null
@@ -213,8 +256,11 @@ Scope {
                 Region { item: split.pills.length > 6 && split.pills[6].visible && split.pills[6].enabled ? split.pills[6].inputTarget : null }
                 Region { item: split.pills.length > 7 && split.pills[7].visible && split.pills[7].enabled ? split.pills[7].inputTarget : null }
                 Region { item: split.pills.length > 8 && split.pills[8].visible && split.pills[8].enabled ? split.pills[8].inputTarget : null }
+                Region { item: split.leftBudTarget }
+                Region { item: split.rightBudTarget }
                 Region { item: voxSat.visible && voxSat.enabled ? voxSat.inputTarget : null }
                 Region { item: notchBand.visible ? notchBand : null }
+                Region { item: win.panelHere && win.panelTracking ? panelWheelMask : null }
             }
             // Nearing the island: the pointer resting on the top edge over it
             // (its resting width and 80 px either side, not the grown one, so
@@ -321,12 +367,12 @@ Scope {
             Timer { id: arm; property int seq: 0; interval: 160; onTriggered: if (win.panelHere && seq === win.armSeq) win.armed = true }
             HyprlandFocusGrab {
                 windows: [win]
-                active: win.panelHere && win.armed && !Island.keyless
+                active: win.panelHere && win.armed && !Island.keyless && !Island.authShowing
                 onCleared: if (win.panelHere) Island.close()
             }
             HyprlandFocusGrab {
                 windows: [win]
-                active: win.notchMenuOpen && !win.panelHere
+                active: win.notchMenuOpen && !win.panelHere && !Island.authShowing
                 onCleared: {
                     if (notchMenuLoader.item) notchMenuLoader.item.shown = false;
                     else Island.closeNotchMenu();
@@ -359,7 +405,7 @@ Scope {
                         pointer: [Pointer.x, Pointer.y, Math.round(Pointer.speed), Pointer.wanted], inZone: win.inZone(20),
                         peekGeom: peekLoader.item ? peekLoader.item.geom() : null, frameH: frame.height, bodyH: body.height,
                         springs: { m: m.value, fv: fv.value, pv: pv.value, sw: sw.value, sh: sh.value, need: win.needGlow }, reduceMotion: Theme.reduceMotion,
-                        vox: { stage: win.voxStage, seat: win.voxSeat, out: voxSat.out, screen: DictationLive.screen, phase: DictationLive.phase } });
+                        vox: { stage: win.voxStage, seat: win.voxSeat, out: voxSat.out, screen: DictationLive.screen, phase: DictationLive.phase } , pills: split.pills.map(p => ({ name: p.name, out: p.out, reveal: p.reveal, layered: p.layered }))});
                 }
             }
             readonly property bool hoverFull: Settings.hoverView === "full" || full || peeked
@@ -493,14 +539,20 @@ Scope {
             Binding { target: hoverLoader.item; property: "clockHidden"; value: win.clockFlying; when: !!hoverLoader.item }
 
             readonly property bool sectioned: Island.isSection(shownPanel)
-            readonly property real backH: Island.canBack || sectioned ? Theme.sp(34) : 0
+            readonly property real liveBackH: Island.canBack || sectioned ? Theme.sp(34) : 0
+            property real backH: 0
+            property bool shownCanBack: false
+            property string shownBackLabel: "Back"
+            Binding on backH { value: win.liveBackH; when: win.panelHere; restoreMode: Binding.RestoreNone }
+            Binding on shownCanBack { value: Island.canBack; when: win.panelHere; restoreMode: Binding.RestoreNone }
+            Binding on shownBackLabel { value: Island.innerBackLabel || Island.titleOf(Island.history[Island.history.length - 1]) || "Back"; when: win.panelHere; restoreMode: Binding.RestoreNone }
             // A panel's own size, but never past the window (room for the shadow):
             // on a normal screen nothing changes, on a small one it fits.
             readonly property size livePanelSize: panelLoader.item
                 ? Qt.size(Math.min(panelLoader.item.implicitWidth, maxWinW - 40), Math.min(panelLoader.item.implicitHeight + backH, maxWinH - 40))
                 : Qt.size(Theme.panelS, 300)
             property size panelSize: Qt.size(Theme.panelS, 300)
-            Binding on panelSize { value: win.livePanelSize; when: win.panelHere; restoreMode: Binding.RestoreNone }
+            Binding on panelSize { value: win.livePanelSize; when: win.panelHere && !!panelLoader.item; restoreMode: Binding.RestoreNone }
             // Expanded, recent background work from the assistant gets a row at the bottom.
             // Its width is IslandHover's own (wider with many agent accounts,
             // so the rings clear both sides); 720 until it's loaded.
@@ -541,7 +593,7 @@ Scope {
             property real pull: 0
             property bool committing: false
             property bool pushed: false
-            Behavior on pull { enabled: !pushDrag.active && !win.committing && !win.glanceDragging && !win.panelTracking; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            Behavior on pull { enabled: !pushDrag.active && !win.committing && !win.glanceDragging && !win.panelTracking && !cardWheelLet.running; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             function rubber(d, dim) { return d * dim * 0.55 / (dim + 0.55 * d); }
             function pushBack(v) {
                 committing = true;
@@ -572,10 +624,60 @@ Scope {
             }
             property real wheelUp: 0
             property real wheelV: 0
+            property int wheelSeq: 0
+            property string wheelOwner: ""
+            property real wheelLastAt: 0
+            property real contentAtEndSince: 0
             readonly property Fling wheelFling: Fling {}
-            Timer { id: wheelLet; interval: 120; onTriggered: { win.wheelUp = 0; win.panelLet(win.wheelV); } }
+            function resetPanelWheel() {
+                wheelLet.stop();
+                const had = panelTracking || wheelUp !== 0;
+                wheelUp = 0;
+                wheelV = 0;
+                wheelOwner = "";
+                wheelFling.reset();
+                panelTracking = false;
+                if (had) pull = 0;
+            }
+            function finishPanelWheel() {
+                wheelLet.stop();
+                if (!win.panelHere || win.wheelSeq !== win.panelSeq) { win.resetPanelWheel(); return; }
+                const v = win.wheelV;
+                win.wheelUp = 0;
+                win.wheelV = 0;
+                win.wheelOwner = "";
+                win.panelLet(v);
+            }
+            function scrollableInfo(item, x, y) {
+                if (!item || !item.visible || x < 0 || y < 0 || x > item.width || y > item.height) return null;
+                if (item.flicking !== undefined && item.contentHeight > item.height + 1 && item.interactive !== false)
+                    return { scrollable: true, atEnd: !!item.atYEnd };
+                const ch = item.children;
+                for (let i = ch.length - 1; i >= 0; i--) {
+                    const c = ch[i];
+                    if (c && c.visible) {
+                        const pt = c.mapFromItem(item, x, y);
+                        const found = scrollableInfo(c, pt.x, pt.y);
+                        if (found) return found;
+                    }
+                }
+                return null;
+            }
+            function hasScrollable(item, x, y, up, momentum) {
+                const info = scrollableInfo(item, x, y);
+                if (!info) return false;
+                if (up > 0 && info.atEnd && !momentum && contentAtEndSince > 0 && (Date.now() - contentAtEndSince) >= 350) return false;
+                return true;
+            }
+            Timer {
+                id: wheelLet
+                interval: 140
+                onTriggered: win.finishPanelWheel()
+            }
             function wheelSwipe(d) {
+                if (!panelHere) return;
                 if (!panelTracking) { wheelUp = Math.max(0, pull); wheelFling.reset(); }
+                wheelSeq = panelSeq;
                 wheelUp += d;
                 wheelFling.add(0, -wheelUp);
                 wheelV = wheelFling.vy();
@@ -603,10 +705,52 @@ Scope {
                     committing = false;
                     full = true;
                 } else if (dy < -18 || v < -Theme.swipeFlick) {
+                    committing = true;
+                    sh.value = Math.max(restH, sh.value - pull);
+                    sh.velocity = Math.min(0, v * 1000);
                     pull = 0;
+                    committing = false;
                     pushed = true;
                     grown = false;
                 } else pull = 0;
+            }
+            property real glanceWheelUp: 0
+            property real glanceWheelV: 0
+            property int glanceWheelSeq: 0
+            readonly property Fling glanceWheelFling: Fling {}
+            function resetGlanceWheel() {
+                glanceWheelLet.stop();
+                const had = glanceDragging || glanceWheelUp !== 0;
+                glanceWheelUp = 0;
+                glanceWheelV = 0;
+                glanceWheelFling.reset();
+                glanceDragging = false;
+                if (had) pull = 0;
+            }
+            Timer {
+                id: glanceWheelLet
+                interval: 80
+                onTriggered: {
+                    if (!win.grown || win.panelHere || win.glanceWheelSeq !== win.glanceSeq) { win.resetGlanceWheel(); return; }
+                    const d = -win.glanceWheelUp, v = win.glanceWheelV;
+                    win.glanceWheelUp = 0;
+                    win.glanceWheelV = 0;
+                    win.glanceRelease(d, v);
+                }
+            }
+            function glanceWheel(up) {
+                if (!grown || panelHere) return;
+                if (!glanceDragging) {
+                    if (up === 0 || (hoverFull && up < 0)) return;
+                    glanceWheelUp = 0;
+                    glanceWheelFling.reset();
+                }
+                glanceWheelSeq = glanceSeq;
+                glanceWheelUp = hoverFull ? Math.max(0, glanceWheelUp + up) : glanceWheelUp + up;
+                glanceWheelFling.add(0, -glanceWheelUp);
+                glanceWheelV = glanceWheelFling.vy();
+                glancePull(-glanceWheelUp);
+                glanceWheelLet.restart();
             }
             // The assistant working with its panel closed (or just finished): the edge light below.
             readonly property bool assistHere: (OllamaService.bgWorking || !!OllamaService.bgDone)
@@ -672,7 +816,7 @@ Scope {
             // clipboard) start from the shape actually on screen: rest, banner,
             // hover or panel. Changes with the state, not per frame.
             onTargetWChanged: Island.setRestWidth(screenName, targetW)
-            Component.onCompleted: { Island.setRestWidth(screenName, targetW); Island.setReach(screenName, reach); needGlow = needTarget; lastWaiting = waitingCount; }
+            Component.onCompleted: { Island.setRestWidth(screenName, targetW); Island.setReach(screenName, reach); needGlow = needTarget; lastWaiting = waitingCount; islandExpanded = expandHeld; }
             readonly property real reach: (showBar ? outNow : panelHere || grown || bannerHere || peekHere || deviceHere) ? Math.round(top + targetH) : 0
             onReachChanged: Island.setReach(screenName, reach)
             readonly property var restShape: [restW, restH, top, notch]
@@ -692,7 +836,7 @@ Scope {
             // full strength while the shape shrank under it).
             function reveal(v, arriving) {
                 return arriving ? Math.max(0, Math.min(1, (v - 0.25) / 0.5))
-                                : Math.max(0, Math.min(1, (v - 0.6) / 0.35));
+                                : Math.max(0, Math.min(1, (v - 0.62) / 0.38));
             }
             function fitIn(cw, ch) {
                 const fw = Math.min(1, shapeW / Math.max(1, cw));
@@ -812,15 +956,66 @@ Scope {
             // used until another starts playing; pausing no longer swaps it).
             readonly property var player: Media.active
             property bool mediaDetached: false
+            readonly property bool mediaAside: IslandGestures.mediaAside({ split: Settings.islandSplit, detached: mediaDetached, focused: focusedHere })
+            readonly property bool canAttachMedia: IslandGestures.canAttachMedia({ split: Settings.islandSplit, detached: mediaDetached, focused: focusedHere })
+            function detachMedia() { if (Settings.islandSplit) mediaDetached = true; }
+            function attachMedia() {
+                if (!canAttachMedia) return false;
+                mediaDetached = false;
+                return true;
+            }
+            readonly property bool mediaOnStage: restRow.activity === "media"
+            Timer {
+                id: mediaFold
+                interval: IslandGestures.MEDIA_FOLD_MS
+                running: IslandGestures.mediaFolds({ split: Settings.islandSplit, focused: win.focusedHere, onStage: win.mediaOnStage,
+                    hovered: win.hovered, panel: win.panelHere, grown: win.grown, stale: win.mediaPauseStale })
+                onTriggered: win.detachMedia()
+            }
             onPlayerChanged: if (!player) mediaDetached = false
             onMediaDetachedChanged: if (mediaDetached) split.musicHiddenKey = ""
             onMediaPauseStaleChanged: if (mediaPauseStale) mediaDetached = false
             Connections { target: Settings; function onIslandSplitChanged() { if (!Settings.islandSplit) win.mediaDetached = false; } }
             readonly property bool mediaPauseStale: restRow.pauseStale
             readonly property bool splitHasHidden: split.hasHidden
+            readonly property int splitHiddenCount: Math.max(split.hiddenCount, Island.rehearseHiddenMarks.length)
             readonly property bool askCarousel: split.askCarousel
             readonly property bool usageCarousel: split.usageCarousel
             function restoreSplit() { return split.restoreHidden(); }
+            function restoreSplitSide(side) { return split.restoreSide(side); }
+            function sideSwipe(rawX, vx) {
+                const act = IslandGestures.notchSwipeOutcome({
+                    axis: "x",
+                    rawX: rawX,
+                    vx: vx,
+                    hasHidden: splitHasHidden,
+                    hiddenLeft: split.hiddenLeft,
+                    hiddenRight: split.hiddenRight,
+                    askCarousel: askCarousel,
+                    usageCarousel: usageCarousel,
+                    mediaOnStage: mediaOnStage,
+                    mediaDetached: mediaDetached,
+                    canAttach: !!canAttachMedia,
+                    splitOn: Settings.islandSplit,
+                    swipeThreshold: Theme.swipeThreshold,
+                    swipeFlick: Theme.swipeFlick
+                });
+                if (act === "restoreLeft") return restoreSplitSide(-1);
+                if (act === "restoreRight") return restoreSplitSide(1);
+                if (act === "restoreHidden") return restoreSplit();
+                if (act === "nextAsk") return stepAsk(1);
+                if (act === "prevAsk") return stepAsk(-1);
+                if (act === "nextUsage") return stepLimit(1);
+                if (act === "prevUsage") return stepLimit(-1);
+                if (act === "detachMedia") return detachMedia();
+                if (act === "attachMedia") return attachMedia();
+                return false;
+            }
+            Connections {
+                target: Island
+                function onUnhideRequested() { win.restoreSplit(); }
+                function onRestoreOneRequested(key) { split.restoreOne(key); }
+            }
             function stepAsk(delta) { return split.stepAsk(delta); }
             function stepLimit(delta) { return split.stepLimit(delta); }
             function toggleNotchMenu() { Island.toggleNotchMenu(win.screenName); }
@@ -861,8 +1056,15 @@ Scope {
             Component { id: dictationPanel; DictationPanel {} }
             Component { id: commandsPanel; Loader { focus: true; source: "CommandsPanel.qml" } }
 
+            Item {
+                id: shadowBox
+                x: frame.x + win.ear
+                y: frame.y
+                width: win.shapeW
+                height: frame.height
+            }
             Elevation {
-                target: frame
+                target: shadowBox
                 radius: Math.min(frame.height / 2, 30)
                 strength: (0.25 + 0.75 * Math.max(m.value, pv.value)) * frame.opacity
             }
@@ -903,25 +1105,72 @@ Scope {
                 moving: !Saver.showing && !Saver.locked && !Saver.screensOff
             }
             Item {
+                id: panelWheelMask
+                visible: win.panelHere && frame.visible
+                z: 750
+                x: frame.x + win.ear
+                y: 0
+                width: win.shapeW
+                height: win.top + Math.max(frame.height, sh.value)
+                MouseArea {
+                    id: panelWheelHandler
+                    anchors.fill: parent
+                    enabled: win.panelHere
+                    acceptedButtons: Qt.NoButton
+                    hoverEnabled: false
+                    onWheel: wheel => {
+                        if (Island.previewing) Island.previewing = false;
+                        const devType = wheel.device ? wheel.device.type : 0;
+                        const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
+                        if (!touch) { wheel.accepted = false; return; }
+                        const phased = wheel.phase !== Qt.NoScrollPhase;
+                        const nowMs = Date.now();
+                        if (wheel.phase === Qt.ScrollBegin || (nowMs - win.wheelLastAt) > 150) win.wheelOwner = "";
+                        win.wheelLastAt = nowMs;
+                        const pt = panelLoader.item ? panelLoader.item.mapFromItem(panelWheelMask, wheel.x, wheel.y) : Qt.point(-1, -1);
+                        const sc = win.scrollableInfo(panelLoader.item, pt.x, pt.y);
+                        if (sc && sc.atEnd) { if (win.contentAtEndSince === 0) win.contentAtEndSince = nowMs; }
+                        else win.contentAtEndSince = 0;
+                        if (wheel.phase === Qt.ScrollEnd) {
+                            if (win.wheelOwner === "panel" || win.panelTracking) { wheel.accepted = true; win.finishPanelWheel(); }
+                            else { win.wheelOwner = ""; wheel.accepted = false; }
+                            return;
+                        }
+                        const momentum = !touch || wheel.phase === Qt.ScrollMomentum;
+                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
+                        if (up === 0) { wheel.accepted = win.wheelOwner === "panel" || win.panelTracking; return; }
+                        if (win.wheelOwner === "") {
+                            const localY = wheel.y - win.top;
+                            const atHead = win.backH > 0 && localY >= 0 && localY <= win.backH;
+                            const freeBody = !atHead && up > 0 && !momentum && !win.hasScrollable(panelLoader.item, pt.x, pt.y, up, momentum);
+                            win.wheelOwner = (up > 0 && !momentum && (atHead || freeBody)) ? "panel" : "content";
+                        }
+                        if (win.wheelOwner === "panel") {
+                            if (momentum) { wheel.accepted = true; win.finishPanelWheel(); return; }
+                            wheel.accepted = true;
+                            win.wheelSwipe(up);
+                        } else {
+                            wheel.accepted = false;
+                        }
+                    }
+                }
+            }
+            Item {
                 id: notchBand
                 visible: win.panelHere && frame.visible
                 z: 800
-                width: Math.max(win.zoneW, Theme.sp(120))
-                height: win.top + Theme.s2
+                width: Math.max(win.zoneW, Theme.sp(140))
+                height: win.backH > 0 ? win.top + Theme.s2 + 2 : Math.max(Theme.sp(18), win.top + Theme.s4)
                 x: Math.round((win.width - width) / 2)
                 MouseArea {
+                    id: notchBandArea
                     readonly property bool screenEdge: true
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: Island.close()
                 }
-                WheelHandler {
-                    acceptedDevices: PointerDevice.TouchPad
-                    onWheel: event => {
-                        const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
-                        if (up > 0 || win.panelTracking) win.wheelSwipe(up);
-                    }
-                }
+                Tip { text: "Click to close"; shown: notchBandArea.containsMouse; below: true }
                 Accessible.role: Accessible.Button
                 Accessible.name: "Close " + Island.titleOf(win.shownPanel)
                 Accessible.onPressAction: Island.close()
@@ -968,7 +1217,7 @@ Scope {
                     }
                     onActiveChanged: {
                         if (active) { from = Math.max(0, win.pull); fling.reset(); return; }
-                        if (!win.cardHere) return;
+                        if (!win.cardHere) { win.pull = 0; return; }
                         const v = fling.vy();
                         if (v < Theme.swipeFlick && (win.pull >= Theme.swipeThreshold || v < -Theme.swipeFlick)) { win.pushBack(v * 1000); return; }
                         // Pulled down on a notification: open it to read (the
@@ -996,15 +1245,45 @@ Scope {
                         OllamaService.openSession(d ? d.sessionId : (OllamaService.streaming ? OllamaService.draftSessionId : ""));
                     }
                 }
-                WheelHandler {
+                Timer {
+                    id: cardWheelLet
+                    interval: 80
+                    onTriggered: {
+                        if (!win.cardHere) { cardWheel.sum = 0; return; }
+                        if (win.pull >= Theme.swipeThreshold * 0.65) win.pushBack(-600);
+                        else win.pull = 0;
+                        cardWheel.sum = 0;
+                    }
+                }
+                MouseArea {
+                    id: cardWheel
+                    anchors.fill: parent
                     enabled: win.cardHere
+                    acceptedButtons: Qt.NoButton
+                    hoverEnabled: false
                     property real sum: 0
-                    // Upward only (the wheel rolled up, or two fingers swiped up,
-                    // whichever way natural scrolling flips the delta).
-                    onWheel: event => {
-                        const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
-                        sum = up > 0 ? sum + up : 0;
-                        if (sum >= 60) { sum = 0; win.pushBack(-600); }
+                    onEnabledChanged: if (!enabled) {
+                        cardWheelLet.stop();
+                        sum = 0;
+                        if (!win.panelTracking && !win.glanceDragging && !pushDrag.active) win.pull = 0;
+                    }
+                    onWheel: wheel => {
+                        const devType = wheel.device ? wheel.device.type : 0;
+                        const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
+                        if (!touch) { wheel.accepted = false; return; }
+                        const phased = wheel.phase !== Qt.NoScrollPhase;
+                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
+                        if (up === 0) { wheel.accepted = sum > 0; return; }
+                        sum = Math.max(0, sum + up);
+                        if (sum > 0) {
+                            wheel.accepted = true;
+                            win.pull = PanelSwipe.pullFor(sum, sh.value);
+                            cardWheelLet.restart();
+                        } else {
+                            wheel.accepted = false;
+                            cardWheelLet.stop();
+                            win.pull = 0;
+                        }
                     }
                 }
                 TapHandler { enabled: win.cardHere; acceptedButtons: Qt.RightButton; onTapped: win.pushBack(0) }
@@ -1019,15 +1298,18 @@ Scope {
                     fill: Qt.rgba(0, 0, 0, 0.94)
                     expand: Math.max(pv.value, m.value)
                     capH: win.restH
+                    drawStroke: !rim.visible || rim.strength < 0.25
+                    strokeLevel: rim.visible ? 1 - rim.strength / 0.25 : 1
                 }
                 // Liquid glass, expanded only: the rim catches the pointer.
                 LiquidRim {
+                    id: rim
                     width: frame.width
                     height: frame.height
                     ear: win.notch ? win.ear : 0
-                    // The notch's corners are continuous (squircle, NotchShape k = 1.28 r):
-                    // a circle of ~1.2 r follows them; at 30 the line cut inside the curve.
-                    radius: win.notch ? win.shapeRadius * 1.2 : Math.min(frame.height / 2, 30)
+                    // The shape's radius unscaled: the shader applies its corner rule.
+                    radius: win.notch ? win.shapeRadius : Math.min(frame.height / 2, 30)
+                    full: win.notch ? 0 : 1
                     strength: Math.max(pv.value, m.value * 0.8)
                     light: frameHover.hovered && !Theme.reduceMotion
                         ? Qt.point(frameHover.point.position.x - x, frameHover.point.position.y)
@@ -1042,7 +1324,8 @@ Scope {
                     height: frame.height + reach
                     spread: reach
                     ear: win.notch ? win.ear : 0
-                    radius: win.notch ? win.shapeRadius * 1.2 : Math.min(frame.height / 2, 30)
+                    radius: win.notch ? win.shapeRadius : Math.min(frame.height / 2, 30)
+                    full: win.notch ? 0 : 1
                     strength: 0
                     glow: win.needGlow
                     tint: Theme.orange
@@ -1056,6 +1339,8 @@ Scope {
 
                 Item {
                     id: body
+                    readonly property real surfaceRadius: win.notch ? win.shapeRadius : Math.min(frame.height / 2, 30)
+                    readonly property bool surfaceFlushTop: win.notch
                     x: win.ear
                     width: win.shapeW
                     height: frame.height
@@ -1070,7 +1355,7 @@ Scope {
                         visible: win.clockFlying
                         now: win.now; size: Theme.tClock
                         rounded: false; weight: Theme.wMedium
-                        color: Qt.rgba(1, 0.98, 0.95, 0.95)
+                        color: Theme.clockInk
                         transformOrigin: Item.TopLeft
                     }
 
@@ -1251,6 +1536,7 @@ Scope {
                     // ── A panel ──────────────────────────────────────────
                     ShaderEffectSource {
                         id: panelGhost
+                        x: Math.round((body.width - width) / 2)
                         sourceItem: panelLoader
                         live: false
                         hideSource: false
@@ -1263,15 +1549,6 @@ Scope {
                     }
                     FocusScope {
                         id: panelScope
-                        function nearEdge(y) { return PanelSwipe.fromEdge(y, height, Math.max(win.backH, 30), 36); }
-                        WheelHandler {
-                            enabled: win.panelHere
-                            acceptedDevices: PointerDevice.TouchPad
-                            onWheel: event => {
-                                const up = (event.inverted ? -1 : 1) * (event.pixelDelta.y || event.angleDelta.y);
-                                if (win.panelTracking || (up > 0 && panelScope.nearEdge(point.position.y))) win.wheelSwipe(up);
-                            }
-                        }
                         width: win.panelSize.width
                         height: win.panelSize.height
                         x: Math.round((body.width - width) / 2)
@@ -1279,20 +1556,22 @@ Scope {
                         // The open panel, by name; its right-click "back" is the Back button above it.
                         Accessible.role: Accessible.Pane
                         Accessible.name: Island.titleOf(win.shownPanel)
-                        readonly property real k: win.panelHere ? Math.max(0, Math.min(1, (pv.value - 0.5) / 0.4)) : win.reveal(pv.value, false)
+                        readonly property bool leaving: !win.panelHere
+                        readonly property real k: !leaving ? Math.max(0, Math.min(1, (pv.value - 0.5) / 0.4)) : PanelSwipe.exitReveal(pv.value)
                         // Also from one panel to another (pv stays 1): the next
                         // one appears as the shape makes room for it, not clipped.
-                        opacity: k * win.fitIn(width, height).shown
+                        opacity: leaving ? PanelSwipe.exitOpacity(pv.value, frame.height, height) : k * win.fitIn(width, height).shown
                         // Reduce motion: the shape jumps, the content fades (fades only).
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                        scale: 0.97 + 0.03 * k
+                        readonly property real dragK: win.panelTracking && win.pull > 0 ? Math.min(1, win.pull / Math.max(1, height)) : 0
+                        scale: Theme.reduceMotion ? 1 : (leaving ? 0.95 + 0.05 * k : 0.96 + 0.04 * k * Math.min(1, win.fitIn(width, height).w)) * (1 - 0.03 * dragK)
                         transformOrigin: Item.Top
                         visible: opacity > 0.01 || win.panelHere
                         // Materialize: the content comes into focus while it drops the
                         // last few pixels out of the island, and goes back the same
                         // way. The blur layer exists only mid-transition (never at
                         // rest, so no offscreen texture while you use the panel).
-                        transform: Translate { y: Theme.reduceMotion ? 0 : -8 * (1 - panelScope.k) }
+                        transform: Translate { y: Theme.reduceMotion ? 0 : (panelScope.leaving ? -12 : -8) * (1 - panelScope.k) - Math.min(10, win.panelTracking && win.pull > 0 ? win.pull * 0.12 : 0) }
                         // Not from the keyboard: the launcher, settings and the switcher open
                         // dozens of times a day there, and a full-panel blur pass each time
                         // buys nothing at the keyed spring's speed (fade and drop remain).
@@ -1336,7 +1615,7 @@ Scope {
                         // Back strip: where you came from, one click away.
                         Item {
                             id: backStrip
-                            visible: Island.canBack || win.sectioned
+                            visible: win.shownCanBack || win.sectioned
                             width: parent.width; height: win.backH
                             // Sections (Island.sections): centred, so they stay put
                             // as the island grows; the one you're on lit (14 %),
@@ -1355,7 +1634,7 @@ Scope {
                             Row {
                                 id: headRow
                                 readonly property real room: Math.max(0, (secRow.visible ? secRow.x - Theme.s3 : backStrip.width - Theme.s4) - x)
-                                visible: !Island.canBack && win.sectioned
+                                visible: !win.shownCanBack && win.sectioned
                                 x: Theme.s4; y: 10
                                 height: 24
                                 spacing: 6
@@ -1382,7 +1661,7 @@ Scope {
                                 }
                             }
                             Rectangle {
-                                visible: Island.canBack
+                                visible: win.shownCanBack
                                 x: 10; y: 10
                                 height: 24; radius: Theme.r2
                                 width: backRow.implicitWidth + 18
@@ -1395,14 +1674,22 @@ Scope {
                                     Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f0141}"; font.family: Theme.fontGlyph; font.pixelSize: 14; color: Theme.textSecondary }
                                     Label {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: Island.innerBackLabel || Island.titleOf(Island.history[Island.history.length - 1]) || "Back"
+                                        text: win.shownBackLabel
                                         size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textSecondary
                                     }
                                 }
-                                MouseArea { id: backArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Island.back() }
+                                MouseArea { id: backArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.backByPointer() }
                                 Accessible.role: Accessible.Button
-                                Accessible.name: "Back to " + (Island.innerBackLabel || Island.titleOf(Island.history[Island.history.length - 1]) || "the last panel")
+                                Accessible.name: "Back to " + win.shownBackLabel
                                 Accessible.onPressAction: Island.back()
+                            }
+                            Ui.Button {
+                                id: panelCloseBtn
+                                anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                                kind: "quiet"
+                                icon: "x"
+                                label: "Close " + Island.titleOf(win.shownPanel)
+                                onClicked: Island.close()
                             }
                         }
                         Loader {
@@ -1431,7 +1718,7 @@ Scope {
                             bar: win
                             enabled: win.panelHere
                             width: parent.width
-                            height: Math.max(win.backH, 30)
+                            height: Math.max(win.backH, 36)
                         }
                         PanelEdgeSwipe {
                             z: -1
@@ -1441,10 +1728,24 @@ Scope {
                             width: parent.width
                             height: 36
                         }
+                        PanelEdgeSwipe {
+                            z: 50
+                            bar: win
+                            enabled: win.panelHere
+                            grabber: true
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: parent.height - height
+                            width: Math.min(parent.width - 40, 112)
+                            height: Theme.s5
+                        }
+                        PointHandler {
+                            acceptedButtons: Qt.AllButtons
+                            onActiveChanged: if (active && Island.previewing) Island.previewing = false
+                        }
                         // Right click (anywhere a control doesn't take it) or the mouse's back button: back.
                         TapHandler {
                             acceptedButtons: Qt.RightButton | Qt.BackButton
-                            onTapped: Island.back()
+                            onTapped: win.backByPointer()
                         }
                     }
                 }
@@ -1458,8 +1759,10 @@ Scope {
                     screenName: win.screenName
                     anchorX: frame.x + frame.width / 2
                     anchorY: frame.y + frame.height
-                    hiddenCount: Math.max(split.hiddenCount, Island.rehearseHiddenMarks.length)
+                    hiddenCount: win.splitHiddenCount
+                    hiddenItems: split.hiddenItemsAll
                     onShowHidden: win.restoreSplit()
+                    onShowOneHidden: key => split.restoreOne(key)
                     onClosed: Island.closeNotchMenu()
                 }
             }

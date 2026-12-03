@@ -21,7 +21,8 @@ function service(bin) {
     answerDry: false,
     runner: { createObject: make },
     answerer: { createObject: make },
-    replier: { createObject: make }
+    replier: { createObject: make },
+    Island: { closeSpecial() {} }
   });
   return s;
 }

@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -69,6 +70,30 @@ def starts(tmp_path):
     return [int(x) for x in (tmp_path / "launches").read_text().split()]
 
 
+def test_interrupted_render_reaps_encoder_and_removes_partial_output(small, monkeypatch):
+    config, browser, work = small
+    encoder = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"],
+                               stdin=subprocess.PIPE, start_new_session=True)
+    partial = work / "chunk-000.day.part"
+    partial.touch()
+
+    def interrupt(_config, _script, _browser, _work, _start, sink, _kill, _report):
+        sink.__self__.movie = encoder
+        raise SystemExit(143)
+
+    monkeypatch.setattr(pond, "capture", interrupt)
+    try:
+        with pytest.raises(SystemExit):
+            pond.render(config, b"", str(browser), work, CODEC)
+        assert encoder.poll() is not None
+        assert not partial.exists()
+    finally:
+        if encoder.poll() is None:
+            encoder.kill()
+            encoder.wait()
+        encoder.stdin.close()
+
+
 def test_invalid_seed_is_rejected_before_fetch(tmp_path):
     result = subprocess.run([ROOT / "bin/kuwai-wall", "koipond", "--seed", "-1"],
                             env={**os.environ, "HOME": str(tmp_path)}, capture_output=True, timeout=5)
@@ -90,6 +115,20 @@ def test_chunks_cover_the_loop_once_and_end_on_the_seam():
     assert chunks[0][0] == 90 and chunks[-1] == (4410, 4500, True)
     assert all(b == c for (_, b, _), (c, _, _) in zip(chunks, chunks[1:]))
     assert all(b - a <= 600 for a, b, _ in chunks)
+
+
+def test_laptop_profile_joins_a_33_fps_h264_day_and_night_loop(small):
+    config, browser, work = small
+    config.update(profile="laptop-165", fps=33, frames=132, fade=49)
+    codec = pond.encoder("laptop-165")
+    parts = pond.render(config, b"", str(browser), work, codec)
+    for index, name in enumerate(("day", "night")):
+        path = work / f"{name}.mp4"
+        pond.join([part[index] for part in parts], path, profile="laptop-165")
+        video = frames_in(path)
+        assert (video["codec_name"], video["codec_tag_string"], video["pix_fmt"]) == ("h264", "avc1", "yuv420p")
+        assert video["r_frame_rate"] == "33/1"
+        assert video["nb_read_frames"] == "83"
 
 
 def test_a_stalled_chunk_is_retried_alone_and_the_loop_joins_whole(small, tmp_path, monkeypatch):
@@ -184,3 +223,138 @@ def test_picker_has_a_rehearsal_for_each_render_outcome(state):
         assert scene["props"]["live"][0]["path"].endswith(".mp4")
     else:
         assert ["KoiRender", "state", state] in scene["set"]
+
+
+def test_interactive_pond_v2_interaction_and_render_invariants():
+    source = (ROOT / "lib/koipond/interactive.jsx").read_text()
+    assert "preserveDrawingBuffer: false" in source
+    assert "UNDER_EVERY = 3" in source
+    assert "SPLASH_COOLDOWN_MS = 140" in source
+    assert "WAKE_INTERVAL_MS = 30" in source
+    assert "FLOW_MAX = 0.85" in source
+    assert "pond.setPointer(" not in source
+    assert source.count("getBoundingClientRect()") == 1
+    assert "e.button === 2" in source and "pond.feed(p.x, p.y)" in source
+    assert "e.button === 0" in source and "pond.splash(p.x, p.y)" in source
+    assert 'addEventListener("contextmenu"' in source
+    assert 'addEventListener("webglcontextlost"' in source
+    assert 'addEventListener("webglcontextrestored"' in source
+
+
+def test_interactive_pond_v2_behavioral_drag_forwarded_and_165hz_pacing():
+    bun = shutil.which("bun")
+    if not bun:
+        pytest.skip("bun not available")
+    script = r"""
+const src = await Bun.file(process.argv[1]).text();
+const start = src.indexOf("function createPondController(");
+const end = src.indexOf("\nfunction mountPond()");
+if (start < 0 || end <= start) throw new Error("createPondController not found");
+const consts = src.slice(src.indexOf("const SPLASH_COOLDOWN_MS"), src.indexOf("const VERT"));
+const clampDef = "const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);";
+const factory = new Function(consts + "\n" + clampDef + "\n" + src.slice(start, end) + "\nreturn createPondController;")();
+
+let now = 0, nextId = 1, rafCb = null, steps = 0, draws = 0;
+const events = [];
+const pond = {
+  w: 1600, h: 900, pointer: { x: 0, y: 0, inside: false, speed: 0, still: 0 },
+  current: { x: 0, y: 0 }, sparks: [],
+  splash(x, y) { events.push(["splash", x, y]); },
+  feed(x, y) { events.push(["feed", x, y]); },
+  ripple(x, y, kind, p) { events.push(["ripple", kind, x, y, p]); },
+  step(dt) { steps++; },
+  setFishSize() {}, setFishCount() {}, setPadCount() {}, setPetalCount() {},
+};
+let fishSizeRatio = 0.04;
+const ctrl = factory({
+  pond,
+  getRect: () => ({ left: 0, top: 0, width: 1600, height: 900 }),
+  getFishSizeRatio: () => fishSizeRatio,
+  setFishSizeRatio: (v) => { fishSizeRatio = v; },
+  isContextLost: () => false,
+  onLookChange: () => {},
+  drawGpuPass: () => { draws++; },
+  requestFrame: (cb) => { rafCb = cb; return nextId++; },
+  cancelFrame: () => { rafCb = null; },
+  nowMs: () => now,
+  initialPaused: false,
+  initialFps: 60,
+  reduced: false,
+});
+
+// 1. 165 Hz pacing through production loop() -> ~10.0 sim seconds over 10 wall seconds
+ctrl.startLoop();
+const tick165 = 1000 / 165;
+for (let t = tick165; t <= 10000; t += tick165) {
+  now = t;
+  const cb = rafCb;
+  rafCb = null;
+  if (cb) cb(t);
+}
+const simSec = steps / 60;
+if (simSec < 9.85 || simSec > 10.15) throw new Error("165Hz sim drift: " + simSec);
+if (draws < 580 || draws > 620) throw new Error("165Hz draw count off: " + draws);
+
+// 2. Pause -> 5s gap -> resume should step exactly once on first resumed frame
+const stepsBeforePause = steps;
+ctrl.koi.set({ paused: true });
+if (rafCb !== null) throw new Error("pause did not cancel RAF");
+ctrl.koi.set({ paused: false });
+now = 15000;
+const cbResume = rafCb;
+rafCb = null;
+cbResume(15000);
+if (steps - stepsBeforePause !== 1) throw new Error("resume burst steps: " + (steps - stepsBeforePause));
+
+// 3. Queued hover before pointerdown must not cancel fresh left drag
+events.length = 0;
+now = 16000;
+ctrl.onPointerMove({ clientX: 200, clientY: 200, buttons: 0 });
+ctrl.onPointerDown({ clientX: 200, clientY: 200, button: 0, preventDefault() {} });
+ctrl.renderFrame(16016, 1 / 60);
+ctrl.onPointerMove({ clientX: 260, clientY: 200, buttons: 1 });
+ctrl.renderFrame(16060, 1 / 60);
+if (!events.some((e) => e[0] === "splash")) throw new Error("missing splash on pointerdown");
+if (!events.some((e) => e[0] === "ripple" && e[1] === "wake")) throw new Error("queued hover cancelled left drag");
+
+// 4. Legacy forwarded koi.down -> koi.move (omitted buttons) must emit wake, and passive hover must emit 0 wakes
+ctrl.koi.up();
+events.length = 0;
+now = 17000;
+ctrl.koi.move(300, 300);
+ctrl.renderFrame(17020, 1 / 60);
+ctrl.koi.move(380, 300);
+ctrl.renderFrame(17070, 1 / 60);
+if (events.length !== 0) throw new Error("passive hover emitted events: " + JSON.stringify(events));
+now = 17300;
+ctrl.koi.down(400, 300);
+ctrl.koi.move(480, 300);
+ctrl.renderFrame(17360, 1 / 60);
+if (!events.some((e) => e[0] === "ripple" && e[1] === "wake")) throw new Error("forwarded koi.down->koi.move lost drag");
+
+console.log(JSON.stringify({ simSec: +simSec.toFixed(2), draws }));
+"""
+    result = subprocess.run([bun, "-e", script, str(ROOT / "lib/koipond/interactive.jsx")], capture_output=True, text=True, check=True)
+    data = json.loads(result.stdout.strip())
+    assert 9.85 <= data["simSec"] <= 10.15
+    assert 580 <= data["draws"] <= 620
+
+
+def test_interactive_prepare_builds_csp_page_from_cached_template(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "lib/koipond"))
+    try:
+        interactive_spec = importlib.util.spec_from_file_location("koipond_interactive", ROOT / "lib/koipond/interactive.py")
+        interactive = importlib.util.module_from_spec(interactive_spec)
+        interactive_spec.loader.exec_module(interactive)
+    finally:
+        sys.path.pop(0)
+    monkeypatch.setattr(interactive, "CACHE", tmp_path)
+    template = tmp_path / "kw" / "koipond" / "source" / interactive.REVISION / "wallpaper/web/index.html"
+    template.parent.mkdir(parents=True)
+    template.write_text('<!doctype html><html><head></head><body><div id="root"></div><script type="module" src="./main.tsx"></script></body></html>')
+    monkeypatch.setattr(interactive, "bundle", lambda _cache, _entry, _aliases=(): b"window.koi={set(){}};")
+    out = interactive.prepare()
+    html = out.read_text()
+    assert out == interactive.page_path()
+    assert "Content-Security-Policy" in html
+    assert "window.koi={set(){}};" in html

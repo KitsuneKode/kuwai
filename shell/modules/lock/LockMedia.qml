@@ -18,10 +18,10 @@ Item {
     visible: player !== null
     width: Theme.sp(430); height: Math.max(76, words.implicitHeight + Theme.s5)
 
-    PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
+    PwObjectTracker { objects: PwState.defaultSink ? [PwState.defaultSink] : [] }
     PwNodePeakMonitor {
         id: peak
-        node: Pipewire.defaultAudioSink
+        node: PwState.defaultSink
         enabled: media.visible && media.live && media.player && media.player.isPlaying
     }
     // Someone's at the lock screen (LockView.awake): without them the bars
@@ -65,7 +65,7 @@ Item {
         x: 13; anchors.verticalCenter: parent.verticalCenter
         width: 50; height: 50; radius: Theme.r2
         color: Theme.wash(2)
-        Image { anchors.fill: parent; source: { const u = media.player ? (media.player.trackArtUrl || "") : ""; return /^file:\/\//i.test(u) ? u : Media.art === u ? Media.safeArt : ""; } sourceSize: Qt.size(100, 100); fillMode: Image.PreserveAspectCrop; asynchronous: true }
+        Image { anchors.fill: parent; source: { const u = media.player ? (media.player.trackArtUrl || "") : ""; return /^file:\/\//i.test(u) ? u : Media.art === u ? Media.safeArt : ""; } sourceSize: Qt.size(100, 100); fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false }
     }
     Column {
         id: words
@@ -127,8 +127,8 @@ Item {
                     width: 34; height: 34; radius: 17
                     opacity: b.ok ? 1 : 0.35
                     color: bArea.containsMouse ? Theme.wash(4) : "transparent"
-                    scale: bArea.pressed ? 0.9 : 1
-                    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    scale: bArea.pressed ? Theme.pressScaleSmall : 1
+                    Behavior on scale { NumberAnimation { duration: bArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: b.g; font.family: Theme.fontGlyph; font.pixelSize: b.big ? 22 : 17; color: "white" }
                     MouseArea { id: bArea; anchors.fill: parent; enabled: b.ok; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: b.press() }
                     activeFocusOnTab: b.ok

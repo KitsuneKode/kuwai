@@ -23,10 +23,11 @@ Singleton {
 
     function command(cmd, dir, wait) {
         if (!unit) return cmd;
-        return ["systemd-run", "--user", "--collect", "--quiet", "--slice=app.slice",
+        return ["systemd-run", "--user", "--collect", "--quiet", "--expand-environment=no", "--slice=app.slice",
                 "--description=kuwai: opened from the shell"].concat(wait ? ["--property=Type=exec"] : []).concat([
                 "--property=ExitType=cgroup", "--property=OOMScoreAdjust=500",
                 "--property=OOMPolicy=continue",
+                "--property=UnsetEnvironment=ELECTRON_RUN_AS_NODE ELECTRON_NO_ASAR ELECTRON_NO_ATTACH_CONSOLE ELECTRON_ENABLE_LOGGING ELECTRON_ENABLE_STACK_DUMPING ELECTRON_LOG_FILE NODE_OPTIONS",
                 "--property=StandardOutput=null", "--property=StandardError=null",
                 "--property=WorkingDirectory=" + AppsLaunch.workingDirectoryProp(dir, home), "--"]).concat(cmd);
     }
@@ -35,7 +36,7 @@ Singleton {
         if (!cmd || !cmd.length) return;
         lastLaunchAt = Date.now();
         const argv = Array.from(cmd, String);
-        const scrub = { MALLOC_CONF: null };
+        const scrub = { MALLOC_CONF: null, ELECTRON_RUN_AS_NODE: null, ELECTRON_NO_ASAR: null, ELECTRON_NO_ATTACH_CONSOLE: null, ELECTRON_ENABLE_LOGGING: null, ELECTRON_ENABLE_STACK_DUMPING: null, ELECTRON_LOG_FILE: null, NODE_OPTIONS: null };
         if (unit || !dir) Quickshell.execDetached({ command: command(argv, dir), environment: scrub });
         else Quickshell.execDetached({ command: argv, workingDirectory: safeDir(dir), environment: scrub });
     }
@@ -66,7 +67,11 @@ Singleton {
     }
     function bringBack(entry) {
         const b = Match.bringBack(entry, world());
-        if (b.how === "focus") { Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + String(b.window.address).replace(/^0x/, "") + "'})"); return "focus"; }
+        if (b.how === "focus") {
+            const addr = String(b.window.address || "").replace(/^0x/i, "");
+            if (/^[0-9a-fA-F]+$/.test(addr)) Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})");
+            return "focus";
+        }
         if (b.how === "tray") { b.item.activate(); return "tray"; }
         if (b.how === "raise") { b.player.player.raise(); return "raise"; }
         return "";

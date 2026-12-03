@@ -1,0 +1,134 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import {
+    arrangeStacks, stackOf, nextFront, stackDwell, stackTurns, calmTone,
+    STACK_PRIORITY_MS, STACK_ROUTINE_MS
+} from "../../shell/modules/island/islandCarousel.mjs";
+
+const split = readFileSync(new URL("../../shell/modules/island/IslandSplit.qml", import.meta.url), "utf8");
+const sides = { agents: -1, music: -1, min: -1, sys: 1, updates: 1, limits: 1, custom: 1, caffeine: 1 };
+
+describe("two a side, then a stack in the outer slot", () => {
+    test("four fit directly, two each side, nothing stacked", () => {
+        const plan = arrangeStacks(["agents", "music", "sys", "limits"], sides, 3, 3, 2);
+        expect(plan.sides).toEqual({ agents: -1, music: -1, sys: 1, limits: 1 });
+        expect(plan.stacks).toEqual({});
+        expect(plan.overflow).toEqual([]);
+    });
+
+    test("a third on one side stacks with the least urgent, the urgent keep their own slots", () => {
+        const plan = arrangeStacks(["sys", "agents", "music", "updates", "limits"], sides, 3, 3, 2);
+        expect(plan.sides.sys).toBe(1);
+        expect(plan.stacks["1"].members).toEqual(["updates", "limits"]);
+        expect(plan.stacks["1"].front).toBe("updates");
+        expect(plan.sides.updates).toBe(1);
+        expect(plan.sides.limits).toBeUndefined();
+        expect(plan.overflow).toEqual(["limits"]);
+        expect(Object.keys(plan.sides).length).toBe(4);
+    });
+
+    test("a side never shows more than two, however much room it has", () => {
+        const plan = arrangeStacks(["agents", "music", "min"], sides, 9, 0, 2);
+        expect(Object.values(plan.sides).filter(s => s === -1).length).toBe(2);
+        expect(plan.stacks["-1"].members).toEqual(["music", "min"]);
+    });
+
+    test("one full side spills to the other while it has room", () => {
+        const plan = arrangeStacks(["agents", "music", "min"], sides, 2, 2, 2);
+        expect(plan.sides.min).toBe(1);
+        expect(plan.stacks).toEqual({});
+    });
+
+    test("the front is kept by key as the stack turns, and a stack is never empty", () => {
+        const keys = ["sys", "agents", "music", "updates", "limits", "caffeine"];
+        const a = arrangeStacks(keys, sides, 3, 3, 2, { "1": "caffeine" });
+        expect(a.stacks["1"].front).toBe("caffeine");
+        expect(a.sides.caffeine).toBe(1);
+        expect(a.sides.updates).toBeUndefined();
+        const gone = arrangeStacks(keys, sides, 3, 3, 2, { "1": "nothing-here" });
+        expect(gone.stacks["1"].front).toBe(gone.stacks["1"].members[0]);
+    });
+
+    test("no room either side: one stack below the notch with everything", () => {
+        const plan = arrangeStacks(["sys", "agents", "music"], sides, 0, 0, 2);
+        expect(plan.stacks["0"].members).toEqual(["sys", "agents", "music"]);
+        expect(plan.sides.sys).toBe(0);
+        expect(plan.overflow).toEqual(["agents", "music"]);
+    });
+
+    test("stackOf finds a capsule's stack and side; nextFront wraps both ways", () => {
+        const plan = arrangeStacks(["sys", "updates", "limits", "custom"], sides, 0, 2, 2);
+        expect(stackOf(plan, "custom").side).toBe(1);
+        expect(stackOf(plan, "sys")).toBeNull();
+        expect(nextFront(["a", "b", "c"], "c", 1)).toBe("a");
+        expect(nextFront(["a", "b", "c"], "a", -1)).toBe("c");
+        expect(nextFront([], "a", 1)).toBe("");
+    });
+});
+
+describe("taking turns, weighted by what matters", () => {
+    test("what asks for you stays in front twice as long", () => {
+        expect(STACK_PRIORITY_MS).toBe(9000);
+        expect(STACK_ROUTINE_MS).toBe(4500);
+        expect(stackDwell("sys", ["sys", "agents"])).toBe(9000);
+        expect(stackDwell("updates", ["sys"])).toBe(4500);
+    });
+
+    test("never under the pointer, with its card out, when not seen, or with reduced motion", () => {
+        const base = { on: true, atRest: true, hovered: false, card: false, locked: false, off: false, saver: false, reduceMotion: false };
+        expect(stackTurns(base)).toBe(true);
+        for (const k of ["hovered", "card", "locked", "off", "saver", "reduceMotion", "rehearsing"]) expect(stackTurns({ ...base, [k]: true })).toBe(false);
+        expect(stackTurns({ ...base, atRest: false })).toBe(false);
+    });
+
+    test("the split island wires the stack: no +N pill, turns per side, steps on scroll and swipe, fans out on hover", () => {
+        expect(split).not.toMatch(/id: morePill/);
+        expect(split).not.toMatch(/"\+" \+ Math\.max/);
+        expect(split).toMatch(/IslandCarousel\.arrangeStacks\(priorityKeys, sideOf, leftSlots, rightSlots, perSide, stackFronts\)/);
+        expect(split).toMatch(/readonly property int marks: Island\.rehearseHover === "held" \? 8 : 4/);
+        for (const side of ["-1", "0", "1"]) expect(split).toContain(`StackTurn { side: ${side} }`);
+        expect(split).toMatch(/interval: IslandCarousel\.stackDwell\(front, split\.urgentKeys\)/);
+        expect(split).toMatch(/MouseArea \{\s*parent: hitTarget\s*anchors\.fill: parent\s*enabled: pill\.enabled && pill\.cycles\s*acceptedButtons: Qt\.NoButton/);
+        expect(split).toMatch(/carousel: pill\.cycles,/);
+        expect(split).toMatch(/if \(stacked\) split\.stepStack\(stack\.side, delta\)/);
+        expect(split).toMatch(/readonly property string pillHoverKind: hoverStackSide !== 2 \? "stack"/);
+        expect(split).toMatch(/if \(row\.stackKey\) split\.pillOf\(row\.stackKey\)\.activate\(\)/);
+        expect(split).toMatch(/model: pill\.stackDepth\s*SquirclePill \{/);
+        expect(split).not.toMatch(/readonly property int layer:/);
+    });
+
+    test("news and warnings are two capsules: updates calm, warnings in their tone", () => {
+        const pills = split.match(/readonly property var pills: \[([^\]]*)\]/)[1];
+        expect(pills).toContain("updatesPill");
+        expect(pills).not.toContain("morePill");
+        const sys = split.slice(split.indexOf("id: sysPill"), split.indexOf("id: updatesPill"));
+        expect(sys).toMatch(/showUpdates: false/);
+        expect(sys).toMatch(/attention: Alerts\.active\.length > 0/);
+        const upd = split.slice(split.indexOf("id: updatesPill"), split.indexOf("id: caffeinePill"));
+        expect(upd).toMatch(/showWarn: false/);
+        expect(upd).not.toMatch(/tone:|attention: true/);
+        const marks = readFileSync(new URL("../../shell/modules/island/SysMarks.qml", import.meta.url), "utf8");
+        expect(marks).toMatch(/readonly property bool any: news \|\| warns \|\| \(showLimit && Limits\.markShown\)/);
+    });
+});
+
+describe("glows are for what asks for you", () => {
+    test("the music capsule's tone is cool glass, never a white ring, and has no halo", () => {
+        const white = calmTone(1, 1, 1);
+        expect(Math.max(white.r, white.g, white.b)).toBeLessThanOrEqual(0.8 + 1e-9);
+        expect(white.a).toBeGreaterThanOrEqual(0.26);
+        expect(white.a).toBeLessThanOrEqual(0.35);
+        const red = calmTone(0.9, 0.1, 0.1);
+        expect(red.r).toBeGreaterThan(red.g);
+        expect(red.a).toBeCloseTo(0.32, 5);
+        const music = split.slice(split.indexOf("id: musicPill"), split.indexOf("id: musicPillRow"));
+        expect(music).toMatch(/attention: false/);
+        expect(music).toMatch(/IslandCarousel\.calmTone\(/);
+        expect(music).not.toMatch(/tone: Media\.playing \? Media\.artColor/);
+    });
+
+    test("agents glow only waiting or failed", () => {
+        const agents = split.slice(split.indexOf("id: agentsPill"), split.indexOf("id: agentsContent"));
+        expect(agents).toMatch(/attention: split\.agentsStatus === "needs" \|\| split\.agentsStatus === "error"/);
+    });
+});

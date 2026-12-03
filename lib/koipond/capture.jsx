@@ -21,8 +21,10 @@ async function record() {
     const device = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "";
     if (!device || /swiftshader|llvmpipe|software/i.test(device)) throw Error("Hardware WebGL unavailable: " + device);
     const pixels = new Uint8Array(width * height * 4);
+    const stepsPerFrame = Math.ceil(60 / fps);
+    const stepSeconds = 1 / (fps * stepsPerFrame);
     for (let i = 0; i < frames; i++) {
-        for (let step = 0; step < 60 / fps; step++) window.__koiFrame(1 / 60);
+        for (let step = 0; step < stepsPerFrame; step++) window.__koiFrame(stepSeconds);
         if (gl.isContextLost()) throw Error("WebGL context lost");
         if (i < start) {
             if (i % 120 === 119) await post("./seek/" + i, "");

@@ -8,7 +8,7 @@ const prompt = cmd("/usr/bin/qs", "-p", "/usr/local/share/kuwai/shell-auth");
 
 test("every phrase the prompt can write is one the island shows, and no other", () => {
   const src = readFileSync(new URL("../../shell-auth/shell.qml", import.meta.url), "utf8");
-  const ids = [...src.slice(src.indexOf("function describe")).matchAll(/"(org\.freedesktop\.[\w.-]+)":/g)].map(m => m[1]);
+  const ids = [...src.slice(src.indexOf("function describe")).matchAll(/"(org\.(?:freedesktop|kuwai)\.[\w.-]+)":/g)].map(m => m[1]);
   expect(ids.length).toBeGreaterThan(5);
   const said = new Set();
   for (const message of ["upgrade install", "pacnew", "clean-cache"].map(o => "Authentication is needed to run `/usr/local/lib/kuwai/kuwai-update-root " + o + "' as the super user").concat(["anything else"]))

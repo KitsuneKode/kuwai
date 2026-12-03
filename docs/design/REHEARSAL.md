@@ -88,8 +88,8 @@ the output prompt caught half-way up a swipe). A window must have an
 say (a window, maximised, fullscreen) and `after` sets the voice's `peak`.
 
 A scene may carry `scales` (a list of text sizes) with a `why` when its surface
-does not follow Text size yet; today only the clipboard shelf, and a test keeps
-it so: fix the surface, then drop the field.
+does not follow Text size yet. Since the clipboard shelf learned Text size
+(2026-12-01) none does, and a test keeps it so.
 
 Every `*Panel.qml` under `shell/modules/island/` must have a scene
 (`tests/test_rehearse_gate.py`). A new panel gets at least: what a new machine

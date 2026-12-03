@@ -23,6 +23,7 @@ Singleton {
     readonly property string script: Paths.bin + "/kuwai-brightness"
 
     property var outputs: []                  // [{ name, value, internal, error }]
+    property bool outputsRead: false
     property int temperature: 6500            // K; 6500 = off (identity)
     readonly property bool nightOn: temperature < 6400
     property int nightWarmth: 4200            // what turning it on restores
@@ -206,6 +207,7 @@ Singleton {
     // What each screen is actually doing, read back from Hyprland (polled
     // with brightness while the Controls tab is open): { name: { hz, depth, hdr, vrr } }
     property var screens: ({})
+    property var monitorList: []
     Process {
         id: mons
         command: ["hyprctl", "-j", "monitors"]
@@ -214,14 +216,23 @@ Singleton {
                 let d;
                 try { d = JSON.parse(text); } catch (e) { return; }
                 const s = {};
-                for (const m of d)
-                    s[m.name] = {
+                const list = [];
+                for (const m of d) {
+                    const info = {
+                        name: m.name,
+                        internal: /^(eDP|LVDS|DSI)-/.test(m.name),
+                        model: m.model || "",
                         hz: Math.round(m.refreshRate),
                         depth: /2101010|16161616/.test(m.currentFormat || "") ? 10 : 8,
                         hdr: !!(root.hdrWire[m.name] && root.hdrWire[m.name].hdr) || /hdr/i.test(m.colorManagementPreset || ""),
                         vrr: !!m.vrr
                     };
+                    s[m.name] = info;
+                    list.push(info);
+                }
+                list.sort((a, b) => (a.internal - b.internal) || a.name.localeCompare(b.name));
                 root.screens = s;
+                root.monitorList = list;
             }
         }
     }
@@ -240,11 +251,13 @@ Singleton {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (!["configreloaded", "monitoraddedv2", "monitorremoved"].includes(event.name)) return;
+            if (!["configreloaded", "monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2"].includes(event.name)) return;
             root.hdrLooks = 0;
             hdrLook.restart();
+            if (!mons.running) mons.running = true;
         }
     }
+    onWatchingChanged: if (watching && !hdrProbe.running) hdrProbe.running = true
     property int hdrLooks: 0
     Timer {
         id: hdrLook
@@ -306,6 +319,7 @@ Singleton {
     Process {
         id: status
         command: [root.script, "status"]
+        onExited: root.outputsRead = true
         stdout: StdioCollector {
             onStreamFinished: {
                 let d;

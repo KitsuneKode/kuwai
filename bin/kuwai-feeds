@@ -58,6 +58,8 @@ lock = threading.Lock()
 
 
 
+NODE_ONLY = "ELECTRON_RUN_AS_NODE ELECTRON_NO_ASAR ELECTRON_NO_ATTACH_CONSOLE ELECTRON_ENABLE_LOGGING ELECTRON_ENABLE_STACK_DUMPING ELECTRON_LOG_FILE NODE_OPTIONS"
+
 def tls() -> ssl.SSLContext:
     """Verified TLS for Gmail: imaplib and smtplib default to an unverified context."""
     return ssl.create_default_context()
@@ -223,7 +225,7 @@ def open_url(url):
         log("open: refused a non-web link")
         return
     subprocess.Popen(["systemd-run", "--user", "--collect", "--quiet", "--slice=app.slice",
-                      "--property=OOMScoreAdjust=500", "--", "xdg-open", url],
+                      "--property=OOMScoreAdjust=500", f"--property=UnsetEnvironment={NODE_ONLY}", "--", "xdg-open", url],
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -469,8 +471,10 @@ def github(notify):
         wait = max(60, int(pi.group(1))) if pi else wait
         if code == 304:
             backoff = 60
-            g["checked"] = int(time.time())
-            save()
+            now = int(time.time())
+            if now - int(g.get("checked") or 0) >= 900:
+                g["checked"] = now
+                save()
         elif code == 200:
             backoff = 60
             lm = re.search(r"(?im)^last-modified:\s*(.+?)\s*$", head)
@@ -721,6 +725,7 @@ def gmail(notify, address):
     shown = {}
     backoff = 30
     while True:
+        m = None
         try:
             m = imap_login(address)
             typ, _ = m.select("INBOX", readonly=True)
@@ -742,11 +747,22 @@ def gmail(notify, address):
                             break
         except Exception as e:
             log("gmail:", e)
-            if "AUTHENTICATIONFAILED" in str(e) or "Invalid credentials" in str(e):
+            auth_failed = "AUTHENTICATIONFAILED" in str(e) or "Invalid credentials" in str(e)
+            if auth_failed:
                 log("gmail: the app password was refused; run `kuwai-feeds gmail-setup` again")
                 backoff = 3600
             time.sleep(backoff)
-            backoff = min(backoff * 2, 900)
+            if not auth_failed:
+                backoff = min(backoff * 2, 900)
+        finally:
+            if m is not None:
+                try:
+                    m.logout()
+                except Exception:
+                    try:
+                        m.shutdown()
+                    except Exception:
+                        pass
 
 
 def gmail_check(m, notify, address, g, shown):

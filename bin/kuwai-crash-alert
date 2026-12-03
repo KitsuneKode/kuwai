@@ -10,7 +10,11 @@ mkdir -p "$run"
 token=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
 (umask 077; printf '%s' "$token" >"$run/crash-token")
 title="Something crashed"; body=$brief
-if [ -n "$name" ]; then
+if [ "$sig" = "OOM" ]; then
+    title="${name:+${name} was stopped}"
+    [ -n "$title" ] || title="An app was stopped"
+    body="Memory ran short, so it was closed to keep your desktop responsive."
+elif [ -n "$name" ]; then
     title="$name crashed"
     body="It stopped unexpectedly${sig:+ (signal $sig)}."
 fi

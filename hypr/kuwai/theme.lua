@@ -165,6 +165,7 @@ end
 
 function T.load_colors(force)
 	if force or not T._colors_loaded then
+		T.colors = {}
 		T.kuwai = nil
 		if load_kuwai_palette() then
 			T._colors_loaded = true

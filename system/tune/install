@@ -2,20 +2,19 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 ROOT=""; DRY=0; TRUST=0; MODE=install; REBUILD=1; ONLY=""; SKIP=""
-ALL="sysctl thp zram oomd logind resolved initramfs wait-online sleep-stats power thermald nvidia-rtd3 cpuidle nvme session batch zswap"
+ALL="sysctl thp zram oomd logind resolved initramfs wait-online sleep-stats power thermald nvidia-rtd3 cpuidle nvme session zswap audio-rt wifi-latency shutdown journal"
 OPTIN="hibernate session-noswap"
 
 usage() {
     echo "usage: sudo /usr/local/lib/kuwai/current/system/tune/install [--list] [--only a,b] [--skip a,b] [--undo] [--dry-run] [--no-initramfs] [--trust-clone] [--root DIR]
-  boot, sleep, memory and power settings for this machine, adapted from Omarchy
+  boot, sleep, memory, network and power settings for this machine
   (docs/OMARCHY-PORT.md says what each one does and why). Parts:
-    sysctl       writeback in 64/256 MiB bursts, vmstat every 10 s, no NMI watchdog;
-                 swappiness 100 while zram is up, 60 on zswap or disk (set after each boot)
-    thp          transparent huge pages only where a program asks (madvise)
+    sysctl       bounded writeback, BBR + FQ pacing, low-latency TCP, split-lock off, dev watchers
+    thp          transparent huge pages only where a program asks (madvise, no sync compaction)
     zram         compressed swap in RAM sized at RAM (zram-generator)
     oomd         systemd-oomd ends the app that makes the desktop thrash, never the session
     logind       15 s for the lock screen before sleep (kuwai-sleepguard)
-    resolved     no LLMNR or multicast DNS
+    resolved     no LLMNR or multicast DNS, opportunistic DNS-over-TLS
     initramfs    no nouveau and its firmware in the boot image when NVIDIA's driver is early-loaded
     wait-online  boot doesn't wait for the network (masks NetworkManager-wait-online)
     sleep-stats  records the battery used by every sleep in /var/lib/kuwai/sleep-history.tsv
@@ -24,9 +23,12 @@ usage() {
     nvidia-rtd3  the NVIDIA GPU powers off when idle (Linux 7.3 probe fix; next boot)
     cpuidle      the teo idle governor (snappier wake-ups from short idles)
     nvme         NVMe drives wake from idle in at most 15 ms
-    session      the shell, dictation and Hyprland keep their memory under pressure
-    batch        T3 Code's agents get a low CPU weight (kuwai batch -- CMD for the rest)
-    zswap        one swap layer: zswap in front of the disk, no zram (next boot; needs disk swap >= RAM)
+    session      Hyprland, the shell and dictation keep memory and CPU priority; batch slice for builds and agents
+    zswap        one swap layer: zswap in front of the disk, no zram (next boot); swappiness 60, 100 while zram is still up
+    audio-rt     PipeWire/JACK clients ask rtkit directly so audio threads are never killed
+    wifi-latency disable Wi-Fi power-save sleep spikes on NetworkManager links
+    shutdown     5 s stop timeout so reboot and logout never stall on hung daemons
+    journal      cap journal disk use at 200 MiB with burst rate limiting
   opt-in (only with --only):
     hibernate    suspend-then-hibernate on battery, plain sleep on the charger (needs swap >= RAM)
     session-noswap  the shell and session.slice never swap, capped so a leak is ended, not pinned
@@ -102,7 +104,7 @@ wanted() {
 
 files_of() {
     case $1 in
-        sysctl) echo etc/sysctl.d/90-kuwai-power.conf usr/local/lib/kuwai/swappiness etc/systemd/system/kuwai-swappiness.service ;;
+        sysctl) echo etc/sysctl.d/90-kuwai-power.conf etc/modules-load.d/90-kuwai-bbr.conf ;;
         thp) echo etc/tmpfiles.d/kuwai-thp.conf ;;
         zram) echo etc/systemd/zram-generator.conf.d/90-kuwai.conf ;;
         oomd) echo etc/systemd/oomd.conf.d/10-kuwai.conf etc/systemd/user/app.slice.d/10-kuwai-oomd.conf ;;
@@ -113,20 +115,23 @@ files_of() {
         nvidia-rtd3) echo etc/modprobe.d/90-kuwai-nvidia-rtd3.conf usr/local/lib/kuwai/nvidia-rtd3-rebind etc/systemd/system/kuwai-nvidia-rtd3.service ;;
         cpuidle) echo etc/tmpfiles.d/kuwai-cpuidle.conf ;;
         nvme) echo etc/udev/rules.d/60-kuwai-nvme-apst.rules ;;
-        session) echo etc/systemd/user/session.slice.d/10-kuwai.conf etc/systemd/user/voxtype.service.d/10-kuwai-session.conf etc/systemd/system/session-.scope.d/10-kuwai.conf etc/systemd/system/user-.slice.d/10-kuwai.conf etc/systemd/system/user@.service.d/10-kuwai-memory.conf ;;
-        batch) echo etc/systemd/user/app-t3code.slice.d/20-kuwai-batch.conf ;;
+        session) echo etc/systemd/user/session.slice.d/10-kuwai.conf etc/systemd/user/app-batch.slice.d/10-kuwai.conf etc/systemd/user/app-t3code.slice.d/10-kuwai.conf etc/systemd/user/voxtype.service.d/10-kuwai-session.conf etc/systemd/system/session-.scope.d/10-kuwai.conf etc/systemd/system/user-.slice.d/10-kuwai.conf etc/systemd/system/user@.service.d/10-kuwai-memory.conf ;;
+        zswap) echo etc/systemd/zram-generator.conf.d/95-kuwai-zswap.conf etc/tmpfiles.d/kuwai-zswap.conf etc/sysctl.d/95-kuwai-zswap.conf usr/local/lib/kuwai/swappiness etc/systemd/system/kuwai-swappiness.service ;;
         session-noswap) echo etc/systemd/user/session.slice.d/20-kuwai-noswap.conf etc/systemd/user/kuwai-shell.service.d/20-kuwai-noswap.conf ;;
-        zswap) echo etc/systemd/zram-generator.conf.d/95-kuwai-zswap.conf etc/tmpfiles.d/kuwai-zswap.conf ;;
+        audio-rt) echo etc/pipewire/client.conf.d/50-kuwai-rtkit.conf etc/pipewire/jack.conf.d/50-kuwai-rtkit.conf ;;
+        wifi-latency) echo etc/NetworkManager/conf.d/60-kuwai-wifi-powersave.conf ;;
+        shutdown) echo etc/systemd/system.conf.d/10-kuwai-shutdown.conf etc/systemd/user.conf.d/10-kuwai-shutdown.conf ;;
+        journal) echo etc/systemd/journald.conf.d/10-kuwai-size.conf ;;
         hibernate) echo etc/systemd/sleep.conf.d/20-kuwai-hibernate.conf etc/systemd/logind.conf.d/30-kuwai-sleep.conf ;;
     esac
 }
 
 units_of() {
     case $1 in
-        sysctl) printf '%s\n' "enable kuwai-swappiness.service" ;;
         power) printf '%s\n' "disable auto-cpufreq.service" "unmask power-profiles-daemon.service" "enable power-profiles-daemon.service" ;;
         thermald) printf '%s\n' "enable thermald.service" ;;
         nvidia-rtd3) printf '%s\n' "enable kuwai-nvidia-rtd3.service" ;;
+        zswap) printf '%s\n' "enable kuwai-swappiness.service" ;;
     esac
 }
 
@@ -151,6 +156,8 @@ applies() {
         cpuidle) grep -qw teo "$ROOT/sys/devices/system/cpu/cpuidle/available_governors" 2>/dev/null ;;
         nvme) [ -d "$ROOT/sys/class/nvme" ] ;;
         zswap) [ -d "$ROOT/sys/module/zswap" ] && swap_holds_ram ;;
+        audio-rt) [ -e "$ROOT/usr/bin/pipewire" ] ;;
+        wifi-latency) [ -e "$ROOT/usr/bin/NetworkManager" ] ;;
         hibernate) [ -e "$ROOT/sys/power/disk" ] && swap_holds_ram ;;
         *) return 0 ;;
     esac
@@ -384,8 +391,8 @@ if [ $MODE = undo ]; then
         case $p in
             power) unsvc "enable power-profiles-daemon.service"; unsvc "unmask power-profiles-daemon.service"; unsvc "disable auto-cpufreq.service" ;;
             thermald) unsvc "enable thermald.service" ;;
-            sysctl) unsvc "enable kuwai-swappiness.service" ;;
             nvidia-rtd3) unsvc "enable kuwai-nvidia-rtd3.service" ;;
+            zswap) unsvc "enable kuwai-swappiness.service" ;;
         esac
         if [ "$p" = wait-online ]; then
             if recorded "mask NetworkManager-wait-online.service"; then
@@ -408,9 +415,10 @@ if [ $MODE = undo ]; then
             initramfs|nvidia-rtd3) rebuild ;;
             logind|hibernate) live systemctl reload systemd-logind || say "logind: back as it was at the next boot" ;;
             nvme) live udevadm control --reload || true ;;
-            session|session-noswap) live systemctl daemon-reload || true ;;
-            sysctl) live systemctl daemon-reload || true ;;
+            session|session-noswap|shutdown|zswap) live systemctl daemon-reload || true ;;
             resolved) live systemctl try-reload-or-restart systemd-resolved || true ;;
+            wifi-latency) live systemctl reload NetworkManager || true ;;
+            journal) live systemctl try-reload-or-restart systemd-journald || true ;;
         esac
     done
     say "kuwai's system settings removed where they were kuwai's. sysctl, THP and zram return to the defaults at the next boot."
@@ -434,11 +442,9 @@ for p in $ALL $OPTIN; do
     for rel in $(files_of "$p"); do put "$rel"; done
     case $p in
         sysctl)
-            live /usr/lib/systemd/systemd-sysctl "$ROOT/etc/sysctl.d/90-kuwai-power.conf"
-            live systemctl daemon-reload
-            svc enable kuwai-swappiness.service later
-            live systemctl restart kuwai-swappiness.service || say "sysctl: swappiness is set at the next boot (journalctl -u kuwai-swappiness says why not now)"
-            later+=("sysctl: swappiness follows the swap layer after every boot; cat /run/kuwai/swappiness says which") ;;
+            live modprobe tcp_bbr 2>/dev/null || true
+            live modprobe sch_fq 2>/dev/null || true
+            live /usr/lib/systemd/systemd-sysctl "$ROOT/etc/sysctl.d/90-kuwai-power.conf" ;;
         thp) live systemd-tmpfiles --create --boot "$ROOT/etc/tmpfiles.d/kuwai-thp.conf" ;;
         zram) later+=("zram: the next boot sizes zram at RAM (a device in use isn't resized)") ;;
         oomd)
@@ -450,7 +456,7 @@ for p in $ALL $OPTIN; do
             fi
             later+=("oomd: your user manager reads the app.slice rule after 'systemctl --user daemon-reload' or the next login") ;;
         logind) live systemctl reload systemd-logind || later+=("logind: the 15 s window starts at the next boot") ;;
-        resolved) live systemctl try-reload-or-restart systemd-resolved || later+=("resolved: LLMNR and mDNS stop at the next boot") ;;
+        resolved) live systemctl try-reload-or-restart systemd-resolved || later+=("resolved: LLMNR, mDNS and DNS-over-TLS apply at the next boot") ;;
         initramfs) rebuild; later+=("initramfs: the smaller boot image is used from the next boot") ;;
         wait-online)
             live systemctl mask NetworkManager-wait-online.service
@@ -475,10 +481,24 @@ for p in $ALL $OPTIN; do
         session)
             live systemctl daemon-reload
             later+=("session: your user manager reads it after 'systemctl --user daemon-reload'; dictation moves at the next login") ;;
-        batch) later+=("batch: your user manager reads it after 'systemctl --user daemon-reload'") ;;
+        zswap)
+            live /usr/lib/systemd/systemd-sysctl "$ROOT/etc/sysctl.d/95-kuwai-zswap.conf" || true
+            live systemctl daemon-reload
+            svc enable kuwai-swappiness.service later
+            live systemctl restart kuwai-swappiness.service || say "zswap: swappiness follows the swap layer from the next boot (journalctl -u kuwai-swappiness says why not now)"
+            later+=("zswap: from the next boot zswap compresses in front of the disk swap and zram is gone; cat /run/kuwai/swappiness says which value the swap layer got") ;;
         session-noswap)
             later+=("session-noswap: run 'systemctl --user daemon-reload'; then 'systemctl --user show session.slice kuwai-shell.service -p MemorySwapMax -p MemoryHigh -p MemoryMax' shows the limits") ;;
-        zswap) later+=("zswap: from the next boot zswap compresses in front of the disk swap and zram is gone; swappiness goes to 60 with it") ;;
+        audio-rt)
+            later+=("audio-rt: PipeWire and JACK clients read it when they next start") ;;
+        wifi-latency)
+            live systemctl reload NetworkManager || true
+            later+=("wifi-latency: active on the next Wi-Fi connection or reload") ;;
+        shutdown)
+            live systemctl daemon-reload || true
+            later+=("shutdown: stop timeouts capped at 5 s (user manager after daemon-reload or next login)") ;;
+        journal)
+            live systemctl try-reload-or-restart systemd-journald || true ;;
         hibernate)
             live systemctl reload systemd-logind || later+=("hibernate: the lid uses it from the next boot")
             later+=("hibernate: test it once with work open (systemctl hibernate) before trusting the lid with it") ;;

@@ -1,0 +1,31 @@
+$HOME/.config/ghostty/themes/hyde-active
+# Generated from the kitty palette beside it.
+
+## name: Comet Dusk
+## author: kuwai
+## license: GPL-3.0-or-later
+## blurb: Twilight cobalt, a comet's periwinkle, and cloud-rim amber. For Shinkai skies at dusk.
+
+foreground = #f1ebe2
+background = #0c1124
+selection-foreground = #f1ebe2
+selection-background = #2a3566
+cursor-color = #8aa8ff
+cursor-text = #0c1124
+
+palette = 0=#18203a
+palette = 1=#ef6f7d
+palette = 2=#8fd0a6
+palette = 3=#f2b56b
+palette = 4=#8aa8ff
+palette = 5=#d48ad8
+palette = 6=#72cfe6
+palette = 7=#c3c7d6
+palette = 8=#7e88a8
+palette = 9=#f79aa4
+palette = 10=#b2e2c2
+palette = 11=#f7cd96
+palette = 12=#b0c4ff
+palette = 13=#e5b0e8
+palette = 14=#9fe0ef
+palette = 15=#fbf8f2

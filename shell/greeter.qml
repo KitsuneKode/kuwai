@@ -34,8 +34,8 @@ ShellRoot {
     readonly property string user: Quickshell.env("KUWAI_GREETER_USER") || (Greetd.available ? "" : Quickshell.env("USER")) || ""
     readonly property string name: user
     readonly property string face: Quickshell.env("KUWAI_GREETER_FACE") || ""
-    readonly property string wallpaper: Quickshell.env("KUWAI_GREETER_WALL") || desktopWall
-    readonly property color accent: Quickshell.env("KUWAI_GREETER_ACCENT") || Theme.loginAccent
+    readonly property string wallpaper: Quickshell.env("KUWAI_GREETER_WALL") || Hyde.lockWallpaper || desktopWall
+    readonly property color accent: Quickshell.env("KUWAI_GREETER_ACCENT") || (desktopWall ? Theme.accent : Theme.loginAccent)
     // What your session will show first: its wallpaper (greeter/sync copies it).
     readonly property string desktopWall: Hyde.wallpaper     // "" without one: GreeterView shows the desktop's ground (Theme.desktop)
     // The session, without the terminal in between: clear tty1 and hide its
@@ -222,9 +222,20 @@ ShellRoot {
     IdleMonitor {
         enabled: root.watchIdle
         timeout: 60
+        property bool dpmsOff: false
         onIsIdleChanged: {
-            if (isIdle) root.password = "";
-            Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.dpms({ action = "${isIdle ? "disable" : "enable"}" })`]);
+            if (isIdle && enabled) {
+                dpmsOff = true;
+                root.password = "";
+                Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.dpms({ action = "disable" })']);
+            } else if (dpmsOff) {
+                dpmsOff = false;
+                Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.dpms({ action = "enable" })']);
+            }
+        }
+        onEnabledChanged: if (!enabled && dpmsOff) {
+            dpmsOff = false;
+            Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.dpms({ action = "enable" })']);
         }
     }
     IdleMonitor {
@@ -255,22 +266,41 @@ ShellRoot {
     LazyLoader {
         active: !Greetd.available
         FloatingWindow {
-            implicitWidth: 1920
-            implicitHeight: 1080
+            id: previewWin
+            implicitWidth: root.shot ? 1920 : 1280
+            implicitHeight: root.shot ? 1080 : 720
+            title: root.demo === "lock" ? "Lock screen preview" : "Login screen preview"
             color: "black"
+            onVisibleChanged: if (!visible) Qt.quit()
             // A shot is always 1920×1080 (the panel's logical size), whatever
             // size the window was given.
-            GreeterView {
-                id: look
+            Loader {
+                id: lookHost
                 width: root.shot ? 1920 : parent.width
                 height: root.shot ? 1080 : parent.height
-                lock: root
-                preview: root.shot !== "" && !root.film
+                focus: true
+                Keys.onEscapePressed: if (root.shot === "") Qt.quit()
+                sourceComponent: root.demo === "lock" ? lockPreviewComp : greeterPreviewComp
+            }
+            Component {
+                id: greeterPreviewComp
+                GreeterView {
+                    lock: root
+                    preview: root.shot !== "" && !root.film
+                }
+            }
+            Component {
+                id: lockPreviewComp
+                LockView {
+                    lock: root
+                    preview: true
+                    previewWall: root.wallpaper
+                }
             }
             Timer {
                 running: root.shot !== "" && !root.film
                 interval: 3500
-                onTriggered: look.grabToImage(r => { r.saveToFile(root.shot); Qt.quit(); })
+                onTriggered: lookHost.grabToImage(r => { r.saveToFile(root.shot); Qt.quit(); })
             }
             Timer {
                 property int frame: 0
@@ -278,7 +308,7 @@ ShellRoot {
                 interval: 50; repeat: true
                 onTriggered: {
                     const n = frame++;
-                    look.grabToImage(r => r.saveToFile(root.shot.replace("%d", String(n).padStart(3, "0"))));
+                    lookHost.grabToImage(r => r.saveToFile(root.shot.replace("%d", String(n).padStart(3, "0"))));
                     if (n >= 44) { stop(); Qt.callLater(Qt.quit); }
                 }
             }

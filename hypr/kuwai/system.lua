@@ -29,6 +29,7 @@ K.config({
 		allow_workspace_cycles = true,
 		movefocus_cycles_fullscreen = false,
 		drag_threshold = 10,
+		allow_pin_fullscreen = true,
 	},
 
 	layers = {
@@ -46,6 +47,7 @@ K.config({
 		cm_enabled = true,
 		cm_auto_hdr = 0,
 		send_content_type = true,
+		async_commit = true,
 	},
 
 	ecosystem = {
@@ -88,6 +90,10 @@ for _, bin in ipairs({
 	"/usr/bin/snappy-switcher",
 	"/usr/bin/gsr-kms-server",
 	"/usr/bin/satty",
+	"/usr/bin/reaper-overlay",
+	((K.home .. "/.local/bin/reaper-overlay"):gsub("%.", "\\.")),
+	((K.data_home .. "/reaper/target/release/reaper-overlay"):gsub("%.", "\\.")),
+	((K.home .. "/Projects/reaper/target/release/reaper-overlay"):gsub("%.", "\\.")),
 	((K.data_home .. "/t3code/hyprland-capture/t3-hyprland-snap-shot"):gsub("%.", "\\.")),
 }) do
 	allow(bin, "screencopy")

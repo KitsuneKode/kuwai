@@ -14,9 +14,16 @@ Item {
     required property string verb      // "restart": "Hold to restart"
     property color accent: Theme.accent
     signal fired()
+    property real pulseScale: 1
+    SequentialAnimation {
+        id: confirmPulse
+        NumberAnimation { target: btn; property: "pulseScale"; to: 1.04; duration: Theme.durInstant; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        NumberAnimation { target: btn; property: "pulseScale"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    }
     function fireHeld() {
         if (!btn.holding) return;
         btn.held = 0;
+        if (typeof Theme !== "undefined" && !Theme.reduceMotion && typeof confirmPulse !== "undefined") confirmPulse.restart();
         btn.fired();
     }
 
@@ -64,8 +71,8 @@ Item {
         id: disc
         anchors.horizontalCenter: parent.horizontalCenter
         width: 44; height: 44
-        scale: btn.holding ? 0.92 : 1
-        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        scale: (btn.holding ? Theme.pressScaleHold : 1) * btn.pulseScale
+        Behavior on scale { NumberAnimation { duration: btn.holding ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         Rectangle {
             anchors.fill: parent
             radius: width / 2

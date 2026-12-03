@@ -12,7 +12,16 @@ Hyprland does the blur, the surface draws the material (`components/GlassCard.qm
 - **Sheen & rim (single-pass SDF):** `GlassCard` draws the base tint, 1px
   outer dark ring, top-down sheen, bottom shade, directional specular rim
   (brightest top-left, softer bounce bottom-right), and optional procedural
-  grain in one `ShaderEffect` pass (`shaders/glasscard.frag`).
+  grain in one `ShaderEffect` pass (`shaders/glasscard.frag`). `edgeColor`
+  adds a crisp 1px line over the dark ring.
+- **Where glass goes:** floating containers only. Menus, tooltips, hover cards
+  and confirmations are `GlassCard { level: "menu" }`: the island's tint with a
+  0.12 sheen and a `menuEdge` line, the lightest glass whose tertiary text still
+  reads 4.5:1 over a white window with nothing blurred (`elevated` falls under
+  it near the top). The lock's cards are glass with their plate folded into the
+  tint (`Theme.plated`), no sheen. The resting notch stays deep; once it opens
+  the body fades to `notchGlassMid` 80% and `notchGlassBottom` 79% (97% / 96% in
+  high contrast). Chips, `RaisedButton` and alert banners stay solid.
 - **Hyprland side:** every surface is a layer named `kuwai-*`, with blur,
   `ignore_alpha 0.3` (blur only under the card, not the clear margins),
   `xray 0` (blur real windows), and `no_anim` (the surface animates itself).
@@ -84,7 +93,7 @@ variable font at many weight/size combinations.
 gliding on the fast spring; fades in fresh where the pointer lands; doubles
 as the keyboard ring.
 
-**Press feedback**: scale 0.97 (rows 0.985), 140ms ease-out, on pointer-down.
+**Press feedback**: scale 0.97 (rows 0.985), 140ms ease-out on pointer-down, released over 200ms (`pressReleaseMs`). The press tokens are 1 under Reduce Motion, so no call site can forget the gate.
 
 **Reduced motion**: `KUWAI_REDUCE_MOTION=1`, or automatically when Hyprland's
 animations are off. Fades and colour stay; travel, scale, glides and the
@@ -130,6 +139,61 @@ undone: "Cleared N · Undo" takes Clear's place for `Theme.undoMs`, and Ctrl+Z
 there does the same. The items leave the list and the history file at once
 and come back where they stood, a toast only as its row; one-time codes are
 never kept for it (`services/notifUndo.mjs`).
+
+## Clipboard (Super+V)
+
+The island grows into a shelf of cards, newest first. Its one job is two
+keys: **Super+V, then ↵** pastes what you copied last into the window you
+came from.
+
+- **Chosen on open: the newest copy.** The choice is derived, never stored
+  (`ClipState.pick`): an empty choice follows the first card shown, so the
+  history refreshing after the panel opens (a copy the shell hadn't seen yet)
+  moves the choice to the new card instead of leaving it on the old one. With
+  Pinned first on, pins sit to the left and the newest copy is still chosen.
+  A search chooses its best match; the Pinned view its first pin. Once you
+  move, the card you moved to stays chosen while it is shown; if it leaves
+  (deleted, unpinned) its neighbour is chosen.
+- **The keyboard is there from the first frame.** The search takes focus as
+  the panel opens, not after the island's grow, and a key that arrives before
+  the shelf is built still reaches it. A paste waits for the window it is for
+  to be known; it never goes to the window of the last time.
+- **↵** pastes into that window (the footer names it). **Shift+↵** copies
+  without pasting. **Ctrl+↵** opens it with its app. **Space** looks.
+  **Alt+1–9** pastes the nth card. **Esc** steps back one thing (marks,
+  search, filter, date) and closes when there's nothing left.
+- **Moving:** ↑↓ always; ←→ too, and while you type they move in the text
+  until the caret reaches an end, then on to the next card. Typing filters at
+  once. The choice moves instantly: no glide, no grow, a ring and a lighter
+  plate; the shelf scrolls just far enough to show it and fades its edges
+  where more lies (`ScrollFade`, `horizontal: true`).
+- **Words:** under each card one line, what it is and when (a file's name;
+  while you search, why it matched): the face already shows the text. The
+  footer offers Paste and Copy, the shortcuts sheet (`?`) and Actions (Ctrl+K).
+- The shelf grows with Text size (cards, rows, footer: `Theme.sp`); it is
+  rehearsed at 100, 120 and 200 % like every other surface.
+
+## Processes and ports (the launcher's `!`)
+
+`! ` lists what you'd most likely end, in that order: something busy, then a
+server holding a port, then the biggest. An app of many processes is one row
+(Zen, T3 Code: ending it closes the app). The system's own (another user's,
+the session's, your manager's services) come last under **System**, never at
+the top. `! 3000` or `kill 3000` is what listens on a port.
+
+- **Icons:** an app's own icon from its desktop entry or the icon theme (a
+  terminal shows the program running in it: nvim's mark, not Kitty's), else
+  a mark for what it is: a globe for a server, a terminal, a gear for the
+  system's, a chip for anything else (`services/procrows.mjs`).
+- **Words:** the name, then its ports, CPU while it works, memory, and whose
+  it is when not yours. No pid on the row (the stop logic still pins it).
+- **Ending:** one ↵ ends a process of yours (SIGTERM). A whole app or one of
+  your services is **Hold to end** (`HoldPill`, `Theme.holdMs`, the approvals'
+  gesture); a force quit (Ctrl+↵) is always held. Another user's, the
+  session's or the launcher's own show a lock and are not offered. After an
+  end nothing is chosen until you move, so a second ↵ can't end the next row.
+  `bin/kuwai-procs --end` signals only the process that was listed (pidfd and
+  start time).
 
 ## Interaction
 

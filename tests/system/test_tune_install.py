@@ -14,9 +14,10 @@ KMS = TUNE / "etc/mkinitcpio.conf.d/90-kuwai-kms.conf"
 STATS = TUNE / "usr/lib/systemd/system-sleep/kuwai-sleep-stats"
 REBIND = TUNE / "usr/local/lib/kuwai/nvidia-rtd3-rebind"
 PARTS = ["sysctl", "thp", "zram", "oomd", "logind", "resolved", "initramfs", "wait-online", "sleep-stats",
-         "power", "thermald", "nvidia-rtd3", "cpuidle", "nvme", "session", "batch", "zswap", "hibernate", "session-noswap"]
+         "power", "thermald", "nvidia-rtd3", "cpuidle", "nvme", "session", "zswap", "audio-rt", "wifi-latency",
+         "shutdown", "journal", "hibernate", "session-noswap"]
 FILES = {
-    "sysctl": ["etc/sysctl.d/90-kuwai-power.conf", "usr/local/lib/kuwai/swappiness", "etc/systemd/system/kuwai-swappiness.service"],
+    "sysctl": ["etc/sysctl.d/90-kuwai-power.conf", "etc/modules-load.d/90-kuwai-bbr.conf"],
     "thp": ["etc/tmpfiles.d/kuwai-thp.conf"],
     "zram": ["etc/systemd/zram-generator.conf.d/90-kuwai.conf"],
     "oomd": ["etc/systemd/oomd.conf.d/10-kuwai.conf", "etc/systemd/user/app.slice.d/10-kuwai-oomd.conf"],
@@ -27,20 +28,25 @@ FILES = {
     "nvidia-rtd3": ["etc/modprobe.d/90-kuwai-nvidia-rtd3.conf", "usr/local/lib/kuwai/nvidia-rtd3-rebind", "etc/systemd/system/kuwai-nvidia-rtd3.service"],
     "cpuidle": ["etc/tmpfiles.d/kuwai-cpuidle.conf"],
     "nvme": ["etc/udev/rules.d/60-kuwai-nvme-apst.rules"],
-    "session": ["etc/systemd/user/session.slice.d/10-kuwai.conf", "etc/systemd/user/voxtype.service.d/10-kuwai-session.conf",
+    "session": ["etc/systemd/user/session.slice.d/10-kuwai.conf", "etc/systemd/user/app-batch.slice.d/10-kuwai.conf",
+                "etc/systemd/user/app-t3code.slice.d/10-kuwai.conf", "etc/systemd/user/voxtype.service.d/10-kuwai-session.conf",
                 "etc/systemd/system/session-.scope.d/10-kuwai.conf", "etc/systemd/system/user-.slice.d/10-kuwai.conf",
                 "etc/systemd/system/user@.service.d/10-kuwai-memory.conf"],
-    "batch": ["etc/systemd/user/app-t3code.slice.d/20-kuwai-batch.conf"],
+    "audio-rt": ["etc/pipewire/client.conf.d/50-kuwai-rtkit.conf", "etc/pipewire/jack.conf.d/50-kuwai-rtkit.conf"],
+    "wifi-latency": ["etc/NetworkManager/conf.d/60-kuwai-wifi-powersave.conf"],
+    "shutdown": ["etc/systemd/system.conf.d/10-kuwai-shutdown.conf", "etc/systemd/user.conf.d/10-kuwai-shutdown.conf"],
+    "journal": ["etc/systemd/journald.conf.d/10-kuwai-size.conf"],
 }
 OPTIONAL = {
-    "zswap": ["etc/systemd/zram-generator.conf.d/95-kuwai-zswap.conf", "etc/tmpfiles.d/kuwai-zswap.conf"],
+    "zswap": ["etc/systemd/zram-generator.conf.d/95-kuwai-zswap.conf", "etc/tmpfiles.d/kuwai-zswap.conf", "etc/sysctl.d/95-kuwai-zswap.conf",
+              "usr/local/lib/kuwai/swappiness", "etc/systemd/system/kuwai-swappiness.service"],
     "hibernate": ["etc/systemd/sleep.conf.d/20-kuwai-hibernate.conf", "etc/systemd/logind.conf.d/30-kuwai-sleep.conf"],
     "session-noswap": ["etc/systemd/user/session.slice.d/20-kuwai-noswap.conf", "etc/systemd/user/kuwai-shell.service.d/20-kuwai-noswap.conf"],
 }
 RAM_KB = 24296148
 
 
-def machine(tmp_path, *, zram=True, oomd=True, nm=True, swap_kb=14884860):
+def machine(tmp_path, *, zram=True, oomd=True, nm=True, pipewire=True, swap_kb=14884860):
     fake = tmp_path / "root"
     (fake / "etc").mkdir(parents=True)
     (fake / "proc").mkdir()
@@ -59,6 +65,9 @@ def machine(tmp_path, *, zram=True, oomd=True, nm=True, swap_kb=14884860):
         present.append("usr/lib/systemd/systemd-oomd")
     if nm:
         present.append("usr/lib/systemd/system/NetworkManager-wait-online.service")
+        present.append("usr/bin/NetworkManager")
+    if pipewire:
+        present.append("usr/bin/pipewire")
     for rel in present:
         (fake / rel).parent.mkdir(parents=True, exist_ok=True)
         (fake / rel).write_text("")
@@ -94,9 +103,8 @@ def test_installs_every_part_into_the_fake_root_and_runs_nothing_there(tmp_path)
             assert f"file {rel} {digest}" in rows
     assert "mask NetworkManager-wait-online.service" in rows
     for line in ("disable auto-cpufreq.service", "unmask power-profiles-daemon.service", "enable power-profiles-daemon.service",
-                 "enable thermald.service", "enable kuwai-nvidia-rtd3.service", "enable kuwai-swappiness.service"):
+                 "enable thermald.service", "enable kuwai-nvidia-rtd3.service"):
         assert line in rows, line
-    assert "not run under --root: systemctl restart kuwai-swappiness.service" in done.stdout
     assert "skipped zswap: the disk swap is smaller than RAM" in done.stdout, "this laptop: 14.2 GiB of swap for 23 GiB of RAM"
     for rels in OPTIONAL.values():
         for rel in rels:
@@ -122,10 +130,10 @@ def test_list_names_each_part_whether_it_applies_and_whether_it_is_installed(tmp
 
 
 def test_a_part_whose_software_is_missing_is_skipped_and_says_so(tmp_path):
-    fake = machine(tmp_path, zram=False, oomd=False, nm=False)
+    fake = machine(tmp_path, zram=False, oomd=False, nm=False, pipewire=False)
     done = run(fake)
     assert done.returncode == 0, done.stderr
-    for part in ("zram", "oomd", "wait-online"):
+    for part in ("zram", "oomd", "wait-online", "audio-rt", "wifi-latency"):
         assert f"skipped {part}: not on this machine" in done.stdout
         for rel in FILES.get(part, []):
             assert not (fake / rel).exists()
@@ -166,8 +174,7 @@ def test_undo_removes_what_it_installed_and_leaves_a_file_changed_since(tmp_path
                 assert not (fake / rel).exists(), rel
     assert "not run under --root: systemctl unmask NetworkManager-wait-online.service" in done.stdout
     for line in ("systemctl disable --now power-profiles-daemon.service", "systemctl mask power-profiles-daemon.service",
-                 "systemctl enable --now auto-cpufreq.service", "systemctl disable --now kuwai-nvidia-rtd3.service",
-                 "systemctl disable --now kuwai-swappiness.service"):
+                 "systemctl enable --now auto-cpufreq.service", "systemctl disable --now kuwai-nvidia-rtd3.service"):
         assert "not run under --root: " + line in done.stdout, line
     assert manifest(fake) == [m for m in manifest(fake) if m.startswith(f"file {FILES['logind'][0]} ")]
     assert len(manifest(fake)) == 1
@@ -359,16 +366,37 @@ def test_a_linked_state_folder_or_no_battery_writes_nothing(tmp_path):
 def test_the_drop_ins_parse_and_name_only_keys_their_programs_read():
     sysctl = (TUNE / "etc/sysctl.d/90-kuwai-power.conf").read_text()
     keys = [line.split("=")[0].strip().lstrip("-") for line in sysctl.splitlines() if line and not line.startswith("#")]
-    assert keys == ["vm.dirty_background_bytes", "vm.dirty_bytes", "vm.dirty_writeback_centisecs", "vm.stat_interval", "kernel.nmi_watchdog"]
-    for key in keys:
+    assert keys == [
+        "vm.dirty_background_bytes", "vm.dirty_bytes", "vm.dirty_writeback_centisecs", "vm.stat_interval",
+        "vm.watermark_boost_factor", "vm.watermark_scale_factor",
+        "kernel.nmi_watchdog", "kernel.split_lock_mitigate",
+        "fs.inotify.max_user_watches", "fs.inotify.max_user_instances",
+        "net.core.default_qdisc", "net.ipv4.tcp_congestion_control",
+        "net.ipv4.tcp_slow_start_after_idle", "net.ipv4.tcp_notsent_lowat",
+        "net.ipv4.tcp_mtu_probing", "net.ipv4.tcp_fastopen",
+        "net.core.rmem_max", "net.core.wmem_max", "net.ipv4.tcp_wmem",
+        "net.ipv4.conf.all.arp_ignore", "net.ipv4.conf.default.arp_ignore",
+        "net.ipv4.conf.all.arp_announce", "net.ipv4.conf.default.arp_announce",
+    ]
+    zswap_sysctl = (TUNE / "etc/sysctl.d/95-kuwai-zswap.conf").read_text()
+    zkeys = [line.split("=")[0].strip().lstrip("-") for line in zswap_sysctl.splitlines() if line and not line.startswith("#")]
+    assert zkeys == ["vm.swappiness", "vm.page-cluster"]
+    in_container = Path("/.dockerenv").exists() or bool(os.environ.get("CI"))
+    for key in keys + zkeys:
         if not Path("/proc/sys", *key.split(".")).exists():
+            if in_container and key.startswith("net.core."):
+                continue
             pytest.fail(f"{key} isn't a sysctl on this kernel")
     sections = {
         "etc/systemd/zram-generator.conf.d/90-kuwai.conf": ("zram0", {"zram-size", "compression-algorithm", "swap-priority"}),
         "etc/systemd/oomd.conf.d/10-kuwai.conf": ("OOM", {"DefaultMemoryPressureLimit", "DefaultMemoryPressureDurationSec"}),
         "etc/systemd/user/app.slice.d/10-kuwai-oomd.conf": ("Slice", {"ManagedOOMMemoryPressure"}),
         "etc/systemd/logind.conf.d/20-kuwai-inhibit-delay.conf": ("Login", {"InhibitDelayMaxSec"}),
-        "etc/systemd/resolved.conf.d/10-kuwai-no-llmnr.conf": ("Resolve", {"LLMNR", "MulticastDNS"}),
+        "etc/systemd/resolved.conf.d/10-kuwai-no-llmnr.conf": ("Resolve", {"LLMNR", "MulticastDNS", "DNSOverTLS"}),
+        "etc/NetworkManager/conf.d/60-kuwai-wifi-powersave.conf": ("connection", {"wifi.powersave"}),
+        "etc/systemd/system.conf.d/10-kuwai-shutdown.conf": ("Manager", {"DefaultTimeoutStopSec"}),
+        "etc/systemd/user.conf.d/10-kuwai-shutdown.conf": ("Manager", {"DefaultTimeoutStopSec"}),
+        "etc/systemd/journald.conf.d/10-kuwai-size.conf": ("Journal", {"SystemMaxUse", "RateLimitIntervalSec", "RateLimitBurst"}),
     }
     for rel, (section, names) in sections.items():
         ini = configparser.ConfigParser(interpolation=None)
@@ -377,7 +405,9 @@ def test_the_drop_ins_parse_and_name_only_keys_their_programs_read():
         assert ini.sections() == [section] and set(ini[section]) == names, rel
     thp = (TUNE / "etc/tmpfiles.d/kuwai-thp.conf").read_text()
     lines = [line for line in thp.splitlines() if line and not line.startswith("#")]
+    assert len(lines) == 3
     assert all(re.fullmatch(r"w! /sys/kernel/mm/transparent_hugepage/\S+ - - - - \S+", line) for line in lines)
+    assert any("/defrag " in line and line.endswith(" madvise") for line in lines)
 
 
 def test_the_apps_kuwai_opens_land_in_the_slice_oomd_may_act_on():
@@ -402,6 +432,12 @@ def test_zswap_replaces_zram_once_the_disk_swap_holds_ram(tmp_path):
     zg = configparser.ConfigParser(interpolation=None)
     zg.read_string((TUNE / OPTIONAL["zswap"][0]).read_text())
     assert zg["zram0"]["zram-size"] == "0"
+    assert "enable kuwai-swappiness.service" in manifest(fake)
+    assert "not run under --root: systemctl restart kuwai-swappiness.service" in done.stdout
+    assert oct((fake / "usr/local/lib/kuwai/swappiness").stat().st_mode & 0o777) == "0o755"
+    assert run(fake, "--undo", "--only", "zswap").returncode == 0
+    assert not (fake / "etc/systemd/system/kuwai-swappiness.service").exists()
+    assert "enable kuwai-swappiness.service" not in manifest(fake)
     assert not any(l.startswith("file " + FILES["zram"][0]) for l in manifest(fake))
 
 
@@ -432,11 +468,14 @@ def test_the_session_drop_ins_protect_hyprland_the_shell_and_dictation():
         c.optionxform = str
         c.read_string((TUNE / rel).read_text())
         return c
-    assert dict(ini("etc/systemd/user/session.slice.d/10-kuwai.conf")["Slice"]) == {"MemoryLow": "768M", "CPUWeight": "500"}
+    assert dict(ini("etc/systemd/user/session.slice.d/10-kuwai.conf")["Slice"]) == {"MemoryLow": "1024M", "CPUWeight": "500"}
+    assert dict(ini("etc/systemd/user/app-batch.slice.d/10-kuwai.conf")["Slice"]) == {
+        "CPUWeight": "20", "IOWeight": "20", "ManagedOOMMemoryPressure": "kill",
+    }
     assert ini("etc/systemd/user/voxtype.service.d/10-kuwai-session.conf")["Service"]["Slice"] == "session.slice"
-    assert ini("etc/systemd/system/session-.scope.d/10-kuwai.conf")["Scope"]["MemoryLow"] == "768M"
-    assert ini("etc/systemd/system/user-.slice.d/10-kuwai.conf")["Slice"]["MemoryLow"] == "1536M"
-    assert ini("etc/systemd/system/user@.service.d/10-kuwai-memory.conf")["Service"]["MemoryLow"] == "768M"
+    assert dict(ini("etc/systemd/system/session-.scope.d/10-kuwai.conf")["Scope"]) == {"MemoryLow": "1024M", "CPUWeight": "500"}
+    assert ini("etc/systemd/system/user-.slice.d/10-kuwai.conf")["Slice"]["MemoryLow"] == "2048M"
+    assert ini("etc/systemd/system/user@.service.d/10-kuwai-memory.conf")["Service"]["MemoryLow"] == "1024M"
     for rel in FILES["session"]:
         assert "MemorySwapMax" not in (TUNE / rel).read_text().split("[")[-1], "a leak in the session would pin RAM"
     unit = ini("etc/systemd/system/kuwai-nvidia-rtd3.service")
@@ -522,14 +561,18 @@ def test_updated_tuning_replaces_its_receipt_and_remains_undoable(tmp_path, monk
     shutil.copytree(TUNE, copy)
     monkeypatch.setitem(globals(), "INSTALL", copy / "install")
     fake = machine(tmp_path)
-    rel = FILES["thp"][0]
-    assert run(fake, "--only", "thp").returncode == 0
+    rel = FILES["sysctl"][0]
+    other = FILES["sysctl"][1]
+    assert run(fake, "--only", "sysctl").returncode == 0
     source = copy / rel
     source.write_text(source.read_text() + "\n# revision two\n")
-    assert run(fake, "--only", "thp").returncode == 0
-    assert manifest(fake) == [f"file {rel} {hashlib.sha256(source.read_bytes()).hexdigest()}"]
-    assert run(fake, "--only", "thp", "--undo").returncode == 0
-    assert not (fake / rel).exists()
+    assert run(fake, "--only", "sysctl").returncode == 0
+    assert set(manifest(fake)) == {
+        f"file {rel} {hashlib.sha256(source.read_bytes()).hexdigest()}",
+        f"file {other} {hashlib.sha256((copy / other).read_bytes()).hexdigest()}",
+    }
+    assert run(fake, "--only", "sysctl", "--undo").returncode == 0
+    assert not (fake / rel).exists() and not (fake / other).exists()
     assert not manifest(fake)
 
 
@@ -586,7 +629,7 @@ SWAPPINESS = TUNE / "usr/local/lib/kuwai/swappiness"
 def swappiness(tmp_path, swaps, zswap="N"):
     proc, sysd, run_dir = tmp_path / "proc", tmp_path / "sys", tmp_path / "run"
     (proc / "sys/vm").mkdir(parents=True)
-    (proc / "sys/vm/swappiness").write_text("100\n")
+    (proc / "sys/vm/swappiness").write_text("60\n")
     (proc / "swaps").write_text("Filename\tType\tSize\tUsed\tPriority\n" + "".join(f"{s}\tpartition\t100\t0\t-1\n" for s in swaps))
     (sysd / "module/zswap/parameters").mkdir(parents=True)
     (sysd / "module/zswap/parameters/enabled").write_text(zswap + "\n")
@@ -603,15 +646,16 @@ def test_swappiness_follows_the_swap_layer_that_is_up(tmp_path):
     assert swappiness(tmp_path / "plain", ["/dev/nvme1n1p7"]) == ("60", "disk 60")
 
 
-def test_swappiness_runs_after_every_swap_and_after_sysctl_d():
+def test_swappiness_runs_after_every_swap_and_after_sysctl_d_and_agrees_with_it():
     unit = configparser.ConfigParser(interpolation=None)
     unit.optionxform = str
     unit.read_string((TUNE / "etc/systemd/system/kuwai-swappiness.service").read_text())
     after = unit["Unit"]["After"].split()
-    assert "swap.target" in after and "systemd-sysctl.service" in after, "after 99-zram-perf.conf, so it wins"
+    assert "swap.target" in after and "systemd-sysctl.service" in after
     assert unit["Service"]["ExecStart"] == "/usr/local/lib/kuwai/swappiness"
     assert unit["Service"]["Type"] == "oneshot"
     assert unit["Install"]["WantedBy"] == "multi-user.target"
+    assert "vm.swappiness = 60" in (TUNE / "etc/sysctl.d/95-kuwai-zswap.conf").read_text(), "both say 60 once zram is gone"
 
 
 def size(v):
@@ -628,32 +672,32 @@ def test_session_noswap_is_opt_in_and_caps_what_it_keeps_out_of_swap(tmp_path):
     assert "systemctl --user daemon-reload" in done.stdout
     for rel in OPTIONAL["session-noswap"]:
         assert (fake / rel).read_bytes() == (TUNE / rel).read_bytes(), rel
-    slice_ = configparser.ConfigParser(interpolation=None)
-    slice_.optionxform = str
-    slice_.read_string((TUNE / OPTIONAL["session-noswap"][0]).read_text())
-    shell = configparser.ConfigParser(interpolation=None)
-    shell.optionxform = str
-    shell.read_string((TUNE / OPTIONAL["session-noswap"][1]).read_text())
-    for section in (slice_["Slice"], shell["Service"]):
+    def ini(rel):
+        c = configparser.ConfigParser(interpolation=None)
+        c.optionxform = str
+        c.read_string((TUNE / rel).read_text())
+        return c
+    slice_ = ini(OPTIONAL["session-noswap"][0])["Slice"]
+    shell = ini(OPTIONAL["session-noswap"][1])["Service"]
+    for section in (slice_, shell):
         assert section["MemorySwapMax"] == "0"
         assert size(section["MemoryHigh"]) < size(section["MemoryMax"]), "throttled before it is ended"
-    assert size(shell["Service"]["MemoryMax"]) < size(slice_["Slice"]["MemoryHigh"]), "the shell is ended before the slice is throttled"
-    assert size(slice_["Slice"]["MemoryHigh"]) >= 4096, "room for the shell and dictation's model together"
-    kept = configparser.ConfigParser(interpolation=None)
-    kept.optionxform = str
-    kept.read_string((TUNE / FILES["session"][0]).read_text())
-    assert dict(kept["Slice"]) == {"MemoryLow": "768M", "CPUWeight": "500"}, "the protection it builds on is unchanged"
+    assert size(shell["MemoryMax"]) < size(slice_["MemoryHigh"]), "the shell is ended before the slice is throttled"
+    assert size(slice_["MemoryHigh"]) >= 4096, "room for the shell and dictation's model together"
+    assert dict(ini(FILES["session"][0])["Slice"]) == {"MemoryLow": "1024M", "CPUWeight": "500"}, "the protection it builds on is unchanged"
     assert not any("session-.scope" in rel for rel in OPTIONAL["session-noswap"]), \
-        "Hyprland's login scope also holds the apps its binds start: no swap there would pin them too"
+        "Hyprland's login scope still holds apps started outside kuwai-launch: no swap there would pin them too"
     assert run(fake, "--undo", "--only", "session-noswap").returncode == 0
     for rel in OPTIONAL["session-noswap"]:
         assert not (fake / rel).exists(), rel
     assert (fake / FILES["session"][0]).exists()
 
 
-def test_agents_get_a_low_weight_on_the_slice_where_they_meet_the_desktop():
+def test_agents_get_the_batch_weight_on_the_slice_where_they_meet_the_desktop():
     ini = configparser.ConfigParser(interpolation=None)
     ini.optionxform = str
-    ini.read_string((TUNE / FILES["batch"][0]).read_text())
-    assert dict(ini["Slice"]) == {"CPUWeight": "20"}
-    assert Path(FILES["batch"][0]).parent.name == "app-t3code.slice.d", "weights compete between siblings: the parent of every agent slice"
+    ini.read_string((TUNE / "etc/systemd/user/app-t3code.slice.d/10-kuwai.conf").read_text())
+    batch = configparser.ConfigParser(interpolation=None)
+    batch.optionxform = str
+    batch.read_string((TUNE / "etc/systemd/user/app-batch.slice.d/10-kuwai.conf").read_text())
+    assert ini["Slice"]["CPUWeight"] == batch["Slice"]["CPUWeight"] == "20"

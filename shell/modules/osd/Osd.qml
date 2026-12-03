@@ -29,6 +29,7 @@ import qs.components.ui
 import qs.components
 import qs.services
 import "state.mjs" as OsdState
+import "../island/panelSwipe.mjs" as PanelSwipe
 
 Scope {
     id: root
@@ -89,7 +90,7 @@ Scope {
     Timer { id: feedRestart; interval: 2000; onTriggered: if (!brightnessFeed.connected && !brightnessFind.running) brightnessFind.running = true }
 
     function brightnessGlyph(v) {
-        return v === null || v < 34 ? "\u{f00de}" : v < 67 ? "\u{f00df}" : "\u{f00e0}";
+        return v === null || v < 34 ? "sun" : v < 67 ? "sun" : "sun";
     }
 
     // The center's Sound / Display tab is the control itself: no HUD on top.
@@ -118,8 +119,8 @@ Scope {
     }
 
     // ── Volume / mic: PipeWire ───────────────────────────────────────────
-    readonly property var sink: Pipewire.defaultAudioSink
-    readonly property var source: Pipewire.defaultAudioSource
+    readonly property var sink: PwState.defaultSink
+    readonly property var source: PwState.defaultSource
     // The device that plays (AudioRoute): the DAC behind EasyEffects, not
     // "Easy Effects Sink". Volume is still the default's (the keys change it).
     readonly property var outNode: AudioRoute.output
@@ -260,8 +261,8 @@ Scope {
         return { raw: raw, title: art ? art.label : raw.replace(/ (Analog|Digital|Pro Audio|Multichannel)( (Stereo|Mono|Input|Surround [0-9.]+))?$| (Mono|Stereo)$/, ""),
                  image: art ? art.image : "", hasArt: !!art };
     }
-    readonly property string micGlyph: "\u{f036c}"
-    readonly property string externalMicGlyph: "\u{f0370}"
+    readonly property string micGlyph: "microphone"
+    readonly property string externalMicGlyph: "microphone"
     function diffIns() {
         const current = externalIns.map(n => { const t = inTitle(n); return { name: n.name, key: t.raw.toLowerCase(), title: t.title, image: t.image }; });
         const diff = OsdState.diffExternalInputs(knownIns, current, {
@@ -474,8 +475,8 @@ Scope {
     }
 
     readonly property var typeGlyph: ({
-        earbuds: "\u{f184f}", iem: "\u{f184f}", headphones: "\u{f02cb}", speaker: "\u{f04c3}",
-        display: "\u{f0f5f}", laptop: "\u{f0322}", usb: "\u{f0553}", car: "\u{f04c3}"
+        earbuds: "ear", iem: "ear", headphones: "headphones", speaker: "speaker-high",
+        display: "monitor", laptop: "laptop", usb: "usb", car: "car"
     })
 
     // lastIpcObject (which carries the model) is only filled after a refresh.
@@ -497,8 +498,8 @@ Scope {
     }
 
     function batteryGlyph(b) {
-        if (b < 0.05) return "\u{f008e}";
-        if (b >= 0.95) return "\u{f0079}";
+        if (b < 0.05) return "battery-medium";
+        if (b >= 0.95) return "battery-full";
         return String.fromCodePoint(0xf007a + Math.max(0, Math.floor(b * 10) - 1));
     }
 
@@ -542,9 +543,9 @@ Scope {
         kind = "volume";
         title = art ? art.label : sinkLabel(type, props, dev);
         muted = sink.audio.muted;
-        glyph = muted ? "\u{f075f}" : typeGlyph[shownType];
+        glyph = muted ? "speaker-none" : typeGlyph[shownType];
         artImage = art && !muted ? art.image : "";
-        linkGlyph = bt ? "\u{f00af}" : wired ? "\u{f0553}" : "";
+        linkGlyph = bt ? "bluetooth" : wired ? "usb" : "";
         accessoryGlyph = dev && dev.batteryAvailable ? batteryGlyph(dev.battery) : "";
         accessory = dev && dev.batteryAvailable ? Math.round(dev.battery * 100) + "%" : "";
         // Just connected (no island): say so, and through what.
@@ -563,9 +564,9 @@ Scope {
         const name = t ? t.title : "Microphone";
         title = micMuted ? name + " Off" : name;
         const ext = !!source && ((source.properties || {})["device.bus"] === "usb" || !!t.jack);
-        glyph = ext ? (micMuted ? "\u{f0371}" : externalMicGlyph) : (micMuted ? "\u{f036d}" : micGlyph);
+        glyph = ext ? (micMuted ? "microphone-slash" : externalMicGlyph) : (micMuted ? "microphone-slash" : micGlyph);
         muted = micMuted;
-        accessoryGlyph = ""; accessory = ""; linkGlyph = ext ? "\u{f0553}" : "";
+        accessoryGlyph = ""; accessory = ""; linkGlyph = ext ? "usb" : "";
         // On: its input level, adjustable like volume. Off: say so.
         showTrack = !micMuted && !!source && !!source.audio;
         subtitle = micMuted ? "Click the microphone to turn it on" : "";
@@ -588,7 +589,7 @@ Scope {
     function showDnd() {
         kind = "dnd";
         title = Notifs.muted ? "Do Not Disturb" : "Notifications On";
-        glyph = Notifs.muted ? "\u{f0594}" : "\u{f009a}";
+        glyph = Notifs.muted ? "moon-stars" : "bell";
         muted = false;
         accessoryGlyph = ""; accessory = ""; linkGlyph = "";
         showTrack = false;
@@ -650,11 +651,11 @@ Scope {
         readonly property bool inIsland: Settings.bar === "island"
         readonly property bool notch: inIsland && Settings.islandStyle !== "floating"
         // The island's own width on this screen: the HUD starts as the island.
-        readonly property real islandW: Island.restWidths[shownScreen ? shownScreen.name : ""] || 220
+        readonly property real islandW: (Island.restShapes[shownScreen ? shownScreen.name : ""] ? Island.restShapes[shownScreen.name].w : 0) || Island.restWidths[shownScreen ? shownScreen.name : ""] || 220
         margins.top: inIsland ? 0 : Theme.barGap
         readonly property real cardW: Theme.sp(316)
         readonly property real cardH: Math.max(74, osdCol.implicitHeight + 36)
-        implicitWidth: cardW + 32          // fixed: the card morphs inside, the surface never resizes
+        implicitWidth: Math.max(cardW, inIsland ? islandW : 0) + 36          // room for concave notch ears too
         implicitHeight: cardH + 36
         // On the island it sits where the island is, not under its reserved strip.
         exclusionMode: inIsland ? ExclusionMode.Ignore : ExclusionMode.Normal
@@ -687,7 +688,8 @@ Scope {
             if (!cardHover.hovered) linger.restart();
         }
 
-        function dismiss() { linger.stop(); leave.start(); }
+        function dismiss() { linger.stop(); osdWheelSnap.stop(); cardArea.wheelSum = 0; cardArea.swiping = false; card.pullY = 0; leave.start(); }
+        onMappedChanged: if (!mapped) { osdWheelSnap.stop(); cardArea.wheelSum = 0; cardArea.swiping = false; card.pullY = 0; }
 
         function stretch(direction) {
             trackScale.origin.x = direction > 0 ? 0 : track.width;
@@ -707,9 +709,12 @@ Scope {
         GlassCard {
             id: card
             property real reveal: 0
+            property real pullY: 0
+            Behavior on pullY { enabled: !cardArea.swiping && !osdWheelSnap.running; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            onRevealChanged: if (reveal <= 0.01) pullY = 0
             // In the island it grows out of the pill (≈ its rest size) instead of dropping in.
             width: hud.inIsland ? hud.islandW + (hud.cardW - hud.islandW) * reveal : hud.cardW
-            height: hud.inIsland ? 34 + (hud.cardH - 34) * reveal : hud.cardH
+            height: Math.max(34, (hud.inIsland ? 34 + (hud.cardH - 34) * reveal : hud.cardH) - Math.max(0, pullY))
             radius: hud.inIsland ? 14 + (30 - 14) * reveal : height / 2.9
             tint: hud.notch ? "transparent" : hud.inIsland ? Qt.rgba(0, 0, 0, 0.9) : Theme.glassTint
             rimColor: hud.notch ? "transparent" : spec.rim
@@ -759,8 +764,27 @@ Scope {
                 // at once; a plain click opens the full page.
                 property real pressY: 0
                 property bool flicked: false
-                onPressed: mouse => { pressY = mouse.y; flicked = false; }
-                onPositionChanged: mouse => { if (pressed && !dragging && pressY - mouse.y > 16) { flicked = true; hud.dismiss(); } }
+                property bool swiping: false
+                property real wheelSum: 0
+                onPressed: mouse => { pressY = mouse.y; flicked = false; swiping = false; }
+                onPositionChanged: mouse => {
+                    if (!pressed || dragging) return;
+                    const up = pressY - mouse.y;
+                    if (up > 6) {
+                        swiping = true;
+                        flicked = true;
+                        card.pullY = PanelSwipe.pullFor(up, hud.cardH - 34);
+                    } else if (swiping) {
+                        card.pullY = 0;
+                    }
+                }
+                onReleased: {
+                    if (!swiping) return;
+                    swiping = false;
+                    if (card.pullY >= 24) hud.dismiss();
+                    else card.pullY = 0;
+                }
+                onCanceled: { swiping = false; card.pullY = 0; }
                 onClicked: mouse => {
                     if (flicked) return;
                     if (mouse.button === Qt.RightButton) hud.dismiss();
@@ -772,6 +796,24 @@ Scope {
                 Accessible.description: "Opens the full page"
                 Accessible.onPressAction: root.openPage()
                 onWheel: wheel => {
+                    if (!root.showTrack) {
+                        const devType = wheel.device ? wheel.device.type : 0;
+                        const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
+                        if (!touch) return;
+                        const phased = wheel.phase !== Qt.NoScrollPhase;
+                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
+                        if (up === 0) return;
+                        wheelSum = Math.max(0, wheelSum + up);
+                        if (wheelSum > 0) {
+                            card.pullY = PanelSwipe.pullFor(wheelSum, hud.cardH - 34);
+                            if (wheelSum >= 28) { wheelSum = 0; osdWheelSnap.stop(); hud.dismiss(); }
+                            else osdWheelSnap.restart();
+                        } else {
+                            osdWheelSnap.stop();
+                            card.pullY = 0;
+                        }
+                        return;
+                    }
                     const d = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : -wheel.angleDelta.x;
                     wheelAcc += d;
                     while (Math.abs(wheelAcc) >= 120) {
@@ -779,6 +821,7 @@ Scope {
                         wheelAcc -= wheelAcc > 0 ? 120 : -120;
                     }
                 }
+                Timer { id: osdWheelSnap; interval: 80; onTriggered: { cardArea.wheelSum = 0; if (!cardArea.swiping) card.pullY = 0; } }
             }
 
             // Glyph platter
@@ -790,9 +833,9 @@ Scope {
                 anchors.leftMargin: 15
                 anchors.verticalCenter: parent.verticalCenter
                 color: root.kind !== "brightness" && platterArea.containsMouse ? Theme.pillHover : root.muted ? Theme.platterDim : Theme.platter
-                scale: platterArea.pressed ? 0.94 : 1
+                scale: platterArea.pressed ? Theme.pressScaleSmall : 1
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                Behavior on scale { NumberAnimation { duration: platterArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 MouseArea {
                     id: platterArea
                     anchors.fill: parent
@@ -820,13 +863,11 @@ Scope {
                     asynchronous: true
                     smooth: true; mipmap: true
                 }
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     anchors.centerIn: parent
                     visible: !artPic.visible
-                    text: root.glyph
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: Theme.sp(Theme.glyphL)
+                    nerd: root.glyph
+                    size: Theme.sp(Theme.glyphL)
                     color: root.muted ? Theme.textDim : Theme.textPrimary
                 }
             }
@@ -856,13 +897,12 @@ Scope {
                     }
 
                     // On hover: a chevron says the card opens into its page.
-                    Text {
+                    Icon {
                         id: chevron
                         anchors.right: parent.right
                         anchors.verticalCenter: titleText.verticalCenter
-                        text: "\u{f0142}"
-                        font.family: Theme.fontGlyph
-                        font.pixelSize: Theme.sp(14)
+                        name: "caret-right"
+                        size: Theme.sp(14)
                         color: Theme.textSecondary
                         opacity: cardHover.hovered ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -874,20 +914,16 @@ Scope {
                         anchors.rightMargin: chevron.opacity > 0 ? 4 : 0
                         anchors.verticalCenter: titleText.verticalCenter
                         spacing: 4
-                        Text {
-                            textFormat: Text.PlainText
+                        Icon {
                             visible: root.linkGlyph !== ""
-                            text: root.linkGlyph
-                            font.family: Theme.fontGlyph
-                            font.pixelSize: Theme.sp(14)
+                            nerd: root.linkGlyph
+                            size: Theme.sp(14)
                             color: Theme.textSecondary
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        Icon {
                             visible: root.accessoryGlyph !== ""
-                            text: root.accessoryGlyph
-                            font.family: Theme.fontGlyph
-                            font.pixelSize: Theme.sp(14)
+                            nerd: root.accessoryGlyph
+                            size: Theme.sp(14)
                             color: Theme.textSecondary
                         }
                         Label {

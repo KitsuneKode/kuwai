@@ -94,19 +94,20 @@ Singleton {
     property string centerModule: ""
     function openControls(module, via, screenName) {
         centerModule = module || "";
-        if (centerOpen && centerTab === "controls") return;
+        const sameScreen = !screenName || screenName === (Island.hostsCenter ? Island.screen : centerScreen);
+        if (centerOpen && centerTab === "controls" && sameScreen) return;
         toggleCenter("controls", via || "key", screenName || "");
     }
     property real lastSeen: 0
-    readonly property int unread: items.filter(i => i.time > lastSeen).length
+    function isRead(i) { return i.time <= lastSeen || (!!i.event && Kittymux.answered(i.event)); }
+    readonly property int unread: items.filter(i => !isRead(i)).length
     // Bell badge: still in the center until dismissed (not cleared by opening the panel).
     readonly property int inbox: items.filter(i => !i.discard).length
     // Missed and worth acting on: unread, not on screen any more, and either
     // urgent (critical / a warning) or carrying something to do (an action).
     // The island keeps a dot for them and lists them, with their buttons, when
     // you hover its bell. Newest first.
-    readonly property var missed: items.filter(i => i.time > lastSeen && !i.popup && !i.discard && !i.quiet
-        && !(i.event && Kittymux.answered(i.event))          // a kittymux pane you've already been to
+    readonly property var missed: items.filter(i => !isRead(i) && !i.popup && !i.discard && !i.quiet
         && (i.severity === "critical" || i.severity === "warning" || i.urgency === NotificationUrgency.Critical || i.hasDefault || (i.actions && i.actions.length)))
         .sort((a, b) => b.time - a.time)
     // Of those, the ones a hidden island stays out for (IslandBar.outNow).
@@ -114,7 +115,7 @@ Singleton {
 
     readonly property string bellBadge: inbox <= 0 ? "" : (inbox > 9 ? "9+" : String(inbox))
     readonly property color bellBadgeTone: missed.some(i => i.severity === "critical") ? Theme.critical
-        : missed.length ? Theme.orange : Theme.accent
+        : missed.some(i => i.severity === "warning") ? Theme.orange : Theme.accent
     readonly property string bellTip: !shareKnown ? "Screen-sharing state unconfirmed · previews held"
         : dnd ? "Do Not Disturb · notifications held"
         : dndMute ? "Held while sharing"
@@ -185,6 +186,12 @@ Singleton {
         }
         const item = itemComp.createObject(root, { notification: n });
         item.apply(n, a);
+        if (agentDone(item)) {
+            deliver(item, a.calm);
+            n.dismiss();
+            retire.later(item);
+            return;
+        }
         // A kitty pane in front of you (its sudo prompt, an agent done there):
         // into the list, no toast, no notch, no missed dot.
         if (item.jump && Kittymux.onScreen(item.jump)) {
@@ -262,6 +269,11 @@ Singleton {
     // toast as well said the same thing twice. They still land in the center.
     // The assistant's "Done:" too: the notch's edge turns green and a pull
     // down opens that chat (IslandBar). Failures and "needs you" still toast.
+    function agentDone(i) {
+        if (i.agentTool) return false;
+        if (i.jump) return i.agentState === "done" || (!i.agentState && !/needs you|asks|permission|limit|error|fail/i.test(i.status + " " + i.title));
+        return i.app === "T3 Code" && i.statusTone !== "critical" && i.statusTone !== "caution" && !/limit/i.test(i.status);
+    }
     function agentHere(i) { return Settings.bar === "island" && !islandCovered && (i.app === "T3 Code" || !!i.jump || (i.app === "Assistant" && /^Done: /.test(i.title || ""))); }
     function toastsFor(i) {
         if (fullscreenNow) return false;           // the notch peek speaks for it, or it waits
@@ -561,7 +573,7 @@ Singleton {
         if (!/^(https?:\/\/[^\s]+|mailto:[^\s]+)$/.test(u) || /[\0\n\r]/.test(u)) return;
         // Its own transient unit (as bin/kuwai-feeds does): a browser started
         // from the shell's process died with the shell's next restart.
-        const p = jumper.createObject(root, { command: ["systemd-run", "--user", "--collect", "--quiet", "--slice=app.slice", "--", "xdg-open", u] });
+        const p = jumper.createObject(root, { command: ["systemd-run", "--user", "--collect", "--quiet", "--slice=app.slice", "--property=UnsetEnvironment=ELECTRON_RUN_AS_NODE ELECTRON_NO_ASAR ELECTRON_NO_ATTACH_CONSOLE ELECTRON_ENABLE_LOGGING ELECTRON_ENABLE_STACK_DUMPING ELECTRON_LOG_FILE NODE_OPTIONS", "--", "xdg-open", u] });
         p.running = true;
     }
 
@@ -768,6 +780,13 @@ Singleton {
         forget.later(item);
     }
     Timer {
+        id: retire
+        property var queue: []
+        function later(item) { queue = [...queue, item]; restart(); }
+        interval: Theme.undoMs * 2
+        onTriggered: { for (const i of queue) i.destroy(); queue = []; }
+    }
+    Timer {
         id: forget
         property var queue: []
         function later(item) { queue = [...queue, item]; restart(); }
@@ -856,11 +875,6 @@ Singleton {
         if (here === centerOpen) return;
         centerOpen = here;
         if (!here) { closedAt = Date.now(); markSeen(); }
-    }
-
-    function markAllRead() {
-        lastSeen = Date.now();
-        save();
     }
 
     function remove(item) {

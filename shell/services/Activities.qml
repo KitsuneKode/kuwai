@@ -184,7 +184,7 @@ Singleton {
     })
     // Dictation already has its own live activity — don't also flash the privacy dot.
     readonly property bool micInUse: Meeting.active || (!voxListening && micUsers.length > 0)
-    readonly property var mic: Pipewire.defaultAudioSource
+    readonly property var mic: PwState.defaultSource
     // Default input label (USB Boya, built-in, …). Prefer voxtype's capture device while dictating.
     readonly property string micName: {
         if (voxListening && voxStreams.length) {

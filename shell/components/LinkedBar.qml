@@ -74,10 +74,10 @@ Column {
                 required property int index
                 readonly property int col: Math.floor(index / lb.rows)
                 readonly property int row: index % lb.rows
-                readonly property int part: lb.owner[index]
+                readonly property int part: index < lb.owner.length ? lb.owner[index] : -1
                 x: col * (lb.dot + lb.gap); y: row * (lb.dot + lb.gap)
                 width: lb.dot; height: lb.dot; radius: lb.dot / 2
-                color: part < 0 ? Theme.wash(2) : lb.parts[part].color
+                color: part >= 0 && lb.parts[part] ? lb.parts[part].color : Theme.wash(2)
                 opacity: lb.hot < 0 || part === lb.hot ? 1 : 0.28
                 Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
             }

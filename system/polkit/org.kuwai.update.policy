@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Kuwai</vendor>
+  <vendor_url>https://github.com/KitsuneKode/kuwai</vendor_url>
+
+  <action id="org.kuwai.update.upgrade">
+    <description>Install system updates</description>
+    <message>Authentication is required to install system updates</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/kuwai/ops/upgrade</annotate>
+  </action>
+
+  <action id="org.kuwai.update.pacnew">
+    <description>Merge or replace system configuration files</description>
+    <message>Authentication is required to update system configuration files (.pacnew)</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/kuwai/ops/pacnew</annotate>
+  </action>
+
+  <action id="org.kuwai.update.repo">
+    <description>Add a signed package repository</description>
+    <message>Authentication is required to trust a signing key and add a package repository</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/kuwai/ops/repo</annotate>
+  </action>
+
+  <action id="org.kuwai.update.cache">
+    <description>Clean the package cache</description>
+    <message>Authentication is required to prune cached package archives</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/kuwai/ops/cache</annotate>
+  </action>
+</policyconfig>

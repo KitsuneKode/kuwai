@@ -48,6 +48,7 @@ Scope {
     // One toast engaged (tap to preview actions); pauses auto-dismiss like hover.
     property var engaged: null
     onEngagedChanged: if (!engaged && !hovered) interacting = false
+    onLiveChanged: if (engaged && live.indexOf(engaged) < 0) engaged = null
     // A single toast has nothing to fan out.
     readonly property bool expanded: (hovered || interacting || pinnedOpen) && live.length > 1
 
@@ -88,7 +89,7 @@ Scope {
     property bool placing: false
     function follow() {
         if (hovered || interacting) return;
-        placing = true;
+        if (stack.length <= 1) placing = true;
         Screens.underPointer((looking, focused) => {
             if (!root.hovered && !root.interacting) {
                 if (!looking) {

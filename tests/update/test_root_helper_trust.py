@@ -86,8 +86,9 @@ def test_a_held_package_is_ignored_even_without_the_helper(updater, monkeypatch)
     assert 'KUWAI_HOLD=linux-lts' in R.streamed[0] and '--ignore "$KUWAI_HOLD"' in ' '.join(R.streamed[0])
 
 
-def test_the_password_prompt_names_the_transaction(updater, monkeypatch):
+def test_the_password_prompt_names_the_transaction(updater, monkeypatch, tmp_path):
     m = updater
+    monkeypatch.setattr(m, 'HELPER_OPS_DIR', str(tmp_path / 'no-ops'))
     monkeypatch.setattr(m, 'helper_ok', lambda: True)
     monkeypatch.setattr(m.os.path, 'isfile', lambda p: True)
     monkeypatch.setattr(m, 'expected_plan', lambda hold=(): ['linux 7.3-1', 'mesa 26.1-1'])

@@ -31,6 +31,7 @@ ShaderEffect {
     property real sheen: spec.sheen
     property real darkRing: spec.darkRing
     property real grain: 0
+    property color edgeColor: "transparent"
     readonly property vector2d size: Qt.vector2d(width, height)
     visible: width > 1 && height > 1
     blending: true

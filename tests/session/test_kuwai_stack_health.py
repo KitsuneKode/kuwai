@@ -9,7 +9,9 @@ QT_WARNING = ("Quickshell was built against Qt 6.12.0 but the system has updated
 
 
 def world(tmp_path, *, module="620.73.04", utils="620.73.04", swap_free_kb=8 << 20, hyprland_mb=600,
-          voxtype_mb=300, shell_log="Configuration Loaded\n", lag_ms=40, journal_gap_s=5):
+          voxtype_mb=300, shell_log="Configuration Loaded\n", lag_ms=40, journal_gap_s=5,
+          manager_env="HOME=/home/x\nELECTRON_OZONE_PLATFORM_HINT=auto\n"):
+    tmp_path.mkdir(parents=True, exist_ok=True)
     proc, sys_, pacman = tmp_path / "proc", tmp_path / "sys", tmp_path / "pacman"
     proc.mkdir()
     (proc / "uptime").write_text("900000.00 1.00\n")
@@ -35,8 +37,10 @@ def world(tmp_path, *, module="620.73.04", utils="620.73.04", swap_free_kb=8 << 
     qslog.write_bytes(b"\x00\x01" + shell_log.encode() + b"\x00")
     hypr = tmp_path / "hyprland.log"
     hypr.write_text(f"DEBUG ]: event processing lagging behind by {lag_ms}ms\n")
+    manager = tmp_path / "manager.env"
+    manager.write_text(manager_env)
     env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": str(tmp_path), "KUWAI_PROC": str(proc), "KUWAI_SYS": str(sys_),
-           "KUWAI_PACMAN_LOCAL": str(pacman), "XDG_RUNTIME_DIR": str(tmp_path)}
+           "KUWAI_PACMAN_LOCAL": str(pacman), "XDG_RUNTIME_DIR": str(tmp_path), "KUWAI_MANAGER_ENV": str(manager)}
     r = subprocess.run([ROOT / "bin/kuwai-stack-health", "--shell-log", str(qslog), "--hypr-log", str(hypr)],
                        env=env, capture_output=True, text=True, timeout=10)
     lines = [l.split("\t", 1) for l in r.stdout.splitlines()]
@@ -79,3 +83,14 @@ def test_a_journal_that_lost_the_boot_warns(tmp_path):
     code, levels, text, _ = world(tmp_path, journal_gap_s=207 * 3600 // 10)
     assert code == 0 and "warn" in levels
     assert "the journal starts 20.7 h after this boot began" in text
+
+
+def test_a_node_only_or_test_variable_in_the_user_manager_fails_with_its_fix(tmp_path):
+    code, levels, text, _ = world(tmp_path / "a", manager_env="HOME=/h\nELECTRON_RUN_AS_NODE=1\nNODE_OPTIONS=--inspect\n")
+    assert code == 1 and "bad" in levels
+    assert "ELECTRON_RUN_AS_NODE, NODE_OPTIONS" in text
+    assert "fix: systemctl --user unset-environment ELECTRON_RUN_AS_NODE NODE_OPTIONS" in text
+    code, _, text, _ = world(tmp_path / "b", manager_env="PYTEST_CURRENT_TEST=x\nTMPDIR=/home/x/.cache/kw/kuwai-pytest-1/t\n")
+    assert code == 1 and "PYTEST_CURRENT_TEST, TMPDIR" in text
+    code, levels, text, _ = world(tmp_path / "c")
+    assert code == 0 and "user manager: nothing from a Node tool or a test run" in text

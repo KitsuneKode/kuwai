@@ -42,7 +42,13 @@ Scope {
     function hold(on) {
         if (holding === on) return;
         holding = on;
-        Hyprland.dispatch("kuwai.capture_hold(" + on + ")");
+        Hyprland.dispatch("kuwai.capture_hold(" + on + ", \"overview\")");
+    }
+    Timer {
+        interval: 5000
+        repeat: true
+        running: root.holding
+        onTriggered: Hyprland.dispatch("kuwai.capture_hold(true, \"overview\")")
     }
     Component.onCompleted: Hyprland.dispatch("kuwai.capture_reset()")
     onOpenChanged: {
@@ -136,7 +142,7 @@ Scope {
             anchors { top: true; bottom: true; left: true; right: true }
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "kuwai-overview"
-            WlrLayershell.keyboardFocus: here ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: here && !Island.authShowing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             onHereChanged: if (here) start()
             function start() { viewWs = activeWs; picked = 0; zone = "windows"; filter = ""; keys.forceActiveFocus(); }

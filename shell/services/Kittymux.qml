@@ -145,7 +145,7 @@ Singleton {
     property real now: Date.now()
     // Every 15 s while rows carry heartbeats, so a stale kitty's rows go
     // within ~45 s even when no other kitty rewrites the file.
-    Timer { interval: root.heartbeats ? 15000 : 60000; repeat: true; running: root.live || root.tabsLive; onTriggered: root.now = Date.now() }
+    Timer { interval: root.heartbeats ? 15000 : 60000; repeat: true; running: !Saver.screensOff && (root.live || root.tabsLive); onTriggered: root.now = Date.now() }
     function ageFrom(since) {
         if (!since) return "";
         const s = Math.max(0, root.now / 1000 - since);
@@ -328,9 +328,11 @@ Singleton {
 
     // ── Actions ──────────────────────────────────────────────────────────
     function act(action) {
+        Island.closeSpecial();
         run([muxBin(), "act", JSON.stringify(action)]);
     }
     function jumpEvent(id) {
+        Island.closeSpecial();
         run([muxBin(), "inbox", "jump", id]);
     }
     function ack(id) {

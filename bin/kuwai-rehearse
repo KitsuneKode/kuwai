@@ -544,6 +544,10 @@ def main():
                 shots.append((sid, img, found))
         if staged_fail and not any(f.rule == "not-staged" for f in faults):
             faults.append(gate.Fault(f"all @{tag}", "runtime", "fail", f"the stage reported: {verdict.get('reason')} ({out / tag / 'runtime.log'})", None))
+        stage_log = out / tag / "runtime.log"
+        loops = sorted(set(re.findall(r"Binding loop detected for property \"[^\"]+\": (\S+)", stage_log.read_text(errors="replace")))) if stage_log.is_file() else []
+        for where in loops:
+            faults.append(gate.Fault(f"all @{tag}", "binding-loop", "fail", f"a binding loop: {where} (a value that depends on itself redraws without end)", None))
 
     if not args.only and not args.scale:
         for motion in ("full", "reduced"):

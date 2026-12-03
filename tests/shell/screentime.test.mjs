@@ -1,0 +1,117 @@
+import { describe, expect, test } from "bun:test";
+import * as ST from "../../shell/services/screentime.mjs";
+
+describe("screentime helpers", () => {
+    test("formats durations, hours, and weekdays", () => {
+        expect(ST.formatDuration(0)).toBe("0m");
+        expect(ST.formatDuration(35)).toBe("< 1m");
+        expect(ST.formatDuration(900)).toBe("15m");
+        expect(ST.formatDuration(3600)).toBe("1h");
+        expect(ST.formatDuration(5460)).toBe("1h 31m");
+        expect(ST.formatHour(0)).toBe("12a");
+        expect(ST.formatHour(9)).toBe("9a");
+        expect(ST.formatHour(12)).toBe("12p");
+        expect(ST.formatHour(19)).toBe("7p");
+        expect(ST.formatDayShort("2026-12-01")).toBe("Tue");
+    });
+
+    test("derives view states cleanly", () => {
+        expect(ST.viewState({ failed: true, ready: false, paused: false, totalSeconds: 0, appCount: 0 })).toBe("error");
+        expect(ST.viewState({ failed: false, ready: false, paused: false, totalSeconds: 0, appCount: 0 })).toBe("loading");
+        expect(ST.viewState({ failed: false, ready: true, paused: true, totalSeconds: 0, appCount: 0 })).toBe("paused");
+        expect(ST.viewState({ failed: false, ready: true, paused: false, totalSeconds: 0, appCount: 0 })).toBe("empty");
+        expect(ST.viewState({ failed: false, ready: true, paused: true, totalSeconds: 1200, appCount: 2 })).toBe("ready");
+    });
+
+    test("parses day/week/app payloads with agent time, idle states, stacked bars, and limits", () => {
+        const day = ST.parseDay({
+            date: "2026-12-01",
+            zone: "Asia/Kolkata",
+            total_seconds: 7200,
+            daily_average_seconds: 6400,
+            states: { active: 7200, idle: 900, locked: 300, sleep: 0, paused: 0, agent: 2700 },
+            switches: 28,
+            pickups: 9,
+            apps: [
+                { key: "kitty", label: "Kitty", category: "development", seconds: 4200, limit_seconds: 3600, over_limit: true },
+                { key: "zen", label: "Zen", category: "browsing", seconds: 3000, limit_seconds: 7200, over_limit: false },
+            ],
+            hours: [
+                { hour: 9, seconds: 1800, agent_seconds: 900, by_category: { development: 1200, browsing: 600 } },
+                { hour: 10, seconds: 3600, agent_seconds: 1800, by_category: { development: 2400, browsing: 1200 } },
+                { hour: 11, seconds: 1800, agent_seconds: 0, by_category: { development: 600, browsing: 1200 } },
+            ],
+            gaps: [{ start_utc_us: 1, end_utc_us: 2, reason: "unobserved_sleep" }],
+        });
+        expect(day.totalSeconds).toBe(7200);
+        expect(day.states.agent).toBe(2700);
+        expect(day.pickups).toBe(9);
+
+        const kpis = ST.kpiStats("day", day, ST.emptyWeek());
+        expect(kpis.find(k => k.id === "agents").value).toBe("45m");
+        expect(kpis.find(k => k.id === "away").value).toBe("20m");
+        expect(kpis.find(k => k.id === "pickups").value).toBe("9");
+
+        const chart = ST.chartBars("day", day, ST.emptyWeek(), { showAgents: true, categoryFilter: "" });
+        expect(chart.hasAgents).toBe(true);
+        expect(chart.avgRatio).toBeGreaterThan(0);
+        expect(chart.bars[1].segments.length).toBe(2);
+        expect(chart.bars[1].agentRatio).toBeGreaterThan(0);
+
+        const filteredChart = ST.chartBars("day", day, ST.emptyWeek(), { showAgents: false, categoryFilter: "browsing" });
+        expect(filteredChart.bars[1].seconds).toBe(1200);
+        expect(filteredChart.bars[1].agentRatio).toBe(0);
+
+        const rows = ST.appRows(day.apps, day.totalSeconds, "");
+        expect(rows[0].overLimit).toBe(true);
+        expect(rows[0].tone).toBe("orange");
+        expect(rows[0].subText).toContain("Over 1h");
+        expect(rows[1].subText).toContain("2h limit");
+        expect(ST.gapSummary(day.gaps)).toBe("1 pause in tracking today");
+
+        const app = ST.parseApp({
+            key: "kitty",
+            label: "Kitty",
+            category: "development",
+            limit_seconds: 3600,
+            over_limit: true,
+            today_seconds: 4200,
+            week_seconds: 21600,
+            daily_average_seconds: 3085,
+            session_count: 3,
+            today_sessions: [{ start_label: "09:10", end_label: "10:20", duration_s: 4200 }],
+            hours: [{ hour: 9, seconds: 1800 }, { hour: 10, seconds: 2400 }],
+            days: [{ date: "2026-11-30", seconds: 3000 }, { date: "2026-12-01", seconds: 4200 }],
+        });
+        expect(ST.limitPresetId(app.limitSeconds)).toBe("1h");
+        const weekAppChart = ST.appChartBars("week", app);
+        expect(weekAppChart.limitRatio).toBeGreaterThan(0);
+        expect(weekAppChart.bars[1].overLimit).toBe(true);
+    });
+
+    test("formats focus insights, delta badges, agent providers, and day labels", () => {
+        const day = ST.parseDay({
+            date: "2026-12-01",
+            zone: "Asia/Kolkata",
+            total_seconds: 12000,
+            daily_average_seconds: 15000,
+            delta_vs_avg_pct: -20,
+            states: { active: 12000, idle: 600, locked: 0, sleep: 0, paused: 0, agent: 3600 },
+            agents: [
+                { provider: "t3", label: "T3 Code", seconds: 2400 },
+                { provider: "claude", label: "Claude", seconds: 1200 },
+            ],
+            focus: { score: 84, deep_blocks: 2, deep_seconds: 4200, longest_seconds: 2700, longest_app: "T3 Code", peak_hour: 14 },
+            apps: [{ key: "kitty", label: "Kitty", category: "development", seconds: 12000 }],
+            hours: [],
+            gaps: [],
+        });
+        expect(ST.deltaBadge("day", day)).toEqual({ text: "−20% vs avg", tone: "green" });
+        expect(ST.insightLine("day", day, ST.emptyWeek())).toBe("Longest focus 45m in T3 Code · 2 deep blocks · Peak 2p");
+        expect(ST.agentChips("day", day, ST.emptyWeek())[0].text).toBe("T3 Code · 40m");
+        expect(ST.kpiStats("day", day, ST.emptyWeek())[0].value).toBe("84%");
+        expect(ST.formatDayLabel(0, "2026-12-01")).toBe("Today");
+        expect(ST.formatDayLabel(-1, "2026-11-30")).toBe("Yesterday");
+        expect(ST.formatDayLabel(-3, "2026-11-28")).toBe("Sat, Nov 28");
+    });
+});

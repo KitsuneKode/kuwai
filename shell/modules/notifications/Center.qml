@@ -86,6 +86,7 @@ Scope {
     }
 
     property var shownScreen: Quickshell.screens[0]
+    property real shownDh: 0
 
     // Where the card is on its screen, now (the scrim's cut-out follows it).
     // The card's surface sits under the bar's reserved strip, at the right.
@@ -101,7 +102,7 @@ Scope {
         // hole mid-screen, an undimmed slab, while the card itself was dimmed.)
         const ox = sw - (cardW + 12 + padX);
         const oy = reservedTop + Theme.barGap;
-        const dh = fitH(shownScreen);
+        const dh = shownDh > 0 ? shownDh : fitH(shownScreen);
         if (mode === "morph")
             return { x: ox + lerp(from.x, padX, p), y: oy + lerp(from.y, padY, p), w: lerp(from.w, cardW, p), h: lerp(from.h, dh, p), r: lerp(from.r, Theme.r4, Math.min(1, p)) };
         return { x: ox + padX, y: oy + padY, w: cardW, h: dh, r: Theme.r4 };
@@ -249,7 +250,7 @@ Scope {
     // under it. Like the card it stays mapped, 1×1 while closed, so opening
     // never waits for a new surface.
     Variants {
-        model: Quickshell.screens
+        model: Island.hostsCenter ? [] : Quickshell.screens
         PanelWindow {
             id: scrim
             required property ShellScreen modelData
@@ -296,7 +297,7 @@ Scope {
 
     // ── The card: one surface per monitor, for good ───────────────────────
     Variants {
-        model: Quickshell.screens
+        model: Island.hostsCenter ? [] : Quickshell.screens
 
         PanelWindow {
             id: win
@@ -309,7 +310,10 @@ Scope {
             function claim() {
                 if (!hosts || !body.item) return;
                 root.ui = body.item;
-                if (root.open) body.item.search.forceActiveFocus();
+                if (root.open) {
+                    if (Notifs.centerTab === "notifications") Qt.callLater(() => { if (root.ui && root.ui.notifications) root.ui.notifications.applyHandoff(); });
+                    if (!Notifs.centerFocusReply) body.item.search.forceActiveFocus();
+                }
             }
             onHostsChanged: claim()
             readonly property bool up: hosts && (root.open || root.folding)
@@ -329,13 +333,13 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             // Keyboard goes to the center while it's open: it was opened on
             // purpose, and Esc or any click elsewhere hands it straight back.
-            WlrLayershell.keyboardFocus: up && root.open && !root.capturing && !root.peeking ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: up && root.open && !root.capturing && !root.peeking && !Island.authShowing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             mask: Region { item: win.up ? frame : null }
 
             HyprlandFocusGrab {
                 windows: [win]
-                active: win.up && root.open && root.armed && !root.capturing && !root.peeking
+                active: win.up && root.open && root.armed && !root.capturing && !root.peeking && !Island.authShowing
                 onCleared: root.grabCleared()
             }
 
@@ -346,6 +350,7 @@ Scope {
             // Grows and shrinks with the tab (switching tabs, a list getting
             // longer); on open it starts at the right size.
             property real dh: root.fitH(modelData)
+            Binding { target: root; property: "shownDh"; value: win.dh; when: win.hosts }
             Behavior on dh {
                 enabled: root.open && root.p > 0.98 && !Theme.reduceMotion
                 NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }

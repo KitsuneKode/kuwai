@@ -1,0 +1,51 @@
+$HOME/.config/kitty/theme.conf|killall -SIGUSR1 kitty
+# vim:ft=kitty
+
+## name: Monarch Ink
+## author: kuwai
+## license: GPL-3.0-or-later
+## blurb: Abyssal indigo-black, an electric cobalt-violet aura, and silver ink. For dark manhwa and stylised 3D.
+
+foreground                      #dfe3ee
+background                      #0a0b14
+selection_foreground            #dfe3ee
+selection_background            #26285a
+cursor                          #7b7dff
+cursor_text_color               #0a0b14
+url_color                       #6ec4e8
+active_tab_foreground           #0a0b14
+active_tab_background           #7b7dff
+inactive_tab_foreground         #767d9c
+inactive_tab_background         #0a0b14
+
+#: black
+color0  #151729
+color8  #767d9c
+
+#: red
+color1  #e8566d
+color9  #f2889a
+
+#: green
+color2  #7fcfa8
+color10  #a8e3c6
+
+#: yellow
+color3  #e2c27a
+color11  #efd9a6
+
+#: blue
+color4  #7b7dff
+color12  #a3a6ff
+
+#: magenta
+color5  #b98cf5
+color13  #d2b5ff
+
+#: cyan
+color6  #6ec4e8
+color14  #9ad8f1
+
+#: white
+color7  #b8bdd0
+color15  #f4f6fb

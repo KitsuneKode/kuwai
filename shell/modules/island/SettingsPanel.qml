@@ -125,7 +125,7 @@ FocusScope {
         pageFlick.contentY = 0;
         if (!query) sideFlick.reveal(current);
         markLater.restart();
-        if (!Theme.reduceMotion) { pageSpring.value = Math.min(pageSpring.value, 0.4); pageSpring.target = 1; }
+        pageSpring.replay(0.4);
     }
     // A control reached with Tab scrolls into view.
     readonly property Item focusedItem: Window.activeFocusItem
@@ -545,10 +545,6 @@ FocusScope {
             spacing: 18
             SettingsGroup {
                 SettingsRow {
-                    label: "Do Not Disturb"; detail: "Only critical alerts show"
-                    Toggle { on: Notifs.dnd; onToggled: Notifs.toggleUserDnd() }
-                }
-                SettingsRow {
                     key: "notifSurface"
                     label: "Where they appear"
                     detail: Settings.notifSurface === "both" ? "In the island and as a toast" : "One place each: urgent, warnings and replies in the island; the rest as a toast; low ones only in the center"
@@ -852,7 +848,7 @@ FocusScope {
     }
     Component {
         id: shortcutsPage
-        ShortcutsPage {}
+        ShortcutsPage { query: Island.shortcutsQuery }
     }
     Component {
         id: dictationPage
@@ -934,8 +930,19 @@ FocusScope {
             readonly property string kuwai: Paths.bin + "/kuwai"
             property var screens: []
             property bool read: false
+            property string revertScreen: ""
+            property string revertField: ""
+            property string revertValue: ""
+            property int revertLeft: 0
             function load() { if (!reader.running) reader.running = true; }
             Component.onCompleted: load()
+            Connections {
+                target: Hyprland
+                function onRawEvent(event) {
+                    if (["configreloaded", "monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2"].includes(event.name))
+                        reread.restart();
+                }
+            }
             Process {
                 id: reader
                 command: ["hyprctl", "repl", "return kuwai.screens_json()"]
@@ -948,10 +955,40 @@ FocusScope {
                 }
                 onExited: dpCol.read = true
             }
-            Timer { id: reread; interval: 700; onTriggered: dpCol.load() }
-            function set(name, field, value) {
+            Timer { id: reread; interval: 600; onTriggered: dpCol.load() }
+            Timer { id: rereadLate; interval: 1800; onTriggered: dpCol.load() }
+            Timer {
+                id: revertTick
+                interval: 1000
+                repeat: true
+                running: dpCol.revertLeft > 0
+                onTriggered: {
+                    if (--dpCol.revertLeft <= 0) dpCol.doRevert();
+                }
+            }
+            function doRevert() {
+                const name = revertScreen, field = revertField, val = revertValue;
+                revertLeft = 0; revertScreen = ""; revertField = ""; revertValue = "";
+                if (!name || !field) return;
+                Quickshell.execDetached([kuwai, "screen", name, field, val]);
+                reread.restart();
+                rereadLate.restart();
+            }
+            function keepChange() {
+                revertLeft = 0; revertScreen = ""; revertField = ""; revertValue = "";
+            }
+            function set(name, field, value, prevValue) {
+                if (field === "scale" || field === "rate") {
+                    revertScreen = name;
+                    revertField = field;
+                    revertValue = String(prevValue);
+                    revertLeft = 15;
+                } else {
+                    keepChange();
+                }
                 Quickshell.execDetached([kuwai, "screen", name, field, String(value)]);
                 reread.restart();
+                rereadLate.restart();
             }
             function scales(cur) {
                 const std = [1, 1.25, 1.5, 2];
@@ -974,34 +1011,70 @@ FocusScope {
                 action: "Try again"
                 onActed: { dpCol.read = false; dpCol.load(); }
             }
+            Notice {
+                visible: dpCol.revertLeft > 0
+                glyph: "\u{f0379}"
+                title: "Keep display change on " + dpCol.revertScreen + "?"
+                detail: "Reverting in " + dpCol.revertLeft + "s"
+                action: "Keep"
+                onActed: dpCol.keepChange()
+            }
+            Row {
+                visible: dpCol.revertLeft > 0
+                spacing: Theme.s2
+                Button { height: Theme.sp(30); size: Theme.tSub; text: "Revert now"; onClicked: dpCol.doRevert() }
+            }
             Repeater {
                 model: dpCol.screens
                 SettingsGroup {
+                    id: scrGroup
                     required property var modelData
                     title: modelData.description ? modelData.description + " · " + modelData.name : modelData.name
                     SettingsRow {
                         label: "Scale"
-                        detail: modelData.size + " pixels"
+                        detail: scrGroup.modelData.size + " pixels"
                         Segmented {
-                            options: dpCol.scales(modelData.scale)
-                            current: String(dpCol.scales(modelData.scale).find(o => Math.abs(Number(o.id) - modelData.scale) < 0.01).id)
-                            onPicked: id => dpCol.set(modelData.name, "scale", id)
+                            readonly property var opts: dpCol.scales(scrGroup.modelData.scale)
+                            options: opts
+                            current: String((opts.find(o => Math.abs(Number(o.id) - scrGroup.modelData.scale) < 0.01) || opts[0] || { id: "" }).id)
+                            onPicked: id => dpCol.set(scrGroup.modelData.name, "scale", id, scrGroup.modelData.scale)
                         }
                     }
                     SettingsRow {
-                        visible: modelData.rates.length > 1
+                        visible: scrGroup.modelData.rates.length > 1 && scrGroup.modelData.rates.length <= 4
                         label: "Refresh rate"
                         Segmented {
-                            options: modelData.rates.map(r => ({ id: String(r), label: r + " Hz" }))
-                            current: String(modelData.rate)
-                            onPicked: id => dpCol.set(modelData.name, "rate", id)
+                            options: scrGroup.modelData.rates.map(r => ({ id: String(r), label: r + " Hz" }))
+                            current: String(scrGroup.modelData.rate)
+                            onPicked: id => dpCol.set(scrGroup.modelData.name, "rate", id, scrGroup.modelData.rate)
                         }
                     }
                     SettingsRow {
-                        visible: modelData.changed
+                        visible: scrGroup.modelData.rates.length > 4
+                        label: "Refresh rate"
+                        detail: scrGroup.modelData.rate + " Hz"
+                        Flow {
+                            width: Math.min(Theme.sp(260), dpCol.width * 0.56)
+                            spacing: Theme.s1
+                            Repeater {
+                                model: scrGroup.modelData.rates
+                                delegate: Button {
+                                    required property var modelData
+                                    readonly property bool on: Number(modelData) === Number(scrGroup.modelData.rate)
+                                    height: Theme.sp(28)
+                                    size: Theme.tFootnote
+                                    kind: on ? "primary" : "quiet"
+                                    text: modelData + " Hz"
+                                    onClicked: dpCol.set(scrGroup.modelData.name, "rate", modelData, scrGroup.modelData.rate)
+                                }
+                            }
+                        }
+                    }
+                    SettingsRow {
+                        visible: scrGroup.modelData.changed
                         label: "Changed here"
                         detail: "Over what monitors.lua says for this screen"
-                        Button { height: Theme.sp(30); size: Theme.tSub; text: "Use monitors.lua"; onClicked: dpCol.set(modelData.name, "reset", "") }
+                        Button { height: Theme.sp(30); size: Theme.tSub; text: "Use monitors.lua"; onClicked: dpCol.set(scrGroup.modelData.name, "reset", "", "") }
                     }
                 }
             }
@@ -1046,7 +1119,7 @@ FocusScope {
                     Toggle { on: Settings.islandProximity; onToggled: Settings.set("islandProximity", !Settings.islandProximity) }
                 }
                 SettingsRow {
-                    label: "Quick switch"; detail: "First in hover shelf: " + (Settings.quickPrimary || "caffeine") + " · hold another to swap"
+                    label: "Quick switch"; detail: "First in hover shelf: " + (({ caffeine: "Caffeine", dnd: "Do Not Disturb", focus: "Do Not Disturb", mic: "Microphone", speaker: "Sound", night: "Night Shift", display: "Display", assistant: "Assistant" })[Settings.quickPrimary || "caffeine"] || Settings.quickPrimary) + " · hold another to swap"
                 }
             }
             SettingsGroup {
@@ -1287,10 +1360,20 @@ FocusScope {
                     key: "screensaverClip"
                     visible: Settings.screensaverStyle === "night"
                     label: "Film"; detail: "Ambient clips stored in your screensavers folder"
-                    Segmented {
-                        options: [{ id: "smoke-soft", label: "Smoke" }, { id: "aurora", label: "Aurora" }, { id: "stars-lake", label: "Stars" }]
-                        current: Settings.screensaverClip
-                        onPicked: id => Settings.set("screensaverClip", id)
+                    Row {
+                        spacing: Theme.s2
+                        Segmented {
+                            readonly property var builtIn: [{ id: "smoke-soft", label: "Smoke" }, { id: "aurora", label: "Aurora" }, { id: "stars-lake", label: "Stars" }]
+                            readonly property string activeClip: Settings.screensaverClip
+                            options: !activeClip || builtIn.some(o => o.id === activeClip) ? builtIn
+                                : [...builtIn, { id: activeClip, label: activeClip.replace(/^\d+-/, "").replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase()) }]
+                            current: activeClip
+                            onPicked: id => Settings.set("screensaverClip", id)
+                        }
+                        Button {
+                            height: Theme.sp(30); size: Theme.tSub; text: "More…"
+                            onClicked: Island.open("theme", Island.screen, "pointer")
+                        }
                     }
                 }
                 SettingsRow {
@@ -1300,7 +1383,7 @@ FocusScope {
                 }
                 SettingsRow {
                     label: "Preview"; detail: "Any input ends it"
-                    Button { height: Theme.sp(30); size: Theme.tSub; text: "Start now"; onClicked: Quickshell.execDetached([settings.kuwai, "screensaver", "start"]) }
+                    Button { height: Theme.sp(30); size: Theme.tSub; text: "Start now"; onClicked: { Island.close(); Quickshell.execDetached([settings.kuwai, "screensaver", "start"]); } }
                 }
             }
             SettingsGroup {

@@ -6,11 +6,18 @@ const prompt = message => functions("shell-auth/shell.qml", ["describe"], { mess
 
 test("only kuwai's own update helper is named as updates", () => {
   const run = ops => "Authentication is needed to run `/usr/local/lib/kuwai/kuwai-update-root " + ops + "' as the super user";
+  const sha = "a".repeat(64);
+  const key = "A".repeat(40);
   expect(prompt(run("upgrade install clean-cache")).describe("org.freedesktop.policykit.exec")).toBe("Install updates");
+  expect(prompt(run(`upgrade=12:${sha} hold=linux clean-cache=2`)).describe("org.freedesktop.policykit.exec")).toBe("Install updates");
+  expect(prompt(run(`install=paru,yay deps=rust`)).describe("org.freedesktop.policykit.exec")).toBe("Install updates");
+  expect(prompt(run(`repo=custom server=https://example.com/$repo/os/$arch key=${key}`)).describe("org.freedesktop.policykit.exec")).toBe("Install updates");
   expect(prompt(run("pacnew")).describe("org.freedesktop.policykit.exec")).toBe("Replace config files");
   expect(prompt(run("clean-cache")).describe("org.freedesktop.policykit.exec")).toBe("Clean the package cache");
+  expect(prompt(run("clean-cache=2")).describe("org.freedesktop.policykit.exec")).toBe("Clean the package cache");
   expect(prompt("Authentication is needed to run `/usr/local/lib/kuwai/kuwai-update-root' as the super user").describe("org.freedesktop.policykit.exec")).toBe("Run a command as administrator");
   expect(prompt(run("upgrade; id")).describe("org.freedesktop.policykit.exec")).toBe("Run a command as administrator");
+  expect(prompt(run(`upgrade=12:${sha} --evil`)).describe("org.freedesktop.policykit.exec")).toBe("Run a command as administrator");
 });
 
 test("a command that merely mentions pacman is not called an update", () => {

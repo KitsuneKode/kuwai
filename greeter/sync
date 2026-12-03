@@ -16,7 +16,7 @@ if [ "$(id -u)" -ne 0 ] && [ -O "$DEST" ] && [ -w "$DEST" ]; then
 fi
 [ -d "$H" ] && [ ! -L "$H" ] && [ -w "$H" ] || exit 0
 umask 027
-find "$H" -type d -exec chmod u=rwx,g=rxs,o= -- {} +
+find "$H" -type d ! -perm 2750 -exec chmod u=rwx,g=rxs,o= -- {} +
 
 id -un >"$H/.kuwai-user"
 if [ -f "$HOME/.face" ]; then cp -fL "$HOME/.face" "$H/.face"; else rm -f "$H/.face"; fi
@@ -27,6 +27,11 @@ copy() {
     cp -fL "$HOME/$1" "$H/$1"
 }
 copy .local/state/kuwai/wallpaper
+if [ -e "$HOME/.local/state/kuwai/lock-wallpaper" ]; then
+    copy .local/state/kuwai/lock-wallpaper
+else
+    rm -f "$H/.local/state/kuwai/lock-wallpaper"
+fi
 copy .local/state/kuwai/look/current/palette.json
 copy .local/state/kuwai/look/state.json
 copy .cache/hyde/wall.set

@@ -15,6 +15,7 @@ import "ai"
 import qs.services
 import qs.components.ui as Ui
 import "../../services/surfaceState.mjs" as Surface
+import "../island/panelSwipe.mjs" as PanelSwipe
 
 Scope {
     id: root
@@ -87,7 +88,7 @@ Scope {
 
             readonly property bool inIsland: Settings.bar === "island"
             readonly property bool notch: inIsland && Settings.islandStyle !== "floating"
-            readonly property real islandW: (typeof Island !== "undefined" && Island.restWidths && Island.restWidths[modelData.name]) || 220
+            readonly property real islandW: (typeof Island !== "undefined" && Island.restShapes && Island.restShapes[modelData.name] ? Island.restShapes[modelData.name].w : 0) || (typeof Island !== "undefined" && Island.restWidths && Island.restWidths[modelData.name]) || 220
             readonly property real pillH: inIsland ? 34 : 38
 
             // Dimensions: Spacious HUD matching desktop kuwai scale with proportional expansion
@@ -122,14 +123,14 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             // Yielded (a window opened over it): on demand, so a click in the
             // assistant takes the keyboard back.
-            WlrLayershell.keyboardFocus: !up || Assistant.sniping ? WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: !up || Assistant.sniping || Island.authShowing ? WlrKeyboardFocus.None
                 : Assistant.yielded ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
 
             mask: Region { item: win.up ? frame : null }
 
             HyprlandFocusGrab {
                 windows: [win]
-                active: win.up && root.armed && !Assistant.sniping && !Assistant.yielded
+                active: win.up && root.armed && !Assistant.sniping && !Assistant.yielded && !Island.authShowing
                 onCleared: Assistant.hide()
             }
 
@@ -208,8 +209,21 @@ Scope {
             readonly property real m: melt.value
             readonly property real mh: Math.pow(Math.max(0, Math.min(1, m)), 0.78)
 
+            property real pullY: 0
+            property bool swiping: false
+            property real wheelSum: 0
+            Behavior on pullY { enabled: !win.swiping && !assistWheelSnap.running; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            Timer {
+                id: assistWheelSnap
+                interval: 80
+                onTriggered: {
+                    if (win.up && win.pullY >= Theme.swipeThreshold) Assistant.hide();
+                    win.pullY = 0;
+                    win.wheelSum = 0;
+                }
+            }
             readonly property real currentW: lerp(win.islandW, morphW.value, win.m)
-            readonly property real currentH: lerp(win.pillH, morphH.value, win.mh)
+            readonly property real currentH: Math.max(win.pillH, lerp(win.pillH, morphH.value, win.mh) - win.pullY)
 
             // Deep Layered Elevation
             Elevation {
@@ -236,7 +250,7 @@ Scope {
                 x: frame.x - 9; y: 0
                 width: frame.width + 18; height: frame.height
                 ear: 9
-                radius: frame.radius * 1.2
+                radius: frame.radius
                 strength: Math.min(1, win.m) * 0.8
                 light: Qt.point(width * 0.22, height + 90)
             }
@@ -260,6 +274,73 @@ Scope {
                     anchors.fill: parent
                     radius: frame.radius
                     tint: win.inIsland ? Qt.rgba(0.05, 0.05, 0.07, 0.88) : Theme.glassTintElevated
+                }
+                MouseArea {
+                    id: assistEdgeWheel
+                    anchors.fill: parent
+                    z: 55
+                    enabled: win.up
+                    acceptedButtons: Qt.NoButton
+                    hoverEnabled: false
+                    onWheel: wheel => {
+                        const devType = wheel.device ? wheel.device.type : 0;
+                        const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
+                        if (!touch) { wheel.accepted = false; return; }
+                        const phased = wheel.phase !== Qt.NoScrollPhase;
+                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
+                        if (up === 0) { wheel.accepted = win.wheelSum > 0; return; }
+                        const atEdge = PanelSwipe.fromEdge(wheel.y, frame.height, 42, 32);
+                        if (win.wheelSum > 0 || (up > 0 && atEdge)) {
+                            const next = Math.max(0, win.wheelSum + up);
+                            win.wheelSum = next;
+                            if (next > 0) {
+                                wheel.accepted = true;
+                                win.pullY = PanelSwipe.pullFor(next, Math.max(0, frame.height - win.pillH));
+                                assistWheelSnap.restart();
+                            } else {
+                                wheel.accepted = false;
+                                assistWheelSnap.stop();
+                                win.pullY = 0;
+                            }
+                        } else {
+                            wheel.accepted = false;
+                        }
+                    }
+                }
+                Item {
+                    id: assistGrabber
+                    z: 60
+                    visible: win.up && win.m > 0.7
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height - height
+                    width: 112; height: 12
+                    Fling { id: assistFling }
+                    DragHandler {
+                        enabled: win.up
+                        target: null
+                        xAxis.enabled: false
+                        dragThreshold: 4
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
+                        onActiveChanged: {
+                            win.swiping = active;
+                            if (active) { assistFling.reset(); return; }
+                            const vy = assistFling.vy();
+                            if (PanelSwipe.closes(win.pullY, vy, Theme.swipeThreshold, Theme.swipeFlick)) Assistant.hide();
+                            win.pullY = 0;
+                        }
+                        onTranslationChanged: if (active) {
+                            assistFling.add(0, translation.y);
+                            win.pullY = PanelSwipe.pullFor(-translation.y, Math.max(0, frame.height - win.pillH));
+                        }
+                    }
+                    HoverHandler { id: assistGrabHover }
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height - height - Theme.s1
+                        width: 32; height: 3; radius: 1.5
+                        color: Qt.rgba(1, 1, 1, assistGrabHover.hovered ? 0.32 : 0.14)
+                        Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                    }
                 }
 
                 Column {
@@ -292,10 +373,17 @@ Scope {
                     }
                 }
 
+                readonly property real contentFade: Theme.reduceMotion ? (win.up ? 1 : 0)
+                    : (win.up ? Math.max(0, Math.min(1, (win.m - 0.35) / 0.45)) : Math.max(0, Math.min(1, (win.m - 0.65) / 0.35)))
+
                 // Inner Main Split: [Sidebar | Conversation Canvas]
                 Row {
-                    anchors.fill: parent
-                    visible: !root.needsOptIn
+                    x: Math.round((frame.width - width) / 2)
+                    y: 0
+                    width: Math.max(1, morphW.value)
+                    height: Math.max(1, morphH.value)
+                    opacity: frame.contentFade
+                    visible: !root.needsOptIn && opacity > 0.01
 
                     // ── Collapsible Chat Sidebar ──────────────────────
                     Connections {
@@ -538,7 +626,7 @@ Scope {
 
                                 // Scroll fade (AI Elements' utility): the edges fade out only when
                                 // there's more to scroll that way, so text never meets a hard cut.
-                                ScrollFade { flickable: scroll; reach: Theme.sp(28) }
+                                ScrollFade { flickable: scroll; reach: Theme.sp(20) }
                                 ScrollHint { flickable: scroll; inside: true }
 
                                 // Scrolled up: a way back to the newest message (prompt-kit's scroll button).
@@ -557,15 +645,15 @@ Scope {
                                     border.color: Theme.edge(1)
                                     opacity: show ? 1 : 0
                                     visible: opacity > 0.01
-                                    scale: tbArea.pressed ? 0.97 : 1
+                                    scale: tbArea.pressed ? Theme.pressScale : 1
                                     Behavior on opacity { NumberAnimation { duration: toBottom.show ? Theme.enterMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                                     Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                                    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                                    Behavior on scale { NumberAnimation { duration: tbArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                                     Icon { anchors.centerIn: parent; name: "arrow-down"; style: "bold"; size: 14; color: Theme.textPrimary }
                                     NumberAnimation {
                                         id: glideDown
                                         target: scroll; property: "contentY"
-                                        duration: Theme.reduceMotion ? 0 : 260
+                                        duration: Theme.reduceMotion ? 0 : Theme.durSettle
                                         easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
                                     }
                                     MouseArea {
@@ -903,6 +991,11 @@ Scope {
                     Qt.callLater(() => {
                         promptInput.focusInput();
                     });
+                } else {
+                    assistWheelSnap.stop();
+                    swiping = false;
+                    pullY = 0;
+                    wheelSum = 0;
                 }
             }
 

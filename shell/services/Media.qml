@@ -73,11 +73,11 @@ Singleton {
     function unwatch() { watchers = Math.max(0, watchers - 1); }
     Timer {
         interval: 500; repeat: true
-        running: root.watchers > 0 && root.playing
-        onTriggered: if (root.active) root.active.positionChanged()
+        running: root.watchers > 0 && root.playing && !!root.active && root.active.positionSupported
+        onTriggered: if (root.active && root.active.positionSupported && (root.staged || root.players.indexOf(root.active) >= 0)) root.active.positionChanged()
     }
-    readonly property real length: active && active.lengthSupported ? active.length : 0
-    readonly property real position: active && active.positionSupported ? active.position : 0
+    readonly property real length: active && active.lengthSupported && (staged || players.indexOf(active) >= 0) ? active.length : 0
+    readonly property real position: active && active.positionSupported && (staged || players.indexOf(active) >= 0) ? active.position : 0
     readonly property real fraction: length > 0 ? Math.max(0, Math.min(1, position / length)) : 0
     function seekTo(f) {
         if (!active || !active.canSeek || !(length > 0)) return;
@@ -175,7 +175,8 @@ Singleton {
         p = p || active;
         if (!p) return;
         const t = windowOf(p);
-        if (t) Hyprland.dispatch(`hl.dsp.focus({window = 'address:0x${t.address}'})`);
+        const addr = t ? String(t.address || "").replace(/^0x/i, "") : "";
+        if (addr && /^[0-9a-fA-F]+$/.test(addr)) Hyprland.dispatch(`hl.dsp.focus({window = 'address:0x${addr}'})`);
         else if (p.canRaise) p.raise();
     }
     // The window showing this player's track (a browser tab: "ADDICTED - YouTube"),

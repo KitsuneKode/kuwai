@@ -27,14 +27,19 @@ import Quickshell.Hyprland
 import qs.config
 import qs.components
 import qs.services
+import "wheelFlick.mjs" as Flick
+import "panelSwipe.mjs" as PanelSwipe
 
-Row {
+Item {
     id: caps
     required property var bar
     property real scale: 1
     readonly property bool hovered: hover.hovered
-    spacing: px(5 * scale)
-    height: 20 * scale
+    readonly property real spacing: px(5 * scale)
+    implicitWidth: pillRow.implicitWidth
+    implicitHeight: 20 * scale
+    width: implicitWidth
+    height: implicitHeight
     // Whole device pixels (the laptop runs at 1.33×: a 7 px pill there is
     // 9.33 real pixels, and its edges smear).
     readonly property real dpr: Screen.devicePixelRatio || 1
@@ -81,21 +86,31 @@ Row {
     HoverHandler { id: hover; margin: 10 * caps.scale }
     // The same stepping as Super+Ctrl+← →, on this island's screen. A wheel
     // notch (120) is one step; a touchpad swipe sends many small deltas, so
-    // it steps once per swipe (a pause of 250 ms ends the swipe).
+    // it steps once per flick, its momentum never twice (wheelFlick.mjs).
     property real wheelAcc: 0
-    property bool swiped: false
+    property var flick: Flick.rest()
     function step(d) { Hyprland.dispatch("kuwai.ws_step(" + d + ", " + JSON.stringify(caps.bar.screenName) + ")"); }
-    Timer { id: swipeEnd; interval: 250; onTriggered: { caps.wheelAcc = 0; caps.swiped = false; } }
-    WheelHandler {
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        onWheel: event => {
+    Timer { id: swipeEnd; interval: 250; onTriggered: { caps.wheelAcc = 0; caps.flick = Flick.rest(); } }
+    MouseArea {
+        anchors.fill: parent
+        z: 5
+        acceptedButtons: Qt.NoButton
+        hoverEnabled: false
+        onWheel: wheel => {
             swipeEnd.restart();
-            caps.wheelAcc += event.angleDelta.y;
-            const touchpad = event.pixelDelta.y !== 0;
-            if (touchpad) {
-                if (!caps.swiped && Math.abs(caps.wheelAcc) >= 60) { caps.swiped = true; caps.step(caps.wheelAcc > 0 ? -1 : 1); }
+            wheel.accepted = true;
+            const devType = wheel.device ? wheel.device.type : 0;
+            const phased = wheel.phase !== Qt.NoScrollPhase;
+            const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
+            if (touch) {
+                const dy = phased ? wheel.pixelDelta.y * 2 : (wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y * 2 : wheel.angleDelta.y);
+                if (dy === 0) return;
+                const r = Flick.feed(caps.flick, Date.now(), dy, 60);
+                caps.flick = r.state;
+                if (r.step) caps.step(r.step);
                 return;
             }
+            caps.wheelAcc += wheel.angleDelta.y;
             while (Math.abs(caps.wheelAcc) >= 120) {
                 const d = caps.wheelAcc > 0 ? -1 : 1;
                 caps.wheelAcc += d * 120;
@@ -103,6 +118,11 @@ Row {
             }
         }
     }
+
+    Row {
+        id: pillRow
+        spacing: caps.spacing
+        height: caps.height
 
     Repeater {
         model: ScriptModel { values: caps.bar.wsList; objectProp: "id" }
@@ -119,7 +139,7 @@ Row {
             readonly property bool on: ws === caps.bar.activeWs
             readonly property bool used: modelData.used !== undefined ? modelData.used : caps.bar.mine.some(w => w.id === ws && w.toplevels && w.toplevels.values.length > 0)
             // The first guest (another screen's workspace) keeps a little distance.
-            readonly property bool firstGuest: guest && (index === 0 || !caps.bar.wsList[index - 1].guest)
+            readonly property bool firstGuest: guest && (index === 0 || !(caps.bar.wsList[index - 1] || {}).guest)
             // Sizes from the reference: short stubs, the current one a tall
             // capsule; snapped to whole device pixels so edges stay crisp at
             // fractional scales.
@@ -253,6 +273,7 @@ Row {
             shown: spArea.containsMouse
             below: true
         }
+    }
     }
 
     // Another screen's pills: smaller stubs after a gap, the one it shows

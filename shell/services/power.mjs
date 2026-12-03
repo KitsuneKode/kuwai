@@ -54,12 +54,11 @@ export function plan({ auto, available, sit, previous, profile, prefs }) {
     return want === profile ? null : want;
 }
 
-export function advance({ auto, available, sit, previous, profile, prefs }) {
-    const held = !!auto && !available && SITUATIONS.includes(sit) && previous !== sit;
+export function step({ auto, available, sit, previous, profile, prefs }) {
+    if (!available || !SITUATIONS.includes(sit)) return { want: null, record: false };
     return {
         want: plan({ auto, available, sit, previous, profile, prefs }),
-        previous: held ? previous : sit,
-        held,
+        record: sit !== previous,
     };
 }
 

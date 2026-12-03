@@ -1,12 +1,13 @@
-# kuwai (system/tune/install, part sysctl). Sets vm.swappiness for the swap
-# layer that is actually up, after every swap is on and after systemd-sysctl
-# (so it wins over /etc/sysctl.d/99-zram-perf.conf):
-#   zram swap active          100  (swapping is a compressed copy in RAM)
-#   zswap or plain disk swap   60  (the kernel default; what goes past zswap's
-#                                   pool is disk I/O, and 100+ evicts the
-#                                   compositor's pages before file cache)
-# The same unit is right before the zswap reboot (zram still up) and after it.
-# cat /run/kuwai/swappiness says which it chose. docs/POWER-GPU.md, "Memory".
+# kuwai (system/tune/install, part zswap). 95-kuwai-zswap.conf sets
+# vm.swappiness=60, the value for zswap in front of disk swap: what passes
+# zswap's pool is disk I/O, and 100 or more evicts the compositor's pages before
+# file cache. Until the reboot that removes zram, zram is still up, and swapping
+# to it is a compressed copy in RAM (100). This runs after every swap is on and
+# after systemd-sysctl, reads /proc/swaps, and sets:
+#   zram swap active          100
+#   zswap or plain disk swap   60
+# so the value is right before the zswap reboot and after it (and if zram ever
+# comes back). cat /run/kuwai/swappiness says which. docs/POWER-GPU.md, "Memory".
 [Unit]
 Description=kuwai: swappiness for the swap layer in use
 After=swap.target systemd-sysctl.service

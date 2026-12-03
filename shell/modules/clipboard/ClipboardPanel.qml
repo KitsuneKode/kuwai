@@ -14,14 +14,14 @@
 //   │ ⎘ Paste to Kitty ↵   Look Space                   Actions ⌃K  │
 //   ╰──────────────────────────────────────────────────────────────╯
 //
-// One surface morphs between the two (Aceternity's fluid notch, Apple's
-// island): width and radius on the moderate spring, height a touch ahead of
-// width so it reads as melting down rather than scaling; the pill's words
-// fade out early, the shelf's cards rise in late, 22ms apart. Interruptible
-// both ways. Reduce Motion: it just appears.
+// One surface morphs between the two: width and radius on the moderate
+// spring, height a touch ahead of width; the pill's words fade out early, the
+// shelf fades in late. Interruptible both ways. Reduce Motion: it just appears.
+// Keys move the choice at once: no glide, no scale, the shelf scrolls to it.
 //
-// Keys: ↑↓ move (←→ too, search empty) · ↵ paste into the window you came from (named in
-// the footer) · ⇧↵ copy · ⌃↵ open with its app · Space/⌃Y Quick Look ·
+// ↵ pastes the newest copy into the window you came from: it is chosen on open
+// and stays chosen as the list refreshes (ClipState.pick) until you move.
+// ↑↓ always move; ←→ too, and while you type at the caret's end · ⇧↵ copy · ⌃↵ open · Space/⌃Y Quick Look ·
 // ⌃K every action · ⌃E edit then paste · ⌃P pin · ⌃O text from an image ·
 // ⌃S save image · ⇧⌦/⌃X delete (⌃Z brings it back for a few seconds) ·
 // ⌃H show secret · ⌃R raw/rendered (Quick Look) · ⇥ filter · ⌥1–9 paste the
@@ -56,6 +56,12 @@ Scope {
     readonly property bool open: Clipboard.open
     property string query: ""
     property string filter: "all"
+    readonly property bool dictation: filter === "dictation"
+    readonly property bool historyLoaded: dictation ? Clipboard.dictationState !== "loading" : Clipboard.loaded
+    onDictationChanged: {
+        clearMarks();
+        if (open && dictation) Clipboard.refreshDictation();
+    }
     property string selKey: ""
     property bool revealed: false
     property var surfaceState: Surface.createSurfaceState()
@@ -113,7 +119,7 @@ Scope {
     readonly property real fromMs: typedDate ? typedDate.from : dateFrom
     readonly property real toMs: typedDate ? typedDate.to : dateTo
     readonly property string whenLabel: typedDate ? typedDate.label : dateLabel
-    function timeOf(e) { return e.pin !== "" ? (e.pinnedAt || 0) : (Clipboard.times[e.id] || 0); }
+    function timeOf(e) { return e.dictation ? (Date.parse(e.ts) || 0) : e.pin !== "" ? (e.pinnedAt || 0) : (Clipboard.times[e.id] || 0); }
     function inDate(e) {
         if (!fromMs && !toMs) return true;
         const t = timeOf(e);
@@ -128,6 +134,10 @@ Scope {
     }
     // ── What's over the shelf: one mode, one overlay at most ─────────────
     property string mode: "browse"
+    readonly property real cardW: Theme.sp(184)
+    readonly property real cardH: 186 + Theme.sp(40)
+    readonly property real headH: Theme.sp(58)
+    readonly property real footH: Theme.sp(48)
     readonly property var surf: ClipState.surfaces(mode)
     readonly property bool qlOpen: surf.quickLook
     readonly property bool naming: mode === "naming"
@@ -150,7 +160,8 @@ Scope {
     function tip(item, on, text, keys) { if (!tips) return; if (on) tips.show(item, text, keys); else tips.hide(item); }
 
     readonly property var filters: [
-        { id: "all", label: "All types", glyph: "\u{f014c}" }, { id: "pinned", label: "Pinned", glyph: "\u{f0403}" },
+        { id: "all", label: "All types", glyph: "\u{f014c}" }, { id: "dictation", label: "Dictation", glyph: "\u{f036e}" },
+        { id: "pinned", label: "Pinned", glyph: "\u{f0403}" },
         { id: "text", label: "Text", glyph: "\u{f09ed}" }, { id: "image", label: "Images", glyph: "\u{f02e9}" },
         { id: "files", label: "Files", glyph: "\u{f0214}" },
         { id: "link", label: "Links", glyph: "\u{f0339}" }, { id: "code", label: "Code", glyph: "\u{f0169}" },
@@ -207,7 +218,7 @@ Scope {
     readonly property bool showPins: filter === "pinned" || atKinds.indexOf("pinned") >= 0 || Settings.clipPinsFirst
     readonly property var rows: {
         const pinned = new Set(Clipboard.pins.map(p => p.source).filter(x => x));
-        const pool = showPins
+        const pool = dictation ? Clipboard.dictationItems.map(e => ({ e: e, pin: false })) : showPins
             ? [...Clipboard.pins.map(p => ({ e: p, pin: true })),
                ...Clipboard.items.filter(e => !pinned.has(e.id)).map(e => ({ e: e, pin: false }))]
             : Clipboard.items.map(e => ({ e: e, pin: false }));
@@ -227,7 +238,7 @@ Scope {
         // badge (Settings → Clipboard → "Pinned first" puts them on top).
         // (Already in copy order: the history is newest first, pins on top
         // only when they're asked for.)
-        const when = h => h.pin ? (h.e.time || h.e.pinnedAt || 0) : (Clipboard.times[h.e.id] || 0);
+        const when = h => h.pin ? (h.e.time || h.e.pinnedAt || 0) : timeOf(h.e);
         const out = [];
         let last = "";
         const day = 86400000, today = new Date().setHours(0, 0, 0, 0);
@@ -243,11 +254,10 @@ Scope {
         return out;
     }
     readonly property var entries: rows.filter(r => !r.header)
-    readonly property var current: entries.find(r => r.key === selKey) || null
+    readonly property bool anyFirst: ts.length > 0 || filter === "pinned" || atKinds.indexOf("pinned") >= 0
+    readonly property var current: ClipState.pick(entries, selKey, anchorKey, anyFirst)
+    readonly property string curKey: current ? current.key : ""
     readonly property var entry: current ? current.e : null
-    // When the selected card leaves the list (pinned, unpinned, deleted), land
-    // on its neighbour (the next card, or the previous one if it was last)
-    // instead of jumping back to the first.
     property string anchorKey: ""
     function anchorAround(keys) {
         const idx = keys.map(k => entries.findIndex(r => r.key === k)).filter(i => i >= 0);
@@ -259,15 +269,16 @@ Scope {
         anchorExpiry.restart();
     }
     Timer { id: anchorExpiry; interval: 4000; onTriggered: root.anchorKey = "" }
-    onRowsChanged: {
-        if (!entries || current) return;
-        if (anchorKey && entries.some(r => r.key === anchorKey)) selKey = anchorKey;
-        else selKey = entries.length ? entries[0].key : "";
-        anchorKey = "";
-        // Marks on cards that are gone go with them.
+    onRowsChanged: Qt.callLater(root.settleRows)
+    function settleRows() {
+        if (selKey && !entries.some(r => r.key === selKey)) {
+            selKey = anchorKey && entries.some(r => r.key === anchorKey) ? anchorKey : "";
+            anchorKey = "";
+        }
         const keep = {};
         for (const k in marked) if (entries.some(r => r.key === k)) keep[k] = true;
-        marked = keep;
+        if (Object.keys(keep).length !== markedCount) marked = keep;
+        reveal(false);
     }
 
     // ── Several at once ──────────────────────────────────────────────────
@@ -278,12 +289,14 @@ Scope {
     readonly property int markedCount: Object.keys(marked).length
     readonly property var markedEntries: entries.filter(r => marked[r.key])
     function mark(key, on) {
+        if (dictation) return;
         const m = Object.assign({}, marked);
         if (on === undefined ? !m[key] : on) m[key] = true; else delete m[key];
         marked = m;
     }
     function markRange(toKey) {
-        const a = entries.findIndex(r => r.key === selKey), b = entries.findIndex(r => r.key === toKey);
+        if (dictation) return;
+        const a = entries.findIndex(r => r.key === curKey), b = entries.findIndex(r => r.key === toKey);
         if (a < 0 || b < 0) return;
         const m = Object.assign({}, marked);
         for (let i = Math.min(a, b); i <= Math.max(a, b); i++) m[entries[i].key] = true;
@@ -291,7 +304,7 @@ Scope {
         selKey = toKey;
     }
     function clearMarks() { marked = ({}); }
-    function markAll() { const m = {}; for (const r of entries) m[r.key] = true; marked = m; }
+    function markAll() { if (dictation) return; const m = {}; for (const r of entries) m[r.key] = true; marked = m; }
     // Text of every marked card, in list order, joined by new lines.
     function joinedText(cb) {
         const list = markedEntries.map(r => r.e).filter(e => e.kind !== "image");
@@ -323,44 +336,25 @@ Scope {
         return true;
     }
     onQueryChanged: first()
-    // A new search starts at its best match; a filter or a date keeps the
-    // card you were on when it's still shown (it jumped to the start).
-    onFilterChanged: keepOrFirst()
-    onFromMsChanged: keepOrFirst()
-    function keepOrFirst() {
-        if (selKey && entries.some(r => r.key === selKey)) {
-            const i = rows.findIndex(r => r.key === selKey);
-            if (listView && i >= 0) listView.positionViewAtIndex(i, ListView.Contain);
-        } else first();
-    }
+    onFilterChanged: Qt.callLater(root.reveal, false)
+    onFromMsChanged: Qt.callLater(root.reveal, false)
     function first() {
-        selKey = entries.length ? entries[0].key : "";
-        if (listView) {
-            listView.contentX = listView.originX;
-            listView.positionViewAtBeginning();
-        }
+        selKey = "";
+        anchorKey = "";
+        reveal(true);
     }
-    onSelKeyChanged: {
-        revealed = false;
-        const i = rows.findIndex(r => r.key === selKey);
-        if (i < 0 || !listView) return;
-        // Glide to it (fast): where it needs to be, then animate there.
-        const from = listView.contentX;
-        listView.positionViewAtIndex(i, ListView.Contain);
-        const to = listView.contentX;
-        if (Math.abs(to - from) > 1 && !Theme.reduceMotion) { listView.contentX = from; shelfGlide.to = to; shelfGlide.restart(); }
+    function reveal(atStart) {
+        if (!listView) return;
+        if (atStart) listView.positionViewAtBeginning();
+        const i = rows.findIndex(r => r.key === curKey);
+        if (i >= 0) listView.positionViewAtIndex(i, ListView.Contain);
     }
-    NumberAnimation { id: shelfGlide; target: root.listView; property: "contentX"; duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-    // Where you were last time (the item selected when it closed): ⌥← returns there.
+    onCurKeyChanged: { revealed = false; reveal(false); }
     property string lastKey: ""
     function backToLast() { if (lastKey && entries.some(r => r.key === lastKey)) selKey = lastKey; }
     function focusSearch() { if (searchField) searchField.forceActiveFocus(); }
     function select(key) { selKey = key; focusSearch(); }
-    function move(step) {
-        if (!entries.length) return;
-        const i = entries.findIndex(r => r.key === selKey);
-        selKey = entries[Math.max(0, Math.min(entries.length - 1, (i < 0 ? 0 : i) + step))].key;
-    }
+    function move(step) { if (entries.length) selKey = ClipState.stepKey(entries, curKey, step); }
 
     // ── Actions ──────────────────────────────────────────────────────────
     // The entry's full text: Quick Look may already have it; else fetch.
@@ -379,6 +373,17 @@ Scope {
     }
     readonly property var actionItems: {
         const e = entry;
+        if (dictation) {
+            const actions = [];
+            if (e && e.hasClean) actions.push({ id: "paste", label: "Paste cleaned text", glyph: "\u{f0192}", keys: ["↵"] });
+            if (e && e.hasRaw) actions.push({ id: "copy", label: "Paste raw text", glyph: "\u{f0192}", keys: ["Shift", "↵"] });
+            if (e && e.secret) actions.push({ id: "reveal", label: revealed ? "Hide secret" : "Show secret", glyph: "\u{f0208}", keys: ["Ctrl", "H"] });
+            if (!Clipboard.dictationBusy && e && e.retry) actions.push({ id: "retry", label: "Re-run cleanup locally", glyph: "\u{f00cf}" });
+            if (!Clipboard.dictationBusy && e) actions.push({ id: "delete", label: "Delete dictation", glyph: "\u{f0a7a}", keys: ["Shift", "Del"], danger: true });
+            if (!Clipboard.dictationBusy && Clipboard.dictationItems.length)
+                actions.push({ id: "wipe", label: "Clear dictations", glyph: "\u{f0a7a}", keys: ["Ctrl", "Shift", "⌫"], danger: true });
+            return actions;
+        }
         if (!e) return [];
         const img = e.kind === "image", txt = !img && e.kind !== "file";
         const t = e.preview;
@@ -429,6 +434,7 @@ Scope {
         function onItemsChanged() { if (root.landOnNewest) { root.landOnNewest = false; root.first(); } }
     }
     function run(id) {
+        if (dictation) { runDictation(id); return; }
         if (markedCount && runMarked(id)) return;
         const e = entry;
         if (!e && id !== "wipe") return;
@@ -436,7 +442,7 @@ Scope {
         case "paste": Clipboard.paste(e); break;
         case "copy": Clipboard.copy(e); break;
         case "open": Clipboard.openWith(e); break;
-        case "pin": say(Clipboard.isPinned(e) ? "Unpinned" : "Pinned"); anchorAround([selKey]); Clipboard.togglePin(e); break;
+        case "pin": say(Clipboard.isPinned(e) ? "Unpinned" : "Pinned"); anchorAround([curKey]); Clipboard.togglePin(e); break;
         case "quicklook": toggleQuickLook(); break;
         case "read": reading = !reading; break;
         case "nvim": Clipboard.editIn(e); break;
@@ -447,7 +453,7 @@ Scope {
             setMode("edit");
             break;
         case "reveal": revealed = !revealed; break;
-        case "delete": anchorAround([selKey]); move(1); if (entry === e) move(-1); deleted(Clipboard.hold([e])); break;
+        case "delete": anchorAround([curKey]); deleted(Clipboard.hold([e])); break;
         case "ocr":
             say("Reading text…", true);
             Clipboard.ocr(e, txt => {
@@ -475,7 +481,40 @@ Scope {
             break;
         }
     }
-    readonly property var keySections: [
+    function runDictation(id) {
+        const e = entry;
+        if (id === "reveal" && e && e.secret) revealed = !revealed;
+        if (id === "paste" && e && e.hasClean) Clipboard.pasteDictation(e, "clean");
+        if (id === "copy" && e && e.hasRaw) Clipboard.pasteDictation(e, "raw");
+        if (Clipboard.dictationBusy) return;
+        if (id === "retry" && e && e.retry) Clipboard.dictationAction("retry", e.id);
+        if (id === "delete" && e) {
+            anchorAround([curKey]);
+            Clipboard.dictationAction("delete", e.id);
+        }
+        if (id === "wipe" && Clipboard.dictationItems.length) {
+            if (confirmWipe) { setMode("browse"); Clipboard.dictationAction("clear"); }
+            else { setMode("confirmWipe"); wipeWindow.restart(); say(wipeAsk, 0, "wipe"); }
+        }
+    }
+    Connections {
+        target: Clipboard
+        function onDictationActionDone(action, ok) {
+            if (!root.open || !root.dictation) return;
+            if (action === "retry") root.say(ok ? "Dictation re-cleaned" : "Cleanup found no change or couldn’t finish");
+            if (action === "delete") root.say(ok ? "Dictation deleted" : "Couldn’t delete dictation");
+            if (action === "clear") root.say(ok ? "Dictations cleared" : "Couldn’t clear dictations");
+        }
+    }
+    readonly property var keySections: dictation ? [
+        { title: "Dictation", items: [
+            { k: ["↵"], t: "Paste cleaned text" },
+            { k: ["Shift", "↵"], t: "Paste raw text" },
+            { k: ["Ctrl", "K"], t: "Actions, including local re-clean" },
+            { k: ["Shift", "Del"], t: "Delete the selected dictation" },
+            { k: ["Ctrl", "Shift", "⌫"], t: "Clear dictations, twice" },
+            { k: ["Tab"], t: "Switch clipboard view" } ] }
+    ] : [
         { title: "Paste and copy", items: [
             { k: ["↵"], t: "Paste into the window you came from" },
             { k: ["Shift", "↵"], t: "Copy, don't paste" },
@@ -489,8 +528,8 @@ Scope {
             { k: ["Ctrl", "H"], t: "Show or hide a secret" },
             { k: ["Ctrl", "↵"], t: "Open it where it belongs (Cider, browser…)" } ] },
         { title: "Move", items: [
-            { k: ["↑", "↓"], t: "Previous or next card, always (← → too while the search is empty)" },
-            { k: ["←", "→"], t: "While you search: move in the text (Ctrl by word, Shift selects, Home / End its ends)" },
+            { k: ["←", "→"], t: "Previous or next card (while you type: past the text's ends)" },
+            { k: ["↑", "↓"], t: "Previous or next card, always" },
             { k: ["Shift", "← →"], t: "Search empty: mark several (Ctrl-click one, Shift-click a run, Ctrl+A all)" },
             { k: ["PgUp", "PgDn"], t: "Five at a time" },
             { k: ["Ctrl", "Home"], t: "First or last (Ctrl+End)" },
@@ -529,7 +568,8 @@ Scope {
 
     // Clear history asks first (mode "confirmWipe"): a second ⌃⇧⌫ within the
     // window clears it; any other key, Esc or the window ending calls it off.
-    readonly property string wipeAsk: "Press Ctrl+Shift+Backspace again to clear all history · it can't be undone"
+    readonly property string wipeAsk: dictation ? "Clear all dictations? This can’t be undone."
+        : "Press Ctrl+Shift+Backspace again to clear all history · it can't be undone"
     Timer { id: wipeWindow; interval: 3000; onTriggered: root.leave("confirmWipe") }
 
     // A short line of feedback over the footer; `ms` keeps it up longer.
@@ -557,7 +597,7 @@ Scope {
 
     function toggleQuickLook() { if (qlOpen) setMode("browse"); else openQuickLook(); }
     function openQuickLook() {
-        if (!quickLook || !entry) return false;
+        if (!quickLook || !entry || dictation) return false;
         quickLook.entry = entry;
         quickLook.from = selRow ? selRow.markItem.mapToItem(quickLook, 0, 0, selRow.markItem.width, selRow.markItem.height)
                                 : Qt.rect(quickLook.width / 2 - 16, quickLook.height / 2 - 16, 32, 32);
@@ -573,9 +613,9 @@ Scope {
     }
 
     // ── Presentation helpers (cards and Quick Look use these) ─────────────
-    function glyphOf(e) {
-        if (e.secret) return "\u{f0306}";
-        return ({ link: "\u{f0339}", path: "\u{f024b}", email: "\u{f01ee}", code: "\u{f0169}", file: "\u{f0214}", image: "\u{f02e9}", color: "\u{f03d8}" })[e.kind] || "\u{f09ed}";
+    function iconOf(e) {
+        if (e.secret) return "key";
+        return e.dictation ? "microphone" : ({ link: "link", path: "folder", email: "envelope", code: "code", file: "file", files: "file", image: "image", color: "palette" })[e.kind] || "text-t";
     }
     function ago(t) {
         if (!t) return "";
@@ -586,9 +626,9 @@ Scope {
         return e.secret ? "Secret" : ({ image: "Image", link: "Link", path: "Path", email: "Email", code: "Code", color: "Color", file: "File" })[e.kind] || "Text";
     }
     function metaOf(e) {
-        const parts = [kindOf(e)];
+        const parts = [e.dictation && !e.secret ? e.status : kindOf(e)];
         if (e.kind === "image") parts.push([e.ext.toUpperCase(), e.size].filter(x => x).join(" · "));
-        const t = e.pin !== "" ? e.pinnedAt : Clipboard.times[e.id];
+        const t = timeOf(e);
         if (t) parts.push(ago(t));
         return parts.filter(x => x).join("  ·  ");
     }
@@ -596,8 +636,8 @@ Scope {
         if (e.kind === "image") return [e.ext.toUpperCase(), e.dims.replace("x", " × "), e.size].filter(x => x).join("  ·  ");
         const t = full || e.preview;
         const lines = t ? t.split("\n").length : 0;
-        const words = t.trim() ? t.trim().split(/\s+/).length : 0;
-        return `${t.length.toLocaleString()} characters  ·  ${words} words  ·  ${lines} ${lines === 1 ? "line" : "lines"}`;
+        const count = e.dictation ? e.chars : t.length;
+        return count.toLocaleString() + (count === 1 ? " character" : " characters") + (lines > 1 ? "  ·  " + lines + " lines" : "");
     }
     function colorOf(s) {
         s = s.trim();
@@ -665,7 +705,7 @@ Scope {
     }
 
     // pill: 0 gone → 1 there (it swells out of a dot). melt: 0 pill → 1 shelf.
-    Spring { id: pill; tier: Theme.springFast; epsilon: 0.002; target: root.expanded || root.toasting || root.recording || root.saved ? 1 : 0 }
+    Spring { id: pill; tier: Theme.springFast; epsilon: 0.002; target: root.expanded || root.toasting || root.recording || root.saved || melt.value > 0.02 ? 1 : 0 }
     Spring { id: melt; tier: root.expanded ? Theme.surfaceKeyIn : Theme.surfaceKeyOut; epsilon: 0.001; target: root.expanded ? 1 : 0 }
     Spring { id: read; tier: root.reading ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.001; target: root.open && root.reading ? 1 : 0 }
     readonly property bool shownAtAll: expanded || toasting || recording || saved || pill.value > 0.003 || melt.value > 0.003
@@ -700,15 +740,18 @@ Scope {
             query = "";
             if (searchField) searchField.text = "";
             filter = Clipboard.startFilter;
-            first();
+            if (dictation) Clipboard.refreshDictation();
             setMode("browse");
+            first();
             status = "";
             setDate(0, 0, "");
             reading = false;
+            focusSearch();
+            Qt.callLater(root.focusSearch);
             if (Theme.reduceMotion) { pill.settle(); melt.settle(); }
         } else {
-            if (selKey) lastKey = selKey;          // Alt+← brings you back here next time
-            setMode("browse");                     // (held deletes are done for real now: Clipboard.commitHeld)
+            if (curKey) lastKey = curKey;
+            setMode("browse");
             if (Theme.reduceMotion) { pill.settle(); melt.settle(); }
         }
     }
@@ -749,8 +792,8 @@ Scope {
             // The shelf, and the pill it melts out of.
             readonly property real scrW: Theme.screenSize(modelData, "width", 1920)
             readonly property real scrH: Theme.screenSize(modelData, "height", 1080)
-            readonly property real shelfW: root.setup ? 540 : Math.min(1000, scrW - 80)
-            readonly property real shelfH: root.setup ? 262 : 476
+            readonly property real shelfW: root.setup ? 540 : Math.min(Theme.sp(1000), scrW - 80)
+            readonly property real shelfH: root.setup ? 262 : root.headH + root.cardH + root.footH + Theme.sp(102)
             // Reading size: most of the screen, still clear of its edges.
             readonly property real readW: Math.min(1280, scrW - 80)
             readonly property real readH: Math.min(1020, scrH - 150)
@@ -768,7 +811,7 @@ Scope {
             // starts from the island's own width, height and corners.
             readonly property bool inIsland: Settings.bar === "island"
             readonly property bool notch: inIsland && Settings.islandStyle !== "floating"
-            readonly property real islandW: Island.restWidths[modelData.name] || 220
+            readonly property real islandW: (Island.restShapes[modelData.name] ? Island.restShapes[modelData.name].w : 0) || Island.restWidths[modelData.name] || 220
             readonly property real pillH: inIsland ? 34 : 40
 
             anchors.top: true
@@ -782,15 +825,23 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "kuwai-island"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: up && root.expanded ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: up && root.expanded && !Island.authShowing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             mask: Region { item: win.up && (root.expanded || root.toasting || root.recording || root.saved) ? frame : null }
 
             HyprlandFocusGrab {
                 windows: [win]
-                active: win.up && root.expanded && root.surfaceOut.grabActive
+                active: win.up && root.expanded && root.surfaceOut.grabActive && !Island.authShowing
                 onCleared: root.dispatchSurface({ type: "grabCleared" })
             }
             HoverHandler { onHoveredChanged: if (win.hosts) root.pointerIn = hovered }
+            Item {
+                focus: true
+                Keys.onPressed: event => {
+                    if (!win.hosts || !root.open) return;
+                    if (!root.searchField && event.text >= " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) { root.query += event.text; event.accepted = true; }
+                    else root.key(event);
+                }
+            }
 
             function lerp(a, b, k) { return a + (b - a) * k; }
             readonly property real m: melt.value
@@ -799,6 +850,17 @@ Scope {
             readonly property real mh: Math.pow(Math.max(0, Math.min(1, m)), 0.78)
 
             Elevation { target: frame; radius: frame.radius; strength: Math.min(1, win.pv) * (0.55 + 0.45 * Math.min(1, win.m)) }
+            NotchShape {
+                visible: win.notch && frame.visible
+                x: frame.x - ear
+                y: frame.y
+                ear: 9
+                w: frame.width
+                h: frame.height
+                radius: Math.min(frame.radius, 30)
+                fill: Qt.rgba(0, 0, 0, 0.94)
+                opacity: frame.opacity
+            }
             Rectangle {
                 id: frame
                 visible: win.up
@@ -825,14 +887,6 @@ Scope {
                     radius: frame.radius
                     tint: win.inIsland ? Qt.rgba(0, 0, 0, 0.9) : Theme.glassTintElevated
                 }
-                NotchShape {
-                    visible: win.notch
-                    ear: 9
-                    w: frame.width - 18
-                    h: frame.height
-                    radius: Math.min(frame.radius, 30)
-                    fill: Qt.rgba(0, 0, 0, 0.94)
-                }
 
                 // ── Pill: what was just copied ───────────────────────────
                 Row {
@@ -853,15 +907,14 @@ Scope {
                             sourceSize: Qt.size(64, 64)
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
+                            cache: false
                         }
                         ImageEdge { radius: 7; visible: toastRow.e && toastRow.e.kind === "image" }
-                        Text {
-                            textFormat: Text.PlainText
+                        Icon {
                             anchors.centerIn: parent
                             visible: !(toastRow.e && (toastRow.e.kind === "image" || toastRow.e.kind === "color"))
-                            text: toastRow.e ? root.glyphOf(toastRow.e) : "\u{f014c}"
-                            font.family: Theme.fontGlyph
-                            font.pixelSize: 13
+                            name: toastRow.e ? root.iconOf(toastRow.e) : "clipboard"
+                            size: Theme.sp(Theme.glyphS)
                             color: toastRow.e && toastRow.e.secret ? Theme.orange : Theme.textSecondary
                         }
                     }
@@ -961,6 +1014,7 @@ Scope {
                 // ── Shelf ────────────────────────────────────────────────
                 Loader {
                     active: win.hosts && root.warm
+                    asynchronous: true
                     // Laid out at the shelf's size, pinned to its centre: the
                     // growing island reveals it.
                     x: Math.round((frame.width - win.shelfW) / 2)
@@ -983,6 +1037,7 @@ Scope {
                 Loader {
                     anchors.fill: parent
                     active: win.hosts && root.warm
+                    asynchronous: true
                     z: 30
                     sourceComponent: QuickLook { panel: root }
                     onLoaded: root.quickLook = item
@@ -1000,13 +1055,13 @@ Scope {
             Item {
                 id: head
                 anchors { left: parent.left; right: parent.right; top: parent.top }
-                height: 58
+                height: root.headH
                 Icon {
                     id: glyph
                     x: 22
                     anchors.verticalCenter: parent.verticalCenter
                     name: "magnifying-glass"
-                    size: Theme.glyphM
+                    size: Theme.sp(Theme.glyphM)
                     color: Theme.textTertiary
                 }
                 Rectangle {
@@ -1014,7 +1069,7 @@ Scope {
                     visible: root.filter !== "all"
                     anchors { left: glyph.right; leftMargin: 10; verticalCenter: parent.verticalCenter }
                     width: visible ? scopeRow.implicitWidth + 16 : 0
-                    height: 26; radius: Theme.r1
+                    height: Theme.sp(26); radius: Theme.r1
                     color: Qt.alpha(Theme.blue, 0.22)
                     border.width: 1
                     border.color: Qt.alpha(Theme.blue, 0.4)
@@ -1041,7 +1096,7 @@ Scope {
                     visible: root.whenLabel !== "" && !root.typedDate
                     anchors { left: scope.visible ? scope.right : glyph.right; leftMargin: scope.visible ? 6 : 10; verticalCenter: parent.verticalCenter }
                     width: visible ? whenRow.implicitWidth + 16 : 0
-                    height: 26; radius: Theme.r1
+                    height: Theme.sp(26); radius: Theme.r1
                     color: Qt.alpha(Theme.orange, 0.20)
                     border.width: 1
                     border.color: Qt.alpha(Theme.orange, 0.42)
@@ -1066,7 +1121,12 @@ Scope {
                 }
                 TextInput {
                     id: search
-                    Component.onCompleted: root.searchField = search
+                    Component.onCompleted: {
+                        root.searchField = search;
+                        if (root.query) { search.text = root.query; search.cursorPosition = search.length; }
+                        if (root.open) search.forceActiveFocus();
+                    }
+                    Component.onDestruction: if (root.searchField === search) root.searchField = null
                     anchors { left: whenTag.visible ? whenTag.right : scope.visible ? scope.right : glyph.right; leftMargin: 12; right: dateBtn.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                     color: Theme.textPrimary
                     selectionColor: Qt.alpha(Theme.blue, 0.5)
@@ -1081,7 +1141,7 @@ Scope {
                     Label {
                         visible: search.text === ""
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.filter === "all" ? "Search, or @pin @image @link @code…" : "Search " + root.filterLabel(root.filter).toLowerCase()
+                        text: root.filter === "all" ? "Search" : "Search " + root.filterLabel(root.filter).toLowerCase()
                         size: Theme.tTitle3
                         color: Theme.textTertiary
                     }
@@ -1092,7 +1152,7 @@ Scope {
                     id: dateBtn
                     Component.onCompleted: root.dateButton = dateBtn
                     anchors { right: typeBtn.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                    height: 30; radius: 10
+                    height: Theme.sp(30); radius: Theme.r2
                     width: dateRow.implicitWidth + 20
                     color: dateArea.containsMouse || root.mode === "date" ? Theme.pillHover : Theme.pill
                     Row {
@@ -1121,9 +1181,9 @@ Scope {
                 Rectangle {
                     id: closeBtn
                     anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                    width: 30; height: 30; radius: 15
+                    width: Theme.sp(30); height: width; radius: width / 2
                     color: closeArea.containsMouse ? Qt.alpha(Theme.red, 0.85) : Theme.pill
-                    scale: closeArea.pressed ? 0.92 : 1
+                    scale: closeArea.pressed ? Theme.pressScaleHold : 1
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                     Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     Icon { anchors.centerIn: parent; name: "x"; style: "bold"; size: Theme.sp(Theme.glyphS); color: closeArea.containsMouse ? Theme.textPrimary : Theme.textSecondary }
@@ -1143,7 +1203,7 @@ Scope {
                 Rectangle {
                     id: typeBtn
                     anchors { right: closeBtn.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                    height: 30; radius: 10
+                    height: Theme.sp(30); radius: Theme.r2
                     width: typeRow.implicitWidth + 20
                     color: typeArea.containsMouse || root.mode === "filter" ? Theme.pillHover : Theme.pill
                     Row {
@@ -1173,9 +1233,10 @@ Scope {
             // ── Shelf of cards ───────────────────────────────────────────
             ListView {
                 id: shelf
-                Component.onCompleted: root.listView = shelf
+                Component.onCompleted: { root.listView = shelf; root.reveal(true); }
+                Component.onDestruction: if (root.listView === shelf) root.listView = null
                 anchors { left: parent.left; right: parent.right; top: head.bottom; leftMargin: 14; rightMargin: 14 }
-                height: 252
+                height: root.cardH
                 orientation: ListView.Horizontal
                 spacing: 8
                 clip: true
@@ -1197,7 +1258,6 @@ Scope {
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                     onWheel: event => {
                         const px = event.pixelDelta, ad = event.angleDelta;
-                        shelfGlide.stop();
                         if (px.x !== 0 || px.y !== 0) {
                             wheelGlide.stop();
                             const d = Math.abs(px.x) > Math.abs(px.y) ? -px.x : -px.y;
@@ -1205,7 +1265,7 @@ Scope {
                             shelf.contentX = shelf.clampX(shelf.contentX + d);
                         } else {
                             const d = Math.abs(ad.x) > Math.abs(ad.y) ? ad.x : ad.y;
-                            const step = (d > 0 ? -1 : 1) * (184 + shelf.spacing) * Math.max(1, Math.round(Math.abs(d) / 120));
+                            const step = (d > 0 ? -1 : 1) * (root.cardW + shelf.spacing) * Math.max(1, Math.round(Math.abs(d) / 120));
                             shelf.lastDir = step > 0 ? 1 : -1;
                             const from = wheelGlide.running ? shelf.wheelTo : shelf.contentX;
                             shelf.wheelTo = shelf.clampX(from + step);
@@ -1223,7 +1283,7 @@ Scope {
                     interval: 180
                     onTriggered: {
                         // The selection, if it's out of view: the first card fully in view on the side you scrolled toward.
-                        const i = root.rows.findIndex(r => r.key === root.selKey);
+                        const i = root.rows.findIndex(r => r.key === root.curKey);
                         const it = i >= 0 ? shelf.itemAtIndex(i) : null;
                         const inView = it && it.x >= shelf.contentX - 1 && it.x + it.width <= shelf.contentX + shelf.width + 1;
                         if (inView) return;
@@ -1236,70 +1296,50 @@ Scope {
                     }
                 }
             }
-            // Edges fade into the island where there's more to see.
-            Rectangle {
-                anchors { left: shelf.left; top: shelf.top; bottom: shelf.bottom }
-                width: 36
-                opacity: shelf.contentX > 4 ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.quickMs } }
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Theme.glassTintElevated }
-                    GradientStop { position: 1; color: "transparent" }
-                }
-            }
-            Rectangle {
-                anchors { right: shelf.right; top: shelf.top; bottom: shelf.bottom }
-                width: 48
-                opacity: shelf.contentX + shelf.width < shelf.contentWidth - 4 ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.quickMs } }
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: 1; color: Theme.glassTintElevated }
-                }
-            }
+            ScrollFade { flickable: shelf; horizontal: true }
 
             // Loading: the shelf's shape until cliphist answers.
             Row {
-                visible: !Clipboard.loaded
+                visible: !root.historyLoaded
                 anchors { left: shelf.left; top: shelf.top; leftMargin: 4; topMargin: 4 }
                 spacing: 8
                 Repeater {
                     model: 5
                     Column {
                         spacing: 10
-                        Skeleton { width: 176; height: 182; radius: Theme.r3 }
-                        Skeleton { width: 130; height: 11 }
-                        Skeleton { width: 80; height: 9 }
+                        Skeleton { width: root.cardW - 8; height: 182; radius: Theme.r3 }
+                        Skeleton { width: Theme.sp(130); height: Theme.sp(11) }
+                        Skeleton { width: Theme.sp(80); height: Theme.sp(9) }
                     }
                 }
             }
             // Empty / no results
             Column {
                 id: emptyNote
-                readonly property bool off: !root.query && root.filter !== "pinned" && !Welcome.collecting("clipboard")
-                visible: Clipboard.loaded && root.entries.length === 0
+                readonly property bool off: !root.dictation && !root.query && root.filter !== "pinned" && !Welcome.collecting("clipboard")
+                visible: root.historyLoaded && root.entries.length === 0
                 anchors.centerIn: shelf
                 spacing: 6
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: root.query ? "\u{f0349}" : "\u{f014c}"
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: Theme.glyphXL
+                    name: root.query ? "magnifying-glass" : root.dictation ? "microphone" : "clipboard"
+                    style: "duotone"
+                    size: Theme.sp(Theme.glyphXL)
                     color: Theme.textTertiary
                 }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: root.query ? "No matches" : root.filter === "pinned" ? "No pins yet" : emptyNote.off ? "Clipboard history is off" : "Nothing here yet"
+                    text: root.dictation && Clipboard.dictationState === "unavailable" ? "Dictations unavailable"
+                        : root.query ? "No matches" : root.dictation ? "No dictations yet"
+                        : root.filter === "pinned" ? "No pins yet" : emptyNote.off ? "Clipboard history is off" : "Nothing here yet"
                     size: Theme.tCallout
                     weight: Theme.wSemibold
                     color: Theme.textSecondary
                 }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: root.query ? `Nothing matches “${root.query}”.` : root.filter === "pinned" ? "Ctrl+P pins the selected card." : emptyNote.off ? "Turn it on to keep what you copy here, on this computer only." : "Copy something and it lands here."
+                    visible: text !== ""
+                    text: root.dictation ? "" : root.query ? `Nothing matches “${root.query}”.` : root.filter === "pinned" ? "Ctrl+P pins the selected card." : emptyNote.off ? "Turn it on to keep what you copy here, on this computer only." : "Copy something and it lands here."
                     size: Theme.tSub
                     color: Theme.textTertiary
                 }
@@ -1316,7 +1356,7 @@ Scope {
             Item {
                 id: detail
                 anchors { left: parent.left; right: parent.right; top: shelf.bottom; leftMargin: 22; rightMargin: 22; topMargin: 10 }
-                height: 44
+                height: Theme.sp(44)
                 Label {
                     id: detailTitle
                     anchors { left: parent.left; right: detailMeta.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
@@ -1342,7 +1382,7 @@ Scope {
             // ── Naming a screenshot (⌃S) ─────────────────────────────────
             Rectangle {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: foot.top; bottomMargin: 8 }
-                width: 460; height: 40; radius: 13
+                width: Theme.sp(460); height: Theme.sp(40); radius: Theme.r2
                 z: 21
                 visible: opacity > 0.01
                 opacity: root.naming ? 1 : 0
@@ -1358,7 +1398,7 @@ Scope {
                     color: Theme.textPrimary
                     selectionColor: Qt.alpha(Theme.blue, 0.5)
                     font.family: Theme.fontText
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.sp(Theme.tBody)
                     renderType: Text.NativeRendering
                     cursorDelegate: SpringCaret {}
                     clip: true
@@ -1381,7 +1421,7 @@ Scope {
             // ── Feedback ─────────────────────────────────────────────────
             Rectangle {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: foot.top; bottomMargin: 8 }
-                height: 30; radius: 15
+                height: Theme.sp(30); radius: height / 2
                 color: Qt.rgba(0.18, 0.18, 0.21, 0.98)
                 border.width: 1
                 border.color: root.confirmWipe ? Qt.alpha(Theme.red, 0.5) : Theme.edge(1)
@@ -1403,7 +1443,7 @@ Scope {
                         anchors.verticalCenter: parent.verticalCenter
                         height: Theme.sp(24); size: Theme.tSub
                         kind: root.statusAct === "wipe" ? "danger" : "quiet"
-                        text: root.statusAct === "wipe" ? "Clear history" : "Undo"
+                        text: root.statusAct === "wipe" ? (root.dictation ? "Clear dictations" : "Clear history") : "Undo"
                         onClicked: { if (root.statusAct === "wipe") root.run("wipe"); else root.undoDelete(); root.focusSearch(); }
                     }
                 }
@@ -1413,31 +1453,27 @@ Scope {
             Item {
                 id: foot
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: 48
+                height: root.footH
                 Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 14; rightMargin: 14 } height: 1; color: Theme.wash(1) }
                 Row {
-                    x: 22                        // the panel's one gutter (its header's, its detail line's)
+                    x: 22
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 16
                     visible: root.entry !== null
                     FootHint {
                         act: "paste"
+                        visible: !root.dictation || (root.entry && root.entry.hasClean)
                         spacing: 7
                         Icon { anchors.verticalCenter: parent.verticalCenter; name: "clipboard-text"; size: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: Clipboard.targetName() ? "Paste to " + Clipboard.targetName() : "Paste"; size: Theme.tBody; weight: Theme.wMedium }
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: root.dictation ? "Paste cleaned" : Clipboard.targetName() ? "Paste to " + Clipboard.targetName() : "Paste"; size: Theme.tBody; weight: Theme.wMedium }
                         KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "↵" }
                     }
-                    Rectangle { width: 1; height: 16; anchors.verticalCenter: parent.verticalCenter; color: Theme.wash(2) }
-                    FootHint {
-                        act: "quicklook"
-                        spacing: 6
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: "Look"; size: Theme.tSub; color: Theme.textTertiary }
-                        KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "Space" }
-                    }
+                    Rectangle { visible: !root.dictation || (root.entry && root.entry.hasClean && root.entry.hasRaw); width: 1; height: Theme.sp(16); anchors.verticalCenter: parent.verticalCenter; color: Theme.wash(2) }
                     FootHint {
                         act: "copy"
+                        visible: !root.dictation || (root.entry && root.entry.hasRaw)
                         spacing: 6
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: "Copy"; size: Theme.tSub; color: Theme.textTertiary }
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: root.dictation ? "Paste raw" : "Copy"; size: Theme.tSub; color: Theme.textTertiary }
                         KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "Shift" }
                         KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "↵" }
                     }
@@ -1446,22 +1482,21 @@ Scope {
                     act: "keys"
                     anchors { right: actionsBtn.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
                     spacing: 6
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: "Shortcuts"; size: Theme.tSub; color: Theme.textTertiary }
                     KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "?" }
                 }
                 Rectangle {
                     id: actionsBtn
                     anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                    height: 30; radius: 10
+                    height: Theme.sp(30); radius: Theme.r2
                     width: actRow.implicitWidth + 20
                     color: actArea.containsMouse || root.mode === "actions" ? Theme.pillHover : "transparent"
-                    scale: actArea.pressed ? 0.97 : 1
+                    scale: actArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
                     Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     Row {
                         id: actRow
                         anchors.centerIn: parent
                         spacing: 6
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: "Actions"; size: Theme.tSub; weight: Theme.wMedium; color: Theme.textSecondary }
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: root.dictation && Clipboard.dictationBusy ? "Working…" : "Actions"; size: Theme.tSub; weight: Theme.wMedium; color: Theme.textSecondary }
                         KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "Ctrl" }
                         KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "K" }
                     }
@@ -1592,16 +1627,13 @@ Scope {
         else if (alt && k === Qt.Key_Left) backToLast();
         else if (shift && (k === Qt.Key_Right || k === Qt.Key_Left) && !ctrl) {
             if (field && field.text !== "") return;
-            const i = entries.findIndex(r => r.key === selKey);
+            const i = entries.findIndex(r => r.key === curKey);
             const j = Math.max(0, Math.min(entries.length - 1, i + (k === Qt.Key_Right ? 1 : -1)));
-            if (i >= 0 && entries[j]) { mark(selKey, true); markRange(entries[j].key); }
+            if (i >= 0 && entries[j]) { mark(curKey, true); markRange(entries[j].key); }
         }
         else if (ctrl && k === Qt.Key_A && field && field.text === "") markAll();
-        // While the search holds text, ← → (and ⇧, ⌃) are the text's: you can
-        // go back and fix a word. ↑ ↓ always move between cards. With nothing
-        // typed, ← → move between cards too (the shelf is horizontal). Taking
-        // ← → for cards mid-word made editing the search impossible.
-        else if ((k === Qt.Key_Left || k === Qt.Key_Right) && !alt && field && field.text !== "") return;
+        else if ((k === Qt.Key_Left || k === Qt.Key_Right) && !alt && field && field.text !== ""
+                 && (ctrl || field.selectedText !== "" || (k === Qt.Key_Right ? field.cursorPosition < field.length : field.cursorPosition > 0))) return;
         // (⌃P is Pin: it was also "previous card" here, first, so pinning broke.)
         else if (k === Qt.Key_Right || k === Qt.Key_Down) move(1);
         else if (k === Qt.Key_Left || k === Qt.Key_Up) move(-1);
@@ -1654,9 +1686,11 @@ Scope {
             anchors { fill: parent; leftMargin: -Theme.s2; rightMargin: -Theme.s2; topMargin: -Theme.s1; bottomMargin: -Theme.s1 }
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            onContainsMouseChanged: if (fh.act === "keys") root.tip(fh, containsMouse, "Shortcuts", ["?"])
             onClicked: { if (fh.act === "keys") root.toggleMode("keys"); else root.run(fh.act); root.focusSearch(); }
             Accessible.role: Accessible.Button
-            Accessible.name: ({ paste: "Paste", quicklook: "Quick Look", copy: "Copy", keys: "Shortcuts" })[fh.act] || fh.act
+            Accessible.name: ({ paste: root.dictation ? "Paste cleaned text" : "Paste", quicklook: "Quick Look",
+                                copy: root.dictation ? "Paste raw text" : "Copy", keys: "Shortcuts" })[fh.act] || fh.act
             Accessible.onPressAction: { if (fh.act === "keys") root.toggleMode("keys"); else root.run(fh.act); }
         }
     }

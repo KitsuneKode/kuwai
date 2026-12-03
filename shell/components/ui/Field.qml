@@ -5,15 +5,19 @@ import qs.components
 FocusScope {
     id: field
     property alias text: input.text
+    property alias validator: input.validator
+    property alias inputMethodHints: input.inputMethodHints
     property string placeholder: ""
     property string name: placeholder
     property bool secret: false
+    property bool mono: false
     property bool bad: false
     property bool readOnly: false
     property int maximumLength: 512
     readonly property bool typing: input.activeFocus
     signal accepted()
     signal edited()
+    signal escaped()
 
     function clear() { input.text = ""; }
     function take() { input.forceActiveFocus(); }
@@ -45,16 +49,17 @@ FocusScope {
         color: Theme.textPrimary
         selectionColor: Qt.alpha(Theme.accent, 0.5)
         selectedTextColor: Theme.textPrimary
-        font.family: Theme.fontText
+        font.family: field.mono ? Theme.fontMono : Theme.fontText
         font.pixelSize: Theme.sp(Theme.tBody)
-        font.variableAxes: Theme.axesFor(Theme.sp(Theme.tBody))
-        font.letterSpacing: Theme.tracking(Theme.sp(Theme.tBody), false)
+        font.variableAxes: field.mono ? ({}) : Theme.axesFor(Theme.sp(Theme.tBody))
+        font.letterSpacing: field.mono ? 0 : Theme.tracking(Theme.sp(Theme.tBody), false)
         renderType: Text.NativeRendering
         cursorDelegate: SpringCaret {}
         onTextChanged: field.edited()
         Keys.onPressed: e => { e.accepted = e.key === Qt.Key_Up || e.key === Qt.Key_Down; }
         Keys.onReturnPressed: field.accepted()
         Keys.onEnterPressed: field.accepted()
+        Keys.onEscapePressed: field.escaped()
         Accessible.role: Accessible.EditableText
         Accessible.passwordEdit: field.secret
         Accessible.name: field.name

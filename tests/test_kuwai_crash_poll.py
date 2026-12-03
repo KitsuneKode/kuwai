@@ -45,6 +45,7 @@ def test_crash_poll_filters_uid_emits_ndjson_and_dedupes(tmp_path):
         **os.environ,
         "PATH": f"{fake_bin}:{os.environ['PATH']}",
         "XDG_STATE_HOME": str(tmp_path / "state"),
+        "KUWAI_CRASH_POLL_OOM": "0",
     }
     first = subprocess.run([str(BIN)], env=env, capture_output=True, text=True, check=True)
     lines = [l for l in first.stdout.splitlines() if l.strip()]
@@ -69,7 +70,7 @@ def test_a_crash_from_a_session_that_has_ended_is_not_reported(tmp_path):
     (fake_bin / "loginctl").write_text("#!/bin/sh\n[ \"$2\" = 9 ]\n")
     for f in ("coredumpctl", "loginctl"):
         (fake_bin / f).chmod(0o755)
-    env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "XDG_STATE_HOME": str(tmp_path / "state")}
+    env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "XDG_STATE_HOME": str(tmp_path / "state"), "KUWAI_CRASH_POLL_OOM": "0"}
     out = subprocess.run([str(BIN)], env=env, capture_output=True, text=True, check=True).stdout
     rows = [json.loads(l) for l in out.splitlines() if l.strip()]
     assert [r["exe"] for r in rows] == ["/usr/bin/qs"], "Xwayland ending with a logout is not news at the next login"
@@ -87,7 +88,7 @@ def test_a_crash_inside_a_container_is_not_reported(tmp_path):
         f" {{'time': 2, 'pid': 502, 'uid': {uid}, 'sig': 11, 'exe': '/usr/bin/qs'}}]))\n"
         "else: print('  Unit: ' + ('docker-dda9bdc3.scope' if a[1] == '501' else 'user@1000.service'))\n")
     (fake_bin / "coredumpctl").chmod(0o755)
-    env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "XDG_STATE_HOME": str(tmp_path / "state")}
+    env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "XDG_STATE_HOME": str(tmp_path / "state"), "KUWAI_CRASH_POLL_OOM": "0"}
     out = subprocess.run([str(BIN)], env=env, capture_output=True, text=True, check=True).stdout
     rows = [json.loads(l) for l in out.splitlines() if l.strip()]
     assert [r["exe"] for r in rows] == ["/usr/bin/qs"], "a test container's Hyprland is not your desktop's"
@@ -101,8 +102,48 @@ def test_crash_history_retains_the_latest_500_entries(tmp_path):
     state.mkdir(parents=True)
     path = state / "crashes-seen.json"
     path.write_text(json.dumps({f"{i}-1-app": True for i in range(1, 601)}))
-    env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "XDG_STATE_HOME": str(state.parent)}
+    env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "XDG_STATE_HOME": str(state.parent), "KUWAI_CRASH_POLL_OOM": "0"}
     subprocess.run([BIN], env=env, capture_output=True, check=True)
     seen = json.loads(path.read_text())
     assert len(seen) == 500
     assert "650-1-app" in seen and "1-1-app" not in seen
+
+
+def test_crash_poll_reports_user_oomd_kills_and_dedupes(tmp_path):
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    uid = os.getuid()
+    make_fake_coredumpctl(fake_bin, [])
+    lines = [
+        json.dumps({"__REALTIME_TIMESTAMP": "17000001", "MESSAGE": f"Marked /user.slice/user-{uid}.slice/user@{uid}.service/app.slice/app-com.google.Chrome-12345.scope for killing due to memory pressure"}),
+        json.dumps({"__REALTIME_TIMESTAMP": "17000002", "MESSAGE": f"Killed /user.slice/user-{uid}.slice/user@{uid}.service/app.slice/app-com.google.Chrome-12345.scope due to memory pressure"}),
+        json.dumps({"__REALTIME_TIMESTAMP": "17000003", "MESSAGE": f"Killed /user.slice/user-{uid + 1}.slice/user@{uid + 1}.service/app.slice/other.scope due to memory pressure"}),
+    ]
+    jc = fake_bin / "journalctl"
+    jc.write_text("#!/usr/bin/env python3\n" + "\n".join(f"print({l!r})" for l in lines) + "\n")
+    jc.chmod(0o755)
+    env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "XDG_STATE_HOME": str(tmp_path / "state")}
+    first = subprocess.run([str(BIN)], env=env, capture_output=True, text=True, check=True)
+    rows = [json.loads(l) for l in first.stdout.splitlines() if l.strip()]
+    assert len(rows) == 1
+    assert rows[0]["exe"] == "Chrome" and rows[0]["signal"] == "OOM"
+    second = subprocess.run([str(BIN)], env=env, capture_output=True, text=True, check=True)
+    assert second.stdout.strip() == ""
+
+
+def test_a_development_build_or_qt_tool_crashing_is_not_an_alert(tmp_path):
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    uid = os.getuid()
+    make_fake_coredumpctl(fake_bin, [
+        {"time": 1, "pid": 11, "uid": uid, "sig": 6, "exe": "/home/u/Projects/voxtype-fork-take/target/debug/examples/parakeet_load_bench"},
+        {"time": 2, "pid": 12, "uid": uid, "sig": 6, "exe": "/home/u/Projects/voxtype-fork-live/target/cpu/release/voxtype"},
+        {"time": 3, "pid": 13, "uid": uid, "sig": 6, "exe": "/usr/lib/qt6/bin/qmllint"},
+        {"time": 4, "pid": 14, "uid": uid, "sig": 11, "exe": "/usr/bin/kitty"},
+        {"time": 5, "pid": 15, "uid": uid, "sig": 6, "exe": "/home/u/.local/lib/voxtype-fork/voxtype"},
+    ])
+    env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "XDG_STATE_HOME": str(tmp_path / "state"), "KUWAI_CRASH_POLL_OOM": "0"}
+    out = subprocess.run([str(BIN)], env=env, capture_output=True, text=True, check=True).stdout
+    rows = [json.loads(l) for l in out.splitlines() if l.strip()]
+    assert [r["exe"] for r in rows] == ["/usr/bin/kitty", "/home/u/.local/lib/voxtype-fork/voxtype"], \
+        "an agent's bench or a Qt lint crash is not your desktop's; the installed fork still is"

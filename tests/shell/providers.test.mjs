@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parse, index, trouble, off, unchecked, label, why, line, modelName, vendorOf, monogram, roomFor } from "../../shell/services/providers.mjs";
+import { parse, index, trouble, off, unchecked, label, why, detail, action, line, modelName, vendorOf, monogram, roomFor, distinct } from "../../shell/services/providers.mjs";
 
 const claude = { id: "claudeAgent_2", driver: "claudeAgent", name: "Claude-2", accent: "#eb2575", enabled: true, status: "ready",
   reason: "", auth: "authenticated", plan: "Claude Pro Subscription", models: [["claude-opus-5-5", "Claude Opus 5.5"]] };
@@ -51,16 +51,30 @@ describe("health", () => {
     expect(unchecked(all).map(p => p.id)).toEqual(["oc"]);
     expect(trouble([ocPending])).toEqual([]);
   });
-  test("the Agents footer: the first, and how many more", () => {
+  test("the Agents door: who, in words, never the provider's sentence", () => {
     const brand = () => "Codex";
     expect(line([], brand)).toBe("");
-    expect(line([codexOut], brand)).toBe("codex-2: Sign in with ChatGPT to use Codex");
-    expect(line(trouble(all), brand)).toBe("codex-2: Sign in with ChatGPT to use Codex · 2 more in Usage");
+    expect(line([codexOut], brand)).toBe("codex-2 is signed out");
+    expect(line([notInstalled], brand)).toBe("Kiro is turned off");
+    expect(line([acp], brand)).toBe("Local ACP needs you");
+    expect(line(trouble(all), brand)).toBe("3 providers need you");
   });
-  test("a reason in words even when T3 gave none", () => {
+  test("a reason in words, whatever T3 says", () => {
     expect(why(notInstalled)).toBe("Turned off");
+    expect(why(codexOut)).toBe("Signed out");
     expect(why(Object.assign({}, codexOut, { reason: "" }))).toBe("Signed out");
     expect(why(Object.assign({}, acp, { reason: "" }))).toBe("Needs attention");
+    expect(why(acp)).toBe("Needs attention");
+    const grok = { id: "grok", driver: "grok", name: "Grok", status: "warning", reason: "Grok CLI is installed but not logged in. Run `grok login`.", auth: "unknown" };
+    expect(why(grok)).toBe("Signed out");
+    expect(why(Object.assign({}, grok, { reason: "The grok CLI is not installed." }))).toBe("Not installed");
+  });
+  test("the setup text stays in the tip, without code marks", () => {
+    expect(detail({ id: "g", status: "warning", reason: "Not logged in. Run `grok login`." })).toBe("Not logged in. Run grok login.");
+  });
+  test("what a row offers", () => {
+    expect(action(codexOut)).toBe("Sign in");
+    expect(action(acp)).toBe("Open T3 Code");
   });
 });
 
@@ -118,5 +132,34 @@ describe("room elsewhere", () => {
     expect(roomFor(list, [acct("Claude", 100)], "claudeAgent")).toBe(null);
     expect(roomFor(list, [acct("Pi", 0)], "claudeAgent")).toBe(null);
     expect(roomFor([], [], "x")).toBe(null);
+  });
+});
+
+describe("what the owner's T3 really reports", () => {
+  const raw = JSON.stringify({ state: "ok", providers: [
+    { id: "kiro_2", driver: "kiro", name: "Kiro-2", status: "ready", enabled: true, auth: "authenticated" },
+    { id: "kiro2", driver: "kiro", name: "Kiro 2", status: "error", enabled: true, auth: "unauthenticated" },
+    { id: "codex_2", driver: "codex", name: "Codex-2", status: "ready", enabled: true, auth: "authenticated" },
+    { id: "codex_20219caf", driver: "codex", name: "codex-2", status: "warning", enabled: true, auth: "unauthenticated" },
+    { id: "acp-model-options-104ecb4e", driver: null, name: null, status: "unavailable" },
+    { id: "codex-local-probe", status: "unavailable" },
+    { id: "gone", driver: "codex", name: "Old", status: "unavailable" },
+  ] });
+
+  test("T3's own probes are not counted as providers whose status is unavailable", () => {
+    const list = parse(raw).list;
+    expect(list.map(p => p.id)).not.toContain("codex-local-probe");
+    expect(list.map(p => p.id)).not.toContain("acp-model-options-104ecb4e");
+    expect(list.filter(p => p.status === "unavailable").map(p => p.id)).toEqual(["gone"]);
+  });
+
+  test("look-alike names are told apart by id; a unique name stays as it is", () => {
+    const list = parse(raw).list;
+    const names = list.map(p => label(p, ""));
+    expect(distinct("Kiro 2", "kiro2", names)).toBe("Kiro 2 (kiro2)");
+    expect(distinct("Kiro-2", "kiro_2", names)).toBe("Kiro-2 (kiro_2)");
+    expect(distinct("Old", "gone", names)).toBe("Old");
+    expect(line([trouble(list)[0]], () => "", names)).toBe("codex-2 (codex_20219caf) is signed out");
+    expect(line(trouble(list), () => "", names)).toBe("2 providers need you");
   });
 });

@@ -566,6 +566,60 @@
    ]
   },
   {
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-11-18T10:10:00",
+    "now": "@date:2026-11-18T10:10:00"
+   },
+   "id": "calendar/loading",
+   "late": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "read",
+     false
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-11-18T10:10:00",
+    "now": "@date:2026-11-18T10:10:00"
+   },
+   "id": "calendar/empty-day",
+   "late": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "read",
+     true
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ]
+   ]
+  },
+  {
    "id": "power/new-machine",
    "name": "power",
    "panel": "PowerPanel"
@@ -756,6 +810,18 @@
    "name": "commands",
    "panel": "CommandsPanel",
    "set": [
+    [
+     "VoiceCommands",
+     "groups",
+     []
+    ],
+    [
+     "VoiceCommands",
+     "state",
+     "loading"
+    ]
+   ],
+   "late": [
     [
      "VoiceCommands",
      "groups",
@@ -1311,6 +1377,490 @@
      "unusedTokens": 8586
     }
    }
+  },
+  {
+   "id": "cleanup/cached-refreshing",
+   "name": "cleanup",
+   "panel": "CleanupPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "cleanup-30",
+      {
+       "unused": [
+        {
+         "name": "agent-browser",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 2,
+         "tokens": 240
+        },
+        {
+         "name": "chrome-extensions",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 237
+        },
+        {
+         "name": "context-doctor",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 234
+        },
+        {
+         "name": "unslop-ui",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 231
+        },
+        {
+         "name": "gsap-scrolltrigger",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 228
+        },
+        {
+         "name": "vercel-functions",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 2,
+         "tokens": 225
+        },
+        {
+         "name": "agent-browser-6",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 222
+        },
+        {
+         "name": "chrome-extensions-7",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 219
+        },
+        {
+         "name": "context-doctor-8",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 216
+        },
+        {
+         "name": "unslop-ui-9",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 213
+        },
+        {
+         "name": "gsap-scrolltrigger-10",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 2,
+         "tokens": 210
+        },
+        {
+         "name": "vercel-functions-11",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 207
+        },
+        {
+         "name": "agent-browser-12",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 204
+        },
+        {
+         "name": "chrome-extensions-13",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 201
+        },
+        {
+         "name": "context-doctor-14",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 198
+        },
+        {
+         "name": "unslop-ui-15",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 2,
+         "tokens": 195
+        },
+        {
+         "name": "gsap-scrolltrigger-16",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 192
+        },
+        {
+         "name": "vercel-functions-17",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 189
+        },
+        {
+         "name": "agent-browser-18",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 186
+        },
+        {
+         "name": "chrome-extensions-19",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 183
+        },
+        {
+         "name": "context-doctor-20",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 2,
+         "tokens": 180
+        },
+        {
+         "name": "unslop-ui-21",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 177
+        },
+        {
+         "name": "gsap-scrolltrigger-22",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 174
+        },
+        {
+         "name": "vercel-functions-23",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 171
+        },
+        {
+         "name": "agent-browser-24",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 168
+        },
+        {
+         "name": "chrome-extensions-25",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 2,
+         "tokens": 165
+        },
+        {
+         "name": "context-doctor-26",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 162
+        },
+        {
+         "name": "unslop-ui-27",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 159
+        },
+        {
+         "name": "gsap-scrolltrigger-28",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 156
+        },
+        {
+         "name": "vercel-functions-29",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 153
+        },
+        {
+         "name": "agent-browser-30",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 2,
+         "tokens": 150
+        },
+        {
+         "name": "chrome-extensions-31",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 147
+        },
+        {
+         "name": "context-doctor-32",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 144
+        },
+        {
+         "name": "unslop-ui-33",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 141
+        },
+        {
+         "name": "gsap-scrolltrigger-34",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 138
+        },
+        {
+         "name": "vercel-functions-35",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 2,
+         "tokens": 135
+        },
+        {
+         "name": "agent-browser-36",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 132
+        },
+        {
+         "name": "chrome-extensions-37",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 129
+        },
+        {
+         "name": "context-doctor-38",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 126
+        },
+        {
+         "name": "unslop-ui-39",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 123
+        },
+        {
+         "name": "gsap-scrolltrigger-40",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 2,
+         "tokens": 120
+        },
+        {
+         "name": "vercel-functions-41",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 117
+        },
+        {
+         "name": "agent-browser-42",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 114
+        },
+        {
+         "name": "chrome-extensions-43",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 111
+        },
+        {
+         "name": "context-doctor-44",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 108
+        },
+        {
+         "name": "unslop-ui-45",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 2,
+         "tokens": 105
+        },
+        {
+         "name": "gsap-scrolltrigger-46",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 102
+        },
+        {
+         "name": "vercel-functions-47",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 99
+        },
+        {
+         "name": "agent-browser-48",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 96
+        },
+        {
+         "name": "chrome-extensions-49",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 93
+        },
+        {
+         "name": "context-doctor-50",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 2,
+         "tokens": 90
+        },
+        {
+         "name": "unslop-ui-51",
+         "agents": [
+          "Codex"
+         ],
+         "copies": 1,
+         "tokens": 87
+        },
+        {
+         "name": "gsap-scrolltrigger-52",
+         "agents": [
+          "Claude",
+          "Claude (personal)"
+         ],
+         "copies": 1,
+         "tokens": 84
+        }
+       ],
+       "listTokens": 14032,
+       "skills": 135,
+       "leftovers": [],
+       "days": 30,
+       "unusedTokens": 8586
+      }
+     ]
+    ]
+   ]
   },
   {
    "id": "cleanup/worst",
@@ -3700,6 +4250,173 @@
        "status": "disabled",
        "reason": "Muse Code is disabled in T3 Code settings.",
        "auth": "unknown",
+       "plan": "",
+       "models": []
+      }
+     ]
+    ],
+    [
+     "Limits",
+     "loaded",
+     true
+    ],
+    [
+     "Limits",
+     "source",
+     "t3"
+    ],
+    [
+     "Limits",
+     "checkedAt",
+     "@now-240000ms"
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "claude:Work",
+         "driver": "claude",
+         "name": "Work",
+         "email": "ada@example.com",
+         "plan": "Max 20x",
+         "accent": null,
+         "note": null,
+         "credits": 0,
+         "checkedAt": "@now-240000ms",
+         "windows": [
+          {
+           "id": "session",
+           "kind": "session",
+           "label": "Session",
+           "used": 38,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "weekly",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 61,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "codex:Personal",
+         "driver": "codex",
+         "name": "Personal",
+         "email": "ada@example.com",
+         "plan": "Pro",
+         "accent": null,
+         "note": null,
+         "credits": 0,
+         "checkedAt": "@now-240000ms",
+         "windows": [
+          {
+           "id": "session",
+           "kind": "session",
+           "label": "Session",
+           "used": 12,
+           "resetsAt": "@now+14400000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "weekly",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 27,
+           "resetsAt": "@now+432000000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Limits",
+     "fails",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "usage/sign-in",
+   "name": "usage",
+   "panel": "UsagePanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Providers",
+     "pinned",
+     true
+    ],
+    [
+     "Providers",
+     "availability",
+     "ok"
+    ],
+    [
+     "Providers",
+     "instances",
+     [
+      {
+       "id": "claudeAgent_2",
+       "driver": "claudeAgent",
+       "name": "Claude-2",
+       "accent": "#eb2575",
+       "enabled": true,
+       "status": "ready",
+       "reason": "",
+       "auth": "authenticated",
+       "plan": "Claude Pro Subscription",
+       "models": [
+        [
+         "claude-opus-5-5",
+         "Claude Opus 5.5"
+        ],
+        [
+         "claude-sonnet-5-5",
+         "Claude Sonnet 5.5"
+        ]
+       ]
+      },
+      {
+       "id": "grok",
+       "driver": "grok",
+       "name": "Grok",
+       "accent": "",
+       "enabled": true,
+       "status": "warning",
+       "reason": "Grok CLI is installed but not logged in. Run `grok login`.",
+       "auth": "unknown",
+       "plan": "",
+       "models": []
+      },
+      {
+       "id": "codex_9",
+       "driver": "codex",
+       "name": "codex-2",
+       "accent": "",
+       "enabled": true,
+       "status": "warning",
+       "reason": "Sign in with ChatGPT to use Codex.",
+       "auth": "unauthenticated",
        "plan": "",
        "models": []
       }
@@ -7281,7 +7998,8 @@
      ]
     ]
    ],
-   "kind": "worst"
+   "kind": "worst",
+   "motion": true
   },
   {
    "id": "agents/row-extras",
@@ -8569,24 +9287,49 @@
       "context": 350000,
       "window": 475000
      }
-    },
-    "ports": [
-     {
-      "port": 3000,
-      "proc": "node",
-      "project": "marketplace",
-      "pid": 1,
-      "local": true
-     },
-     {
-      "port": 5173,
-      "proc": "bun",
-      "project": "portfolio",
-      "pid": 2,
-      "local": true
-     }
+    }
+   },
+   "late": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       }
+      ]
+     ]
     ]
-   }
+   ]
   },
   {
    "id": "agents/worst",
@@ -8810,6 +9553,162 @@
          "GPT-6.1-Sol"
         ]
        ]
+      }
+     ]
+    ],
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "version": 1,
+      "agents": [
+       {
+        "key": "fx-4",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Port detection for the island",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "working",
+        "account": "main"
+       },
+       {
+        "key": "fx-3",
+        "agent": "claude",
+        "brand": "claude",
+        "title": "Write the rehearsal notes",
+        "tab_title": "rice",
+        "cwd": "~/Projects/rice",
+        "state": "done",
+        "account": "main"
+       }
+      ]
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "rawFinished",
+     0
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "t-a",
+       "status": "waiting",
+       "ask": "approval",
+       "provider": "claudeAgent_2",
+       "title": "Approve the migration plan",
+       "at": "@now-480000iso",
+       "request": {
+        "id": "req-m",
+        "kind": "command",
+        "prompt": "bun run migrate --plan plans/0042.sql"
+       },
+       "project": "rice"
+      },
+      {
+       "thread": "t-b",
+       "status": "running",
+       "provider": "codex_2nd",
+       "title": "Port the greeter",
+       "project": "rice",
+       "at": "@now-1800000iso"
+      }
+     ]
+    ]
+   ],
+   "kind": "typical"
+  },
+  {
+   "id": "agents/sign-in-door",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "set": [
+    [
+     "Providers",
+     "pinned",
+     true
+    ],
+    [
+     "Providers",
+     "availability",
+     "ok"
+    ],
+    [
+     "Providers",
+     "instances",
+     [
+      {
+       "id": "claudeAgent_2",
+       "driver": "claudeAgent",
+       "name": "Claude-2",
+       "accent": "#eb2575",
+       "enabled": true,
+       "status": "ready",
+       "reason": "",
+       "auth": "authenticated",
+       "plan": "Claude Pro Subscription",
+       "models": [
+        [
+         "claude-opus-5-5",
+         "Claude Opus 5.5"
+        ],
+        [
+         "claude-sonnet-5-5",
+         "Claude Sonnet 5.5"
+        ]
+       ]
+      },
+      {
+       "id": "codex_2nd",
+       "driver": "codex",
+       "name": "2nd",
+       "accent": "",
+       "enabled": true,
+       "status": "ready",
+       "reason": "",
+       "auth": "authenticated",
+       "plan": "ChatGPT Plus Subscription",
+       "models": [
+        [
+         "gpt-6.1-sol",
+         "GPT-6.1-Sol"
+        ]
+       ]
+      },
+      {
+       "id": "grok",
+       "driver": "grok",
+       "name": "Grok",
+       "accent": "",
+       "enabled": true,
+       "status": "warning",
+       "reason": "Grok CLI is installed but not logged in. Run `grok login`.",
+       "auth": "unknown",
+       "plan": "",
+       "models": []
       }
      ]
     ],
@@ -10119,7 +11018,8 @@
      }
     ],
     "view": "pkgs"
-   }
+   },
+   "motion": true
   },
   {
    "id": "updates/packages-worst",
@@ -12356,7 +13256,8 @@
       ]
      ]
     ]
-   ]
+   ],
+   "motion": true
   },
   {
    "id": "notifications/worst",
@@ -12797,6 +13698,48 @@
    "props": {
     "initialPage": "pointer"
    }
+  },
+  {
+   "id": "settings/island-dnd-first",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "island"
+   },
+   "set": [
+    [
+     "Settings",
+     "call",
+     "set",
+     [
+      "quickPrimary",
+      "focus"
+     ]
+    ],
+    [
+     "Notifs",
+     "dnd",
+     true
+    ]
+   ],
+   "motion": true
+  },
+  {
+   "id": "settings/notifications-dnd",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "notifs"
+   },
+   "set": [
+    [
+     "Notifs",
+     "dnd",
+     true
+    ]
+   ]
   },
   {
    "id": "settings/displays",
@@ -14319,7 +15262,8 @@
      "centerModule",
      "vpn"
     ]
-   ]
+   ],
+   "motion": true
   },
   {
    "id": "controls/printers-list",
@@ -14484,6 +15428,498 @@
    }
   },
   {
+   "id": "launcher/procs",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "! ",
+    "procStaged": true,
+    "procLoaded": true,
+    "procHits": [
+     {
+      "pid": 4120,
+      "start": 1,
+      "name": "zen-bin",
+      "exe": "zen-bin",
+      "app": "Zen",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 14.2,
+      "memMB": 3120,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": "",
+      "group": 41
+     },
+     {
+      "pid": 4301,
+      "start": 1,
+      "name": "node",
+      "exe": "node",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 0.4,
+      "memMB": 340,
+      "ports": [
+       3000
+      ],
+      "inside": "",
+      "tabs": 0,
+      "term": "Kitty"
+     },
+     {
+      "pid": 5120,
+      "start": 1,
+      "name": "claude",
+      "exe": "claude",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 2.1,
+      "memMB": 377,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 77,
+      "start": 1,
+      "name": "kitty",
+      "exe": "kitty",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 0,
+      "memMB": 120,
+      "ports": [],
+      "inside": "nvim",
+      "tabs": 1,
+      "term": ""
+     },
+     {
+      "pid": 3998313,
+      "start": 1,
+      "name": "tmux: server",
+      "exe": "tmux",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 0,
+      "memMB": 2,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": "Kitty"
+     },
+     {
+      "pid": 1900,
+      "start": 1,
+      "name": "syncthing",
+      "exe": "syncthing",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": true,
+      "cpu": 0,
+      "memMB": 80,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 2,
+      "start": 1,
+      "name": "systemd-userwork",
+      "exe": "systemd-userwork",
+      "app": "",
+      "user": "root",
+      "mine": false,
+      "protected": false,
+      "system": true,
+      "cpu": 0,
+      "memMB": 6,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 2530,
+      "start": 1,
+      "name": "Hyprland",
+      "exe": "Hyprland",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": true,
+      "system": true,
+      "cpu": 5,
+      "memMB": 405,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     }
+    ]
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "! "
+    ]
+   ]
+  },
+  {
+   "id": "launcher/procs-port",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "! 3000",
+    "procStaged": true,
+    "procLoaded": true,
+    "procHits": [
+     {
+      "pid": 4301,
+      "start": 1,
+      "name": "node",
+      "exe": "node",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 0.4,
+      "memMB": 340,
+      "ports": [
+       3000
+      ],
+      "inside": "",
+      "tabs": 0,
+      "term": "Kitty"
+     },
+     {
+      "pid": 0,
+      "start": 1,
+      "name": "?",
+      "exe": "",
+      "app": "",
+      "user": "owner unknown",
+      "mine": false,
+      "protected": false,
+      "system": false,
+      "cpu": 0,
+      "memMB": 0,
+      "ports": [
+       3000
+      ],
+      "inside": "",
+      "tabs": 0,
+      "term": "",
+      "proto": "tcp",
+      "addr": "0.0.0.0:3000"
+     }
+    ]
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "! 3000"
+    ]
+   ]
+  },
+  {
+   "id": "launcher/procs-system",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "! ",
+    "procStaged": true,
+    "procLoaded": true,
+    "procHits": [
+     {
+      "pid": 2,
+      "start": 1,
+      "name": "systemd-userwork",
+      "exe": "systemd-userwork",
+      "app": "",
+      "user": "root",
+      "mine": false,
+      "protected": false,
+      "system": true,
+      "cpu": 0,
+      "memMB": 6,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 2530,
+      "start": 1,
+      "name": "Hyprland",
+      "exe": "Hyprland",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": true,
+      "system": true,
+      "cpu": 5,
+      "memMB": 405,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 1900,
+      "start": 1,
+      "name": "syncthing",
+      "exe": "syncthing",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": true,
+      "cpu": 0,
+      "memMB": 80,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     }
+    ]
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "! "
+    ]
+   ]
+  },
+  {
+   "id": "launcher/procs-ended",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "! node",
+    "procStaged": true,
+    "procLoaded": true,
+    "procHits": [
+     {
+      "pid": 4301,
+      "start": 1,
+      "name": "node",
+      "exe": "node",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 0.4,
+      "memMB": 340,
+      "ports": [
+       3000
+      ],
+      "inside": "",
+      "tabs": 0,
+      "term": "Kitty"
+     },
+     {
+      "pid": 5120,
+      "start": 1,
+      "name": "claude",
+      "exe": "claude",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 2.1,
+      "memMB": 377,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     }
+    ],
+    "procNote": "Ended node"
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "! node"
+    ]
+   ]
+  },
+  {
+   "id": "launcher/procs-empty",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "! zzz",
+    "procStaged": true,
+    "procLoaded": true,
+    "procHits": []
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "! zzz"
+    ]
+   ]
+  },
+  {
+   "id": "launcher/procs-worst",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "worst",
+   "props": {
+    "query": "! ",
+    "procStaged": true,
+    "procLoaded": true,
+    "procHits": [
+     {
+      "pid": 6001,
+      "start": 1,
+      "name": "com.example.AVeryLongApplicationName",
+      "exe": "com.example.AVeryLongApplicationName",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 97.5,
+      "memMB": 65536,
+      "ports": [
+       3000,
+       3001,
+       5173,
+       8080,
+       9229
+      ],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 6002,
+      "start": 1,
+      "name": "写真ビューア",
+      "exe": "写真ビューア",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 0,
+      "memMB": 12,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 6003,
+      "start": 1,
+      "name": "x",
+      "exe": "x",
+      "app": "",
+      "user": "you",
+      "mine": true,
+      "protected": false,
+      "system": false,
+      "cpu": 0,
+      "memMB": 1,
+      "ports": [],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     },
+     {
+      "pid": 6004,
+      "start": 1,
+      "name": "postgres",
+      "exe": "postgres",
+      "app": "",
+      "user": "postgres-service-account",
+      "mine": false,
+      "protected": false,
+      "system": true,
+      "cpu": 0,
+      "memMB": 92,
+      "ports": [
+       5432
+      ],
+      "inside": "",
+      "tabs": 0,
+      "term": ""
+     }
+    ]
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "! "
+    ]
+   ]
+  },
+  {
    "id": "cleanup/caches",
    "name": "cleanup",
    "panel": "CleanupPanel",
@@ -14549,6 +15985,374 @@
      ]
     }
    }
+  },
+  {
+   "id": "cleanup/projects",
+   "name": "cleanup",
+   "panel": "CleanupPanel",
+   "kind": "typical",
+   "props": {
+    "view": "projects"
+   },
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-2700s",
+      "stale": false,
+      "root": "/home/ada/Projects",
+      "reclaimable": 36000000000.0,
+      "safe": 29000000000.0,
+      "caution": 7000000000.0,
+      "protected": 12,
+      "idle": {
+       "days": 30,
+       "projects": 5,
+       "bytes": 31800000000.0,
+       "kinds": [
+        {
+         "kind": "node_modules",
+         "bytes": 22000000000.0,
+         "count": 19
+        },
+        {
+         "kind": "target",
+         "bytes": 6100000000.0,
+         "count": 4
+        },
+        {
+         "kind": ".next",
+         "bytes": 2400000000.0,
+         "count": 6
+        },
+        {
+         "kind": "dist",
+         "bytes": 900000000.0,
+         "count": 11
+        },
+        {
+         "kind": ".venv",
+         "bytes": 400000000.0,
+         "count": 2
+        }
+       ]
+      },
+      "kinds": [
+       {
+        "kind": "node_modules",
+        "bytes": 22000000000.0,
+        "count": 19
+       },
+       {
+        "kind": "target",
+        "bytes": 6100000000.0,
+        "count": 4
+       },
+       {
+        "kind": ".next",
+        "bytes": 2400000000.0,
+        "count": 6
+       },
+       {
+        "kind": "dist",
+        "bytes": 900000000.0,
+        "count": 11
+       },
+       {
+        "kind": ".venv",
+        "bytes": 400000000.0,
+        "count": 2
+       }
+      ],
+      "projects": [
+       {
+        "name": "old-shop",
+        "path": "/home/ada/Projects/old-shop",
+        "bytes": 9400000000.0,
+        "idleDays": 212
+       },
+       {
+        "name": "sweep-ui",
+        "path": "/home/ada/Projects/kuwai/.worktrees/sweep-ui",
+        "bytes": 6300000000.0,
+        "idleDays": 44
+       },
+       {
+        "name": "rust-raytracer",
+        "path": "/home/ada/Projects/rust-raytracer",
+        "bytes": 6100000000.0,
+        "idleDays": 130
+       },
+       {
+        "name": "hackathon-2025",
+        "path": "/home/ada/Projects/hackathon-2025",
+        "bytes": 3800000000.0,
+        "idleDays": 340
+       },
+       {
+        "name": "blog",
+        "path": "/home/ada/Projects/blog",
+        "bytes": 1200000000.0,
+        "idleDays": 61
+       }
+      ]
+     }
+    ]
+   ],
+   "motion": true
+  },
+  {
+   "id": "cleanup/caches-build",
+   "name": "cleanup",
+   "panel": "CleanupPanel",
+   "kind": "typical",
+   "props": {
+    "view": "caches",
+    "storage": {
+     "at": 0,
+     "disk": {
+      "total": 511101108224,
+      "used": 384184824627,
+      "free": 126701535232
+     },
+     "items": [
+      {
+       "id": "pacman",
+       "label": "Package downloads (pacman)",
+       "bytes": 10522669875,
+       "tag": "check first",
+       "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+       "clearable": false
+      },
+      {
+       "id": "bun",
+       "label": "Bun downloads",
+       "bytes": 2899102924,
+       "tag": "comes back",
+       "why": "Bun fetches them again on the next install",
+       "clearable": true
+      },
+      {
+       "id": "npm",
+       "label": "npm downloads",
+       "bytes": 1503238553,
+       "tag": "comes back",
+       "why": "npm fetches them again on the next install",
+       "clearable": true
+      },
+      {
+       "id": "uv",
+       "label": "Python packages (uv)",
+       "bytes": 708669603,
+       "tag": "comes back",
+       "why": "uv downloads them again when a project needs them",
+       "clearable": true
+      },
+      {
+       "id": "go",
+       "label": "Go build cache",
+       "bytes": 644245094,
+       "tag": "comes back",
+       "why": "Go rebuilds it on the next build",
+       "clearable": true
+      },
+      {
+       "id": "trash",
+       "label": "Trash",
+       "bytes": 214748364,
+       "tag": "check first",
+       "why": "What you deleted: look before you empty it",
+       "clearable": false
+      }
+     ]
+    }
+   },
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-2700s",
+      "stale": false,
+      "root": "/home/ada/Projects",
+      "reclaimable": 36000000000.0,
+      "safe": 29000000000.0,
+      "caution": 7000000000.0,
+      "protected": 12,
+      "idle": {
+       "days": 30,
+       "projects": 5,
+       "bytes": 31800000000.0,
+       "kinds": [
+        {
+         "kind": "node_modules",
+         "bytes": 22000000000.0,
+         "count": 19
+        },
+        {
+         "kind": "target",
+         "bytes": 6100000000.0,
+         "count": 4
+        },
+        {
+         "kind": ".next",
+         "bytes": 2400000000.0,
+         "count": 6
+        },
+        {
+         "kind": "dist",
+         "bytes": 900000000.0,
+         "count": 11
+        },
+        {
+         "kind": ".venv",
+         "bytes": 400000000.0,
+         "count": 2
+        }
+       ]
+      },
+      "kinds": [
+       {
+        "kind": "node_modules",
+        "bytes": 22000000000.0,
+        "count": 19
+       },
+       {
+        "kind": "target",
+        "bytes": 6100000000.0,
+        "count": 4
+       },
+       {
+        "kind": ".next",
+        "bytes": 2400000000.0,
+        "count": 6
+       },
+       {
+        "kind": "dist",
+        "bytes": 900000000.0,
+        "count": 11
+       },
+       {
+        "kind": ".venv",
+        "bytes": 400000000.0,
+        "count": 2
+       }
+      ],
+      "projects": [
+       {
+        "name": "old-shop",
+        "path": "/home/ada/Projects/old-shop",
+        "bytes": 9400000000.0,
+        "idleDays": 212
+       },
+       {
+        "name": "sweep-ui",
+        "path": "/home/ada/Projects/kuwai/.worktrees/sweep-ui",
+        "bytes": 6300000000.0,
+        "idleDays": 44
+       },
+       {
+        "name": "rust-raytracer",
+        "path": "/home/ada/Projects/rust-raytracer",
+        "bytes": 6100000000.0,
+        "idleDays": 130
+       },
+       {
+        "name": "hackathon-2025",
+        "path": "/home/ada/Projects/hackathon-2025",
+        "bytes": 3800000000.0,
+        "idleDays": 340
+       },
+       {
+        "name": "blog",
+        "path": "/home/ada/Projects/blog",
+        "bytes": 1200000000.0,
+        "idleDays": 61
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "cleanup/caches-cached-refreshing",
+   "name": "cleanup",
+   "panel": "CleanupPanel",
+   "kind": "typical",
+   "props": {
+    "view": "caches"
+   },
+   "set": [
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "storage",
+      {
+       "at": 0,
+       "disk": {
+        "total": 511101108224,
+        "used": 384184824627,
+        "free": 126701535232
+       },
+       "items": [
+        {
+         "id": "pacman",
+         "label": "Package downloads (pacman)",
+         "bytes": 10522669875,
+         "tag": "check first",
+         "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+         "clearable": false
+        },
+        {
+         "id": "bun",
+         "label": "Bun downloads",
+         "bytes": 2899102924,
+         "tag": "comes back",
+         "why": "Bun fetches them again on the next install",
+         "clearable": true
+        },
+        {
+         "id": "npm",
+         "label": "npm downloads",
+         "bytes": 1503238553,
+         "tag": "comes back",
+         "why": "npm fetches them again on the next install",
+         "clearable": true
+        },
+        {
+         "id": "uv",
+         "label": "Python packages (uv)",
+         "bytes": 708669603,
+         "tag": "comes back",
+         "why": "uv downloads them again when a project needs them",
+         "clearable": true
+        },
+        {
+         "id": "go",
+         "label": "Go build cache",
+         "bytes": 644245094,
+         "tag": "comes back",
+         "why": "Go rebuilds it on the next build",
+         "clearable": true
+        },
+        {
+         "id": "trash",
+         "label": "Trash",
+         "bytes": 214748364,
+         "tag": "check first",
+         "why": "What you deleted: look before you empty it",
+         "clearable": false
+        }
+       ]
+      }
+     ]
+    ]
+   ]
   },
   {
    "id": "cleanup/caches-worst",
@@ -15201,34 +17005,81 @@
    ],
    "kind": "worst",
    "props": {
-    "ports": [
-     {
-      "port": 3000,
-      "proc": "node",
-      "what": "next dev",
-      "project": "my-site",
-      "pid": 4242,
-      "start": 123,
-      "age": 86400,
-      "agent": "Codex",
-      "local": true
-     },
-     {
-      "port": 5173,
-      "proc": "node",
-      "what": "vite",
-      "project": "a-much-longer-project-name-for-the-dashboard",
-      "pid": 4343,
-      "start": 124,
-      "age": 1800,
-      "agent": "Claude",
-      "local": false
-     }
-    ],
     "forcePid": 4242,
     "forceStart": "123",
     "stopNote": ":3000 didn't stop · Force stop ends it"
-   }
+   },
+   "late": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       },
+       {
+        "port": 5432,
+        "host": "192.168.1.20",
+        "proc": "postgres",
+        "what": "postgres",
+        "project": "household",
+        "pid": 4303,
+        "start": 1003,
+        "age": 172800,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 92600000,
+        "cpu": 0.4,
+        "local": false
+       },
+       {
+        "port": 8080,
+        "host": "0.0.0.0",
+        "proc": "python",
+        "what": "uvicorn api",
+        "project": "shopfront",
+        "pid": 4304,
+        "start": 1004,
+        "age": 540,
+        "agent": "agy",
+        "parentApp": "Kitty",
+        "memBytes": 145000000,
+        "cpu": 5.7,
+        "local": false
+       }
+      ]
+     ]
+    ]
+   ]
   },
   {
    "id": "lock/rest",
@@ -15717,12 +17568,129 @@
      "open",
      true
     ]
+   ]
+  },
+  {
+   "id": "clipboard/dictation-shelf",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Clipboard",
+     "startFilter",
+     "dictation"
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
    ],
-   "scales": [
-    1,
-    1.2
+   "late": [
+    [
+     "Clipboard",
+     "dictationItems",
+     [
+      {
+       "id": "draft",
+       "preview": "Check the draft account settings before the demo.",
+       "ts": "@now-300iso",
+       "dictation": true,
+       "kind": "text",
+       "pin": "",
+       "secret": false,
+       "chars": 49,
+       "hasRaw": true,
+       "hasClean": true,
+       "retry": true,
+       "status": "Typed as heard"
+      },
+      {
+       "id": "cleaned",
+       "preview": "Verify the teal sample card on the test machine.",
+       "ts": "@now-600iso",
+       "dictation": true,
+       "kind": "text",
+       "pin": "",
+       "secret": false,
+       "chars": 48,
+       "hasRaw": true,
+       "hasClean": true,
+       "retry": false,
+       "status": "Re-cleaned"
+      }
+     ]
+    ],
+    [
+     "Clipboard",
+     "dictationState",
+     "ready"
+    ]
+   ]
+  },
+  {
+   "id": "clipboard/dictation-empty",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Clipboard",
+     "startFilter",
+     "dictation"
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
    ],
-   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet"
+   "late": [
+    [
+     "Clipboard",
+     "dictationItems",
+     []
+    ],
+    [
+     "Clipboard",
+     "dictationState",
+     "ready"
+    ]
+   ]
+  },
+  {
+   "id": "clipboard/dictation-unavailable",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Clipboard",
+     "startFilter",
+     "dictation"
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "late": [
+    [
+     "Clipboard",
+     "dictationItems",
+     []
+    ],
+    [
+     "Clipboard",
+     "dictationState",
+     "unavailable"
+    ]
+   ]
   },
   {
    "id": "clipboard/secret",
@@ -15785,12 +17753,7 @@
      "open",
      true
     ]
-   ],
-   "scales": [
-    1,
-    1.2
-   ],
-   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet"
+   ]
   },
   {
    "id": "clipboard/worst",
@@ -15863,12 +17826,7 @@
      "open",
      true
     ]
-   ],
-   "scales": [
-    1,
-    1.2
-   ],
-   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet"
+   ]
   },
   {
    "id": "clipboard/no-match",
@@ -15944,12 +17902,7 @@
    ],
    "after": {
     "query": "zzzz"
-   },
-   "scales": [
-    1,
-    1.2
-   ],
-   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet"
+   }
   },
   {
    "id": "clipboard/off",
@@ -15981,12 +17934,7 @@
      "open",
      true
     ]
-   ],
-   "scales": [
-    1,
-    1.2
-   ],
-   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet"
+   ]
   },
   {
    "id": "clipboard/empty",
@@ -16018,12 +17966,389 @@
      "open",
      true
     ]
+   ]
+  },
+  {
+   "id": "clipboard/pins-first",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "9",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "8",
+        "preview": "https://kuwai.dev",
+        "pin": "",
+        "kind": "link",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "7",
+        "preview": "git status -sb",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "6",
+        "preview": "#66c7ff",
+        "pin": "",
+        "kind": "color",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "5",
+        "preview": "Meeting notes for Thursday",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "4",
+        "preview": "bun test tests/shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "@setting",
+     "clipPinsFirst",
+     true
+    ],
+    [
+     "Clipboard",
+     "pins",
+     [
+      {
+       "id": "",
+       "preview": "ssh kitsune@build-box",
+       "pin": "p1",
+       "kind": "code",
+       "ext": "",
+       "size": "",
+       "dims": "",
+       "secret": false,
+       "source": "",
+       "pinnedAt": 1796000000000
+      },
+      {
+       "id": "",
+       "preview": "Best, Manash",
+       "pin": "p2",
+       "kind": "text",
+       "ext": "",
+       "size": "",
+       "dims": "",
+       "secret": false,
+       "source": "",
+       "pinnedAt": 1795900000000
+      }
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "clipboard/moved",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "9",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "8",
+        "preview": "https://kuwai.dev",
+        "pin": "",
+        "kind": "link",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "7",
+        "preview": "git status -sb",
+        "pin": "",
+        "kind": "code",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "6",
+        "preview": "#66c7ff",
+        "pin": "",
+        "kind": "color",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "5",
+        "preview": "Meeting notes for Thursday",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "4",
+        "preview": "bun test tests/shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
    ],
-   "scales": [
-    1,
-    1.2
-   ],
-   "why": "the shelf is fixed pixels: Text size does not reach its cards, search row or footer yet"
+   "calls": [
+    [
+     "move",
+     [
+      2
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "clipboard/many",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "worst",
+   "set": [
+    [
+     "Welcome",
+     "collectText",
+     "clipboard=on\nfeeds=off\n"
+    ],
+    [
+     "Clipboard",
+     "loaded",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "setRaw",
+     [
+      [
+       {
+        "id": "40",
+        "preview": "npm run dev",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "39",
+        "preview": "git push -u origin HEAD",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "38",
+        "preview": "kuwai restart",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "37",
+        "preview": "docker compose up -d",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "36",
+        "preview": "rg -n TODO shell",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "35",
+        "preview": "bun test",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "34",
+        "preview": "pnpm install",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "33",
+        "preview": "ssh build-box",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "32",
+        "preview": "cargo build --release",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "31",
+        "preview": "journalctl --user -b",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "30",
+        "preview": "hyprctl clients",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       },
+       {
+        "id": "29",
+        "preview": "make check",
+        "pin": "",
+        "kind": "text",
+        "ext": "",
+        "size": "",
+        "dims": "",
+        "secret": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ]
   },
   {
    "id": "assistant/opt-in",
@@ -16834,6 +19159,754 @@
      }
     ]
    ]
+  },
+  {
+   "id": "updates/restart-when-ready",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-60s",
+      "repo": [],
+      "aur": [],
+      "repoError": false,
+      "lastUpgrade": "@now-86400s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-a"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-a",
+      "why": [
+       "the kernel",
+       "graphics drivers",
+       "Quickshell"
+      ],
+      "kernel": false,
+      "at": "@now-3600s"
+     }
+    ]
+   ],
+   "kind": "typical"
+  },
+  {
+   "id": "updates/restart-reasons",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-60s",
+      "repo": [],
+      "aur": [],
+      "repoError": false,
+      "lastUpgrade": "@now-86400s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-a"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-a",
+      "why": [
+       "the kernel",
+       "graphics drivers",
+       "Quickshell"
+      ],
+      "kernel": false,
+      "at": "@now-3600s"
+     }
+    ]
+   ],
+   "kind": "typical",
+   "props": {
+    "restartOpen": true
+   }
+  },
+  {
+   "id": "updates/restart-worst",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": true,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-a"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-a",
+      "why": [
+       "the kernel",
+       "systemd",
+       "glibc",
+       "graphics drivers",
+       "Hyprland",
+       "Quickshell"
+      ],
+      "kernel": true,
+      "at": "@now-3600s"
+     }
+    ]
+   ],
+   "kind": "worst",
+   "props": {
+    "restartOpen": true
+   }
+  },
+  {
+   "id": "updates/restart-after-reboot",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-60s",
+      "repo": [],
+      "aur": [],
+      "repoError": false,
+      "lastUpgrade": "@now-86400s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-b"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-a",
+      "why": [
+       "the kernel",
+       "graphics drivers",
+       "Quickshell"
+      ],
+      "kernel": false,
+      "at": "@now-3600s"
+     }
+    ]
+   ],
+   "kind": "typical"
+  },
+  {
+   "id": "updates/updater-first",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": true,
+      "flatpak": [],
+      "helper": {
+       "state": "stale",
+       "trust": "release"
+      }
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "pendingStart",
+     {
+      "args": [
+       "/x/kuwai-update",
+       "start",
+       "--repo",
+       "--aur",
+       "quickshell-git"
+      ],
+      "plan": {
+       "repo": true,
+       "aur": [
+        "quickshell-git"
+       ],
+       "flatpak": [],
+       "add": [],
+       "remove": []
+      }
+     }
+    ],
+    [
+     "Updates",
+     "helperState",
+     ""
+    ]
+   ],
+   "kind": "typical"
+  },
+  {
+   "id": "updates/updater-first-clone",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": true,
+      "flatpak": [],
+      "helper": {
+       "state": "stale",
+       "trust": "clone"
+      }
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "pendingStart",
+     {
+      "args": [
+       "/x/kuwai-update",
+       "start",
+       "--repo",
+       "--aur",
+       "quickshell-git"
+      ],
+      "plan": {
+       "repo": true,
+       "aur": [
+        "quickshell-git"
+       ],
+       "flatpak": [],
+       "add": [],
+       "remove": []
+      }
+     }
+    ],
+    [
+     "Updates",
+     "helperState",
+     ""
+    ]
+   ],
+   "kind": "typical"
+  },
+  {
+   "id": "updates/updater-failed",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": true,
+      "flatpak": [],
+      "helper": {
+       "state": "stale",
+       "trust": "release"
+      }
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "pendingStart",
+     {
+      "args": [
+       "/x/kuwai-update",
+       "start",
+       "--repo",
+       "--aur",
+       "quickshell-git"
+      ],
+      "plan": {
+       "repo": true,
+       "aur": [
+        "quickshell-git"
+       ],
+       "flatpak": [],
+       "add": [],
+       "remove": []
+      }
+     }
+    ],
+    [
+     "Updates",
+     "helperState",
+     "failed"
+    ],
+    [
+     "Updates",
+     "helperError",
+     "Not installed: cancelled at the password prompt."
+    ]
+   ],
+   "kind": "typical"
+  },
+  {
+   "id": "updates/updater-stopped",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     []
+    ],
+    [
+     "Updates",
+     "runError",
+     "The updater needs updating first. Nothing was changed."
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": false,
+      "repo": null,
+      "installed": [],
+      "skipped": [],
+      "built": [],
+      "needsHelper": {
+       "state": "stale",
+       "trust": "clone"
+      },
+      "reason": "The updater needs updating first. Nothing was changed."
+     }
+    ],
+    [
+     "Updates",
+     "helperSeen",
+     {
+      "state": "stale",
+      "trust": "clone"
+     }
+    ],
+    [
+     "Updates",
+     "pendingStart",
+     {
+      "args": [
+       "/x/kuwai-update",
+       "start",
+       "--repo",
+       "--aur",
+       "quickshell-git"
+      ],
+      "plan": {
+       "repo": true,
+       "aur": [
+        "quickshell-git"
+       ],
+       "flatpak": [],
+       "add": [],
+       "remove": []
+      }
+     }
+    ],
+    [
+     "Updates",
+     "helperState",
+     ""
+    ]
+   ],
+   "kind": "typical"
+  },
+  {
+   "id": "updates/partly-updated",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "repo",
+      "build",
+      "install",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "runError",
+     ""
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": false,
+      "partial": true,
+      "repo": true,
+      "installed": [],
+      "skipped": [
+       {
+        "pkg": "quickshell-git",
+        "why": "its build failed (see the log)"
+       }
+      ],
+      "built": [],
+      "reason": "Installing the AUR packages failed.",
+      "phases": [
+       {
+        "id": "check",
+        "ok": true
+       },
+       {
+        "id": "repo",
+        "ok": true
+       },
+       {
+        "id": "build",
+        "ok": true
+       },
+       {
+        "id": "install",
+        "ok": false
+       },
+       {
+        "id": "after",
+        "ok": true
+       }
+      ]
+     }
+    ]
+   ],
+   "kind": "typical"
   },
   {
    "id": "agents/loading",
@@ -36461,6 +39534,187 @@
    "window": true,
    "kind": "typical",
    "settle": 1600,
+   "id": "island/restart-mark",
+   "set": [
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-a"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-a",
+      "why": [
+       "the kernel",
+       "graphics drivers",
+       "Quickshell"
+      ],
+      "kernel": false,
+      "at": "@now-3600s"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/restart-mark-budget",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "a",
+       "status": "running",
+       "title": "Refactor the notch"
+      },
+      {
+       "thread": "b",
+       "status": "running",
+       "title": "Pill states"
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "temp",
+       "level": "warn",
+       "glyph": "󰔏",
+       "title": "CPU at 96°",
+       "detail": "cooling"
+      }
+     ]
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+1200000ms",
+       "end": "@now+3000000ms",
+       "title": "Standup",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-a"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-a",
+      "why": [
+       "the kernel",
+       "graphics drivers",
+       "Quickshell"
+      ],
+      "kernel": false,
+      "at": "@now-3600s"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
    "id": "island/moment-over-warning",
    "set": [
     [
@@ -38887,6 +42141,1122 @@
      "Caffeine",
      "until",
      0
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/held-0",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/held-1",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/held-2",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ],
+    [
+     "UserCapsules",
+     "raw",
+     {
+      "build": {
+       "text": "Build",
+       "glyph": "",
+       "until": "@now+3600000ms",
+       "since": 1
+      }
+     }
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/held-4",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ],
+    [
+     "UserCapsules",
+     "raw",
+     {
+      "build": {
+       "text": "Build",
+       "glyph": "",
+       "until": "@now+3600000ms",
+       "since": 1
+      }
+     }
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "temp",
+       "level": "warn",
+       "glyph": "󰔏",
+       "title": "CPU at 96°",
+       "detail": "cooling"
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "trackArtUrl": "file:///home/test/cover-sample.png",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "lengthSupported": true,
+       "length": 243,
+       "positionSupported": true,
+       "position": 81,
+       "canSeek": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true,
+       "canControl": true,
+       "canRaise": true,
+       "loopSupported": true,
+       "loopState": 0,
+       "shuffleSupported": true,
+       "shuffle": false
+      }
+     ]
+    ],
+    [
+     "Clipboard",
+     "recTarget",
+     "the screen"
+    ],
+    [
+     "Clipboard",
+     "recSince",
+     "@now-42000ms"
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/held-open",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ],
+    [
+     "Caffeine",
+     "on",
+     true
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ],
+    [
+     "UserCapsules",
+     "raw",
+     {
+      "build": {
+       "text": "Build",
+       "glyph": "",
+       "until": "@now+3600000ms",
+       "since": 1
+      }
+     }
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "temp",
+       "level": "warn",
+       "glyph": "󰔏",
+       "title": "CPU at 96°",
+       "detail": "cooling"
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "trackArtUrl": "file:///home/test/cover-sample.png",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "lengthSupported": true,
+       "length": 243,
+       "positionSupported": true,
+       "position": 81,
+       "canSeek": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true,
+       "canControl": true,
+       "canRaise": true,
+       "loopSupported": true,
+       "loopState": 0,
+       "shuffleSupported": true,
+       "shuffle": false
+      }
+     ]
+    ],
+    [
+     "Clipboard",
+     "recTarget",
+     "the screen"
+    ],
+    [
+     "Clipboard",
+     "recSince",
+     "@now-42000ms"
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "held"
     ]
    ],
    "wordless": true
@@ -46775,6 +51145,2403 @@
      "T3Code",
      "alive",
      false
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-loading",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "staged",
+     true
+    ],
+    [
+     "ScreenTime",
+     "ready",
+     false
+    ],
+    [
+     "ScreenTime",
+     "failed",
+     false
+    ],
+    [
+     "ScreenTime",
+     "selectedApp",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-empty",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "call",
+     "show",
+     [
+      {
+       "date": "2026-12-01",
+       "zone": "UTC",
+       "total_seconds": 0,
+       "apps": [],
+       "hours": [],
+       "gaps": []
+      },
+      null,
+      false,
+      null
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-paused",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "call",
+     "show",
+     [
+      {
+       "date": "2026-12-01",
+       "zone": "UTC",
+       "total_seconds": 0,
+       "apps": [],
+       "hours": [],
+       "gaps": []
+      },
+      null,
+      true,
+      null
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-error",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "call",
+     "fail",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-day",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "mode",
+     "day"
+    ],
+    [
+     "ScreenTime",
+     "call",
+     "show",
+     [
+      {
+       "date": "2026-12-01",
+       "zone": "Asia/Kolkata",
+       "total_seconds": 17500,
+       "daily_average_seconds": 16200,
+       "states": {
+        "active": 17500,
+        "idle": 2100,
+        "locked": 900,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 6000
+       },
+       "switches": 42,
+       "pickups": 11,
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 7200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 4400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 3900,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 1200,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 800,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ],
+       "categories": {
+        "development": 11600,
+        "browsing": 3900,
+        "design": 1200,
+        "communication": 800
+       },
+       "hours": [
+        {
+         "bucket_utc_us": 0,
+         "hour": 0,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 3600000000,
+         "hour": 1,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 7200000000,
+         "hour": 2,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 10800000000,
+         "hour": 3,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 14400000000,
+         "hour": 4,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 18000000000,
+         "hour": 5,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 21600000000,
+         "hour": 6,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 25200000000,
+         "hour": 7,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 28800000000,
+         "hour": 8,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 32400000000,
+         "hour": 9,
+         "offset": "+0530",
+         "seconds": 1400,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 36000000000,
+         "hour": 10,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 39600000000,
+         "hour": 11,
+         "offset": "+0530",
+         "seconds": 3200,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 43200000000,
+         "hour": 12,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 46800000000,
+         "hour": 13,
+         "offset": "+0530",
+         "seconds": 2100,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1400,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 50400000000,
+         "hour": 14,
+         "offset": "+0530",
+         "seconds": 2450,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 54000000000,
+         "hour": 15,
+         "offset": "+0530",
+         "seconds": 1800,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 700,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 57600000000,
+         "hour": 16,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 61200000000,
+         "hour": 17,
+         "offset": "+0530",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 64800000000,
+         "hour": 18,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 68400000000,
+         "hour": 19,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 72000000000,
+         "hour": 20,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 75600000000,
+         "hour": 21,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 79200000000,
+         "hour": 22,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 82800000000,
+         "hour": 23,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        }
+       ],
+       "gaps": [],
+       "delta_vs_avg_pct": -12,
+       "agents": [
+        {
+         "provider": "t3",
+         "label": "T3 Code",
+         "seconds": 3600
+        },
+        {
+         "provider": "claude",
+         "label": "Claude",
+         "seconds": 1800
+        },
+        {
+         "provider": "codex",
+         "label": "Codex",
+         "seconds": 600
+        }
+       ],
+       "focus": {
+        "score": 82,
+        "productive_seconds": 12800,
+        "deep_seconds": 5400,
+        "deep_blocks": 2,
+        "longest_seconds": 3120,
+        "longest_app": "T3 Code",
+        "peak_hour": 14
+       }
+      },
+      {
+       "zone": "Asia/Kolkata",
+       "total_seconds": 118800,
+       "daily_average_seconds": 16971,
+       "states": {
+        "active": 118800,
+        "idle": 14400,
+        "locked": 7200,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 38400
+       },
+       "switches": 284,
+       "pickups": 74,
+       "days": [
+        {
+         "date": "2026-11-25",
+         "total_seconds": 14400,
+         "agent_seconds": 5400,
+         "idle_seconds": 2400,
+         "by_category": {
+          "development": 9000,
+          "browsing": 3600,
+          "design": 1800
+         },
+         "switches": 36,
+         "pickups": 9,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-26",
+         "total_seconds": 19200,
+         "agent_seconds": 7200,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 12000,
+          "browsing": 4800,
+          "design": 2400
+         },
+         "switches": 48,
+         "pickups": 12,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-27",
+         "total_seconds": 15600,
+         "agent_seconds": 4800,
+         "idle_seconds": 2800,
+         "by_category": {
+          "development": 10200,
+          "browsing": 3600,
+          "communication": 1800
+         },
+         "switches": 39,
+         "pickups": 10,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-28",
+         "total_seconds": 18000,
+         "agent_seconds": 6000,
+         "idle_seconds": 3600,
+         "by_category": {
+          "development": 11400,
+          "browsing": 4200,
+          "media": 2400
+         },
+         "switches": 44,
+         "pickups": 11,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-29",
+         "total_seconds": 12600,
+         "agent_seconds": 3000,
+         "idle_seconds": 4200,
+         "by_category": {
+          "browsing": 5400,
+          "media": 4200,
+          "development": 3000
+         },
+         "switches": 30,
+         "pickups": 8,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-30",
+         "total_seconds": 21500,
+         "agent_seconds": 6000,
+         "idle_seconds": 2600,
+         "by_category": {
+          "development": 14500,
+          "browsing": 4500,
+          "design": 2500
+         },
+         "switches": 45,
+         "pickups": 13,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-12-01",
+         "total_seconds": 17500,
+         "agent_seconds": 6000,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 11600,
+          "browsing": 3900,
+          "design": 1200,
+          "communication": 800
+         },
+         "switches": 42,
+         "pickups": 11,
+         "gap_count": 0
+        }
+       ],
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 46200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 28400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 26100,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 10800,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 7300,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ],
+       "agents": [
+        {
+         "provider": "t3",
+         "label": "T3 Code",
+         "seconds": 21600
+        },
+        {
+         "provider": "claude",
+         "label": "Claude",
+         "seconds": 10800
+        },
+        {
+         "provider": "codex",
+         "label": "Codex",
+         "seconds": 6000
+        }
+       ],
+       "focus": {
+        "score": 79,
+        "productive_seconds": 85400,
+        "deep_seconds": 32400,
+        "deep_blocks": 11,
+        "longest_seconds": 4200,
+        "longest_app": "Kitty",
+        "peak_hour": null
+       }
+      },
+      false,
+      null
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-week",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "mode",
+     "week"
+    ],
+    [
+     "ScreenTime",
+     "call",
+     "show",
+     [
+      {
+       "date": "2026-12-01",
+       "zone": "Asia/Kolkata",
+       "total_seconds": 17500,
+       "daily_average_seconds": 16200,
+       "states": {
+        "active": 17500,
+        "idle": 2100,
+        "locked": 900,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 6000
+       },
+       "switches": 42,
+       "pickups": 11,
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 7200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 4400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 3900,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 1200,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 800,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ],
+       "categories": {
+        "development": 11600,
+        "browsing": 3900,
+        "design": 1200,
+        "communication": 800
+       },
+       "hours": [
+        {
+         "bucket_utc_us": 0,
+         "hour": 0,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 3600000000,
+         "hour": 1,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 7200000000,
+         "hour": 2,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 10800000000,
+         "hour": 3,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 14400000000,
+         "hour": 4,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 18000000000,
+         "hour": 5,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 21600000000,
+         "hour": 6,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 25200000000,
+         "hour": 7,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 28800000000,
+         "hour": 8,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 32400000000,
+         "hour": 9,
+         "offset": "+0530",
+         "seconds": 1400,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 36000000000,
+         "hour": 10,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 39600000000,
+         "hour": 11,
+         "offset": "+0530",
+         "seconds": 3200,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 43200000000,
+         "hour": 12,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 46800000000,
+         "hour": 13,
+         "offset": "+0530",
+         "seconds": 2100,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1400,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 50400000000,
+         "hour": 14,
+         "offset": "+0530",
+         "seconds": 2450,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 54000000000,
+         "hour": 15,
+         "offset": "+0530",
+         "seconds": 1800,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 700,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 57600000000,
+         "hour": 16,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 61200000000,
+         "hour": 17,
+         "offset": "+0530",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 64800000000,
+         "hour": 18,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 68400000000,
+         "hour": 19,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 72000000000,
+         "hour": 20,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 75600000000,
+         "hour": 21,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 79200000000,
+         "hour": 22,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 82800000000,
+         "hour": 23,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        }
+       ],
+       "gaps": [],
+       "delta_vs_avg_pct": 24,
+       "agents": [
+        {
+         "provider": "t3",
+         "label": "T3 Code",
+         "seconds": 3600
+        },
+        {
+         "provider": "claude",
+         "label": "Claude",
+         "seconds": 1800
+        },
+        {
+         "provider": "codex",
+         "label": "Codex",
+         "seconds": 600
+        }
+       ],
+       "focus": {
+        "score": 82,
+        "productive_seconds": 12800,
+        "deep_seconds": 5400,
+        "deep_blocks": 2,
+        "longest_seconds": 3120,
+        "longest_app": "T3 Code",
+        "peak_hour": 14
+       }
+      },
+      {
+       "zone": "Asia/Kolkata",
+       "total_seconds": 118800,
+       "daily_average_seconds": 16971,
+       "states": {
+        "active": 118800,
+        "idle": 14400,
+        "locked": 7200,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 38400
+       },
+       "switches": 284,
+       "pickups": 74,
+       "days": [
+        {
+         "date": "2026-11-25",
+         "total_seconds": 14400,
+         "agent_seconds": 5400,
+         "idle_seconds": 2400,
+         "by_category": {
+          "development": 9000,
+          "browsing": 3600,
+          "design": 1800
+         },
+         "switches": 36,
+         "pickups": 9,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-26",
+         "total_seconds": 19200,
+         "agent_seconds": 7200,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 12000,
+          "browsing": 4800,
+          "design": 2400
+         },
+         "switches": 48,
+         "pickups": 12,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-27",
+         "total_seconds": 15600,
+         "agent_seconds": 4800,
+         "idle_seconds": 2800,
+         "by_category": {
+          "development": 10200,
+          "browsing": 3600,
+          "communication": 1800
+         },
+         "switches": 39,
+         "pickups": 10,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-28",
+         "total_seconds": 18000,
+         "agent_seconds": 6000,
+         "idle_seconds": 3600,
+         "by_category": {
+          "development": 11400,
+          "browsing": 4200,
+          "media": 2400
+         },
+         "switches": 44,
+         "pickups": 11,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-29",
+         "total_seconds": 12600,
+         "agent_seconds": 3000,
+         "idle_seconds": 4200,
+         "by_category": {
+          "browsing": 5400,
+          "media": 4200,
+          "development": 3000
+         },
+         "switches": 30,
+         "pickups": 8,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-30",
+         "total_seconds": 21500,
+         "agent_seconds": 6000,
+         "idle_seconds": 2600,
+         "by_category": {
+          "development": 14500,
+          "browsing": 4500,
+          "design": 2500
+         },
+         "switches": 45,
+         "pickups": 13,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-12-01",
+         "total_seconds": 17500,
+         "agent_seconds": 6000,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 11600,
+          "browsing": 3900,
+          "design": 1200,
+          "communication": 800
+         },
+         "switches": 42,
+         "pickups": 11,
+         "gap_count": 0
+        }
+       ],
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 46200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 28400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 26100,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 10800,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 7300,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ],
+       "agents": [
+        {
+         "provider": "t3",
+         "label": "T3 Code",
+         "seconds": 21600
+        },
+        {
+         "provider": "claude",
+         "label": "Claude",
+         "seconds": 10800
+        },
+        {
+         "provider": "codex",
+         "label": "Codex",
+         "seconds": 6000
+        }
+       ],
+       "focus": {
+        "score": 79,
+        "productive_seconds": 85400,
+        "deep_seconds": 32400,
+        "deep_blocks": 11,
+        "longest_seconds": 4200,
+        "longest_app": "Kitty",
+        "peak_hour": null
+       }
+      },
+      false,
+      null
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-app",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "mode",
+     "week"
+    ],
+    [
+     "ScreenTime",
+     "call",
+     "show",
+     [
+      {
+       "date": "2026-12-01",
+       "zone": "Asia/Kolkata",
+       "total_seconds": 17500,
+       "daily_average_seconds": 16200,
+       "states": {
+        "active": 17500,
+        "idle": 2100,
+        "locked": 900,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 6000
+       },
+       "switches": 42,
+       "pickups": 11,
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 7200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 4400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 3900,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 1200,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 800,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ],
+       "categories": {
+        "development": 11600,
+        "browsing": 3900,
+        "design": 1200,
+        "communication": 800
+       },
+       "hours": [
+        {
+         "bucket_utc_us": 0,
+         "hour": 0,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 3600000000,
+         "hour": 1,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 7200000000,
+         "hour": 2,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 10800000000,
+         "hour": 3,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 14400000000,
+         "hour": 4,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 18000000000,
+         "hour": 5,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 21600000000,
+         "hour": 6,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 25200000000,
+         "hour": 7,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 28800000000,
+         "hour": 8,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 32400000000,
+         "hour": 9,
+         "offset": "+0530",
+         "seconds": 1400,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 36000000000,
+         "hour": 10,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 39600000000,
+         "hour": 11,
+         "offset": "+0530",
+         "seconds": 3200,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 43200000000,
+         "hour": 12,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 46800000000,
+         "hour": 13,
+         "offset": "+0530",
+         "seconds": 2100,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1400,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 50400000000,
+         "hour": 14,
+         "offset": "+0530",
+         "seconds": 2450,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 54000000000,
+         "hour": 15,
+         "offset": "+0530",
+         "seconds": 1800,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 700,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 57600000000,
+         "hour": 16,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 61200000000,
+         "hour": 17,
+         "offset": "+0530",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 64800000000,
+         "hour": 18,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 68400000000,
+         "hour": 19,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 72000000000,
+         "hour": 20,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 75600000000,
+         "hour": 21,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 79200000000,
+         "hour": 22,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 82800000000,
+         "hour": 23,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        }
+       ],
+       "gaps": []
+      },
+      {
+       "zone": "Asia/Kolkata",
+       "total_seconds": 118800,
+       "daily_average_seconds": 16971,
+       "states": {
+        "active": 118800,
+        "idle": 14400,
+        "locked": 7200,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 38400
+       },
+       "switches": 284,
+       "pickups": 74,
+       "days": [
+        {
+         "date": "2026-11-25",
+         "total_seconds": 14400,
+         "agent_seconds": 5400,
+         "idle_seconds": 2400,
+         "by_category": {
+          "development": 9000,
+          "browsing": 3600,
+          "design": 1800
+         },
+         "switches": 36,
+         "pickups": 9,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-26",
+         "total_seconds": 19200,
+         "agent_seconds": 7200,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 12000,
+          "browsing": 4800,
+          "design": 2400
+         },
+         "switches": 48,
+         "pickups": 12,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-27",
+         "total_seconds": 15600,
+         "agent_seconds": 4800,
+         "idle_seconds": 2800,
+         "by_category": {
+          "development": 10200,
+          "browsing": 3600,
+          "communication": 1800
+         },
+         "switches": 39,
+         "pickups": 10,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-28",
+         "total_seconds": 18000,
+         "agent_seconds": 6000,
+         "idle_seconds": 3600,
+         "by_category": {
+          "development": 11400,
+          "browsing": 4200,
+          "media": 2400
+         },
+         "switches": 44,
+         "pickups": 11,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-29",
+         "total_seconds": 12600,
+         "agent_seconds": 3000,
+         "idle_seconds": 4200,
+         "by_category": {
+          "browsing": 5400,
+          "media": 4200,
+          "development": 3000
+         },
+         "switches": 30,
+         "pickups": 8,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-30",
+         "total_seconds": 21500,
+         "agent_seconds": 6000,
+         "idle_seconds": 2600,
+         "by_category": {
+          "development": 14500,
+          "browsing": 4500,
+          "design": 2500
+         },
+         "switches": 45,
+         "pickups": 13,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-12-01",
+         "total_seconds": 17500,
+         "agent_seconds": 6000,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 11600,
+          "browsing": 3900,
+          "design": 1200,
+          "communication": 800
+         },
+         "switches": 42,
+         "pickups": 11,
+         "gap_count": 0
+        }
+       ],
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 46200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 28400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 26100,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 10800,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 7300,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ]
+      },
+      false,
+      {
+       "key": "zen",
+       "label": "Zen",
+       "category": "browsing",
+       "date": "2026-12-01",
+       "zone": "Asia/Kolkata",
+       "limit_seconds": 3600,
+       "over_limit": true,
+       "today_seconds": 3900,
+       "week_seconds": 26100,
+       "daily_average_seconds": 3728,
+       "session_count": 5,
+       "today_sessions": [
+        {
+         "start_label": "16:12",
+         "end_label": "16:38",
+         "duration_s": 1560
+        },
+        {
+         "start_label": "14:05",
+         "end_label": "14:24",
+         "duration_s": 1140
+        },
+        {
+         "start_label": "11:10",
+         "end_label": "11:30",
+         "duration_s": 1200
+        }
+       ],
+       "hours": [
+        {
+         "hour": 0,
+         "seconds": 0
+        },
+        {
+         "hour": 1,
+         "seconds": 0
+        },
+        {
+         "hour": 2,
+         "seconds": 0
+        },
+        {
+         "hour": 3,
+         "seconds": 0
+        },
+        {
+         "hour": 4,
+         "seconds": 0
+        },
+        {
+         "hour": 5,
+         "seconds": 0
+        },
+        {
+         "hour": 6,
+         "seconds": 0
+        },
+        {
+         "hour": 7,
+         "seconds": 0
+        },
+        {
+         "hour": 8,
+         "seconds": 0
+        },
+        {
+         "hour": 9,
+         "seconds": 0
+        },
+        {
+         "hour": 10,
+         "seconds": 900
+        },
+        {
+         "hour": 11,
+         "seconds": 900
+        },
+        {
+         "hour": 12,
+         "seconds": 0
+        },
+        {
+         "hour": 13,
+         "seconds": 0
+        },
+        {
+         "hour": 14,
+         "seconds": 900
+        },
+        {
+         "hour": 15,
+         "seconds": 300
+        },
+        {
+         "hour": 16,
+         "seconds": 900
+        },
+        {
+         "hour": 17,
+         "seconds": 0
+        },
+        {
+         "hour": 18,
+         "seconds": 0
+        },
+        {
+         "hour": 19,
+         "seconds": 0
+        },
+        {
+         "hour": 20,
+         "seconds": 0
+        },
+        {
+         "hour": 21,
+         "seconds": 0
+        },
+        {
+         "hour": 22,
+         "seconds": 0
+        },
+        {
+         "hour": 23,
+         "seconds": 0
+        }
+       ],
+       "days": [
+        {
+         "date": "2026-11-25",
+         "seconds": 3200
+        },
+        {
+         "date": "2026-11-26",
+         "seconds": 4400
+        },
+        {
+         "date": "2026-11-27",
+         "seconds": 3500
+        },
+        {
+         "date": "2026-11-28",
+         "seconds": 4100
+        },
+        {
+         "date": "2026-11-29",
+         "seconds": 2800
+        },
+        {
+         "date": "2026-11-30",
+         "seconds": 4200
+        },
+        {
+         "date": "2026-12-01",
+         "seconds": 3900
+        }
+       ]
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-worst",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "worst",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "mode",
+     "day"
+    ],
+    [
+     "ScreenTime",
+     "call",
+     "show",
+     [
+      {
+       "date": "2026-11-01",
+       "zone": "America/New_York",
+       "total_seconds": 34200,
+       "daily_average_seconds": 28800,
+       "states": {
+        "active": 34200,
+        "idle": 5400,
+        "locked": 3600,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 19800
+       },
+       "switches": 194,
+       "pickups": 47,
+       "apps": [
+        {
+         "key": "org.example.extraordinarily-long-application-identifier",
+         "label": "Extraordinarily Long Application Name For Stress Testing",
+         "category": "development",
+         "seconds": 14400,
+         "limit_seconds": 7200,
+         "over_limit": true
+        },
+        {
+         "key": "zen",
+         "label": "Zen Browser Workspace Edition",
+         "category": "browsing",
+         "seconds": 10800,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma Design Studio",
+         "category": "design",
+         "seconds": 5400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord Community Client",
+         "category": "communication",
+         "seconds": 3600,
+         "limit_seconds": 1800,
+         "over_limit": true
+        }
+       ],
+       "categories": {
+        "development": 14400,
+        "browsing": 10800,
+        "design": 5400,
+        "communication": 3600
+       },
+       "hours": [
+        {
+         "bucket_utc_us": 0,
+         "hour": 0,
+         "offset": "-0400",
+         "seconds": 2800,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 3600000000,
+         "hour": 1,
+         "offset": "-0400",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 7200000000,
+         "hour": 2,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 10800000000,
+         "hour": 3,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 14400000000,
+         "hour": 4,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 18000000000,
+         "hour": 5,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 21600000000,
+         "hour": 6,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 25200000000,
+         "hour": 7,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 28800000000,
+         "hour": 8,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 32400000000,
+         "hour": 9,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 36000000000,
+         "hour": 10,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 39600000000,
+         "hour": 11,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 43200000000,
+         "hour": 12,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 46800000000,
+         "hour": 13,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 50400000000,
+         "hour": 14,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 54000000000,
+         "hour": 15,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 57600000000,
+         "hour": 16,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 61200000000,
+         "hour": 17,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 64800000000,
+         "hour": 18,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 68400000000,
+         "hour": 19,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 72000000000,
+         "hour": 20,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 75600000000,
+         "hour": 21,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 79200000000,
+         "hour": 22,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 82800000000,
+         "hour": 23,
+         "offset": "-0500",
+         "seconds": 1200,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        },
+        {
+         "bucket_utc_us": 86400000000,
+         "hour": 0,
+         "offset": "-0500",
+         "seconds": 2800,
+         "agent_seconds": 1800,
+         "by_category": {
+          "development": 1200,
+          "browsing": 900,
+          "design": 700
+         }
+        }
+       ],
+       "gaps": [
+        {
+         "start_utc_us": 10,
+         "end_utc_us": 20,
+         "reason": "unobserved_sleep"
+        },
+        {
+         "start_utc_us": 30,
+         "end_utc_us": 40,
+         "reason": "restart_or_crash"
+        }
+       ],
+       "delta_vs_avg_pct": 24,
+       "agents": [
+        {
+         "provider": "t3",
+         "label": "T3 Code",
+         "seconds": 3600
+        },
+        {
+         "provider": "claude",
+         "label": "Claude",
+         "seconds": 1800
+        },
+        {
+         "provider": "codex",
+         "label": "Codex",
+         "seconds": 600
+        }
+       ],
+       "focus": {
+        "score": 64,
+        "productive_seconds": 12800,
+        "deep_seconds": 5400,
+        "deep_blocks": 2,
+        "longest_seconds": 3120,
+        "longest_app": "T3 Code",
+        "peak_hour": 14
+       }
+      },
+      {
+       "zone": "Asia/Kolkata",
+       "total_seconds": 118800,
+       "daily_average_seconds": 16971,
+       "states": {
+        "active": 118800,
+        "idle": 14400,
+        "locked": 7200,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 38400
+       },
+       "switches": 284,
+       "pickups": 74,
+       "days": [
+        {
+         "date": "2026-11-25",
+         "total_seconds": 14400,
+         "agent_seconds": 5400,
+         "idle_seconds": 2400,
+         "by_category": {
+          "development": 9000,
+          "browsing": 3600,
+          "design": 1800
+         },
+         "switches": 36,
+         "pickups": 9,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-26",
+         "total_seconds": 19200,
+         "agent_seconds": 7200,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 12000,
+          "browsing": 4800,
+          "design": 2400
+         },
+         "switches": 48,
+         "pickups": 12,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-27",
+         "total_seconds": 15600,
+         "agent_seconds": 4800,
+         "idle_seconds": 2800,
+         "by_category": {
+          "development": 10200,
+          "browsing": 3600,
+          "communication": 1800
+         },
+         "switches": 39,
+         "pickups": 10,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-28",
+         "total_seconds": 18000,
+         "agent_seconds": 6000,
+         "idle_seconds": 3600,
+         "by_category": {
+          "development": 11400,
+          "browsing": 4200,
+          "media": 2400
+         },
+         "switches": 44,
+         "pickups": 11,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-29",
+         "total_seconds": 12600,
+         "agent_seconds": 3000,
+         "idle_seconds": 4200,
+         "by_category": {
+          "browsing": 5400,
+          "media": 4200,
+          "development": 3000
+         },
+         "switches": 30,
+         "pickups": 8,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-30",
+         "total_seconds": 21500,
+         "agent_seconds": 6000,
+         "idle_seconds": 2600,
+         "by_category": {
+          "development": 14500,
+          "browsing": 4500,
+          "design": 2500
+         },
+         "switches": 45,
+         "pickups": 13,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-12-01",
+         "total_seconds": 17500,
+         "agent_seconds": 6000,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 11600,
+          "browsing": 3900,
+          "design": 1200,
+          "communication": 800
+         },
+         "switches": 42,
+         "pickups": 11,
+         "gap_count": 0
+        }
+       ],
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 46200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 28400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 26100,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 10800,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 7300,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ],
+       "agents": [
+        {
+         "provider": "t3",
+         "label": "T3 Code",
+         "seconds": 21600
+        },
+        {
+         "provider": "claude",
+         "label": "Claude",
+         "seconds": 10800
+        },
+        {
+         "provider": "codex",
+         "label": "Codex",
+         "seconds": 6000
+        }
+       ],
+       "focus": {
+        "score": 79,
+        "productive_seconds": 85400,
+        "deep_seconds": 32400,
+        "deep_blocks": 11,
+        "longest_seconds": 4200,
+        "longest_app": "Kitty",
+        "peak_hour": null
+       }
+      },
+      false,
+      null
+     ]
     ]
    ]
   }

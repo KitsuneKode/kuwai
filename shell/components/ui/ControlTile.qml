@@ -10,6 +10,7 @@ import qs.components
 Rectangle {
     id: tile
     property string glyph
+    property string icon: ""
     property string title
     property string subtitle
     property bool on: false
@@ -46,9 +47,9 @@ Rectangle {
     color: area.containsMouse ? Theme.tileHover : Theme.tileRest
     border.width: 1
     border.color: Theme.edge(0)
-    scale: area.pressed ? 0.97 : 1
+    scale: area.pressed ? Theme.pressScale : 1
     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    Behavior on scale { NumberAnimation { duration: area.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
     Rectangle {
         id: disc
@@ -59,6 +60,7 @@ Rectangle {
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         Icon {
             anchors.centerIn: parent
+            name: tile.icon
             nerd: tile.glyph
             size: Theme.glyphS
             active: tile.on

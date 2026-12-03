@@ -7,11 +7,11 @@
 //        ( ▣ ) ( ✳◐ Approval )   [   21:08 ·  live   ]   ( ⟲ 3 )
 //
 // What gets a capsule: music, stepped aside while dictation, a recording, a
-// timer or an update has the island (always on the left: it's yours); the
-// agents at work, kitty panes and T3 threads in one; system news (updates waiting, a
-// warning, a used-up limit). Each new one goes to the side with fewer, and
-// keeps its side while it's out (nothing jumps across); the nearer the
-// notch, the more it matters.
+// timer or an update has the island, or handed aside (left: it's yours);
+// the agents at work in one; a warning in its tone; the news (updates, idle
+// projects), calm; a used-up limit. Two a side at most: a full side stacks
+// its outer slot, the real capsule in front and the rest peeking behind,
+// taking turns (islandCarousel.arrangeStacks). No "+2" to decode.
 //
 // A capsule buds from under the island's edge on its own spring (carried by
 // the edge, and by the capsules inside it, as they resize), and folds back
@@ -21,6 +21,7 @@
 // Separate pills.
 import QtQuick
 import QtQuick.Effects
+import Quickshell
 import Quickshell.Widgets
 import qs.config
 import qs.components
@@ -29,6 +30,7 @@ import qs.services
 import Quickshell.Hyprland
 import "islandGestures.mjs" as IslandGestures
 import "islandCarousel.mjs" as IslandCarousel
+import "panelSwipe.mjs" as PanelSwipe
 import "../../services/approvals.mjs" as Ap
 
 Item {
@@ -46,7 +48,7 @@ Item {
     readonly property bool on: Settings.islandSplit
     readonly property var player: bar.player
     FontMetrics { id: pillMetrics; font.family: Theme.fontText; font.pixelSize: Theme.tBody * Theme.textScale }
-    readonly property real ph: Math.max(h - 6, pillMetrics.height + Theme.s2)
+    readonly property real ph: Math.max(h - 6, pillMetrics.height + Theme.s2 + 2)
     readonly property real minimumTarget: Theme.s5 + Theme.s4
     readonly property real gap: Theme.s2                    // island to capsule, capsule to capsule (Apple's ~8 pt)
 
@@ -56,7 +58,7 @@ Item {
     onPlayerChanged: if (player) musicHiddenKey = ""
     readonly property bool musicMasked: musicHiddenKey !== "" && musicKey === musicHiddenKey
     readonly property bool musicLive: !!player && Settings.restMedia && !musicMasked && Island.rehearseHiddenMarks.indexOf("music") < 0 && (Media.playing || !bar.mediaPauseStale)
-        && (bar.mediaDetached || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
+        && (!!bar.mediaAside || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
     // ── What state each is in: the light and the glyph say which ──
     //   waiting on you  orange  edge + halo, steady   (the agent's own ring)
     //   error           red     edge + halo, steady   ⚠
@@ -164,12 +166,28 @@ Item {
             agentsPill.celebrate();
         }
     }
-    readonly property bool sysPresent: sysMarks.any
+    readonly property bool sysPresent: sysMarks.warns
     onSysPresentChanged: if (!sysPresent) sysHidden = ""
-    readonly property string sysKey: sysPill.stateKey + ":" + Updates.setKey + ":" + Alerts.active.map(a => a.id).join()
+    readonly property string sysKey: Alerts.active.map(a => a.id + ":" + a.level).join()
     property string sysHidden: ""
     readonly property bool sysMasked: (sysHidden !== "" && sysKey === sysHidden) || Island.rehearseHiddenMarks.indexOf("sys") >= 0
     readonly property bool sysLive: sysPresent && !sysMasked
+    readonly property bool updatesPresent: updatesMarks.news
+    onUpdatesPresentChanged: if (!updatesPresent && !(updatesHidden.startsWith("restart:") && Updates.restartPending)) updatesHidden = ""
+    Connections {
+        target: Updates
+        function onRestartPendingChanged() {
+            if (!Updates.restartPending && split.updatesHidden.startsWith("restart:")) split.updatesHidden = "";
+        }
+    }
+    readonly property string updatesKey: updatesPill.stateKey === "restart" ? ("restart:" + Updates.restartSummary)
+        : updatesPill.stateKey === "updates" ? ("updates:" + Updates.setKey)
+        : updatesPill.stateKey === "sweep" ? ("sweep:" + Sweep.compact)
+        : updatesPill.stateKey
+    property string updatesHidden: ""
+    readonly property bool updatesMasked: (updatesHidden !== "" && updatesKey === updatesHidden)
+        || Island.rehearseHiddenMarks.indexOf("updates") >= 0 || Island.rehearseHiddenMarks.indexOf("sys") >= 0
+    readonly property bool updatesLive: updatesPresent && !updatesMasked
     readonly property var limitsPartition: Limits.partitionWith(Agents.extraLimited)
     readonly property var limitsNow: Settings.limitAlerts ? Limits.summarize(limitsPartition) : Limits.summarize(null)
     readonly property var limitList: Settings.limitAlerts ? Limits.carouselWith(Agents.extraLimited) : []
@@ -200,34 +218,136 @@ Item {
     property string limitsHidden: ""
     readonly property bool limitsMasked: (limitsHidden !== "" && limitsKey === limitsHidden) || Island.rehearseHiddenMarks.indexOf("limits") >= 0
     readonly property bool limitsLive: limitList.length > 0 && !limitsMasked
+    property bool caffeineDismissed: false
+    property bool caffeineHidden: !Caffeine.news
+    Connections { target: Caffeine; function onOnChanged() { split.caffeineHidden = false; split.caffeineDismissed = false; if (Caffeine.on) caffeineFold.restart(); } }
+    Timer { id: caffeineFold; interval: 8000; onTriggered: split.caffeineHidden = true }
+    readonly property int hiddenLeft: ((agentsMasked && agentsPresent) || Island.rehearseHiddenMarks.indexOf("agents") >= 0 || Island.rehearseHiddenMarks.indexOf("ask") >= 0 ? 1 : 0)
+        + ((musicMasked && !!player) || Island.rehearseHiddenMarks.indexOf("music") >= 0 ? 1 : 0)
+    readonly property int hiddenRight: ((limitsMasked && limitList.length > 0) || Island.rehearseHiddenMarks.indexOf("limits") >= 0 ? 1 : 0)
+        + ((sysMasked && sysPresent) || Island.rehearseHiddenMarks.indexOf("sys") >= 0 ? 1 : 0)
+        + ((updatesMasked && updatesPresent) || Island.rehearseHiddenMarks.indexOf("updates") >= 0 ? 1 : 0)
+        + (caffeineDismissed && Caffeine.on ? 1 : 0)
     readonly property int hiddenCount: (limitsMasked && limitList.length > 0 ? 1 : 0)
-        + (sysMasked && sysMarks.any ? 1 : 0)
+        + (sysMasked && sysPresent ? 1 : 0)
+        + (updatesMasked && updatesPresent ? 1 : 0)
         + (agentsMasked && agentsPresent ? 1 : 0)
         + (musicMasked && !!player ? 1 : 0)
-        + (caffeineHidden && Caffeine.on ? 1 : 0)
-    property bool caffeineHidden: !Caffeine.news
-    Connections { target: Caffeine; function onOnChanged() { split.caffeineHidden = false; if (Caffeine.on) caffeineFold.restart(); } }
-    Timer { id: caffeineFold; interval: 8000; onTriggered: split.caffeineHidden = true }
+        + (caffeineDismissed && Caffeine.on ? 1 : 0)
     readonly property bool hasHidden: hiddenCount > 0 || Island.rehearseHiddenMarks.length > 0
+    function restoreOne(k) {
+        if (!k) return false;
+        let had = false;
+        if (k === "agents" || k === "ask") { had = agentsMasked; agentsHiddenKey = ""; }
+        else if (k === "music") { had = musicMasked; musicHiddenKey = ""; }
+        else if (k === "limits") { had = limitsMasked; limitsHidden = ""; }
+        else if (k === "sys") { had = sysMasked; sysHidden = ""; }
+        else if (k === "updates") { had = updatesMasked; updatesHidden = ""; }
+        else if (k === "caffeine") { had = caffeineDismissed || caffeineHidden; caffeineDismissed = false; caffeineHidden = false; if (Caffeine.on) caffeineFold.restart(); }
+        if (Island.rehearseHiddenMarks.indexOf(k) >= 0) {
+            had = true;
+            Island.rehearseHiddenMarks = Island.rehearseHiddenMarks.filter(x => x !== k);
+        }
+        return had;
+    }
     function restoreHidden() {
         const had = hasHidden;
         limitsHidden = "";
         sysHidden = "";
+        updatesHidden = "";
         agentsHiddenKey = "";
         musicHiddenKey = "";
-        if (caffeineHidden) { caffeineHidden = false; caffeineFold.restart(); }
+        if (caffeineDismissed) { caffeineDismissed = false; caffeineHidden = false; if (Caffeine.on) caffeineFold.restart(); }
         if (Island.rehearseHiddenMarks.length) Island.rehearseHiddenMarks = [];
         return had;
+    }
+    function restoreSide(side) {
+        if (side < 0) {
+            const had = hiddenLeft > 0;
+            agentsHiddenKey = "";
+            musicHiddenKey = "";
+            if (Island.rehearseHiddenMarks.length)
+                Island.rehearseHiddenMarks = Island.rehearseHiddenMarks.filter(k => k !== "agents" && k !== "ask" && k !== "music");
+            return had;
+        }
+        if (side > 0) {
+            const had = hiddenRight > 0;
+            limitsHidden = "";
+            sysHidden = "";
+            updatesHidden = "";
+            if (caffeineDismissed) { caffeineDismissed = false; caffeineHidden = false; if (Caffeine.on) caffeineFold.restart(); }
+            if (Island.rehearseHiddenMarks.length)
+                Island.rehearseHiddenMarks = Island.rehearseHiddenMarks.filter(k => k !== "limits" && k !== "sys" && k !== "updates" && k !== "caffeine");
+            return had;
+        }
+        return restoreHidden();
+    }
+    function iconFor(k) {
+        return ({ agents: "robot", music: "music-notes", sys: "warning-circle", updates: "arrow-circle-up", limits: "timer", custom: "sparkle", caffeine: "coffee", min: "app-window" })[k] || "eye";
+    }
+    function hiddenItemsFor(side) {
+        const keys = [];
+        if (side <= 0) {
+            if ((agentsMasked && agentsPresent) || Island.rehearseHiddenMarks.indexOf("agents") >= 0 || Island.rehearseHiddenMarks.indexOf("ask") >= 0) keys.push("agents");
+            if ((musicMasked && !!player) || Island.rehearseHiddenMarks.indexOf("music") >= 0) keys.push("music");
+        }
+        if (side >= 0) {
+            if ((limitsMasked && limitList.length > 0) || Island.rehearseHiddenMarks.indexOf("limits") >= 0) keys.push("limits");
+            if ((sysMasked && sysPresent) || Island.rehearseHiddenMarks.indexOf("sys") >= 0) keys.push("sys");
+            if ((updatesMasked && updatesPresent) || Island.rehearseHiddenMarks.indexOf("updates") >= 0) keys.push("updates");
+            if (caffeineDismissed && Caffeine.on) keys.push("caffeine");
+        }
+        return keys.map(k => ({
+            key: k,
+            title: titleFor(k),
+            state: stateFor(k) || "Hidden",
+            icon: iconFor(k),
+            source: sourceFor(k),
+            tone: pillOf(k) && pillOf(k).toned ? pillOf(k).tone : Theme.textSecondary
+        }));
+    }
+    readonly property var hiddenItemsAll: hiddenItemsFor(0)
+    function appTitleFor(t) {
+        if (!t) return "Window";
+        const cls = t.lastIpcObject ? (t.lastIpcObject.class || "") : "";
+        const app = cls ? DesktopEntries.heuristicLookup(cls) : null;
+        return app ? app.name : (cls || "Window");
+    }
+    function closeMinimized(t) {
+        if (!t) return;
+        const address = "0x" + String(t.address || "").replace(/^0x/, "");
+        if (!/^0x[0-9a-f]+$/i.test(address)) return;
+        Hyprland.dispatch("hl.dsp.window.close({ window = " + JSON.stringify("address:" + address) + " })");
     }
     readonly property bool askCarousel: agentsPill.shown && shownAskList.length > 1
     readonly property bool usageCarousel: limitsPill.shown && shownLimitList.length > 1
     property var limits: Limits.summarize(null)
     onLimitsNowChanged: if (limitsNow.items.length) limits = limitsNow
     readonly property color limitTint: !limitActive ? Theme.orange : limitActive.tone === "out" ? Theme.red : Theme.orange
-    readonly property string pillHoverKind: agentsPill.shown && agentsPill.hovered && agentsSummary.total > 0 ? "agents"
+    readonly property int hoverStackSide: {
+        for (const side of [-1, 0, 1]) {
+            const st = arrangement.stacks[side];
+            if (st && st.members.length > 1 && pillOf(st.front).shown && pillOf(st.front).hovered) return side;
+        }
+        return 2;
+    }
+    property int heldStackSide: 2
+    onHoverStackSideChanged: if (hoverStackSide !== 2) heldStackSide = hoverStackSide
+    readonly property var heldStack: heldStackSide !== 2 ? (arrangement.stacks[heldStackSide] || null) : null
+    readonly property string pillHoverKind: hoverStackSide !== 2 ? "stack"
+        : leftBud.visible && leftBud.hovered && hiddenLeft > 0 ? "hidden-left"
+        : rightBud.visible && rightBud.hovered && hiddenRight > 0 ? "hidden-right"
+        : agentsPill.shown && agentsPill.hovered && agentsSummary.total > 0 ? "agents"
         : limitsPill.shown && limitsPill.hovered && limitActive ? "limits"
+        : minPill.shown && minPill.hovered && minimized.length > 0 ? "min"
+        : sysPill.shown && sysPill.hovered && Alerts.active.length > 0 ? "sys"
+        : updatesPill.shown && updatesPill.hovered && updatesPresent ? "updates"
+        : musicPill.shown && musicPill.hovered && !!player ? "music"
+        : caffeinePill.shown && caffeinePill.hovered && Caffeine.on ? "caffeine"
+        : customPill.shown && customPill.hovered && UserCapsules.items.length > 0 ? "custom"
         : ""
     property string keptHoverKind: ""
+    property string pinnedHoverKind: ""
     property bool cardHovered: false
     onPillHoverKindChanged: {
         if (pillHoverKind !== "") { keptHoverKind = pillHoverKind; hoverGrace.stop(); }
@@ -237,8 +357,10 @@ Item {
         if (cardHovered) hoverGrace.stop();
         else if (pillHoverKind === "") hoverGrace.restart();
     }
-    Timer { id: hoverGrace; interval: Theme.hoverLeaveMs; onTriggered: split.keptHoverKind = "" }
-    function closeHoverCard() { hoverGrace.stop(); keptHoverKind = ""; cardHovered = false; }
+    onAtRestChanged: if (!atRest) closeHoverCard()
+    Timer { id: hoverGrace; interval: Theme.hoverLeaveMs; onTriggered: { split.keptHoverKind = ""; split.pinnedHoverKind = ""; } }
+    function pinHoverCard(kind) { pinnedHoverKind = pinnedHoverKind === kind ? "" : kind; keptHoverKind = pinnedHoverKind; hoverGrace.stop(); }
+    function closeHoverCard() { hoverGrace.stop(); keptHoverKind = ""; pinnedHoverKind = ""; cardHovered = false; }
     function askOf(sess) {
         const r = sess && sess.pane && sess.pane.raw ? sess.pane.raw : null;
         const hook = r ? Kittymux.askFor(r) : null;
@@ -248,11 +370,25 @@ Item {
             : r && Kittymux.canAnswer(r) ? Ap.parse({ what: r.question }) : null;
         return a && a.target ? a : null;
     }
+    function hoverKindValid(k) {
+        if (k === "hidden-left") return hiddenLeft > 0 && leftBud.visible;
+        if (k === "hidden-right") return hiddenRight > 0 && rightBud.visible;
+        if (k === "stack") return !!heldStack && heldStack.members.length > 1;
+        if (k === "agents") return agentsPill.shown && agentsSummary.total > 0;
+        if (k === "limits") return limitsPill.shown && !!limitActive;
+        if (k === "min") return minPill.shown && minimized.length > 0;
+        if (k === "sys") return sysPill.shown && Alerts.active.length > 0;
+        if (k === "updates") return updatesPill.shown && updatesPresent;
+        if (k === "music") return musicPill.shown && !!player;
+        if (k === "caffeine") return caffeinePill.shown && Caffeine.on;
+        if (k === "custom") return customPill.shown && UserCapsules.items.length > 0;
+        return false;
+    }
     readonly property string activeHoverKind: (Island.rehearseHover === "agents" || Island.rehearseHover === "ask") && agentsPill.shown && agentsSummary.total > 0 ? "agents"
         : Island.rehearseHover === "limits" && limitsPill.shown && limitActive ? "limits"
         : pillHoverKind !== "" ? pillHoverKind
-        : keptHoverKind === "agents" && agentsPill.shown && agentsSummary.total > 0 ? "agents"
-        : keptHoverKind === "limits" && limitsPill.shown && limitActive ? "limits"
+        : pinnedHoverKind !== "" && hoverKindValid(pinnedHoverKind) ? pinnedHoverKind
+        : keptHoverKind !== "" && hoverKindValid(keptHoverKind) ? keptHoverKind
         : ""
     readonly property Item hoverCardItem: hoverDetailLoader.item ? hoverDetailLoader.item.card : null
     readonly property bool hoverCardShown: activeHoverKind !== ""
@@ -269,15 +405,18 @@ Item {
     // shows its last value meanwhile.
     onAgentsLiveChanged: if (!agentsLive && !agentsMasked) agentsLinger.restart(); else if (agentsMasked) agentsLinger.stop()
     onSysLiveChanged: if (!sysLive && !sysMasked) sysLinger.restart(); else if (sysMasked) sysLinger.stop()
+    onUpdatesLiveChanged: if (!updatesLive && !updatesMasked) updatesLinger.restart(); else if (updatesMasked) updatesLinger.stop()
     onLimitsLiveChanged: if (!limitsLive && !limitsMasked) limitsLinger.restart(); else if (limitsMasked) limitsLinger.stop()
     Timer { id: agentsLinger; interval: 3000 }
     Timer { id: sysLinger; interval: 2000 }
+    Timer { id: updatesLinger; interval: 2000 }
     Timer { id: limitsLinger; interval: 2000 }
     readonly property var demand: ({
         music: on && musicLive,
         min: on && minimized.length > 0,
         agents: on && !agentsMasked && (agentsLive || agentsLinger.running),
         sys: on && !sysMasked && (sysLive || sysLinger.running),
+        updates: on && !updatesMasked && (updatesLive || updatesLinger.running),
         limits: on && !limitsMasked && (limitsLive || limitsLinger.running),
         custom: on && UserCapsules.latest !== null,
         caffeine: on && Caffeine.on && !caffeineHidden
@@ -286,7 +425,7 @@ Item {
     // ── Who sits where ──
     // Fixed lanes, nearest the notch first: left is what you run, right is
     // what the system tells you. A lane never depends on what came first.
-    readonly property var order: ["agents", "music", "sys", "limits", "custom", "caffeine", "min"]
+    readonly property var order: ["agents", "music", "sys", "updates", "limits", "custom", "caffeine", "min"]
     // Windows tucked away with Super+O (special:minimized): a capsule of their
     // icons, each one a way back. Without it they were nowhere to be seen.
     property var minimized: Hyprland.toplevels.values.filter(t => t.workspace && t.workspace.name === "special:minimized")
@@ -295,87 +434,136 @@ Item {
         if (!t) return;
         const address = "0x" + String(t.address || "").replace(/^0x/, "");
         if (!/^0x[0-9a-f]+$/i.test(address)) return;
+        Island.closeSpecial();
         const candidates = [bar && bar.screenWs ? bar.screenWs.id : 0, Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 0, 1];
         const ws = candidates.map(Number).find(n => Number.isInteger(n) && n > 0 && n <= 2147483647);
         Hyprland.dispatch("hl.dsp.window.move({ window = " + JSON.stringify("address:" + address) + ", workspace = " + ws + " })");
         Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:" + address) + " })");
     }
-    readonly property var sideOf: ({ music: -1, agents: -1, min: -1, sys: 1, limits: 1, custom: 1, caffeine: 1 })
-    function pillOf(k) { return ({ music: musicPill, agents: agentsPill, sys: sysPill, limits: limitsPill, custom: customPill, caffeine: caffeinePill, min: minPill, more: morePill })[k]; }
-
-    // Reserve one slot for More when there are too many activities. Urgent
-    // items take the available direct slots first, then keep their usual sides
-    // wherever there is space. Side zero places More below a full-width notch.
-    readonly property int marks: 2
-    function arrange(keys, preferred, leftSlots, rightSlots, budget) {
-        const sides = {}, overflow = [];
-        const free = { "-1": leftSlots, "1": rightSlots };
-        const room = leftSlots + rightSlots;
-        const allowed = budget > 0 ? Math.min(room, budget) : room;
-        const directCount = keys.length > allowed ? Math.max(0, Math.min(allowed, room - 1)) : keys.length;
-        for (const [index, key] of keys.entries()) {
-            if (index >= directCount) { overflow.push(key); continue; }
-            const side = preferred[key] || -1;
-            const lane = free[side] > 0 ? side : -side;
-            sides[key] = lane;
-            free[lane]--;
+    function bringBackAll() {
+        const list = minimized.slice();
+        if (!list.length) return;
+        Island.closeSpecial();
+        const candidates = [bar && bar.screenWs ? bar.screenWs.id : 0, Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 0, 1];
+        const ws = candidates.map(Number).find(n => Number.isInteger(n) && n > 0 && n <= 2147483647);
+        let lastAddr = "";
+        for (const t of list) {
+            const address = "0x" + String(t.address || "").replace(/^0x/, "");
+            if (!/^0x[0-9a-f]+$/i.test(address)) continue;
+            Hyprland.dispatch("hl.dsp.window.move({ window = " + JSON.stringify("address:" + address) + ", workspace = " + ws + ", follow = false })");
+            lastAddr = address;
         }
-        if (overflow.length) sides.more = free[1] > 0 ? 1 : free[-1] > 0 ? -1 : 0;
-        return { sides, overflow };
+        if (lastAddr) Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:" + lastAddr) + " })");
     }
+    readonly property var sideOf: ({ music: -1, agents: -1, min: -1, sys: 1, updates: 1, limits: 1, custom: 1, caffeine: 1 })
+    function pillOf(k) { return ({ music: musicPill, agents: agentsPill, sys: sysPill, updates: updatesPill, limits: limitsPill, custom: customPill, caffeine: caffeinePill, min: minPill })[k]; }
+
+    // Never from the pointer: what shows mustn't change as you come near it.
+    readonly property int marks: Island.rehearseHover === "held" ? 8 : 4
+    readonly property int perSide: Math.max(1, Math.floor(marks / 2))
     readonly property var activeKeys: order.filter(k => demand[k])
-    readonly property var priorityKeys: {
+    readonly property var urgentKeys: {
         const urgent = [];
         if (Alerts.active.length) urgent.push("sys");
         if (agentsStatus === "needs" || agentsStatus === "error") urgent.push("agents");
-        return urgent.filter(k => demand[k]).concat(activeKeys.filter(k => !urgent.includes(k)));
+        return urgent;
     }
+    readonly property var priorityKeys: urgentKeys.filter(k => demand[k]).concat(activeKeys.filter(k => !urgentKeys.includes(k)))
     readonly property real leftRoom: Math.max(0, leftEdge - Theme.s2)
     readonly property real rightRoom: Math.max(0, width - rightEdge - Theme.s2)
     readonly property int leftSlots: Math.floor(leftRoom / (minimumTarget + gap))
     readonly property int rightSlots: Math.floor(rightRoom / (minimumTarget + gap))
-    readonly property var arrangement: arrange(priorityKeys, sideOf, leftSlots, rightSlots, marks)
-    readonly property var displayOrder: [...order, "more"]
+    property var stackFronts: ({})
+    readonly property var arrangement: IslandCarousel.arrangeStacks(priorityKeys, sideOf, leftSlots, rightSlots, perSide, stackFronts)
+    function stackOf(k) { return IslandCarousel.stackOf(arrangement, k); }
+    property var seenKeys: []
+    onArrangementChanged: Qt.callLater(frontNewcomers)
+    function frontNewcomers() {
+        const fresh = activeKeys.filter(k => seenKeys.indexOf(k) < 0);
+        seenKeys = activeKeys.slice();
+        let fronts = null;
+        for (const k of fresh) {
+            const st = stackOf(k);
+            if (!st || st.front === k) continue;
+            if (!fronts) { fronts = {}; for (const f of Object.keys(stackFronts)) fronts[f] = stackFronts[f]; }
+            fronts[st.side] = k;
+        }
+        if (fronts) stackFronts = fronts;
+    }
+    function stepStack(side, delta) {
+        const st = arrangement.stacks[side];
+        if (!st || st.members.length < 2) return false;
+        const fronts = {};
+        for (const k of Object.keys(stackFronts)) fronts[k] = stackFronts[k];
+        fronts[side] = IslandCarousel.nextFront(st.members, st.front, delta);
+        stackFronts = fronts;
+        return true;
+    }
+    readonly property bool stackTurns: IslandCarousel.stackTurns({ on: on, atRest: atRest, hovered: hovered, card: hoverCardOut,
+        locked: Saver.locked, off: Saver.screensOff, saver: Saver.showing, reduceMotion: Theme.reduceMotion, rehearsing: Island.rehearseHover !== "" })
+    component StackTurn: Timer {
+        required property int side
+        readonly property var stack: split.arrangement.stacks[side] || null
+        readonly property string front: stack ? stack.front : ""
+        interval: IslandCarousel.stackDwell(front, split.urgentKeys)
+        running: !!stack && stack.members.length > 1 && split.stackTurns
+        repeat: true
+        onFrontChanged: if (running) restart()
+        onTriggered: split.stepStack(side, 1)
+    }
+    StackTurn { side: -1 }
+    StackTurn { side: 0 }
+    StackTurn { side: 1 }
     function placement(k) {
         const lane = arrangement.sides[k];
         if (lane !== undefined) return lane;
+        const st = stackOf(k);
+        if (st) return pillOf(k).out ? st.side : undefined;
         // A departing activity can animate in its old lane only while a
         // complete target still fits there. New activity owns the space.
         const previous = sideOf[k];
         if (demand[k] || !previous || !pillOf(k).out) return undefined;
-        const capacity = previous < 0 ? leftSlots : rightSlots;
+        const capacity = Math.min(perSide, previous < 0 ? leftSlots : rightSlots);
         const occupied = Object.values(arrangement.sides).filter(s => s === previous).length;
-        const earlier = order.slice(0, order.indexOf(k)).filter(other => !demand[other] && sideOf[other] === previous && pillOf(other).out).length;
+        const earlier = order.slice(0, order.indexOf(k)).filter(other => !demand[other] && sideOf[other] === previous && pillOf(other).out && !stackOf(other)).length;
         return occupied + earlier < capacity ? previous : undefined;
     }
     function fromOf(k) {
         const side = placement(k);
         if (!side) return width / 2;
         let x = side > 0 ? rightEdge : leftEdge;
-        for (const other of displayOrder) {
-            if (other === k) break;
-            if (placement(other) === side) x += side * pillOf(other).room;
+        const st = arrangement.stacks[side];
+        const inStack = !!st && st.members.indexOf(k) >= 0;
+        const at = order.indexOf(k);
+        for (const other of order) {
+            if (other === k || placement(other) !== side) continue;
+            if (st && st.members.indexOf(other) >= 0) continue;
+            if (!inStack && order.indexOf(other) > at) continue;
+            x += side * pillOf(other).room;
         }
         return x;
     }
     function spaceFor(k) {
         const side = placement(k);
-        if (!side) return k === "more" ? Math.max(1, width - 2 * Theme.s2) : minimumTarget + gap;
-        const count = displayOrder.filter(other => placement(other) === side && (arrangement.sides[other] !== undefined || pillOf(other).out)).length;
+        if (side === 0) return Math.max(1, width - 2 * Theme.s2);
+        if (!side) return minimumTarget + gap;
+        const st = arrangement.stacks[side];
+        let count = st ? 1 : 0;
+        for (const other of order) {
+            if (placement(other) !== side || (st && st.members.indexOf(other) >= 0)) continue;
+            if (arrangement.sides[other] !== undefined || pillOf(other).out) count++;
+        }
         return (side < 0 ? leftRoom : rightRoom) / Math.max(1, count);
     }
     function labelFor(k) {
-        if (k === "more") {
-            const count = arrangement.overflow.length;
-            return count === 1 ? "1 more activity" : count + " more activities";
-        }
         if (k === "agents") {
             const a = agentsSummary;
             const state = a.status === "needs" ? (a.needs > 1 ? a.needs + " need you" : "one needs you")
                 : a.status === "error" ? "one failed" : a.status === "working" ? "working" : a.status === "done" ? "done" : "";
             return "Agents, " + a.total + (state ? ", " + state : "");
         }
-        return ({ask: "Needs you", fail: "Failed agent", music: "Now Playing", sys: "System status", limits: "Usage limits", min: "Restore minimized window"})[k] || k;
+        if (k === "sys" && Alerts.active.length) return "Warning, " + Alerts.active[0].title;
+        return ({ask: "Needs you", fail: "Failed agent", music: "Now Playing", sys: "System status", updates: "Updates", limits: "Usage limits", custom: "Status", caffeine: "Caffeine", min: "Restore minimized window"})[k] || k;
     }
     property var overflowSelection: []
     function openOverflow(how) {
@@ -384,17 +572,37 @@ Item {
     }
     function glyphFor(k) {
         if (k === "sys" && Alerts.active.length) return Alerts.active[0].glyph;
-        return ({ask: "\u{f0026}", fail: "\u{f0029}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f06b0}", limits: "\u{f0873}", min: "\u{f05b6}"})[k] || "";
+        if (k === "updates" && !Updates.fresh && !Updates.running && Sweep.fresh) return "\u{f00e2}";
+        if (k === "updates" && !Updates.fresh && !Updates.running && !Sweep.fresh && Updates.restartPending) return "\u{f0709}";
+        return ({ask: "\u{f0026}", fail: "\u{f0029}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f0026}", updates: "\u{f06b0}", limits: "\u{f0873}", custom: UserCapsules.latest && UserCapsules.latest.glyph ? UserCapsules.latest.glyph : "\u{f0765}", caffeine: "\u{f0176}", min: "\u{f05b6}"})[k] || "";
     }
-    readonly property bool hovered: pills.some(p => p.enabled && p.hovered)
-    Component.onCompleted: { hoverFade = hoverCardShown ? 1 : 0; t3FinishedWas = T3Code.finished; agentsDoneWas = agentsDone.length; if (limitsNow.items.length) limits = limitsNow; }
+    function budEdge(side) {
+        let x = side > 0 ? rightEdge : leftEdge;
+        const seen = {};
+        for (const k of order) {
+            if (placement(k) !== side) continue;
+            const st = stackOf(k);
+            if (st) {
+                if (seen[st.side]) continue;
+                seen[st.side] = true;
+                x += side * pillOf(st.front).room;
+            } else {
+                x += side * pillOf(k).room;
+            }
+        }
+        return x;
+    }
+    readonly property bool hovered: pills.some(p => p.enabled && p.hovered) || leftBud.hovered || rightBud.hovered
+    readonly property Item leftBudTarget: leftBud.visible && leftBud.enabled ? leftBud.inputTarget : null
+    readonly property Item rightBudTarget: rightBud.visible && rightBud.enabled ? rightBud.inputTarget : null
+    Component.onCompleted: { seenKeys = activeKeys.slice(); hoverFade = hoverCardShown ? 1 : 0; t3FinishedWas = T3Code.finished; agentsDoneWas = agentsDone.length; if (limitsNow.items.length) limits = limitsNow; }
 
     // What waits on you, by capsule: the light goes on what's asking
     // (IslandBar keeps its own rim for what's still in the island).
     readonly property bool agentsNeed: Agents.tally.needs > 0
     readonly property bool agentsHold: agentsPill.shown || (on && agentsMasked)
     // For the window's input mask (IslandBar): what's out takes clicks.
-    readonly property var pills: [agentsPill, musicPill, sysPill, limitsPill, customPill, caffeinePill, minPill, morePill]
+    readonly property var pills: [agentsPill, musicPill, sysPill, updatesPill, limitsPill, customPill, caffeinePill, minPill]
     // Is this point (in this item's coordinates) on a capsule, or within
     // `margin` of one? A capsule is its own target: the island does not take
     // a pointer that is on its way to one for a pointer reaching the island.
@@ -402,7 +610,50 @@ Item {
         const m = margin || 0;
         for (const p of pills)
             if (p.visible && p.enabled && x >= p.x - m && x <= p.x + p.width + m && y >= p.y - m && y <= p.y + p.height + m) return true;
+        for (const b of [leftBud, rightBud])
+            if (b.visible && b.enabled && x >= b.x - m && x <= b.x + b.width + m && y >= b.y - m && y <= b.y + b.height + m) return true;
         return false;
+    }
+
+    HiddenBud {
+        id: leftBud
+        z: -1
+        side: -1
+        count: split.hiddenLeft
+        armed: (split.bar.near || split.bar.hovered || split.hovered || split.hoverCardOut) && split.atRest
+        edgeX: split.budEdge(-1)
+        ph: split.ph
+        maxW: split.width
+        y: split.topY + Math.round((split.h - height) / 2)
+        onRestore: {
+            const list = split.hiddenItemsFor(-1);
+            if (list.length) split.restoreOne(list[list.length - 1].key);
+        }
+        onClicked: {
+            const list = split.hiddenItemsFor(-1);
+            if (list.length === 1) split.restoreOne(list[0].key);
+            else if (list.length > 1) split.pinHoverCard("hidden-left");
+        }
+    }
+    HiddenBud {
+        id: rightBud
+        z: -1
+        side: 1
+        count: split.hiddenRight
+        armed: (split.bar.near || split.bar.hovered || split.hovered || split.hoverCardOut) && split.atRest
+        edgeX: split.budEdge(1)
+        ph: split.ph
+        maxW: split.width
+        y: split.topY + Math.round((split.h - height) / 2)
+        onRestore: {
+            const list = split.hiddenItemsFor(1);
+            if (list.length) split.restoreOne(list[list.length - 1].key);
+        }
+        onClicked: {
+            const list = split.hiddenItemsFor(1);
+            if (list.length === 1) split.restoreOne(list[0].key);
+            else if (list.length > 1) split.pinHoverCard("hidden-right");
+        }
     }
 
     // One capsule: black glass like the island, sized to `content` (a
@@ -415,17 +666,19 @@ Item {
         // them; right-click does that where there's one to go to).
         property string panel: ""
         function openPanel(how = "pointer") {
-            if (name === "more") split.openOverflow(how);
-            else if (panel) Island.open(panel, split.bar.screenName, how);
+            if (panel) Island.open(panel, split.bar.screenName, how);
         }
         function activate(how = "pointer") {
             if (name === "limits") {
                 if (split.limitActive && split.limitActive.id) Limits.usageTab = split.limitActive.id;
                 Island.open("usage", split.bar.screenName, how);
             } else if (name === "custom") UserCapsules.activate();
-            else if (name === "caffeine") Notifs.openControls("display", how, split.bar.screenName);
+            else if (name === "caffeine") Notifs.openControls("", how, split.bar.screenName);
             else if (panel) openPanel(how);
-            else if (name === "min") split.bringBack(split.minimized[split.minimized.length - 1]);
+            else if (name === "min") {
+                if (split.minimized.length === 1) split.bringBack(split.minimized[0]);
+                else split.pinHoverCard("min");
+            }
         }
         readonly property bool hovered: pillHover.hovered
         readonly property alias inputTarget: hitTarget
@@ -447,6 +700,16 @@ Item {
         readonly property var lane: split.placement(name)
         readonly property int side: lane || 1
         readonly property bool belowNotch: lane === 0
+        readonly property var stack: split.stackOf(name)
+        readonly property bool stacked: !!stack && stack.members.length > 1
+        readonly property bool stackFront: stacked && stack.front === name
+        readonly property int stackDepth: stackFront ? Math.min(2, stack.members.length - 1) : 0
+        readonly property bool cycles: carousel || stacked
+        function step(delta) {
+            if (stacked) split.stepStack(stack.side, delta);
+            else if (carousel) stepped(delta);
+        }
+        z: stackFront ? 2 : stacked ? 1 : 0
         // Never an empty capsule: what it holds decides too (a linger, or a
         // state its marks don't draw, left a black pill with nothing in it).
         readonly property bool shown: split.atRest && split.arrangement.sides[name] !== undefined
@@ -477,15 +740,21 @@ Item {
         // on every count (a new track, working → waiting → done).
         property string stateKey: ""
         property real reveal: 1
+        property bool bare: false
+        readonly property bool seen: out && split.atRest && !Saver.screensOff && !Saver.locked && !Saver.showing
         onStateKeyChanged: {
-            if (!out || Theme.reduceMotion) return;
+            swap.stop();
+            if (!seen || Theme.reduceMotion) return;
             ghost.x = slot.x;
             ghost.show = 1;
             pill.reveal = 0;                 // now, not on the animation's first tick (one frame of the new at full)
-            swap.restart();
+            swap.start();
         }
+        onSeenChanged: if (!seen) swap.stop()
+        readonly property bool layered: swap.running && reveal < 0.999
         SequentialAnimation {
             id: swap
+            onRunningChanged: if (!running) { pill.reveal = 1; ghost.show = 0; }
             onFinished: Qt.callLater(pill.snap)
             ParallelAnimation {
                 // Overlapping, so the capsule is never empty between them.
@@ -497,8 +766,8 @@ Item {
             }
         }
         Spring { id: sv; tier: pill.shown ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.002; target: pill.shown ? 1 : 0; Component.onCompleted: settle() }
-        // From 60 % tucked behind the edge to a gap clear of it.
-        readonly property real off: -w * 0.6 + (w * 0.6 + pillGap) * progress
+        // From 60 % tucked behind the edge; a stack's cards turn in place.
+        readonly property real off: stacked ? pillGap : -w * 0.6 + (w * 0.6 + pillGap) * progress
         x: (belowNotch ? (split.width - w) / 2 : side > 0 ? from + off : from - off - w) + swipeX.value
         readonly property real pullLine: Theme.swipeThreshold * 0.8
         readonly property real pullP: Math.max(0, Math.min(1, pull.value / pullLine))
@@ -506,9 +775,11 @@ Item {
         property bool dismissible: false
         property bool carousel: false
         property bool hasAlt: false
+        property bool mergeable: false
         signal dismissed()
         signal stepped(int delta)
         signal altActivated()
+        signal merged()
         y: split.topY + (belowNotch ? split.h + Theme.s2 : Math.round((split.h - split.ph) / 2)) + Math.max(0, pull.value) * 0.6 + Math.min(0, pull.value)
         Spring { id: pull; tier: Theme.springFast; target: 0; epsilon: 0.2 }
         Spring { id: swipeX; tier: Theme.springFast; target: 0; epsilon: 0.2 }
@@ -522,7 +793,7 @@ Item {
         DragHandler {
             id: pullDrag
             parent: hitTarget
-            enabled: pill.enabled && (pill.panel !== "" || pill.dismissible || pill.carousel) && pill.name !== "more"
+            enabled: pill.enabled && (pill.panel !== "" || pill.dismissible || pill.cycles || pill.mergeable)
             target: null
             dragThreshold: 4
             property real grabY: 0
@@ -545,6 +816,11 @@ Item {
                     return;
                 }
                 const ended = gesture;
+                if (!pill.enabled || !split.atRest) {
+                    pull.target = 0;
+                    swipeX.target = 0;
+                    return;
+                }
                 const usedAxis = axis || IslandGestures.lockAxis(rawX, rawY, "", 4);
                 const vx = centroid.velocity.x, vy = centroid.velocity.y;
                 const outcome = IslandGestures.pillSwipeOutcome({
@@ -556,7 +832,8 @@ Item {
                     vy: vy,
                     pullLine: pill.pullLine,
                     dismissible: pill.dismissible,
-                    carousel: pill.carousel,
+                    carousel: pill.cycles,
+                    mergeable: pill.mergeable,
                     swipeThreshold: Theme.swipeThreshold,
                     swipeFlick: Theme.swipeFlick
                 });
@@ -565,19 +842,23 @@ Item {
                 swipeX.velocity = Theme.reduceMotion ? 0 : vx;
                 swipeX.target = outcome === "dismiss" ? -Theme.swipeThreshold * 1.4 : 0;
                 if (outcome === "next") {
-                    Qt.callLater(() => { if (ended === gesture && !active) pill.stepped(1); });
+                    Qt.callLater(() => { if (ended === gesture && pill.enabled && split.atRest && !active) pill.step(1); });
                     return;
                 }
                 if (outcome === "prev") {
-                    Qt.callLater(() => { if (ended === gesture && !active) pill.stepped(-1); });
+                    Qt.callLater(() => { if (ended === gesture && pill.enabled && split.atRest && !active) pill.step(-1); });
+                    return;
+                }
+                if (outcome === "merge") {
+                    Qt.callLater(() => { if (ended === gesture && pill.enabled && split.atRest && !active) pill.merged(); });
                     return;
                 }
                 if (outcome === "dismiss" || outcome === "dismissUp") {
-                    Qt.callLater(() => { if (ended === gesture && !active) pill.dismissed(); });
+                    Qt.callLater(() => { if (ended === gesture && pill.enabled && split.atRest && !active) pill.dismissed(); });
                     return;
                 }
                 if (outcome === "open" && pill.panel !== "") Qt.callLater(() => {
-                    if (ended === gesture && pill.enabled && !active) pill.openPanel();
+                    if (ended === gesture && pill.enabled && split.atRest && !active) pill.openPanel();
                 });
             }
             onTranslationChanged: {
@@ -587,7 +868,7 @@ Item {
                 axis = IslandGestures.lockAxis(rawX, rawY, axis, 6);
                 if (axis === "x") {
                     const dx = grabX + rawX;
-                    swipeX.snap(dx <= 0 ? (pill.dismissible && !pill.carousel ? dx : -Theme.swipeDamp(-dx) * (pill.carousel ? 0.65 : 0.25)) : Theme.swipeDamp(dx) * (pill.carousel ? 0.65 : 0.25));
+                    swipeX.snap(dx <= 0 ? ((pill.dismissible || pill.mergeable) && !pill.cycles ? dx : -Theme.swipeDamp(-dx) * (pill.cycles ? 0.65 : 0.25)) : Theme.swipeDamp(dx) * (pill.cycles ? 0.65 : 0.25));
                     pull.snap(0);
                     return;
                 }
@@ -601,7 +882,10 @@ Item {
         width: w
         height: split.ph + Math.max(0, pull.value) * 0.4
         visible: out && lane !== undefined
-        enabled: shown && w >= split.minimumTarget - 0.5 && progress >= 0.995
+        readonly property bool interactiveTarget: shown && w >= split.minimumTarget - 0.5 && progress >= 0.995
+        property bool interactive: interactiveTarget
+        onInteractiveTargetChanged: Qt.callLater(() => { if (pill) pill.interactive = pill.interactiveTarget; })
+        enabled: interactive
         activeFocusOnTab: enabled
         Accessible.role: Accessible.Button
         Accessible.name: split.labelFor(name)
@@ -609,8 +893,8 @@ Item {
         Keys.onReturnPressed: activate("key")
         Keys.onEnterPressed: activate("key")
         Keys.onSpacePressed: activate("key")
-        Keys.onLeftPressed: e => { e.accepted = carousel; if (carousel) stepped(-1); }
-        Keys.onRightPressed: e => { e.accepted = carousel; if (carousel) stepped(1); }
+        Keys.onLeftPressed: e => { e.accepted = cycles; if (cycles) step(-1); }
+        Keys.onRightPressed: e => { e.accepted = cycles; if (cycles) step(1); }
         // Vertical slop adds a dense-desktop target without increasing the
         // painted capsule. Horizontal targets keep their allocated lanes.
         Item {
@@ -619,7 +903,7 @@ Item {
             height: Math.max(split.minimumTarget, pill.height)
             y: Math.max(-pill.y, (pill.height - height) / 2)
         }
-        HoverHandler { id: pillHover; parent: hitTarget; enabled: pill.enabled; cursorShape: Qt.PointingHandCursor }
+        HoverHandler { id: pillHover; parent: hitTarget; cursorShape: Qt.PointingHandCursor }
         TapHandler {
             parent: hitTarget
             acceptedButtons: pill.hasAlt ? (Qt.LeftButton | Qt.RightButton) : Qt.LeftButton
@@ -634,36 +918,81 @@ Item {
                 pill.activate();
             }
         }
-        FocusRing { cornerRadius: split.ph / 2 }
-        opacity: Math.min(1, sv.value * 2) * (1 - Math.min(0.65, Math.max(0, -swipeX.value) / (Theme.swipeThreshold * 1.6))) * (1 - Math.min(0.65, Math.max(0, -pull.value) / (Theme.swipeThreshold * 1.4)))
+        MouseArea {
+            parent: hitTarget
+            anchors.fill: parent
+            enabled: pill.enabled && pill.cycles
+            acceptedButtons: Qt.NoButton
+            hoverEnabled: false
+            property real sum: 0
+            onEnabledChanged: if (!enabled) sum = 0
+            onWheel: wheel => {
+                if (wheelRest.running) { wheel.accepted = true; return; }
+                const px = wheel.pixelDelta, ad = wheel.angleDelta;
+                const devType = wheel.device ? wheel.device.type : 0;
+                const phased = wheel.phase !== Qt.NoScrollPhase;
+                const touch = PanelSwipe.isTouchpadWheel(devType, px.y, px.x, wheel.phase, ad.y, ad.x);
+                const nat = touch ? SessionState.trackpadNatural : SessionState.mouseNatural;
+                const dx = touch ? (phased ? px.x * 3 : (px.x ? px.x * 3 : ad.x)) : ad.x;
+                const dy = touch ? (phased ? px.y * 3 : (px.y ? px.y * 3 : ad.y)) : ad.y;
+                const raw = Math.abs(dx) > Math.abs(dy) ? dx : -dy;
+                sum += (wheel.inverted || nat ? -1 : 1) * raw;
+                wheel.accepted = true;
+                if (Math.abs(sum) < 120) return;
+                pill.step(sum > 0 ? 1 : -1);
+                sum = 0;
+                wheelRest.restart();
+            }
+        }
+        Timer { id: wheelRest; interval: 280 }
+        FocusRing { cornerRadius: Math.min(split.ph * 0.42, Theme.r3) }
+        readonly property real fade: stacked ? Math.max(0, Math.min(1, shown ? (sv.value - 0.3) / 0.7 : (sv.value - 0.55) / 0.45))
+                                             : Math.min(1, sv.value * 2)
+        opacity: fade * (1 - Math.min(0.65, Math.max(0, -swipeX.value) / (Theme.swipeThreshold * 1.6))) * (1 - Math.min(0.65, Math.max(0, -pull.value) / (Theme.swipeThreshold * 1.4)))
         scale: 0.86 + 0.14 * sv.value
         transformOrigin: side > 0 ? Item.Left : Item.Right
 
-        // Asking for you: a soft halo outside, the edge lit inside (the
-        // island's needs-you light, at capsule size); just finished: the
-        // same in green, fading.
-        Rectangle {
-            anchors { fill: parent; margins: -3 }
-            radius: split.ph / 2 + 3
-            color: "transparent"
-            border.width: 3
-            border.color: Qt.alpha(pill.toned ? pill.tone : Theme.green, 0.22)
-            opacity: Math.max(pill.toned && pill.attention ? 1 : 0, pill.flash)
-            visible: opacity > 0.01
-            Behavior on opacity { enabled: pill.flash < 0.01; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        Repeater {
+            model: pill.stackDepth
+            SquirclePill {
+                required property int index
+                readonly property int depth: index + 1
+                z: -1 - index
+                x: -4 + pill.w * 0.07 * depth
+                y: -4 + 3 * depth
+                width: pill.w * (1 - 0.14 * depth) + 8
+                height: split.ph + 8
+                spread: 4
+                radius: Math.min(split.ph * 0.42, Theme.r3)
+                fill: Qt.alpha(Theme.glassIsland, 0.62 - 0.2 * depth)
+                opacity: Math.max(0, Math.min(1, (pill.progress - 0.5) / 0.5))
+            }
         }
-        Rectangle {
-            anchors.fill: parent
-            radius: split.ph / 2         // stays a capsule as it stretches
-            color: Theme.glassIsland
-            // A hairline of light at the edge: glass, not a hole in the screen.
-            border.width: (pill.toned && pill.attention) || pill.pullArmed ? 1.5 : 1
-            // Pulled, the glass edge brightens with the pull; at the line it's lit.
-            border.color: pill.pullArmed ? Qt.rgba(1, 1, 1, 0.55)
-                : pill.toned && pill.attention ? Qt.alpha(pill.tone, 0.9)
-                : pill.toned ? Qt.alpha(pill.tone, 0.48)
-                : Qt.rgba(1, 1, 1, 0.07 + 0.2 * pill.pullP)
-            Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
+        Row {
+            visible: pill.stackFront && pill.stack.members.length > 2 && !pill.compact
+            z: 3
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: split.ph - 4
+            spacing: 2
+            Repeater {
+                model: pill.stackFront ? Math.min(4, pill.stack.members.length) : 0
+                Rectangle {
+                    required property int index
+                    width: 2.5; height: 2.5; radius: 1.25
+                    color: Qt.rgba(1, 1, 1, index === Math.min(3, pill.stack.index) ? 0.55 : 0.2)
+                }
+            }
+        }
+        SquirclePill {
+            visible: !pill.bare
+            anchors { fill: parent; margins: -4 }
+            spread: 4
+            radius: Math.min(split.ph * 0.42, Theme.r3)
+            fill: Theme.glassIsland
+            tone: pill.toned ? pill.tone : pill.flash > 0.01 ? Theme.green : "transparent"
+            aura: Math.max(pill.toned && pill.attention ? 1 : 0, pill.flash)
+            edgeBoost: pill.pullArmed ? 1.0 : pill.pullP * 0.7
+            Behavior on aura { enabled: pill.flash < 0.01; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         }
         Item {
           anchors.fill: parent
@@ -685,7 +1014,8 @@ Item {
             // growing from 70 % on the capsule's own spring (its give included).
             readonly property real grown: Math.max(0, Math.min(1.05, (sv.value - 0.45) / 0.55))   // past 1 with the spring's give
             scale: (0.7 + 0.3 * grown) * (0.97 + 0.03 * pill.reveal)
-            layer.enabled: pill.reveal < 0.999
+            layer.enabled: pill.layered
+            layer.smooth: true
             layer.effect: MultiEffect { blurEnabled: true; blurMax: 12; blur: (1 - pill.reveal) * 0.25; autoPaddingEnabled: true }
         }
         // The old content, for the swap: a snapshot taken when the capsule
@@ -708,14 +1038,13 @@ Item {
             anchors.centerIn: parent
             visible: pill.compact
             textFormat: Text.PlainText
-            text: pill.name === "more" ? "+" + split.arrangement.overflow.length : split.glyphFor(pill.name)
-            font.family: pill.name === "more" ? Theme.compactFamily(Theme.wSemibold) : Theme.fontGlyph
+            text: split.glyphFor(pill.name)
+            font.family: Theme.fontGlyph
             font.pixelSize: Theme.tSub * Theme.textScale
             font.weight: Theme.wSemibold
             color: pill.toned ? pill.tone : Theme.textPrimary
           }
         }
-        Tip { text: split.labelFor(pill.name) + " · open for details"; shown: pill.compact && pill.hovered; below: true }
         // Snapshot the moments the capsule shows a state at rest: as it comes
         // out, once it has arrived, after a swap, and when what it holds
         // changes size (a count, a time). A timer refreshing it twice a second
@@ -773,11 +1102,14 @@ Item {
         panel: "media"
         dismissible: true
         hasAlt: true
-        onDismissed: { split.musicHiddenKey = split.musicKey; if (split.bar.mediaDetached) split.bar.mediaDetached = false; }
+        mergeable: !!split.bar.canAttachMedia
+        onMerged: if (split.bar.attachMedia) split.bar.attachMedia()
+        onDismissed: { split.musicHiddenKey = split.musicKey; }
         onAltActivated: { if (split.player) split.player.togglePlaying(); }
         stateKey: (split.player ? (split.player.trackTitle || "") : "") + ":" + (Media.playing ? "1" : "0")
-        tone: Media.playing ? Media.artColor : "transparent"
-        attention: Media.playing
+        readonly property var calm: IslandCarousel.calmTone(Media.artColor.r, Media.artColor.g, Media.artColor.b)
+        tone: Media.playing ? Qt.rgba(calm.r, calm.g, calm.b, calm.a) : "transparent"
+        attention: false
         Row {
             id: musicPillRow
             spacing: Theme.s1
@@ -788,7 +1120,7 @@ Item {
                     visible: Media.playing
                     anchors { fill: parent; margins: -2 }
                     radius: Theme.r1 - 1
-                    color: Qt.alpha(Media.artColor, 0.26)
+                    color: Qt.rgba(musicPill.calm.r, musicPill.calm.g, musicPill.calm.b, 0.22)
                 }
                 ClippingRectangle {
                     anchors.fill: parent
@@ -813,7 +1145,7 @@ Item {
                         radius: Theme.r1 - 3
                         color: "transparent"
                         border.width: 1
-                        border.color: Media.playing ? Qt.alpha(Media.artColor, 0.55) : Theme.edge(1)
+                        border.color: Media.playing ? Qt.rgba(musicPill.calm.r, musicPill.calm.g, musicPill.calm.b, 0.5) : Theme.edge(1)
                     }
                 }
             }
@@ -843,7 +1175,6 @@ Item {
                     }
                 }
             }
-            Tip { text: (split.player ? (Media.title(split.player) || split.player.identity || "Playing") : "") + (Media.playing ? " · playing" : " · paused") + "\nClick: Now Playing · right-click: play/pause · swipe up: hide"; shown: musicPill.hovered; below: true }
         }
     }
 
@@ -871,7 +1202,7 @@ Item {
             : split.agentsStatus === "error" ? Theme.red
             : split.agentsStatus === "done" ? Theme.green
             : "transparent"
-        attention: split.agentsReminding || split.agentsStatus === "error"
+        attention: split.agentsStatus === "needs" || split.agentsStatus === "error"
         readonly property bool fanned: agentsPill.hovered || Island.rehearseHover === "agents" || Island.rehearseHover === "ask"
         Spring { id: fanSpring; tier: Theme.springFast; target: agentsPill.fanned ? 1 : 0; epsilon: 0.005; Component.onCompleted: settle() }
         Row {
@@ -888,21 +1219,6 @@ Item {
                     edge: a.state === "needs" ? Theme.orange : a.state === "error" ? Theme.red : ""
                 }))
             }
-            Label {
-                id: agentCount
-                visible: split.agentsSummary.total > 1
-                anchors.verticalCenter: parent.verticalCenter
-                property int was: split.agentsSummary.total
-                readonly property int now: split.agentsSummary.total
-                onNowChanged: { if (now > was && !Theme.reduceMotion) countPop.value = 1.3; was = now; }
-                Spring { id: countPop; tier: Theme.springFast; target: 1; epsilon: 0.004; Component.onCompleted: settle() }
-                scale: countPop.value
-                text: String(split.agentsSummary.total)
-                size: Theme.tSub
-                weight: Theme.wSemibold
-                tabular: true
-                color: Theme.textSecondary
-            }
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.sp(7)
@@ -914,13 +1230,12 @@ Item {
         }
     }
 
-    // ── System news: updates waiting, a warning, a used-up limit ──
+    // ── A warning (amber, red); the news beside it is calm ──
     Pill {
         id: sysPill
         name: "sys"
-        stateKey: Alerts.active.length ? Alerts.active[0].level + Alerts.active[0].id : Updates.fresh ? "updates" : Sweep.fresh ? "sweep" : ""
-        // Pulled: what it's saying most loudly (a warning, else updates, else idle projects, else a used-up limit).
-        panel: Alerts.active.length ? "system" : Updates.fresh || Updates.running ? "updates" : Sweep.fresh ? "sweep" : "updates"
+        stateKey: Alerts.active.length ? Alerts.active[0].level + Alerts.active[0].id : ""
+        panel: "system"
         tone: Alerts.active.length ? (Alerts.active[0].level === "crit" ? Theme.red : Theme.orange) : "transparent"
         attention: Alerts.active.length > 0
         dismissible: true
@@ -929,7 +1244,26 @@ Item {
             id: sysMarks
             bar: split.bar
             showLimit: false
+            showUpdates: false
+            suppressTip: true
+        }
+    }
+
+    Pill {
+        id: updatesPill
+        name: "updates"
+        stateKey: Updates.running ? "run" : Updates.fresh ? "updates" : Sweep.fresh ? "sweep" : Updates.restartPending ? "restart" : ""
+        panel: Updates.fresh || Updates.running ? "updates" : Sweep.fresh ? "sweep" : "updates"
+        dismissible: true
+        onDismissed: { split.updatesHidden = split.updatesKey; updatesLinger.stop(); }
+        SysMarks {
+            id: updatesMarks
+            bar: split.bar
+            showLimit: false
+            showWarn: false
+            suppressTip: true
             quiet: split.activity !== "" && split.activity !== "media"
+            yieldRestart: split.sysLive || split.limitsLive
             updateOffStage: Updates.running && split.activity !== "update"
         }
     }
@@ -940,7 +1274,7 @@ Item {
         dismissible: true
         hasAlt: true
         stateKey: String(Caffeine.until)
-        onDismissed: { split.caffeineHidden = true; caffeineFold.stop(); }
+        onDismissed: { split.caffeineDismissed = true; split.caffeineHidden = true; caffeineFold.stop(); }
         onAltActivated: Caffeine.stop()
         Icon {
             name: "coffee"
@@ -948,7 +1282,6 @@ Item {
             active: true
             color: Qt.alpha(Theme.yellow, 0.9)
         }
-        Tip { text: "Caffeine on, " + Caffeine.endsText + "\nClick: Display · right-click: off"; shown: caffeinePill.hovered; below: true }
         Accessible.name: "Caffeine on, " + Caffeine.endsText
     }
     Pill {
@@ -1033,68 +1366,90 @@ Item {
         id: minPill
         name: "min"
         Row {
-            spacing: 6
+            spacing: split.minimized.length > 3 ? -4 : 6
             Repeater {
                 model: split.minimized.slice(0, 3)
                 delegate: Item {
                     id: mw
                     required property var modelData
+                    required property int index
                     readonly property string cls: modelData.lastIpcObject ? (modelData.lastIpcObject.class || "") : ""
                     width: 18; height: 18
+                    z: 3 - index
                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                    Text {
-                        textFormat: Text.PlainText
-                        // No icon found (or not loaded yet): a window, so the slot isn't blank.
+                    Rectangle {
+                        visible: split.minimized.length > 3
+                        anchors.fill: parent; radius: width / 2
+                        color: Theme.chip
+                        border.width: 1; border.color: Theme.edge(1)
+                    }
+                    Icon {
                         visible: mwImg.status !== Image.Ready
                         anchors.centerIn: parent
-                        text: "\u{f05b6}"                   // window-maximize
-                        font.family: Theme.fontGlyph; font.pixelSize: Theme.tCallout
+                        name: "app-window"
+                        size: split.minimized.length > 3 ? Theme.sp(Theme.tCaption) : Theme.sp(Theme.tBody)
                         color: Theme.textSecondary
                     }
                     Image {
                         id: mwImg
-                        anchors.fill: parent
+                        anchors.centerIn: parent
+                        width: split.minimized.length > 3 ? 13 : 18
+                        height: width
                         source: mw.cls ? NotifAdapters.iconForApp(mw.cls) : ""
                         sourceSize: Qt.size(36, 36)
                         asynchronous: true
-                        opacity: mwHover.hovered ? 1 : 0.85
+                        opacity: mwHover.hovered ? 1 : 0.88
                     }
                     HoverHandler { id: mwHover; enabled: parent.enabled; margin: 3; cursorShape: Qt.PointingHandCursor }
                     TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: split.bringBack(mw.modelData) }
-                    Tip { text: (mw.modelData.title || mw.cls) + "\nClick to bring it back"; shown: mwHover.hovered; below: true }
                     Accessible.role: Accessible.Button
                     Accessible.name: "Bring back " + (mw.modelData.title || mw.cls)
                     Accessible.onPressAction: split.bringBack(mw.modelData)
                 }
             }
-            Label {
+            Item {
                 visible: split.minimized.length > 3
                 anchors.verticalCenter: parent.verticalCenter
-                text: "+" + (split.minimized.length - 3)
-                size: Theme.tSub; weight: Theme.wSemibold
-                color: Theme.textSecondary
-                tabular: true
+                width: moreCount.implicitWidth + Theme.s2 + 2
+                height: 18
+                Label {
+                    id: moreCount
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    text: "+" + (split.minimized.length - 3)
+                    size: Theme.tCaption; weight: Theme.wSemibold; tabular: true
+                    color: Theme.textSecondary
+                }
                 HoverHandler { id: moreHover; enabled: parent.enabled; cursorShape: Qt.PointingHandCursor }
-                TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: split.bringBack(split.minimized[split.minimized.length - 1]) }
+                TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: split.pinHoverCard("min") }
                 Accessible.role: Accessible.Button
-                Accessible.name: (split.minimized.length - 3) + " more minimized, bring one back"
-                Accessible.description: split.minimized.slice(3).map(t => t.title).join(", ")
-                Accessible.onPressAction: split.bringBack(split.minimized[split.minimized.length - 1])
-                Tip { text: split.minimized.slice(3).map(t => t.title).join(" · ") + "\nClick: bring one back (or Super+Shift+O)"; shown: moreHover.hovered; below: true }
+                Accessible.name: "Show " + split.minimized.length + " minimized windows"
+                Accessible.onPressAction: split.pinHoverCard("min")
             }
         }
     }
 
-    Pill {
-        id: morePill
-        name: "more"
-        panel: "activities"
-        needs: split.arrangement.overflow.some(k => split.pillOf(k).attention)
-        Label {
-            text: "+" + split.arrangement.overflow.length
-            size: Theme.tSub
-            weight: Theme.wSemibold
-        }
+    function stateFor(k) {
+        if (k === "agents") { const a = agentsSummary; return a.status === "needs" ? (a.needs > 1 ? a.needs + " need you" : "Needs you") : a.status === "error" ? "Failed" : a.status === "working" ? "Working" : a.status === "done" ? "Done" : ""; }
+        if (k === "music") return Media.playing ? "Playing" : "Paused";
+        if (k === "sys") return Alerts.active.length ? (Alerts.active[0].level === "crit" ? "Critical" : "Warning") : "";
+        if (k === "updates") return Updates.running ? "Updating" : Updates.fresh ? (Updates.total > 99 ? "99+" : String(Updates.total)) + " waiting" : Sweep.fresh ? Sweep.compact : Updates.restartPending ? "Restart ready" : "";
+        if (k === "limits") return limitActive ? limitActive.label : "";
+        if (k === "custom") return UserCapsules.latest ? UserCapsules.latest.text : "";
+        if (k === "caffeine") return Caffeine.endsText;
+        if (k === "min") return minimized.length + (minimized.length === 1 ? " window" : " windows");
+        return "";
+    }
+    function titleFor(k) {
+        if (k === "music" && player) return Media.title(player) || player.identity || "Now Playing";
+        if (k === "sys" && Alerts.active.length) return Alerts.active[0].title;
+        if (k === "agents") return "Agents · " + agentsSummary.total;
+        return labelFor(k);
+    }
+    function sourceFor(k) {
+        if (k === "music" && player) return player.trackArtUrl || "";
+        if (k === "agents" && agentsSummary.avatars.length) return Kittymux.brand(agentsSummary.avatars[0].agent);
+        if (k === "limits" && limitActive) return limitActive.brand || "";
+        return "";
     }
 
     Loader {
@@ -1111,35 +1466,311 @@ Item {
                 HoverHandler { onHoveredChanged: split.cardHovered = hovered }
                 property int hot: -1
                 readonly property bool floats: true
-                readonly property bool isAgents: split.heldHoverKind === "agents"
-                readonly property Item anchorPill: isAgents ? agentsPill : limitsPill
+                readonly property string kind: split.heldHoverKind
+                readonly property bool isAgents: kind === "agents"
+                readonly property bool isMin: kind === "min"
+                readonly property bool isSys: kind === "sys"
+                readonly property bool isUpdates: kind === "updates"
+                readonly property bool isMusic: kind === "music"
+                readonly property bool isCaffeine: kind === "caffeine"
+                readonly property bool isCustom: kind === "custom"
+                readonly property bool isHiddenL: kind === "hidden-left"
+                readonly property bool isHiddenR: kind === "hidden-right"
+                readonly property bool isHidden: isHiddenL || isHiddenR
+                readonly property bool isStack: kind === "stack" && !!split.heldStack
+                readonly property Item anchorPill: isHiddenL ? leftBud
+                    : isHiddenR ? rightBud
+                    : isStack ? split.pillOf(split.heldStack.front)
+                    : isAgents ? agentsPill
+                    : isMin ? minPill
+                    : isSys ? sysPill
+                    : isUpdates ? updatesPill
+                    : isMusic ? musicPill
+                    : isCaffeine ? caffeinePill
+                    : isCustom ? customPill
+                    : limitsPill
                 readonly property var fanData: isAgents ? IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 6) : ({ rows: [], more: 0 })
-                readonly property var rows: isAgents
-                    ? fanData.rows.map(r => ({
-                        source: Kittymux.brand(r.agent), icon: "robot",
-                        title: r.task ? r.who + " · " + r.task : r.who,
-                        state: r.stateLabel, loud: r.state === "needs" || r.state === "error",
-                        tone: r.state === "needs" ? Theme.orange : r.state === "error" ? Theme.red : r.state === "working" ? Theme.accent : Theme.green,
-                        ask: r.state === "needs" ? split.askOf(r.raw) : null,
-                        raw: r.raw }))
-                    : split.shownLimitList.slice(split.limitIdx).concat(split.shownLimitList.slice(0, split.limitIdx)).slice(0, 6).map(p => ({
+                readonly property string headTitle: isSys ? "System alerts"
+                    : isUpdates ? (Updates.running ? "Updating" : "Updates")
+                    : isMusic ? "Now Playing"
+                    : isCaffeine ? "Caffeine"
+                    : isMin ? "Minimized windows"
+                    : isHidden ? "Hidden capsules"
+                    : isCustom ? "Status"
+                    : ""
+                readonly property string headIcon: isSys ? "warning-circle"
+                    : isUpdates ? "arrow-circle-up"
+                    : isMusic ? "music-notes"
+                    : isCaffeine ? "coffee"
+                    : isMin ? "app-window"
+                    : isHidden ? "eye-slash"
+                    : isCustom ? "sparkle"
+                    : ""
+                readonly property string headChipText: {
+                    if (isSys) {
+                        const crits = Alerts.active.filter(a => a.level === "crit").length;
+                        return crits > 0 ? (crits === 1 ? "Critical" : crits + " critical") : Alerts.active.length + (Alerts.active.length === 1 ? " warning" : " warnings");
+                    }
+                    if (isCaffeine) return Caffeine.endsText || "On";
+                    if (isMusic) return Media.playing ? "Playing" : "Paused";
+                    if (isMin) return String(split.minimized.length);
+                    if (isHidden) return String(isHiddenL ? split.hiddenLeft : split.hiddenRight);
+                    return "";
+                }
+                readonly property color headChipTone: isSys ? (Alerts.active.some(a => a.level === "crit") ? Theme.redText : Theme.orange)
+                    : isCaffeine ? Theme.yellow
+                    : isMusic && Media.playing ? Theme.accent
+                    : Theme.textSecondary
+                function alertIcon(a) {
+                    const id = String((a && a.id) || "");
+                    if (id.indexOf("disk") >= 0) return "hard-drives";
+                    if (id === "temp") return "thermometer";
+                    if (id === "battery") return "battery-warning";
+                    if (id === "mem" || id === "swap" || id.indexOf("hog:") === 0) return "cpu";
+                    return "warning-circle";
+                }
+                function alertBar(a) {
+                    if (!a) return undefined;
+                    const txt = String(a.title || "") + " " + String(a.detail || "");
+                    const pct = txt.match(/(\d+)\s*%/);
+                    if (pct) return Math.max(0, Math.min(1, Number(pct[1]) / 100));
+                    const deg = txt.match(/(\d+)\s*°/);
+                    if (deg) return Math.max(0, Math.min(1, Number(deg[1]) / 105));
+                    return undefined;
+                }
+                function alertState(a) {
+                    if (!a) return "";
+                    const t = String(a.title || "");
+                    const m = t.match(/(\d+\s*[%°])/);
+                    if (m) return m[1].replace(/\s+/g, "");
+                    const d = t.match(/in\s+(a\s+day|\d+\s+days?)/i);
+                    if (d) return d[1] === "a day" ? "~1d left" : "~" + d[1].replace(/\s+days?/i, "d") + " left";
+                    return a.level === "crit" ? "Critical" : "Warning";
+                }
+                readonly property var rows: {
+                    if (isHidden) {
+                        return split.hiddenItemsFor(isHiddenL ? -1 : 1).map(h => ({
+                            source: h.source || "", glyph: "", icon: h.icon || "eye",
+                            title: h.title,
+                            detail: h.state,
+                            state: "Show",
+                            loud: false,
+                            tone: Theme.accent,
+                            restoreKey: h.key
+                        }));
+                    }
+                    if (isSys) {
+                        const sorted = Alerts.active.slice().sort((a, b) => (b.level === "crit" ? 1 : 0) - (a.level === "crit" ? 1 : 0));
+                        return sorted.slice(0, 6).map(a => {
+                            const barVal = alertBar(a);
+                            const crit = a.level === "crit" || (barVal !== undefined && barVal >= 0.9);
+                            return {
+                                source: "", glyph: "", icon: alertIcon(a),
+                                title: String(a.title || "System alert"),
+                                detail: String(a.detail || ""),
+                                state: alertState(a),
+                                loud: true,
+                                tone: crit ? Theme.redText : Theme.orange,
+                                bar: barVal,
+                                barTone: crit ? Theme.red : Theme.orange,
+                                panelTarget: a.panel || "system"
+                            };
+                        });
+                    }
+                    if (isUpdates) {
+                        const out = [];
+                        if (Updates.running) {
+                            out.push({
+                                source: "", glyph: "", icon: "arrow-circle-up",
+                                title: Updates.phaseLabel || "Installing updates",
+                                state: Math.round(Updates.progress * 100) + "%",
+                                loud: true, tone: Theme.accent,
+                                bar: Math.max(0.04, Math.min(1, Updates.progress)),
+                                barTone: Theme.accent,
+                                panelTarget: "updates"
+                            });
+                        } else {
+                            if (Updates.repoLive.length) out.push({ source: "", glyph: "", icon: "package", title: "Arch packages", state: String(Updates.repoLive.length), loud: false, tone: Theme.accent, panelTarget: "updates" });
+                            if (Updates.aurLive.length) out.push({ source: "", glyph: "", icon: "cube", title: "AUR packages", detail: Updates.waitingReview ? Updates.waitingReview + " waiting review" : "", state: String(Updates.aurLive.length), loud: Updates.waitingReview > 0, tone: Updates.waitingReview > 0 ? Theme.orange : Theme.textSecondary, panelTarget: "updates" });
+                            if (Updates.flatpak.length) out.push({ source: "", glyph: "", icon: "squares-four", title: "Flatpak apps", state: String(Updates.flatpak.length), loud: false, tone: Theme.textSecondary, panelTarget: "updates" });
+                            if (Updates.restartPending) out.push({ source: "", glyph: "", icon: "arrow-clockwise", title: "Restart when ready", detail: Updates.restartSummary || "", state: "Ready", loud: false, tone: Theme.orange, panelTarget: "updates" });
+                            if (Sweep.fresh) out.push({ source: "", glyph: "", icon: "broom", title: "Reclaimable build files", detail: Sweep.tip || "", state: Sweep.compact, loud: false, tone: Theme.textSecondary, panelTarget: "sweep" });
+                        }
+                        return out.slice(0, 6);
+                    }
+                    if (isMusic && split.player) {
+                        return [{
+                            source: split.player.trackArtUrl || "", glyph: "", icon: "music-notes",
+                            title: Media.title(split.player) || split.player.identity || "Now Playing",
+                            detail: split.player.trackArtist || split.player.identity || "",
+                            state: Media.playing ? "Playing" : "Paused",
+                            loud: Media.playing,
+                            tone: Media.playing ? Theme.accent : Theme.textSecondary,
+                            panelTarget: "media"
+                        }];
+                    }
+                    if (isCaffeine) {
+                        return [{
+                            source: "", glyph: "", icon: "coffee",
+                            title: "Keeping screen awake",
+                            detail: Caffeine.endsText || "Active",
+                            state: "On",
+                            loud: true,
+                            tone: Theme.yellow,
+                            openControls: true
+                        }];
+                    }
+                    if (isCustom) {
+                        return UserCapsules.items.slice(0, 6).map(u => ({
+                            source: "", glyph: u.glyph || "", icon: "sparkle",
+                            title: u.text || u.name || "Status",
+                            detail: u.detail || "",
+                            state: u.badge || "",
+                            loud: u.tone === "red" || u.tone === "orange",
+                            tone: ({ green: Theme.green, orange: Theme.orange, red: Theme.redText })[u.tone] || Theme.textSecondary,
+                            customName: u.name
+                        }));
+                    }
+                    if (isStack) {
+                        const out = [];
+                        for (const k of split.heldStack.members) {
+                            out.push({
+                                source: split.sourceFor(k), glyph: "", icon: split.iconFor(k),
+                                title: split.titleFor(k),
+                                state: split.stateFor(k),
+                                loud: split.urgentKeys.indexOf(k) >= 0,
+                                tone: split.pillOf(k).toned ? split.pillOf(k).tone : Theme.textSecondary,
+                                front: k === split.heldStack.front,
+                                stackKey: k
+                            });
+                            if (k === "min") {
+                                for (const t of split.minimized.slice(0, 3)) {
+                                    const cls = t.lastIpcObject ? (t.lastIpcObject.class || "") : "";
+                                    out.push({
+                                        nested: true,
+                                        source: cls ? NotifAdapters.iconForApp(cls) : "",
+                                        glyph: "", icon: "app-window",
+                                        title: t.title || split.appTitleFor(t),
+                                        detail: split.appTitleFor(t),
+                                        state: "Restore",
+                                        loud: false,
+                                        tone: Theme.textTertiary,
+                                        minTarget: t
+                                    });
+                                }
+                            } else if (k === "agents") {
+                                const af = IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 3);
+                                for (const r of af.rows) {
+                                    out.push({
+                                        nested: true,
+                                        source: Kittymux.brand(r.agent), glyph: "", icon: "robot",
+                                        title: r.task ? r.who + " · " + r.task : r.who,
+                                        state: r.stateLabel,
+                                        loud: r.state === "needs" || r.state === "error",
+                                        tone: r.state === "needs" ? Theme.orange : r.state === "error" ? Theme.redText : r.state === "working" ? Theme.cyan : Theme.green,
+                                        ask: r.state === "needs" ? split.askOf(r.raw) : null,
+                                        raw: r.raw
+                                    });
+                                }
+                            } else if (k === "limits") {
+                                for (const p of split.shownLimitList.slice(0, 3)) {
+                                    out.push({
+                                        nested: true,
+                                        source: p.brand || "", glyph: "", icon: "timer",
+                                        title: [String(p.name || "Usage"), p.windowLabel || ""].filter(x => x).join(" · "),
+                                        state: p.tone === "near" ? (p.usedPct ? p.usedPct + "% used" : "Almost out") : p.resetsAt > Limits.now ? "Back in " + p.label : "Out",
+                                        loud: p.tone !== "near",
+                                        tone: p.tone === "out" ? Theme.redText : Theme.orange,
+                                        limit: p
+                                    });
+                                }
+                            }
+                        }
+                        return out;
+                    }
+                    if (isMin) {
+                        return split.minimized.slice(0, 6).map(t => {
+                            const cls = t.lastIpcObject ? (t.lastIpcObject.class || "") : "";
+                            return {
+                                source: cls ? NotifAdapters.iconForApp(cls) : "",
+                                glyph: "", icon: "app-window",
+                                title: t.title || split.appTitleFor(t),
+                                detail: split.appTitleFor(t),
+                                state: "Restore",
+                                loud: false,
+                                tone: Theme.textSecondary,
+                                minTarget: t
+                            };
+                        });
+                    }
+                    if (isAgents) {
+                        return fanData.rows.map(r => ({
+                            source: Kittymux.brand(r.agent), icon: "robot",
+                            title: r.task ? r.who + " · " + r.task : r.who,
+                            state: r.stateLabel, loud: r.state === "needs" || r.state === "error",
+                            tone: r.state === "needs" ? Theme.orange : r.state === "error" ? Theme.redText : r.state === "working" ? Theme.cyan : Theme.green,
+                            ask: r.state === "needs" ? split.askOf(r.raw) : null,
+                            raw: r.raw
+                        }));
+                    }
+                    return split.shownLimitList.slice(split.limitIdx).concat(split.shownLimitList.slice(0, split.limitIdx)).slice(0, 6).map(p => ({
                         source: p.brand || "", icon: "timer",
                         title: [String(p.name || "Usage") + (p.account && p.account.toLowerCase() !== String(p.name || "").toLowerCase() ? " (" + p.account + ")" : ""), p.windowLabel || ""].filter(x => x).join(" · "),
                         state: p.tone === "near" ? (p.usedPct ? p.usedPct + "% used" : "Almost out") : p.resetsAt > Limits.now ? "Back in " + p.label : "Out",
                         loud: p.tone !== "near",
-                        tone: p.tone === "out" ? Theme.red : Theme.orange,
-                        limit: p }))
-                readonly property int more: isAgents ? fanData.more : Math.max(0, split.shownLimitList.length - 6)
+                        tone: p.tone === "out" ? Theme.redText : Theme.orange,
+                        bar: Math.max(0, Math.min(1, (p.usedPct || 0) / 100)),
+                        barTone: p.tone === "out" ? Theme.red : Theme.orange,
+                        limit: p
+                    }));
+                }
+                readonly property int more: isStack ? 0 : isMin ? Math.max(0, split.minimized.length - 6) : isAgents ? fanData.more : isSys ? Math.max(0, Alerts.active.length - 6) : (isUpdates || isMusic || isCaffeine || isCustom || isHidden) ? 0 : Math.max(0, split.shownLimitList.length - 6)
+                readonly property string footerLabel: isSys ? "Open System"
+                    : isUpdates ? (Sweep.fresh && !Updates.fresh && !Updates.running ? "Open Cleanup" : "Open Updates")
+                    : isMusic ? "Now Playing"
+                    : isCaffeine ? "Turn off"
+                    : isHidden && (isHiddenL ? split.hiddenLeft : split.hiddenRight) > 1 ? "Show all (" + (isHiddenL ? split.hiddenLeft : split.hiddenRight) + ")"
+                    : isMin && split.minimized.length > 1 ? "Restore all (" + split.minimized.length + ")"
+                    : more > 0 ? ("+" + more + " more · Open " + (isAgents ? "Agents" : "Usage"))
+                    : ""
+                readonly property string footerAltLabel: isMusic ? (Media.playing ? "Pause" : "Play")
+                    : isCaffeine ? "Display"
+                    : isMin ? "Pick"
+                    : ""
+                function runFooter() {
+                    split.closeHoverCard();
+                    if (isSys) Island.open("system", split.bar.screenName, "pointer");
+                    else if (isUpdates) Island.open(Sweep.fresh && !Updates.fresh && !Updates.running ? "sweep" : "updates", split.bar.screenName, "pointer");
+                    else if (isMusic) Island.open("media", split.bar.screenName, "pointer");
+                    else if (isCaffeine) Caffeine.stop();
+                    else if (isHidden) split.restoreSide(isHiddenL ? -1 : 1);
+                    else if (isMin) split.bringBackAll();
+                    else if (isAgents) Island.open("agents", split.bar.screenName, "pointer");
+                    else Island.open("usage", split.bar.screenName, "pointer");
+                }
+                function runFooterAlt() {
+                    split.closeHoverCard();
+                    if (isMusic && split.player) split.player.togglePlaying();
+                    else if (isCaffeine) Notifs.openControls("", "pointer", split.bar.screenName);
+                    else if (isMin) Switcher.beginMinimized();
+                }
                 function choose(row) {
                     split.closeHoverCard();
-                    if (row.limit) {
+                    if (row.restoreKey) split.restoreOne(row.restoreKey);
+                    else if (row.restoreAll) split.bringBackAll();
+                    else if (row.minTarget) split.bringBack(row.minTarget);
+                    else if (row.openControls) Notifs.openControls("", "pointer", split.bar.screenName);
+                    else if (row.panelTarget) Island.open(row.panelTarget, split.bar.screenName, "pointer");
+                    else if (row.customName) UserCapsules.activate(row.customName);
+                    else if (row.stackKey) split.pillOf(row.stackKey).activate();
+                    else if (row.limit) {
                         if (row.limit.id) Limits.usageTab = row.limit.id;
                         Island.open("usage", split.bar.screenName, "pointer");
                     } else if (row.ask || !Agents.go(row.raw)) agentsPill.openPanel("pointer");
                 }
                 readonly property real maxCardW: Math.min(Theme.sp(380), Math.max(Theme.sp(220), split.width - 2 * Theme.s2))
-                width: Math.min(maxCardW, Math.max(Theme.sp(250), Math.min(Theme.sp(330), maxCardW)))
-                height: Math.ceil(agentsCol.implicitHeight) + 2 * Theme.s2
+                width: Math.min(maxCardW, Math.max(Theme.sp(260), Math.min(Theme.sp(340), maxCardW)))
+                height: Math.ceil(agentsCol.implicitHeight) + 2 * Theme.s3
                 x: Math.round(Math.max(Theme.s2, Math.min(split.width - width - Theme.s2, anchorPill.x + anchorPill.width / 2 - width / 2)))
                 y: Math.round(anchorPill.y + anchorPill.height + Theme.s1)
                 property real k: 0
@@ -1152,15 +1783,50 @@ Item {
                     xScale: Theme.reduceMotion ? 1 : 0.96 + 0.04 * hoverCard.k
                     yScale: xScale
                 }
-                MenuSurface { anchors.fill: parent; radius: Theme.r2 }
+                MenuSurface { anchors.fill: parent; radius: Theme.r3 }
                 FluidHighlight {
                     radius: Theme.r1
+                    inset: -Theme.s1
                     target: hoverCard.hot >= 0 && hoverCard.hot < fanRep.count ? fanRep.itemAt(hoverCard.hot) : null
                 }
                 Column {
                     id: agentsCol
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s3; rightMargin: Theme.s3 }
-                    spacing: 0
+                    spacing: Theme.s1
+                    Item {
+                        visible: hoverCard.headTitle !== ""
+                        width: parent.width
+                        height: visible ? Math.max(Theme.sp(22), headChip.visible ? headChip.height : headRow.implicitHeight) + Theme.s1 : 0
+                        Row {
+                            id: headRow
+                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            spacing: Theme.s1 + 2
+                            Icon {
+                                visible: hoverCard.headIcon !== ""
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: hoverCard.headIcon
+                                size: Theme.sp(Theme.tSub)
+                                color: hoverCard.headChipTone
+                            }
+                            Label {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: hoverCard.headTitle
+                                size: Theme.tSub; weight: Theme.wSemibold
+                                color: Theme.textPrimary
+                            }
+                        }
+                        Chip {
+                            id: headChip
+                            visible: hoverCard.headChipText !== ""
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            text: hoverCard.headChipText
+                            tone: hoverCard.headChipTone
+                        }
+                        Rectangle {
+                            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                            height: 1; color: Theme.edge(0)
+                        }
+                    }
                     Repeater {
                         id: fanRep
                         model: hoverCard.rows
@@ -1169,13 +1835,40 @@ Item {
                             required property var modelData
                             required property int index
                             width: agentsCol.width
+                            readonly property bool hasDetail: !!(fanRow.modelData.detail && fanRow.modelData.detail !== "")
                             readonly property real headH: Math.max(Theme.s5, Math.ceil(Math.max(rowLeft.implicitHeight, rowRight.implicitHeight)) + Theme.s1)
-                            height: headH + (askLine.visible ? askLine.implicitHeight + Theme.s1 : 0)
+                            readonly property bool barred: fanRow.modelData.bar !== undefined
+                            readonly property real detailY: headH
+                            readonly property real detailH: hasDetail ? detailLbl.implicitHeight + 2 : 0
+                            readonly property real barY: detailY + detailH + (barred ? 2 : 0)
+                            height: headH + detailH + (barred ? Theme.s2 + 2 : 0) + (askLine.visible ? askLine.implicitHeight + Theme.s1 : 0)
+                            Label {
+                                id: detailLbl
+                                visible: fanRow.hasDetail
+                                x: (fanRow.modelData.nested ? Theme.s4 : 0) + Theme.sp(14) + Theme.s1 + 2
+                                y: fanRow.detailY
+                                width: Math.max(Theme.sp(40), fanRow.width - x)
+                                text: fanRow.modelData.detail || ""
+                                size: Theme.tCaption
+                                color: Theme.textTertiary
+                                elide: Text.ElideRight
+                            }
+                            LevelBar {
+                                visible: fanRow.barred
+                                x: (fanRow.modelData.nested ? Theme.s4 : 0) + Theme.sp(14) + Theme.s1 + 2
+                                y: fanRow.barY
+                                width: Math.max(Theme.sp(40), parent.width - x)
+                                height: 4
+                                glide: false
+                                value: fanRow.modelData.bar || 0
+                                fillColor: fanRow.modelData.barTone || fanRow.modelData.tone
+                                trackColor: Theme.wash(2)
+                            }
                             AskLine {
                                 id: askLine
                                 visible: !!fanRow.modelData.ask
-                                y: fanRow.headH - Theme.s1 / 2
-                                x: Theme.sp(14) + Theme.s1 + 2
+                                y: fanRow.headH
+                                x: (fanRow.modelData.nested ? Theme.s4 : 0) + Theme.sp(14) + Theme.s1 + 2
                                 width: fanRow.width - x
                                 icon: fanRow.modelData.ask ? fanRow.modelData.ask.icon : ""
                                 text: fanRow.modelData.ask ? fanRow.modelData.ask.target : ""
@@ -1188,7 +1881,7 @@ Item {
                                 onClicked: hoverCard.choose(fanRow.modelData)
                             }
                             Accessible.role: Accessible.Button
-                            Accessible.name: fanRow.modelData.title + ", " + fanRow.modelData.state + (fanRow.modelData.ask ? ", " + fanRow.modelData.ask.verb + " " + fanRow.modelData.ask.target : "")
+                            Accessible.name: fanRow.modelData.title + (fanRow.modelData.state ? ", " + fanRow.modelData.state : "") + (fanRow.modelData.ask ? ", " + fanRow.modelData.ask.verb + " " + fanRow.modelData.ask.target : "")
                             Accessible.onPressAction: hoverCard.choose(fanRow.modelData)
                             Row {
                                 id: rowRight
@@ -1196,22 +1889,50 @@ Item {
                                 y: (fanRow.headH - height) / 2
                                 spacing: Theme.s1
                                 Rectangle {
+                                    visible: !!fanRow.modelData.state && !fanRow.modelData.minTarget
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: Theme.sp(6); height: width; radius: width / 2
                                     color: fanRow.modelData.tone
                                 }
                                 Label {
+                                    visible: !!fanRow.modelData.state && !fanRow.modelData.minTarget
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: fanRow.modelData.state
+                                    text: fanRow.modelData.state || ""
                                     size: Theme.tFootnote
                                     weight: fanRow.modelData.loud ? Theme.wSemibold : Theme.wMedium
                                     color: fanRow.modelData.loud ? fanRow.modelData.tone : Theme.textSecondary
                                     tabular: true
                                 }
+                                Item {
+                                    visible: !!fanRow.modelData.minTarget
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Theme.s5; height: Theme.s5
+                                    Icon {
+                                        anchors.centerIn: parent
+                                        name: "x"; size: Theme.sp(Theme.tCaption)
+                                        color: minCloseArea.containsMouse ? Theme.redText : Theme.textTertiary
+                                    }
+                                    MouseArea {
+                                        id: minCloseArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: mouse => { mouse.accepted = true; split.closeMinimized(fanRow.modelData.minTarget); }
+                                    }
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: "Close " + fanRow.modelData.title
+                                    Accessible.onPressAction: split.closeMinimized(fanRow.modelData.minTarget)
+                                }
+                            }
+                            Rectangle {
+                                visible: !!fanRow.modelData.nested
+                                x: Theme.s1 + 2; y: 0
+                                width: 1; height: parent.height
+                                color: Theme.edge(0)
                             }
                             Row {
                                 id: rowLeft
-                                anchors { left: parent.left; right: rowRight.left; rightMargin: Theme.s2 }
+                                anchors { left: parent.left; leftMargin: fanRow.modelData.nested ? Theme.s4 : 0; right: rowRight.left; rightMargin: Theme.s2 }
                                 y: (fanRow.headH - height) / 2
                                 spacing: Theme.s1 + 2
                                 Item {
@@ -1226,11 +1947,19 @@ Item {
                                         smooth: true; mipmap: true
                                     }
                                     Icon {
-                                        visible: !rowBrand.visible
+                                        visible: !rowBrand.visible && !fanRow.modelData.glyph
                                         anchors.centerIn: parent
                                         name: fanRow.modelData.icon || "robot"
                                         size: Theme.sp(12)
-                                        color: Theme.textSecondary
+                                        color: fanRow.modelData.loud ? fanRow.modelData.tone : Theme.textSecondary
+                                    }
+                                    Text {
+                                        visible: !rowBrand.visible && !!fanRow.modelData.glyph
+                                        anchors.centerIn: parent
+                                        textFormat: Text.PlainText
+                                        text: fanRow.modelData.glyph || ""
+                                        font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(12)
+                                        color: fanRow.modelData.loud ? fanRow.modelData.tone : Theme.textSecondary
                                     }
                                 }
                                 Label {
@@ -1245,13 +1974,39 @@ Item {
                             }
                         }
                     }
-                    Label {
-                        visible: hoverCard.more > 0
+                    Item {
+                        visible: hoverCard.footerLabel !== "" || hoverCard.footerAltLabel !== ""
                         width: parent.width
-                        text: "+" + hoverCard.more + " more"
-                        size: Theme.tFootnote
-                        color: Theme.textSecondary
-                        tabular: true
+                        height: visible ? Theme.sp(30) : 0
+                        Rectangle {
+                            anchors { left: parent.left; right: parent.right; top: parent.top }
+                            height: 1; color: Theme.edge(0)
+                        }
+                        Row {
+                            anchors { left: parent.left; bottom: parent.bottom }
+                            spacing: Theme.s2
+                            Button {
+                                visible: hoverCard.footerLabel !== ""
+                                kind: "quiet"
+                                height: Theme.sp(26)
+                                size: Theme.tFootnote
+                                text: hoverCard.footerLabel
+                                onClicked: hoverCard.runFooter()
+                            }
+                            Button {
+                                visible: hoverCard.footerAltLabel !== ""
+                                kind: "quiet"
+                                height: Theme.sp(26)
+                                size: Theme.tFootnote
+                                text: hoverCard.footerAltLabel
+                                onClicked: hoverCard.runFooterAlt()
+                            }
+                        }
+                        KeyCap {
+                            visible: hoverCard.isMin
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter; verticalCenterOffset: 2 }
+                            text: "Super+Alt+O"
+                        }
                     }
                 }
             }

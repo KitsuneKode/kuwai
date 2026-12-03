@@ -9,13 +9,15 @@ Rectangle {
     id: chip
     property string text
     property string glyph: ""
+    property string icon: ""
+    readonly property bool marked: glyph !== "" || icon !== ""
     property color tone: Theme.textSecondary
     property real maxWidth: 0
     readonly property color ink: Qt.tint(tone, Qt.alpha(Theme.textPrimary, 0.24))
 
     implicitHeight: Theme.sp(22)
     implicitWidth: {
-        const natural = (chip.glyph !== "" ? glyphText.implicitWidth + Theme.s1 : 0) + label.implicitWidth + Theme.s4;
+        const natural = (chip.marked ? glyphText.implicitWidth + Theme.s1 : 0) + label.implicitWidth + Theme.s4;
         return maxWidth > 0 ? Math.min(natural, maxWidth) : natural;
     }
     radius: height / 2
@@ -25,19 +27,19 @@ Rectangle {
         id: row
         anchors.centerIn: parent
         spacing: Theme.s1
-        Text {
+        Icon {
             id: glyphText
-            textFormat: Text.PlainText
-            visible: chip.glyph !== ""
+            visible: chip.marked
             anchors.verticalCenter: parent.verticalCenter
-            text: chip.glyph
-            font.family: Theme.fontGlyph; font.pixelSize: Theme.tCaption
+            name: chip.icon
+            nerd: chip.glyph
+            size: Theme.sp(Theme.tCaption)
             color: chip.ink
         }
         Label {
             id: label
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, Math.max(0, chip.width - Theme.s4 - (chip.glyph !== "" ? glyphText.implicitWidth + Theme.s1 : 0)))
+            width: Math.min(implicitWidth, Math.max(0, chip.width - Theme.s4 - (chip.marked ? glyphText.implicitWidth + Theme.s1 : 0)))
             elide: Text.ElideRight
             text: chip.text
             size: Theme.tFootnote

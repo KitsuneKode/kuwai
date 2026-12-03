@@ -47,8 +47,15 @@ SHELL_DIR="$KUWAI/shell"
 . "$KUWAI/lib/hyde.sh"
 
 ipc() {
-    local dir=$SHELL_DIR st="${XDG_DATA_HOME:-$HOME/.local/share}/kuwai/shell"
-    if [ "$dir" != "$st" ] && [ -f "$st/shell.qml" ] && ! timeout 3 qs ipc -p "$dir" show >/dev/null 2>&1; then dir=$st; fi
+    local dir=$SHELL_DIR st="${XDG_DATA_HOME:-$HOME/.local/share}/kuwai/shell" live=""
+    if ! timeout 3 qs ipc -p "$dir" show >/dev/null 2>&1; then
+        if [ "$dir" != "$st" ] && [ -f "$st/shell.qml" ] && timeout 3 qs ipc -p "$st" show >/dev/null 2>&1; then
+            dir=$st
+        else
+            live=$(qs list --all --json 2>/dev/null | jq -r '[.[] | select(.config_path | endswith("/shell/shell.qml"))][0].config_path // empty')
+            [ -n "$live" ] && dir=$(dirname "$live")
+        fi
+    fi
     timeout 3 qs ipc -p "$dir" call "$@" 2>/dev/null
 }
 
@@ -219,6 +226,36 @@ switch_to() {
     exec "$1/bin/kuwai-shell"
 }
 
+known_commands() {
+    sed -n '/^case \${1:-[a-z]*} in$/,/^esac$/p' "$KUWAI/bin/kuwai" "$KUWAI/bin/kuwai-ctl" \
+        | grep -oE '^    [a-z][a-z|-]*\)' | tr -d ' )' | tr '|' '\n' | grep -v '^-' | sort -u
+}
+
+unknown_command() {
+    local near
+    near=$(known_commands | awk -v typed="$1" '
+        function dist(a, b,   i, j, la, lb, d, cost, best) {
+            la = length(a); lb = length(b)
+            for (i = 0; i <= la; i++) d[i, 0] = i
+            for (j = 0; j <= lb; j++) d[0, j] = j
+            for (i = 1; i <= la; i++) for (j = 1; j <= lb; j++) {
+                cost = substr(a, i, 1) == substr(b, j, 1) ? 0 : 1
+                best = d[i-1, j] + 1
+                if (d[i, j-1] + 1 < best) best = d[i, j-1] + 1
+                if (d[i-1, j-1] + cost < best) best = d[i-1, j-1] + cost
+                d[i, j] = best
+            }
+            return d[la, lb]
+        }
+        { n = dist(typed, $0); if (n < bestn || bestn == "") { bestn = n; best = $0 } }
+        END { limit = length(typed) > 4 ? 2 : 1; if (bestn != "" && bestn <= limit) print best }')
+    if [ -n "$near" ]; then
+        printf "kuwai: no command '%s' (did you mean '%s'? kuwai help lists them)\n" "$1" "$near" >&2
+    else
+        printf "kuwai: no command '%s' (kuwai help lists them)\n" "$1" >&2
+    fi
+}
+
 case ${1:-} in
     channel)
         mkdir -p "$STATE_DIR"
@@ -242,12 +279,18 @@ case ${1:-} in
             echo "kuwai: kuwai-check failed (above); fix it, or kuwai promote --force" >&2
             exit 1
         fi
+        head=$(git -C "$dev" rev-parse HEAD) || exit 1
+        if [ "${2:-}" = --force ]; then
+            echo "kuwai: --force: tests not run"
+        elif [ -x "$dev/bin/kuwai-gate" ] && ! "$dev/bin/kuwai-gate" "$head" --repo "$dev" --since "$(git -C "$STABLE" rev-parse HEAD)"; then
+            echo "kuwai: a test failed on $(git -C "$dev" log --oneline -1 "$head") (above); stable left as it is; fix it, or kuwai promote --force" >&2
+            exit 1
+        fi
         if ! bak=$("$dev/bin/kuwai-backup" auto "before promote" 2>&1) && [ "${2:-}" != --force ]; then
             printf '%s\n' "$bak" >&2
             echo "kuwai: no snapshot of your files could be taken (above); fix it, or kuwai promote --force" >&2
             exit 1
         fi
-        head=$(git -C "$dev" rev-parse HEAD) || exit 1
         if command -v /usr/lib/qt6/bin/qmllint >/dev/null; then
             bad=""
             for f in $(git -C "$dev" diff --name-only "$(git -C "$STABLE" rev-parse HEAD)" "$head" -- '*.qml'); do
@@ -554,17 +597,38 @@ case ${1:-} in
         dir="${XDG_DATA_HOME:-$HOME/.local/share}/kuwai-data/screensavers"
         case ${2:-} in
             add)
-                src=${3:-}; [ -f "$src" ] || { echo "usage: kuwai saver add FILE [name]" >&2; exit 2; }
-                name=${4:-$(basename "${src%.*}")}; name=$(printf '%s' "$name" | tr 'A-Z ' 'a-z-' | tr -cd 'a-z0-9-')
+                shift 2
+                secs=15
+                while [ "${1:-}" = --seconds ]; do
+                    secs=${2:-}
+                    printf '%s' "$secs" | grep -Eq '^[0-9]+$' || { echo "kuwai: --seconds must be a non-negative integer" >&2; exit 2; }
+                    shift 2
+                done
+                src=${1:-}; [ -f "$src" ] || { echo "usage: kuwai saver add [--seconds N] FILE [name]" >&2; exit 2; }
+                name=${2:-$(basename "${src%.*}")}; name=$(printf '%s' "$name" | tr 'A-Z ' 'a-z-' | tr -cd 'a-z0-9-')
                 [ -n "$name" ] || { echo "kuwai: give it a name (letters, digits, -)" >&2; exit 2; }
                 mkdir -p "$dir"
                 stage=$(mktemp -d "$dir/.saver.XXXXXX") || exit 1
                 trap 'rm -f -- "$stage/film.mp4" "$stage/still.jpg"; rmdir -- "$stage"' EXIT
+                trim=()
+                [ "$secs" -gt 0 ] && trim=(-t "$secs")
+                src_dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 -- "$src" 2>/dev/null || true)
+                eff_dur=$(awk -v d="${src_dur:-0}" -v s="$secs" 'BEGIN{if(s>0 && (d<=0 || s<d)) d=s; printf "%.3f", d*2.0}')
+                fade_s=1.5
+                if awk -v d="$eff_dur" -v f="$fade_s" 'BEGIN{exit !(d > 2*f + 1.0)}'; then
+                    off=$(awk -v d="$eff_dur" -v f="$fade_s" 'BEGIN{printf "%.3f", d - 2*f}')
+                    sfilt="[0:v]scale='min(2560,iw)':-2,setpts=2.0*PTS,fps=24,eq=brightness=-0.03:saturation=0.9,split[x][y];[x]trim=start=${fade_s},setpts=PTS-STARTPTS[a];[y]trim=end=${fade_s},setpts=PTS-STARTPTS[b];[a][b]xfade=transition=fade:duration=${fade_s}:offset=${off},format=yuv420p[v]"
+                else
+                    sfilt="[0:v]scale='min(2560,iw)':-2,setpts=2.0*PTS,fps=24,eq=brightness=-0.03:saturation=0.9,format=yuv420p[v]"
+                fi
                 echo "making $dir/$name.mp4 (a seamless half-speed loop)…"
-                ffmpeg -nostdin -v error -y -i "$src" -filter_complex \
-                    "[0:v]scale='min(2560,iw)':-2,setpts=2.0*PTS,fps=24,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1,eq=brightness=-0.03:saturation=0.9,format=yuv420p[v]" \
+                ffmpeg -nostdin -v error -y "${trim[@]}" -i "$src" -filter_complex "$sfilt" \
                     -map "[v]" -an -c:v libx264 -preset slow -crf 23 -maxrate 7M -bufsize 14M -g 48 -movflags +faststart "$stage/film.mp4" \
-                    && ffmpeg -nostdin -v error -y -ss 4 -i "$stage/film.mp4" -frames:v 1 -vf scale=480:-2 -q:v 3 "$stage/still.jpg" \
+                    && {
+                        out_dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 -- "$stage/film.mp4" 2>/dev/null || true)
+                        seek=$(awk -v d="${out_dur:-0}" 'BEGIN{s=d/3.0; if(s>4) s=4; if(s<0) s=0; printf "%.2f", s}')
+                        ffmpeg -nostdin -v error -y -ss "$seek" -i "$stage/film.mp4" -frames:v 1 -vf scale=480:-2 -q:v 3 "$stage/still.jpg"
+                    } \
                     && mv -fT -- "$stage/film.mp4" "$dir/$name.mp4" \
                     && { [ ! -s "$stage/still.jpg" ] || mv -fT -- "$stage/still.jpg" "$dir/$name.jpg"; } \
                     && echo "✓ $name: pick it in Themes → Screensaver (or: kuwai set screensaverClip $name; kuwai set screensaverStyle night)" ;;
@@ -620,5 +684,7 @@ case ${1:-} in
             open) ipc assistant open ;;
             *)    ipc assistant toggle ;;
         esac ;;
-    *) usage; exit 2 ;;
+    help|-h|--help) usage ;;
+    "") usage; exit 2 ;;
+    *) unknown_command "$1"; exit 2 ;;
 esac

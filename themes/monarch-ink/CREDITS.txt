@@ -1,0 +1,10 @@
+Monarch Ink wallpapers: picked from wallhaven.cc (2560x1440 or larger, a calm dark strip along the top for the island),
+checked by eye. Each belongs to its author; the page for each is below. kuwai does not ship them:
+`kuwai-theme install` downloads them to your machine for personal use.
+
+  https://wallhaven.cc/w/2yp2xx   Solo Leveling (fan art)
+  https://wallhaven.cc/w/l399wq   Solo Leveling (fan art)
+  https://wallhaven.cc/w/g7652e   Solo Leveling (fan art)
+  https://wallhaven.cc/w/j3pwvp   Solo Leveling (fan art)
+  https://wallhaven.cc/w/v9kdo5   Solo Leveling (fan art)
+  https://wallhaven.cc/w/og6wom   Ui_uiiiiiiiii

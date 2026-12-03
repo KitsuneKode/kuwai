@@ -9,10 +9,12 @@ Prints one line per check, `ok|warn|bad<TAB>message`, and exits 1 when any is ba
   warn  Hyprland holds more than 1.5 GB (PSS + swap); voxtype more than 800 MB
   warn  Hyprland's event loop fell more than a second behind (its log, last 4 MB)
   warn  the journal no longer reaches back to this boot's start (the login's logs are gone)
+  bad   the user manager carries a Node-only or test variable (ELECTRON_RUN_AS_NODE, PYTEST_*, a kuwai-pytest path)
 
   kuwai-stack-health [--shell-log PATH] [--hypr-log PATH]
 
-KUWAI_PROC, KUWAI_SYS and KUWAI_PACMAN_LOCAL replace /proc, /sys and /var/lib/pacman/local (for tests).
+KUWAI_PROC, KUWAI_SYS and KUWAI_PACMAN_LOCAL replace /proc, /sys and /var/lib/pacman/local (for tests);
+KUWAI_MANAGER_ENV is a file read instead of asking the user manager.
 """
 import glob
 import os
@@ -31,6 +33,7 @@ SWAP_FREE_MIN = 0.10
 LAG_LIMIT_MS = 1000
 TAIL_BYTES = 4 << 20
 JOURNAL_GAP_S = 600
+NODE_ONLY = ("ELECTRON_RUN_AS_NODE", "ELECTRON_NO_ASAR", "ELECTRON_NO_ATTACH_CONSOLE", "ELECTRON_ENABLE_LOGGING", "ELECTRON_ENABLE_STACK_DUMPING", "ELECTRON_LOG_FILE", "NODE_OPTIONS")
 
 
 def read(path, limit=None):
@@ -172,6 +175,31 @@ def journal_reach():
     return ("ok", "the journal still holds this boot's start")
 
 
+def manager_env():
+    """Variables in the user manager that every app it starts inherits and that only belong to a
+    Node tool or a test run (2026-11-30: ELECTRON_RUN_AS_NODE made every Electron app plain Node)."""
+    path = os.environ.get("KUWAI_MANAGER_ENV")
+    if path:
+        text = read(path).decode(errors="replace")
+    else:
+        try:
+            r = subprocess.run(["systemctl", "--user", "show-environment"], capture_output=True, text=True, timeout=3)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        if r.returncode != 0:
+            return None
+        text = r.stdout
+    stray = []
+    for line in text.splitlines():
+        name, _, value = line.partition("=")
+        if name in NODE_ONLY or name.startswith("PYTEST_") or "kuwai-pytest" in value:
+            stray.append(name)
+    if not stray:
+        return ("ok", "user manager: nothing from a Node tool or a test run")
+    return ("bad", f"user manager carries {', '.join(stray)}: every app it starts inherits it (Electron apps run as plain Node)"
+                   f" · fix: systemctl --user unset-environment {' '.join(stray)}")
+
+
 def main(argv):
     shell_log = hypr_log = None
     args = iter(argv)
@@ -194,6 +222,7 @@ def main(argv):
         process_memory("voxtype", VOXTYPE_LIMIT_MB, "kuwai-dictation restart gives it back when idle"),
         hyprland_lag(hypr_log),
         journal_reach(),
+        manager_env(),
     ]
     bad = False
     for result in filter(None, results):

@@ -19,7 +19,7 @@ Singleton {
     readonly property var off: P.off(instances)
     readonly property var unchecked: P.unchecked(instances)
     readonly property int unreadable: instances.filter(p => p.status === "unavailable").length
-    readonly property string troubleLine: P.line(trouble, p => brandLabel(p.id))
+    readonly property string troubleLine: P.line(trouble, p => brandLabel(p.id), instances.map(p => P.label(p, brandLabel(p.id))))
 
     function of(id) { return byId[String(id || "")] || null; }
     function agentOf(id) {
@@ -27,8 +27,15 @@ Singleton {
         return Agents.t3Agent(p && p.driver && p.driver !== "acpRegistry" ? p.driver : id);
     }
     function brandLabel(id) { return Kittymux.agentLabel(agentOf(id)); }
-    function name(id) { return P.label(of(id), brandLabel(id)); }
+    function name(id) { return P.distinct(P.label(of(id), brandLabel(id)), String(id || ""), instances.map(p => P.label(p, brandLabel(p.id)))); }
     function why(p) { return P.why(p); }
+    function detail(p) { return P.detail(p); }
+    function action(p) { return P.action(p); }
+    function fix(p) {
+        if (T3Code.alive) { T3Code.focus(); return; }
+        const entry = DesktopEntries.heuristicLookup("t3code");
+        if (entry) Apps.launch(entry);
+    }
     function roomFor(id) {
         const accounts = [];
         for (const pr of Limits.providers || []) for (const a of pr.accounts || []) accounts.push(a);

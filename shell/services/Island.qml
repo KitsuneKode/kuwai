@@ -87,23 +87,44 @@ Singleton {
     }
     readonly property bool desktops: workspaceModel === "desktops"
 
-    // A password prompt is waiting (kuwai's polkit agent, shell-auth, writes
-    // what is asking and on which screen; nothing typed ever comes here).
-    // The island shows a lock chip on every screen; a click brings the prompt
-    // to that screen (auth-summon).
+    // A password prompt is waiting (kuwai's polkit agent, shell-auth, serves
+    // status over a 0600 SO_PEERCRED Unix socket via kuwai-auth-ctl; nothing
+    // typed ever comes here). Click brings the prompt to that screen.
     readonly property string authPending: authLive ? AuthWords.believed(authWant, authCmd, authCgroup, Paths.root + "/shell-auth") : ""
     property string authScreen: ""
-    FileView {
-        path: Paths.runtime + "/kuwai/auth-pending"
-        watchChanges: true; printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            const l = text().split("\n");
-            root.authWant = (l[0] || "").trim();
-            root.authScreen = (l[1] || "").trim();
-            root.authPid = (l[2] || "").trim();
+    property bool authTucked: false
+    property int authWatchBackoffMs: 1000
+    Timer {
+        id: authWatchRestart
+        interval: root.authWatchBackoffMs
+        onTriggered: authWatcher.running = true
+    }
+    Process {
+        id: authWatcher
+        running: true
+        command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-auth-ctl", "watch"]
+        onStarted: root.authWatchBackoffMs = 1000
+        onExited: {
+            root.authWant = "";
+            root.authAlive = false;
+            authWatchRestart.interval = root.authWatchBackoffMs;
+            root.authWatchBackoffMs = Math.min(15000, root.authWatchBackoffMs * 2);
+            authWatchRestart.restart();
         }
-        onLoadFailed: { root.authWant = ""; root.authScreen = ""; root.authPid = ""; }
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: line => {
+                let d;
+                try { d = JSON.parse(line); } catch (e) { return; }
+                if (!d || typeof d !== "object") return;
+                root.authWant = String(d.pending || "").trim();
+                root.authScreen = String(d.screen || "").trim();
+                root.authPid = String(d.pid || "").trim();
+                root.authTucked = String(d.state || "").trim() === "tucked";
+                if (root.authWant && /^[0-9]+$/.test(root.authPid)) procFile.reload();
+                else if (!root.authWant) root.authAlive = false;
+            }
+        }
     }
     // Only believe it while that prompt process is alive (a crash mid-request
     // must not leave a lock in the island for good).
@@ -128,8 +149,12 @@ Singleton {
     property string authCgroup: ""
     Timer { interval: 4000; repeat: true; running: root.authWant !== ""; onTriggered: procFile.reload() }
     readonly property bool authLive: authWant !== "" && authAlive
-    FileView { id: summonFile; atomicWrites: true; path: Paths.runtime + "/kuwai/auth-summon"; printErrors: false }
-    function summonAuth(screenName) { summonFile.setText(screenName + "\n"); }
+    readonly property bool authShowing: authLive && !authTucked
+    function summonAuth(screenName) {
+        const s = String(screenName || "").trim();
+        if (!/^[A-Za-z0-9._-]{1,64}$/.test(s)) return;
+        Quickshell.execDetached([Paths.bin + "/kuwai-auth-ctl", "summon", s]);
+    }
     // Minimal island: reveal the resting details for a moment (Super+Alt+I, or
     // the pointer nearing the top edge by the island).
     // Super+Alt+I: on the screen you're looking at, the island opens its
@@ -303,6 +328,13 @@ Singleton {
     // Settings opens on this page (a SettingsPanel section id), then forgets it.
     property string settingsPage: ""
     function openSettings(page) { settingsPage = page || ""; open("settings", "", "key"); }
+    property string shortcutsQuery: ""
+    function openShortcuts(q) {
+        shortcutsQuery = String(q || "");
+        settingsPage = "shortcuts";
+        if (panel && screen) openOn("settings", screen, "key");
+        else open("settings", "", "key");
+    }
     property string systemTab: ""
     function openSystem(tab) {
         systemTab = tab || "";
@@ -370,23 +402,44 @@ Singleton {
         }
     }
 
+    signal unhideRequested()
+    signal restoreOneRequested(string key)
+    function unhide() { unhideRequested(); }
+    function restoreOne(key) { if (key) restoreOneRequested(key); }
+
     IpcHandler {
         target: "island"
         function toggle(panel: string): void { root.toggle(panel, "", "key"); }
         function open(panel: string): void { root.open(panel, "", "key"); }
-        // The launcher with text already in it: launch "= 20 usd to yen", launch ">set".
         function launch(text: string): void { root.openWith(text); }
         function close(): void { root.close(); }
         function back(): void { root.back(); }
         function settings(page: string): void { root.openSettings(page); }
         function themes(mode: string): void { root.themes(mode || "themes"); }
+        function menu(): void { root.toggleNotchMenu(""); }
+        function unhide(): void { root.unhide(); }
+        function restore(key: string): void { root.restoreOne(key); }
         function state(): string { return root.panel ? root.panel + " " + root.screen : "none"; }
+    }
+
+    function closeSpecial() {
+        for (const m of Hyprland.monitors.values) {
+            const sp = m.lastIpcObject && m.lastIpcObject.specialWorkspace;
+            const raw = sp && sp.name ? String(sp.name) : "";
+            const shortName = raw.replace(/^special:/, "");
+            if (shortName && /^[A-Za-z0-9._-]+$/.test(shortName)) {
+                Hyprland.dispatch("hl.dsp.workspace.toggle_special(" + JSON.stringify(shortName) + ")");
+            }
+        }
     }
 
     Timer {
         id: focusNew
         property string addr: ""
         interval: 120
-        onTriggered: Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})")
+        onTriggered: {
+            root.closeSpecial();
+            Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})");
+        }
     }
 }

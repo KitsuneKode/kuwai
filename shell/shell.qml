@@ -73,11 +73,12 @@ ShellRoot {
     ClipboardPanel {}
     IslandBar {}
     Lock { id: lockMod }
+    readonly property var _look: Look
     Binding { target: MemLog; property: "locked"; value: lockMod.locked }
     GoodbyeOverlay {}
     LiveWallpaper { id: liveWallpaper }
-    Binding { target: MemLog; property: "wallpaperState"; value: liveWallpaper.video === "" ? "off" : liveWallpaper.obscured ? "hidden" : "eligible" }
-    Screensaver {}
+    Binding { target: MemLog; property: "wallpaperState"; value: !liveWallpaper.selected ? "off" : liveWallpaper.obscured ? "hidden" : "eligible" }
+    Screensaver { video: liveWallpaper.picked }
     Blank {}
     Overview {}
     VoxtypeHost { id: voxHost }

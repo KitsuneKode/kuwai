@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Read-only A/B performance and power measurement harness for kuwai."""
+import argparse
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+
+def read_text(path, default=""):
+    try:
+        return Path(path).read_text().strip()
+    except OSError:
+        return default
+
+
+def parse_psi(kind):
+    out = {}
+    for line in read_text(f"/proc/pressure/{kind}").splitlines():
+        parts = line.split()
+        if not parts:
+            continue
+        row = {}
+        for item in parts[1:]:
+            if "=" in item:
+                k, v = item.split("=", 1)
+                row[k] = float(v) if "." in v else int(v)
+        out[parts[0]] = row
+    return out
+
+
+def parse_vmstat():
+    wanted = {
+        "pswpin", "pswpout", "pgmajfault", "allocstall_normal", "allocstall_movable",
+        "kswapd_low_wmark_hit_quickly", "compact_stall", "thp_fault_alloc", "thp_fault_fallback",
+    }
+    out = {}
+    for line in read_text("/proc/vmstat").splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0] in wanted:
+            out[parts[0]] = int(parts[1])
+    return out
+
+
+def read_rapl():
+    out = {}
+    for d in sorted(glob.glob("/sys/class/powercap/intel-rapl:*")):
+        name = read_text(f"{d}/name")
+        val = read_text(f"{d}/energy_uj")
+        if name and val.isdigit():
+            out[os.path.basename(d)] = {"name": name, "energy_uj": int(val)}
+    return out
+
+
+def read_nvme():
+    out = {}
+    for d in sorted(glob.glob("/sys/block/nvme*")):
+        dev = os.path.basename(d)
+        sched = read_text(f"{d}/queue/scheduler")
+        m = re.search(r"\[([^\]]+)\]", sched)
+        ctrl = re.sub(r"n\d+$", "", dev)
+        out[dev] = {
+            "scheduler": m.group(1) if m else sched,
+            "pm_qos_us": read_text(f"/sys/class/nvme/{ctrl}/power/pm_qos_latency_tolerance_us"),
+        }
+    return out
+
+
+def read_nvidia():
+    gpus = sorted(glob.glob("/proc/driver/nvidia/gpus/*"))
+    if not gpus:
+        return {}
+    bdf = os.path.basename(gpus[0])
+    status = read_text(f"/sys/bus/pci/devices/{bdf}/power/runtime_status")
+    power_txt = read_text(f"{gpus[0]}/power")
+    m = re.search(r"Runtime D3 status:\s*(.+)", power_txt)
+    info = {"bdf": bdf, "runtime_status": status, "rtd3": m.group(1).strip() if m else ""}
+    if status == "active":
+        try:
+            r = subprocess.run(
+                ["nvidia-smi", "--query-gpu=pstate,power.draw,temperature.gpu,memory.used",
+                 "--format=csv,noheader,nounits"],
+                capture_output=True, text=True, timeout=5,
+            )
+            if r.returncode == 0 and r.stdout.strip():
+                vals = [v.strip() for v in r.stdout.strip().splitlines()[0].split(",")]
+                if len(vals) >= 4:
+                    info.update({
+                        "pstate": vals[0],
+                        "power_w": float(vals[1]) if vals[1] != "[N/A]" else None,
+                        "temp_c": float(vals[2]) if vals[2] != "[N/A]" else None,
+                        "vram_mib": float(vals[3]) if vals[3] != "[N/A]" else None,
+                    })
+        except (OSError, subprocess.SubprocessError, ValueError):
+            pass
+    return info
+
+
+def read_fans_temps():
+    fans = []
+    temps = {}
+    for h in sorted(glob.glob("/sys/class/hwmon/hwmon*")):
+        name = read_text(f"{h}/name")
+        if name in ("legion_hwmon", "coretemp", "k10temp"):
+            t1 = read_text(f"{h}/temp1_input")
+            if t1.isdigit():
+                temps[name] = round(int(t1) / 1000.0, 1)
+            for f in sorted(glob.glob(f"{h}/fan*_input")):
+                v = read_text(f)
+                if v.isdigit():
+                    fans.append(int(v))
+    return {"temps_c": temps, "fans_rpm": fans}
+
+
+def snapshot(label):
+    up_txt = read_text("/proc/uptime").split()
+    uptime_s = float(up_txt[0]) if up_txt else 0.0
+    bat_w = None
+    for b in sorted(glob.glob("/sys/class/power_supply/BAT*/power_now")):
+        v = read_text(b)
+        if v.isdigit():
+            bat_w = round(int(v) / 1e6, 2)
+            break
+    swaps = []
+    for line in read_text("/proc/swaps").splitlines()[1:]:
+        parts = line.split()
+        if len(parts) >= 5:
+            swaps.append({"name": parts[0], "size_kb": int(parts[2]), "used_kb": int(parts[3]), "prio": int(parts[4])})
+    return {
+        "label": label,
+        "ts": time.time(),
+        "mono_s": time.monotonic(),
+        "uptime_s": uptime_s,
+        "kernel": os.uname().release,
+        "platform_profile": read_text("/sys/firmware/acpi/platform_profile"),
+        "cpufreq_governor": read_text("/sys/devices/system/cpu/cpufreq/policy0/scaling_governor"),
+        "epp": read_text("/sys/devices/system/cpu/cpufreq/policy0/energy_performance_preference"),
+        "cpuidle_governor": read_text("/sys/devices/system/cpu/cpuidle/current_governor"),
+        "swappiness": read_text("/proc/sys/vm/swappiness"),
+        "tcp_cc": read_text("/proc/sys/net/ipv4/tcp_congestion_control"),
+        "qdisc": read_text("/proc/sys/net/core/default_qdisc"),
+        "zswap_enabled": read_text("/sys/module/zswap/parameters/enabled"),
+        "mglru_min_ttl_ms": read_text("/sys/kernel/mm/lru_gen/min_ttl_ms"),
+        "swaps": swaps,
+        "psi": {k: parse_psi(k) for k in ("cpu", "memory", "io")},
+        "vmstat": parse_vmstat(),
+        "rapl": read_rapl(),
+        "battery_w": bat_w,
+        "nvidia": read_nvidia(),
+        "thermals": read_fans_temps(),
+        "nvme": read_nvme(),
+    }
+
+
+def compute_diff(a, b):
+    dt = max(0.001, b["ts"] - a["ts"])
+    vm = {}
+    for k in set(a.get("vmstat", {})) | set(b.get("vmstat", {})):
+        delta = b.get("vmstat", {}).get(k, 0) - a.get("vmstat", {}).get(k, 0)
+        vm[k] = {"delta": delta, "per_min": round(delta * 60.0 / dt, 2)}
+    psi = {}
+    for kind in ("cpu", "memory", "io"):
+        pa = a.get("psi", {}).get(kind, {})
+        pb = b.get("psi", {}).get(kind, {})
+        psi[kind] = {
+            level: round((pb.get(level, {}).get("total", 0) - pa.get(level, {}).get("total", 0)) / 1000.0, 2)
+            for level in ("some", "full")
+            if level in pa and level in pb
+        }
+    watts = {}
+    for k, va in a.get("rapl", {}).items():
+        vb = b.get("rapl", {}).get(k)
+        if vb and vb["energy_uj"] >= va["energy_uj"]:
+            watts[va["name"]] = round((vb["energy_uj"] - va["energy_uj"]) / (dt * 1e6), 2)
+    return {
+        "from": a.get("label", ""),
+        "to": b.get("label", ""),
+        "elapsed_s": round(dt, 2),
+        "avg_watts": watts,
+        "psi_stall_ms": psi,
+        "vmstat": vm,
+        "thermals_b": b.get("thermals", {}),
+        "nvidia_b": b.get("nvidia", {}),
+    }
+
+
+def bench_dir():
+    base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local/state")
+    d = Path(base) / "kuwai" / "bench"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="kuwai-bench")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sp = sub.add_parser("snapshot")
+    sp.add_argument("label", nargs="?", default="snap")
+    sp.add_argument("--json", action="store_true")
+    dp = sub.add_parser("diff")
+    dp.add_argument("first")
+    dp.add_argument("second")
+    dp.add_argument("--json", action="store_true")
+    sub.add_parser("list")
+    args = ap.parse_args(argv)
+
+    if args.cmd == "snapshot":
+        safe = re.sub(r"[^A-Za-z0-9_.-]+", "-", args.label).strip("-") or "snap"
+        data = snapshot(safe)
+        path = bench_dir() / f"{int(data['ts'])}-{safe}.json"
+        path.write_text(json.dumps(data, indent=2) + "\n")
+        if args.json:
+            print(json.dumps({"path": str(path), "snapshot": data}))
+        else:
+            print(path)
+        return 0
+
+    if args.cmd == "list":
+        for p in sorted(bench_dir().glob("*.json")):
+            print(p)
+        return 0
+
+    if args.cmd == "diff":
+        a = json.loads(Path(args.first).read_text())
+        b = json.loads(Path(args.second).read_text())
+        res = compute_diff(a, b)
+        if args.json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(f"{res['from']} -> {res['to']} ({res['elapsed_s']} s)")
+            if res["avg_watts"]:
+                print("  avg_watts:", ", ".join(f"{k}={v}W" for k, v in res["avg_watts"].items()))
+            for k, v in res["psi_stall_ms"].items():
+                print(f"  psi_{k}_ms:", ", ".join(f"{lv}={ms}ms" for lv, ms in v.items()))
+            for k in ("pswpin", "pswpout", "allocstall_movable", "compact_stall", "kswapd_low_wmark_hit_quickly"):
+                if k in res["vmstat"]:
+                    row = res["vmstat"][k]
+                    print(f"  {k}: +{row['delta']} ({row['per_min']}/min)")
+        return 0
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

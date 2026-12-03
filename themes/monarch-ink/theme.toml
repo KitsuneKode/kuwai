@@ -1,0 +1,15 @@
+schema = 1
+slug = "monarch-ink"
+name = "Monarch Ink"
+mode = "dark"
+accent = "#7b7dff"
+personal = true
+
+[wallpapers]
+band = [8, 50]
+
+# paired live wallpapers, Night screensaver clip, and calm lock/login frame
+[pair]
+live = ["8-shadow-army", "43-moonrise-grim-peaks"]
+saver = "grim-moonrise"
+lock = "02-shadow-horizon-lock"

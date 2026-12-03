@@ -55,7 +55,7 @@ Singleton {
     Component.onCompleted: desktopInit.running = true
     Timer {
         interval: 20000; repeat: true
-        running: !root.desktopPinned && root.desktopFeed.some(d => d && ["working", "waiting", "needs"].includes(d.state))
+        running: !Saver.screensOff && !root.desktopPinned && root.desktopFeed.some(d => d && ["working", "waiting", "needs"].includes(d.state))
         onTriggered: if (!desktopInit.running) desktopInit.running = true
     }
 
@@ -136,6 +136,7 @@ Singleton {
         const raw = String((it && (it.windowClass || it.window_class)) || "");
         const names = raw.replace(/^\^\(?/, "").replace(/\)?\$$/, "").replace(/\\/g, "").split("|").filter(n => n);
         if (!names.length || !names.every(n => /^[A-Za-z0-9._:@+-]+$/.test(n))) return false;
+        Island.closeSpecial();
         Hyprland.dispatch("hl.dsp.focus({window = [[class:^(" + names.map(n => n.replace(/\./g, "\\.")).join("|") + ")$]]})");
         return true;
     }

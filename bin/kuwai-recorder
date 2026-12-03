@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Standalone Kuwai Recorder application launcher."""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def main(argv):
+    if "--check" in argv:
+        from lib.recorder import engine
+        import gi
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, Gtk
+        from lib.recorder import app as rec_app
+        print(json.dumps({
+            "ok": True,
+            "gtk": f"{Gtk.get_major_version()}.{Gtk.get_minor_version()}",
+            "adw": f"{Adw.get_major_version()}.{Adw.get_minor_version()}",
+            "presets": [p["id"] for p in engine.PRESETS],
+            "app_class": rec_app.KuwaiRecorderApp.__name__,
+        }))
+        return 0
+    from lib.recorder.app import main as run_app
+    return run_app([sys.argv[0], *argv])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

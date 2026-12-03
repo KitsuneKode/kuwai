@@ -87,18 +87,17 @@ Item {
         onClicked: menu.open = false
     }
 
-    Rectangle {
+    Item {
         id: frame
         x: menu.lerp(menu.from.x, menu.toX, t.value)
         y: menu.lerp(menu.from.y, menu.toY, t.value)
         width: Math.max(1, menu.lerp(menu.from.width, menu.toW, t.value))
         height: Math.max(1, menu.lerp(menu.from.height, menu.toH, t.value))
-        radius: menu.lerp(menu.from.height / 2, Theme.r2, Math.min(1, t.value))
-        color: Theme.menuSurface
-        border.width: 1
-        border.color: Theme.menuEdge
+        property real radius: menu.lerp(menu.from.height / 2, Theme.r2, Math.min(1, t.value))
         opacity: Math.min(1, t.value * 4)
         clip: true
+
+        GlassCard { anchors.fill: parent; level: "menu"; radius: frame.radius; edgeColor: Theme.menuEdge }
 
         MouseArea { anchors.fill: parent }                           // clicks inside stay inside
 
@@ -164,8 +163,8 @@ Item {
                     MenuRow {
                         id: plate
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                        scale: pressed ? 0.97 : 1
-                        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                        scale: pressed ? Theme.pressScale : 1
+                        Behavior on scale { NumberAnimation { duration: pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         glyph: row.modelData.glyph || ""
                         text: row.modelData.label
                         keys: row.modelData.keys || []

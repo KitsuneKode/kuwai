@@ -64,6 +64,7 @@ KUWAI_STATE = os.path.join(STATE_HOME, "kuwai")
 LOOK_DIR = os.path.join(KUWAI_STATE, "look")
 STATE_WALLS = os.path.join(KUWAI_STATE, "wallpapers")
 WALL_LINK = os.path.join(KUWAI_STATE, "wallpaper")
+LOCK_WALL_LINK = os.path.join(KUWAI_STATE, "lock-wallpaper")
 PALETTE_CACHE = os.path.join(CACHE_HOME, "kuwai", "palettes")
 CUSTOM_TEMPLATES = os.path.join(CONFIG_HOME, "kuwai", "custom", "templates")
 CUSTOM_HOOKS = os.path.join(CONFIG_HOME, "kuwai", "custom", "hooks", "look-changed.d")
@@ -80,6 +81,8 @@ ALLOWED_THEME_FILES = {
     "kitty.theme",
     "ghostty.theme",
     "hypr.theme",
+    "rofi.theme",
+    "theme.dcol",
     "CREDITS.txt",
     "README.md",
     "wallpapers.tsv",
@@ -439,11 +442,41 @@ def reload_consumers(image=None, mode="dark", state=None, output=None):
         )
     if shutil.which("pkill"):
         subprocess.run(["pkill", "-USR1", "-x", "kitty"], stdin=subprocess.DEVNULL, capture_output=True)
-    sync_bin = os.path.join(ROOT, "greeter", "sync")
-    if os.path.isfile(sync_bin) and os.access(sync_bin, os.X_OK):
-        subprocess.run([sync_bin], stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+    sync_greeter()
     errors.extend(run_user_hooks(state))
     return errors
+
+
+def sync_greeter():
+    sync_bin = os.path.join(ROOT, "greeter", "sync")
+    if os.path.isfile(sync_bin) and os.access(sync_bin, os.X_OK):
+        try:
+            subprocess.Popen(
+                [sync_bin],
+                start_new_session=True,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except OSError:
+            pass
+
+
+def set_lock_wall_symlink(image):
+    os.makedirs(KUWAI_STATE, exist_ok=True)
+    if not image:
+        try:
+            os.unlink(LOCK_WALL_LINK)
+        except FileNotFoundError:
+            pass
+        return
+    tmp = LOCK_WALL_LINK + ".tmp"
+    try:
+        os.unlink(tmp)
+    except FileNotFoundError:
+        pass
+    os.symlink(os.path.realpath(image), tmp)
+    os.replace(tmp, LOCK_WALL_LINK)
 
 
 def with_lock(fn):
@@ -534,6 +567,8 @@ def cmd_record_wallpaper(image, mode, apply_live=True):
         cmd_focus_wallpaper(apply_live, wall=real, mode=mode)
     else:
         set_wall_symlink(real)
+    if apply_live:
+        sync_greeter()
     return 0
 
 
@@ -567,6 +602,10 @@ def cmd_theme(name, mode="theme", apply_live=True, keep_wall=False):
     if wall and not keep_wall:
         set_wall_symlink(wall)
         set_global_wall(STATE_HOME, wall)
+    if not keep_wall:
+        lock_stem = meta.get("pair.lock") or ""
+        lock_wall = find_named_wall(name, repo_dir, lock_stem) if lock_stem and repo_dir else ""
+        set_lock_wall_symlink(lock_wall)
     live_mode = meta.get("mode", "dark") if palette["mode"] == "theme" else palette["mode"]
     reload_errors = reload_consumers(wall if wall and not keep_wall else None, mode=live_mode, state=state) if apply_live else []
     return {"ok": True, "state": state, "palette": palette, "reloadErrors": reload_errors}
@@ -630,7 +669,7 @@ def validate_theme_tree(root_dir):
                 if fn not in ALLOWED_THEME_FILES:
                     raise SystemExit(f"kuwai-look: rejected disallowed file in theme: {rel_f}")
             elif rel_dir == "wallpapers":
-                if os.path.splitext(fn)[1].lower() not in IMAGE_EXTS:
+                if fn != "CREDITS.txt" and os.path.splitext(fn)[1].lower() not in IMAGE_EXTS:
                     raise SystemExit(f"kuwai-look: rejected non-image in wallpapers/: {rel_f}")
             else:
                 raise SystemExit(f"kuwai-look: rejected file path in theme: {rel_f}")
@@ -716,20 +755,68 @@ def cmd_import_omarchy(source, slug=None, dry_run=False):
     return payload
 
 
+def extract_local_source(source, dest_dir):
+    src = os.path.expanduser(source)
+    if os.path.isdir(src):
+        for root, dirs, files in os.walk(src, followlinks=False):
+            dirs[:] = [d for d in dirs if d != ".git"]
+            rel_dir = os.path.relpath(root, src)
+            for fn in files:
+                full_f = os.path.join(root, fn)
+                if os.path.islink(full_f):
+                    raise SystemExit(f"kuwai-look: rejected symlink in theme: {fn}")
+                out_f = os.path.join(dest_dir, fn) if rel_dir == "." else os.path.join(dest_dir, rel_dir, fn)
+                os.makedirs(os.path.dirname(out_f), exist_ok=True)
+                shutil.copyfile(full_f, out_f)
+        return "local-dir"
+    if os.path.isfile(src) and src.lower().endswith(".zip"):
+        import zipfile
+        total = 0
+        with zipfile.ZipFile(src, "r") as zf:
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                if (info.external_attr >> 16) & 0o170000 == 0o120000:
+                    raise SystemExit(f"kuwai-look: rejected symlink in zip: {info.filename}")
+                norm = os.path.normpath(info.filename)
+                if norm.startswith("..") or os.path.isabs(norm):
+                    raise SystemExit(f"kuwai-look: rejected unsafe path in zip: {info.filename}")
+                total += info.file_size
+                if info.file_size > THEME_FILE_MAX or total > THEME_MAX:
+                    raise SystemExit("kuwai-look: the theme is bigger than 200 MB; not installed")
+                out_f = os.path.join(dest_dir, norm)
+                os.makedirs(os.path.dirname(out_f), exist_ok=True)
+                with zf.open(info, "r") as zin, open(out_f, "wb") as zout:
+                    shutil.copyfileobj(zin, zout)
+        entries = [e for e in os.listdir(dest_dir) if not e.startswith(".")]
+        if len(entries) == 1 and os.path.isdir(os.path.join(dest_dir, entries[0])):
+            inner = os.path.join(dest_dir, entries[0])
+            for name in os.listdir(inner):
+                os.replace(os.path.join(inner, name), os.path.join(dest_dir, name))
+            os.rmdir(inner)
+        return "local-zip"
+    return None
+
+
 def cmd_install(source, slug=None):
     target_slug = derive_slug(source, slug)
     with tempfile.TemporaryDirectory(prefix="kuwai-theme-") as tmp:
         clone_dir = os.path.join(tmp, "repo")
-        r = subprocess.run(
-            ["git", "clone", "--depth", "1", "--single-branch", "--no-recurse-submodules",
-             "--config", "core.hooksPath=/dev/null", "--", source, clone_dir],
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, preexec_fn=clone_limits,
-        )
-        if r.returncode != 0:
-            too_big = r.returncode in (-25, 153) or "File size limit" in r.stderr
-            raise SystemExit("kuwai-look: the theme is bigger than 200 MB; not installed" if too_big
-                             else f"kuwai-look: git clone failed: {r.stderr.strip()}")
-        commit = subprocess.run(["git", "-C", clone_dir, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        os.makedirs(clone_dir, exist_ok=True)
+        local_kind = extract_local_source(source, clone_dir)
+        if local_kind is not None:
+            commit = local_kind
+        else:
+            r = subprocess.run(
+                ["git", "clone", "--depth", "1", "--single-branch", "--no-recurse-submodules",
+                 "--config", "core.hooksPath=/dev/null", "--", source, clone_dir],
+                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, preexec_fn=clone_limits,
+            )
+            if r.returncode != 0:
+                too_big = r.returncode in (-25, 153) or "File size limit" in r.stderr
+                raise SystemExit("kuwai-look: the theme is bigger than 200 MB; not installed" if too_big
+                                 else f"kuwai-look: git clone failed: {r.stderr.strip()}")
+            commit = subprocess.run(["git", "-C", clone_dir, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         safe_files = validate_theme_tree(clone_dir)
         raw, _ = theme_raw_from_dir(clone_dir)
         if raw is None or not raw.get("bg") or not raw.get("accent"):
@@ -876,6 +963,32 @@ def cmd_apply_variant(path, apply_live=True, mode=None, boundary=None):
     return 0
 
 
+def theme_pair(theme_dir):
+    import tomllib
+    for fn in ("kuwai.toml", "theme.toml"):
+        p = os.path.join(theme_dir, fn)
+        if not os.path.isfile(p):
+            continue
+        try:
+            with open(p, "rb") as fh:
+                data = tomllib.load(fh)
+        except (OSError, tomllib.TOMLDecodeError):
+            return {}
+        pair = data.get("pair")
+        if not isinstance(pair, dict):
+            return {}
+        out = {}
+        live = pair.get("live")
+        if isinstance(live, list):
+            out["live"] = [str(x) for x in live if isinstance(x, str) and x]
+        for key in ("saver", "lock"):
+            val = pair.get(key)
+            if isinstance(val, str) and val:
+                out[key] = val
+        return out
+    return {}
+
+
 def cmd_list(include_personal=False):
     state = load_json(os.path.join(LOOK_DIR, "state.json"), {})
     cur_theme = state.get("theme") or ""
@@ -899,7 +1012,7 @@ def cmd_list(include_personal=False):
         ansi = raw.get("ansi")
         swatch = [bg, ansi[1], ansi[3], ansi[2], ansi[6], ansi[4], ansi[5], fg] if ansi and len(ansi) >= 7 else [bg, accent, raw.get("secondary") or accent, raw.get("tertiary") or accent, fg]
         thumb = find_theme_wall(name, full)
-        themes.append({
+        entry = {
             "name": name,
             "path": full,
             "thumb": thumb,
@@ -909,7 +1022,11 @@ def cmd_list(include_personal=False):
             "fg": fg,
             "accent": accent,
             "palette": swatch,
-        })
+        }
+        pair = theme_pair(full)
+        if pair:
+            entry["pair"] = pair
+        themes.append(entry)
 
     walls = []
     seen = set()
@@ -962,6 +1079,7 @@ def cmd_list(include_personal=False):
             "palette": [],
         })
     monitors, screen_walls = connected_screen_walls(STATE_HOME, fallback_wall=cur_wall)
+    lock_wall = os.path.realpath(LOCK_WALL_LINK) if os.path.isfile(LOCK_WALL_LINK) else ""
     return {
         "schema": 1,
         "current": cur_theme,
@@ -969,6 +1087,7 @@ def cmd_list(include_personal=False):
         "modes": MODES,
         "themes": themes,
         "wallpapers": walls,
+        "lockWallpaper": lock_wall,
         "monitors": monitors,
         "screenWallpapers": screen_walls,
     }
@@ -1023,6 +1142,21 @@ def main(argv):
     if cmd == "set-wallpaper" and len(args) == 1:
         res = with_lock(lambda: cmd_set_wallpaper(args[0], mode=mode, apply_live=apply_live, output=output, fallback_wall=fallback_wall))
         print(json.dumps(res))
+        return 0
+    if cmd == "set-lock-wallpaper" and len(args) == 1:
+        if args[0] == "--follow":
+            with_lock(lambda: set_lock_wall_symlink(""))
+            if apply_live:
+                sync_greeter()
+            print(json.dumps({"ok": True, "lockWallpaper": ""}))
+            return 0
+        real = os.path.realpath(args[0])
+        if not os.path.isfile(real):
+            raise SystemExit(f"kuwai-look: no such image: {args[0]}")
+        with_lock(lambda: set_lock_wall_symlink(real))
+        if apply_live:
+            sync_greeter()
+        print(json.dumps({"ok": True, "lockWallpaper": real}))
         return 0
     if cmd == "restore" and not args:
         res = with_lock(lambda: cmd_restore(output=output, apply_live=apply_live))

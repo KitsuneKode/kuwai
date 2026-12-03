@@ -41,8 +41,8 @@ SettingsGroup {
                     required property var modelData
                     width: Theme.sp(52); height: width
                     activeFocusOnTab: true
-                    scale: area.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
-                    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    scale: area.pressed ? Theme.pressScaleSmall : 1
+                    Behavior on scale { NumberAnimation { duration: area.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     ClippingRectangle {
                         anchors.fill: parent
                         radius: width / 2

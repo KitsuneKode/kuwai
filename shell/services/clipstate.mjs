@@ -305,3 +305,48 @@ export function keysOf(b) {
     for (const p of b.pins) out.push("p:" + p.pin);
     return out;
 }
+
+/** @param {string} raw @param {number} nowSec @returns {{ active: boolean, id: string, since: number, target: string, pid: string }} */
+export function parseReaperRecording(raw, nowSec) {
+    const line = String(raw || "").trim().split("\n")[0] || "";
+    if (!line) return { active: false, id: "", since: 0, target: "", pid: "" };
+    const f = line.split("\t");
+    const id = (f[0] || "").trim();
+    if (!id) return { active: false, id: "", since: 0, target: "", pid: "" };
+    const parsedSince = f.length >= 2 ? Number(f[1]) : NaN;
+    const since = Number.isFinite(parsedSince) && parsedSince > 0 ? parsedSince : nowSec;
+    const target = f.length >= 3 ? f[2].trim() : "";
+    const rawPid = f.length >= 4 ? f[3].trim() : "";
+    const pid = /^[0-9]+$/.test(rawPid) ? rawPid : "";
+    return { active: true, id: id, since: since, target: target, pid: pid };
+}
+
+/** @param {string} cmdline @returns {boolean} */
+export function reaperCmdlineAlive(cmdline) {
+    return String(cmdline || "").indexOf("gpu-screen-recorder") >= 0;
+}
+
+/** A row of the shelf (only what this needs). @typedef {{ key: string, pin?: boolean }} Row */
+
+/** The card ↵ acts on. An empty `chosen` is the default; a chosen key that has left the list falls to
+ * `anchor` (its neighbour), else to the default. The default is the first card shown, except while
+ * browsing with pins first: then it is the newest copy, so ↵ pastes what you copied last either way.
+ * Derived, never stored: a list that refreshes after the panel opens can't leave it on a stale card.
+ * @param {Row[]} rows @param {string} chosen @param {string} anchor @param {boolean} anyFirst
+ * @returns {Row | null} */
+export function pick(rows, chosen, anchor, anyFirst) {
+    if (!rows.length) return null;
+    if (chosen) for (const r of rows) if (r.key === chosen) return r;
+    if (anchor) for (const r of rows) if (r.key === anchor) return r;
+    if (!anyFirst) for (const r of rows) if (!r.pin) return r;
+    return rows[0];
+}
+
+/** The key `step` cards away from the chosen one, held at the ends. @param {Row[]} rows @param {string} at
+ * @param {number} step @returns {string} */
+export function stepKey(rows, at, step) {
+    if (!rows.length) return "";
+    let i = -1;
+    for (let j = 0; j < rows.length; j++) if (rows[j].key === at) { i = j; break; }
+    return rows[Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i) + step))].key;
+}

@@ -15,6 +15,9 @@ status is ready, warning, disabled or error as T3 says, or "unavailable" when th
 is too big, or no longer has the shape above: never a guessed value. state is "none" without
 T3 Code's caches, "unavailable" when no file could be read.
 
+T3 Code leaves a cache file behind when an instance is removed, so only the instances its
+settings name (userdata/settings.json providerInstances, keys only) and its built-in ones (id ==
+driver) are shown; with no readable settings, every file is.
 A file is parsed again only when its size or time changes: the rest comes from
 ~/.cache/kuwai/providers.json, which holds only the kept fields.
 """
@@ -27,6 +30,7 @@ import tempfile
 HOME = os.path.expanduser("~")
 T3_HOME = os.environ.get("T3CODE_HOME") or os.path.join(HOME, ".t3")
 CACHES = os.path.join(T3_HOME, "caches")
+SETTINGS = os.path.join(T3_HOME, "userdata", "settings.json")
 CACHE_HOME = os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache")
 CACHE = os.path.join(CACHE_HOME, "kuwai", "providers.json")
 
@@ -128,6 +132,17 @@ def save_cache(files):
         pass
 
 
+def configured():
+    try:
+        if os.path.getsize(SETTINGS) > MAX_BYTES:
+            return None
+        with open(SETTINGS, encoding="utf-8") as f:
+            instances = json.load(f).get("providerInstances")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return set(instances) if isinstance(instances, dict) else None
+
+
 def read_all():
     if not os.path.isdir(CACHES):
         return {"state": "none", "providers": []}
@@ -153,6 +168,9 @@ def read_all():
         out.append(e)
     if files != old:
         save_cache(files)
+    ids = configured()
+    if ids is not None:
+        out = [e for e in out if e["id"] in ids or (e.get("driver") and e["id"] == e["driver"])]
     if not out:
         return {"state": "none", "providers": []}
     ok = any(e.get("status") != "unavailable" for e in out)

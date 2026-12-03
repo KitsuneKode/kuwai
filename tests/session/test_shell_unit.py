@@ -192,6 +192,7 @@ def test_the_session_environment_goes_over_whole_but_for_a_few(tmp_path):
     fake.mkdir()
     out = tmp_path / "args"
     stub(fake / "dbus-update-activation-environment", f'printf "%s\\n" "$@" >{out}; echo "$KUWAI_ENV_STAMP" >>{out}')
+    stub(fake / "systemctl", f'printf "%s\\n" "$*" >>{tmp_path / "systemctl"}')
     env = {"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path), "LIBVA_DRIVER_NAME": "nvidia",
            "HYPRLAND_CONFIG": "/x/hyprland.lua", "MULTI": "a\nb", "WAYLAND_DISPLAY": "wayland-1"}
     subprocess.run([REPO / "bin/kuwai-session-env", "12;rm"], env=env, check=True)

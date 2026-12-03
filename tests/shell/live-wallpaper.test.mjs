@@ -64,20 +64,25 @@ function liveSlot(overrides = {}) {
   const showExpr = qml.match(/readonly property bool showStill: (.*)/)[1];
   const wantExpr = qml.match(/readonly property string want: (.*)/)[1];
   const rootProps = { video: '/loop.mp4', viaMpv: true, obscured: false, batteryOk: true, ...overrides.root };
+  const slotObj = {
+    modelData: { name: 'DP-3' },
+    video: rootProps.video,
+    hasVideo: !!rootProps.video,
+    slotObscured: false,
+    shouldPlay: true,
+    released: false,
+    sent: 'play /loop.mp4',
+    frozenPath: '',
+    ...overrides.slot,
+  };
   const scope = {
     ...rootProps,
+    hasVideo: slotObj.hasVideo,
     root: rootProps,
+    LiveWallState: { ready: true, viaMpv: rootProps.viaMpv, ...overrides.LiveWallState },
     WallFx: { liveHeld: false, ...overrides.WallFx },
     ctl: { video: '/loop.mp4', running: false, again: false, wanted: '', command: [], ...overrides.ctl },
-    slot: {
-      modelData: { name: 'DP-3' },
-      slotObscured: false,
-      shouldPlay: true,
-      released: false,
-      sent: 'play /loop.mp4',
-      frozenPath: '',
-      ...overrides.slot,
-    },
+    slot: slotObj,
   };
   scope.shouldPlay = scope.slot.shouldPlay;
   scope.frozenPath = scope.slot.frozenPath;
@@ -116,4 +121,144 @@ test('parseFrozen records only the matching screen for the current video', () =>
   const stale = liveSlot({ root: { video: '/new.mp4' }, ctl: { video: '/old.mp4' } });
   stale.parseFrozen('DP-3 /run/frozen-DP-3.jpg\n');
   expect(stale.slot.frozenPath).toBe('');
+});
+
+test('interactive pond pauses over stdin when covered instead of respawning on workspace switch', () => {
+  const qml = read('shell/modules/wallpaper/LiveWallpaper.qml');
+  expect(qml).toMatch(/readonly property bool pondWanted:/);
+  expect(qml).toMatch(/readonly property bool pondPaused: covered/);
+  expect(qml).toMatch(/readonly property bool wantInteractive: pondWanted && \(pondStarted \|\| !pondPaused\)/);
+  expect(qml).toMatch(/stdinEnabled: true/);
+  expect(qml).toMatch(/pondProc\.write\(pondPaused \? "pause\\n" : "resume\\n"\)/);
+});
+
+test('interactive pond deep-cover sleep gates on still readiness, avoids uncover-before-exit crash backoff, and retries cleanly after genuine crash', () => {
+  const qml = read('shell/modules/wallpaper/LiveWallpaper.qml');
+  const expr = (re) => qml.match(re)[1];
+  const block = (re) => qml.match(re)[1];
+  const stillExpr = expr(/id: pondStillLoader\s+active: (.*)/);
+  const eligExpr = expr(/readonly property bool pondEligible: (.*)/);
+  const wantedExpr = expr(/readonly property bool pondWanted: (.*)/);
+  const wantExpr = expr(/readonly property bool wantInteractive: (.*)/);
+  const onEligibleBody = block(/onPondEligibleChanged:\s*if \(!pondEligible\) \{([\s\S]*?)\n            \}/);
+  const onWantedBody = block(/onPondWantedChanged:\s*if \(!pondWanted\) \{([\s\S]*?)\n            \}/);
+  const onRetryBody = block(/id: pondRetry;[^}]*onTriggered:\s*\{([^}]*)\}/);
+
+  const makePond = (overrides = {}) => {
+    const queued = [];
+    let retryRunning = false, retryStarts = 0, sleepStopStarts = 0, sleepStopStops = 0;
+    const state = {
+      interactive: true,
+      slotObscured: false,
+      pondPaused: true,
+      pondStarted: true,
+      pondReady: true,
+      pondSleeping: false,
+      pondStopping: false,
+      pondStillReady: false,
+      interactiveFailed: false,
+      ...overrides,
+    };
+    const scope = {
+      Theme: { reduceMotion: false },
+      batteryOk: true,
+      WallFx: { liveHeld: false },
+      pondProc: { running: true },
+      pondRetry: { restart() { retryRunning = true; retryStarts++; }, stop() { retryRunning = false; } },
+      pondSleep: { stop() {} },
+      pondSleepStop: { restart() { sleepStopStarts++; }, stop() { sleepStopStops++; } },
+      Qt: { callLater(fn) { queued.push(fn); } },
+    };
+    const evalExpr = (e) => new Function('s', `with(s){return ${e}}`)(scope);
+    let prevElig = null, prevWanted = null, prevWant = null;
+    const runBody = (b) => new Function('s', `with(s){${b}}`)(scope);
+    const reconcile = () => {
+      for (let guard = 0; guard < 8; guard++) {
+        const curElig = evalExpr(eligExpr);
+        const curWanted = evalExpr(wantedExpr);
+        const curWant = evalExpr(wantExpr);
+        let changed = false;
+        if (prevElig !== null && curElig !== prevElig) {
+          prevElig = curElig; changed = true;
+          if (!curElig) runBody(onEligibleBody);
+        } else prevElig = curElig;
+        if (prevWanted !== null && curWanted !== prevWanted) {
+          prevWanted = curWanted; changed = true;
+          if (!curWanted) runBody(onWantedBody);
+        } else prevWanted = curWanted;
+        if (prevWant !== null && curWant !== prevWant) {
+          prevWant = curWant; changed = true;
+          scope.syncPondProc();
+        } else prevWant = curWant;
+        if (!changed) return;
+      }
+      throw new Error('QML binding loop detected');
+    };
+    for (const k of Object.keys(state)) {
+      Object.defineProperty(scope, k, {
+        get: () => state[k],
+        set: (v) => { state[k] = v; reconcile(); },
+        enumerable: true,
+      });
+    }
+    Object.defineProperty(scope, 'pondEligible', { get: () => evalExpr(eligExpr), enumerable: true });
+    Object.defineProperty(scope, 'pondWanted', { get: () => evalExpr(wantedExpr), enumerable: true });
+    Object.defineProperty(scope, 'wantInteractive', { get: () => evalExpr(wantExpr), enumerable: true });
+    scope.slot = scope;
+    const fns = functions('shell/modules/wallpaper/LiveWallpaper.qml', ['syncPondProc', 'beginPondSleep', 'finishPondSleep', 'handlePondExited'], scope);
+    for (const n of ['syncPondProc', 'beginPondSleep', 'finishPondSleep', 'handlePondExited']) scope[n] = fns[n];
+    reconcile();
+    return {
+      scope,
+      fns,
+      queued,
+      fireRetry: () => { retryRunning = false; runBody(onRetryBody); reconcile(); },
+      state: () => ({ retryRunning, retryStarts, sleepStopStarts, sleepStopStops, stillActive: evalExpr(stillExpr) }),
+    };
+  };
+
+  const p1 = makePond();
+  expect(p1.scope.wantInteractive).toBe(true);
+  expect(p1.state().stillActive).toBe(false);
+  p1.fns.beginPondSleep();
+  expect(p1.scope.pondSleeping).toBe(true);
+  expect(p1.scope.pondStopping).toBe(false);
+  expect(p1.state().sleepStopStarts).toBe(1);
+  expect(p1.state().stillActive).toBe(true);
+
+  p1.scope.pondStillReady = true;
+  p1.fns.finishPondSleep();
+  expect(p1.scope.pondStopping).toBe(true);
+  expect(p1.scope.pondProc.running).toBe(false);
+  expect(p1.scope.wantInteractive).toBe(false);
+  expect(p1.state().stillActive).toBe(true);
+
+  p1.scope.pondPaused = false;
+  expect(p1.scope.wantInteractive).toBe(true);
+  p1.fns.handlePondExited();
+  expect(p1.scope.interactiveFailed).toBe(false);
+  expect(p1.state().retryStarts).toBe(0);
+  expect(p1.queued.length).toBe(1);
+  p1.queued[0]();
+  expect(p1.scope.pondProc.running).toBe(true);
+
+  const p2 = makePond({ pondPaused: false, pondStopping: false });
+  p2.scope.pondProc.running = false;
+  p2.fns.handlePondExited();
+  expect(p2.scope.interactiveFailed).toBe(true);
+  expect(p2.state().retryRunning).toBe(true);
+  expect(p2.state().retryStarts).toBe(1);
+  expect(p2.scope.pondProc.running).toBe(false);
+  p2.fireRetry();
+  expect(p2.scope.interactiveFailed).toBe(false);
+  expect(p2.scope.wantInteractive).toBe(true);
+  expect(p2.scope.pondProc.running).toBe(true);
+
+  const p3 = makePond({ pondPaused: false, pondStopping: false });
+  p3.scope.pondProc.running = false;
+  p3.fns.handlePondExited();
+  expect(p3.state().retryRunning).toBe(true);
+  p3.scope.interactive = false;
+  expect(p3.scope.interactiveFailed).toBe(false);
+  expect(p3.state().retryRunning).toBe(false);
 });

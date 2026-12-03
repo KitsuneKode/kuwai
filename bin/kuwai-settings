@@ -13,11 +13,14 @@ import math
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 import time
 
 SCHEMA_PATH = Path(__file__).resolve().parents[1] / 'shell/config/settings-schema.json'
+GREETER_SYNC = Path(__file__).resolve().parents[1] / 'greeter/sync'
+GREETER_SYNC_KEYS = frozenset({'clockFont', 'clock24', 'showSeconds', 'fontProfile', 'highContrast', 'textScale'})
 MAX_BYTES = 1024 * 1024
 
 
@@ -194,6 +197,13 @@ def main(argv=None):
             doc['_schemaVersion'] = contract['version']
             atomic_write(path, (json.dumps(doc, ensure_ascii=False, indent=2)+'\n').encode(), before)
             print(json.dumps(doc, ensure_ascii=False))
+        if args.key in GREETER_SYNC_KEYS and os.environ.get('KUWAI_NO_GREETER_SYNC') != '1':
+            if os.access('/var/lib/kuwai-greeter/home', os.W_OK) and GREETER_SYNC.is_file() and os.access(GREETER_SYNC, os.X_OK):
+                try:
+                    subprocess.Popen([str(GREETER_SYNC)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL, start_new_session=True)
+                except OSError:
+                    pass
         return 0
     except (OSError, ValueError) as error:
         print('settings: ' + str(error), file=sys.stderr)

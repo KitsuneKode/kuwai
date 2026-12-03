@@ -30,6 +30,15 @@ test('nothing switches when automatic is off or the daemon is missing', () => {
   expect(P.plan({ auto: true, available: false, sit: 'battery', previous: 'docked', profile: 'performance', prefs })).toBe(null);
 });
 
+test('a situation change while the daemon is unavailable is not recorded until it recovers', () => {
+  const down = P.step({ auto: true, available: false, sit: 'battery', previous: 'docked', profile: '', prefs });
+  expect(down).toEqual({ want: null, record: false });
+  const up = P.step({ auto: true, available: true, sit: 'battery', previous: 'docked', profile: 'performance', prefs });
+  expect(up).toEqual({ want: 'power-saver', record: true });
+  const steady = P.step({ auto: true, available: true, sit: 'battery', previous: 'battery', profile: 'power-saver', prefs });
+  expect(steady).toEqual({ want: null, record: false });
+});
+
 test('missing or broken preferences fall back to performance docked, power saver on battery', () => {
   expect(P.wanted('docked', {})).toBe('performance');
   expect(P.wanted('battery', { powerBattery: 'turbo' })).toBe('power-saver');
@@ -101,28 +110,4 @@ test('kuwai state lines: the last value of a key wins', () => {
   expect(P.stateValue('gpu=intel\nmode=focus\ngpu=nvidia\n', 'gpu')).toBe('nvidia');
   expect(P.stateValue('gpu_leakfix=off\n', 'gpu')).toBe('');
   expect(P.stateValue('', 'gpu')).toBe('');
-});
-
-test('a change while the daemon is away waits for it, and is applied once it is back', () => {
-  const away = P.advance({ auto: true, available: false, sit: 'battery', previous: 'docked', profile: 'performance', prefs });
-  expect(away).toEqual({ want: null, previous: 'docked', held: true });
-  const back = P.advance({ auto: true, available: true, sit: 'battery', previous: away.previous, profile: 'performance', prefs });
-  expect(back).toEqual({ want: 'power-saver', previous: 'battery', held: false });
-  const after = P.advance({ auto: true, available: true, sit: 'battery', previous: back.previous, profile: 'power-saver', prefs });
-  expect(after).toEqual({ want: null, previous: 'battery', held: false });
-});
-
-test('nothing waits when automatic is off, the place is unchanged, or the daemon is there', () => {
-  expect(P.advance({ auto: false, available: false, sit: 'battery', previous: 'docked', profile: 'performance', prefs })).toEqual({ want: null, previous: 'battery', held: false });
-  expect(P.advance({ auto: true, available: false, sit: 'docked', previous: 'docked', profile: 'balanced', prefs })).toEqual({ want: null, previous: 'docked', held: false });
-  expect(P.advance({ auto: true, available: true, sit: 'docked', previous: 'balanced', profile: 'performance', prefs })).toEqual({ want: null, previous: 'docked', held: false });
-});
-
-test('PowerMode waits for the daemon only while a change is held, and applies it when the daemon is back', () => {
-  const qml = require('fs').readFileSync(require('path').join(import.meta.dir, '../../shell/services/PowerMode.qml'), 'utf8');
-  expect(qml).toContain('Power.advance(');
-  expect(qml).not.toContain('Power.plan(');
-  expect(qml).toMatch(/running: root\.pending && !root\.daemonUp && !root\.pinned/);
-  expect(qml).toMatch(/onDaemonUpChanged: if \(daemonUp && pending\)/);
-  expect(qml).toContain('"setpriv", "--pdeathsig", "KILL", "--", "gdbus", "wait", "--system"');
 });

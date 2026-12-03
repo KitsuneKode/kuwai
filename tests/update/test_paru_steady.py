@@ -131,6 +131,8 @@ def m(tmp_path, monkeypatch, fakebin):
         def close(self):
             pass
     monkeypatch.setattr(mod, "Root", FakeRoot)
+    monkeypatch.setattr(mod, "helper_ok", lambda: True)
+    monkeypatch.setattr(mod, "helper_state", lambda: {"state": "ok", "trust": "release"})
 
     def done():
         evs = [json.loads(line) for line in open(mod.EVENTS)]
@@ -556,3 +558,67 @@ def test_flatpak_installs_and_removals_ride_the_same_job(m, monkeypatch, fakebin
 def test_no_test_here_reached_the_real_user_manager(fakebin):
     for line in fakebin.calls.read_text().splitlines():
         assert not line.startswith(("systemctl --user start", "systemctl --user restart", "busctl --user call")), line
+
+
+def test_restart_reasons_last_until_the_next_boot(m, monkeypatch, tmp_path):
+    boot = tmp_path / "boot_id"
+    boot.write_text("aaaa\n")
+    monkeypatch.setattr(m, "BOOT_ID", str(boot))
+    pending = Path(m.STATE) / "restart-pending.json"
+    m.note_restart([], False)
+    assert not pending.exists(), "nothing to restart for writes nothing"
+    m.note_restart(["the kernel", "graphics drivers"], False)
+    m.note_restart(["graphics drivers", "Quickshell"], False)
+    saved = json.loads(pending.read_text())
+    assert saved["boot"] == "aaaa" and saved["why"] == ["the kernel", "graphics drivers", "Quickshell"] and not saved["kernel"]
+    boot.write_text("bbbb\n")
+    m.note_restart(["Hyprland"], True)
+    saved = json.loads(pending.read_text())
+    assert saved["boot"] == "bbbb" and saved["why"] == ["Hyprland"] and saved["kernel"], "an earlier boot's reasons are gone"
+
+
+def test_a_run_notes_its_restart_reasons(m, monkeypatch, tmp_path):
+    boot = tmp_path / "boot_id"
+    boot.write_text("cccc\n")
+    monkeypatch.setattr(m, "BOOT_ID", str(boot))
+    monkeypatch.setattr(m, "expected_plan", lambda hold=(): ["hyprland 0.57.1-1"])
+    monkeypatch.setattr(m.Run, "line", lambda self, line, progress=None: None)
+    monkeypatch.setattr(m, "restart_why", lambda names: ["Hyprland"])
+    assert m.run_locked(["--repo"]) == 0
+    saved = json.loads((Path(m.STATE) / "restart-pending.json").read_text())
+    assert saved["boot"] == "cccc" and saved["why"] == ["Hyprland"]
+
+
+def test_a_stale_helper_stops_an_aur_update_before_any_step(m, monkeypatch, fakebin):
+    monkeypatch.setattr(m, "helper_state", lambda: {"state": "stale", "trust": "clone"})
+    monkeypatch.setattr(m, "clone", lambda pkg: pytest.fail("fetched a recipe before the helper check"))
+    monkeypatch.setattr(m, "Root", lambda R: pytest.fail("opened root before the helper check"))
+    assert m.run_locked(["--repo", "--aur", "fixture"]) == 1
+    events = [json.loads(line) for line in open(m.EVENTS)]
+    assert [e["e"] for e in events] == ["plan", "error", "done"], "no step started"
+    done = m.done()
+    assert done["needsHelper"] == {"state": "stale", "trust": "clone"} and not done["ok"]
+    assert done["reason"] == m.UPDATER_FIRST and not done.get("partial")
+    assert not fakebin.paru()
+
+
+def test_a_stale_helper_leaves_an_arch_only_update_alone(m, monkeypatch):
+    monkeypatch.setattr(m, "helper_state", lambda: {"state": "missing", "trust": "release"})
+    monkeypatch.setattr(m, "expected_plan", lambda hold=(): ["hyprland 0.57.1-1"])
+    monkeypatch.setattr(m.Run, "line", lambda self, line, progress=None: None)
+    assert m.run_locked(["--repo"]) == 0
+    assert "needsHelper" not in m.done()
+
+
+def test_the_check_says_how_the_helper_is():
+    src = (ROOT / "bin/kuwai-update").read_text()
+    body = src[src.index("def check(flatpak_on=True):"):src.index("def flatpak_updates():")]
+    assert '"helper": helper_state()' in body
+
+
+def test_a_result_never_reads_finished_next_to_a_failure(m):
+    stopped = m.human({"e": "done", "ok": False, "reason": m.UPDATER_FIRST, "needsHelper": {"state": "stale"}})
+    assert "Update stopped: The updater needs updating first." in stopped and "install-helper" in stopped
+    partly = m.human({"e": "done", "ok": False, "partial": True, "reason": "Installing the AUR packages failed."})
+    assert partly.startswith("Partly updated: Installing the AUR packages failed.")
+    assert "Finished" not in stopped + partly

@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Reaper Studio
+GenericName=Screen Studio & Screenshot Annotator
+Comment=Launch video studio, auto-zoom screen recorder, and vector screenshot editor
+Exec=kuwai-launch -- kuwai-reaper studio
+Icon=camera-video
+Terminal=false
+Categories=AudioVideo;Recorder;Graphics;Utility;
+Keywords=reaper;record;screen;video;screenshot;annotate;studio;zoom;
+StartupWMClass=dev.kuwai.reaper
+Actions=Pill;
+
+[Desktop Action Pill]
+Name=Toggle Floating Capture Pill
+Exec=kuwai-launch -- kuwai-reaper pill

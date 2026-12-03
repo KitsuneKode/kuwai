@@ -19,6 +19,7 @@ function str(v, cap) {
 function clean(p) {
     if (!p || typeof p !== "object" || typeof p.id !== "string" || !p.id) return null;
     const status = STATUSES.indexOf(p.status) >= 0 ? p.status : "unavailable";
+    if (status === "unavailable" && !p.driver && !p.name) return null;
     if (status === "unavailable") return { id: str(p.id, 96), status: status };
     const models = Array.isArray(p.models)
         ? p.models.filter(/** @param {any} m */ m => Array.isArray(m) && typeof m[0] === "string" && typeof m[1] === "string")
@@ -90,22 +91,56 @@ export function label(p, brand) {
     return /^\d+(?:st|nd|rd|th)?$/i.test(n) && brand ? brand + " " + n : n;
 }
 
-/** @param {Provider} p @returns {string} */
+/**
+ * Names that differ only in case or punctuation ("Kiro 2" and "Kiro-2") read as one provider;
+ * each is told apart by its id.
+ * @param {string} name @param {string} id @param {string[]} names @returns {string}
+ */
+export function distinct(name, id, names) {
+    const key = (/** @type {string} */ s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const k = key(name);
+    return k && (names || []).filter(n => key(n) === k).length > 1 ? name + " (" + id + ")" : name;
+}
+
+const SIGNED_OUT = /\b(?:sign(?:ed)?[ -]?in|log(?:ged)?[ -]?in|login|sign(?:ed)? out|logged out|not authenticated|unauthenticated|expired)\b/i;
+const MISSING = /\b(?:not installed|not found|isn't installed|is missing)\b/i;
+
+/**
+ * What is wrong, in a word or two: never the provider's own sentence (that is `detail`, for a tip).
+ * @param {Provider} p @returns {string}
+ */
 export function why(p) {
-    if (p.reason) return p.reason;
-    if (p.auth === "unauthenticated") return "Signed out";
+    if (p.auth === "unauthenticated" || SIGNED_OUT.test(p.reason || "")) return "Signed out";
+    if (MISSING.test(p.reason || "")) return "Not installed";
     return p.status === "disabled" ? "Turned off" : "Needs attention";
 }
 
+/** @param {Provider} p @returns {string} */
+export function detail(p) {
+    return String(p.reason || "").replace(/`/g, "").trim();
+}
+
 /**
- * The Agents footer's one line: the first that needs you, and how many more.
- * @param {Provider[]} list from trouble() @param {(p: Provider) => string} brand @returns {string}
+ * What its row offers: signing in where that is the trouble, else T3 Code, where providers are set up.
+ * @param {Provider} p @returns {string}
  */
-export function line(list, brand) {
+export function action(p) {
+    return why(p) === "Signed out" ? "Sign in" : "Open T3 Code";
+}
+
+/**
+ * The Agents panel's door to Usage: who needs you, in words; how many when there are more.
+ * @param {Provider[]} list from trouble() @param {(p: Provider) => string} brand
+ * @param {string[]} [names] every instance's name, to tell look-alikes apart @returns {string}
+ */
+export function line(list, brand, names) {
     if (!list || !list.length) return "";
+    if (list.length > 1) return list.length + " providers need you";
     const first = list[0];
-    const more = list.length - 1;
-    return label(first, brand(first)) + ": " + why(first).replace(/\.$/, "") + (more > 0 ? " · " + more + " more in Usage" : "");
+    const word = why(first);
+    const name = distinct(label(first, brand(first)), first.id, names || []);
+    return word === "Signed out" ? name + " is signed out" : word === "Turned off" ? name + " is turned off"
+        : word === "Not installed" ? name + " isn't installed" : name + " needs you";
 }
 
 /**

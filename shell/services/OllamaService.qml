@@ -816,7 +816,7 @@ function onPanelClosed() {
     readonly property string notifyBin: Paths.bin + "/kuwai-notify"
     function notify(title, body, urgency) {
         const p = notifyComponent.createObject(root, { command: ["sh", "-c",
-            'r=$("$6" -a Assistant -i chat-bubbles -u "$3" -w -A open=Open -- "$1" "$2"); [ "$r" = open ] && "$5" assistant open',
+            'r=$("$5" -a Assistant -i chat-bubbles -u "$3" -w -A open=Open -- "$1" "$2"); [ "$r" = open ] && "$4" assistant open',
             "sh", title, body, urgency || "normal", root.kuwaiBin, root.notifyBin] });
         p.running = true;
     }
@@ -912,7 +912,9 @@ function onPanelClosed() {
     }
 
         // ── T3 Code-Style Window Snapshotting ─────────────────────────────
-    function snapshotActiveWindow() {
+    property bool snapIncludeClipboard: true
+    function snapshotActiveWindow(includeClipboard) {
+        root.snapIncludeClipboard = includeClipboard !== false;
         Assistant.sniping = true;
         Assistant.hide();
         snapWinTimer.restart();
@@ -946,7 +948,8 @@ function onPanelClosed() {
                         root.pendingContext = {
                             app: data.app || "", title: data.title || "", workspace: data.workspace || "",
                             cwd: data.cwd || "", git: data.git || null, terminal: data.terminal || null,
-                            selection: data.selection || "", clipboard: data.clipboard || ""
+                            selection: root.snapIncludeClipboard ? (data.selection || "") : "",
+                            clipboard: root.snapIncludeClipboard ? (data.clipboard || "") : ""
                         };
                         root.pendingAppTitle = (data.app || "App") + (data.title ? ": " + data.title : "");
                     }
@@ -1413,37 +1416,15 @@ function onPanelClosed() {
         Clipboard.copyText(Turn.chatMarkdown(sess ? sess.title : "Chat", root.messages));
     }
 
+    // External IPC stays read-only plus cancel/decline: prompt injection,
+    // mode switching, file attachment and session mutation stay UI-internal.
     IpcHandler {
         target: "ollama"
-        function send(prompt: string) { root.send(prompt); }
         function model(): string { return root.model; }
-        function setModel(m: string) { root.model = m; }
+        function mode(): string { return root.mode; }
         function count(): int { return root.messages.length; }
         function isStreaming(): bool { return root.streaming; }
-        function setPendingImage(img: string) { root.pendingImage = img; }
-        function pendingImage(): string { return root.pendingImage; }
-        function newChat() { root.newChat(); }
         function cancel() { root.cancel(); }
-        function steer(text: string) { root.steer(text); }
-        function attach(path: string) { root.attach(path); }
-        function setMode(m: string) { root.mode = m === "agent" ? "agent" : "chat"; root.syncCurrentSession(); }
-        function mode(): string { return root.mode; }
-        function fork(index: int, model: string) { root.forkAt(index, model); }
-        function enqueue(text: string) { root.enqueue(text); }
-        function queue(): string { return JSON.stringify(root.queue.map(q => q.text)); }
-        function summary(): string { return JSON.stringify({ summary: root.summary, upTo: root.summaryUpTo, count: root.messages.length }); }
-        function clearPending() { root.pendingImage = ""; root.pendingContext = null; root.pendingAppTitle = ""; }
-        // No resolveRequest / answer here: any program running as you can call IPC, and approvals
-        // (ids are q1, q2, …) must come from you in the panel (red-team 9). Declining stays possible.
         function decline() { if (root.pendingRequest) root.resolveRequest(root.pendingRequest.id, "decline", ""); }
-        function draft(): string { return root.draft ? JSON.stringify(root.draft) : ""; }
-        function switchSession(id: string) { root.switchSession(id); }
-        function deleteSession(id: string) { root.deleteSession(id); }
-        // Which chats' messages are in memory (the open one, and any a turn is answering in).
-        function inMemory(): string { return JSON.stringify([root.activeSessionId].concat(Object.keys(root.held))); }
-        function lastMessage(): string {
-            if (root.messages.length === 0) return "";
-            return JSON.stringify(root.messages[root.messages.length - 1]);
-        }
     }
 }

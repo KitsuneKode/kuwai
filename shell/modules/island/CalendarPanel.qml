@@ -104,7 +104,7 @@ FocusScope {
                     opacity: cal.clockHidden ? 0 : 1   // not visible: the Row would close up under the flying clock
                     now: cal.now; size: Theme.tClock
                     rounded: false; weight: Theme.wMedium
-                    color: Qt.rgba(1, 0.98, 0.95, 0.95)
+                    color: Theme.clockInk
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Label {
@@ -143,9 +143,9 @@ FocusScope {
                             required property var modelData
                             width: Theme.sp(28); height: width; radius: width / 2
                             color: navArea.containsMouse ? Theme.pillHover : "transparent"
-                            scale: navArea.pressed ? 0.94 : 1
+                            scale: navArea.pressed ? Theme.pressScaleSmall : 1
                             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                            Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                            Behavior on scale { NumberAnimation { duration: navArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                             Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: nav.modelData.g; font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
                             MouseArea { id: navArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: cal.shiftMonth(nav.modelData.d) }
                             Accessible.role: Accessible.Button
@@ -241,8 +241,17 @@ FocusScope {
                 width: cal.cell * 7
                 spacing: 8
                 readonly property var dayEvents: Calendar.eventsOn(cal.selected)
+                SkeletonRows {
+                    visible: Calendar.configured && !Calendar.read && parent.dayEvents.length === 0
+                    width: parent.width
+                    count: 2
+                    rowH: Theme.sp(40)
+                    mark: 0
+                    inset: 0
+                    lines: [Theme.sp(150), Theme.sp(90)]
+                }
                 Label {
-                    visible: Calendar.configured && parent.dayEvents.length === 0
+                    visible: Calendar.configured && Calendar.read && parent.dayEvents.length === 0
                     text: "No events"
                     size: Theme.tFootnote; color: Theme.textTertiary
                 }

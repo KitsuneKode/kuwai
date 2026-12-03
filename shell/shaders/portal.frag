@@ -41,7 +41,7 @@ void main() {
         inside = t;
     } else {
         float r = length(px - center) / max(length(size * 0.5), 1.0);
-        float th = 1.06 - 1.16 * t;
+        float th = 1.16 - 1.20 * t;
         inside = smoothstep(th - 0.16, th + 0.04, r);
     }
 

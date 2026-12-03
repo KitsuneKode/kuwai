@@ -90,7 +90,7 @@ def test_every_picker_tab_names_where_tab_goes_and_no_empty_picture():
     nxt = dict(re.findall(r'(\w+): "(\w+)"', re.search(r'\["Tab", \(\{(.*?)\}\)', qml)[1]))
     assert set(nxt) == set(modes)
     for i, m in enumerate(modes):   # the label is the tab after it, in order
-        label = {"themes": "Themes", "wallpapers": "Wallpapers", "live": "Live", "saver": "Screensaver"}[modes[(i + 1) % len(modes)]]
+        label = {"themes": "Themes", "wallpapers": "Wallpapers", "lock": "Lock", "live": "Live", "saver": "Screensaver"}[modes[(i + 1) % len(modes)]]
         assert nxt[m] == label, (m, nxt[m])
     assert '"file://" + (preview.it.thumb || preview.it.path || "")' not in qml
     # A spinner bound to `parent.visible` warned 81 times a close: parent is null while cards go.

@@ -24,13 +24,14 @@ import qs.components
 import qs.components.ui
 import qs.services
 import "../../services/sizes.mjs" as Sizes
+import "../../services/diskHealth.mjs" as DiskHealth
 
 FocusScope {
     id: sys
     property bool inStrip: false
     property string tab: "overview"
     readonly property bool overview: tab === "overview"
-    readonly property var tabOrder: ["overview", "activity", "ports"]
+    readonly property var tabOrder: ["overview", "activity", "ports", "screentime"]
     readonly property string loadWords: {
         if (!SystemStats.load) return "";
         const v = parseFloat(SystemStats.load.split(" ")[0]);
@@ -112,6 +113,29 @@ FocusScope {
     // card and the switches is the readings' room.
     readonly property bool hasNvidia: SystemStats.gpuState !== ""
     readonly property bool hasIntel: SystemStats.igpuMax > 0
+    readonly property var disks: DiskHealth.rows(Alerts.trend)
+    property int diskIdx: -1
+    readonly property var activeDisk: {
+        if (!disks.length) return null;
+        if (diskIdx >= 0 && diskIdx < disks.length) return disks[diskIdx];
+        const hot = disks.findIndex(d => d.state === "over" || d.state === "soon");
+        return disks[hot >= 0 ? hot : 0];
+    }
+    property var storageReport: null
+    property bool storageScanning: false
+    Process {
+        id: storageProbe
+        running: sys.overview
+        command: [Paths.bin + "/kuwai-storage", "scan"]
+        onRunningChanged: if (running) sys.storageScanning = true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { sys.storageReport = JSON.parse(text); } catch (e) {}
+                sys.storageScanning = false;
+            }
+        }
+        onExited: sys.storageScanning = false
+    }
     readonly property real ceiling: Math.min(640, Theme.screenSize(Screen, "height", 1080) - 24) - 40 - Theme.sp(34)
     readonly property real room: Math.max(120, ceiling - 40 - head.height - tabs.height - cpuCard.height - tiles.height
         - (SystemStats.updates > 0 ? upd.height + col.spacing : 0) - col.spacing * 4)
@@ -138,8 +162,8 @@ FocusScope {
 
         Segmented {
             id: tabs
-            width: implicitWidth
-            options: [{ id: "overview", label: "Overview" }, { id: "activity", label: "Activity" }, { id: "ports", label: "Ports" }]
+            width: Math.min(implicitWidth, parent.width)
+            options: [{ id: "overview", label: "Overview" }, { id: "activity", label: "Activity" }, { id: "ports", label: "Ports" }, { id: "screentime", label: "Screen Time" }]
             current: sys.tab
             onPicked: id => sys.tab = id
         }
@@ -160,6 +184,15 @@ FocusScope {
             visible: active
             focus: active
             sourceComponent: PortsView { maxHeight: sys.activityRoom }
+        }
+
+        Loader {
+            id: screenTimeTab
+            width: parent.width
+            active: sys.tab === "screentime"
+            visible: active
+            focus: active
+            sourceComponent: ScreenTimeView { maxHeight: sys.activityRoom }
         }
 
         // ── CPU ──────────────────────────────────────────────────────────
@@ -298,6 +331,139 @@ FocusScope {
         }
 
         }   // the GPU row
+
+        // ── Storage: glowing pixel-dot scanner across every watched disk ──
+        Card {
+            visible: sys.disks.length > 0
+            spacing: Theme.s2 + 2
+            Item {
+                width: parent.width
+                height: Math.max(diskPills.implicitHeight, cleanupLink.implicitHeight)
+                Flow {
+                    id: diskPills
+                    anchors { left: parent.left; right: cleanupLink.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                    spacing: Theme.s1
+                    Repeater {
+                        model: sys.disks
+                        Rectangle {
+                            id: dpill
+                            required property var modelData
+                            required property int index
+                            readonly property bool on: sys.activeDisk && sys.activeDisk.mount === modelData.mount
+                            readonly property bool crit: modelData.pct >= DiskHealth.LOUD_PCT
+                            readonly property bool near: modelData.state === "over" || modelData.state === "soon"
+                            width: pillRow.implicitWidth + Theme.s3
+                            height: Math.max(24, pillRow.implicitHeight + Theme.s1 + 2)
+                            radius: height / 2
+                            color: on ? Theme.wash(2) : dpillArea.containsMouse ? Theme.wash(1) : "transparent"
+                            border.width: on ? 1 : 0
+                            border.color: on ? (crit ? Qt.alpha(Theme.red, 0.5) : near ? Qt.alpha(Theme.orange, 0.5) : Theme.edge(2)) : "transparent"
+                            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                            Row {
+                                id: pillRow
+                                anchors.centerIn: parent
+                                spacing: 5
+                                Rectangle {
+                                    visible: dpill.near || dpill.crit
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 6; height: 6; radius: 3
+                                    color: dpill.crit ? Theme.red : Theme.orange
+                                }
+                                Label {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: dpill.modelData.name
+                                    size: Theme.tFootnote; weight: dpill.on ? Theme.wSemibold : Theme.wMedium
+                                    color: dpill.on ? Theme.textPrimary : Theme.textSecondary
+                                }
+                                Label {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: dpill.modelData.pct + "%"
+                                    size: Theme.tFootnote; tabular: true
+                                    color: dpill.crit ? Theme.red : dpill.near ? Theme.orange : Theme.textTertiary
+                                }
+                            }
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: dpill.modelData.name + " disk, " + dpill.modelData.pct + "% used"
+                            Accessible.onPressAction: { sys.diskIdx = dpill.index; sysStorage.triggerScan(); }
+                            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.diskIdx = dpill.index; sysStorage.triggerScan(); e.accepted = true; } }
+                            MouseArea {
+                                id: dpillArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                Accessible.ignored: true
+                                onClicked: { sys.diskIdx = dpill.index; sysStorage.triggerScan(); }
+                            }
+                        }
+                    }
+                }
+                Label {
+                    id: cleanupLink
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    text: "Cleanup ›"
+                    size: Theme.tFootnote; weight: Theme.wMedium
+                    color: cleanupArea.containsMouse ? Theme.textPrimary : Theme.accent
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Open Cleanup"
+                    Accessible.onPressAction: Island.switchTo("cleanup")
+                    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.switchTo("cleanup"); e.accepted = true; } }
+                    MouseArea {
+                        id: cleanupArea
+                        anchors.fill: parent
+                        anchors.margins: -4
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Island.switchTo("cleanup")
+                    }
+                }
+            }
+            StorageScanner {
+                id: sysStorage
+                readonly property var d: sys.activeDisk
+                readonly property bool isCrit: !!d && d.pct >= DiskHealth.LOUD_PCT
+                readonly property bool isNear: !!d && (d.state === "over" || d.state === "soon")
+                width: parent.width
+                big: d ? SystemStats.bytes(d.used) : ""
+                caption: d ? "of " + SystemStats.bytes(d.total) + " · " + DiskHealth.line(d) : ""
+                statusBadge: !d ? "" : d.state === "over" ? "Over " + d.limit + "% limit" : d.state === "soon" && d.days !== null ? "Limit in " + (d.days <= 1 ? "1 day" : d.days + " days") : ""
+                statusTone: isCrit ? Theme.red : isNear ? Theme.orange : Theme.textSecondary
+                total: d ? Sizes.inGB(d.total) : 1
+                limitPct: d && d.limit !== null ? d.limit : -1
+                scanning: sys.storageScanning && !!d && d.mount === "/"
+                unit: " GB"
+                parts: {
+                    if (!d) return [];
+                    const usedGB = Sizes.inGB(d.used);
+                    const totalGB = Sizes.inGB(d.total);
+                    if (d.mount === "/" && sys.storageReport && Array.isArray(sys.storageReport.items)) {
+                        const pal = [Theme.cyan, Theme.blue, Theme.indigo, Theme.mint, Theme.green];
+                        const items = sys.storageReport.items.filter(x => x.bytes > 0).slice(0, 4);
+                        const mapped = items.map((x, idx) => ({
+                            label: x.label,
+                            value: Sizes.inGB(x.bytes),
+                            color: x.clearable ? pal[idx % pal.length] : Theme.orange,
+                            detail: x.clearable ? "clearable in Cleanup" : "review before clearing"
+                        }));
+                        const accounted = mapped.reduce((n, p) => n + p.value, 0);
+                        const rest = Math.max(0, usedGB - accounted);
+                        return mapped.concat([{ label: "System & files", value: rest, color: isCrit ? Theme.red : Theme.accent, detail: SystemStats.bytes(d.free) + " free" }]);
+                    }
+                    if (d.limit !== null && d.pct > d.limit) {
+                        const capGB = totalGB * (d.limit / 100);
+                        const overGB = Math.max(0.1, usedGB - capGB);
+                        return [
+                            { label: d.name + " files", value: capGB, color: Theme.blue, detail: "up to " + d.limit + "% limit" },
+                            { label: "Over limit", value: overGB, color: isCrit ? Theme.red : Theme.orange, detail: DiskHealth.growth(d) || "free up space in Cleanup" }
+                        ];
+                    }
+                    return [
+                        { label: d.name + " used", value: usedGB, color: isNear ? Theme.orange : Theme.accent, detail: d.pct + "% · " + SystemStats.bytes(d.free) + " free" }
+                    ];
+                }
+            }
+        }
         }   // readCol
         }   // readings
         ScrollFade { flickable: readings }

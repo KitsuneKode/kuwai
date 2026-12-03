@@ -221,6 +221,7 @@ Singleton {
         function open(thread: string): void { root.openThread(thread); }
     }
     function focus() {
+        Island.closeSpecial();
         // A Lua long string, as Notifs does: no quote/escape juggling.
         Hyprland.dispatch("hl.dsp.focus({window = [[class:^(com\\.t3tools\\.T3Code|t3code)$]]})");
     }

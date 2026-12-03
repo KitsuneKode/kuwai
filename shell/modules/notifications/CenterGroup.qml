@@ -33,8 +33,12 @@ Item {
     readonly property int peeks: stacked ? Math.min(2, count - 1) : 0
 
     width: ListView.view ? ListView.view.width : 0
-    height: header.height + 8 + (expanded ? (listLoader.item ? listLoader.item.height : 0) : first.height + peeks * 8)
-    Behavior on height { enabled: !(group.center && group.center.instant); NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    readonly property real fullH: header.height + 8 + (expanded ? (listLoader.item ? listLoader.item.height : 0) : first.height + peeks * 8)
+    readonly property bool still: Theme.reduceMotion || (!!group.center && group.center.instant)
+    Spring { id: heightSpring; tier: Theme.springModerate; epsilon: 0.25; target: group.fullH; Component.onCompleted: settle() }
+    onFullHChanged: if (still) Qt.callLater(heightSpring.settle)
+    onStillChanged: Qt.callLater(heightSpring.settle)
+    height: still ? fullH : heightSpring.value
 
     // Header
     Item {

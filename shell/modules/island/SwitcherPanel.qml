@@ -24,9 +24,12 @@ FocusScope {
         const k = event.key;
         if (k === Qt.Key_Right || k === Qt.Key_Tab) Switcher.step(1);
         else if (k === Qt.Key_Left || k === Qt.Key_Backtab) Switcher.step(-1);
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter) Switcher.commit();
-        else if (k === Qt.Key_Q) Switcher.closeSelected();
-        else if (k === Qt.Key_W) Switcher.toggleWorkspaceOnly();
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
+            if (Switcher.minimizedOnly && (event.modifiers & Qt.ShiftModifier)) Switcher.restoreAllMinimized();
+            else Switcher.commit();
+        }
+        else if (k === Qt.Key_Q || k === Qt.Key_Delete) Switcher.closeSelected();
+        else if (k === Qt.Key_W && !Switcher.minimizedOnly) Switcher.toggleWorkspaceOnly();
         else return;
         event.accepted = true;
     }
@@ -72,8 +75,6 @@ FocusScope {
                 radius: 14
                 color: Theme.wash(1)
                 clip: true
-                scale: card.on ? 1 : 0.97
-                Behavior on scale { NumberAnimation { duration: Theme.reduceMotion ? 0 : 140; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
                 ScreencopyView {
                     anchors.fill: parent
@@ -151,13 +152,16 @@ FocusScope {
             Accessible.onPressAction: { Switcher.index = card.index; Switcher.commit(); }
         }
     }
+    ScrollFade { flickable: row; horizontal: true }
 
     // ── Footer ───────────────────────────────────────────────────────────
     Row {
         anchors { left: parent.left; leftMargin: 20; bottom: parent.bottom; bottomMargin: 12 }
         spacing: 14
         Repeater {
-            model: (sw.count > 0 ? [["Tab", "Next"], ["↵", "Switch"], ["Q", "Close"]] : []).concat([["W", Switcher.workspaceOnly ? "All workspaces" : "This workspace"], ["esc", "Cancel"]])
+            model: Switcher.minimizedOnly
+                ? (sw.count > 0 ? [["←→", "Pick"], ["↵", "Restore"], ["⇧↵", "Restore all"], ["Q", "Close"]] : []).concat([["esc", "Cancel"]])
+                : (sw.count > 0 ? [["Tab", "Next"], ["↵", "Switch"], ["Q", "Close"]] : []).concat([["W", Switcher.workspaceOnly ? "All workspaces" : "This workspace"], ["esc", "Cancel"]])
             Row {
                 required property var modelData
                 spacing: 6
@@ -173,28 +177,28 @@ FocusScope {
         visible: sw.count === 0
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Theme.s5 }
         spacing: Theme.s1
-        Text {
+        Icon {
             anchors.horizontalCenter: parent.horizontalCenter
-            textFormat: Text.PlainText
-            text: "\u{f05b2}"
-            font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphL
+            name: "app-window"
+            style: "duotone"
+            size: Theme.sp(Theme.glyphL)
             color: Theme.textTertiary
         }
         Label {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Switcher.appOnly ? "This app has no other window" : Switcher.workspaceOnly ? "No windows on this workspace" : "No windows open"
+            text: Switcher.minimizedOnly ? "No minimized windows" : Switcher.appOnly ? "This app has no other window" : Switcher.workspaceOnly ? "No windows on this workspace" : "No windows open"
             size: Theme.tCallout; weight: Theme.wSemibold
         }
         Label {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Switcher.workspaceOnly ? "W shows every workspace's" : "Open an app from the launcher, Super+A"
+            text: Switcher.minimizedOnly ? "Minimize a window with Super+O" : Switcher.workspaceOnly ? "W shows every workspace's" : "Open an app from the launcher, Super+A"
             size: Theme.tSub; color: Theme.textSecondary
         }
     }
     Label {
-        visible: sw.count > 0 || Switcher.appOnly || Switcher.workspaceOnly
+        visible: sw.count > 0 || Switcher.appOnly || Switcher.workspaceOnly || Switcher.minimizedOnly
         anchors { right: parent.right; rightMargin: 20; bottom: parent.bottom; bottomMargin: 13 }
-        text: Switcher.appOnly ? "This app" : Switcher.workspaceOnly ? "This workspace" : (sw.count === 1 ? "1 window" : sw.count + " windows")
+        text: Switcher.minimizedOnly ? (sw.count === 1 ? "1 minimized" : sw.count + " minimized") : Switcher.appOnly ? "This app" : Switcher.workspaceOnly ? "This workspace" : (sw.count === 1 ? "1 window" : sw.count + " windows")
         size: Theme.tSub; color: Theme.textTertiary
     }
 }

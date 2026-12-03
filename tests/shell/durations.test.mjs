@@ -18,3 +18,9 @@ test('leaving is quicker than arriving', () => {
   expect(value('menuOutMs')).toBeLessThan(value('menuInMs'));
   expect(value('hudOutMs')).toBeLessThan(value('hudInMs'));
 });
+test('press: quick in, softer release, and the depth tokens are 1 under Reduce Motion', () => {
+  expect(value('pressReleaseMs')).toBeGreaterThan(value('pressMs'));
+  expect(value('pressReleaseMs')).toBeLessThanOrEqual(300);
+  for (const name of ['pressScale', 'pressScaleRow', 'pressScaleSmall', 'pressScaleHold'])
+    expect(theme).toMatch(new RegExp(`readonly property real ${name}: reduceMotion \\? 1 : 0\\.9\\d*\\n`));
+});

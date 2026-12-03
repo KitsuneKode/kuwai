@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""The tests `kuwai promote` runs on the commit it is about to promote.
+
+  kuwai-gate [REV] [--since STABLE_REV] [--repo DIR] [--keep]
+
+REV (default HEAD) is checked out into a clone of its own under /tmp, so what
+is tested is exactly the commit, not the working tree. In order:
+
+  shellcheck  bin/kuwai-shellcheck --check (new findings over docs/shellcheck-baseline.json)
+  types       bunx -p typescript tsc -p tsconfig.check.json (skipped when bunx can't get it)
+  lua         luac -p on every tracked .lua, then tests/hypr/test_*.lua (the globals-before-local
+              check of hypr/ and greeter/ is tests/test_launch_scopes.py, in pytest)
+  bun         bun test ./tests ./shell
+  pytest      every pytest file under tests/ but the installer's (LEFT_OUT below), dealt into
+              JOBS shards (KUWAI_GATE_JOBS) that run side by side, each with -x and a short
+              --basetemp under /tmp. tests/install/ (2.5 min serially), tests/fresh/ and
+              tests/cleanroom/ cover install.sh, which promote never runs; they still run when
+              their files, or a file their tests are named after, changed since STABLE_REV
+
+A failed bun or pytest test is run once more, alone. If it passes then, it is
+reported as flaky (with the load it failed under) and does not block; if it
+fails again, its name and output are printed and the gate fails. Exit 0 when
+everything passed or was only flaky, 1 otherwise.
+"""
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LEFT_OUT = ("tests/install/", "tests/fresh/", "tests/cleanroom/")
+JOBS = 4
+FLAKY_MAX = 3
+TAIL = 60
+
+results = []
+flaky = []
+
+
+def say(ok, name, detail, secs):
+    mark = {True: "✓", False: "✗", None: "!"}[ok]
+    print(f"  {mark} {name}: {detail} ({secs:.1f} s)", flush=True)
+    results.append((ok, name))
+
+
+def load():
+    try:
+        return os.getloadavg()[0]
+    except OSError:
+        return -1.0
+
+
+def run(cmd, cwd, timeout, env=None):
+    try:
+        r = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
+        return r.returncode, r.stdout + r.stderr
+    except subprocess.TimeoutExpired as e:
+        out = (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        return 124, out + f"\n(timed out after {timeout} s)"
+
+
+def tail(text, n=TAIL):
+    lines = text.rstrip().splitlines()
+    return "\n".join("      " + l for l in lines[-n:])
+
+
+def checkout(repo, rev, tmp):
+    sha = subprocess.run(["git", "-C", repo, "rev-parse", "--verify", f"{rev}^{{commit}}"], capture_output=True, text=True)
+    if sha.returncode:
+        sys.exit(f"kuwai-gate: {rev} isn't a commit in {repo}")
+    sha = sha.stdout.strip()
+    tree = tmp / "c"
+    subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout", repo, str(tree)], check=True)
+    subprocess.run(["git", "-C", str(tree), "checkout", "-q", "--detach", sha], check=True)
+    return sha, tree
+
+
+def step_shellcheck(tree, env):
+    t = time.monotonic()
+    if not shutil.which("shellcheck"):
+        return say(None, "shellcheck", "skipped, shellcheck isn't installed", time.monotonic() - t)
+    if not (tree / "bin/kuwai-shellcheck").exists():
+        return say(None, "shellcheck", "skipped, this commit has no bin/kuwai-shellcheck", time.monotonic() - t)
+    rc, out = run([sys.executable, "bin/kuwai-shellcheck", "--check"], tree, 120, env)
+    say(rc == 0, "shellcheck", out.strip().removeprefix("shellcheck: ") if rc == 0 else "new findings over docs/shellcheck-baseline.json:\n" + tail(out), time.monotonic() - t)
+
+
+def step_types(tree, env):
+    t = time.monotonic()
+    if not (tree / "tsconfig.check.json").exists():
+        return say(None, "types", "skipped, no tsconfig.check.json", time.monotonic() - t)
+    if not shutil.which("bunx"):
+        return say(None, "types", "skipped, no bunx", time.monotonic() - t)
+    rc, out = run(["bunx", "-p", "typescript", "tsc", "-v"], tree, 60, env)
+    if rc:
+        return say(None, "types", "skipped, bunx couldn't get typescript:\n" + tail(out, 5), time.monotonic() - t)
+    rc, out = run(["bunx", "-p", "typescript", "tsc", "-p", "tsconfig.check.json"], tree, 180, env)
+    say(rc == 0, "types", "tsconfig.check.json clean" if rc == 0 else "tsc -p tsconfig.check.json:\n" + tail(out), time.monotonic() - t)
+
+
+def step_lua(tree, env):
+    t = time.monotonic()
+    if not (shutil.which("lua") and shutil.which("luac")):
+        return say(None, "lua", "skipped, lua/luac aren't installed", time.monotonic() - t)
+    files = subprocess.run(["git", "-C", str(tree), "ls-files", "*.lua"], capture_output=True, text=True).stdout.split()
+    bad = []
+    for f in files:
+        if f.startswith("refs/"):
+            continue
+        rc, out = run(["luac", "-p", f], tree, 30, env)
+        if rc:
+            bad.append(f"{f}: {out.strip()}")
+    tests = sorted((tree / "tests/hypr").glob("test_*.lua"))
+    for f in tests:
+        rel = str(f.relative_to(tree))
+        rc, out = run(["lua", rel], tree, 60, env)
+        if rc:
+            bad.append(f"{rel} failed:\n{tail(out, 20)}")
+    if bad:
+        return say(False, "lua", "\n      " + "\n      ".join(bad), time.monotonic() - t)
+    say(True, "lua", f"{len(files)} files parse, {len(tests)} tests/hypr tests pass", time.monotonic() - t)
+
+
+def bun_failures(xml_path):
+    try:
+        root = ET.parse(xml_path).getroot()
+    except (ET.ParseError, FileNotFoundError):
+        return None
+    failed = []
+    for case in root.iter("testcase"):
+        if case.find("failure") is not None or case.find("error") is not None:
+            failed.append((case.get("file"), case.get("classname") or "", case.get("name") or ""))
+    return failed
+
+
+def step_bun(tree, env, tmp):
+    t = time.monotonic()
+    if not shutil.which("bun"):
+        return say(False, "bun", "bun isn't installed", time.monotonic() - t)
+    xml_path = tmp / "bun.xml"
+    rc, out = run(["bun", "test", "./tests", "./shell", "--reporter=junit", f"--reporter-outfile={xml_path}"], tree, 600, env)
+    failed = bun_failures(xml_path)
+    summary = (re.findall(r"Ran \d+ tests across \d+ files", out) or ["ran"])[-1]
+    if rc == 0:
+        return say(True, "bun", summary, time.monotonic() - t)
+    if not failed:
+        return say(False, "bun", "bun test failed outside any test:\n" + tail(out), time.monotonic() - t)
+    real = []
+    at = load()
+    for f, cls, name in failed:
+        label = f"{f} > {cls + ' > ' if cls else ''}{name}"
+        rc2, out2 = run(["bun", "test", f, "-t", re.escape(name)], tree, 300, env)
+        if rc2 == 0 and len(flaky) < FLAKY_MAX:
+            flaky.append(f"{label} (failed at load {at:.1f}, passed alone)")
+        else:
+            real.append((label, out2))
+    if not real:
+        return say(True, "bun", f"{summary}; {len(failed)} flaky, see below", time.monotonic() - t)
+    detail = "\n".join(f"      FAILED {label}\n{tail(o, 25)}" for label, o in real)
+    say(False, "bun", f"{len(real)} failed (and failed again alone):\n{detail}", time.monotonic() - t)
+
+
+def changed_tests(repo, since, sha, tree):
+    if not since:
+        return []
+    diff = subprocess.run(["git", "-C", repo, "diff", "--name-only", since, sha], capture_output=True, text=True)
+    if diff.returncode:
+        return []
+    picked = []
+    for path in diff.stdout.split():
+        p = Path(path)
+        if p.parts and p.parts[0] == "tests" and p.name.startswith("test_") and p.suffix == ".py":
+            picked.append(path)
+            continue
+        stem = p.name.split(".")[0].replace("-", "_")
+        if len(stem) < 4:
+            continue
+        picked += [str(m.relative_to(tree)) for m in (tree / "tests").rglob(f"test_{stem}*.py")]
+    return [p for p in dict.fromkeys(picked) if (tree / p).exists()]
+
+
+def test_files(tree, extra):
+    found = sorted({str(f.relative_to(tree)) for pat in ("test_*.py", "*_test.py") for f in (tree / "tests").rglob(pat)})
+    kept = [f for f in found if not f.startswith(LEFT_OUT)]
+    return kept + [f for f in extra if f.startswith(LEFT_OUT)]
+
+
+def deal(files, tree, n):
+    hands = [[0, []] for _ in range(n)]
+    for f in sorted(files, key=lambda f: (tree / f).stat().st_size, reverse=True):
+        hand = min(hands, key=lambda h: h[0])
+        hand[0] += (tree / f).stat().st_size
+        hand[1].append(f)
+    return [sorted(h[1]) for h in hands if h[1]]
+
+
+def failed_ids(out):
+    return re.findall(r"^(?:FAILED|ERROR) (\S+?)(?: - .*)?$", out, re.M)
+
+
+def shard(i, files, tree, env, tmp):
+    base = [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "-rfE"]
+    deselect = []
+    passed = 0
+    while True:
+        rc, out = run([*base, f"--basetemp={tmp}/p{i}", *files, *[a for d in deselect for a in ("--deselect", d)]], tree, 900, env)
+        if rc in (0, 5):
+            passed = sum(int(n) for n in re.findall(r"(\d+) passed", out.strip().splitlines()[-1] if out.strip() else ""))
+            return None, passed
+        ids = failed_ids(out)
+        if not ids:
+            return ("pytest failed outside any test", out), 0
+        nodeid = ids[0]
+        at = load()
+        rc2, _ = run([x for x in base if x != "-x"] + [f"--basetemp={tmp}/a{i}", nodeid], tree, 600, env)
+        if rc2 == 0 and len(flaky) < FLAKY_MAX and "::" in nodeid:
+            flaky.append(f"{nodeid} (failed at load {at:.1f}, passed alone)")
+            deselect.append(nodeid)
+            continue
+        section = out.split("= FAILURES =", 1)[-1] if "= FAILURES =" in out else out
+        return (f"FAILED {nodeid} (and failed again alone)", section), 0
+
+
+def step_pytest(tree, env, tmp, extra):
+    t = time.monotonic()
+    files = test_files(tree, extra)
+    n = max(1, min(int(os.environ.get("KUWAI_GATE_JOBS", JOBS)), len(files)))
+    with ThreadPoolExecutor(max_workers=n) as pool:
+        done = list(pool.map(lambda a: shard(a[0], a[1], tree, env, tmp), enumerate(deal(files, tree, n))))
+    bad = [f for f, _ in done if f]
+    passed = sum(p for _, p in done)
+    if bad:
+        detail = "\n".join(f"      {head}\n{tail(out)}" for head, out in bad)
+        return say(False, "pytest", f"{len(bad)} of {n} shards failed:\n{detail}", time.monotonic() - t)
+    say(True, "pytest", f"{passed} passed in {len(files)} files over {n} shards", time.monotonic() - t)
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="kuwai-gate", description="Run promote's test tier on one commit.")
+    ap.add_argument("rev", nargs="?", default="HEAD")
+    ap.add_argument("--since", help="the commit stable is at: tests whose files changed since it run too")
+    ap.add_argument("--repo", default=str(ROOT))
+    ap.add_argument("--keep", action="store_true", help="keep the clone under /tmp")
+    args = ap.parse_args()
+    start = time.monotonic()
+    tmp = Path(tempfile.mkdtemp(prefix="kg.", dir="/tmp"))
+    try:
+        sha, tree = checkout(args.repo, args.rev, tmp)
+        line = subprocess.run(["git", "-C", str(tree), "log", "--oneline", "-1"], capture_output=True, text=True).stdout.strip()
+        print(f"kuwai-gate: testing {line} (load {load():.1f})", flush=True)
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        step_shellcheck(tree, env)
+        step_types(tree, env)
+        step_lua(tree, env)
+        step_bun(tree, env, tmp)
+        step_pytest(tree, env, tmp, changed_tests(args.repo, args.since, sha, tree))
+    finally:
+        if args.keep:
+            print(f"kuwai-gate: kept {tmp}")
+        else:
+            shutil.rmtree(tmp, ignore_errors=True)
+    for f in flaky:
+        print(f"  ! flaky: {f}")
+    failed = [name for ok, name in results if ok is False]
+    took = time.monotonic() - start
+    if failed:
+        print(f"kuwai-gate: failed: {', '.join(failed)} ({took:.0f} s)")
+        return 1
+    print(f"kuwai-gate: passed ({took:.0f} s{', ' + str(len(flaky)) + ' flaky' if flaky else ''})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
