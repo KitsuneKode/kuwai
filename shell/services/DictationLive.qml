@@ -23,6 +23,7 @@ Singleton {
     property string takeId: ""
     property real since: 0
     property string app: ""
+    property string targetClass: ""
     property string screen: ""
     property string seatScreen: ""
     readonly property string takeScreen: seatScreen !== "" && Screens.present(seatScreen) ? seatScreen : Screens.focusedName || screen
@@ -67,6 +68,11 @@ Singleton {
     readonly property bool asking: phase === "do-ask"
     readonly property var seen: hidden ? D.redact(ending) : ending
     readonly property var seenDoing: hidden ? D.redact(doing) : doing
+    readonly property var after: D.afterTake(phase, hidden)
+    property var cleaned: null
+    property int cleanMs: -1
+    readonly property string endedTake: ending && ending.take ? String(ending.take) : takeId
+    readonly property string source: hidden || !(phase === "delivered" || phase === "clipboard" || phase === "untyped") ? "" : D.cleanupSource(cleaned, endedTake, cleanMs)
     readonly property var told: commanding ? ({ heard: hidden ? "" : Activities.voxText }) : seen
     property bool warm: false
     Binding on warm { when: !root.staged; value: !Activities.voxActive && Activities.voxStreams.length > 0 }
@@ -147,7 +153,8 @@ Singleton {
         privateTake = sensitiveFile.present();
         if (armed) {
             const t = Hyprland.activeToplevel;
-            app = t ? appFor(String((t.lastIpcObject && t.lastIpcObject.class) || (t.wayland && t.wayland.appId) || "")) : "";
+            targetClass = t ? String((t.lastIpcObject && t.lastIpcObject.class) || (t.wayland && t.wayland.appId) || "") : "";
+            app = appFor(targetClass);
         } else adopt();
     }
     function keep() {
@@ -214,18 +221,20 @@ Singleton {
     function show(e) {
         if (!e) return;
         lastAt = Math.max(lastAt, e.at);
-        if (e.kind === "delivered" || e.kind === "clipboard") finalFile.reload();
+        if (e.kind === "delivered" || e.kind === "clipboard") { finalFile.reload(); resultFile.reload(); timingFile.reload(); timingLate.restart(); }
         ending = e;
         endHold.interval = D.holdFor(e.kind, e);
         endHold.restart();
     }
     function gateWords() {
         if (wordsOpen || fieldTake || !Activities.voxText || !Activities.voxActive) return;
+        const wait = D.wordsWaitFor(targetClass);
+        if (wait <= 0) { wordsWait.stop(); wordsOpen = true; return; }
+        wordsWait.interval = wait;
         if (!wordsWait.running) wordsWait.restart();
     }
     Timer {
         id: wordsWait
-        interval: D.WORDS_WAIT_MS
         onTriggered: {
             Activities.voxRecheckField();
             if (Activities.voxInField) root.fieldTake = true;
@@ -296,6 +305,7 @@ Singleton {
     Timer {
         id: endHold
         onTriggered: {
+            if (root.keepEnding()) return;
             root.ending = null;
             root.bringFailed = false;
             const q = root.queuedEnding;
@@ -303,6 +313,11 @@ Singleton {
             if (q && !root.doing && !Activities.voxActive && Date.now() - q.at < D.PENDING_MS) root.show(q);
             root.closeIfDone();
         }
+    }
+    function keepEnding() {
+        if (!after.length || Island.panel !== "dictation") return false;
+        endHold.restart();
+        return true;
     }
     Timer { id: doLiveEnd; onTriggered: { root.doing = null; root.closeIfDone(); } }
     function closeIfDone() { if (phase === "" && Island.panel === "dictation") { if (Island.history.length) Island.back(); else Island.close(); } }
@@ -344,6 +359,23 @@ Singleton {
         }
     }
     FileView {
+        id: resultFile
+        path: root.dir + "/pp_result"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.cleaned = D.cleanupResult(text())
+        onLoadFailed: root.cleaned = null
+    }
+    FileView {
+        id: timingFile
+        path: root.endedTake ? root.dir + "/takes/" + root.endedTake + "/timing.json" : ""
+        printErrors: false
+        onLoaded: root.cleanMs = D.cleanupMs(text())
+        onLoadFailed: root.cleanMs = -1
+    }
+    Timer { id: timingLate; interval: Theme.enterMs * 4; onTriggered: { resultFile.reload(); timingFile.reload(); } }
+    FileView {
         id: sensitiveFile
         blockAllReads: true
         property bool here: false
@@ -372,11 +404,12 @@ Singleton {
         onLoaded: {
             let w = {};
             try { w = JSON.parse(text() || "{}") || {}; } catch (e) { w = {}; }
-            root.app = root.appFor(String(w.class || ""));
+            root.targetClass = String(w.class || "");
+            root.app = root.appFor(root.targetClass);
             const t = w.address ? Hyprland.toplevels.values.find(x => D.sameWindow(x.address, w.address)) : null;
             if (t && t.monitor && t.monitor.name) root.screen = t.monitor.name;
         }
-        onLoadFailed: root.app = ""
+        onLoadFailed: { root.app = ""; root.targetClass = ""; }
     }
 
     readonly property var pwSource: PwState.defaultSource
@@ -410,6 +443,8 @@ Singleton {
     function cancel() {
         Quickshell.execDetached(["sh", "-c", 's="$1/voxtype-cancel.sh"; [ -x "$s" ] && exec "$s" now; exec voxtype record cancel', "sh", Activities.scripts]);
     }
+    function undoLast() { Quickshell.execDetached([Paths.bin + "/kuwai-clip", "undo-last"]); }
+    function pasteLast() { Quickshell.execDetached([Paths.bin + "/kuwai-clip", "paste-last", "clean"]); }
     function bringBack() { if (!recover.running) recover.running = true; }
     Process {
         id: recover

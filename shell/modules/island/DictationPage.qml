@@ -27,13 +27,17 @@ Column {
     readonly property var learn: D.learning(sh ? sh.learn : null)
     readonly property var speed: D.speed(sh ? sh.speed : null)
     readonly property var kept: D.delivered(sh ? sh.delivered : null)
+    readonly property var tidy: sh && sh.settings ? sh.settings : null
+    readonly property var healthy: D.health(sh ? sh.health : null, readAt)
     readonly property var binds: D.keys(KeyBinds.entries)
     readonly property var pills: D.pillChoices((Settings.schema.settings.find(e => e.key === "dictationPill") || {}).enum)
     readonly property var targets: D.targetChoices((Settings.schema.settings.find(e => e.key === "dictationTarget") || {}).enum)
+    readonly property var edges: D.edgeChoices((Settings.schema.settings.find(e => e.key === "dictationEdgeStyle") || {}).enum)
 
     Component.onCompleted: { Dictation.open(); KeyBinds.load(); }
     Component.onDestruction: Dictation.close()
 
+    function toneOf(t) { return t === "ok" ? Theme.green : t === "warn" ? Theme.orange : t === "bad" ? Theme.red : Theme.textSecondary; }
     function studio(tab) { Apps.run(tab ? ["shuush", "studio", "--tab", tab] : ["shuush", "studio"]); }
 
     Notice {
@@ -117,7 +121,7 @@ Column {
             }
         }
         SettingsRow {
-            visible: Dictation.note !== ""
+            visible: Dictation.note !== "" && Dictation.noteFor !== "cleanup"
             label: Dictation.note
         }
     }
@@ -144,6 +148,17 @@ Column {
                 onPicked: id => Settings.set("dictationTarget", id)
             }
         }
+        SettingsRow {
+            key: "dictationEdgeStyle"
+            visible: Settings.dictationTarget === "edge-glow"
+            label: "Edge glow look"
+            detail: D.targetDetail(page.edges, Settings.dictationEdgeStyle)
+            Segmented {
+                options: page.edges
+                current: Settings.dictationEdgeStyle
+                onPicked: id => Settings.set("dictationEdgeStyle", id)
+            }
+        }
     }
 
     SettingsGroup {
@@ -160,9 +175,35 @@ Column {
             detail: "Set one up in Studio"
         }
         SettingsRow {
-            visible: page.hasShuush
-            label: "Offline only"
-            detail: page.clean.offline ? "Only this computer tidies your words" : "Off; change it in Studio"
+            visible: page.hasShuush && !!page.tidy
+            label: "Local only"
+            detail: "Only this computer tidies your words; nothing is sent online"
+            Toggle { on: !!page.tidy && page.tidy.local_only === true; label: "Local only"; enabled: !Dictation.busy; onToggled: Dictation.tidy("local", !(page.tidy && page.tidy.local_only === true)) }
+        }
+        Repeater {
+            model: page.hasShuush ? page.healthy : []
+            SettingsRow {
+                required property var modelData
+                label: modelData.label
+                detail: modelData.detail
+                Chip { text: modelData.chip; tone: page.toneOf(modelData.tone) }
+            }
+        }
+        SettingsRow {
+            visible: page.hasShuush && !!page.tidy
+            label: "Tidy while you speak"
+            detail: "Starts cleanup before you let go, so the words land sooner"
+            Toggle { on: !!page.tidy && page.tidy.speculative === true; label: "Tidy while you speak"; enabled: !Dictation.busy; onToggled: Dictation.tidy("speculative", !(page.tidy && page.tidy.speculative === true)) }
+        }
+        SettingsRow {
+            visible: page.hasShuush && !!page.tidy
+            label: "Say “send” to send"
+            detail: "Ending a take with “send” presses Enter in that window"
+            Toggle { on: !!page.tidy && page.tidy.spoken_send === true; label: "Say send to send"; enabled: !Dictation.busy; onToggled: Dictation.tidy("spoken-send", !(page.tidy && page.tidy.spoken_send === true)) }
+        }
+        SettingsRow {
+            visible: Dictation.note !== "" && Dictation.noteFor === "cleanup"
+            label: Dictation.note
         }
         SettingsRow {
             visible: page.hasShuush

@@ -63,3 +63,65 @@ def test_dictation_paste_uses_history_copy_before_dispatching(tmp_path):
     assert calls[0] == "copy" and "-M shift" in calls[1]
     assert subprocess.run([*command, "clean", "firefox", "0xa"], env=env, timeout=5).returncode == 4
     assert log.read_text().splitlines() == calls
+
+
+def _stubs(tmp_path, scripts):
+    for name, code in scripts.items():
+        stub = tmp_path / name
+        stub.write_text("#!/bin/sh\n" + code + "\n")
+        stub.chmod(0o755)
+    return {"HOME": str(tmp_path / "home"), "PATH": f"{tmp_path}:/usr/bin:/bin"}
+
+
+def test_paste_last_pastes_the_newest_dictation_with_the_keys_held_off(tmp_path):
+    log = tmp_path / "calls"
+    env = _stubs(tmp_path, {
+        "shuush": f"""case "$*" in
+  "history list") printf '%s' '[{{"id":"newest","preview":"invented words"}},{{"id":"older"}}]' ;;
+  "history copy newest clean") echo copy-newest-clean >> "{log}" ;;
+  "history copy newest raw") echo copy-newest-raw >> "{log}" ;;
+  *) exit 1 ;;
+esac""",
+        "hyprctl": f"""case "$1" in
+  activewindow) printf '%s' '{{"address":"0xa","class":"firefox"}}' ;;
+  dispatch) echo "dispatch $2" >> "{log}" ;;
+esac""",
+        "wtype": f'printf "wtype %s\\n" "$*" >> "{log}"',
+    })
+    r = subprocess.run([ROOT / "bin/kuwai-clip", "paste-last"], env=env, capture_output=True, text=True, timeout=10)
+    assert r.returncode == 0, r.stderr
+    calls = log.read_text().splitlines()
+    assert calls[0] == "copy-newest-clean"
+    assert calls[1] == "dispatch hl.dsp.submap('voxtype_suppress')", "the chord's own keys can't turn the paste into a shortcut"
+    assert calls[2] == "wtype -M ctrl -k v -m ctrl"
+    assert calls[-1] == "dispatch hl.dsp.submap('reset')"
+    log.unlink()
+    assert subprocess.run([ROOT / "bin/kuwai-clip", "paste-last", "raw"], env=env, timeout=10).returncode == 0
+    assert log.read_text().splitlines()[0] == "copy-newest-raw"
+
+
+def test_paste_last_with_no_history_types_nothing(tmp_path):
+    log = tmp_path / "calls"
+    env = _stubs(tmp_path, {
+        "shuush": """[ "$*" = "history list" ] && printf '[]'""",
+        "hyprctl": f'echo "hyprctl $*" >> "{log}"',
+        "wtype": f'echo "wtype $*" >> "{log}"',
+    })
+    r = subprocess.run([ROOT / "bin/kuwai-clip", "paste-last"], env=env, capture_output=True, text=True, timeout=10)
+    assert r.returncode == 4
+    assert not log.exists(), "nothing was pasted and no keys were taken"
+
+
+def test_undo_last_asks_shuush_to_scratch_the_last_take(tmp_path):
+    log = tmp_path / "calls"
+    env = _stubs(tmp_path, {
+        "shuush": f'echo "shuush $*" >> "{log}"',
+        "hyprctl": f'[ "$1" = dispatch ] && echo "dispatch $2" >> "{log}"',
+    })
+    r = subprocess.run([ROOT / "bin/kuwai-clip", "undo-last"], env=env, capture_output=True, text=True, timeout=10)
+    assert r.returncode == 0, r.stderr
+    assert log.read_text().splitlines() == [
+        "dispatch hl.dsp.submap('voxtype_suppress')",
+        "shuush do say scratch that",
+        "dispatch hl.dsp.submap('reset')",
+    ]

@@ -143,6 +143,17 @@ Item {
         }
 
         Label {
+            visible: text !== ""
+            width: parent.width
+            elide: Text.ElideRight
+            text: DictationLive.source
+            size: Theme.tFootnote
+            tabular: true
+            color: Theme.textTertiary
+            Accessible.name: "Cleaned by " + text
+        }
+
+        Label {
             visible: DictationLive.queued > 0
             width: parent.width
             wrapMode: Text.Wrap
@@ -152,7 +163,7 @@ Item {
         }
 
         Row {
-            visible: panel.live || panel.phase === "writing" || panel.commanding || panel.phase === "do-ask" || (panel.phase === "recovered" && !DictationLive.bringFailed)
+            visible: panel.live || panel.phase === "writing" || panel.commanding || panel.phase === "do-ask" || (panel.phase === "recovered" && !DictationLive.bringFailed) || DictationLive.after.length > 0
             anchors.right: parent.right
             spacing: Theme.s2
             Ui.Button {
@@ -188,6 +199,22 @@ Item {
                     height: Math.max(implicitHeight, Theme.s5 + Theme.s4)
                     onClicked: DictationLive.confirm(index + 1)
                 }
+            }
+            Ui.Button {
+                id: undo
+                visible: DictationLive.after.indexOf("undo") >= 0
+                text: "Undo"
+                kind: "secondary"
+                height: Math.max(implicitHeight, Theme.s5 + Theme.s4)
+                onClicked: DictationLive.undoLast()
+            }
+            Ui.Button {
+                id: again
+                visible: DictationLive.after.indexOf("paste") >= 0
+                text: panel.phase === "clipboard" ? "Paste" : "Paste again"
+                kind: "secondary"
+                height: Math.max(implicitHeight, Theme.s5 + Theme.s4)
+                onClicked: DictationLive.pasteLast()
             }
             Ui.Button {
                 id: bring

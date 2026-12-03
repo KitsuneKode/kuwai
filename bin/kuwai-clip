@@ -20,6 +20,9 @@ and outlive cliphist's 750-item cap.
   kuwai-clip copy-text TEXT       put this text on the clipboard (edits, transforms)
   kuwai-clip paste-text TEXT      …and paste it into the focused window
   kuwai-clip dictation ACTION     Shuush history actions
+  kuwai-clip paste-last [clean|raw]
+                                 paste the newest dictation into the focused window
+  kuwai-clip undo-last            take the last dictation back out of its window
 KUWAI_USAGE
 }
 
@@ -35,6 +38,26 @@ if [ "${1:-}" = dictation ]; then
     shift
     dictation "$@"
     exit
+fi
+
+hands_back() {
+    hyprctl dispatch "hl.dsp.submap('reset')" >/dev/null 2>&1 || true
+}
+
+hands_off() {
+    sleep 0.15
+    hyprctl dispatch "hl.dsp.submap('voxtype_suppress')" >/dev/null 2>&1 || true
+    trap hands_back EXIT
+}
+
+if [ "${1:-}" = undo-last ]; then
+    hands_off
+    if command -v shuush >/dev/null 2>&1; then
+        shuush do say "scratch that" >/dev/null 2>&1 || exit 4
+    else
+        "${XDG_DATA_HOME:-$HOME/.local/share}/shuush/bin/shuush" do say "scratch that" >/dev/null 2>&1 || exit 4
+    fi
+    exit 0
 fi
 
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/kuwai/clip"
@@ -93,11 +116,18 @@ case "${1:-}" in
         [ -s "$out" ] || emit "$2" > "$out"
         printf '%s\n' "$out" ;;
     copy)  copy "$2" ;;
-    paste|paste-text|paste-dictation)
+    paste|paste-text|paste-dictation|paste-last)
         case "$1" in
             paste) copy "$2" ;;
             paste-text) printf '%s' "$2" | wl-copy ;;
             paste-dictation) dictation copy "$2" "$3" || exit 4; shift ;;
+            paste-last)
+                field=clean; [ "${2:-}" = raw ] && field=raw
+                newest=$(dictation list 2>/dev/null | jq -r '.[0].id // empty' 2>/dev/null) || newest=""
+                [ -n "$newest" ] || exit 4
+                dictation copy "$newest" "$field" >/dev/null 2>&1 || exit 4
+                hands_off
+                set -- paste-last "" "" "" ;;
         esac
         hint_class=${3:-}
         hint_addr=${4:-}

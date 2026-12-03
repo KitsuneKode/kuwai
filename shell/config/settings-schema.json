@@ -1174,6 +1174,24 @@
       "restartScope": "live"
     },
     {
+      "key": "dictationEdgeStyle",
+      "type": "string",
+      "default": "aurora",
+      "enum": [
+        "aurora",
+        "trace",
+        "halo"
+      ],
+      "maxLength": 512,
+      "section": "dictation",
+      "label": "Edge glow look",
+      "detail": "How the glow outside the take's window shows your voice",
+      "group": "Words on screen",
+      "searchTerms": "edge glow look how the glow outside the take's window shows your voice aurora line wave waveform halo dictation words on screen",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "soundSafeLevel",
       "type": "integer",
       "default": 30,

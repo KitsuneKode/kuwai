@@ -1,4 +1,5 @@
 // @ts-check
+import { TERMINAL } from "../modules/voxtype/voxRing.mjs";
 
 /**
  * @typedef {{ n: number, say: string }} DoOption
@@ -27,6 +28,69 @@
  */
 
 export const WORDS_WAIT_MS = 400;
+
+export const VOICE_SCALE = 0.3;
+
+/** @param {number} glow @param {boolean} still @returns {{ scale: number, floor: number }} */
+export function voiceDot(glow, still) {
+    const g = Math.max(0, Math.min(1, Number(glow) || 0));
+    return { scale: still ? 1 : 1 + VOICE_SCALE * g, floor: Math.min(1, 0.45 + 0.55 * g) };
+}
+
+export const TIMED_OUT_MS = 5500;
+/** @type {Record<string, string>} */
+const SOURCE_NAMES = {
+    local: 'Local', groq: 'Groq', groq2: 'Groq', openrouter: 'OpenRouter', cerebras: 'Cerebras', mistral: 'Mistral',
+    opencode: 'OpenCode', spec: 'Early', rules: 'Rules', skip: 'Rules', short: 'Rules', snippet: 'Snippet',
+    passthrough: 'Raw', raw: 'Raw'
+};
+
+/** @typedef {{ at: number, via: string, take: string, note: string }} CleanupResult */
+
+/** @param {unknown} line @returns {CleanupResult | null} */
+export function cleanupResult(line) {
+    const p = String(line || '').split('\n')[0].replace(/\s+$/, '').split(' ');
+    if (p.length < 3 || p.length > 4) return null;
+    const [at, via, take, note = ''] = p;
+    if (!/^\d{10,16}$/.test(at) || !/^[a-z0-9_-]{1,40}$/.test(via) || !/^[0-9]{0,24}$/.test(take) || !/^[a-z-]{0,16}$/.test(note)) return null;
+    return { at: Number(at), via, take, note: note === '-' ? '' : note };
+}
+
+/** @param {unknown} raw @returns {number} */
+export function cleanupMs(raw) {
+    let o = null;
+    try { o = typeof raw === 'string' ? JSON.parse(raw || 'null') : raw; } catch (e) { o = null; }
+    const d = o && typeof o === 'object' ? /** @type {{ durations_ms?: Record<string, unknown> }} */ (o).durations_ms : null;
+    const ms = d && typeof d === 'object' ? Number(d.cleanup_ms) : NaN;
+    return Number.isFinite(ms) && ms >= 0 && ms < 600000 ? Math.round(ms) : -1;
+}
+
+/** @param {CleanupResult | null | undefined} r @param {string} take @param {number} ms @returns {string} */
+export function cleanupSource(r, take, ms) {
+    if (!r || !take || r.take !== String(take)) return '';
+    const via = r.via.replace(/-partial$/, '');
+    if (via === 'private') return '';
+    const name = SOURCE_NAMES[via] || '';
+    if (!name) return '';
+    const time = ms >= 0 ? ms + ' ms' : '';
+    if (r.note === 'off' && (name === 'Raw' || name === 'Rules'))
+        return name + ' · ' + (ms >= TIMED_OUT_MS ? 'timed out' : 'unavailable');
+    if (name === 'Raw') return 'Raw';
+    return [name, r.note === 'backup' ? 'backup' : '', time].filter(x => x).join(' · ');
+}
+
+/** @param {string} phase @param {boolean} [hidden] @returns {string[]} */
+export function afterTake(phase, hidden) {
+    if (hidden) return [];
+    if (phase === 'delivered') return ['undo', 'paste'];
+    if (phase === 'clipboard') return ['paste'];
+    return [];
+}
+
+/** @param {string | null | undefined} cls @returns {number} */
+export function wordsWaitFor(cls) {
+    return TERMINAL.test(String(cls || '')) ? 0 : WORDS_WAIT_MS;
+}
 export const QUIET_AFTER_MS = 3000;
 export const SILENT_AFTER_MS = 2500;
 export const SPEECH = 0.3;

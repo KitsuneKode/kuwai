@@ -60,6 +60,9 @@ bind("SUPER + CTRL + ALT + D", "Bring back the cancelled dictation",
 	"sh -c '{ if command -v shuush >/dev/null; then shuush recover; else voxtype record recover; fi; } 2>/dev/null || \"$1\" -a Dictation \"Nothing to bring back\" \"A cancelled take is kept for 10 minutes when it held 2 seconds of speech\"' sh "
 		.. K.q(K.bin .. "/kuwai-notify"))
 bind("SUPER + CTRL + SHIFT + D", "Teach a dictation fix", K.q(SCRIPTS .. "voxtype_learn.py") .. " fix")
+local CLIP = K.q(K.bin .. "/kuwai-clip")
+bind("SUPER + CTRL + Z", "Undo the last dictation", CLIP .. " undo-last")
+bind("SUPER + CTRL + V", "Paste the last dictation again", CLIP .. " paste-last")
 if K.exists(SCRIPTS .. "voxtype-studio.py") then
 	bind("SUPER + ALT + D", "Shuush Studio (history, corrections, vocabulary, snippets)", K.q(SCRIPTS .. "voxtype-studio.py"))
 end
