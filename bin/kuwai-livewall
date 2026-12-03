@@ -31,29 +31,11 @@ IDX="$STATE_DIR/index"
 LAST="$STATE_DIR/last"
 ENABLED="$STATE_DIR/enabled"
 OUTPUTS="$STATE_DIR/outputs.json"
-MPV_HWDEC="hwdec=no"
-MPV_HWDEC_ENV=()
-mpv_detect_hwdec() {
-    local rn v mode nv=""
-    for rn in /dev/dri/renderD*; do
-        [ -e "$rn" ] || continue
-        v=$(cat "/sys/class/drm/$(basename "$rn")/device/vendor" 2>/dev/null || true)
-        case $v in
-            0x8086)
-                mode=vaapi-copy
-                [ "${KUWAI_GPU_PRIMARY:-}" = "intel" ] && mode=vaapi
-                MPV_HWDEC="hwdec=$mode vaapi-device=$rn"; MPV_HWDEC_ENV=(LIBVA_DRIVER_NAME=iHD CUDA_VISIBLE_DEVICES=); return 0 ;;
-            0x1002)
-                mode=vaapi-copy
-                [ "${KUWAI_GPU_PRIMARY:-}" = "amd" ] && mode=vaapi
-                MPV_HWDEC="hwdec=$mode vaapi-device=$rn"; MPV_HWDEC_ENV=(LIBVA_DRIVER_NAME=radeonsi CUDA_VISIBLE_DEVICES=); return 0 ;;
-            0x10de) nv="hwdec=nvdec-copy" ;;
-        esac
-    done
-    if [ -n "$nv" ]; then MPV_HWDEC="$nv"; return 0; fi
-    MPV_HWDEC="hwdec=no"
-}
-mpv_detect_hwdec
+. "$(dirname "$(readlink -f "$0")")/../lib/igpu.sh"
+igpu_find
+MPV_COMPOSITOR=$(igpu_compositor)
+MPV_HWDEC=$(igpu_hwdec "$MPV_COMPOSITOR")
+igpu_env "$MPV_COMPOSITOR"
 MPV_OPTS="no-audio loop $MPV_HWDEC panscan=1.0 input-ipc-server=$SOCK_PREFIX.sock"
 
 LIVE_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/kuwai/live"
@@ -158,7 +140,7 @@ spawn() {
     local file="$1"
     (umask 077; mkdir -p "$SOCK_DIR")
     mpv_wall_home
-    env "${MPV_HWDEC_ENV[@]}" MPV_HOME="$MPV_WALL_HOME" python3 "$PROCESS" spawn "$FALLBACK_PIDF" mpvpaper -o "$MPV_OPTS" '*' "$file" || return 1
+    env MPV_HOME="$MPV_WALL_HOME" python3 "$PROCESS" spawn "$FALLBACK_PIDF" mpvpaper -o "$MPV_OPTS" '*' "$file" || return 1
     python3 "$PROCESS" spawn "$WATCH_PIDF" "$0" watch || return 1
     mkdir -p "$STATE_DIR"
     printf '%s' "$file" > "$LAST"
@@ -364,7 +346,7 @@ out_play() {
     rm -f "$(out_sock "$out")"
     opts="no-audio loop $MPV_HWDEC panscan=1.0 input-ipc-server=$(out_sock "$out")"
     mpv_wall_home
-    env "${MPV_HWDEC_ENV[@]}" MPV_HOME="$MPV_WALL_HOME" nice -n 5 python3 "$PROCESS" spawn "$(out_pidf "$out")" mpvpaper -o "$opts" "$out" "$file" || return 1
+    env MPV_HOME="$MPV_WALL_HOME" nice -n 5 python3 "$PROCESS" spawn "$(out_pidf "$out")" mpvpaper -o "$opts" "$out" "$file" || return 1
     read -r pid _ < "$(out_pidf "$out")"
     printf '%s' "$file" > "$SOCK_DIR/mpvpaper-$out.file"
     if out_wait_state "$out" "$pid" false; then

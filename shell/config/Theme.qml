@@ -512,6 +512,7 @@ Singleton {
     readonly property int menuInMs: durFast
     readonly property int menuOutMs: durExit
     readonly property int ambientFadeMs: 600
+    readonly property int saverStillAfterMs: 10 * 60 * 1000
     readonly property int cardPingMs: 450
     readonly property int cardSettleMs: 320
     readonly property int cardLevelMs: 600

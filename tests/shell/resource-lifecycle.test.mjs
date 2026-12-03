@@ -255,11 +255,13 @@ test('a film with no picture in it goes straight to Dusk, with no CPU retry', ()
 test('mpv plays the saver film once for every screen, refusing what it could not open', () => {
   const src = source('shell/modules/screensaver/Screensaver.qml');
   // One mpvpaper on '*' (one decoder for every screen; Qt's player had one per screen: 888 MiB).
-  expect(src).toMatch(/exec setpriv --pdeathsig KILL mpvpaper -l top -o "\$1" "\*" "\$KUWAI_SAVER_FILE"/);
+  expect(src).toMatch(/exec setpriv --pdeathsig KILL mpvpaper -l top -o "\$1 \$dec" "\*" "\$KUWAI_SAVER_FILE"/);
   // mpvpaper waits forever on a file mpv can't open: refused before it starts.
   expect(src).toMatch(/ffprobe [^']*\|\| exit 65/);
-  // Copy-back decoding, or none on the GPU once the CPU was learnt; never your mpv config.
-  expect(src).toMatch(/hwdec=" \+ \(filmOnCpu \? "no" : "auto-copy-safe"\)/);
+  // Decoded on the integrated GPU (lib/igpu.sh), never NVDEC; none on the GPU once the CPU was learnt; never your mpv config.
+  expect(src).toMatch(/then dec=hwdec=no; else dec=\$\(igpu_hwdec "\$gpu"\); fi/);
+  expect(src).toMatch(/root\.filmOnCpu \? "cpu" : "gpu"/);
+  expect(src).not.toMatch(/auto-copy-safe|nvdec/);
   expect(src).toMatch(/MPV_HOME="\$home"/);
   // A film left over from an earlier shell goes, and only the saver's (-l top) player.
   expect(src).not.toMatch(/pkill/);

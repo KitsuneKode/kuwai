@@ -284,6 +284,42 @@ Already in kuwai, and checked here:
 - Don't set `__GLX_VENDOR_LIBRARY_NAME=nvidia` or `LIBVA_DRIVER_NAME=nvidia`
   session-wide on an Intel session: it wakes NVIDIA (Omarchy #8989).
 
+## 10. The screensaver film and the live wallpaper
+
+Both players are mpvpaper, and both pick their GPU through `lib/igpu.sh`.
+
+**What woke NVIDIA (measured 2026-12-01, docked, a 1440p60 HEVC 4:4:4 10-bit
+fixture like the koi pond's):**
+- The saver asked mpv for `hwdec=auto-copy-safe`. mpv tries NVDEC first, so every film
+  opened `/dev/nvidia0`, `nvidiactl` and `nvidia-uvm` and loaded CUDA, in every GPU
+  mode, undocked too. NVIDIA drew 14.5–18.3 W while it played.
+- glvnd loaded `libEGL_nvidia` to probe, even with the compositor on Intel.
+- mpv's GL side loaded every hwdec interop, CUDA's included, even when VA-API decoded.
+- Docked, the session sets `LIBVA_DRIVER_NAME=nvidia`, so plain VA-API on the Intel
+  node went to NVDEC as well. (A later fix pointed the saver's VA-API at the Intel node
+  and hid CUDA, but still asked for `auto-copy-safe` and let glvnd probe NVIDIA's EGL;
+  `lib/igpu.sh` replaces both, and keeps CUDA hidden whenever an integrated GPU decodes.)
+
+**What runs now:**
+
+| Situation | Decode | Draw | NVIDIA files open | mpv CPU |
+| --- | --- | --- | --- | --- |
+| Undocked (Intel draws) | VA-API on Intel, zero-copy | Mesa on Intel (`__EGL_VENDOR_LIBRARY_FILENAMES`) | none, no NVIDIA library loaded | 11 % |
+| Docked (NVIDIA draws) | VA-API on Intel, copy-back | the compositor's GPU | none from decoding | 52 % |
+
+- The saver used to cost 24 % CPU with NVDEC, and 96 % decoding on the CPU.
+- Undocked was measured in `kuwai sandbox`, with mpvpaper on the host and NVIDIA
+  visible to it: no NVIDIA device opened, and the film drew.
+
+**Docked, DP-3 forces NVIDIA.** DP-3 is wired to card0 (section 1), so the GPU that
+shows the film is awake anyway. The decoder no longer adds NVDEC or a CUDA context.
+After `Theme.saverStillAfterMs` (10 minutes) docked, the saver pauses the film, so
+the last frame stays as a still and nothing is decoded or redrawn.
+
+A Mesa client can also draw on Intel while NVIDIA composites
+(`DRI_PRIME=pci-0000_00_02_0`; eglinfo reports Intel). That would allow zero-copy
+docked too, but Hyprland's cross-GPU import of those buffers hasn't been tried on DP-3.
+
 ## Owner steps, in order
 
 Everything is from root's checked release copy after `kuwai promote`:
