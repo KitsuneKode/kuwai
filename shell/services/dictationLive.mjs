@@ -29,6 +29,14 @@ import { TERMINAL } from "../modules/voxtype/voxRing.mjs";
 
 export const WORDS_WAIT_MS = 400;
 
+/** @param {string} phase @param {boolean} [hidden] @returns {string[]} */
+export function afterTake(phase, hidden) {
+    if (hidden) return [];
+    if (phase === 'delivered') return ['undo', 'paste'];
+    if (phase === 'clipboard') return ['paste'];
+    return [];
+}
+
 /** @param {string | null | undefined} cls @returns {number} */
 export function wordsWaitFor(cls) {
     return TERMINAL.test(String(cls || '')) ? 0 : WORDS_WAIT_MS;

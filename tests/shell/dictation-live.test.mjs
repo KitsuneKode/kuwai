@@ -171,6 +171,29 @@ describe('a terminal take shows its words at once', () => {
   });
 });
 
+describe('after a take: undo it or paste it again', () => {
+  test('a typed take can be undone or pasted again; one left on the clipboard can be pasted', () => {
+    expect(D.afterTake('delivered')).toEqual(['undo', 'paste']);
+    expect(D.afterTake('clipboard')).toEqual(['paste']);
+    for (const p of ['', 'listening', 'writing', 'cancelled', 'failed', 'recovered', 'private', 'did'])
+      expect(D.afterTake(p)).toEqual([]);
+  });
+  test('nothing is offered while the words are hidden', () => {
+    expect(D.afterTake('delivered', true)).toEqual([]);
+  });
+  test('the panel offers both through shuush, and holds the ending while it is open', () => {
+    const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
+    const live = read('services/DictationLive.qml');
+    expect(live).toContain('function undoLast() { Quickshell.execDetached([Paths.bin + "/kuwai-clip", "undo-last"]); }');
+    expect(live).toContain('function pasteLast() { Quickshell.execDetached([Paths.bin + "/kuwai-clip", "paste-last", "clean"]); }');
+    expect(live).toContain('if (root.keepEnding()) return;');
+    expect(live).toContain('if (!after.length || Island.panel !== "dictation") return false;');
+    const panel = read('modules/island/DictationPanel.qml');
+    expect(panel).toContain('onClicked: DictationLive.undoLast()');
+    expect(panel).toContain('onClicked: DictationLive.pasteLast()');
+  });
+});
+
 describe('wiring', () => {
   const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
   test('the pill owns every take by default; the island hosts them only when chosen', () => {

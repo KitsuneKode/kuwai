@@ -68,6 +68,7 @@ Singleton {
     readonly property bool asking: phase === "do-ask"
     readonly property var seen: hidden ? D.redact(ending) : ending
     readonly property var seenDoing: hidden ? D.redact(doing) : doing
+    readonly property var after: D.afterTake(phase, hidden)
     readonly property var told: commanding ? ({ heard: hidden ? "" : Activities.voxText }) : seen
     property bool warm: false
     Binding on warm { when: !root.staged; value: !Activities.voxActive && Activities.voxStreams.length > 0 }
@@ -300,6 +301,7 @@ Singleton {
     Timer {
         id: endHold
         onTriggered: {
+            if (root.keepEnding()) return;
             root.ending = null;
             root.bringFailed = false;
             const q = root.queuedEnding;
@@ -307,6 +309,11 @@ Singleton {
             if (q && !root.doing && !Activities.voxActive && Date.now() - q.at < D.PENDING_MS) root.show(q);
             root.closeIfDone();
         }
+    }
+    function keepEnding() {
+        if (!after.length || Island.panel !== "dictation") return false;
+        endHold.restart();
+        return true;
     }
     Timer { id: doLiveEnd; onTriggered: { root.doing = null; root.closeIfDone(); } }
     function closeIfDone() { if (phase === "" && Island.panel === "dictation") { if (Island.history.length) Island.back(); else Island.close(); } }
@@ -415,6 +422,8 @@ Singleton {
     function cancel() {
         Quickshell.execDetached(["sh", "-c", 's="$1/voxtype-cancel.sh"; [ -x "$s" ] && exec "$s" now; exec voxtype record cancel', "sh", Activities.scripts]);
     }
+    function undoLast() { Quickshell.execDetached([Paths.bin + "/kuwai-clip", "undo-last"]); }
+    function pasteLast() { Quickshell.execDetached([Paths.bin + "/kuwai-clip", "paste-last", "clean"]); }
     function bringBack() { if (!recover.running) recover.running = true; }
     Process {
         id: recover
