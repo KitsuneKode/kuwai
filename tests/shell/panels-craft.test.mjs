@@ -42,9 +42,9 @@ describe('Settings panel craft', () => {
     expect(s).toContain('kind: active ? "primary" : "quiet"');
   });
 
-  test('sidebar and content flickables clear the bottom island grabber and keep holdOpen', () => {
-    expect(s.match(/height: parent\.height - y - Theme\.s5/g)).toHaveLength(2);
-    expect(s.match(/bottomMargin: Theme\.s2/g)).toHaveLength(2);
+  test('sidebar and content flickables end clear of the panel foot (gap below plus bottom margin) and keep holdOpen', () => {
+    const clears = [...s.matchAll(/height: parent\.height - y - Theme\.(s\d)\n\s*bottomMargin: Theme\.(s\d)/g)].map(m => [m[1], m[2]].sort().join('+'));
+    expect(clears).toEqual(['s2+s5', 's2+s5']);
     expect(s).toContain('readonly property bool holdOpen: true');
   });
 });
