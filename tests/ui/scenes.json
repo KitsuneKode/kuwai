@@ -39872,6 +39872,7 @@
   },
   {
    "id": "dictation/listening-voice-loud",
+   "wordless": true,
    "name": "dictation",
    "panel": "IslandBar",
    "window": true,
@@ -39979,6 +39980,7 @@
   },
   {
    "id": "dictation/listening-voice-soft",
+   "wordless": true,
    "name": "dictation",
    "panel": "IslandBar",
    "window": true,

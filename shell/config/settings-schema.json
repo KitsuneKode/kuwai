@@ -1564,10 +1564,24 @@
     },
     {
       "page": "dictation",
-      "label": "Offline only",
-      "detail": "Only this computer tidies your words",
+      "label": "Local only",
+      "detail": "Only this computer tidies your words; nothing is sent online",
       "group": "Cleanup",
-      "words": "offline only only this computer tidies your words cleanup offline local private air-gapped"
+      "words": "local only only this computer tidies your words nothing is sent online cleanup offline local private air-gapped"
+    },
+    {
+      "page": "dictation",
+      "label": "Tidy while you speak",
+      "detail": "Starts cleanup before you let go, so the words land sooner",
+      "group": "Cleanup",
+      "words": "tidy while you speak starts cleanup before you let go so the words land sooner speculative cleanup faster"
+    },
+    {
+      "page": "dictation",
+      "label": "Say \u201csend\u201d to send",
+      "detail": "Ending a take with \u201csend\u201d presses Enter in that window",
+      "group": "Cleanup",
+      "words": "say send to send ending a take with send presses enter in that window spoken send enter submit"
     },
     {
       "page": "dictation",

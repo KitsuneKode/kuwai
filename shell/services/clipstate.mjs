@@ -371,7 +371,9 @@ export function shelfX(card, view) {
  * @param {{ at: number, width: number, keep: number }} view @param {number} dir
  * @returns {number} */
 export function followScroll(cards, at, view, dir) {
+    /** @param {{ x: number, w: number, header?: boolean } | null} c */
     const whole = (c) => !!c && c.x >= view.at - 1 && c.x + c.w <= view.at + view.width + 1;
+    /** @param {{ x: number, w: number, header?: boolean } | null} c */
     const clear = (c) => !!c && !c.header && c.x >= view.at + view.keep - 1 && c.x + c.w <= view.at + view.width - view.keep + 1;
     if (at >= 0 && whole(cards[at])) return -1;
     for (let k = 0; k < cards.length; k++) {
