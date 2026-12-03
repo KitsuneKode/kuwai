@@ -69,11 +69,13 @@ export function awaySummary(c) {
 
 export const AMBIENT = ["agent", "update", "break", "hello"];
 
+/** @param {string | undefined} kind @returns {boolean} */
 export function isAmbient(kind) {
     const k = String(kind || "");
     return AMBIENT.indexOf(k) >= 0 || k.indexOf("limit:") === 0;
 }
 
+/** @param {{ kind?: string, sticky?: boolean, asks?: boolean }} m @param {{ muted: boolean, fullscreen: boolean }} ctx @returns {boolean} */
 export function allowedMoment(m, ctx) {
     const asks = !!m.sticky || !!m.asks;
     if (ctx.muted) return !(m.kind === "agent" || isAmbient(m.kind));
@@ -81,6 +83,7 @@ export function allowedMoment(m, ctx) {
     return true;
 }
 
+/** @param {boolean} splitOwnsNeeds @returns {"capsule" | "notch"} */
 export function limitGoesTo(splitOwnsNeeds) {
     return splitOwnsNeeds ? "capsule" : "notch";
 }
