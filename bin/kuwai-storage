@@ -216,6 +216,7 @@ def disk():
 
 
 SOON_DAYS = 21
+CRIT_PCT = 97
 NAMES = {"/": "System"}
 
 
@@ -250,6 +251,8 @@ def disk_name(mount):
 
 
 def disk_state(pct, limit, days):
+    if pct >= CRIT_PCT:
+        return "critical"
     if limit is None:
         return "unknown"
     if pct >= limit:
@@ -315,7 +318,9 @@ def size_words(b):
 
 def disk_line(d):
     limit = "limit %d%%" % d["limit"] if d["limit"] is not None else "no limit set"
-    if d["state"] == "over":
+    if d["state"] == "critical":
+        pace = "almost full"
+    elif d["state"] == "over":
         pace = "over its limit"
     elif d["days"] is not None:
         pace = "at its limit in %d days" % d["days"]
