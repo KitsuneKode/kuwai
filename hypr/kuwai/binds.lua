@@ -243,6 +243,7 @@ bind("Print", "Screenshot every monitor", shot .. "all", { locked = true })
 bind("SHIFT + Print", "Screenshot this monitor in 3 seconds", shot .. "delay")
 bind(S .. " + SHIFT + P", "Pick a color", "hyprpicker -an")
 bind(S .. " + SHIFT + ALT + R", "Screen recording: set up or stop", kuwai("record"))
+bind(S .. " + SHIFT + ALT + space", "Screen recording: pause or resume", kuwai("record-pause"))
 bind(S .. " + CTRL + ALT + R", "Record a region (again to stop)", BIN .. "/kuwai-rec toggle region")
 local reaper_run = K.q(BIN .. "/kuwai-launch") .. " -- " .. K.q(BIN .. "/kuwai-reaper") .. " "
 bind(S .. " + SHIFT + K", "Reaper: toggle floating capture pill", reaper_run .. "pill")

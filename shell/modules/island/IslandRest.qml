@@ -173,8 +173,8 @@ Item {
     readonly property bool joined: !compact && ["update", "meet", "auth", "timer"].indexOf(activity) >= 0
     // Paused a while (10 min): the music leaves the notch until it plays
     // again (a dim cover and a still waveform sat there all afternoon).
-    readonly property bool musicInPill: Settings.islandSplit && (!!bar.mediaAside || ["vox", "meet", "timer", "update", "shazam"].indexOf(activity) >= 0)
-    readonly property bool restMusic: bar.player && Settings.restMedia && !!Media.active && !musicInPill && !recDot && (Media.playing || !pauseStale)
+    readonly property bool musicInPill: Settings.islandSplit && (!!bar.mediaAside || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
+    readonly property bool restMusic: bar.player && Settings.restMedia && !!Media.active && !musicInPill && (Media.playing || !pauseStale)
     property bool pauseStale: false
     Timer { id: pauseStaleT; interval: 600000; onTriggered: rest.pauseStale = true }
     Connections {
@@ -196,7 +196,7 @@ Item {
     readonly property string soonText: soonEvent ? soonEvent.title + " · " + Math.max(1, Math.round((soonEvent.start - bar.now.getTime()) / 60000)) + "m" : ""
     readonly property bool recDot: Clipboard.recSince > 0 && bar.recShow === "dot"
     readonly property bool recSolo: compact && activity === "rec" && !rightAny
-    readonly property string recWhat: (Clipboard.recPaused ? "Recording paused" : "Recording") + (Clipboard.recKnown ? " " + Clipboard.recordedOn.join(" and ") : "")
+    readonly property string recWhat: (Clipboard.recPaused ? (Clipboard.recLockPaused ? "Recording paused while locked" : "Recording paused") : "Recording") + (Clipboard.recKnown ? " " + Clipboard.recordedOn.join(" and ") : "")
     readonly property string activityDetail: {
         const line = s => { s = String(s || "").trim(); return s.length > 70 ? s.slice(0, 69) + "…" : s; };
         if (activity === "update") return [Updates.phaseLabel || "Updating", line(Updates.currentLine)].filter(x => x).join(" · ") + " · click for details";
@@ -222,7 +222,7 @@ Item {
         : activity === "auth" ? "A password is needed"
         : activity === "vox" ? (DictationLive.commanding || DictationLive.phase.startsWith("do-") || DictationLive.phase === "did" ? "Command, " : "Dictation, ") + (DictationLive.writing ? "writing" : DictationLive.said || "listening")
         : activity === "meet" ? (Meeting.paused ? "Meeting paused, " : "Recording a meeting, ") + Meeting.clock(rest.meetNow)
-        : activity === "rec" ? (Clipboard.recPaused ? "Screen recording paused, " : "Screen recording, ") + Clipboard.recClock(Clipboard.recElapsed)
+        : activity === "rec" ? (Clipboard.recPaused ? (Clipboard.recLockPaused ? "Screen recording paused while locked, " : "Screen recording paused, ") : "Screen recording, ") + Clipboard.recClock(Clipboard.recElapsed)
         : activity === "timer" && Timers.next ? Timers.next.label + ", " + timerLeft + " left"
         : activity === "update" ? "Updating"
         : activity === "shazam" ? "Shazam"

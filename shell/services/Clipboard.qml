@@ -69,16 +69,27 @@ Singleton {
         if (recSince > 0 && RecordSeat.switchedScreens(recScreensKey ? recScreensKey.split(",") : [], next)) recSwitchedAt = Date.now();
         recScreensKey = recSince > 0 ? next.join(",") : "";
     }
-    function pauseRecording() { if (reaperRecording && !recPaused && !recStopping) Apps.run([reaperBin, "pause"]); }
-    function resumeRecording() { if (reaperRecording && recPaused && !recStopping) Apps.run([reaperBin, "resume"]); }
+    function setPaused(want) { Apps.run(RecordSeat.pauseArgs(want, Paths.runtime + "/reaper/recording.active", reaperBin)); }
+    function pauseRecording() { if (reaperRecording && !recPaused && !recStopping) { recLockStep("manual"); setPaused(true); } }
+    function resumeRecording() { if (reaperRecording && recPaused && !recStopping) { recLockStep("manual"); setPaused(false); } }
     function togglePause() { if (recPaused) resumeRecording(); else pauseRecording(); }
+    property bool recLockPaused: false
+    readonly property string recPausedLabel: RecordSeat.pausedLabel(recPaused, recLockPaused)
+    function recLockStep(event) {
+        const r = RecordSeat.lockStep({ lockPaused: recLockPaused, paused: recPaused, canPause: reaperRecording, stopping: recStopping }, event);
+        recLockPaused = r.lockPaused;
+        if (r.pause) setPaused(true);
+    }
+    onRecPausedChanged: if (!recPaused) recLockStep("resumed")
+    onRecSinceChanged: if (recSince <= 0) recLockStep("ended")
+    Connections { target: Saver; function onLockedChanged() { if (Saver.locked) root.recLockStep("lock"); } }
     IpcHandler {
         target: "record"
         function pause(): void { root.pauseRecording(); }
         function resume(): void { root.resumeRecording(); }
         function stop(): void { if (root.recSince > 0) root.stopRecording(); }
         function state(): string {
-            return JSON.stringify({ recording: root.recSince > 0, reaper: root.reaperRecording, paused: root.recPaused, seconds: Math.floor(root.recElapsed),
+            return JSON.stringify({ recording: root.recSince > 0, reaper: root.reaperRecording, paused: root.recPaused, lockPaused: root.recLockPaused, seconds: Math.floor(root.recElapsed),
                 on: root.recordedOn, mode: root.recMode, switchedAt: root.recSwitchedAt });
         }
     }

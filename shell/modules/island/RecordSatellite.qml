@@ -31,6 +31,7 @@ Item {
     readonly property bool hovered: satHover.hovered || pauseButton.hovered || stopButton.hovered
 
     readonly property bool paused: Clipboard.recPaused
+    readonly property bool locked: paused && Clipboard.recLockPaused
     readonly property bool saving: Clipboard.recStopping
     readonly property string clock: Clipboard.recClock(Clipboard.recElapsed)
     readonly property bool several: Clipboard.screenNames.length > 1
@@ -79,7 +80,7 @@ Item {
     transformOrigin: seat === "beside" ? Item.Left : Item.Top
 
     Accessible.role: Accessible.Grouping
-    Accessible.name: (sat.saving ? "Saving the recording, " : sat.paused ? "Recording paused at " : "Recording ") + sat.clock + (sat.where !== "" ? ", " + sat.whereLong : "")
+    Accessible.name: (sat.saving ? "Saving the recording, " : sat.locked ? "Recording paused while locked at " : sat.paused ? "Recording paused at " : "Recording ") + sat.clock + (sat.where !== "" ? ", " + sat.whereLong : "")
         + (sat.follow ? ", following the active screen" : "")
 
     Item {
@@ -127,9 +128,9 @@ Item {
             Label {
                 visible: sat.paused || sat.saving
                 anchors.verticalCenter: parent.verticalCenter
-                text: sat.saving ? "Saving…" : "Paused"
+                text: sat.saving ? "Saving…" : Clipboard.recPausedLabel
                 size: Theme.tFootnote; weight: Theme.wMedium
-                color: Theme.textSecondary
+                color: sat.locked && !sat.saving ? Theme.orange : Theme.textSecondary
             }
             Rectangle {
                 id: chip

@@ -27,3 +27,35 @@ export function switchedScreens(before, after) {
     const a = (before || []).slice().sort().join(","), b = (after || []).slice().sort().join(",");
     return a !== "" && b !== "" && a !== b;
 }
+
+/** @typedef {"lock" | "manual" | "resumed" | "ended"} LockEvent */
+
+/** @param {{ lockPaused: boolean, paused: boolean, canPause: boolean, stopping: boolean }} s @param {LockEvent} event
+ * @returns {{ lockPaused: boolean, pause: boolean }} */
+export function lockStep(s, event) {
+    if (event === "lock") {
+        const pause = !!s.canPause && !s.paused && !s.stopping;
+        return { lockPaused: pause || (!!s.lockPaused && !!s.paused), pause: pause };
+    }
+    if (event === "manual" || event === "resumed" || event === "ended") return { lockPaused: false, pause: false };
+    return { lockPaused: !!s.lockPaused, pause: false };
+}
+
+/** @param {boolean} paused @param {boolean} lockPaused @returns {string} */
+export function pausedLabel(paused, lockPaused) {
+    return !paused ? "" : lockPaused ? "Paused while locked" : "Paused";
+}
+
+/** @param {boolean} want @param {string} file @param {string} bin @returns {string[]} */
+export function pauseArgs(want, file, bin) {
+    const script = [
+        "[ -s \"$1\" ] || exit 0",
+        "p=$(head -n1 \"$1\" 2>/dev/null | cut -f5)",
+        "[ \"${p:-0}\" = \"$2\" ] && exit 0",
+        "[ \"$2\" = 1 ] && exec \"$3\" pause",
+        "\"$3\" resume; s=$?",
+        "[ \"$s\" -eq 2 ] && exec \"$3\" pause",
+        "exit \"$s\"",
+    ].join("\n");
+    return ["sh", "-c", script, "sh", file, want ? "1" : "0", bin];
+}

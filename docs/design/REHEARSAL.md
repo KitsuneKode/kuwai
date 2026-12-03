@@ -334,6 +334,19 @@ active screen, they come out while the pointer reaches for the island. Settings
 state: the dot, the satellite, paused, saving, a follow switch, one monitor at
 rest and reached for, and an hour-long take over two monitors.
 
+The dot is red and breathes while recording, orange and steady while paused,
+dim while the take is saved. Music on a recorded monitor keeps showing; with
+the island split it moves to its capsule, as it does for a timer. Locking the
+session pauses a running take (`lockStep`) and the satellite says "Paused while
+locked" in orange until a resume by hand (the satellite or Super+Shift+Alt+Space);
+unlocking doesn't resume, and a take paused before the lock keeps its plain
+label. Pause and resume call Reaper's `pause` and `resume`, and only when field
+five of `recording.active` isn't already the wanted state (`pauseArgs`); a
+Reaper without `resume` (it answers exit 2) gets its older `pause`, a toggle,
+which that check makes safe.
+Scenes: `record/locked-away`, `record/locked-here`, `record/locked-resumed`,
+`record/locked-resumed-paused`.
+
 ## The known list
 
 `tests/ui/rehearsal-known.txt` holds faults that exist and are not fixed yet.

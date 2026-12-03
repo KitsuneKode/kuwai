@@ -59,3 +59,66 @@ test("a follow switch is a change between two known monitors", () => {
   expect(switchedScreens([], ["DP-3"])).toBe(false);
   expect(switchedScreens(["DP-3"], [])).toBe(false);
 });
+
+import { lockStep, pausedLabel, pauseArgs } from "../../shell/services/recordSeat.mjs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, readFileSync, chmodSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const live = { lockPaused: false, paused: false, canPause: true, stopping: false };
+
+test("a lock pauses a live take and says why", () => {
+  expect(lockStep(live, "lock")).toEqual({ lockPaused: true, pause: true });
+  expect(pausedLabel(true, true)).toBe("Paused while locked");
+});
+
+test("a take already paused before the lock is left alone and keeps its plain label", () => {
+  expect(lockStep({ ...live, paused: true }, "lock")).toEqual({ lockPaused: false, pause: false });
+  expect(pausedLabel(true, false)).toBe("Paused");
+});
+
+test("locking again keeps the lock reason of a take the lock paused", () => {
+  expect(lockStep({ ...live, paused: true, lockPaused: true }, "lock")).toEqual({ lockPaused: true, pause: false });
+});
+
+test("a lock never pauses what can't pause, or a take being saved", () => {
+  expect(lockStep({ ...live, canPause: false }, "lock").pause).toBe(false);
+  expect(lockStep({ ...live, stopping: true }, "lock").pause).toBe(false);
+});
+
+test("resuming, a pause or resume by hand, or the end of the take drops the lock reason", () => {
+  for (const e of /** @type {const} */ (["manual", "resumed", "ended"])) expect(lockStep({ ...live, paused: true, lockPaused: true }, e).lockPaused).toBe(false);
+  expect(pausedLabel(false, true)).toBe("");
+});
+
+const NEW_REAPER = 'echo "$@" >> "$LOG"';
+const OLD_REAPER = 'case "$1" in pause) echo "$@" >> "$LOG" ;; *) echo usage >&2; exit 2 ;; esac';
+
+/** @param {string | null} state @param {boolean} want @param {string} body */
+function called(state, want, body) {
+  const dir = mkdtempSync(join(tmpdir(), "kwrec-"));
+  const file = join(dir, "recording.active"), log = join(dir, "log"), bin = join(dir, "reaper");
+  if (state !== null) writeFileSync(file, `take\t1700000000.5\tDP-3\t42\t${state}\t0\tDP-3\tdisplay\t0\n`);
+  writeFileSync(log, "");
+  writeFileSync(bin, `#!/bin/sh\n${body}\n`);
+  chmodSync(bin, 0o755);
+  const argv = pauseArgs(want, file, bin);
+  spawnSync(argv[0], argv.slice(1), { env: { PATH: "/usr/bin:/bin", LOG: log } });
+  return readFileSync(log, "utf8").trim();
+}
+
+test("pause and resume use Reaper's own verbs, only when the take isn't already there", () => {
+  expect(called("0", true, NEW_REAPER)).toBe("pause");
+  expect(called("1", false, NEW_REAPER)).toBe("resume");
+  expect(called("1", true, NEW_REAPER)).toBe("");
+  expect(called("0", false, NEW_REAPER)).toBe("");
+  expect(called(null, true, NEW_REAPER)).toBe("");
+});
+
+test("a Reaper without resume gets its pause toggle, and only on a paused take", () => {
+  expect(called("1", false, OLD_REAPER)).toBe("pause");
+  expect(called("0", false, OLD_REAPER)).toBe("");
+  expect(called("0", true, OLD_REAPER)).toBe("pause");
+  expect(called("1", true, OLD_REAPER)).toBe("");
+});
