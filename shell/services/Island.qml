@@ -34,6 +34,8 @@ Singleton {
     readonly property var aliases: ({ vitals: "system", t3: "agents" })
     function canon(name) { return aliases[name] || name; }
     property string panel: ""
+    property int keySeq: 0
+    function noteKey() { keySeq++; }
     // Each screen's island width at rest, so other surfaces (the clipboard,
     // toasts) can grow out of exactly its shape. Set by IslandBar.
     property var restWidths: ({})
@@ -181,6 +183,13 @@ Singleton {
         notchMenu = false;
         notchMenuScreen = "";
     }
+    function lock() {
+        closeNotchMenu();
+        close();
+        if (Quickshell.env("KUWAI_DRYRUN") === "1") return;
+        lockDelay.restart();
+    }
+    Timer { id: lockDelay; interval: 220; onTriggered: Quickshell.execDetached([Paths.bin + "/kuwai", "lock"]) }
     Connections {
         target: Saver
         function onLockedChanged() { if (Saver.locked) root.closeNotchMenu(); }
@@ -321,6 +330,7 @@ Singleton {
         function onScreensChanged() {
             const here = n => Quickshell.screens.some(x => x.name === n);
             if (root.panel !== "" && root.screen !== "" && !here(root.screen)) root.close();
+            if (root.notchMenu && root.notchMenuScreen !== "" && !here(root.notchMenuScreen)) root.closeNotchMenu();
             if (Notifs.centerOpen && Notifs.centerScreen !== "" && !here(Notifs.centerScreen)) Notifs.setCenter(false, "pointer");
         }
     }

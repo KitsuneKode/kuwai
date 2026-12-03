@@ -202,6 +202,7 @@ bind(S .. " + CTRL + space", "Controls: Wi-Fi, Bluetooth, sound, Do Not Disturb"
 bind(S .. " + CTRL + ALT + W", "Wi-Fi networks", kuwai("wifi"))
 bind(S .. " + SHIFT + ALT + N", "Open the newest notification", kuwai("open-latest"))
 bind(S .. " + CTRL + Return", "Island: answer its card (a notification, an alarm) from the keyboard", kuwai("island-card"))
+bind(S .. " + CTRL + N", "Notes", kuwai("notes"))
 bind(S .. " + CTRL + J", "Quick note (jot)", kuwai("note"))
 bind(S .. " + CTRL + SHIFT + J", "Remind me", kuwai("remind"))
 bind(S .. " + V", "Clipboard", kuwai("clipboard"))

@@ -143,7 +143,7 @@ describe("update notes", () => {
   });
   test("an info note looks calm and action button uses primary text for contrast", () => {
     expect(banner).toContain('readonly property bool calm: !!alert && alert.level === "info"');
-    expect(banner).toContain("calm ? Theme.blue : Theme.orange");
+    expect(banner).toContain("calm ? Theme.accent : Theme.orange");
     expect(banner).not.toMatch(/"info"\s*\?\s*Theme\.(accent|orange)/);
     expect(banner).toContain("banner.calm ? Theme.wash(3)");
     expect(banner).toContain("Theme.edge(2)");

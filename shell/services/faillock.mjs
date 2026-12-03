@@ -1,7 +1,14 @@
+// @ts-check
+
+/** @typedef {{ deny: number, failInterval: number, unlockTime: number }} FaillockConf */
+
+/** @type {FaillockConf} */
 export const DEFAULTS = { deny: 3, failInterval: 900, unlockTime: 600 };
 
+/** @param {unknown} text @returns {FaillockConf} */
 export function parseConf(text) {
     const conf = Object.assign({}, DEFAULTS);
+    /** @param {string} k @returns {number} */
     const get = k => {
         const m = String(text || "").match(new RegExp("^\\s*" + k + "\\s*=\\s*(\\d+)", "m"));
         return m ? parseInt(m[1], 10) : -1;
@@ -12,6 +19,7 @@ export function parseConf(text) {
     return conf;
 }
 
+/** @param {unknown} text @param {number} now @param {FaillockConf} conf @returns {{ fails: number, lockedUntil: number }} */
 export function tally(text, now, conf) {
     let fails = 0, last = 0;
     for (const l of String(text || "").split("\n")) {
@@ -24,8 +32,10 @@ export function tally(text, now, conf) {
     return { fails, lockedUntil };
 }
 
+/** @param {number} s @returns {string} */
 export function mmss(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 
+/** @param {number} fails @param {FaillockConf} conf @returns {string} */
 export function missWords(fails, conf) {
     const left = Math.max(0, conf.deny - fails);
     if (left <= 0) return "Incorrect password";
@@ -36,6 +46,7 @@ export function missWords(fails, conf) {
     return `Incorrect password · ${left} tries left`;
 }
 
+/** @param {number} secondsLeft @returns {string} */
 export function lockedWords(secondsLeft) {
     return `Too many tries · try again in ${mmss(secondsLeft)}`;
 }

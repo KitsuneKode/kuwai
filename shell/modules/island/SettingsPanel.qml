@@ -80,7 +80,7 @@ FocusScope {
         walk(page.item, "");
         if (!hit) return;
         const y = hit.mapToItem(page, 0, 0).y;
-        const to = Math.max(0, Math.min(pageFlick.contentHeight - pageFlick.height, y - pageFlick.height * 0.3));
+        const to = Math.max(0, Math.min(pageFlick.contentHeight + pageFlick.bottomMargin - pageFlick.height, y - pageFlick.height * 0.3));
         if (Theme.reduceMotion) pageFlick.contentY = to;
         else { scrollTo.to = to; scrollTo.restart(); }
         if (go) hit.pulse();
@@ -139,7 +139,7 @@ FocusScope {
         const y = f.mapToItem(page, 0, 0).y;
         if (y < pageFlick.contentY + 8) pageFlick.contentY = Math.max(0, y - 16);
         else if (y + f.height > pageFlick.contentY + pageFlick.height - 8)
-            pageFlick.contentY = Math.min(pageFlick.contentHeight - pageFlick.height, y + f.height - pageFlick.height + 16);
+            pageFlick.contentY = Math.min(pageFlick.contentHeight + pageFlick.bottomMargin - pageFlick.height, y + f.height - pageFlick.height + 16);
     }
 
     // ── Sidebar ──────────────────────────────────────────────────────────
@@ -156,17 +156,18 @@ FocusScope {
             width: parent.width - 20
             height: Theme.sp(36)
             radius: Theme.r2
-            color: Qt.rgba(1, 1, 1, search.activeFocus ? 0.10 : 0.06)
+            color: Theme.wash(search.activeFocus ? 2 : 1)
             border.width: 1
-            border.color: search.activeFocus ? Theme.edge(3) : Theme.edge(0)
+            border.color: search.activeFocus ? Qt.alpha(Theme.accent, 0.55) : Theme.edge(1)
             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-            Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
+            Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
             Icon {
                 id: searchGlyph
                 anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
                 name: "magnifying-glass"
                 size: Theme.glyphS
-                color: Theme.textTertiary
+                color: search.activeFocus ? Theme.accentText : Theme.textTertiary
+                Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             }
             TextInput {
                 id: search
@@ -179,7 +180,7 @@ FocusScope {
                 font.variableAxes: Theme.axesFor(Theme.sp(Theme.tSub))
                 font.letterSpacing: Theme.tracking(Theme.sp(Theme.tSub), false)
                 renderType: Text.NativeRendering
-                cursorDelegate: SpringCaret {}
+                cursorDelegate: SpringCaret { color: Theme.accent }
                 clip: true
                 // ↑↓ walk the results (or the pages, with nothing typed);
                 // Enter goes; Esc clears first, a second Esc closes.
@@ -233,11 +234,12 @@ FocusScope {
           id: sideFlick
           x: 10; y: searchBox.y + searchBox.height + 10     // under the search, which grows with Text size (it was 54: the first row sat on it at 200 %)
           width: parent.width - 20
-          height: parent.height - y - 10
+          height: parent.height - y - Theme.s5
+          bottomMargin: Theme.s2
           contentHeight: settings.query ? resCol.implicitHeight : sideCol.implicitHeight
           clip: true
           boundsBehavior: Flickable.StopAtBounds
-          interactive: contentHeight > height
+          interactive: contentHeight + bottomMargin > height
           function reveal(i) {
               const it = i === 0 ? meRow : sideRep.itemAt(i - 1);
               if (it) revealAt(it.y, it.height);
@@ -256,7 +258,8 @@ FocusScope {
                 target: settings.query || settings.current < 0 ? null : settings.current === 0 ? meRow : sideRep.count > 0 ? sideRep.itemAt(settings.current - 1) : null
                 lit: target !== null
                 radius: Theme.r2
-                fill: Theme.platter
+                fill: Qt.alpha(Theme.accent, 0.22)
+                edge: Qt.alpha(Theme.accent, 0.38)
                 glideKeys: true
             }
         Column {
@@ -291,7 +294,7 @@ FocusScope {
                     Rectangle {
                         id: chip
                         x: 8; anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.sp(24); height: Theme.sp(24); radius: Theme.r1 - 1
+                        width: Theme.sp(24); height: Theme.sp(24); radius: Theme.r1
                         color: item.modelData.tint
                         Icon { anchors.centerIn: parent; nerd: item.modelData.glyph; size: Theme.sp(Theme.tBody); color: Theme.inkOnFill(item.modelData.tint) }
                     }
@@ -324,13 +327,16 @@ FocusScope {
                     readonly property bool on: settings.pick === index
                     width: parent.width
                     height: Math.max(Theme.sp(44), resText.implicitHeight + 12)
-                    radius: 9
-                    color: on ? Theme.platter : resArea.containsMouse ? Theme.rowHover : "transparent"
+                    radius: Theme.r2
+                    color: on ? Qt.alpha(Theme.accent, 0.22) : resArea.containsMouse ? Theme.rowHover : "transparent"
+                    border.width: 1
+                    border.color: on ? Qt.alpha(Theme.accent, 0.38) : "transparent"
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                    Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
                     Rectangle {
                         id: resChip
                         x: 8; anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.sp(22); height: Theme.sp(22); radius: Theme.r1 - 2
+                        width: Theme.sp(22); height: Theme.sp(22); radius: Theme.r1
                         color: res.modelData.section.tint
                         Icon { anchors.centerIn: parent; nerd: res.modelData.section.glyph; size: Theme.sp(Theme.tSub); color: Theme.inkOnFill(res.modelData.section.tint) }
                     }
@@ -370,7 +376,7 @@ FocusScope {
         ScrollFade { flickable: sideFlick }
         ScrollHint { flickable: sideFlick; anchors { right: parent.right; top: sideFlick.top; bottom: sideFlick.bottom; rightMargin: 2 } }
     }
-    Rectangle { x: side.width; width: 1; height: parent.height; color: Theme.wash(1) }
+    Rectangle { x: side.width; width: 1; height: parent.height; color: Theme.edge(0) }
 
     // ── Content ──────────────────────────────────────────────────────────
     Item {
@@ -397,7 +403,8 @@ FocusScope {
             id: pageFlick
             x: 28; y: saveStatus.visible ? saveStatus.y + saveStatus.height + 12 : Math.max(62, heading.y + heading.height + 16)
             width: parent.width - 56
-            height: parent.height - y - 16
+            height: parent.height - y - Theme.s5
+            bottomMargin: Theme.s2
             contentHeight: page.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -779,9 +786,11 @@ FocusScope {
                         model: kbPage.choices
                         Button {
                             required property var modelData
+                            readonly property bool active: kbPage.layouts.includes(modelData.id)
                             height: Theme.sp(30); size: Theme.tSub
+                            kind: active ? "primary" : "quiet"
                             text: modelData.label
-                            icon: kbPage.layouts.includes(modelData.id) ? "check" : ""   // a check on the ones in use
+                            icon: active ? "check" : ""
                             onClicked: kbPage.toggle(modelData.id)
                         }
                     }

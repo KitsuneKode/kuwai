@@ -1,0 +1,194 @@
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { functions } from '../helpers/qml.mjs';
+
+const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+const bar = read('shell/modules/island/IslandBar.qml');
+const island = read('shell/services/Island.qml');
+const theme = read('shell/modules/island/ThemePanel.qml');
+const updates = read('shell/modules/island/UpdatesPanel.qml');
+
+function rootKeyHandler(source) {
+  const m = source.match(/\n(\s*)Keys\.onPressed: (\w+) => \{\n\s*([^\n]+)/);
+  return m ? m[3].trim() : '';
+}
+
+test('Island counts every key a panel takes, so the idle fold can see keys that never bubble up', () => {
+  const s = functions('shell/services/Island.qml', ['noteKey'], { keySeq: 0 });
+  s.noteKey();
+  s.noteKey();
+  expect(s.keySeq).toBe(2);
+  expect(island).toMatch(/property int keySeq: 0/);
+});
+
+test('the idle wait only restarts a wait already running: a key never starts it past a hold or the pointer', () => {
+  let restarts = 0;
+  const idle = { running: false, restart() { restarts++; this.running = true; } };
+  const s = functions('shell/modules/island/IslandBar.qml', ['touchIdle'], { idle });
+  s.touchIdle();
+  expect(restarts).toBe(0);
+  expect(idle.running).toBe(false);
+  idle.running = true;
+  s.touchIdle();
+  expect(restarts).toBe(1);
+});
+
+test('nothing in the island bar restarts the idle timer unguarded (Timer.restart() runs even when its binding says stop)', () => {
+  const bare = bar.split('\n').filter(l => /idle\.restart\(\)/.test(l) && !/function touchIdle\(\) \{ if \(idle\.running\) idle\.restart\(\); \}/.test(l));
+  expect(bare).toEqual([]);
+});
+
+test('the idle timer re-checks its own conditions before it closes the panel', () => {
+  expect(bar).toMatch(/onTriggered: if \(win\.panelHere && !win\.hovered && !win\.panelHolds\) Island\.close\(\)/);
+});
+
+test('keys a panel takes, keys that bubble to the scope, Escape and panel swaps all restart the wait', () => {
+  expect(bar).toMatch(/function onKeySeqChanged\(\) \{ win\.touchIdle\(\); \}/);
+  expect(bar).toMatch(/Keys\.onEscapePressed: \{ Island\.noteKey\(\); Island\.back\(\); \}/);
+  expect(bar).toMatch(/Keys\.onPressed: event => \{\n\s*Island\.noteKey\(\);\n\s*if \(panelScope\.keys\.handle/);
+  expect(bar).toMatch(/onShownPanelChanged: \{ panelSeq\+\+; resetPanelDrag\(\); touchIdle\(\); \}/);
+});
+
+test('a panel reporting no size yet never collapses the island (the held size stays)', () => {
+  expect(bar).toMatch(/when: win\.panelHere && !!panelLoader\.item && panelLoader\.item\.implicitHeight > 0 && panelLoader\.item\.implicitWidth > 0;/);
+});
+
+function focusChain() {
+  const panelLoader = { parent: null, visible: true, focus: true };
+  const panel = { parent: panelLoader, visible: true, focus: true, name: 'panel' };
+  const list = { parent: panel, visible: false, focus: false, name: 'list' };
+  const row = { parent: list, visible: false, focus: true, name: 'row' };
+  return { panelLoader, panel, list, row };
+}
+
+function dropper(chain, over = {}) {
+  const keyUse = { item: chain.row };
+  const scope = {
+    keyUse,
+    panelLoader: chain.panelLoader,
+    panelScope: { visible: true },
+    win: { panelHere: true },
+    ...over,
+  };
+  const s = functions('shell/modules/island/IslandBar.qml', ['inPanel', 'dropHiddenFocus'], scope);
+  scope.win.inPanel = s.inPanel;
+  for (const it of [chain.row, chain.list, chain.panel]) {
+    let focus = it.focus;
+    Object.defineProperty(it, 'focus', {
+      get: () => focus,
+      set: v => { focus = v; if (!v && keyUse.item === it) keyUse.item = it.parent; },
+    });
+  }
+  return { s, keyUse };
+}
+
+test('a hidden control that still holds the keyboard gives it back to its panel', () => {
+  const chain = focusChain();
+  const { s, keyUse } = dropper(chain);
+  s.dropHiddenFocus();
+  expect(chain.row.focus).toBe(false);
+  expect(keyUse.item).toBe(chain.panel);
+});
+
+test('hidden focus is left alone while the panel closes or when it is not inside the panel', () => {
+  for (const over of [{ win: { panelHere: false } }, { panelScope: { visible: false } }]) {
+    const chain = focusChain();
+    const { s, keyUse } = dropper(chain, over);
+    s.dropHiddenFocus();
+    expect(keyUse.item).toBe(chain.row);
+    expect(chain.row.focus).toBe(true);
+  }
+  const chain = focusChain();
+  chain.list.parent = null;
+  const { s, keyUse } = dropper(chain);
+  s.dropHiddenFocus();
+  expect(keyUse.item).toBe(chain.row);
+});
+
+test('the island watches the focused item hiding (and a hidden item taking focus)', () => {
+  expect(bar).toMatch(/function onVisibleChanged\(\) \{ if \(keyUse\.item && !keyUse\.item\.visible\) Qt\.callLater\(win\.dropHiddenFocus\); \}/);
+  expect(bar).toMatch(/onItemChanged: \{ win\.touchIdle\(\); if \(item && !item\.visible\) Qt\.callLater\(win\.dropHiddenFocus\); \}/);
+});
+
+test('every panel that answers keys itself counts them, or holds open', () => {
+  const noted = ['Agents', 'Cleanup', 'Commands', 'Keys', 'Launcher', 'Media', 'Power', 'Switcher', 'System', 'Usage', 'Theme', 'Updates'];
+  for (const name of noted) {
+    const src = read(`shell/modules/island/${name}Panel.qml`);
+    expect(`${name}: ${rootKeyHandler(src)}`).toBe(`${name}: Island.noteKey();`);
+  }
+  for (const name of ['Settings', 'Read', 'Meeting', 'Theme']) {
+    expect(read(`shell/modules/island/${name}Panel.qml`)).toMatch(/readonly property bool holdOpen: true/);
+  }
+});
+
+test('Updates holds open while there is something to read or something running', () => {
+  const expr = updates.match(/readonly property bool holdOpen: ([^\n]+)\n/)[1];
+  const hold = s => new Function('s', `with (s) { return ${expr}; }`)({ Updates: { running: false, pendingStart: null }, view: 'list', phase: 'empty', ...s });
+  expect(hold({})).toBe(false);
+  expect(hold({ phase: 'loading' })).toBe(false);
+  expect(hold({ phase: 'content' })).toBe(true);
+  for (const view of ['review', 'pkgs', 'run']) expect(hold({ view })).toBe(true);
+  expect(hold({ Updates: { running: true, pendingStart: null } })).toBe(true);
+  expect(hold({ Updates: { running: false, pendingStart: { args: [] } } })).toBe(true);
+});
+
+test('Updates leaves its height to the island spring, and its package rows count keys', () => {
+  expect(updates).not.toMatch(/Behavior on implicitHeight/);
+  expect(updates).toMatch(/Keys\.onPressed: e => \{\n\s*Island\.noteKey\(\);\n\s*if \(aurMenu\.handleKey\(e\)\) return;/);
+  expect(updates).toMatch(/Keys\.onPressed: e => \{\n\s*Island\.noteKey\(\);\n\s*if \(fpMenu\.handleKey\(e\)\) return;/);
+});
+
+test('Themes: leaving the search really takes the keyboard off it (forceActiveFocus on the picker alone did nothing)', () => {
+  const searchInput = { focus: true };
+  let forced = 0;
+  const s = functions('shell/modules/island/ThemePanel.qml', ['toGrid'], { searchInput, picker: { forceActiveFocus() { forced++; } } });
+  s.toGrid();
+  expect(searchInput.focus).toBe(false);
+  expect(forced).toBe(1);
+  expect(theme).toMatch(/onSearchOpenChanged: if \(!searchOpen && searchInput\.activeFocus\) toGrid\(\)/);
+  expect(theme).toMatch(/Keys\.onEscapePressed: \{ Island\.noteKey\(\); picker\.searchOpen = false; picker\.searchQuery = ""; picker\.toGrid\(\); \}/);
+  expect(theme).toMatch(/Keys\.onDownPressed: \{ Island\.noteKey\(\); picker\.toGrid\(\); picker\.touched = true;/);
+  expect(theme).not.toMatch(/searchQuery = ""; picker\.forceActiveFocus\(\)/);
+});
+
+test('Themes: a card only follows the pointer when the pointer moved, not when the grid scrolls under it', () => {
+  const s = functions('shell/modules/island/ThemePanel.qml', ['pointerMoved'], { pointerAt: { x: -1, y: -1 }, picker: {} });
+  let at = { x: 100, y: 50 };
+  const area = { mapToItem: () => at };
+  expect(s.pointerMoved(area, 1, 1)).toBe(false);
+  expect(s.pointerMoved(area, 30, 90)).toBe(false);
+  at = { x: 104, y: 50 };
+  expect(s.pointerMoved(area, 5, 1)).toBe(true);
+  expect(theme).toMatch(/onPositionChanged: mouse => \{ if \(picker\.pointerMoved\(cardArea, mouse\.x, mouse\.y\)\) \{ picker\.touched = true; picker\.current = card\.index; \} \}/);
+});
+
+test('Themes: favouriting keeps the selection on the same theme after the favourites re-sort', () => {
+  const later = [];
+  const positioned = [];
+  const scope = {
+    mode: 'themes', current: 1, touched: false, favs: [],
+    items: [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+    Settings: { set(_, v) { scope.favs = v; scope.items = [{ name: 'b' }, { name: 'a' }, { name: 'c' }]; } },
+    Qt: { callLater: fn => later.push(fn) },
+    grid: { positionViewAtIndex: (i) => positioned.push(i) },
+    GridView: { Contain: 'contain' },
+  };
+  const s = functions('shell/modules/island/ThemePanel.qml', ['toggleFav', 'reselect'], scope);
+  scope.picker = s;
+  s.toggleFav(1);
+  later.forEach(fn => fn());
+  expect(s.current).toBe(0);
+  expect(s.items[s.current].name).toBe('b');
+  expect(s.touched).toBe(true);
+  expect(positioned).toEqual([0]);
+});
+
+test('Themes: a fresh listing keeps a hand-picked card in view without recentring, and a new tab starts from the one in use', () => {
+  expect(theme).toMatch(/keep \? GridView\.Contain : GridView\.Center/);
+  expect(theme).toMatch(/onModeChanged: \{ touched = false;/);
+  expect(theme).toMatch(/if \(picker\.mode === "saver" && !picker\.touched\) picker\.current/);
+});
+
+test('Themes: opening the packs never shrinks the panel below the gallery while the catalogue loads', () => {
+  expect(theme).toMatch(/implicitHeight: showPacks && packLoader\.item \? Math\.max\(galleryH, packLoader\.y \+ packLoader\.item\.implicitHeight \+ Theme\.s4\) : galleryH/);
+});

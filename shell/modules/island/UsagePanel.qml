@@ -26,12 +26,12 @@ FocusScope {
     readonly property color headerMetaTone: outCount ? Theme.redText : Theme.textTertiary
     focus: true
     implicitWidth: Theme.panelS
-    implicitHeight: col.implicitHeight + (usage.inStrip ? Theme.s2 + Theme.s4 : 2 * Theme.s4)
-    readonly property real ceiling: Math.min(Theme.panelMaxH, Theme.screenSize(Screen, "height", 1080) - Theme.s5) - 2 * Theme.s4 - Theme.sp(34)
+    implicitHeight: col.implicitHeight + (usage.inStrip ? Theme.s2 + Theme.s5 : Theme.s4 + Theme.s5)
+    readonly property real ceiling: Math.min(Theme.panelMaxH, Theme.screenSize(Screen, "height", 1080) - Theme.s5) - Theme.s4 - Theme.s5 - Theme.sp(34)
     readonly property bool hasTabs: tabs.length > 2
     readonly property string phase: !limitsView ? "" : Limits.loaded && groups.length > 0 ? "content" : Limits.down ? "error" : Limits.loaded ? "empty" : "loading"
     readonly property bool hasFoot: phase === "content"
-    readonly property real listMax: Math.max(Theme.sp(64), ceiling - 2 * Theme.s4 - (head.visible ? head.height + col.spacing : 0) - viewSeg.height - col.spacing
+    readonly property real listMax: Math.max(Theme.sp(64), ceiling - Theme.s4 - Theme.s5 - (head.visible ? head.height + col.spacing : 0) - viewSeg.height - col.spacing
         - (hasTabs ? tabsRow.height + col.spacing : 0) - (hasFoot ? foot.height + col.spacing : 0))
 
     // Countdowns tick (once a minute) while this is open.
@@ -67,6 +67,7 @@ FocusScope {
     onTabsChanged: if (!tabs.some(t => t.id === tab)) tab = "all"
 
     Keys.onPressed: e => {
+        Island.noteKey();
         if ((e.modifiers & Qt.ControlModifier) && (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab)) {
             const v = ["limits", "spend", "tokens"], i = v.indexOf(view);
             view = v[(i + (e.key === Qt.Key_Backtab ? 2 : 1)) % 3];
@@ -203,7 +204,7 @@ FocusScope {
             visible: !usage.limitsView
             width: parent.width
             metric: usage.view === "tokens" ? "tokens" : "cost"
-            maxH: Math.max(Theme.sp(120), usage.ceiling - 2 * Theme.s4 - (head.visible ? head.height + col.spacing : 0) - viewSeg.height - 2 * col.spacing - Theme.sp(36) - Theme.s3)
+            maxH: Math.max(Theme.sp(120), usage.ceiling - Theme.s4 - Theme.s5 - (head.visible ? head.height + col.spacing : 0) - viewSeg.height - 2 * col.spacing - Theme.sp(36) - Theme.s3)
             opacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, viewSpring.value))
             transform: Translate { y: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, viewSpring.value))) * Theme.s1 }
         }
@@ -222,10 +223,10 @@ FocusScope {
                     readonly property bool isAll: modelData.brand === ""
                     height: Theme.sp(30)
                     width: isAll ? tbRow.implicitWidth + Theme.s4 : Theme.sp(36)
-                    radius: isAll ? height / 2 : Theme.r2
-                    color: on ? Theme.wash(3) : tbArea.containsMouse ? Theme.wash(1) : "transparent"
+                    radius: Theme.r2
+                    color: on ? Qt.alpha(Theme.accent, 0.22) : tbArea.containsMouse ? Theme.wash(1) : "transparent"
                     border.width: 1
-                    border.color: on ? Theme.edge(2) : "transparent"
+                    border.color: on ? Qt.alpha(Theme.accent, 0.42) : tbArea.containsMouse ? Theme.edge(1) : "transparent"
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                     Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                     Row {
@@ -318,11 +319,12 @@ FocusScope {
         Flickable {
             id: flick
             width: parent.width
-            height: Math.min(cards.implicitHeight, usage.listMax)
+            height: Math.min(cards.implicitHeight + bottomMargin, usage.listMax)
+            bottomMargin: Theme.s2
             contentHeight: cards.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            interactive: contentHeight > height
+            interactive: contentHeight + bottomMargin > height
 
             Column {
                 id: cards
@@ -354,7 +356,7 @@ FocusScope {
                             height: stack ? line + Theme.s1 + (card.g.rank >= 1 ? statusChip.implicitHeight : okLbl.implicitHeight) : line
                             Rectangle {
                                 id: logo
-                                width: Theme.sp(28); height: width; radius: width / 2
+                                width: Theme.sp(28); height: width; radius: Theme.r2
                                 y: (cardHead.line - height) / 2
                                 color: Theme.wash(1)
                                 border.width: 1; border.color: Theme.edge(1)
@@ -579,6 +581,12 @@ FocusScope {
                                 id: spendFoot
                                 width: parent.width
                                 height: Math.max(Theme.sp(24), spToday.implicitHeight)
+                                Rectangle {
+                                    anchors { fill: parent; leftMargin: -Theme.s2; rightMargin: -Theme.s2; topMargin: -Theme.s1; bottomMargin: -Theme.s1 }
+                                    radius: Theme.r1
+                                    color: spendFootHover.hovered ? Theme.rowHover : "transparent"
+                                    Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                                }
                                 Row {
                                     id: spToday
                                     anchors { left: parent.left; verticalCenter: parent.verticalCenter }
@@ -669,7 +677,7 @@ FocusScope {
             Rectangle {
                 id: dot
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                width: 6; height: 6; radius: 3
+                width: 6; height: 6; radius: height / 2
                 color: Limits.down ? Theme.red : foot.live ? Theme.green : Theme.textTertiary
             }
             Ui.Button {

@@ -62,21 +62,16 @@ describe('the content leaves with the shape', () => {
   });
 });
 
-describe('the window resizes only once everything is home', () => {
-  test('held while anything is wanted, a spring moves or the panel is loaded', () => {
+describe('the window keeps constant height so Hyprland never squashes a buffer on close', () => {
+  test('panelSwipe still exports holdsExpanded for callers while IslandBar holds implicitHeight at maxWinH', () => {
     expect(holdsExpanded({ wanted: true, settled: true, loaded: false })).toBe(true);
     expect(holdsExpanded({ wanted: false, settled: false, loaded: false })).toBe(true);
     expect(holdsExpanded({ wanted: false, settled: true, loaded: true })).toBe(true);
     expect(holdsExpanded({ wanted: false, settled: true, loaded: false })).toBe(false);
     expect(COLLAPSE_HOLD_MS).toBe(120);
-  });
-
-  test('every spring counts, and the collapse waits out the hold before the surface shrinks', () => {
-    for (const s of ['sw', 'sh', 'm', 'pv', 'bv', 'nv', 'dv', 'wv']) expect(bar).toMatch(new RegExp(`springsHome: [^\\n]*\\b${s}\\.settled`));
-    expect(bar).toMatch(/loaded: panelLoader\.active/);
-    expect(bar).toMatch(/onExpandHeldChanged: \{\s*if \(expandHeld\) \{ collapseHold\.stop\(\); islandExpanded = true; \}\s*else collapseHold\.restart\(\);/);
-    expect(bar).toMatch(/interval: PanelSwipe\.COLLAPSE_HOLD_MS; onTriggered: if \(!win\.expandHeld\) win\.islandExpanded = false/);
     expect(bar).toMatch(/implicitWidth: Math\.max\(maxWinW, /);
+    expect(bar).toMatch(/implicitHeight: maxWinH/);
+    expect(bar).not.toMatch(/islandExpanded \? maxWinH/);
   });
 });
 

@@ -27,7 +27,7 @@ import "../../services/links.mjs" as Links
 
 FocusScope {
     id: up
-    readonly property bool holdOpen: Updates.running || view === "review"
+    readonly property bool holdOpen: Updates.running || !!Updates.pendingStart || view !== "list" || phase === "content"
     focus: true
     implicitWidth: Theme.panelL
     property alias restartOpen: restartRow.open
@@ -35,7 +35,6 @@ FocusScope {
     // here left the list 4 px short, so it "scrolled" (and faded) with nothing to scroll.
     implicitHeight: Math.min(560, (view === "review" || view === "pkgs" ? 540 : view === "run" ? runCol.implicitHeight + 40
         : listFlick.contentHeight + listFlick.anchors.bottomMargin + listFoot.height + listFoot.anchors.bottomMargin))
-    Behavior on implicitHeight { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
     // A result only keeps the run view when this session actually started the job.
     // A restart must land on the package list (the review), not a stale failure.
@@ -95,6 +94,7 @@ FocusScope {
     }
 
     Keys.onPressed: event => {
+        Island.noteKey();
         if (event.key === Qt.Key_Escape && (view === "review" || view === "pkgs")) { go("list"); event.accepted = true; }
         else if (event.key === Qt.Key_Escape && view === "run" && !Updates.running && Updates.result) { Updates.result = null; go("list"); event.accepted = true; }
         else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && view === "list") { Updates.run(); event.accepted = true; }
@@ -487,6 +487,7 @@ FocusScope {
                         // Keyboard: Tab reaches the row; ↵ reviews it, Space includes or leaves it out, Menu / Shift+F10 its menu.
                         activeFocusOnTab: true
                         Keys.onPressed: e => {
+                            Island.noteKey();
                             if (aurMenu.handleKey(e)) return;
                             if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { up.openAurRow(aurRow); e.accepted = true; }
                             else if (e.key === Qt.Key_Space && Updates.selectable(aurRow.modelData.name)) { Updates.setExcluded(aurRow.modelData.name, Updates.selected(aurRow.modelData.name)); e.accepted = true; }
@@ -620,6 +621,7 @@ FocusScope {
                         Rectangle { visible: fpRow.index > 0; width: parent.width; height: 1; color: Theme.cardEdge }
                         activeFocusOnTab: true
                         Keys.onPressed: e => {
+                            Island.noteKey();
                             if (fpMenu.handleKey(e)) return;
                             if (e.key === Qt.Key_Space) { Updates.setFlatpakOff(fpRow.modelData.id, fpRow.chosen); e.accepted = true; }
                         }

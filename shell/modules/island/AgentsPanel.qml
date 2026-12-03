@@ -33,7 +33,7 @@ FocusScope {
     id: ap
     focus: true
     implicitWidth: Theme.panelS
-    implicitHeight: col.implicitHeight + 36
+    implicitHeight: col.implicitHeight + (ap.inStrip ? Theme.s2 + Theme.s5 : Theme.s4 + Theme.s5)
 
     property int sel: 0
     property bool keyboard: false
@@ -253,6 +253,7 @@ FocusScope {
     }
     Keys.onReleased: e => { if (askKey(e, true)) e.accepted = true; }
     Keys.onPressed: e => {
+        Island.noteKey();
         if (askKey(e, false)) { e.accepted = true; return; }
         if ([Qt.Key_Down, Qt.Key_Up, Qt.Key_Return, Qt.Key_Enter].indexOf(e.key) >= 0) keyboard = true;
         // Menu / Shift+F10: the chosen row's menu (what a right-click shows).
@@ -279,8 +280,8 @@ FocusScope {
 
     Column {
         id: col
-        x: 18; y: ap.inStrip ? Theme.s2 : 18
-        width: ap.width - 36
+        x: Theme.s4; y: ap.inStrip ? Theme.s2 : Theme.s4
+        width: ap.width - 2 * Theme.s4
         spacing: 10
 
         // ── The live activity line: what it is, then how they're doing ──
@@ -341,8 +342,9 @@ FocusScope {
             readonly property real others: (head.visible ? head.height + col.spacing : 0) + (footRow.visible ? footRow.height + col.spacing : 0)
                 + (keyHints.visible ? keyHints.height + col.spacing : 0) + (health.visible ? health.height + col.spacing : 0)
                 + (budgetNote.visible ? budgetNote.height + col.spacing : 0)
-            readonly property real room: Theme.panelMaxH - (ap.inStrip ? Theme.sp(34) : 0) - col.y - 18
-            height: Math.min(contentHeight, Math.max(Theme.sp(96), room - others))
+            readonly property real room: Theme.panelMaxH - (ap.inStrip ? Theme.sp(34) : 0) - col.y - Theme.s5
+            height: Math.min(contentHeight + bottomMargin, Math.max(Theme.sp(96), room - others))
+            bottomMargin: Theme.s1
             clip: true
             spacing: Theme.s2
             boundsBehavior: Flickable.StopAtBounds
@@ -365,6 +367,7 @@ FocusScope {
                 radius: Theme.r3
                 target: ap.keyboard ? (list.itemAtIndex(ap.sel) ? list.itemAtIndex(ap.sel).plate : null) : ap.hoverRow
                 ring: ap.keyboard
+                edge: ap.keyboard ? Qt.alpha(Theme.accent, 0.45) : Theme.edge(1)
             }
             delegate: Item {
                 id: row
@@ -575,9 +578,12 @@ FocusScope {
                     opacity: rowHover.hovered ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
                     anchors { right: parent.right; rightMargin: 8; top: plate.top; topMargin: 8 }
-                    width: 22; height: 22; radius: Theme.r1
+                    width: Theme.sp(22); height: width; radius: Theme.r1
                     color: xHover.hovered ? Theme.pillHover : Theme.pill
+                    border.width: 1
+                    border.color: xHover.hovered ? Theme.edge(2) : Theme.edge(1)
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                    Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                     Icon { anchors.centerIn: parent; color: Theme.textSecondary; name: "x"; size: Theme.tSub }
                     HoverHandler { id: xHover; margin: 8 }
                     TapHandler { margin: 8; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: swipe.away(1) }

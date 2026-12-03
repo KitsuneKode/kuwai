@@ -1,8 +1,18 @@
+// @ts-check
 // What ContextMenu.qml decides, kept apart from how it draws so it can be
 // tested (tests/shell/context-menu.test.mjs). Entries are the menu's
 // ContextMenuItem / CheckboxItem / Label / Separator objects: { kind, visible,
 // enabled, text, glyph, checked }.
 
+/**
+ * @typedef {{
+ *   kind?: string, visible?: boolean, enabled?: boolean, text?: string,
+ *   glyph?: string, shortcut?: string, variant?: string, checked?: boolean,
+ *   triggered?: () => void, toggled?: (v: boolean) => void
+ * }} MenuEntry
+ */
+
+/** @param {MenuEntry | null | undefined} e @returns {boolean} */
 export function actionable(e) {
     return !!e && (e.kind === "item" || e.kind === "checkbox") && e.enabled !== false;
 }
@@ -11,15 +21,19 @@ export function actionable(e) {
 // fields an entry object has, filled in. { text, glyph, shortcut, variant,
 // enabled, visible, triggered } or { kind: "checkbox", checked, toggled },
 // { kind: "label", text }, { kind: "separator" }.
+/** @param {MenuEntry[] | null | undefined} list @returns {MenuEntry[]} */
 export function plain(list) {
     return (list || []).map(e => Object.assign({ kind: "item", visible: true, enabled: true, text: "", glyph: "", shortcut: "", variant: "default" }, e));
 }
 
 // The entries to draw: hidden ones out, and no separator at either end or
 // next to another (a group whose items are all hidden leaves no double line).
+/** @param {(MenuEntry | null | undefined)[] | null | undefined} list @returns {MenuEntry[]} */
 export function arrange(list) {
+    /** @type {MenuEntry[]} */
     const out = [];
-    const n = list ? list.length : 0;
+    if (!list) return out;
+    const n = list.length;
     for (let i = 0; i < n; i++) {
         const e = list[i];
         if (!e || e.visible === false) continue;
@@ -32,6 +46,7 @@ export function arrange(list) {
 
 // The next row the arrows land on: actionable rows only, wrapping round.
 // From -1 (nothing lit), down lands on the first and up on the last.
+/** @param {MenuEntry[]} entries @param {number} from @param {number} dir @returns {number} */
 export function step(entries, from, dir) {
     const n = entries.length;
     if (!n) return -1;
@@ -43,10 +58,13 @@ export function step(entries, from, dir) {
     return -1;
 }
 
+/** @param {MenuEntry[]} entries @returns {number} */
 export function first(entries) { return step(entries, -1, 1); }
+/** @param {MenuEntry[]} entries @returns {number} */
 export function last(entries) { return step(entries, -1, -1); }
 
 // Typing a letter lights the next row that starts with it (after the lit one).
+/** @param {MenuEntry[]} entries @param {number} from @param {unknown} ch @returns {number} */
 export function typeahead(entries, from, ch) {
     const c = String(ch || "").toLowerCase();
     if (!c.trim()) return from;
@@ -62,6 +80,11 @@ export function typeahead(entries, from, ch) {
 // Where the card goes: at the point, flipped to the other side of it when it
 // would run out of its bounds there, then kept `m` inside them. ox / oy say
 // which corner it grows from (0 the near side, 1 the far).
+/**
+ * @param {number} px @param {number} py @param {number} w @param {number} h
+ * @param {number} bw @param {number} bh @param {number} m
+ * @returns {{ x: number, y: number, ox: number, oy: number }}
+ */
 export function place(px, py, w, h, bw, bh, m) {
     let x = px, y = py, ox = 0, oy = 0;
     if (x + w > bw - m) {

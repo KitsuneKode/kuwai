@@ -89,9 +89,11 @@ Item {
             Rectangle {
                 visible: group.count > 1
                 anchors.verticalCenter: parent.verticalCenter
-                height: Theme.sp(16); radius: Theme.r1
+                height: Theme.sp(16); radius: height / 2
                 width: countLabel.implicitWidth + 10
                 color: Theme.pill
+                border.width: 1
+                border.color: Theme.edge(0)
                 Label {
                     id: countLabel
                     rounded: true
@@ -112,10 +114,13 @@ Item {
 
             Rectangle {
                 visible: group.canFold && group.count > 1
-                height: 22; radius: 11
+                height: Theme.sp(22); radius: height / 2
                 width: lessLabel.implicitWidth + 18
                 color: lessArea.containsMouse ? Theme.pillHover : Theme.pill
+                border.width: 1
+                border.color: lessArea.containsMouse ? Theme.edge(2) : Theme.edge(1)
                 Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                 Label {
                     id: lessLabel
                     anchors.centerIn: parent
@@ -138,9 +143,12 @@ Item {
             Rectangle {
                 opacity: headerHover.hovered || group.expanded ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
-                width: 22; height: 22; radius: 11
+                width: Theme.sp(22); height: width; radius: height / 2
                 color: clearArea.containsMouse ? Theme.pillHover : Theme.pill
+                border.width: 1
+                border.color: clearArea.containsMouse ? Theme.edge(2) : Theme.edge(1)
                 Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                 Icon {
                     anchors.centerIn: parent
                     color: Theme.textPrimary
@@ -193,7 +201,7 @@ Item {
                     width: parent.width
                     height: 36
                     y: parent.height - height
-                    radius: 18
+                    radius: Theme.r3
                     color: Theme.wash(1)
                     opacity: parent.depth === 1 ? 0.8 : 0.5
                     border.width: 1

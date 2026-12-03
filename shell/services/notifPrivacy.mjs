@@ -1,6 +1,16 @@
+// @ts-check
+
+/**
+ * @typedef {{ app?: string, title?: string, body?: string, severity?: string }} PrivacyItem
+ * @typedef {{ sharing?: boolean, privateSenders?: string, place?: string, mode?: string }} PrivacyCtx
+ * @typedef {{ title?: string, private?: boolean }} PrivacyEvent
+ */
+
 export const chatApps = /\b(zapzap|whatsapp|telegram|signal|discord|slack|element|messenger|beeper)\b/i;
 export const mailApps = /\b(gmail|mail|thunderbird|betterbird|evolution|geary|kmail|mailspring|outlook|proton ?mail|tutanota|fastmail)\b/i;
 export const textApps = /\b(sms|messages|kde ?connect|kdeconnect)\b/i;
+
+/** @param {PrivacyItem} item @returns {boolean} */
 export function personal(item) {
     const app = String(item.app || "");
     return chatApps.test(app) || mailApps.test(app) || textApps.test(app);
@@ -8,15 +18,18 @@ export function personal(item) {
 
 export const sensitiveText = /\b(password|passcode|passphrase|cvv|upi pin|atm pin|pin is|card (number|ending)|account (number|no))\b/i;
 
+/** @param {unknown} list @returns {string[]} */
 export function senders(list) {
     return String(list || "").split(",").map(s => s.trim().toLowerCase()).filter(s => s.length > 0);
 }
 
+/** @param {PrivacyItem} item @param {unknown} list @returns {boolean} */
 export function fromPrivateSender(item, list) {
     const who = (String(item.title || "") + " " + String(item.app || "")).toLowerCase();
     return senders(list).some(s => who.includes(s));
 }
 
+/** @param {PrivacyItem | null | undefined} item @param {PrivacyCtx} ctx @returns {boolean} */
 export function hidden(item, ctx) {
     if (!item) return false;
     if (ctx.sharing) return true;
@@ -29,6 +42,7 @@ export function hidden(item, ctx) {
     return mine && ctx.mode === "always";
 }
 
+/** @param {PrivacyEvent | null | undefined} event @param {PrivacyCtx} ctx @returns {string} */
 export function eventTitle(event, ctx) {
     if (!event || ctx.sharing || event.private) return "";
     const title = String(event.title || "").replace(/\s+/g, " ").trim();
@@ -38,6 +52,7 @@ export function eventTitle(event, ctx) {
     return ctx.mode === "never" ? title : "";
 }
 
+/** @param {unknown} list @param {unknown} name @returns {string} */
 export function toggleSender(list, name) {
     const n = String(name || "").trim();
     if (!n) return String(list || "");

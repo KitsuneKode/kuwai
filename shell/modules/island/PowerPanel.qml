@@ -86,6 +86,7 @@ FocusScope {
     NumberAnimation { id: release; target: power; property: "held"; to: 0; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
 
     Keys.onPressed: event => {
+        Island.noteKey();
         const k = event.key;
         if (event.isAutoRepeat) { event.accepted = true; return; }
         if (k === Qt.Key_Left || k === Qt.Key_Backtab) current = (current + actions.length - 1) % actions.length;
