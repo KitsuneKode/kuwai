@@ -310,11 +310,11 @@ Item {
                 Label {
                     width: parent.width
                     wrapMode: Text.Wrap
-                    text: pairingCard.prompt.kind === "confirm" ? "Confirm this passkey matches on the device:"
+                    text: pairingCard.prompt.kind === "confirm" ? "Same code on the device?"
                         : pairingCard.isDisplay ? (Number(pairingCard.prompt.entered || 0) > 0
-                            ? "Type this code on the device (" + pairingCard.prompt.entered + " of " + String(pairingCard.prompt.code || "").length + " entered):"
-                            : "Type this code on the device:")
-                        : pairingCard.needsInput ? "Enter the pairing code for this device:"
+                            ? "Type it on the device · " + pairingCard.prompt.entered + " of " + String(pairingCard.prompt.code || "").length
+                            : "Type it on the device")
+                        : pairingCard.needsInput ? "Enter the device's code"
                         : Bt.serviceCopy(pairingCard.prompt.uuid, pairingCard.prompt.name || "this device")
                     size: Theme.tSub; color: Theme.textSecondary
                 }
