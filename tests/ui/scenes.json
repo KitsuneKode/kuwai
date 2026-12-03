@@ -59580,7 +59580,7 @@
       "id": "a1",
       "key": "alarm:7",
       "kind": "alarm",
-      "title": "Stand-up",
+      "title": "Stand-up with the design team",
       "sub": "10:30",
       "act": ""
      }
@@ -59618,7 +59618,8 @@
    ],
    "after": {
     "targets": "@screens"
-   }
+   },
+   "wordless": true
   },
   {
    "id": "island/held-open-settings",
