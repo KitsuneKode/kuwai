@@ -146,7 +146,7 @@ Item {
             Icon {
                 anchors.centerIn: parent
                 color: Theme.textPrimary
-                name: card.item ? card.item.glyph || "bluetooth" : ""
+                nerd: card.item ? card.item.glyph || "bluetooth" : ""
                 size: Theme.glyphXL
             }
         }
