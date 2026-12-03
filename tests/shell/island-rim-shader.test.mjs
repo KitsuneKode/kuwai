@@ -50,7 +50,7 @@ describe("one edge on the expanded notch", () => {
     test("the island passes the shape's radius unscaled and turns the hairline off under the rim", () => {
         expect(bar).not.toMatch(/shapeRadius \* 1\.2/);
         expect(bar).toMatch(/radius: win\.notch \? win\.shapeRadius : Math\.min\(frame\.height \/ 2, 30\)\n\s*full: win\.notch \? 0 : 1/);
-        expect(bar).toMatch(/readonly property real surfaceRadius: win\.notch \? win\.shapeRadius :/);
+        expect(bar).toMatch(/shape: win\.notch \? "notch" : "glass"\n\s*cornerRadius: win\.notch \? win\.shapeRadius : Math\.min\(frame\.height \/ 2, 30\)/);
         expect(bar).toMatch(/drawStroke: !rim\.visible \|\| rim\.strength < 0\.25/);
         expect(notch).toMatch(/property bool drawStroke: true/);
         expect(notch).toMatch(/strokeWidth: notch\.drawStroke \? 1 : -1/);

@@ -570,6 +570,15 @@ def main():
                                          said[1].strip() if said else f"the {case} run did not finish ({log})", None))
 
     if not args.only and not args.scale:
+        run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "dialog-scrim", "--backend", "x11", "--motion", "full",
+                              "--output", str(out / "dialog-scrim")], capture_output=True, text=True)
+        log = out / "dialog-scrim" / "runtime.log"
+        said = re.search(r"UI_SMOKE_FAILED: (.*)", log.read_text(errors="replace")) if log.is_file() else None
+        if said or run.returncode:
+            faults.append(gate.Fault("island dialog", "scrim", "fail",
+                                     said[1].strip() if said else f"the island dialog run did not finish ({log})", None))
+
+    if not args.only and not args.scale:
         run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "idle", "--backend", "x11", "--motion", "full",
                               "--output", str(out / "idle")], capture_output=True, text=True)
         log = out / "idle" / "runtime.log"

@@ -706,6 +706,90 @@
    }
   },
   {
+   "id": "bluetooth/forget-dialog",
+   "name": "bluetooth",
+   "panel": "../notifications/BluetoothDevices",
+   "kind": "typical",
+   "size": [
+    428,
+    360
+   ],
+   "props": {
+    "stage": {
+     "adapter": {
+      "enabled": true,
+      "discovering": false
+     },
+     "devices": [
+      {
+       "name": "WF-C510",
+       "address": "AC:80:0A:11:22:44",
+       "icon": "audio-headphones",
+       "paired": true,
+       "connected": false,
+       "trusted": true,
+       "batteryAvailable": false,
+       "battery": 0,
+       "state": 0,
+       "pairing": false
+      },
+      {
+       "name": "MX Master 3S",
+       "address": "D4:1B:22:33:44:55",
+       "icon": "audio-headphones",
+       "paired": true,
+       "connected": true,
+       "trusted": true,
+       "batteryAvailable": false,
+       "battery": 0,
+       "state": 1,
+       "pairing": false
+      }
+     ]
+    }
+   },
+   "open": [
+    "requestForget",
+    [
+     {
+      "name": "WF-C510",
+      "address": "AC:80:0A:11:22:44",
+      "icon": "audio-headphones",
+      "paired": true,
+      "connected": false,
+      "trusted": true,
+      "batteryAvailable": false,
+      "battery": 0,
+      "state": 0,
+      "pairing": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "wifi/forget-dialog",
+   "name": "wifi",
+   "panel": "../notifications/WifiList",
+   "kind": "typical",
+   "size": [
+    428,
+    300
+   ],
+   "props": {
+    "center": "@center",
+    "open": true
+   },
+   "open": [
+    "requestForget",
+    [
+     {
+      "name": "Home",
+      "known": true
+     }
+    ]
+   ]
+  },
+  {
    "id": "keys/new-machine",
    "name": "keys",
    "panel": "KeysPanel"

@@ -11,48 +11,37 @@ QC.Dialog {
     modal: true
     focus: true
     closePolicy: QC.Popup.CloseOnEscape
-    width: Theme.sp(340)
+    width: parent ? Math.min(Theme.sp(340), parent.width - 2 * Theme.s4) : Theme.sp(340)
     x: parent ? Math.round((parent.width - width) / 2) : 0
     y: parent ? Math.round((parent.height - height) / 2) : 0
     padding: Theme.s5
     header: null
     footer: null
-    function findSurface(start) {
-        let clipped = null;
-        for (let p = start; p && p.parent; p = p.parent) {
-            if (p.surfaceRadius !== undefined) return p;
-            if (p.clip) clipped = p;
-        }
-        return clipped || start;
+    function findScrim(start) {
+        for (let p = start; p; p = p.parent)
+            if (p.surfaceScrim !== undefined) return p.surfaceScrim;
+        return null;
     }
-    readonly property Item surfaceHost: findSurface(dialog.parent)
-    QC.Overlay.modal: Item {
-        id: modalBackdrop
-        Rectangle {
-            readonly property Item host: dialog.surfaceHost
-            readonly property real _track: (host ? host.x + host.y + host.width + host.height : 0) + modalBackdrop.width + modalBackdrop.height + (dialog.visible ? 1 : 0)
-            readonly property point pt: host && _track >= -1e9 ? host.mapToItem(modalBackdrop, 0, 0) : Qt.point(0, 0)
-            readonly property real r: host && host.surfaceRadius !== undefined ? host.surfaceRadius
-                : host && host.radius !== undefined ? host.radius : Theme.r4
-            readonly property bool flushTop: !!(host && host.surfaceFlushTop)
-            visible: !!host && host.width > 0 && host.height > 0
-            x: pt.x
-            y: pt.y
-            width: host ? host.width : 0
-            height: host ? host.height : 0
-            topLeftRadius: flushTop ? 0 : r
-            topRightRadius: flushTop ? 0 : r
-            bottomLeftRadius: r
-            bottomRightRadius: r
-            color: Theme.cardDrop
-        }
+    readonly property Item scrim: findScrim(dialog.parent)
+    property Item heldScrim: null
+    function syncScrim() {
+        const want = dialog.visible ? dialog.scrim : null;
+        if (want === heldScrim) return;
+        if (heldScrim) heldScrim.hold(false);
+        heldScrim = want;
+        if (want) want.hold(true);
     }
+    onVisibleChanged: syncScrim()
+    onScrimChanged: syncScrim()
+    Component.onDestruction: if (heldScrim) heldScrim.hold(false)
+    QC.Overlay.modal: Item {}
     background: GlassCard {
         level: "menu"
         radius: Theme.r4
         edgeColor: Theme.menuEdge
     }
     contentItem: Column {
+        id: sheet
         spacing: Theme.s1
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: e => {
@@ -92,7 +81,7 @@ QC.Dialog {
         }
     }
     property Item prevFocus: null
-    onOpened: { prevFocus = dialog.Window.window ? dialog.Window.window.activeFocusItem : null; cancelBtn.forceActiveFocus(); }
+    onOpened: { prevFocus = sheet.Window.window ? sheet.Window.window.activeFocusItem : null; cancelBtn.forceActiveFocus(); }
     onClosed: if (prevFocus && prevFocus.visible) prevFocus.forceActiveFocus()
     onAccepted: confirmed()
 }
