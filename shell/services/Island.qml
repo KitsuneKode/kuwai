@@ -34,6 +34,8 @@ Singleton {
     readonly property var aliases: ({ vitals: "system", t3: "agents" })
     function canon(name) { return aliases[name] || name; }
     property string panel: ""
+    property int keySeq: 0
+    function noteKey() { keySeq++; }
     // Each screen's island width at rest, so other surfaces (the clipboard,
     // toasts) can grow out of exactly its shape. Set by IslandBar.
     property var restWidths: ({})

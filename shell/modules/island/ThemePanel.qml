@@ -22,12 +22,12 @@ import qs.components.ui as Ui
 FocusScope {
     id: picker
     focus: true
+    readonly property bool holdOpen: true
     implicitWidth: Theme.panelXL
     // Exactly three rows of cards between the header and the key hints.
-    implicitHeight: showPacks && packLoader.item
-        ? packLoader.y + packLoader.item.implicitHeight + Theme.s4
-        : Math.min(Theme.panelMaxH, 66 + 3 * (Math.round(Math.floor((Theme.panelXL - 32 - 330) / 4) * 0.5625) + 40)
-            + 40 + (Theme.textScale > 1.5 ? 80 : Theme.textScale > 1.1 ? 30 : 0))
+    readonly property real galleryH: Math.min(Theme.panelMaxH, 66 + 3 * (Math.round(Math.floor((Theme.panelXL - 32 - 330) / 4) * 0.5625) + 40)
+        + 40 + (Theme.textScale > 1.5 ? 80 : Theme.textScale > 1.1 ? 30 : 0))
+    implicitHeight: showPacks && packLoader.item ? Math.max(galleryH, packLoader.y + packLoader.item.implicitHeight + Theme.s4) : galleryH
 
     property bool previewPlaying: false
     onCurrentChanged: previewPlaying = false
@@ -162,7 +162,7 @@ FocusScope {
         stdout: StdioCollector {
             onStreamFinished: {
                 picker.clips = text.split("\n").filter(x => x);
-                if (picker.mode === "saver") picker.current = Math.max(0, picker.items.findIndex(x => x.current));
+                if (picker.mode === "saver" && !picker.touched) picker.current = Math.max(0, picker.items.findIndex(x => x.current));
             }
         }
     }
@@ -314,7 +314,8 @@ FocusScope {
         let i = touched && was ? items.findIndex(x => x.name === was.name) : -1;
         if (i < 0) i = items.findIndex(x => x.current);
         current = Math.max(0, i);
-        Qt.callLater(() => grid.positionViewAtIndex(picker.current, GridView.Center));
+        const keep = touched;
+        Qt.callLater(() => grid.positionViewAtIndex(picker.current, keep ? GridView.Contain : GridView.Center));
     }
     Process {
         id: lister
@@ -339,7 +340,7 @@ FocusScope {
     }
     readonly property bool listed: mode === "themes" || mode === "wallpapers" || mode === "lock"     // what kuwai-themes lists
     onCanTargetScreenChanged: if (!canTargetScreen) wallScope = "all"
-    onModeChanged: { searchOpen = false; searchQuery = ""; showPacks = false; previewPlaying = false; current = Math.max(0, items.findIndex(x => isItemCurrent(x))); grid.positionViewAtIndex(current, GridView.Center); }
+    onModeChanged: { touched = false; searchOpen = false; searchQuery = ""; showPacks = false; previewPlaying = false; current = Math.max(0, items.findIndex(x => isItemCurrent(x))); grid.positionViewAtIndex(current, GridView.Center); }
 
     function apply(i) {
         const it = items[i];
@@ -462,10 +463,30 @@ FocusScope {
         const k = f.indexOf(it.name);
         if (k >= 0) f.splice(k, 1); else f.push(it.name);
         Settings.set("favoriteThemes", f);
+        touched = true;
+        Qt.callLater(() => picker.reselect(it.name));
+    }
+    function reselect(name) {
+        const j = items.findIndex(x => x.name === name);
+        if (j < 0) return;
+        current = j;
+        grid.positionViewAtIndex(j, GridView.Contain);
+    }
+    function toGrid() {
+        searchInput.focus = false;
+        picker.forceActiveFocus();
+    }
+    onSearchOpenChanged: if (!searchOpen && searchInput.activeFocus) toGrid()
+    property point pointerAt: Qt.point(-1, -1)
+    function pointerMoved(area, x, y) {
+        const p = area.mapToItem(picker, x, y), was = pointerAt;
+        pointerAt = p;
+        return was.x >= 0 && (Math.abs(p.x - was.x) >= 1 || Math.abs(p.y - was.y) >= 1);
     }
 
     readonly property int cols: Theme.textScale > 1.5 ? 2 : 4
     Keys.onPressed: event => {
+        Island.noteKey();
         const k = event.key, cols = picker.cols;
         if (showPacks) {
             if (k === Qt.Key_Escape) { togglePacks(); event.accepted = true; }
@@ -483,7 +504,7 @@ FocusScope {
         else if (k === Qt.Key_Space && canPreview) { previewPlaying = !previewPlaying; event.accepted = true; return; }
         else if (k === Qt.Key_Question || (k === Qt.Key_Slash && (event.modifiers & Qt.ShiftModifier))) { guide = !guide; event.accepted = true; return; }
         else if (((k === Qt.Key_Slash && !(event.modifiers & Qt.ShiftModifier)) || (k === Qt.Key_F && (event.modifiers & Qt.ControlModifier))) && listed) { searchOpen = true; searchInput.forceActiveFocus(); event.accepted = true; return; }
-        else if (k === Qt.Key_Escape && (searchOpen || searchQuery !== "")) { searchOpen = false; searchQuery = ""; picker.forceActiveFocus(); event.accepted = true; return; }
+        else if (k === Qt.Key_Escape && (searchOpen || searchQuery !== "")) { searchOpen = false; searchQuery = ""; toGrid(); event.accepted = true; return; }
         else if (k === Qt.Key_Escape && guide) { guide = false; event.accepted = true; return; }
         else if (k === Qt.Key_G && mode === "wallpapers") { togglePacks(); event.accepted = true; return; }
         else if (k === Qt.Key_S && mode === "wallpapers" && canTargetScreen) wallScope = wallScope === "this" ? "all" : "this";
@@ -541,11 +562,11 @@ FocusScope {
                 color: Theme.textPrimary; selectionColor: Theme.accent; selectedTextColor: Theme.onAccent
                 font.family: Theme.fontUi; font.pixelSize: Theme.tSub
                 text: picker.searchQuery
-                onTextEdited: { picker.searchQuery = text; picker.current = 0; }
-                Keys.onEscapePressed: { picker.searchOpen = false; picker.searchQuery = ""; picker.forceActiveFocus(); }
-                Keys.onReturnPressed: { picker.apply(picker.current); }
-                Keys.onEnterPressed: { picker.apply(picker.current); }
-                Keys.onDownPressed: { picker.forceActiveFocus(); picker.current = Math.min(picker.items.length - 1, picker.current + 1); }
+                onTextEdited: { Island.noteKey(); picker.searchQuery = text; picker.current = 0; }
+                Keys.onEscapePressed: { Island.noteKey(); picker.searchOpen = false; picker.searchQuery = ""; picker.toGrid(); }
+                Keys.onReturnPressed: { Island.noteKey(); picker.apply(picker.current); }
+                Keys.onEnterPressed: { Island.noteKey(); picker.apply(picker.current); }
+                Keys.onDownPressed: { Island.noteKey(); picker.toGrid(); picker.touched = true; picker.current = Math.min(picker.items.length - 1, picker.current + 1); }
                 Label {
                     visible: !searchInput.text
                     anchors.verticalCenter: parent.verticalCenter
@@ -1182,7 +1203,7 @@ FocusScope {
                 anchors.fill: shot
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onPositionChanged: { picker.touched = true; picker.current = card.index; }
+                onPositionChanged: mouse => { if (picker.pointerMoved(cardArea, mouse.x, mouse.y)) { picker.touched = true; picker.current = card.index; } }
                 onClicked: { picker.touched = true; picker.current = card.index; if (!card.modelData.pond || card.modelData.path) picker.apply(card.index); }
                 Accessible.role: Accessible.ListItem
                 Accessible.name: card.modelData.name.replace(/-/g, " ")

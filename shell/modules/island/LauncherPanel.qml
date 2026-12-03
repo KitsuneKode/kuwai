@@ -680,6 +680,7 @@ FocusScope {
                 else { text = Island.lastQuery; selectAll(); }
             }
             Keys.onPressed: event => {
+                Island.noteKey();
                 const k = event.key, ctrl = event.modifiers & Qt.ControlModifier;
                 const alt = event.modifiers & Qt.AltModifier;
                 if (k === Qt.Key_Escape && field.text !== "") { field.text = ""; event.accepted = true; return; }

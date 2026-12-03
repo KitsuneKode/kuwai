@@ -80,7 +80,7 @@ Scope {
             property string shownPanel: ""
             property int panelSeq: 0
             property int glanceSeq: 0
-            onShownPanelChanged: { panelSeq++; resetPanelDrag(); }
+            onShownPanelChanged: { panelSeq++; resetPanelDrag(); touchIdle(); }
             onGrownChanged: { glanceSeq++; if (!grown) resetGlanceWheel(); }
             onHoverFullChanged: { glanceSeq++; resetGlanceWheel(); }
             onPanelHereChanged: {
@@ -101,7 +101,7 @@ Scope {
                     armSeq++;
                     arm.seq = armSeq;
                     arm.restart();
-                    idle.restart();
+                    win.touchIdle();
                 } else {
                     panelGhost.pending = "";
                     swapLater.stop();
@@ -131,6 +131,7 @@ Scope {
             }
             Connections {
                 target: Island
+                function onKeySeqChanged() { win.touchIdle(); }
                 function onPanelChanged() {
                     if (!win.panelHere) return;
                     if (win.shownPanel !== "" && win.shownPanel !== Island.panel && pv.value > 0.9 && panelLoader.item && !Theme.reduceMotion && !win.keyed) {
@@ -173,27 +174,40 @@ Scope {
             }
             // A panel left alone folds back by itself once the pointer has gone:
             // glance panels quickly, the ones you work in after a while.
-            // Keyboard use counts as being there: moving focus (Tab, arrows
-            // into another control) or typing in a field (a search, a reply)
-            // starts the wait again. A field merely holding the focus doesn't:
-            // the launcher focuses its search at once, and left alone it must
-            // still fold away.
+            // Keyboard use counts as being there: a key any panel takes
+            // (Island.noteKey), moving focus or typing starts the wait again,
+            // and only ever restarts a wait already running (never past a hold
+            // or the pointer). A field merely holding the focus doesn't: the
+            // launcher focuses its search at once, and must still fold away.
             readonly property bool panelHolds: bodyScrim.holds > 0 || (!!panelLoader.item && panelLoader.item.holdOpen === true)
             Timer {
                 id: idle
                 interval: ["calendar", "system", "power"].includes(win.shownPanel) && Island.via !== "key" ? 12000 : 30000
                 running: win.panelHere && !win.hovered && !win.panelHolds
-                onTriggered: Island.close()
+                onTriggered: if (win.panelHere && !win.hovered && !win.panelHolds) Island.close()
             }
+            function touchIdle() { if (idle.running) idle.restart(); }
             Item {
                 id: keyUse
                 readonly property var item: Window.activeFocusItem
-                onItemChanged: if (idle.running) idle.restart()
+                onItemChanged: { win.touchIdle(); if (item && !item.visible) Qt.callLater(win.dropHiddenFocus); }
                 Connections {
                     target: keyUse.item
                     ignoreUnknownSignals: true
-                    function onTextChanged() { if (idle.running) idle.restart(); }
-                    function onCursorPositionChanged() { if (idle.running) idle.restart(); }
+                    function onTextChanged() { win.touchIdle(); }
+                    function onCursorPositionChanged() { win.touchIdle(); }
+                    function onVisibleChanged() { if (keyUse.item && !keyUse.item.visible) Qt.callLater(win.dropHiddenFocus); }
+                }
+            }
+            function inPanel(it) {
+                for (let p = it ? it.parent : null; p; p = p.parent) if (p === panelLoader) return true;
+                return false;
+            }
+            function dropHiddenFocus() {
+                for (let n = 0; n < 8; n++) {
+                    const it = keyUse.item;
+                    if (!win.panelHere || !panelScope.visible || !it || it.visible || !win.inPanel(it)) return;
+                    it.focus = false;
                 }
             }
 
@@ -576,7 +590,7 @@ Scope {
                 ? Qt.size(Math.min(panelLoader.item.implicitWidth, maxWinW - 40), Math.min(panelLoader.item.implicitHeight + backH, maxWinH - 40))
                 : Qt.size(Theme.panelS, 300)
             property size panelSize: Qt.size(Theme.panelS, 300)
-            Binding on panelSize { value: win.livePanelSize; when: win.panelHere && !!panelLoader.item; restoreMode: Binding.RestoreNone }
+            Binding on panelSize { value: win.livePanelSize; when: win.panelHere && !!panelLoader.item && panelLoader.item.implicitHeight > 0 && panelLoader.item.implicitWidth > 0; restoreMode: Binding.RestoreNone }
             // Expanded, recent background work from the assistant gets a row at the bottom.
             // Its width is IslandHover's own (wider with many agent accounts,
             // so the rings clear both sides); 720 until it's loaded.
@@ -1551,7 +1565,7 @@ Scope {
                             blur: Math.pow(1 - panelScope.k, 1.5) * 0.7
                             autoPaddingEnabled: false
                         }
-                        Keys.onEscapePressed: Island.back()
+                        Keys.onEscapePressed: { Island.noteKey(); Island.back(); }
                         property PanelKeys keys: PanelKeys { scope: panelLoader }
                         Connections {
                             target: panelScope.Window.window
@@ -1563,7 +1577,7 @@ Scope {
                         }
 
                         Keys.onPressed: event => {
-                            idle.restart();
+                            Island.noteKey();
                             if (panelScope.keys.handle(event, panelScope.Window.window)) { event.accepted = true; return; }
                             // ⌥1–4: the sections (keys the panel didn't take bubble here).
                             if (win.sectioned && (event.modifiers & Qt.AltModifier) && event.key >= Qt.Key_1 && event.key <= Qt.Key_4) {

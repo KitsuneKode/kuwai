@@ -253,6 +253,7 @@ FocusScope {
     }
     Keys.onReleased: e => { if (askKey(e, true)) e.accepted = true; }
     Keys.onPressed: e => {
+        Island.noteKey();
         if (askKey(e, false)) { e.accepted = true; return; }
         if ([Qt.Key_Down, Qt.Key_Up, Qt.Key_Return, Qt.Key_Enter].indexOf(e.key) >= 0) keyboard = true;
         // Menu / Shift+F10: the chosen row's menu (what a right-click shows).

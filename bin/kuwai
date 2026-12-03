@@ -21,6 +21,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai rescue                    password prompt, clipboard, island, idle: back to working
   kuwai auth [status|here|restart|fallback|restore|reset-tries|pin|unpin]   the password prompt (pin: root-owned copy, from root's checked release)
   kuwai greeter [status|sync|install|update|preview|undo]   the boot login screen (/var/lib/kuwai-greeter)
+                                  pin, install, update: --trust-clone (this checkout) or --stable (the clean stable one)
   kuwai feature [NAME on|off]     list / switch what kuwai does on its own
   kuwai screen [NAME scale N|rate HZ|reset]  a screen's scale and refresh rate (over monitors.lua)
   kuwai pointer SETTING VALUE     speed, accel, natural scrolling, tap, scroll speed, key repeat (kuwai pointer for the list)
@@ -466,6 +467,25 @@ auth_audit() {
 
 AUTH_PINNED=/usr/local/share/kuwai/shell-auth
 AUTH_UNIT=/etc/systemd/user/kuwai-auth.service
+STABLE_DIR=${KUWAI_STABLE_DIR:-$HOME/.local/share/kuwai}
+
+clone_dirty() {
+    local dir=$1; shift
+    [ -n "$(git -C "$dir" status --porcelain -- "$@" 2>/dev/null)" ]
+}
+
+stable_clone() {
+    local real top
+    real=$(cd "$STABLE_DIR" 2>/dev/null && pwd -P) || { echo "--stable: there is no stable checkout at $STABLE_DIR (kuwai promote makes it)" >&2; return 1; }
+    top=$(git -C "$real" rev-parse --show-toplevel 2>/dev/null) || top=""
+    if [ "$top" != "$real" ]; then
+        echo "--stable: $STABLE_DIR isn't a kuwai checkout" >&2; return 1
+    fi
+    if [ -n "$(git -C "$real" status --porcelain 2>/dev/null)" ]; then
+        echo "--stable: $STABLE_DIR has uncommitted changes, so it isn't a clean snapshot" >&2; return 1
+    fi
+    printf '%s\n' "$real"
+}
 
 auth_pin_state() {
     if [ ! -f "$AUTH_PINNED/shell.qml" ]; then echo none
@@ -477,11 +497,14 @@ auth_pin_state() {
 cmd_auth() {
     case ${1:-status} in
         pin)
-            local tmp st lib=/usr/local/lib/kuwai
-            if [ "${2:-}" != --trust-clone ]; then
+            local tmp st lib=/usr/local/lib/kuwai src=$ROOT
+            if [ "${2:-}" = --stable ]; then
+                src=$(stable_clone) || return 1
+                echo "--stable: pinning the stable checkout's prompt ($src at $(git -C "$src" rev-parse --short HEAD)); nothing checks it against a release." >&2
+            elif [ "${2:-}" != --trust-clone ]; then
                 if [ ! -d "$lib/current/shell-auth" ]; then
                     echo "The password prompt is pinned from root's checked copy of a signed release, and there isn't one yet: kuwai setup puts it in place." >&2
-                    echo "(Developing kuwai: kuwai auth pin --trust-clone pins this checkout's prompt as it is.)" >&2
+                    echo "(Developing kuwai: kuwai auth pin --trust-clone pins this checkout's prompt as it is, --stable the clean stable checkout's.)" >&2
                     return 1
                 fi
                 echo "Copies the password prompt from root's copy of kuwai $(basename "$(readlink -f "$lib/current")") to $AUTH_PINNED, owned by root,"
@@ -492,13 +515,14 @@ cmd_auth() {
                 systemctl --user daemon-reload 2>/dev/null
                 systemctl --user reset-failed kuwai-auth.service 2>/dev/null; systemctl --user restart kuwai-auth.service && echo "password prompt now runs from $AUTH_PINNED (unit $AUTH_UNIT)"
                 return
+            else
+                echo "--trust-clone: pinning this checkout's prompt as it is; nothing checks it against a release." >&2
             fi
-            echo "--trust-clone: pinning this checkout's prompt as it is; nothing checks it against a release." >&2
-            if ! git -C "$ROOT" diff --quiet HEAD -- shell-auth bin/kuwai-auth-ctl systemd/kuwai-auth.service || [ -n "$(git -C "$ROOT" ls-files --others --exclude-standard -- shell-auth bin/kuwai-auth-ctl)" ]; then
-                echo "shell-auth/ or bin/kuwai-auth-ctl has uncommitted changes: commit or discard them first" >&2; return 1
+            if ! git -C "$src" diff --quiet HEAD -- shell-auth bin/kuwai-auth-ctl systemd/kuwai-auth.service || [ -n "$(git -C "$src" ls-files --others --exclude-standard -- shell-auth bin/kuwai-auth-ctl)" ]; then
+                echo "shell-auth/ or bin/kuwai-auth-ctl in $src has uncommitted changes: commit or discard them, or pin the clean stable checkout with kuwai auth pin --stable" >&2; return 1
             fi
             tmp=$(mktemp -d) || return 1
-            git -C "$ROOT" archive HEAD shell-auth bin/kuwai-auth-ctl shell/assets/fonts systemd/kuwai-auth.service | tar -x -C "$tmp" || { rm -rf "$tmp"; return 1; }
+            git -C "$src" archive HEAD shell-auth bin/kuwai-auth-ctl shell/assets/fonts systemd/kuwai-auth.service | tar -x -C "$tmp" || { rm -rf "$tmp"; return 1; }
             if [ -n "$(find "$tmp" ! -type f ! -type d)" ]; then rm -rf "$tmp"; echo "shell-auth/ holds something that isn't a plain file; refusing" >&2; return 1; fi
             mkdir -p "$tmp/shell-auth/assets/fonts"
             cp "$tmp"/shell/assets/fonts/*.ttf "$tmp/shell-auth/assets/fonts/" 2>/dev/null || true
@@ -508,7 +532,7 @@ cmd_auth() {
             local sum usum
             sum=$(cd "$tmp/shell-auth" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64)
             usum=$(sha256sum "$tmp/kuwai-auth.service" | cut -c1-64)
-            echo "Copies the password prompt (shell-auth/ at $(git -C "$ROOT" rev-parse --short HEAD), tree sha256 $sum) to $AUTH_PINNED and $AUTH_UNIT,"
+            echo "Copies the password prompt (shell-auth/ at $(git -C "$src" rev-parse --short HEAD), tree sha256 $sum) to $AUTH_PINNED and $AUTH_UNIT,"
             echo "owned by root, so the code, fonts, socket helper and systemd unit aren't writable by your account. sudo asks once."
             sudo sh -c 'set -e; rm -rf "$1.new"; mkdir -p "$(dirname "$1")" "$(dirname "$4")"; cp -RP --no-preserve=all "$2/shell-auth" "$1.new"
                         if [ -n "$(find "$1.new" ! -type f ! -type d)" ]; then rm -rf "$1.new"; echo "copy contained non-regular files; nothing pinned" >&2; exit 1; fi
@@ -629,23 +653,36 @@ cmd_greeter() {
         preview)
             exec "$ROOT/greeter/preview" "$@" ;;
         install|update|undo)
-            local trust=0 args=()
+            local trust=0 stable=0 dirty=0 args=()
             [ "$sub" = update ] && args+=(--code)
             [ "$sub" = undo ] && args+=(--undo)
             local a
             for a in "$@"; do
                 case "$a" in
                     --trust-clone) trust=1 ;;
-                    --code|--dirty|--yes|-y|--undo) args+=("$a") ;;
+                    --stable) stable=1 ;;
+                    --dirty) dirty=1; args+=("$a") ;;
+                    --code|--yes|-y|--undo) args+=("$a") ;;
                     *) echo "kuwai greeter $sub: unknown option $a" >&2; return 2 ;;
                 esac
             done
+            if [ "$stable" -eq 1 ]; then
+                [ "$dirty" -eq 0 ] || { echo "kuwai greeter $sub: --stable installs a clean snapshot; --dirty doesn't go with it" >&2; return 2; }
+                local src
+                src=$(stable_clone) || return 1
+                echo "--stable: the login screen from the stable checkout ($src at $(git -C "$src" rev-parse --short HEAD))" >&2
+                exec sudo "$src/greeter/install" --trust-clone "${args[@]}"
+            fi
+            if [ "$trust" -eq 1 ] && [ "$dirty" -eq 0 ] && [ "$sub" != undo ] && clone_dirty "$ROOT" shell greeter; then
+                echo "shell/ or greeter/ in $ROOT has uncommitted changes: commit them, add --dirty to install the working tree, or use --stable for the clean stable checkout ($STABLE_DIR)" >&2
+                return 1
+            fi
             if [ "$trust" -eq 0 ]; then
                 if [ -x "$LIB/current/greeter/install" ]; then
                     exec sudo "$LIB/current/greeter/install" "${args[@]}"
                 fi
                 echo "The login screen installs from root's checked copy of a signed release, and there isn't one yet: kuwai setup puts it in place." >&2
-                echo "(Developing kuwai: kuwai greeter $sub --trust-clone uses this checkout as it is.)" >&2
+                echo "(Developing kuwai: kuwai greeter $sub --trust-clone uses this checkout as it is, --stable the clean stable checkout.)" >&2
                 return 1
             fi
             exec sudo "$ROOT/greeter/install" --trust-clone "${args[@]}" ;;

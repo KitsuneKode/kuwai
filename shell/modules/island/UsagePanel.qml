@@ -67,6 +67,7 @@ FocusScope {
     onTabsChanged: if (!tabs.some(t => t.id === tab)) tab = "all"
 
     Keys.onPressed: e => {
+        Island.noteKey();
         if ((e.modifiers & Qt.ControlModifier) && (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab)) {
             const v = ["limits", "spend", "tokens"], i = v.indexOf(view);
             view = v[(i + (e.key === Qt.Key_Backtab ? 2 : 1)) % 3];
