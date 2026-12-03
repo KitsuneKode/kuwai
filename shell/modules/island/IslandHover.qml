@@ -155,7 +155,6 @@ Item {
     Column {
         id: leftCol
         x: 28; y: 24
-        width: Theme.sp(200)
         spacing: Theme.s4
         Row {
             spacing: Theme.s2
