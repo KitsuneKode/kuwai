@@ -76,7 +76,7 @@ Column {
         .filter(n => n && n.name && center.matchesText(n.name))
         .sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (b.signalStrength - a.signalStrength))
     function secured(n) { return n.security !== WifiSecurityType.Open && n.security !== WifiSecurityType.Owe; }
-    function bars(s) { return s > 0.75 ? "\u{f0928}" : s > 0.5 ? "\u{f0925}" : s > 0.25 ? "\u{f0922}" : "\u{f091f}"; }
+    function bars(s) { return s > 0.75 ? "wifi-high" : s > 0.5 ? "wifi-medium" : s > 0.25 ? "wifi-low" : "wifi-none"; }
     function join(n) {
         failed = Object.assign({}, failed, { [n.name]: "" });
         if (n.known || !secured(n)) { asking = null; n.connect(); }
@@ -172,13 +172,11 @@ Column {
             Accessible.onPressAction: if (!row.net.connected) wifi.join(row.net)
             FocusRing { cornerRadius: 12; gap: 0 }    // the row clips: drawn on its edge, not 3 px out
 
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 id: strength
                 x: 10; anchors.verticalCenter: band.verticalCenter
-                text: wifi.bars(row.net.signalStrength)
-                font.family: Theme.fontGlyph
-                font.pixelSize: Theme.glyphM
+                name: wifi.bars(row.net.signalStrength)
+                size: Theme.sp(Theme.glyphM)
                 color: row.net.connected ? Theme.accent : Theme.textSecondary
             }
             Label {
@@ -223,13 +221,11 @@ Column {
                     Accessible.name: (row.net.connected ? "Disconnect from " : "Forget ") + row.net.name
                     Accessible.onPressAction: row.secondary()
                 }
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     visible: wifi.secured(row.net)
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "\u{f033e}"                                  // lock
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: 12
+                    name: "lock-simple"
+                    size: Theme.sp(Theme.tFootnote)
                     color: Theme.textTertiary
                 }
             }

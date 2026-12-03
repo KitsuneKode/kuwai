@@ -462,7 +462,7 @@ Item {
                     x: 4
                     width: parent.width - 8
                     wrapMode: Text.Wrap
-                    text: "These screens set their own brightness"
+                    text: "Set on each screen"
                     size: Theme.tSub
                     color: Theme.textTertiary
                 }

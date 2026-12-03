@@ -435,7 +435,7 @@ Scope {
                                         spacing: 1
                                         Label {
                                             readonly property var sess: OllamaService.sessions.find(x => x.id === OllamaService.activeSessionId)
-                                            text: sess && sess.title && OllamaService.messages.length > 0 ? sess.title : "New chat"
+                                            text: sess && sess.title && sess.title !== "New Chat" && OllamaService.messages.length > 0 ? sess.title : "New chat"
                                             size: Theme.tCallout
                                             weight: Theme.wSemibold
                                             color: Theme.textPrimary
@@ -500,7 +500,7 @@ Scope {
                                             Label {
                                                 visible: OllamaService.status !== "ready"
                                                 anchors.horizontalCenter: parent.horizontalCenter
-                                                text: OllamaService.status === "loading" ? "Waking the model…" : "It runs as a system service: sudo systemctl start ollama"
+                                                text: OllamaService.status === "loading" ? "Waking the model…" : "Start Ollama, then check again"
                                                 size: Theme.tBody
                                                 color: Theme.textTertiary
                                             }

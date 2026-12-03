@@ -64,12 +64,14 @@ Item {
                         size: Theme.tBody
                         color: root.isThinking ? Theme.textTertiary : Theme.textSecondary
                         layer.enabled: sweep.visible
+                        layer.smooth: true
                     }
                     Item {
                         id: sweepSource
                         anchors.fill: title
                         visible: false
                         layer.enabled: true
+                        layer.smooth: true
                         Rectangle {
                             width: 44
                             height: parent.height

@@ -310,11 +310,11 @@ Item {
                 Label {
                     width: parent.width
                     wrapMode: Text.Wrap
-                    text: pairingCard.prompt.kind === "confirm" ? "Confirm this passkey matches on the device:"
+                    text: pairingCard.prompt.kind === "confirm" ? "Same code on the device?"
                         : pairingCard.isDisplay ? (Number(pairingCard.prompt.entered || 0) > 0
-                            ? "Type this code on the device (" + pairingCard.prompt.entered + " of " + String(pairingCard.prompt.code || "").length + " entered):"
-                            : "Type this code on the device:")
-                        : pairingCard.needsInput ? "Enter the pairing code for this device:"
+                            ? "Type it on the device · " + pairingCard.prompt.entered + " of " + String(pairingCard.prompt.code || "").length
+                            : "Type it on the device")
+                        : pairingCard.needsInput ? "Enter the device's code"
                         : Bt.serviceCopy(pairingCard.prompt.uuid, pairingCard.prompt.name || "this device")
                     size: Theme.tSub; color: Theme.textSecondary
                 }
@@ -365,8 +365,8 @@ Item {
             visible: !bt.on
             width: parent.width
             icon: "bluetooth"
-            title: !bt.adapter ? "No Bluetooth adapter." : "Bluetooth is off."
-            body: !bt.adapter ? "Connect a Bluetooth adapter to pair devices." : "Turn Bluetooth on above to connect or pair nearby devices."
+            title: !bt.adapter ? "No Bluetooth adapter" : "Bluetooth is off"
+            body: !bt.adapter ? "Plug in an adapter to pair" : "Turn it on above to pair"
         }
         Section { visible: bt.mine.length > 0; text: "My devices" }
         Column {

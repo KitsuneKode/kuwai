@@ -221,7 +221,7 @@ Scope {
                 fingerAgain.restart();
             } else {
                 root.password = "";
-                root.error = result === PamResult.MaxTries ? "Too many attempts" : "Incorrect password";
+                root.error = result === PamResult.MaxTries ? "Too many tries" : "Incorrect password";
                 root.missed = true;
                 root.failures++;
                 root.recount();

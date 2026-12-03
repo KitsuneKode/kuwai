@@ -222,6 +222,37 @@ the top. `! 3000` or `kill 3000` is what listens on a port.
   one, never a window behind it, and nothing while a window that was refused
   focus still shows.
 
+## The nine rules (approved 2026-12-03)
+
+Every surface keeps these. Where a check holds one, it is named.
+
+1. **No "+N" at rest.** What doesn't fit lives in the last pill, which turns
+   slowly through it, and in that pill's hover card. A count at rest is a
+   chore; the turning pill is the memory. (`tests/shell/rest-counts.test.mjs`)
+2. **No position counter ("1/3") on a resting pill.** The hover card has the
+   whole list. A position is only noise until you want the list.
+   (`tests/shell/rest-counts.test.mjs`)
+3. **Several providers in one pill are overlapping round logos:** three at
+   most, each provider once, no count after them. The logos say who; how many
+   is the hover card's job.
+4. **A group's status is one dot in its most urgent colour, never a ✓.** A ✓
+   reads as "all good" when one of them isn't.
+5. **What appears on hover can be reached and clicked.** It stays open while
+   the pointer is on it. A card you can see but can't touch feels broken.
+6. **Three levels everywhere:** the pill shows the least, hover shows every
+   item, a click opens the full panel. Each level adds, none repeats.
+7. **A mode that stays on gets its own pill beside the notch** (Do Not
+   Disturb, recording, timers, Caffeine). It folds away after about 8 s; a
+   swipe up hides it; "Show hidden" brings it back. Every such mode behaves
+   the same, so learning one is learning all.
+8. **Fewer words.** No sentences on a resting surface; a button is a verb; a
+   status is three words or fewer; a tooltip is one line. Glass is read at a
+   glance, not studied.
+9. **Text and numbers are never blurred or pixelated.** Every layer samples
+   smoothly (`layer.smooth: true`) and no text is drawn into a texture that
+   is then scaled. At 1.33× an unsmoothed layer turns a "3" into blocks.
+   (`tests/shell/layer-smooth.test.mjs`)
+
 ## Primitives (`components/ui`)
 
 One primitive per job: no panel draws its own button, chip, card or notice.

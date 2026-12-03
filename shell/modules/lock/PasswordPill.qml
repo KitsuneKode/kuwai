@@ -93,7 +93,7 @@ Column {
             Accessible.role: Accessible.EditableText
             Accessible.passwordEdit: true
             Accessible.name: entry.placeholder
-            Accessible.description: entry.lock.checking ? "Checking" : entry.lock.error || (entry.capsShown ? "Caps Lock is on" : "")
+            Accessible.description: entry.lock.checking ? "Checking" : entry.lock.error || (entry.capsShown ? "Caps Lock on" : "")
             onTextChanged: { if (text !== entry.lock.password) entry.lock.password = text; if (text.length && !Theme.reduceMotion) for (const w of lockDots.waves) w.restart(); }
             Row {
                 id: lockDots
@@ -178,7 +178,7 @@ Column {
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(implicitWidth, Theme.sp(Theme.lockPillW))
         elide: Text.ElideRight
-        text: entry.lock.checking ? (entry.lock.note || "Checking…") : entry.lock.error || (entry.capsShown ? "Caps Lock is on" : entry.lock.fingerReady ? "Or touch the fingerprint sensor" : " ")
+        text: entry.lock.checking ? (entry.lock.note || "Checking…") : entry.lock.error || (entry.capsShown ? "Caps Lock on" : entry.lock.fingerReady ? "Or touch the sensor" : " ")
         size: Theme.tSub; weight: entry.lock.error ? Theme.wMedium : Theme.wRegular
         color: entry.lock.error ? Theme.redText : Qt.rgba(1, 1, 1, 0.7)
     }

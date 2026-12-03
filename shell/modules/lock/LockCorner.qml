@@ -25,6 +25,7 @@ Item {
         bluetoothWhenOn: true
         // The picture behind is anything; a soft shadow keeps white legible.
         layer.enabled: true
+        layer.smooth: true
         layer.effect: MultiEffect { shadowEnabled: true; shadowBlur: 0.5; shadowOpacity: 0.45; shadowVerticalOffset: 1; shadowHorizontalOffset: 0 }
         onOnACChanged: if (onAC) corner.plugged()
     }

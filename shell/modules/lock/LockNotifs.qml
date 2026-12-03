@@ -62,8 +62,8 @@ Column {
         return i.title || i.app || "";
     }
     function preview(i) {
-        if (isCode(i)) return "Code hidden · unlock to see or clear";
-        if (Notifs.lockHidden(i)) return "Message hidden · unlock to read or clear";
+        if (isCode(i)) return "Unlock to see the code";
+        if (Notifs.lockHidden(i)) return "Unlock to read";
         return String(i.body || "").replace(/\s+/g, " ").trim();
     }
 

@@ -24,12 +24,14 @@ Item {
         weight: root.weight
         color: root.color
         layer.enabled: sweep.visible
+        layer.smooth: true
     }
     Item {
         id: band
         anchors.fill: base
         visible: false
         layer.enabled: true
+        layer.smooth: true
         Rectangle {
             width: Math.max(48, base.width * 0.45)
             height: parent.height

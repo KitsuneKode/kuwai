@@ -60,6 +60,7 @@ QtObject {
         height: fade.flickable ? fade.flickable.height : 0
         visible: false
         layer.enabled: fade.layered
+        layer.smooth: true
         Rectangle {
             id: ramp
             anchors.fill: parent
