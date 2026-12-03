@@ -97,7 +97,7 @@ Scope {
     function quietFor(tab) { return Notifs.centerOpen && Notifs.centerTab === tab; }
 
     function showBrightness(ev) {
-        if (quietFor("controls")) return;
+        if (Saver.locked || quietFor("controls")) return;
         const v = ev.value;
         kind = "brightness";
         output = ev.output || "";
@@ -539,7 +539,7 @@ Scope {
             });
             return;
         }
-        if (boot) return;
+        if (boot || Saver.locked) return;
         kind = "volume";
         title = art ? art.label : sinkLabel(type, props, dev);
         muted = sink.audio.muted;
@@ -557,7 +557,7 @@ Scope {
     }
 
     function showMic() {
-        if (quietFor("sound")) return;
+        if (Saver.locked || quietFor("sound")) return;
         kind = "mic";
         // Which mic: "Boya Off", not "Microphone Off" (or the card's name).
         const t = source ? inTitle(source) : null;
@@ -587,6 +587,7 @@ Scope {
         }
     }
     function showDnd() {
+        if (Saver.locked) return;
         kind = "dnd";
         title = Notifs.muted ? "Do Not Disturb" : "Notifications On";
         glyph = Notifs.muted ? "moon-stars" : "bell";
@@ -638,6 +639,10 @@ Scope {
     }
 
     // ── The HUD surface ──────────────────────────────────────────────────
+    Connections {
+        target: Saver
+        function onLockedChanged() { if (Saver.locked && hud.mapped) hud.dismiss(); }
+    }
     PanelWindow {
         id: hud
 

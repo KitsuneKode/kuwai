@@ -11,7 +11,18 @@ esac
 
 out=$(hyprctl monitors 2>/dev/null | awk '/^Monitor /{ m = $2 } /^[[:space:]]*focused: yes/{ print m; exit }')
 
-panel() { brightnessctl -e4 -n2 set "5%$sign" >/dev/null 2>&1; }
+panel() {
+    brightnessctl -e4 -n2 set "5%$sign" >/dev/null 2>&1 || return 1
+    pct=$(brightnessctl -m 2>/dev/null | awk -F, 'NR==1 { gsub(/%/, "", $4); print $4 }')
+    case "$pct" in
+        ''|*[!0-9]*) return 0 ;;
+    esac
+    if [ -n "$out" ]; then
+        printf '%s %s\n' "$out" "$pct" >"$run/brightness"
+    else
+        printf '%s\n' "$pct" >"$run/brightness"
+    fi
+}
 case "$out" in
     ""|eDP*|LVDS*|DSI*) panel; exit 0 ;;
 esac
@@ -35,4 +46,4 @@ if [ "$sign" = + ]; then new=$((cur + step)); else new=$((cur - step)); fi
 [ "$new" -gt "$max" ] && new=$max
 [ "$new" -lt 0 ] && new=0
 ddcutil --bus "$bus" --noverify setvcp 10 "$new" >/dev/null 2>&1 \
-    && echo $(( new * 100 / max )) >"$run/brightness"
+    && printf '%s %s\n' "$out" "$(( (new * 100 + max / 2) / max ))" >"$run/brightness"

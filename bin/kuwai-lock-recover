@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -u
+
+RT=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+{ [ -d "$RT" ] && [ -O "$RT" ]; } || RT="${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/run"
+mkdir -p -m 700 "$RT/kuwai"
+
+KUWAI="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+FLAG="$RT/kuwai/locked-${HYPRLAND_INSTANCE_SIGNATURE:-session}"
+STAMP="$RT/kuwai/lock-recover"
+WINDOW="${KUWAI_LOCK_RECOVER_WINDOW:-30}"
+
+pidof -q hyprlock 2>/dev/null && exit 0
+[ -e "$FLAG" ] || exit 0
+
+now=$(date +%s)
+last=$(cat "$STAMP" 2>/dev/null || true)
+case "$last" in
+    ''|*[!0-9]*) last=0 ;;
+esac
+
+if [ "$last" -gt 0 ] && [ "$((now - last))" -ge 0 ] && [ "$((now - last))" -lt "$WINDOW" ]; then
+    # shellcheck source=lib/fallback-lock.sh
+    . "$KUWAI/lib/fallback-lock.sh"
+    fallback_lock_start
+    exit $?
+fi
+
+printf '%s\n' "$now" >"$STAMP.new" && mv -f -- "$STAMP.new" "$STAMP"
+exec "$KUWAI/bin/kuwai-shell"

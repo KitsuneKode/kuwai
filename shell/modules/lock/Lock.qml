@@ -30,7 +30,9 @@ Scope {
     id: root
 
     property bool locked: false
-    onLockedChanged: { Saver.locked = locked; if (locked) Account.load(); }
+    signal brightnessUpdate(string output, real value)
+    onLockedChanged: { Saver.locked = locked; if (locked) Account.load(); syncBrightnessFeed(); }
+    onSecureChanged: if (secure) clearRecoverStamp()
     readonly property string face: Account.face
     readonly property int faceStamp: Account.faceStamp
     readonly property string name: Account.name
@@ -70,9 +72,13 @@ Scope {
         // Type the password in your first layout, not whatever was last on.
         Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "0"]);
     }
+    function clearRecoverStamp() {
+        Quickshell.execDetached(["rm", "-f", "--", Paths.runtime + "/kuwai/lock-recover"]);
+    }
     function unlocked() {
         fingerAgain.stop();
         lockMarker.request(false);
+        clearRecoverStamp();
         locked = false;
     }
     LockMarker { id: lockMarker; path: root.flag }
@@ -269,6 +275,66 @@ Scope {
         Quickshell.execDetached([Paths.bin + "/kuwai-shell"]);
     }
     Timer { id: relockWait; interval: 2000; onTriggered: root.resurface() }
+    readonly property bool wantBrightnessFeed: root.locked && !Saver.screensOff
+    property string brightnessSock: ""
+    onWantBrightnessFeedChanged: syncBrightnessFeed()
+    function syncBrightnessFeed() {
+        if (!wantBrightnessFeed) {
+            feedRestart.stop();
+            brightnessFeed.connected = false;
+            return;
+        }
+        if (brightnessSock !== "") brightnessFeed.connected = true;
+        else if (!brightnessFind.running) brightnessFind.running = true;
+    }
+    Process {
+        id: brightnessFind
+        command: [Paths.bin + "/kuwai-brightness", "socket"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = text.trim();
+                if (!p.startsWith("/")) return;
+                root.brightnessSock = p;
+                if (root.wantBrightnessFeed) brightnessFeed.connected = true;
+            }
+        }
+        onExited: code => { if (code !== 0 && root.wantBrightnessFeed) feedRestart.start(); }
+    }
+    Socket {
+        id: brightnessFeed
+        path: root.brightnessSock
+        onConnectedChanged: {
+            if (connected) { write('{"action":"watch","part":"osd"}\n'); flush(); }
+            else if (root.wantBrightnessFeed) feedRestart.start();
+        }
+        onError: if (root.wantBrightnessFeed) feedRestart.start()
+        parser: SplitParser {
+            onRead: line => {
+                let ev;
+                try { ev = JSON.parse(line); } catch (e) { return; }
+                if (ev.kind === "brightness" && typeof ev.value === "number")
+                    root.brightnessUpdate(typeof ev.output === "string" ? ev.output : "", ev.value / 100);
+            }
+        }
+    }
+    Timer {
+        id: feedRestart
+        interval: 2000
+        onTriggered: {
+            if (!root.wantBrightnessFeed || brightnessFeed.connected) return;
+            if (!brightnessFind.running) brightnessFind.running = true;
+        }
+    }
+    Timer {
+        id: claimGuard
+        interval: Theme.lockClaimMs / 2
+        running: root.locked && !root.secure && !root.leaving
+        onTriggered: if (!recoverProc.running) recoverProc.running = true
+    }
+    Process {
+        id: recoverProc
+        command: [Paths.bin + "/kuwai-lock-recover"]
+    }
     Timer {
         interval: Theme.lockClaimMs
         running: root.locked && !root.secure && !root.leaving
@@ -306,7 +372,7 @@ Scope {
                 color: Theme.desktop          // under the wallpaper; with none, the desktop's own ground
                 Component.onCompleted: root.lockSurfaces = root.lockSurfaces.concat([lockSurface])
                 Component.onDestruction: root.lockSurfaces = root.lockSurfaces.filter(x => x !== lockSurface)
-                LockView { anchors.fill: parent; lock: root }
+                LockView { anchors.fill: parent; lock: root; screenName: lockSurface.screen ? lockSurface.screen.name : "" }
             }
         }
     }

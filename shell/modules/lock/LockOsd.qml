@@ -15,11 +15,14 @@ import Quickshell.Services.Pipewire
 import qs.config
 import qs.components
 import qs.services
+import "../../services/lockOsd.mjs" as LockOsdState
 
 Item {
     id: hud
-    property bool active: true              // the lock / login screen is up
-    width: 300; height: 46
+    property bool active: true
+    property var lock: null
+    property string screenName: ""
+    width: Theme.sp(300); height: Theme.sp(46)
 
     // ── What changed last ────────────────────────────────────────────────
     property string kind: ""                 // "volume" | "brightness"
@@ -38,46 +41,56 @@ Item {
     PwObjectTracker { objects: hud.sink ? [hud.sink] : [] }
     readonly property real vol: sink && sink.audio ? sink.audio.volume : -1
     readonly property bool mute: !!sink && !!sink.audio && sink.audio.muted
-    onVolChanged: if (armed && vol >= 0) show("volume", vol, mute)
-    onMuteChanged: if (armed && vol >= 0) show("volume", vol, mute)
+    onVolChanged: if (armed && vol >= 0 && LockOsdState.matchesVolumeScreen(hud.screenName, Screens.focusedName, Quickshell.screens.length)) show("volume", vol, mute)
+    onMuteChanged: if (armed && vol >= 0 && LockOsdState.matchesVolumeScreen(hud.screenName, Screens.focusedName, Quickshell.screens.length)) show("volume", vol, mute)
 
-    // Brightness (polled while active).
     property string backlight: ""
     property real maxB: 0
     property real curB: -1
+    readonly property bool pollBacklight: LockOsdState.shouldPollBacklight(hud.active, hud.brightnessFeed, Saver.screensOff, hud.screenName, hud.backlight !== "")
     Process {
-        running: hud.active && hud.backlight === ""
+        running: hud.active && !hud.brightnessFeed && hud.backlight === "" && (hud.screenName === "" || LockOsdState.isInternalScreen(hud.screenName))
         command: ["sh", "-c", "for d in /sys/class/backlight/*; do [ -r \"$d/brightness\" ] && { echo \"$d\"; cat \"$d/max_brightness\"; exit 0; }; done"]
         stdout: StdioCollector { onStreamFinished: { const l = text.trim().split("\n"); if (l.length >= 2) { hud.backlight = l[0]; hud.maxB = Number(l[1]) || 0; } } }
     }
-    FileView { id: bl; path: hud.backlight ? hud.backlight + "/brightness" : ""; printErrors: false
-        onLoaded: { const v = Number(text().trim()); if (hud.maxB > 0 && v !== hud.curB) { const first = hud.curB < 0; hud.curB = v; if (!first && hud.armed) hud.show("brightness", v / hud.maxB, false); } } }
-    Timer { interval: 300; repeat: true; running: hud.active && hud.backlight !== "" && !hud.brightnessFeed && !Saver.screensOff; onTriggered: bl.reload() }
-
-    // The session's lock screen: the brightness controller's own events
-    // (bin/kuwai-brightness, the same feed as the session HUD), so a change on
-    // any screen shows, the Acer over DDC included. The keys follow the
-    // focused screen, usually the external one, whose change sysfs above
-    // never sees: brightness worked there but showed nothing. The login
-    // screen has no controller (greeter/keys and ddcFile instead).
-    property bool brightnessFeed: false
-    Process {
-        running: hud.active && hud.brightnessFeed && !Saver.screensOff
-        command: ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-brightness", "watch", "--part", "osd"]
-        stdout: SplitParser {
-            onRead: line => {
-                let ev;
-                try { ev = JSON.parse(line); } catch (e) { return; }
-                if (ev.kind === "brightness" && typeof ev.value === "number" && hud.armed) hud.show("brightness", ev.value / 100, false);
+    FileView {
+        id: bl
+        path: hud.backlight ? hud.backlight + "/brightness" : ""
+        printErrors: false
+        onLoaded: {
+            const v = Number(text().trim());
+            if (hud.maxB > 0 && v !== hud.curB) {
+                const first = hud.curB < 0;
+                hud.curB = v;
+                const ratio = v / hud.maxB;
+                const duplicate = hud.shown && hud.kind === "brightness" && Math.abs(hud.value - ratio) < 0.015;
+                if (!first && hud.armed && !duplicate) hud.show("brightness", ratio, false);
             }
         }
     }
-    // The login screen's external monitors: greeter/keys writes the value DDC
-    // set (sysfs has nothing to watch for them). Empty elsewhere.
+    Timer { interval: 300; repeat: true; running: hud.pollBacklight; onTriggered: bl.reload() }
+
+    property bool brightnessFeed: false
+    Connections {
+        target: hud.lock
+        ignoreUnknownSignals: true
+        function onBrightnessUpdate(output, value) {
+            if (hud.active && hud.brightnessFeed && hud.armed && LockOsdState.matchesScreen(output, hud.screenName))
+                hud.show("brightness", value, false);
+        }
+    }
     property string ddcFile: ""
-    FileView { path: hud.ddcFile; watchChanges: true; printErrors: false
+    FileView {
+        path: hud.ddcFile
+        watchChanges: true
+        printErrors: false
         onFileChanged: reload()
-        onLoaded: { const v = parseInt(text()); if (hud.armed && v >= 0) hud.show("brightness", v / 100, false); } }
+        onLoaded: {
+            const parsed = LockOsdState.parseDdcLine(text());
+            if (parsed && hud.armed && LockOsdState.matchesScreen(parsed.output, hud.screenName))
+                hud.show("brightness", parsed.value / 100, false);
+        }
+    }
 
     // ── The pill ─────────────────────────────────────────────────────────
     opacity: shown ? 1 : 0
@@ -88,7 +101,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: Qt.rgba(0.08, 0.08, 0.09, 0.82)
+        color: Theme.glassTintElevated
         border.width: 1; border.color: Theme.edge(1)
     }
     Icon {
@@ -110,10 +123,12 @@ Item {
             Behavior on width { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         }
     }
+    TextMetrics { id: pctMetrics; font: pct.font; text: pct.text }
     Label {
         id: pct
         anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-        width: Theme.sp(44); horizontalAlignment: Text.AlignRight
+        width: Math.max(Theme.sp(44), Math.ceil(pctMetrics.advanceWidth))
+        horizontalAlignment: Text.AlignRight
         text: hud.muted ? "Muted" : Math.round(hud.value * 100) + "%"
         size: Theme.tSub; weight: Theme.wSemibold; tabular: true
         color: Theme.textSecondary

@@ -29,6 +29,7 @@ Item {
     id: view
     required property var lock
     property bool preview: false
+    property string screenName: ""
 
     readonly property color accent: view.lock.accent || Theme.accent
     readonly property color tint: Theme.lockTint(accent)
@@ -44,7 +45,7 @@ Item {
     // ── Rest ⇄ asking ────────────────────────────────────────────────────
     property bool asking: false
     function ask() { asking = true; settle.restart(); entry.focusField(); }
-    Timer { id: settle; interval: 20000; onTriggered: if (view.lock.password === "" && !view.lock.checking) view.asking = false }
+    Timer { id: settle; interval: 20000; onTriggered: if (view.lock.password === "" && !view.lock.checking && view.lock.error === "") view.asking = false }
     Connections {
         target: view.lock
         function onPasswordChanged() { if (view.lock.password !== "") { view.asking = true; settle.restart(); } }
@@ -53,9 +54,9 @@ Item {
     // One critically damped spring for every shared move, so the clock and
     // you travel as one gesture; `fp` is where things are (snaps under
     // reduced motion), `f` how visible.
-    Spring { id: focusSpring; tier: Theme.springSlow; target: view.asking || view.lock.checking ? 1 : 0 }
+    Spring { id: focusSpring; tier: Theme.springSlow; target: view.asking || view.lock.checking || view.lock.error !== "" ? 1 : 0 }
     readonly property real f: Math.max(0, Math.min(1, focusSpring.value))
-    readonly property real fp: move ? focusSpring.value : (asking || view.lock.checking ? 1 : 0)
+    readonly property real fp: move ? focusSpring.value : (asking || view.lock.checking || view.lock.error !== "" ? 1 : 0)
     function mix(a, b, t) { return a + (b - a) * t; }
 
     // ── Choreography ─────────────────────────────────────────────────────
@@ -272,9 +273,9 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             // Room for the pill and its line (Caps Lock, a wrong password)
             // underneath, so either showing moves nothing.
-            width: Theme.lockPillW; height: 42 + 34
+            width: Theme.sp(Theme.lockPillW); height: Math.max(Theme.sp(76), entry.implicitHeight)
             Label {
-                anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Math.round((42 - height) / 2) }
+                anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Math.round((entry.pillHeight - height) / 2) }
                 opacity: Math.max(0, 1 - view.f * 2.5)
                 visible: opacity > 0.01
                 text: "Press any key to log in"
@@ -414,6 +415,8 @@ Item {
 
     // Volume and brightness keys: their HUD (the session's own is under the lock).
     LockOsd {
+        active: !view.preview && !view.lock.leaving
+        screenName: view.screenName
         ddcFile: (Quickshell.env("KUWAI_GREETER_RUN") || Paths.runtime + "/kuwai-greeter") + "/brightness"
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 72 }
         z: 50
