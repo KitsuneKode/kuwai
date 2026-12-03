@@ -474,6 +474,7 @@ Item {
             id: mediaFlick
             visible: hover.agentsHere && mediaRow.tight.length > 0
             width: Math.min(mediaRow.tight.length, mediaRow.room) * (mediaRow.ring + mediaRow.spacing) - mediaRow.spacing
+                   - (mediaRow.tight.length > mediaRow.room && mediaRow.room > 1 ? (mediaRow.ring + mediaRow.spacing) / 2 : 0)
             height: mediaRow.ring
             clip: true
             contentWidth: mediaRings.width
@@ -639,8 +640,9 @@ Item {
             // the strip). More accounts than that: the strip scrolls (rule 6).
             readonly property int room: Math.max(1, Math.floor((hover.maxW - 2 * (hover.sideW + hover.gap) - machine.width - 29 + 6) / (col + 6)))
             readonly property int cols: Math.min(all.length, room)
-            width: Math.max(col, cols * col + Math.max(0, cols - 1) * 6)
-            height: Theme.statRingSize + 18
+            readonly property real peek: all.length > room && room > 1 ? (col + 6) / 2 : 0
+            width: Math.max(col, cols * col + Math.max(0, cols - 1) * 6 - peek)
+            height: Theme.statRingSize + Theme.sp(18)
             // The account under the pointer. Its windows stay in the island:
             // a popup below the ring drew on the window underneath, with no pill.
             property var hot: null
@@ -676,7 +678,7 @@ Item {
                             required property var modelData
                             readonly property var e: modelData
                             width: agents.col
-                            height: Theme.statRingSize + 18
+                            height: agents.height
                             readonly property real rx: (width - Theme.statRingSize) / 2
                             function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : Theme.accent; }
                             // Outer: the session window.
