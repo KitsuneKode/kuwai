@@ -1451,8 +1451,8 @@ Scope {
                 }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: root.dictation && Clipboard.dictationState === "unavailable" ? "Dictations unavailable"
-                        : root.query ? "No matches" : root.dictation ? "No dictations yet"
+                    text: root.dictation && Clipboard.dictationState === "unavailable" ? "Couldn't read dictations"
+                        : root.query ? "No results" : root.dictation ? "No dictations yet"
                         : root.filter === "pinned" ? "No pins yet" : emptyNote.off ? "Clipboard history is off" : "Nothing here yet"
                     size: Theme.tCallout
                     weight: Theme.wSemibold
@@ -1461,16 +1461,22 @@ Scope {
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: text !== ""
-                    text: root.dictation ? "" : root.query ? `Nothing matches “${root.query}”.` : root.filter === "pinned" ? "Ctrl+P pins the selected card." : emptyNote.off ? "Turn it on to keep what you copy here, on this computer only." : "Copy something and it lands here."
+                    text: root.dictation ? "" : root.query ? `Nothing matches “${root.query}”.` : root.filter === "pinned" ? "Ctrl+P pins the selected card." : emptyNote.off ? "Kept on this computer only" : "Copy something and it lands here."
                     size: Theme.tSub
                     color: Theme.textTertiary
                 }
-                Item { width: 1; height: Theme.s2; visible: emptyNote.off }
+                Item { width: 1; height: Theme.s2; visible: emptyNote.off || (root.dictation && Clipboard.dictationState === "unavailable") }
                 Ui.Button {
                     visible: emptyNote.off
                     anchors.horizontalCenter: parent.horizontalCenter
                     height: Theme.sp(30); size: Theme.tSub; kind: "primary"; text: "Turn on"
                     onClicked: Welcome.setCollecting("clipboard", true)
+                }
+                Ui.Button {
+                    visible: root.dictation && Clipboard.dictationState === "unavailable"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    height: Theme.sp(30); size: Theme.tSub; kind: "secondary"; text: "Retry"
+                    onClicked: Clipboard.refreshDictation()
                 }
             }
 
