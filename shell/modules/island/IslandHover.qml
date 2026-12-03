@@ -176,8 +176,8 @@ Item {
                 text: hover.app ? hover.app.name : hover.winClass ? hover.winClass.charAt(0).toUpperCase() + hover.winClass.slice(1) : "Desktop"
                 size: Theme.tCallout; weight: Theme.wMedium
             }
-            HoverHandler { id: appHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: Island.open("launcher", hover.bar.screenName, "pointer", "island") }
+            HoverHandler { id: appHover; margin: Math.max(0, Math.ceil((Theme.hitMin - parent.height) / 2)); cursorShape: Qt.PointingHandCursor }
+            TapHandler { margin: Math.max(0, Math.ceil((Theme.hitMin - parent.height) / 2)); onTapped: Island.open("launcher", hover.bar.screenName, "pointer", "island") }
             Accessible.role: Accessible.Button
             Accessible.name: (hover.app ? hover.app.name : hover.winClass ? hover.winClass.charAt(0).toUpperCase() + hover.winClass.slice(1) : "Desktop") + ", open the launcher"
             Accessible.description: hover.focusWin ? (hover.focusWin.title || "") : ""
