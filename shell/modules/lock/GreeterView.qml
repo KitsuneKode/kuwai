@@ -194,7 +194,7 @@ Item {
         Label {
             anchors.horizontalCenter: parent.horizontalCenter
             text: view.greeting
-            size: clockFace.lineSize; weight: Theme.wMedium
+            size: Theme.tLockBody; weight: Theme.wMedium
             color: Qt.alpha(view.tint, Theme.lockHintAlpha)
             opacity: 1 - view.f
         }
