@@ -114,6 +114,7 @@ Singleton {
     readonly property int s3: 12
     readonly property int s4: 16
     readonly property int s5: 24
+    readonly property int hitMin: 24
 
     readonly property color textPrimary: Qt.rgba(1, 1, 1, 0.96)
     readonly property color textSecondary: Qt.rgba(1, 1, 1, contrast ? 0.88 : 0.72)
