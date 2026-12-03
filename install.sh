@@ -425,7 +425,7 @@ install_all() {
         do_ mkdir -p "$CFG/systemd/user"
         [ $DRY = 1 ] || for u in "${UNITS[@]}"; do ORIG unit "$u"; done
         for u in "${UNITS[@]}"; do
-            if [ "$u" = "kuwai-auth.service" ] && [ -f /etc/systemd/user/kuwai-auth.service ]; then
+            if [ "$u" = "kuwai-auth.service" ] && [ -f "${KUWAI_SYSROOT:-}/etc/systemd/user/kuwai-auth.service" ]; then
                 ok "$u pinned in /etc/systemd/user"
                 continue
             fi

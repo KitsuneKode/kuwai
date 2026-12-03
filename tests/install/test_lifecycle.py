@@ -303,6 +303,7 @@ def test_uninstall_without_python_and_nothing_installed_says_so(install_env):
 def test_install_without_a_user_session_links_and_says_how_to_enable(install_env):
     tools = Path(install_env.env['PATH'].split(':')[0])
     (tools / 'systemctl').write_text('#!/bin/sh\necho "Failed to connect to user scope bus" >&2\nexit 1\n')
+    install_env.env['KUWAI_SYSROOT'] = str(install_env.home.parent / 'sysroot')
     out = install_env.run()
     assert 'no user session' in out and 'systemctl --user enable' in out
     assert (install_env.home / '.config/systemd/user/kuwai-auth.service').is_symlink()
