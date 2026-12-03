@@ -212,7 +212,7 @@ Item {
                     anchors { right: parent.right; verticalCenter: monthLabel.verticalCenter }
                     spacing: 2
                     Repeater {
-                        model: [{ g: "\u{f0141}", n: -1 }, { g: "\u{f0142}", n: 1 }]
+                        model: [{ g: "caret-left", n: -1 }, { g: "caret-right", n: 1 }]
                         Rectangle {
                             id: nav
                             required property var modelData
@@ -225,7 +225,7 @@ Item {
                             Keys.onSpacePressed: dp.shift(modelData.n)
                             FocusRing { cornerRadius: Theme.r1 }
                             color: na.containsMouse || activeFocus ? Theme.pillHover : "transparent"
-                            Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: nav.modelData.g; font.family: Theme.fontGlyph; font.pixelSize: 15; color: Theme.textSecondary }
+                            Icon { anchors.centerIn: parent; name: nav.modelData.g; size: Theme.sp(Theme.tCallout); color: Theme.textSecondary }
                             MouseArea { id: na; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: dp.shift(nav.modelData.n) }
                         }
                     }
