@@ -119,7 +119,7 @@ ShellRoot {
         function walk(item, ctx, out) {
             if (!item.visible || item.opacity < 0.02) return;
             const name = kind(item);
-            const here = { clip: ctx.clip, op: ctx.op * item.opacity, scroll: ctx.scroll, path: ctx.path.concat(name).slice(-5), layer: ctx.layer, more: ctx.more };
+            const here = { clip: ctx.clip, op: ctx.op * item.opacity, on: ctx.on !== false && item.enabled, scroll: ctx.scroll, path: ctx.path.concat(name).slice(-5), layer: ctx.layer, more: ctx.more };
             if (item.isScrim === true) {
                 const b = box(item, 0, 0, item.width, item.height);
                 out.scrims.push(b);
@@ -163,12 +163,12 @@ ShellRoot {
                                    log: String(item.log || "").slice(0, 200), path: here.path.join(">") });
             if (name === "Skeleton") out.waiting++;
             if (item.wordless === true) out.wordless = true;
-            if (item instanceof MouseArea && item.enabled && item.acceptedButtons !== Qt.NoButton)
+            if (item instanceof MouseArea && here.on && item.acceptedButtons !== Qt.NoButton)
                 out.targets.push({ box: box(item, 0, 0, item.width, item.height), how: "area", edge: item.screenEdge === true, clip: here.clip, scroll: here.scroll, path: here.path.join(">"), layer: here.layer });
             const more = item.resources || [];
             for (let i = 0; i < more.length; i++) {
                 const h = more[i];
-                if (h instanceof TapHandler && h.enabled && item.enabled && (h.acceptedButtons & Qt.LeftButton)) {
+                if (h instanceof TapHandler && h.enabled && here.on && (h.acceptedButtons & Qt.LeftButton)) {
                     const m = h.margin || 0;
                     out.targets.push({ box: box(item, -m, -m, item.width + 2 * m, item.height + 2 * m), how: "tap", clip: here.clip, scroll: here.scroll, path: here.path.join(">"), layer: here.layer });
                 }

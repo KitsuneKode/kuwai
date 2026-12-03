@@ -14,5 +14,5 @@ test('the panel content is sized from the held size, and its fade still reads th
   expect(bar).toMatch(/width: win\.panelSize\.width\n\s*height: win\.panelSize\.height/);
   expect(bar).toMatch(/opacity: leaving \? k : k \* \(win\.panelTracking \? 1 : win\.fitIn\(width, height\)\.shown\)/);
   expect(bar).toMatch(/function exitScale\(cw, ch\) \{ return Morph\.exitScale\(shapeW, frame\.height, Math\.min\(cw, exitW\), Math\.min\(ch, exitH\)\); \}/);
-  expect(bar).toMatch(/visible: opacity > 0\.01 \|\| win\.panelHere/);
+  expect(bar).toMatch(/visible: win\.panelHere \|\| opacity > 0\.05/);
 });
