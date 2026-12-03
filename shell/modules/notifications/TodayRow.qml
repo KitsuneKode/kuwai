@@ -50,10 +50,10 @@ Rectangle {
                 elide: Text.ElideRight
             }
             Label {
+                visible: !!today.next
                 width: parent.width
-                text: today.next ? (today.next.start <= today.now ? "Now · until " + Dates.time(today.next.end)
-                                    : Dates.day(today.next.start, today.now) + " · " + Dates.time(today.next.start))
-                               : Dates.longDate(today.now)
+                text: !today.next ? "" : today.next.start <= today.now ? "Now · until " + Dates.time(today.next.end)
+                                    : Dates.day(today.next.start, today.now) + " · " + Dates.time(today.next.start)
                 size: Theme.tFootnote; color: Theme.textTertiary
                 wrapMode: Text.Wrap; maximumLineCount: 2
                 elide: Text.ElideRight
