@@ -42,12 +42,17 @@ One face, resolved live by `shell/config/Fonts.qml` (`Settings → Appearance` o
 - **Icons**: 4-weight **Phosphor** (`Regular`, `Bold`, `Fill`, `Duotone`, MIT, resolved synchronously via `shell/config/icons.mjs`), rendered via `Icon { name: ... }` or auto-mapped via `Icon { nerd: ... }` across primitives (`RaisedButton`, `ui/Button`, `ControlTile`, `EmptyState`, `Notice`, `Segmented`, `QuickIcon`) with graceful Nerd Font fallback for unmapped glyphs.
 - Changing numbers use tabular figures (`Theme.numeralFeatures(rounded, true)`) and fixed width.
 - Sizes are decimal (1 kB = 1000 B, 1 GB = 1000 MB) from `shell/services/sizes.mjs`.
+- Words: sentence case for actions, rows and section labels; a panel's own name keeps its capitals ("Software Update", "Now Playing"). "Island Behaviour" keeps its British spelling: the owner's call (2026-12-03), not to be asked again.
 - Over glass, text uses `.96 / .72 / .56` opacity; primary raised buttons use `#0071e3` (`Theme.blueFill`) or `Theme.accentFill` (darkened for >= 4.5:1 white ink on light theme accents), and danger `#d72621` (`Theme.redFill`).
 
 ## Colour and severity
 
 Apple's dark-mode system colours: `Theme.red #ff453a · orange #ff9f0a ·
 yellow #ffd60a · green #30d158 · blue #0a84ff`.
+
+One accent, neutral everywhere else (owner, 2026-12-03): the Settings sidebar's
+tiles are one quiet wash and only the chosen page's tile is the accent; Do Not
+Disturb's moon is white ink like every other mode, never purple.
 
 Severity changes the material, not just one word's colour:
 
