@@ -104,11 +104,12 @@ Item {
         : (stack.list[0].where ? stack.list[0].where + " " : "") + Kittymux.agentLabel(stack.list[0].agent) + ", " + stack.list[0].title + ", " + stack.list[0].status
     Accessible.description: stack.jumpOnClick ? "Jumps to the first agent" : "Opens every agent"
     Accessible.onPressAction: if (stack.list.length) { if (stack.jumpOnClick) stack.go(stack.list[0]); else Island.open("agents", stack.bar.screenName, "pointer"); }
-    TapHandler {
+    MouseArea {
+        anchors { fill: parent; topMargin: -Math.max(0, (Theme.hitMin - stack.height) / 2); bottomMargin: -Math.max(0, (Theme.hitMin - stack.height) / 2) }
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onTapped: (point, button) => {
+        onClicked: mouse => {
             if (!stack.list.length) return;
-            const jump = stack.jumpOnClick ? (button === Qt.LeftButton) : (button === Qt.RightButton);
+            const jump = stack.jumpOnClick ? (mouse.button === Qt.LeftButton) : (mouse.button === Qt.RightButton);
             if (jump) stack.go(stack.list[0]);
             else Island.open("agents", stack.bar.screenName, "pointer");
         }
