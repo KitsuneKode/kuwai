@@ -179,6 +179,10 @@ NothingLost ==
 
 CancelLeavesNothing == notice = "cancelled" => (inTarget = 0 /\ ~copied)
 
+\* The take's one outcome line is written on the step into "ended"; nothing
+\* leaves "ended", so no take writes a second.
+EndedStays == [][phase = "ended" => phase' = "ended"]_vars
+
 FocusComesBack ==
   (phase = "ended" /\ back # "none" /\ open /\ ~linger /\ ~kept) => (focus = back \/ focus = "target")
 ====

@@ -44,6 +44,20 @@ statechart docs/design/take-behaviour/Take.tla --config docs/design/take-behavio
    `NoLeftoverLiveWords`): words a field kept are removed when you come back to
    that window (the binding waits up to two minutes for it).
 6. Private fields keep today's rule: no live words, never inserted.
+7. **Every take says how it ended, once** (`EndedStays`). The fork writes one
+   `take_outcome` line to `takes/<id>/timing.jsonl` on the step into "ended",
+   whichever way: delivered, committed by Shuush's input method, recovered,
+   copied because the window closed, failed, cancelled, empty. Counts only,
+   never words; a private take's line is `{"outcome":"private"}` and nothing
+   else. One writer in the daemon (`finish_take_outcome`, reached from every
+   `outcome.json`), the queue for takes it cancels or refuses, and a take that
+   reaches idle without either is written as `"unknown"` (a path to find).
+   Added 2026-12-03; TLC not re-run since (no Java on the machine): the
+   property holds by inspection, as no action leaves "ended".
+8. **The last take's text is context for the next one's cleanup only in the
+   same window** (address and class), with the same privacy verdict from
+   Shuush, within 60 s. Switching apps, or a take without a known window,
+   carries nothing over; a private field's take is never context.
 
 ## The chart
 
@@ -136,7 +150,7 @@ real take:
 | where the words are | the fork's input-method thread | `voxtype/take_live.json` `{take, seq, pid, target, words}`, `voxtype/live_in_field` | pill |
 | how the take ended | the fork's daemon | `voxtype/outcome.json` (`window_closed` is new) | pill, shuush ledger |
 | the take's text goes to its window | the fork (`[output] take_window`), marked per take | `takes/<id>/take_window` | shuush cleanup (does not refuse a focus change) |
-| the take's counts (never its words): live chars at the stop, final-pass chars, delivered chars, audio and speech (VAD) seconds, focus changes, kept words removed | the fork's daemon, once the take is delivered | `takes/<id>/timing.jsonl`, one `take_counts` line (Shuush appends its stage events to the same file) | whoever checks "the result has half my words" |
+| how the take ended, in counts (never its words): `outcome`, `driver` (ime, paste, type, clipboard, clipboard_fallback, file, recovered, failed), `target` (same, other, closed, unknown: the window that had the focus at the last check before the text went in), `visited`, `fell_back`; `counts`: live chars at the stop, final-pass chars, delivered chars, `acknowledged_chars` (what the field reports it shows of the commit, when it reports its text), audio and speech (VAD) seconds, focus changes, kept words removed; `stages_ms`: stop to transcript, capture stop, final-pass wait / decode / retry, handoff, background pieces, tail seconds | the fork's daemon, once per take (rule 7) | `takes/<id>/timing.jsonl`, one `take_outcome` line (Shuush appends its stage events to the same file) | whoever checks "the result has half my words" or "where did 4 s go" |
 | the last takes' audio | the fork's daemon, by the `last_take.wav` rule (`take_audio_may_be_kept`: never a private or unknown field) | `voxtype/recent_takes/<take>.wav`: 5 takes, 30 min, folder 0700, files 0600 | offline re-transcription |
 | a shell panel holds the keyboard | kuwai `KeyOwner` (written before the panel takes the keys) | `kuwai/keys` | fork, `shuush do` |
 | the pill's seat kind and window box | kuwai `VoxTarget` | `kuwai/voxtype-pill.json` | pill |
