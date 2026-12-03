@@ -1213,6 +1213,22 @@
       "restartScope": "live"
     },
     {
+      "key": "pondFps",
+      "type": "integer",
+      "default": 30,
+      "enum": [
+        30,
+        60
+      ],
+      "section": "saver",
+      "label": "Koi pond frame rate",
+      "detail": "30 paints on every few screen refreshes, the same number each time, for about half the power of 60",
+      "group": "Live wallpaper",
+      "searchTerms": "koi pond frame rate fps 30 60 smooth stutter power live wallpaper",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "wallTransition",
       "type": "string",
       "default": "auto",

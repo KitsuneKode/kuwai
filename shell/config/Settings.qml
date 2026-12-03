@@ -110,6 +110,7 @@ Singleton {
     readonly property int sweepMinGB: value("sweepMinGB")
     readonly property string quickPrimary: value("quickPrimary")
     readonly property bool liveOnBattery: value("liveOnBattery")
+    readonly property int pondFps: value("pondFps")
     readonly property string fKeys: value("fKeys")
     readonly property string wallTransition: value("wallTransition")
     readonly property bool wallDayNight: value("wallDayNight")

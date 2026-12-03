@@ -195,6 +195,8 @@ Scope {
                 syncPondPause();
             }
             onPondReadyChanged: syncPondPause()
+            readonly property int pondFps: Settings.pondFps
+            onPondFpsChanged: if (pondProc.running) pondProc.write("fps " + pondFps + "\n")
             onPondStillReadyChanged: if (pondStillReady && pondSleeping) finishPondSleep()
             function syncPondPause() {
                 if (!pondProc.running || !pondReady) return;
@@ -244,7 +246,7 @@ Scope {
                 id: pondProc
                 stdinEnabled: true
                 command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-wall", "pond-surface", slot.modelData.name]
-                onStarted: { slot.pondStopping = false; slot.pondStarted = true; if (slot.pondPaused) write("pause\n"); }
+                onStarted: { slot.pondStopping = false; slot.pondStarted = true; write("fps " + slot.pondFps + "\n"); if (slot.pondPaused) write("pause\n"); }
                 stdout: SplitParser {
                     onRead: line => { if (line.indexOf("Kuwai pond ready") >= 0) slot.pondReady = true; }
                 }

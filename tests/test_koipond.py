@@ -228,7 +228,8 @@ def test_picker_has_a_rehearsal_for_each_render_outcome(state):
 def test_interactive_pond_v2_interaction_and_render_invariants():
     source = (ROOT / "lib/koipond/interactive.jsx").read_text()
     assert "preserveDrawingBuffer: false" in source
-    assert "UNDER_EVERY = 3" in source
+    assert "UNDER_MS = 50" in source
+    assert "const POND_FPS = 30;" in source
     assert "SPLASH_COOLDOWN_MS = 140" in source
     assert "WAKE_INTERVAL_MS = 30" in source
     assert "FLOW_MAX = 0.85" in source
@@ -239,6 +240,8 @@ def test_interactive_pond_v2_interaction_and_render_invariants():
     assert 'addEventListener("contextmenu"' in source
     assert 'addEventListener("webglcontextlost"' in source
     assert 'addEventListener("webglcontextrestored"' in source
+    mount = source[source.index("function mountPond()"):]
+    assert -1 < mount.index("\n  createPond(") < mount.index("const controller = createPondController({")
 
 
 def test_interactive_pond_v2_behavioral_drag_forwarded_and_165hz_pacing():
@@ -254,7 +257,7 @@ const consts = src.slice(src.indexOf("const SPLASH_COOLDOWN_MS"), src.indexOf("c
 const clampDef = "const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);";
 const factory = new Function(consts + "\n" + clampDef + "\n" + src.slice(start, end) + "\nreturn createPondController;")();
 
-let now = 0, nextId = 1, rafCb = null, steps = 0, draws = 0;
+let now = 0, nextId = 1, rafCb = null, steps = 0, simT = 0, draws = 0;
 const events = [];
 const pond = {
   w: 1600, h: 900, pointer: { x: 0, y: 0, inside: false, speed: 0, still: 0 },
@@ -262,7 +265,7 @@ const pond = {
   splash(x, y) { events.push(["splash", x, y]); },
   feed(x, y) { events.push(["feed", x, y]); },
   ripple(x, y, kind, p) { events.push(["ripple", kind, x, y, p]); },
-  step(dt) { steps++; },
+  step(dt) { steps++; simT += dt; },
   setFishSize() {}, setFishCount() {}, setPadCount() {}, setPetalCount() {},
 };
 let fishSizeRatio = 0.04;
@@ -278,11 +281,11 @@ const ctrl = factory({
   cancelFrame: () => { rafCb = null; },
   nowMs: () => now,
   initialPaused: false,
-  initialFps: 60,
+  initialFps: 30,
   reduced: false,
 });
 
-// 1. 165 Hz pacing through production loop() -> ~10.0 sim seconds over 10 wall seconds
+// 1. 165 Hz pacing through production loop() -> ~10.0 sim seconds over 10 wall seconds, every 5th vsync drawn
 ctrl.startLoop();
 const tick165 = 1000 / 165;
 for (let t = tick165; t <= 10000; t += tick165) {
@@ -291,9 +294,9 @@ for (let t = tick165; t <= 10000; t += tick165) {
   rafCb = null;
   if (cb) cb(t);
 }
-const simSec = steps / 60;
+const simSec = simT;
 if (simSec < 9.85 || simSec > 10.15) throw new Error("165Hz sim drift: " + simSec);
-if (draws < 580 || draws > 620) throw new Error("165Hz draw count off: " + draws);
+if (draws < 320 || draws > 340) throw new Error("165Hz draw count off: " + draws);
 
 // 2. Pause -> 5s gap -> resume should step exactly once on first resumed frame
 const stepsBeforePause = steps;
@@ -337,7 +340,7 @@ console.log(JSON.stringify({ simSec: +simSec.toFixed(2), draws }));
     result = subprocess.run([bun, "-e", script, str(ROOT / "lib/koipond/interactive.jsx")], capture_output=True, text=True, check=True)
     data = json.loads(result.stdout.strip())
     assert 9.85 <= data["simSec"] <= 10.15
-    assert 580 <= data["draws"] <= 620
+    assert 320 <= data["draws"] <= 340
 
 
 def test_interactive_prepare_builds_csp_page_from_cached_template(tmp_path, monkeypatch):
@@ -358,3 +361,48 @@ def test_interactive_prepare_builds_csp_page_from_cached_template(tmp_path, monk
     assert out == interactive.page_path()
     assert "Content-Security-Policy" in html
     assert "window.koi={set(){}};" in html
+
+
+def test_pond_surface_takes_only_known_frame_rates_over_stdin(monkeypatch):
+    import ctypes
+    import types
+
+    class Stub:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __getattr__(self, name):
+            return Stub()
+
+        def __call__(self, *args, **kwargs):
+            return Stub()
+
+    repository = types.SimpleNamespace(Gdk=Stub(), Gio=Stub(), GLib=Stub(), Gtk=Stub(), Gtk4LayerShell=Stub(), WebKit=Stub())
+    repository.Gtk.Application = object
+    repository.GLib.IOCondition = types.SimpleNamespace(IN=1, HUP=2, ERR=4)
+    gi = types.SimpleNamespace(require_version=lambda *a: None, repository=repository)
+    monkeypatch.setattr(ctypes, "CDLL", lambda *a, **k: None)
+    monkeypatch.setitem(sys.modules, "gi", gi)
+    monkeypatch.setitem(sys.modules, "gi.repository", repository)
+    spec_ = importlib.util.spec_from_file_location("pond_surface_under_test", ROOT / "lib/koipond/pond_surface.py")
+    surface = importlib.util.module_from_spec(spec_)
+    spec_.loader.exec_module(surface)
+
+    sent = []
+    app = surface.PondApp.__new__(surface.PondApp)
+    app.ready, app.paused, app.fps, app.stdin_buf = False, False, surface.FRAME_RATES[0], b""
+    app.view = types.SimpleNamespace(evaluate_javascript=lambda script, *a: sent.append(script))
+    assert app.fps == 30
+    read_fd, write_fd = os.pipe()
+    try:
+        os.write(write_fd, b"fps 60\nfps 45\nfps x; alert(1)\n")
+        assert app.on_stdin(read_fd, 1)
+        assert app.fps == 60 and sent == []
+        app.ready = True
+        app.apply_fps()
+        os.write(write_fd, b"fps 30\n")
+        assert app.on_stdin(read_fd, 1)
+    finally:
+        os.close(read_fd)
+        os.close(write_fd)
+    assert sent == ["window.koi && window.koi.set({fps:60})", "window.koi && window.koi.set({fps:30})"]
