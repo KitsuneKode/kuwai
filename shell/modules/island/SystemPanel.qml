@@ -407,6 +407,7 @@ FocusScope {
                                 Accessible.ignored: true
                                 onClicked: { sys.diskIdx = dpill.index; sysStorage.triggerScan(); }
                             }
+                            FocusRing {}
                         }
                     }
                 }
@@ -428,6 +429,7 @@ FocusScope {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: sys.openCaches("pointer")
                     }
+                    FocusRing { cornerRadius: Theme.r1 }
                 }
             }
             StorageScanner {

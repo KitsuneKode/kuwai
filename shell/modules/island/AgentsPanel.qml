@@ -485,7 +485,7 @@ FocusScope {
                         t3: row.modelData.src === "t3"
                     }
                     title: row.modelData.title
-                    trail: StatusPill { text: ap.pillText(row.modelData); dot: ap.tone(row.modelData.state) }
+                    trail: Ui.Chip { text: ap.pillText(row.modelData); tone: ap.tone(row.modelData.state) }
                     // The × takes its place on hover (a removable row).
                     trailOpacity: row.dismissable && rowHover.hovered ? 0 : 1
                     subFormat: Text.StyledText

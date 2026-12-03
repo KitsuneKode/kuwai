@@ -767,6 +767,79 @@
    ]
   },
   {
+   "id": "bluetooth/pairing-confirm",
+   "name": "bluetooth",
+   "panel": "../notifications/BluetoothDevices",
+   "kind": "typical",
+   "props": {
+    "stage": {
+     "adapter": {
+      "enabled": true,
+      "discovering": true
+     },
+     "devices": [
+      {
+       "name": "WH-1000XM5",
+       "address": "AC:80:0A:11:22:33",
+       "icon": "audio-headphones",
+       "paired": false,
+       "connected": false,
+       "trusted": false,
+       "batteryAvailable": false,
+       "battery": 0,
+       "state": 0,
+       "pairing": true
+      }
+     ],
+     "pairingPrompt": {
+      "id": 1,
+      "mode": "prompt",
+      "kind": "confirm",
+      "name": "WH-1000XM5",
+      "code": "482913",
+      "initiated": true
+     }
+    }
+   }
+  },
+  {
+   "id": "bluetooth/pairing-display",
+   "name": "bluetooth",
+   "panel": "../notifications/BluetoothDevices",
+   "kind": "typical",
+   "props": {
+    "stage": {
+     "adapter": {
+      "enabled": true,
+      "discovering": true
+     },
+     "devices": [
+      {
+       "name": "WH-1000XM5",
+       "address": "AC:80:0A:11:22:33",
+       "icon": "audio-headphones",
+       "paired": false,
+       "connected": false,
+       "trusted": false,
+       "batteryAvailable": false,
+       "battery": 0,
+       "state": 0,
+       "pairing": true
+      }
+     ],
+     "pairingPrompt": {
+      "id": 2,
+      "mode": "display",
+      "kind": "passkey",
+      "name": "Keychron K3",
+      "code": "731905",
+      "entered": 2,
+      "initiated": true
+     }
+    }
+   }
+  },
+  {
    "id": "wifi/forget-dialog",
    "name": "wifi",
    "panel": "../notifications/WifiList",

@@ -239,6 +239,7 @@ Item {
                     }
                 }
                 Grid {
+                    id: dayGrid
                     activeFocusOnTab: dp.open
                     Accessible.role: Accessible.Table
                     Accessible.name: "Calendar. Arrow keys move days; Enter selects; Shift extends the range."
@@ -262,6 +263,7 @@ Item {
                                 color: cell.inRange ? Theme.blue : ca.containsMouse ? Theme.pillHover : "transparent"
                                 border.width: cell.today || dp.dayKey(dp.focusedDay) === cell.modelData.key ? 1 : 0
                                 border.color: Theme.blue
+                                FocusRing { focusOf: dayGrid; visible: shown && dp.dayKey(dp.focusedDay) === cell.modelData.key }
                             }
                             Label {
                                 anchors.centerIn: parent

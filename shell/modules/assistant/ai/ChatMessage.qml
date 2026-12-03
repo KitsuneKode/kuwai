@@ -3,6 +3,7 @@ import qs.config
 import qs.components
 import qs.services
 import "../../../services/ai/turn.mjs" as Turn
+import "../../../services/ai/fileChip.mjs" as FileChip
 
 Item {
     id: root
@@ -454,6 +455,8 @@ Item {
                 Rectangle {
                     id: fileChip
                     required property string modelData
+                    readonly property string uri: FileChip.chipUri(modelData, OllamaService.sandboxDir(), Apps.home)
+                    function openFile() { if (uri) Apps.open(uri); }
                     height: 28
                     width: fileRow.implicitWidth + 18
                     radius: Theme.r1
@@ -472,13 +475,13 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: Apps.open("file://" + OllamaService.sandboxDir() + "/" + fileChip.modelData.replace(/^\/?(work\/[^\/]+\/)?/, ""))
+                        onClicked: fileChip.openFile()
                     }
                     activeFocusOnTab: true
                     Accessible.role: Accessible.Link
                     Accessible.name: "Open " + fileChip.modelData
-                    Accessible.onPressAction: Apps.open("file://" + OllamaService.sandboxDir() + "/" + fileChip.modelData.replace(/^\/?(work\/[^\/]+\/)?/, ""))
-                    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Apps.open("file://" + OllamaService.sandboxDir() + "/" + fileChip.modelData.replace(/^\/?(work\/[^\/]+\/)?/, "")); e.accepted = true; } }
+                    Accessible.onPressAction: fileChip.openFile()
+                    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { fileChip.openFile(); e.accepted = true; } }
                     FocusRing {}
                 }
             }
@@ -495,12 +498,12 @@ Item {
                     Icon { name: "folder-open"; size: 13; color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
                     Label { text: "Sandbox folder"; size: Theme.tSub; color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
                 }
-                MouseArea { id: folderArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Apps.open("file://" + OllamaService.sandboxDir()) }
+                MouseArea { id: folderArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Apps.open(FileChip.fileUri(OllamaService.sandboxDir())) }
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Link
                 Accessible.name: "Open the sandbox folder"
-                Accessible.onPressAction: Apps.open("file://" + OllamaService.sandboxDir())
-                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Apps.open("file://" + OllamaService.sandboxDir()); e.accepted = true; } }
+                Accessible.onPressAction: Apps.open(FileChip.fileUri(OllamaService.sandboxDir()))
+                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Apps.open(FileChip.fileUri(OllamaService.sandboxDir())); e.accepted = true; } }
                 FocusRing {}
             }
         }

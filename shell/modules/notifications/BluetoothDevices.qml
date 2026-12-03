@@ -342,7 +342,7 @@ Item {
                 Row {
                     width: parent.width
                     spacing: Theme.s2
-                    RaisedButton {
+                    Ui.Button {
                         id: primaryBtn
                         visible: !pairingCard.isDisplay
                         text: pairingCard.prompt.kind === "authorize" ? "Allow" : "Pair"
@@ -350,7 +350,7 @@ Item {
                         enabled: pairingCard.inputValid
                         onClicked: bt.replyPairing(true, pairingInput.text)
                     }
-                    RaisedButton {
+                    Ui.Button {
                         text: pairingCard.isDisplay ? "Dismiss" : "Cancel"
                         kind: "secondary"
                         onClicked: bt.dismissPairing()
