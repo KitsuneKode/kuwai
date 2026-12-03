@@ -489,7 +489,7 @@ Item {
             }
 
             Row {
-                visible: card.item.status !== ""
+                visible: card.item.status !== "" && String(card.item.status).toLowerCase() !== String(card.item.title || "").toLowerCase()
                 spacing: 6
                 topPadding: 3
                 Icon {

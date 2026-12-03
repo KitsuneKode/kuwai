@@ -323,14 +323,14 @@ Item {
             visible: row.selected && !row.canReply && !!row.it.url && (row.warning || row.critical || row.it.status !== "")
             width: parent.width
             wrapMode: Text.WordWrap
-            text: "Live reply unavailable. Use Open to view the thread."
+            text: "Open to reply"
             size: Theme.tFootnote
             color: Theme.textTertiary
             topPadding: 2
         }
 
         Row {
-            visible: row.it.status !== ""
+            visible: row.it.status !== "" && String(row.it.status).toLowerCase() !== String(row.it.title || "").toLowerCase()
             spacing: 6
             topPadding: 2
             Icon {
