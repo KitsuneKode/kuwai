@@ -51,7 +51,7 @@ Item {
     // between a ring and its own value); privacy dots and warnings stay.
     readonly property bool stageTaken: compact && !mini
     readonly property bool wantCompact: (Settings.islandRest === "minimal" || Settings.islandTucked || (Settings.islandRest === "auto" && takeover))
-                                    && !Island.peek && !bar.near && (!bar.hovered || bar.holdCompact)
+                                    && !Island.peek && !bar.near && !bar.recHold && (!bar.hovered || bar.holdCompact)
     property bool compact: wantCompact
     property real detail: 1
     onWantCompactChanged: {
@@ -162,7 +162,7 @@ Item {
     }
     implicitWidth: helloFocus ? Math.max(120, momentLead.implicitWidth + 28)
                  : mini ? Math.max(56, miniContent)
-                 : compact ? (momentUnified ? Math.max(56, leftW + gaps)
+                 : compact ? (momentUnified || recSolo ? Math.max(56, leftW + gaps)
                               : Math.max(activity === "moment" ? 220 : 78, leftW + rightW + gaps
                                          + (t3centre.visible ? t3centre.implicitWidth + gap : 0)))
                  : balanced ? side * 2 + clockW + gaps
@@ -170,10 +170,10 @@ Item {
     implicitHeight: 32
     readonly property int gap: 22
     // Activities whose value sits beside their icon when the full row shows.
-    readonly property bool joined: !compact && ["update", "meet", "auth", "rec", "timer"].indexOf(activity) >= 0
+    readonly property bool joined: !compact && ["update", "meet", "auth", "timer"].indexOf(activity) >= 0
     // Paused a while (10 min): the music leaves the notch until it plays
     // again (a dim cover and a still waveform sat there all afternoon).
-    readonly property bool musicInPill: Settings.islandSplit && (!!bar.mediaAside || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
+    readonly property bool musicInPill: Settings.islandSplit && (!!bar.mediaAside || ["vox", "meet", "timer", "update", "shazam"].indexOf(activity) >= 0)
     readonly property bool restMusic: bar.player && Settings.restMedia && !!Media.active && !musicInPill && (Media.playing || !pauseStale)
     property bool pauseStale: false
     Timer { id: pauseStaleT; interval: 600000; onTriggered: rest.pauseStale = true }
@@ -194,13 +194,9 @@ Item {
         return Calendar.events.find(e => !e.allDay && e.start > t && e.start - t <= 30 * 60000) || null;
     }
     readonly property string soonText: soonEvent ? soonEvent.title + " · " + Math.max(1, Math.round((soonEvent.start - bar.now.getTime()) / 60000)) + "m" : ""
-    function clockOf(secs) { const s = Math.max(0, Math.floor(secs)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
-    property real recSecs: 0
-    Timer {
-        running: rest.activity === "rec"
-        interval: 500; repeat: true; triggeredOnStart: true
-        onTriggered: rest.recSecs = Date.now() / 1000 - Clipboard.recSince
-    }
+    readonly property bool recDot: Clipboard.recSince > 0 && bar.recShow === "dot"
+    readonly property bool recSolo: compact && activity === "rec" && !rightAny
+    readonly property string recWhat: (Clipboard.recPaused ? "Recording paused" : "Recording") + (Clipboard.recKnown ? " " + Clipboard.recordedOn.join(" and ") : "")
     readonly property string activityDetail: {
         const line = s => { s = String(s || "").trim(); return s.length > 70 ? s.slice(0, 69) + "…" : s; };
         if (activity === "update") return [Updates.phaseLabel || "Updating", line(Updates.currentLine)].filter(x => x).join(" · ") + " · click for details";
@@ -211,7 +207,7 @@ Item {
             : DictationLive.said;
         if (activity === "meet") return (Meeting.paused ? "Meeting paused · right-click to resume" : "Recording a meeting · right-click to pause") + " · click for the transcript";
         if (activity === "auth") return Island.authScreen === bar.screenName ? "Password needed" : "Password needed · click to bring it here";
-        if (activity === "rec") return "Recording " + (Clipboard.recTarget || "the screen") + " · click to stop";
+        if (activity === "rec") return Clipboard.recStopping ? "Saving the recording…" : recWhat + " · " + Clipboard.recClock(Clipboard.recElapsed) + " · click to stop";
         if (activity === "timer" && Timers.next) return Timers.next.label + " · " + timerLeft + " left" + (Timers.timers.length > 1 ? " · " + (Timers.timers.length - 1) + " more" : "") + " · right-click to cancel";
         if (activity === "shazam") return Activities.shazamFound ? "Found: " + Activities.shazamFound.title + " · click to open" : "Listening for a song…";
         if (activity === "media") return Media.playing ? "Now playing · click for controls" : "Click for controls";
@@ -226,7 +222,7 @@ Item {
         : activity === "auth" ? "A password is needed"
         : activity === "vox" ? (DictationLive.commanding || DictationLive.phase.startsWith("do-") || DictationLive.phase === "did" ? "Command, " : "Dictation, ") + (DictationLive.writing ? "writing" : DictationLive.said || "listening")
         : activity === "meet" ? (Meeting.paused ? "Meeting paused, " : "Recording a meeting, ") + Meeting.clock(rest.meetNow)
-        : activity === "rec" ? "Screen recording"
+        : activity === "rec" ? (Clipboard.recPaused ? "Screen recording paused, " : "Screen recording, ") + Clipboard.recClock(Clipboard.recElapsed)
         : activity === "timer" && Timers.next ? Timers.next.label + ", " + timerLeft + " left"
         : activity === "update" ? "Updating"
         : activity === "shazam" ? "Shazam"
@@ -252,7 +248,7 @@ Item {
         : DictationLive.inIsland && !(!!Moments.now && Moments.now === DictationLive.keptMoment) ? "vox"
         : Moments.now ? "moment"
         : Meeting.active ? "meet"
-        : Clipboard.recSince > 0 ? "rec"
+        : recDot ? "rec"
         : Timers.next ? "timer"
         : Updates.running ? "update"
         : (Activities.shazamListening || Activities.shazamFound) ? "shazam"
@@ -368,7 +364,7 @@ Item {
       // kept stale edges: the right group stayed on the hidden clock and sat
       // on top of the middle mark). Mini notch: the marks hug the time
       // (12 px) and spare room goes outside; hello: centred; else the edge.
-      x: helloFocus || momentUnified ? Math.round((rest.width - leftW) / 2)
+      x: helloFocus || momentUnified || recSolo ? Math.round((rest.width - leftW) / 2)
          : mini ? clock.x - 12 - leftW
          : 0
       spacing: 10
@@ -473,18 +469,10 @@ Item {
                     NumberAnimation { to: 1; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
                 }
             }
-            // Recording the screen: a red dot that breathes (click: stop).
-        Rectangle {
+        RecordMark {
+            objectName: "recordDot"
             visible: rest.activity === "rec"
             anchors.centerIn: parent
-            width: 10; height: 10; radius: 5
-            color: Theme.red
-            SequentialAnimation on opacity {
-                running: rest.onScreen && rest.activity === "rec" && !Theme.reduceMotion
-                loops: Animation.Infinite
-                NumberAnimation { to: 0.45; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                NumberAnimation { to: 1; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-            }
         }
         // A timer: a ring that empties as it runs.
         StatRing {
@@ -573,7 +561,6 @@ Item {
             text: rest.activity === "update" ? Math.round(Updates.progress * 100) + "%"
                 : rest.activity === "meet" ? Meeting.clock(rest.meetNow)
                 : rest.activity === "auth" ? "Password"
-                : rest.activity === "rec" ? rest.clockOf(rest.recSecs)
                 : rest.activity === "timer" ? rest.timerLeft : ""
             size: Theme.tBody; weight: Theme.wSemibold; rounded: true
             color: Theme.textPrimary
@@ -733,19 +720,19 @@ Item {
     }
     Row {
         id: privacyRow
-        visible: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse) || (Clipboard.recSince > 0 && rest.activity !== "rec")
+        visible: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse) || (rest.recDot && rest.activity !== "rec")
         spacing: 7
         anchors.verticalCenter: parent.verticalCenter
         Rectangle {
-            visible: Clipboard.recSince > 0 && rest.activity !== "rec"
+            visible: rest.recDot && rest.activity !== "rec"
             anchors.verticalCenter: parent.verticalCenter
             width: 6; height: 6; radius: 3
             color: Theme.red
             HoverHandler { id: recAsideHover; margin: Math.ceil((Theme.s5 - width) / 2); cursorShape: Qt.PointingHandCursor }
             TapHandler { margin: Math.ceil((Theme.s5 - width) / 2); onTapped: Clipboard.recordKey() }
-            Tip { text: "Recording " + (Clipboard.recTarget || "the screen") + " · click to stop"; shown: recAsideHover.hovered; below: true }
+            Tip { text: rest.recWhat + " · click to stop"; shown: recAsideHover.hovered; below: true }
             Accessible.role: Accessible.Button
-            Accessible.name: "Stop recording " + (Clipboard.recTarget || "the screen")
+            Accessible.name: "Stop recording"
             Accessible.onPressAction: Clipboard.recordKey()
         }
         Rectangle {
@@ -957,7 +944,7 @@ Item {
     }
     Item {
         id: trailingBox
-        visible: (rest.activity !== "" && rest.activity !== "moment" && !rest.joined)
+        visible: (rest.activity !== "" && rest.activity !== "moment" && rest.activity !== "rec" && !rest.joined)
                  || (rest.restMusic && !Media.playing && rest.activity === "")
         // Arrives with the activity's glyph (actReveal), a beat behind it.
         opacity: rest.chromeReveal * Math.max(0, Math.min(1, rest.actReveal * 1.25 - 0.25))
@@ -1009,14 +996,6 @@ Item {
                 text: Alerts.active.length ? ((Alerts.active[0].title.match(/\d+\s*[%°]/) || [""])[0]).replace(/\s+/g, "") : ""
                 size: Theme.tBody; weight: Theme.wSemibold; rounded: true
                 color: Alerts.active.length && Alerts.active[0].level === "crit" ? Theme.red : Theme.orange
-                tabular: true
-            }
-            Label {
-                visible: rest.activity === "rec"
-                anchors.verticalCenter: parent.verticalCenter
-                text: rest.clockOf(rest.recSecs)
-                size: Theme.tBody; weight: Theme.wSemibold; rounded: true
-                color: Theme.red
                 tabular: true
             }
             MeetingMark {

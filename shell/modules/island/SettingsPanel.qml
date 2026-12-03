@@ -1125,6 +1125,21 @@ FocusScope {
                 }
             }
             SettingsGroup {
+                title: "Screen recording"
+                SettingsRow {
+                    key: "recordControls"
+                    label: "Recording controls"
+                    detail: Settings.recordControls === "everywhere" ? "Time, pause and stop beside the island on every screen, so they also appear in the video"
+                          : Settings.recordControls === "reach" ? "A red dot in the island; time, pause and stop appear as the pointer nears it"
+                          : "Time, pause and stop on the screens you aren’t recording; the recorded screen shows only a red dot"
+                    Segmented {
+                        options: [{ id: "away", label: "Keep clean" }, { id: "reach", label: "On approach" }, { id: "everywhere", label: "Always" }]
+                        current: Settings.recordControls
+                        onPicked: id => Settings.set("recordControls", id)
+                    }
+                }
+            }
+            SettingsGroup {
                 title: "Meetings"
                 SettingsRow {
                     key: "meetingsInIsland"

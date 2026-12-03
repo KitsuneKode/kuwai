@@ -124,6 +124,12 @@ Scope {
     }
     GlobalShortcut {
         appid: "kuwai"
+        name: "record-pause"
+        description: "Screen recording: pause or resume"
+        onPressed: Clipboard.togglePause()
+    }
+    GlobalShortcut {
+        appid: "kuwai"
         name: "power"
         description: "Power menu: lock, sleep, log out, restart, shut down"
         onPressed: Island.toggle("power", "", "key")

@@ -14,6 +14,7 @@ Singleton {
     readonly property color glassTintThick: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.96 : 0.78)
     readonly property color glassTintElevated: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.97 : 0.82)
     readonly property color glassIsland: Qt.rgba(0.02, 0.02, 0.027, contrast ? 0.98 : 0.86)
+    readonly property color satelliteFill: Qt.rgba(0, 0, 0, 0.94)
     readonly property color notchGlassMid: Qt.rgba(0.024, 0.024, 0.031, contrast ? 0.97 : 0.80)
     readonly property color notchGlassBottom: Qt.rgba(0.035, 0.035, 0.045, contrast ? 0.96 : 0.79)
     readonly property color platter: Qt.rgba(1, 1, 1, 0.15)
@@ -94,6 +95,7 @@ Singleton {
     readonly property int glyphL: 22
     readonly property int glyphXL: 28
     readonly property int glyphPlay: 32
+    readonly property int recordDot: 10
     readonly property int rowInset: 10
     readonly property int rowMark: 30
     readonly property int rowGap: 12

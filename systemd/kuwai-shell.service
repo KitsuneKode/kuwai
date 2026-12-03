@@ -39,6 +39,7 @@ Environment=KUWAI_SHELL_UNIT=1
 ExecStart=/bin/sh -c 'exec "${KUWAI_SHELL_ROOT:-${KUWAI_ROOT:-%h/.local/share/kuwai}}/bin/kuwai-shell" --run'
 # Takes org.freedesktop.Notifications back from dunst, then applies the bar.
 ExecStartPost=-/bin/sh -c 'exec "${KUWAI_SHELL_ROOT:-${KUWAI_ROOT:-%h/.local/share/kuwai}}/bin/kuwai-shell" --settle'
+ExecStopPost=-/bin/rm -f %t/reaper/host-ui
 Restart=always
 RestartMode=direct
 LogRateLimitIntervalSec=30s

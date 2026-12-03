@@ -1086,6 +1086,24 @@
       "restartScope": "live"
     },
     {
+      "key": "recordControls",
+      "type": "string",
+      "default": "away",
+      "enum": [
+        "away",
+        "everywhere",
+        "reach"
+      ],
+      "maxLength": 512,
+      "section": "island",
+      "label": "Recording controls",
+      "detail": "Where the time, pause and stop show while you record",
+      "group": "Screen recording",
+      "requires": [],
+      "restartScope": "live",
+      "searchTerms": "recording controls where the time, pause and stop show while you record  screen recording reaper video clean"
+    },
+    {
       "key": "sweepMark",
       "type": "boolean",
       "default": true,

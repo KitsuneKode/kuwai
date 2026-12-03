@@ -7,7 +7,8 @@ const read = (p) => readFileSync(resolve(root, p), "utf8");
 
 test("F3: recording indicator stays visible when another activity takes the island", () => {
   const src = read("shell/modules/island/IslandRest.qml");
-  expect(src).toContain('Clipboard.recSince > 0 && rest.activity !== "rec"');
+  expect(src).toContain('rest.recDot && rest.activity !== "rec"');
+  expect(src).toContain('readonly property bool recDot: Clipboard.recSince > 0 && bar.recShow === "dot"');
 });
 
 test("F4: launcher file search drops stale replies via generation counter", () => {

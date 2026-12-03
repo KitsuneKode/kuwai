@@ -60853,6 +60853,894 @@
      "settings"
     ]
    ]
+  },
+  {
+   "id": "record/here-dot",
+   "name": "record",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "wordless": true,
+   "expectWindow": {
+    "recShow": "dot",
+    "recOut": false
+   },
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "recordControls",
+     "away"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Clipboard",
+     "screenNames",
+     [
+      "@screen",
+      "DP-3"
+     ]
+    ],
+    [
+     "Clipboard",
+     "reaperRecInfo",
+     {
+      "active": true,
+      "id": "rehearsal",
+      "since": "@now-83s",
+      "target": "@screen",
+      "pid": "",
+      "paused": false,
+      "pausedTotalMs": 0,
+      "pausedSince": 0,
+      "screens": [
+       "@screen"
+      ],
+      "mode": "display"
+     }
+    ],
+    [
+     "Clipboard",
+     "reaperRecTarget",
+     "@screen"
+    ],
+    [
+     "Clipboard",
+     "reaperRecSince",
+     "@now-83s"
+    ],
+    [
+     "Clipboard",
+     "call",
+     "syncRecState",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "record/away-satellite",
+   "name": "record",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "expectWindow": {
+    "recShow": "satellite",
+    "recOut": true
+   },
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "recordControls",
+     "away"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Clipboard",
+     "screenNames",
+     [
+      "@screen",
+      "DP-3"
+     ]
+    ],
+    [
+     "Clipboard",
+     "reaperRecInfo",
+     {
+      "active": true,
+      "id": "rehearsal",
+      "since": "@now-83s",
+      "target": "DP-3",
+      "pid": "",
+      "paused": false,
+      "pausedTotalMs": 0,
+      "pausedSince": 0,
+      "screens": [
+       "DP-3"
+      ],
+      "mode": "display"
+     }
+    ],
+    [
+     "Clipboard",
+     "reaperRecTarget",
+     "DP-3"
+    ],
+    [
+     "Clipboard",
+     "reaperRecSince",
+     "@now-83s"
+    ],
+    [
+     "Clipboard",
+     "call",
+     "syncRecState",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "record/paused",
+   "name": "record",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "expectWindow": {
+    "recShow": "satellite",
+    "recOut": true
+   },
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "recordControls",
+     "away"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Clipboard",
+     "screenNames",
+     [
+      "@screen",
+      "DP-3"
+     ]
+    ],
+    [
+     "Clipboard",
+     "reaperRecInfo",
+     {
+      "active": true,
+      "id": "rehearsal",
+      "since": "@now-83s",
+      "target": "DP-3",
+      "pid": "",
+      "paused": true,
+      "pausedTotalMs": 4000,
+      "pausedSince": "@now-20s",
+      "screens": [
+       "DP-3"
+      ],
+      "mode": "display"
+     }
+    ],
+    [
+     "Clipboard",
+     "reaperRecTarget",
+     "DP-3"
+    ],
+    [
+     "Clipboard",
+     "reaperRecSince",
+     "@now-83s"
+    ],
+    [
+     "Clipboard",
+     "call",
+     "syncRecState",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "record/follow-switch",
+   "name": "record",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "expectWindow": {
+    "recShow": "satellite",
+    "recOut": true
+   },
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "recordControls",
+     "away"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Clipboard",
+     "screenNames",
+     [
+      "@screen",
+      "DP-3"
+     ]
+    ],
+    [
+     "Clipboard",
+     "reaperRecInfo",
+     {
+      "active": true,
+      "id": "rehearsal",
+      "since": "@now-83s",
+      "target": "the active screen",
+      "pid": "",
+      "paused": false,
+      "pausedTotalMs": 0,
+      "pausedSince": 0,
+      "screens": [
+       "DP-3"
+      ],
+      "mode": "follow"
+     }
+    ],
+    [
+     "Clipboard",
+     "reaperRecTarget",
+     "the active screen"
+    ],
+    [
+     "Clipboard",
+     "reaperRecSince",
+     "@now-83s"
+    ],
+    [
+     "Clipboard",
+     "recSwitchedAt",
+     "@now-200ms"
+    ],
+    [
+     "Clipboard",
+     "call",
+     "syncRecState",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "record/single-rest",
+   "name": "record",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "wordless": true,
+   "expectWindow": {
+    "recShow": "dot",
+    "recOut": false
+   },
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "recordControls",
+     "away"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Clipboard",
+     "screenNames",
+     [
+      "@screen"
+     ]
+    ],
+    [
+     "Clipboard",
+     "reaperRecInfo",
+     {
+      "active": true,
+      "id": "rehearsal",
+      "since": "@now-83s",
+      "target": "the screen",
+      "pid": "",
+      "paused": false,
+      "pausedTotalMs": 0,
+      "pausedSince": 0,
+      "screens": [],
+      "mode": "display"
+     }
+    ],
+    [
+     "Clipboard",
+     "reaperRecTarget",
+     "the screen"
+    ],
+    [
+     "Clipboard",
+     "reaperRecSince",
+     "@now-83s"
+    ],
+    [
+     "Clipboard",
+     "call",
+     "syncRecState",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "record/single-approach",
+   "name": "record",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "expectWindow": {
+    "recShow": "satellite",
+    "recOut": true
+   },
+   "windows": {
+    "near": true
+   },
+   "set": [
+    [
+     "@setting",
+     "restWorkspaces",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "recordControls",
+     "away"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Clipboard",
+     "screenNames",
+     [
+      "@screen"
+     ]
+    ],
+    [
+     "Clipboard",
+     "reaperRecInfo",
+     {
+      "active": true,
+      "id": "rehearsal",
+      "since": "@now-83s",
+      "target": "the screen",
+      "pid": "",
+      "paused": false,
+      "pausedTotalMs": 0,
+      "pausedSince": 0,
+      "screens": [],
+      "mode": "display"
+     }
+    ],
+    [
+     "Clipboard",
+     "reaperRecTarget",
+     "the screen"
+    ],
+    [
+     "Clipboard",
+     "reaperRecSince",
+     "@now-83s"
+    ],
+    [
+     "Clipboard",
+     "call",
+     "syncRecState",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "record/worst",
+   "name": "record",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "worst",
+   "settle": 1600,
+   "expectWindow": {
+    "recShow": "satellite",
+    "recOut": true
+   },
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "recordControls",
+     "away"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Clipboard",
+     "screenNames",
+     [
+      "@screen",
+      "DP-3",
+      "HDMI-A-1"
+     ]
+    ],
+    [
+     "Clipboard",
+     "reaperRecInfo",
+     {
+      "active": true,
+      "id": "rehearsal",
+      "since": "@now-37324s",
+      "target": "DP-3",
+      "pid": "",
+      "paused": true,
+      "pausedTotalMs": 0,
+      "pausedSince": "@now-1s",
+      "screens": [
+       "DP-3",
+       "HDMI-A-1"
+      ],
+      "mode": "display"
+     }
+    ],
+    [
+     "Clipboard",
+     "reaperRecTarget",
+     "DP-3"
+    ],
+    [
+     "Clipboard",
+     "reaperRecSince",
+     "@now-37324s"
+    ],
+    [
+     "Clipboard",
+     "call",
+     "syncRecState",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "record/saving",
+   "name": "record",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "expectWindow": {
+    "recShow": "satellite",
+    "recOut": true
+   },
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "recordControls",
+     "away"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Clipboard",
+     "screenNames",
+     [
+      "@screen",
+      "DP-3"
+     ]
+    ],
+    [
+     "Clipboard",
+     "reaperRecInfo",
+     {
+      "active": true,
+      "id": "rehearsal",
+      "since": "@now-83s",
+      "target": "DP-3",
+      "pid": "",
+      "paused": false,
+      "pausedTotalMs": 0,
+      "pausedSince": 0,
+      "screens": [
+       "DP-3"
+      ],
+      "mode": "display"
+     }
+    ],
+    [
+     "Clipboard",
+     "reaperRecTarget",
+     "DP-3"
+    ],
+    [
+     "Clipboard",
+     "reaperRecSince",
+     "@now-83s"
+    ],
+    [
+     "Clipboard",
+     "recStopping",
+     true
+    ],
+    [
+     "Clipboard",
+     "call",
+     "syncRecState",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "record/follow-here-approach",
+   "name": "record",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1800,
+   "expectWindow": {
+    "recShow": "satellite",
+    "recOut": true
+   },
+   "windows": {
+    "near": true
+   },
+   "set": [
+    [
+     "@setting",
+     "restWorkspaces",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "recordControls",
+     "away"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Clipboard",
+     "screenNames",
+     [
+      "@screen",
+      "DP-3"
+     ]
+    ],
+    [
+     "Clipboard",
+     "reaperRecInfo",
+     {
+      "active": true,
+      "id": "rehearsal",
+      "since": "@now-83s",
+      "target": "the active screen",
+      "pid": "",
+      "paused": false,
+      "pausedTotalMs": 0,
+      "pausedSince": 0,
+      "screens": [
+       "@screen"
+      ],
+      "mode": "follow"
+     }
+    ],
+    [
+     "Clipboard",
+     "reaperRecTarget",
+     "the active screen"
+    ],
+    [
+     "Clipboard",
+     "reaperRecSince",
+     "@now-83s"
+    ],
+    [
+     "Clipboard",
+     "call",
+     "syncRecState",
+     []
+    ]
+   ]
   }
  ]
 }
