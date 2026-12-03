@@ -153,3 +153,51 @@ The rules:
    grab fix, hold-to-open with a fill, Esc and outside-click close.
 7. **Polish pass with the preview as the bar** — every surface should hold up
    frame-by-frame like `island-states.mp4`.
+
+## Idle: away from the machine
+
+Written 2026-12-04 after "it locked with Caffeine on, and didn't dim first".
+Times and holds are in [`docs/IDLE.md`](../IDLE.md); the times come from one
+function, `ladder()` in `shell/services/idleLadder.mjs`, and
+`tests/shell/idle-ladder.test.mjs` walks this chart against it.
+
+```
+                     any input: Active at once, brightness back exactly as it was
+      ┌──────────────────────────────┬───────────────────────────┐
+      │                              │                           │
+   Active ──dim──▶ Dimmed ──fade──▶ Fading (15 s, every screen) ──lock──▶ Locked
+      │                                                                    │ ▲
+      │        Super+L · lid closed · sleep from the menu · loginctl ─────▶│ │ any input:
+      │        (never held, Caffeine included)                             │ │ the lock's face,
+      │                                                                    ▼ │ never past it
+      │                                                      Saver over the lock (a still)
+      │                                                                    │ │
+      │                                                                    ▼ │
+      │                                                               Screens off
+      │
+      └── on battery, still away: Locked first, then Asleep (sleep is never before the lock)
+```
+
+| State | Entered when | Left when | On every monitor |
+|---|---|---|---|
+| Active | any input | the dim's time with no input | — |
+| Dimmed | `dim` without input, nothing holding | any input: each screen's own level back | brightness (DDC on monitors), keyboard light off |
+| Fading | `fade` (15 s before the lock) | any input: the fade lifts in `Theme.enterMs`, no lock; or 15 s: Locked | a black layer, click-through |
+| Locked | the fade ran out, or a lock asked for | the password | a lock surface each |
+| Saver over the lock | `lockSaver` untouched on the lock | any input, an alarm ringing, the screens off | inside each lock surface |
+| Screens off | `lockedOff` untouched on the lock (or `off` with Lock set to Never) | any input | DPMS |
+
+Holds (which steps each one stops) are the table in `docs/IDLE.md`. In short:
+
+- **Caffeine** stops every step before the lock and the lock itself until it
+  ends (its own timer, or off). It never stops a lock you ask for, the lid or
+  a sleep, and once locked it holds nothing.
+- **Someone is there** (a call, a screen share, a film playing) stops the same
+  steps, with no limit: the hold ends when the call or the film does.
+- **A hold that can be left behind** (an app's inhibit, a fullscreen window,
+  dictation) stops them too, but after `idleAwakeLockMins` (1 h) without input
+  the lock comes anyway, faded first like any other.
+- **Battery or power** picks the times (`idle*Ac`, `idle*Battery`); on battery
+  the screens go off on the lock before its saver would come.
+- **Several monitors** go through each state together: one idle clock, one
+  dim for all outputs, one fade layer and one lock surface per screen.

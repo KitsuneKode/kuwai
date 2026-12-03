@@ -325,7 +325,7 @@
     {
       "key": "screensaverWhen",
       "type": "string",
-      "default": "always",
+      "default": "caffeine",
       "enum": [
         "always",
         "caffeine",
@@ -336,7 +336,7 @@
       "label": "Show the screensaver",
       "detail": "",
       "group": "",
-      "searchTerms": "show the screensaver  with caffeine always off ",
+      "searchTerms": "show the screensaver  with caffeine always off lock screen ",
       "requires": [],
       "restartScope": "live"
     },
@@ -442,6 +442,20 @@
       "restartScope": "live"
     },
     {
+      "key": "lockSaverMins",
+      "type": "integer",
+      "default": 5,
+      "min": 0,
+      "max": 120,
+      "section": "saver",
+      "label": "On the lock screen",
+      "detail": "",
+      "group": "",
+      "searchTerms": "on the lock screen screensaver over the lock after locked 2 min 5 min 10 min 30 min never",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "screensaverLongMins",
       "type": "integer",
       "default": 60,
@@ -521,14 +535,14 @@
     {
       "key": "idleOffAc",
       "type": "integer",
-      "default": 240,
+      "default": 1200,
       "min": 0,
       "max": 86400,
       "section": "power",
       "label": "Screen off",
-      "detail": "",
+      "detail": "On the lock screen",
       "group": "On power",
-      "searchTerms": "screen off   on power",
+      "searchTerms": "screen off   on power lock screen display dpms ",
       "requires": [],
       "restartScope": "live"
     },
@@ -582,9 +596,9 @@
       "max": 86400,
       "section": "power",
       "label": "Screen off",
-      "detail": "",
+      "detail": "On the lock screen",
       "group": "On battery",
-      "searchTerms": "screen off   on battery",
+      "searchTerms": "screen off   on battery lock screen display dpms ",
       "requires": [],
       "restartScope": "live"
     },
@@ -736,9 +750,9 @@
       "max": 480,
       "section": "power",
       "label": "When kept awake, lock after",
-      "detail": "With Caffeine, a film or a call keeping things awake, it still locks after this long with no input",
+      "detail": "With a fullscreen window or an app keeping things awake, it still locks after this long with no input. Never with Caffeine, in a call or while a film plays",
       "group": "",
-      "searchTerms": "lock anyway after caffeine long away walk away security film call fullscreen hour",
+      "searchTerms": "lock anyway after long away walk away security fullscreen app hour",
       "requires": [],
       "restartScope": "live"
     },

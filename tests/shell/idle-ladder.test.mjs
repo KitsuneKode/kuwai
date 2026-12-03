@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { ladder, afterText, fadeLead, longIdle, lockedOffAfter, caffeineUntil, caffeineRead, caffeineOver } from '../../shell/services/idleLadder.mjs';
+import { ladder, afterText, fadeLead, longIdle, lockStill, caffeineUntil, caffeineRead, caffeineOver } from '../../shell/services/idleLadder.mjs';
 
 const read = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const schema = JSON.parse(read('shell/config/settings-schema.json'));
@@ -14,68 +14,127 @@ const defaults = battery => ({
   saverMins: def('screensaverMins'),
   saverWhen: def('screensaverWhen'),
   saverBattery: def('screensaverBattery'),
+  lockSaverMins: def('lockSaverMins'),
   caffeine: false,
   awake: false,
+  watching: false,
   awakeLock: def('idleAwakeLockMins') * 60,
 });
 
-test('the default ladder runs saver, dim, fade, screens off, lock, in that order', () => {
-  for (const battery of [false, true]) {
-    const l = ladder(defaults(battery));
-    expect(l.saver).toBeGreaterThan(0);
-    expect(l.saver).toBeLessThanOrEqual(l.dim);
-    expect(l.dim).toBeLessThan(l.fade);
-    expect(l.fade).toBe(l.off - fadeLead);
-    expect(l.off).toBeLessThan(l.lock);
-    if (l.sleep) expect(l.lock).toBeLessThan(l.sleep);
-  }
+const unlockedAt = (l, t) => {
+  if (l.lock && t >= l.lock) return 'locked';
+  if (l.lockAnyway && t >= l.lockAnyway) return 'locked';
+  if (l.fade && t >= l.fade) return 'fading';
+  if (l.anywayFade && t >= l.anywayFade) return 'fading';
+  if (l.off && t >= l.off) return 'off';
+  if (l.dim && t >= l.dim) return 'dimmed';
+  if (l.saver && t >= l.saver) return 'saver';
+  return 'active';
+};
+const lockedAt = (l, t) => (l.lockedOff && t >= l.lockedOff ? 'off' : l.lockSaver && t >= l.lockSaver ? 'resting' : 'lock');
+const walk = (l, until, at) => {
+  const seen = [];
+  for (let t = 0; t <= until; t++) { const s = at(l, t); if (seen[seen.length - 1] !== s) seen.push(s); }
+  return seen;
+};
+
+test('the default ladder: dim, fade, lock; on the lock the saver, then the screens off', () => {
+  const ac = ladder(defaults(false));
+  expect(walk(ac, 7200, unlockedAt)).toEqual(['active', 'dimmed', 'fading', 'locked']);
+  expect(walk(ac, 7200, lockedAt)).toEqual(['lock', 'resting', 'off']);
+  expect(ac.fade).toBe(ac.lock - fadeLead);
+  const bat = ladder(defaults(true));
+  expect(walk(bat, 7200, unlockedAt)).toEqual(['active', 'dimmed', 'fading', 'locked']);
+  expect(walk(bat, 7200, lockedAt)).toEqual(['lock', 'off']);
+  expect(bat.lock).toBeLessThan(bat.sleep);
 });
 
 test('the chart in docs/IDLE.md is the defaults', () => {
-  expect(ladder(defaults(false))).toMatchObject({ saver: 120, dim: 180, fade: 225, off: 240, lock: 300, sleep: 0, lockAnyway: 3600 });
-  expect(ladder(defaults(true))).toMatchObject({ saver: 60, dim: 60, fade: 105, off: 120, lock: 180, sleep: 900, look: 'still' });
+  expect(ladder(defaults(false))).toMatchObject({ saver: 0, dim: 180, fade: 285, lock: 300, off: 0, lockSaver: 300, lockedOff: 1200, sleep: 0, lockAnyway: 3600, anywayFade: 3585 });
+  expect(ladder(defaults(true))).toMatchObject({ saver: 0, dim: 60, fade: 165, lock: 180, off: 0, lockSaver: 0, lockedOff: 120, sleep: 900, look: 'still' });
   const doc = read('docs/IDLE.md');
-  for (const line of ['2:00', '3:00', '3:45', '4:00', '5:00', '1:00', '1:45', '15:00']) expect(doc).toContain(line);
+  for (const line of ['3:00', '4:45', '5:00', '1:00', '2:45', '3:00', '20:00', '2:00', '15:00', '1:00:00']) expect(doc).toContain(line);
 });
 
-test('the saver comes before the fade and no later than the dim', () => {
-  for (const off of [0, 60, 120, 300, 900]) for (const lock of [0, 60, 180, 300]) for (const dim of [0, 30, 120]) for (const mins of [1, 3, 10]) {
-    const l = ladder({ ...defaults(false), off, lock, dim, saverMins: mins });
+test('3 Dec: Caffeine on and an hour away no longer locks, and nothing else it holds comes either', () => {
+  const owner = { ...defaults(false), lock: 300, caffeine: true, saverWhen: 'caffeine' };
+  const l = ladder(owner);
+  expect([l.dim, l.fade, l.lock, l.lockAnyway, l.anywayFade, l.off, l.sleep]).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  expect(walk(l, 6 * 3600, unlockedAt)).toEqual(['active', 'saver']);
+  expect(ladder({ ...owner, battery: true, sleep: 900 }).sleep).toBe(0);
+});
+
+test('Caffeine never touches the lock screen: once locked by hand its saver and screens off still come', () => {
+  const l = ladder({ ...defaults(false), caffeine: true });
+  expect(walk(l, 7200, lockedAt)).toEqual(['lock', 'resting', 'off']);
+});
+
+test('other holds keep the screen as it is, but the lock still comes after a long time away, faded first', () => {
+  const l = ladder({ ...defaults(false), awake: true });
+  expect([l.dim, l.fade, l.lock, l.off, l.sleep]).toEqual([0, 0, 0, 0, 0]);
+  expect(l.lockAnyway).toBe(3600);
+  expect(l.anywayFade).toBe(3600 - fadeLead);
+  expect(walk(l, 7200, unlockedAt)).toEqual(['active', 'fading', 'locked']);
+  expect(ladder({ ...defaults(false), lock: 7200, awakeLock: 1800, awake: true }).lockAnyway).toBe(7200);
+});
+
+test('a call, a share or a film playing is someone there: no lock anyway', () => {
+  const l = ladder({ ...defaults(false), awake: true, watching: true });
+  expect([l.lock, l.lockAnyway, l.anywayFade]).toEqual([0, 0, 0]);
+  expect(walk(l, 6 * 3600, unlockedAt)).toEqual(['active']);
+});
+
+test('with Lock set to Never it never locks; the screens go off instead', () => {
+  const l = ladder({ ...defaults(false), lock: 0 });
+  expect([l.lock, l.fade, l.lockAnyway]).toEqual([0, 0, 0]);
+  expect(l.off).toBe(def('idleOffAc'));
+  expect(walk(l, 7200, unlockedAt)).toEqual(['active', 'dimmed', 'off']);
+  expect(ladder({ ...defaults(false), lock: 0, awake: true }).lockAnyway).toBe(0);
+});
+
+test('a lock too soon to fade comes straight', () => {
+  const l = ladder({ ...defaults(false), dim: 0, lock: 20 });
+  expect(l.fade).toBe(0);
+  expect(walk(l, 60, unlockedAt)).toEqual(['active', 'locked']);
+});
+
+test('the saver over the lock comes only before the screens go off, and never when the saver is off', () => {
+  expect(ladder({ ...defaults(false), off: 300 }).lockSaver).toBe(0);
+  expect(ladder({ ...defaults(false), off: 0 }).lockSaver).toBe(300);
+  expect(ladder({ ...defaults(false), lockSaverMins: 0 }).lockSaver).toBe(0);
+  expect(ladder({ ...defaults(false), saverWhen: 'off' }).lockSaver).toBe(0);
+  expect(ladder({ ...defaults(true), off: 1200, saverBattery: 'off' }).lockSaver).toBe(0);
+  expect(ladder({ ...defaults(true), off: 1200 }).lockSaver).toBe(300);
+});
+
+test('"Always" brings a saver before the dim and the fade; "With Caffeine" only under Caffeine', () => {
+  for (const lock of [0, 60, 180, 300]) for (const dim of [0, 30, 120]) for (const mins of [1, 3, 10]) {
+    const l = ladder({ ...defaults(false), saverWhen: 'always', lock, dim, saverMins: mins });
     if (l.fade) expect(l.saver).toBeLessThan(l.fade);
     if (dim) expect(l.saver).toBeLessThanOrEqual(dim);
     expect(l.saver).toBeGreaterThanOrEqual(1);
   }
-});
-
-test('Caffeine and the other holds keep the screen as it is; the lock still comes after a long time away', () => {
-  for (const hold of [{ caffeine: true }, { awake: true }]) {
-    const l = ladder({ ...defaults(false), ...hold });
-    expect([l.dim, l.fade, l.off, l.lock, l.sleep]).toEqual([0, 0, 0, 0, 0]);
-    expect(l.lockAnyway).toBe(3600);
-  }
-  expect(ladder({ ...defaults(false), caffeine: true }).saver).toBe(0);
-  expect(ladder({ ...defaults(false), caffeine: true, saverWhen: 'caffeine' }).saver).toBe(120);
-  expect(ladder({ ...defaults(false), awake: true, saverWhen: 'caffeine' }).saver).toBe(0);
-  expect(ladder({ ...defaults(false), lock: 0, caffeine: true }).lockAnyway).toBe(0);
-  expect(ladder({ ...defaults(false), lock: 7200, awakeLock: 1800 }).lockAnyway).toBe(7200);
-});
-
-test('without Caffeine the "with Caffeine" saver never shows; off is off', () => {
   expect(ladder({ ...defaults(false), saverWhen: 'caffeine' }).saver).toBe(0);
-  expect(ladder({ ...defaults(false), saverWhen: 'off' }).saver).toBe(0);
+  expect(ladder({ ...defaults(false), saverWhen: 'caffeine', caffeine: true }).saver).toBe(120);
+  expect(ladder({ ...defaults(false), saverWhen: 'always', caffeine: true }).saver).toBe(0);
+  expect(ladder({ ...defaults(false), saverWhen: 'caffeine', awake: true }).saver).toBe(0);
+  expect(ladder({ ...defaults(false), saverWhen: 'caffeine', caffeine: true, saverMins: 10 }).saver).toBe(600);
 });
 
 test('on battery the saver is the still look, or none', () => {
   expect(ladder(defaults(true)).look).toBe('still');
   expect(ladder({ ...defaults(true), saverBattery: 'same' }).look).toBe('same');
-  expect(ladder({ ...defaults(true), saverBattery: 'off' }).saver).toBe(0);
-  expect(ladder({ ...defaults(false), saverBattery: 'off' }).saver).toBeGreaterThan(0);
+  expect(ladder({ ...defaults(true), saverWhen: 'always', saverBattery: 'off' }).saver).toBe(0);
+  expect(ladder({ ...defaults(false), saverWhen: 'always', saverBattery: 'off' }).saver).toBeGreaterThan(0);
   expect(ladder(defaults(false)).look).toBe('same');
 });
 
-test('once locked, the screens go off after half a minute', () => {
-  expect(lockedOffAfter).toBe(30);
-  expect(ladder({ ...defaults(false), caffeine: true }).lockedOff).toBe(30);
+test('the saver over the lock is a still: a koi pond film has its own, anything else the wallpaper', () => {
+  const dir = '/h/.local/share/kuwai-data/screensavers';
+  expect(lockStill('night', '70-koipond-natural-7.mp4', dir, '/w/a.jpg')).toBe('file://' + dir + '/70-koipond-natural-7.jpg');
+  expect(lockStill('night', 'smoke-soft.mp4', dir, '/w/a.jpg')).toBe('file:///w/a.jpg');
+  expect(lockStill('dusk', '70-koipond-natural-7.mp4', dir, '/w/a.jpg')).toBe('file:///w/a.jpg');
+  expect(lockStill('still', '', dir, '')).toBe('');
 });
 
 test('the wait reads as hours, minutes and seconds', () => {
@@ -118,20 +177,43 @@ test('a restart reads Caffeine back, and one that ran out while the shell was do
   expect(caffeineRead('{not json', now, false)).toEqual({ on: false, until: 0 });
 });
 
-test('Idle runs the ladder; the saver and Caffeine read it', () => {
+test('Idle runs the ladder; the saver, the lock and Caffeine read it', () => {
   const idle = read('shell/services/Idle.qml');
   expect(idle).toMatch(/Ladder\.ladder\(\{/);
-  for (const step of ['dim', 'fade', 'lock', 'lockAnyway', 'off', 'sleep']) expect(idle).toContain('root.steps.' + step);
-  expect(idle).toMatch(/id: lockedOff[\s\S]*?enabled: root\.enabled && Saver\.locked[\s\S]*?respectInhibitors: false/);
-  expect(idle).toMatch(/timeout: Math\.max\(1, root\.steps\.lockAnyway\)\n\s*respectInhibitors: false/);
+  for (const step of ['dim', 'fade', 'lock', 'lockAnyway', 'anywayFade', 'off', 'sleep', 'lockSaver', 'lockedOff']) expect(idle).toContain('root.steps.' + step);
+  expect(idle).toMatch(/id: lockWarn[\s\S]*?respectInhibitors: true/);
+  expect(idle).toMatch(/id: anywayWarn[\s\S]*?respectInhibitors: false/);
+  expect(idle).toMatch(/id: lockRest\n\s*wanted: root\.enabled && Saver\.locked[\s\S]*?respectInhibitors: false/);
+  expect(idle).toMatch(/id: lockedOff\n\s*wanted: root\.enabled && Saver\.locked[\s\S]*?respectInhibitors: false/);
+  expect(idle).toMatch(/caffeine: Caffeine\.on/);
+  expect(idle).not.toMatch(/"fade", "start"/);
+  const lock = read('shell/modules/lock/Lock.qml');
+  expect(lock).toMatch(/root\.fading = Idle\.fading && !root\.locked/);
+  expect(lock).toMatch(/IdleFade \{ fading: root\.fading \}/);
+  const view = read('shell/modules/lock/LockView.qml');
+  expect(view).toMatch(/property bool resting: !preview && Idle\.lockResting/);
+  expect(view).toMatch(/LockRest \{ id: rest;/);
+  const rest = read('shell/modules/lock/LockRest.qml');
+  expect(rest).toMatch(/property: "zoom"; value: false/);
+  expect(rest).toMatch(/Ladder\.lockStill\(/);
   const saver = read('shell/modules/screensaver/Screensaver.qml');
   expect(saver).toMatch(/readonly property bool allowed: Idle\.saverAllowed/);
-  expect(saver).toMatch(/timeout: Math\.max\(1, Idle\.saverAfter\)/);
+  expect(saver).toMatch(/IdleStep \{\n\s*id: idle\n\s*wanted: root\.allowed[^\n]*\n\s*after: Idle\.saverAfter/);
   expect(saver).toMatch(/Idle\.saverLook === "still"/);
   expect(saver).not.toMatch(/Dim\.down\(\)/);
   const caffeine = read('shell/services/Caffeine.qml');
   expect(caffeine).not.toMatch(/IdleInhibitor/);
   expect(caffeine).toMatch(/Ladder\.caffeineRead/);
+});
+
+test('a step whose time changes takes the new time, and nothing waits on a monitor\'s enabled', () => {
+  const step = read('shell/services/IdleStep.qml');
+  expect(step).toMatch(/enabled: wanted && !rearming/);
+  expect(step).toMatch(/onTimeoutChanged: if \(wanted\) \{ rearming = true; rearming = false; \}/);
+  const idle = read('shell/services/Idle.qml');
+  expect((idle.match(/IdleMonitor \{/g) || []).length).toBe(1);
+  expect(idle).toMatch(/IdleMonitor \{\n\s*id: screenTimeIdle/);
+  expect(idle).not.toMatch(/readonly property[^\n]*\w+\.enabled && \w+\.isIdle/);
 });
 
 test('the saver goes dark without leaving anything running', () => {

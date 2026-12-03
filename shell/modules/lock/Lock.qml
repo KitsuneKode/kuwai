@@ -380,37 +380,11 @@ Scope {
         }
     }
 
-    // ── Fade before the lock (hypridle, 15 s ahead): the screens darken
-    // slowly; any input is activity, hypridle calls `fade stop`, and the lock
-    // never comes. Click-through, so whatever you touch just works.
+    // ── Fade before the lock (services/Idle, or hypridle's `kuwai fade`): any
+    // input is activity and the lock never comes. Click-through.
     property bool fading: false
-    Variants {
-        model: Quickshell.screens
-        LazyLoader {
-            id: fadeSlot
-            required property ShellScreen modelData
-            active: root.fading || fadeOut.running
-            PanelWindow {
-                screen: fadeSlot.modelData
-                anchors { top: true; bottom: true; left: true; right: true }
-                exclusionMode: ExclusionMode.Ignore
-                WlrLayershell.layer: WlrLayer.Overlay
-                WlrLayershell.namespace: "kuwai.fade"
-                WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-                mask: Region {}
-                color: "transparent"
-                Rectangle {
-                    anchors.fill: parent
-                    color: "black"
-                    opacity: root.fadeLevel
-                }
-            }
-        }
-    }
-    property real fadeLevel: 0
-    NumberAnimation { id: fadeIn; target: root; property: "fadeLevel"; to: 0.85; duration: Theme.idleDimMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeIn }
-    NumberAnimation { id: fadeOut; target: root; property: "fadeLevel"; to: 0; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-    onFadingChanged: { if (fading) { fadeOut.stop(); fadeIn.restart(); } else { fadeIn.stop(); fadeOut.restart(); } }
+    Connections { target: Idle; function onFadingChanged() { root.fading = Idle.fading && !root.locked; } }
+    IdleFade { fading: root.fading }
     IpcHandler {
         target: "fade"
         function start(): void { if (!root.locked) root.fading = true; }

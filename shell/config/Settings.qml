@@ -62,6 +62,7 @@ Singleton {
     readonly property string jackMicName: value("jackMicName")
     readonly property string screensaverClip: value("screensaverClip")
     readonly property int screensaverLongMins: value("screensaverLongMins")
+    readonly property int lockSaverMins: value("lockSaverMins")
     readonly property string screensaverBattery: value("screensaverBattery")
     readonly property bool screensaverPulse: value("screensaverPulse")
     readonly property int screensaverPhotoMins: value("screensaverPhotoMins")

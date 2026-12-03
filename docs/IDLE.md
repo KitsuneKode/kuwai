@@ -11,56 +11,54 @@ go dark. Only sleep stops the machine, and it always locks first.
 
 ## The chart
 
+The states and what moves between them are one chart, in
+[`docs/design/STATES.md`](design/STATES.md#idle-away-from-the-machine). In short:
+
 ```
-                 any input: back one step at a time, nothing to undo by hand
-   ┌──────────────────────────────────────────────────────────────────────────┐
-   ▼                                                                          │
- Active ──saver──▶ Screensaver ──dim──▶ Dimmed ──fade──▶ Fading ──off──▶ Screens off
-                                                                             │
-                                                                        lock │ (password from here)
-                                                                             ▼
-                                                                          Locked ──sleep──▶ Asleep
-                                                                             │               (battery only)
-                         Super+L, the lid, a sleep from the menu ───────────▶│
-                         Locked and 30 s without input: screens off ◀────────┘
+ Active ──dim──▶ Dimmed ──fade──▶ Fading ──lock──▶ Locked ──▶ Saver over the lock ──▶ Screens off
+   ▲                                  │                ▲  any input: back to the lock, never past it
+   └────────── any input ─────────────┘                │
+               Super+L, the lid, a sleep ──────────────┘
 ```
 
 | Step | On power | On battery | What it does |
 |---|---|---|---|
-| Screensaver | 2:00 | 1:00 (still look) | the saver fades in over the desktop |
 | Dim | 3:00 | 1:00 | every screen to its lowest lit level, the keyboard light off |
-| Fade | 3:45 | 1:45 | the screens darken slowly for 15 s; any input cancels |
-| Screens off | 4:00 | 2:00 | DPMS off; nothing else changes |
-| Lock | 5:00 | 3:00 | the session lock, while the screens are already dark |
-| Sleep | never | 15:00 | `kuwai sleep` (suspend-then-hibernate on battery) |
-| Locked → screens off | 0:30 | 0:30 | on the lock screen, half a minute without input |
-| Lock anyway | 1:00:00 | 1:00:00 | whatever holds the screen (below) |
+| Fade | 4:45 | 2:45 | the screens darken for 15 s; any input cancels it and the lock never comes |
+| Lock | 5:00 | 3:00 | the session lock |
+| Saver over the lock | 5:00 on the lock | — | the screensaver, a still picture, fades in over the lock |
+| Screens off | 20:00 on the lock | 2:00 on the lock | DPMS off |
+| Sleep | never | 15:00 | `kuwai sleep` (suspend-then-hibernate on battery), locked first |
+| Lock anyway | 1:00:00 | 1:00:00 | the lock, faded first, through a hold that may be left behind (below) |
 
-The screens go off a minute before the lock, so a key in that minute brings
-you straight back. The lock times are the ones kuwai had before this
-ladder; the screens are simply dark sooner.
+Times on the lock are counted from the lock, or from the last touch on it:
+a lock by hand (Super+L) gets the same five minutes before its saver. On
+battery the screens go off before the saver would come, so none shows
+(Settings → Screensaver → *On the lock screen*, Settings → Idle → *Screen
+off*). With Lock set to Never the screens go off at *Screen off* instead.
 
-The screensaver comes no later than the dim, and always before the fade. On
-battery it arrives already dimmed, in the still look: no film, no drawn
-scene, no zoom (`Settings.screensaverBattery`: still, as on power, or off).
-After `screensaverLongMins` on the saver with nothing else coming, it fades
-to the clock on black.
+The saver over the lock is always a still: the wallpaper, or the koi pond's
+own picture when the Night film is a pond. The lock covers every other
+surface (the film plays on a layer of its own, under it), and a still costs
+nothing to draw. The saver before the dim (*Show the screensaver: Always*)
+and Caffeine's desk clock keep the look you chose.
 
 ## What holds each step
 
 A held step never fires; when the hold ends the step comes at its usual time
-from the last input.
+from the end of the hold or the last input, whichever is later.
 
-| Hold | Saver | Dim | Screens off | Lock | Sleep |
+| Hold | Saver | Dim | Lock | Screens off | Sleep |
 |---|---|---|---|---|---|
-| Caffeine | held ¹ | held | held | until *lock anyway* | held |
-| An app asking (a video, a call: D-Bus or Wayland inhibit) | held | held | held | until *lock anyway* | held |
-| A fullscreen window (a film, a game) | held | held | held | until *lock anyway* | held |
-| A call (microphone or camera in use, a meeting) | held | held | held | until *lock anyway* | held |
-| Dictation (speaking is no input) | held | held | held | until *lock anyway* | held |
+| Caffeine | held ¹ | held | held | held | held |
+| An app asking (a video in a window: D-Bus or Wayland inhibit) | held | held | until *lock anyway* | held | held |
+| A fullscreen window (a game, a film's menu) | held | held | until *lock anyway* | held | held |
+| A film playing (fullscreen, or an app asking) | held | held | held | held | held |
+| A call (microphone or camera in use, a meeting) or a screen share | held | held | held | held | held |
+| Dictation (speaking is no input) | held | held | until *lock anyway* | held | held |
 | Music playing | — | — | — | — | held ² |
-| An agent, a T3 thread or an update working, on power | — | — | held ³ | — | held ⁴ |
-| Omarchy's stay-awake file | held | held | held | until *lock anyway* | held |
+| An agent, a T3 thread or an update working, on power | — | — | — | held ³ | held ⁴ |
+| Omarchy's stay-awake file | held | held | until *lock anyway* | held | held |
 
 1. Unless the saver is set to show *with Caffeine*: then it is Caffeine's
    own screen (a desk clock), and the rest stays held.
@@ -69,19 +67,35 @@ from the last input.
    and Hyprland moves its windows. On the lock screen the same hold applies.
 4. With Keep awake set to *while work runs*.
 
-**Lock anyway** (Settings → Idle → *When kept awake, lock after*; `idleAwakeLockMins`, 1 h): the lock ignores every hold once
-you've been away that long. A forgotten video tab, a film that ended on its
-menu or Caffeine left on can't keep the machine unlocked for the night. With
-Lock set to Never it never locks.
+Once locked, only that last hold applies: the saver over the lock and the
+screens off come whatever else is running, Caffeine included. You locked;
+nobody is reading.
+
+**Lock anyway** (Settings → Idle → *When kept awake, lock after*;
+`idleAwakeLockMins`, 1 h): a hold that can be left behind (a video tab, a game
+on its menu, an app that asked and never let go) can't keep the machine
+unlocked for the night. The screens fade 15 s first, as before any idle lock.
+It never applies with Caffeine on (you asked for it, and it ends on its own
+timer), in a call, during a screen share or while a film plays. With Lock
+set to Never it never locks.
 
 ## Caffeine
 
 One switch: the cup in the island's quick controls, Controls → Display, or
 Super+Shift+C (`kuwai caffeine [on [1h|until|charging]|off|toggle|status]`).
 It lasts what `caffeineFor` says: an hour, until you turn it off, or while
-the charger is in. It keeps the screen as it is (no saver, dim, screens off
-or sleep) and never the lock past *lock anyway*: Caffeine is for reading,
-watching or presenting, not for leaving the desk open.
+the charger is in. Until then it keeps the screen as it is: no saver, dim,
+fade, lock, screens off or sleep. Super+L, closing the lid and a sleep from
+the menu still lock. Caffeine set to *until you turn it off* and left on
+keeps the desk open all night: that is what it is for, and *1 hour* is the
+setting for a short read.
+
+Before 4 Dec 2026 Caffeine still locked after *lock anyway* (1 h), with no dim
+or fade before it, because Caffeine held both. The screen-time record of
+3 Dec shows it twice: idle from 15:52:19, locked 16:52:18; the shell
+restarted 21:37:17 (the idle clock starts again with it), locked 22:37:18.
+Caffeine was on (`until you turn it off`), so the 5-minute lock was held and
+only the hour's lock could come.
 
 When it turns on the notch shows a small cup for a few seconds
 (`Theme.markNewsMs`), the last of its marks, so behind a waiting agent and a
@@ -97,6 +111,23 @@ it. One whose hour ran out while the shell was down reads back as off, and
 a running one is checked every 15 s against the wall clock (a timer alone
 stops counting while the machine sleeps). For hypridle as a fallback it
 holds a `systemd-inhibit --what=idle` that dies with the shell.
+
+## Two traps in Quickshell's IdleMonitor
+
+Found driving the ladder in the session sandbox (4 Dec 2026), each proven
+with a bare Quickshell client beside the shell:
+
+- **A new `timeout` on an enabled monitor is ignored.** The compositor keeps
+  the time the monitor was enabled with until it is disabled and enabled
+  again. The shell starts with the schema's times and then reads yours, so
+  every step kept the default; a switch between power and battery, a
+  Settings change or Caffeine moving the saver's time did the same. Every
+  step is an `IdleStep` (`shell/services/IdleStep.qml`), which re-arms
+  itself when its time changes.
+- **A binding that reads a monitor's `enabled` first may never wake.**
+  `enabled` does not tell a binding it changed, so `m.enabled && m.isIdle`,
+  evaluated once while disabled, never subscribed to `isIdle`. Bindings read
+  `isIdle` first and gate on the step's own `wanted`.
 
 ## What each step costs
 
@@ -118,6 +149,7 @@ the owner's battery is never drained to measure.
 | Saver, Night or Live (a film) | 3 % decoding on the GPU, 17–18 % on the CPU (the saver's notes) | 284 MiB of video memory on the GPU path |
 | Dim | no change | the panel at its lowest lit level |
 | Screens off (DPMS) | no change | the panel off: the largest single saving |
+| Saver over the lock (a still, no zoom) | about the still saver's 0.2 %: the clock moves once a minute | the panel |
 | Locked, screens off | the lock draws nothing (no input for 30 s: the clock wakes once a minute) | none beyond the machine itself |
 
 What follows from it, and why the defaults are what they are:
@@ -125,16 +157,16 @@ What follows from it, and why the defaults are what they are:
 - **The panel is the cost, not the drawing.** A laptop panel of this class
   draws roughly 1.5 to 2 W at its lowest lit level and 5 to 7 W at full
   brightness (typical figures, not measured here). Dimming saves most of
-  that, and screens off saves all of it, so on battery the dim comes with the
-  saver (1:00) and the screens go off a minute later (2:00).
+  that, and screens off saves all of it, so on battery the screens go off
+  two minutes into the lock and no saver comes at all.
 - **Every saver look but a still picture costs a steady few percent of a
   core** for as long as it shows, enough to hold the processor out of its
-  deepest idle states. On battery the saver is the still look and never
-  zooms: 0.2 %.
-- **On power the richer looks are fine**, and the screens still go off at
-  4:00, so even Dusk runs for two minutes, not all night. Under Caffeine with
-  the saver set to show, *go dark* (`screensaverLongMins`, 1 h) and *lock
-  anyway* (1 h) end it.
+  deepest idle states. Over the lock the saver is always the still look and
+  never zooms; it shows for fifteen minutes on power before the screens go
+  off.
+- **On power the richer looks are fine** before the dim and under Caffeine.
+  Under Caffeine with the saver set to show, *go dark*
+  (`screensaverLongMins`, 1 h) turns it to a clock on black.
 
 ## Lock: never stuck, never two lockers
 
