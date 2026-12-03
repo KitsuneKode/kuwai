@@ -30,7 +30,6 @@ import "services/faillock.mjs" as Faillock
 
 ShellRoot {
     id: root
-    Component.onCompleted: Quickshell.watchFiles = false
 
     readonly property string user: Quickshell.env("KUWAI_GREETER_USER") || (Greetd.available ? "" : Quickshell.env("USER")) || ""
     readonly property string name: user
@@ -328,6 +327,7 @@ ShellRoot {
     }
     Timer { running: root.demo === "leave"; interval: root.film ? 300 : 2000; onTriggered: root.leaving = true }
     Component.onCompleted: {
+        Quickshell.watchFiles = false;
         if (demo === "typing" || demo === "checking") password = "hunter22";
         if (demo === "checking") checking = true;
         if (demo === "error") { error = "Incorrect password"; failures = 1; }
