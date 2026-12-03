@@ -53544,6 +53544,2235 @@
      ]
     ]
    ]
+  },
+  {
+   "id": "island/usage-card",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 64,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        },
+        {
+         "key": "a2",
+         "name": "personal",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 22,
+           "resetsAt": "@now+14400000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 41,
+           "resetsAt": "@now+432000000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 88,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 47,
+           "resetsAt": "@now+345600000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a4",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 20,
+           "resetsAt": "@now+36000000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "limits"
+    ]
+   ]
+  },
+  {
+   "id": "island/usage-card-one",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 91,
+           "resetsAt": "@now+2400000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 35,
+           "resetsAt": "@now+345600000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "limits"
+    ]
+   ]
+  },
+  {
+   "id": "island/usage-card-out",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": 0,
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+86400000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "limits"
+    ]
+   ]
+  },
+  {
+   "id": "island/usage-card-worst",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "worst",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "antigravity",
+       "label": "Antigravity",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "g1",
+         "name": "an-account-name-that-goes-on-for-a-while",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Claude & GPT (shared) · 5-hour",
+           "used": 100,
+           "resetsAt": "@now+600000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Gemini · Weekly",
+           "used": 97,
+           "resetsAt": "@now+500000000ms",
+           "durationMins": 10080
+          }
+         ]
+        },
+        {
+         "key": "g2",
+         "name": "second",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Claude & GPT (shared) · 5-hour",
+           "used": 83,
+           "resetsAt": "@now+9000000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "c1",
+         "name": "account-1",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 10,
+           "resetsAt": "@now+3600000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 5,
+           "resetsAt": "@now+400000000ms",
+           "durationMins": 10080
+          }
+         ]
+        },
+        {
+         "key": "c2",
+         "name": "account-2",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 20,
+           "resetsAt": "@now+3600000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 10,
+           "resetsAt": "@now+400000000ms",
+           "durationMins": 10080
+          }
+         ]
+        },
+        {
+         "key": "c3",
+         "name": "account-3",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 30,
+           "resetsAt": "@now+3600000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 15,
+           "resetsAt": "@now+400000000ms",
+           "durationMins": 10080
+          }
+         ]
+        },
+        {
+         "key": "c4",
+         "name": "account-4",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 40,
+           "resetsAt": "@now+3600000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 20,
+           "resetsAt": "@now+400000000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "cursor",
+       "label": "Cursor",
+       "color": "#888888",
+       "accounts": [
+        {
+         "key": "k1",
+         "name": "Cursor",
+         "windows": [
+          {
+           "id": "o",
+           "kind": "other",
+           "label": "Other Models",
+           "used": 100,
+           "resetsAt": 0,
+           "durationMins": 0
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "limits"
+    ]
+   ]
+  },
+  {
+   "id": "island/usage-card-contrast",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 64,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        },
+        {
+         "key": "a2",
+         "name": "personal",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 22,
+           "resetsAt": "@now+14400000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 41,
+           "resetsAt": "@now+432000000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 88,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 47,
+           "resetsAt": "@now+345600000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a4",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 20,
+           "resetsAt": "@now+36000000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "@setting",
+     "highContrast",
+     true
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "limits"
+    ]
+   ]
+  },
+  {
+   "id": "island/fold-panel",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "motion": true,
+   "settle": 1400,
+   "lateSettle": 70,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "screen",
+     "@screen"
+    ],
+    [
+     "Island",
+     "panel",
+     "usage"
+    ]
+   ],
+   "late": [
+    [
+     "Island",
+     "panel",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "island/fold-peek",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "motion": true,
+   "settle": 1400,
+   "lateSettle": 70,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "peek",
+     {
+      "nid": 93,
+      "time": "@now-1000ms",
+      "app": "Mail",
+      "title": "Ada Lovelace",
+      "body": "Lunch on Thursday?",
+      "status": "",
+      "statusGlyph": "",
+      "statusTone": "",
+      "icon": "",
+      "groupKey": "Mail",
+      "focusClass": "",
+      "jump": "",
+      "event": "",
+      "agentState": "",
+      "url": "",
+      "full": "",
+      "thread": "",
+      "quiet": false,
+      "urgency": 1,
+      "severity": "",
+      "count": 1,
+      "snoozedUntil": 0,
+      "replyable": false,
+      "actions": [],
+      "discard": false,
+      "leaving": false,
+      "popup": false,
+      "hovered": false
+     }
+    ]
+   ],
+   "late": [
+    [
+     "Notifs",
+     "peekHeld",
+     false
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "island/fold-card",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "motion": true,
+   "settle": 1400,
+   "lateSettle": 70,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Moments",
+     "cardOn",
+     "@screen"
+    ],
+    [
+     "Moments",
+     "card",
+     {
+      "id": "a1",
+      "key": "alarm:7",
+      "kind": "alarm",
+      "title": "Stand-up",
+      "sub": "10:30",
+      "act": ""
+     }
+    ]
+   ],
+   "late": [
+    [
+     "Moments",
+     "card",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "island/fold-moment",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "motion": true,
+   "settle": 1400,
+   "lateSettle": 70,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Moments",
+     "now",
+     {
+      "kind": "agent",
+      "glyph": "󰋋",
+      "label": "Claude · kuwai",
+      "value": "Done",
+      "ring": -1,
+      "tone": "#ff9f0a"
+     }
+    ]
+   ],
+   "late": [
+    [
+     "Moments",
+     "now",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "island/fold-to-minimal",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "motion": true,
+   "settle": 1400,
+   "lateSettle": 50,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "auto"
+    ]
+   ],
+   "late": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ]
+   ]
+  },
+  {
+   "id": "island/fold-held",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "motion": true,
+   "settle": 1400,
+   "lateSettle": 380,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 64,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        },
+        {
+         "key": "a2",
+         "name": "personal",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 22,
+           "resetsAt": "@now+14400000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 41,
+           "resetsAt": "@now+432000000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s",
+           "kind": "session",
+           "label": "Session",
+           "used": 88,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 47,
+           "resetsAt": "@now+345600000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a4",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 20,
+           "resetsAt": "@now+36000000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "held"
+    ]
+   ],
+   "late": [
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "island/agents-distinct",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "T3Code",
+     "running",
+     3
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "d1",
+       "status": "running",
+       "provider": "devin",
+       "title": "Fix lint"
+      },
+      {
+       "thread": "d2",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor"
+      },
+      {
+       "thread": "d3",
+       "status": "running",
+       "provider": "devin",
+       "title": "Write tests"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "island/agents-many",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "T3Code",
+     "running",
+     9
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "a0",
+       "status": "running",
+       "provider": "devin",
+       "title": "Task 0"
+      },
+      {
+       "thread": "a1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Task 1"
+      },
+      {
+       "thread": "a2",
+       "status": "running",
+       "provider": "devin",
+       "title": "Task 2"
+      },
+      {
+       "thread": "a3",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Task 3"
+      },
+      {
+       "thread": "a4",
+       "status": "running",
+       "provider": "codex",
+       "title": "Task 4"
+      },
+      {
+       "thread": "a5",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Task 5"
+      },
+      {
+       "thread": "a6",
+       "status": "running",
+       "provider": "codex",
+       "title": "Task 6"
+      },
+      {
+       "thread": "a7",
+       "status": "running",
+       "provider": "cursor",
+       "title": "Task 7"
+      },
+      {
+       "thread": "a8",
+       "status": "running",
+       "provider": "devin",
+       "title": "Task 8"
+      },
+      {
+       "thread": "n1",
+       "status": "waiting",
+       "provider": "gemini",
+       "title": "Approve the plan",
+       "ask": "approval",
+       "at": "@now-240iso"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "island/agents-many-hover",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "T3Code",
+     "running",
+     9
+    ],
+    [
+     "T3Code",
+     "waiting",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "a0",
+       "status": "running",
+       "provider": "devin",
+       "title": "Task 0"
+      },
+      {
+       "thread": "a1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Task 1"
+      },
+      {
+       "thread": "a2",
+       "status": "running",
+       "provider": "devin",
+       "title": "Task 2"
+      },
+      {
+       "thread": "a3",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Task 3"
+      },
+      {
+       "thread": "a4",
+       "status": "running",
+       "provider": "codex",
+       "title": "Task 4"
+      },
+      {
+       "thread": "a5",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Task 5"
+      },
+      {
+       "thread": "a6",
+       "status": "running",
+       "provider": "codex",
+       "title": "Task 6"
+      },
+      {
+       "thread": "a7",
+       "status": "running",
+       "provider": "cursor",
+       "title": "Task 7"
+      },
+      {
+       "thread": "a8",
+       "status": "running",
+       "provider": "devin",
+       "title": "Task 8"
+      },
+      {
+       "thread": "n1",
+       "status": "waiting",
+       "provider": "gemini",
+       "title": "Approve the plan",
+       "ask": "approval",
+       "at": "@now-240iso"
+      }
+     ]
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "agents"
+    ]
+   ]
+  },
+  {
+   "id": "island/custom-many",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "UserCapsules",
+     "raw",
+     {
+      "build": {
+       "text": "Build",
+       "until": "@now+3600s",
+       "since": "@now-60s"
+      },
+      "deploy": {
+       "text": "Deploy",
+       "until": "@now+3600s",
+       "since": "@now-120s"
+      },
+      "tests": {
+       "text": "Tests",
+       "until": "@now+3600s",
+       "since": "@now-180s"
+      }
+     }
+    ]
+   ]
   }
  ]
 }

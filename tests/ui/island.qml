@@ -22,14 +22,6 @@ ShellRoot {
             visible: scene.stage === 0
             Tip { id: longTip }
         }
-        Loader {
-            id: morePanel
-            y: 64
-            width: scene.width
-            height: scene.height - y
-            active: Island.panel === "activities"
-            sourceComponent: IslandActivities { sourceSplit: split }
-        }
         QtObject {
             id: fakeBar
             property string screenName: "fixture"
@@ -134,19 +126,6 @@ ShellRoot {
                     p.forceActiveFocus();
                     driver.keyClick(Qt.Key_Return);
                     if (Island.panel !== p.panel) { scene.fail("keyboard action did not open its panel: " + p.name); return; }
-                    if (p.name === "more") {
-                        const firstAction = driver.findChild(morePanel.item, "activity-" + split.overflowSelection[0]);
-                        if (!firstAction) { scene.fail("overflow action did not render"); return; }
-                        if (morePanel.item.activities.length !== split.overflowSelection.length) { scene.fail("overflow lost an activity"); return; }
-                        const route = split.pillOf(firstAction.modelData).panel;
-                        if (route) {
-                            firstAction.forceActiveFocus();
-                            driver.keyClick(Qt.Key_Return);
-                            if (Island.panel !== route) { scene.fail("overflow action failed to open its existing panel"); return; }
-                            Island.back();
-                            if (Island.panel !== "activities") { scene.fail("back did not restore More"); return; }
-                        }
-                    }
                     if (p.name === "limitOut" && !p.compact) {
                         const limit = scene.descendant(p, c => c.visible && c.tint !== undefined && String(c.tip || "").indexOf("Click: usage") >= 0);
                         if (limit) {

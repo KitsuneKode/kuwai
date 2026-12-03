@@ -376,13 +376,33 @@ Island moves takes back into the notch (the section below).
 
 ## The notch's budget
 
-At rest the notch holds one main thing (the time, or the live activity) and at
-most two small marks beside it. Privacy dots always show and lead; a mark that
-needs you comes before one that only reports (T3 waiting, a warning, T3 at
-work, a meeting, the next event, something missed, HDR). The rest wait behind
-`+N`, which opens the glance where everything shows (`IslandRest.markBudget`).
-With the split island, at most two capsules sit beside it and the rest go
-behind More (`IslandSplit.marks`; urgent ones first).
+Each place says one kind of thing, and says it in one way:
+
+| Where | What it holds | How it asks |
+|---|---|---|
+| The notch (centre) | The time, or the one live thing that matters now: a password prompt, dictation, a recording, a timer, a meeting, music | A warning or an error arrives once here as a banner, then rests in its capsule |
+| Left capsule | What you run: the agents (music and tucked windows sit on this side too) | It glows (orange edge and halo) while one needs your input; one state dot, no count |
+| Right capsule | What the system tells you: usage limits, then system warnings (disk full, memory, temperature) and "Restart when ready" | A warning leads its lane in amber or red; a limit says when you're back ("12m") |
+
+- **Done is an acknowledgement, not news.** An agent finishing flashes its own
+  capsule green once and is listed in the Agents panel; it never takes the
+  centre and never becomes a notification (`Moments.splitOwnsNeeds`). A limit
+  hit by an agent goes to the right capsule the same way.
+- **The budget.** At rest: one main thing in the notch, and at most two capsules
+  a side (`IslandSplit.marks`, from data only: nearing or hovering never changes
+  what is out). When a side has more, its second capsule is a stack that turns
+  slowly through them (4.5 s, 9 s when urgent; `IslandCarousel.stackDwell`), and
+  stops while you hover it, a card shows, the screen is locked or saving, or
+  motion is reduced. ← → or a sideways swipe turns it by hand.
+- **No counts at rest.** No "+N", no "6": the agents show each provider's mark
+  once (the three most used, one that needs you always among them), minimised
+  windows three icons and a quiet dot. Counts live in the hover card, which
+  scrolls past six or seven rows.
+- **Swipe up ignores that item only**; it waits in its side's bud
+  (`HiddenBud`), whose hover card brings each one back.
+- Without the split island, the notch shows at most two small marks beside
+  the main thing (privacy dots lead; `IslandRest.markBudget`), and a quiet dot
+  says more are held; hovering the island shows them all.
 
 ## Dictation in the island (opt in)
 

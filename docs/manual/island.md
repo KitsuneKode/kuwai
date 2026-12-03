@@ -14,8 +14,8 @@ The island is kuwai's top-edge status surface. At rest it shows workspaces, the 
 
 Background activity floats beside the notch in separate capsules (Settings → Bar & Island → *Separate pills*):
 
-- **Agents**: up to three overlapping provider marks, how many agents there are, and one dot for their state (orange: one needs you, red: one failed, blue: working, green: done). An agent that needs you is this dot, never a second capsule; ignored, the capsule's halo pulses about every 90 s. Hover fans the marks out into one short line per agent.
-- **Usage limits**: one mark for every account that is near, at or past a limit, with a live countdown to its reset; several take turns (1/3, 2/3…).
+- **Agents** (left): each provider's mark once, the three most used (one that needs you always among them), and one dot for their state (orange: one needs you, red: one failed, blue: working, green: done). No count. An agent that needs you lights this capsule, never a second one and never the centre; ignored, its halo pulses about every 90 s. A finished one flashes it green once and waits in the Agents panel, never as a notification. Hover lists every agent, one line each (it scrolls past six or seven).
+- **Usage limits** (right): one mark for every account that is near, at or past a limit, with a live countdown to its reset. Hover lists every account's Session and Weekly: how much is used and when it resets.
   Hover it for every account's Session and Weekly windows, the most urgent account first: a bar each, how much is left and when it resets (six lines at most; click an account for Usage on it).
 - **System news** (updates available, high CPU/temperature/memory warning, or idle projects when `sweep` is installed).
 - **Minimised windows** (`Super+O`).
@@ -42,7 +42,7 @@ Custom capsules can also be published from scripts with `kuwai capsule set NAME 
 | a capsule | click | opens its panel (Agents, Usage, Now Playing) |
 | a capsule | right-click | its second action: agents go to the one waiting, usage opens that account, music plays or pauses |
 
-The notch keeps to one main item and at most two capsules; anything more waits behind **+N**.
+The notch keeps to one main item and at most two capsules a side, with no counts at rest: when a side has more, its second capsule turns slowly through them (hover holds it, ← → or a sideways swipe turns it by hand). Swipe one up to ignore just that one; its side's bud brings it back.
 
 ## Usage limits in the notch
 

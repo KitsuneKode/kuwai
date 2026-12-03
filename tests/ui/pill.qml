@@ -69,7 +69,7 @@ ShellRoot {
                 const s = scene.states[scene.at];
                 const pill = split.pills.find(p => p.name === s.pill);
                 if (!pill || !pill.out) { scene.fail(s.id + ": the " + s.pill + " capsule isn't out"); return; }
-                const out = split.pills.filter(p => p.out && p.name !== "more").length;
+                const out = split.pills.filter(p => p.out).length;
                 if (out > split.marks) { scene.fail(s.id + ": " + out + " capsules beside the island, the budget is " + split.marks); return; }
                 if (s.held && split.pills.find(p => p.name === s.held).out) { scene.fail(s.id + ": " + s.held + " should wait behind More"); return; }
                 if (s.pill === "limits" && pill.x < split.rightEdge) { scene.fail(s.id + ": limits must sit on the right"); return; }

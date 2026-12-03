@@ -719,7 +719,7 @@ Singleton {
             return;
         }
         const needs = st === "waiting";
-        if (root.splitOwnsNeeds && (needs || st === "done")) return;
+        if (root.splitOwnsNeeds && (needs || st === "done" || st === "limited")) return;
         const [kpid, kw] = String(item.jump || "").split(":");
         const answerable = needs && Kittymux.canAnswer(Kittymux.running.find(r => r.key === "w" + kpid + "." + kw));
         // Which one: two Codex panes otherwise look the same. The tab's title
@@ -727,15 +727,12 @@ Singleton {
         let tab = String((ev && ev.tab) || item.title || "").replace(/\s+/g, " ").trim();
         if (tab.length > 22) tab = tab.slice(0, 21) + "…";
         const who = name.charAt(0).toUpperCase() + name.slice(1);
-        // Others still waiting on you: said as "+N" (pull down for the list).
-        const more = (Kittymux.attention || []).filter(x => x.id !== item.event && x.severity === "needs-you").length;
         const id = item.event;
         root.show({
             kind: "agent", image: Kittymux.brand(name) || item.icon, glyph: "\u{f06a9}",
             label: tab && tab.toLowerCase() !== name.toLowerCase() ? who + " · " + tab : who,
             value: (needs ? (ev && ev.kind === "question" ? "Waiting" : "Needs you")
-                    : st === "limited" ? "Hit a limit" : st === "error" ? "Error" : "Done")
-                   + (more > 0 ? "  +" + more : ""),
+                    : st === "limited" ? "Hit a limit" : st === "error" ? "Error" : "Done"),
             ring: -1, tone: st === "error" ? Theme.red : needs || st === "limited" ? Theme.orange : Theme.green,
             // What the notch does with it (IslandRest): tap goes to that pane,
             // pull down lists the recent ones, swipe up marks it read.
@@ -764,7 +761,7 @@ Singleton {
     function agentNote(item) {
         const s = String(item.status || "").toLowerCase();
         const tone = item.statusTone;
-        if (tone === "caution" && !/limit/.test(s) && root.splitOwnsNeeds) return;
+        if (tone !== "critical" && root.splitOwnsNeeds) return;
         const value = tone === "critical" ? "Failed" : /limit/.test(s) ? "Hit a limit"
                     : tone === "caution" ? "Needs you" : "Done";
         const t = String(item.title || item.app);
