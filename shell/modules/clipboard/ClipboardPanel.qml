@@ -1429,26 +1429,31 @@ Scope {
                 property real wheelTo: 0
                 property int lastDir: 0
                 NumberAnimation { id: wheelGlide; target: shelf; property: "contentX"; duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                function scrollBy(d) {
+                    wheelGlide.stop();
+                    shelf.lastDir = d > 0 ? 1 : -1;
+                    shelf.contentX = shelf.clampX(shelf.contentX + d);
+                    scrollSettle.restart();
+                }
+                function notches(n) {
+                    const step = (root.cardW + shelf.spacing) * n;
+                    shelf.lastDir = step > 0 ? 1 : -1;
+                    const from = wheelGlide.running ? shelf.wheelTo : shelf.contentX;
+                    shelf.wheelTo = shelf.clampX(from + step);
+                    wheelGlide.stop();
+                    wheelGlide.to = shelf.wheelTo;
+                    if (Theme.reduceMotion) shelf.contentX = shelf.wheelTo; else wheelGlide.start();
+                    scrollSettle.restart();
+                }
                 WheelHandler {
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                     onWheel: event => {
                         const px = event.pixelDelta, ad = event.angleDelta;
-                        if (px.x !== 0 || px.y !== 0) {
-                            wheelGlide.stop();
-                            const d = Math.abs(px.x) > Math.abs(px.y) ? -px.x : -px.y;
-                            shelf.lastDir = d > 0 ? 1 : -1;
-                            shelf.contentX = shelf.clampX(shelf.contentX + d);
-                        } else {
+                        if (px.x !== 0 || px.y !== 0) shelf.scrollBy(Math.abs(px.x) > Math.abs(px.y) ? -px.x : -px.y);
+                        else {
                             const d = Math.abs(ad.x) > Math.abs(ad.y) ? ad.x : ad.y;
-                            const step = (d > 0 ? -1 : 1) * (root.cardW + shelf.spacing) * Math.max(1, Math.round(Math.abs(d) / 120));
-                            shelf.lastDir = step > 0 ? 1 : -1;
-                            const from = wheelGlide.running ? shelf.wheelTo : shelf.contentX;
-                            shelf.wheelTo = shelf.clampX(from + step);
-                            wheelGlide.stop();
-                            wheelGlide.to = shelf.wheelTo;
-                            if (Theme.reduceMotion) shelf.contentX = shelf.wheelTo; else wheelGlide.start();
+                            shelf.notches((d > 0 ? -1 : 1) * Math.max(1, Math.round(Math.abs(d) / 120)));
                         }
-                        scrollSettle.restart();
                         root.touched();
                         event.accepted = true;
                     }

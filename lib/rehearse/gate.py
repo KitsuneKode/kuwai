@@ -6,7 +6,8 @@ area) and, when there is one, its picture. `judge` returns the faults a person
 would see on it. Two kinds:
 
   fail   wrong whoever looks: text cut off or on top of other text, text that
-         can't be read, text something else is drawn over, a target too small
+         can't be read, text something else is drawn over, a chosen item cut
+         at the side of its list, a target too small
          to hit, a panel taller than the island can show, the program's
          insides shown as words.
   look   worth a person's eye on the contact sheet, never a verdict alone: a
@@ -221,6 +222,14 @@ def judge(frame: dict, image=None) -> list[Fault]:
             continue
         if min(box[2], box[3]) < MIN_TARGET - 0.5:
             add("small-target", "fail", f"a click target is {box[2]:.0f} x {box[3]:.0f} px (the smallest is {MIN_TARGET})", box)
+
+    for c in frame.get("chosen", []):
+        if not (c.get("scroll") and c.get("clip")) or midway:
+            continue
+        over = _outside(c["box"], c["clip"])
+        if any(over):
+            side = ["left", "top", "right", "bottom"][max(range(4), key=lambda i: over[i])]
+            add("chosen-cut", "fail", f"the chosen item runs {max(over):.0f} px past the {side} of its scrolling area: what is chosen is always shown whole", _inter(c["box"], c["clip"]))
 
     shaders = frame.get("shaders", [])
     for sh in shaders:

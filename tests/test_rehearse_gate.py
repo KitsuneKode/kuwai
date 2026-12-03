@@ -97,6 +97,17 @@ def test_a_shelf_may_cut_a_card_at_its_side_only_where_it_fades():
     assert not gate._in_fade(dict(card, box=[40, 100, 140, 16], own=[40, 100, 140, 16], more=[False, True, 20, 400]))
 
 
+def test_the_chosen_card_of_a_shelf_is_shown_whole():
+    clip = [20, 60, 400, 230]
+    def chosen(x, **kw):
+        return dict(dict(box=[x, 64, 184, 222], clip=clip, scroll=True, path="ListView>Item>ClipCard>Item"), **kw)
+    assert "chosen-cut" in rules(frame(chosen=[chosen(8)]))
+    assert "chosen-cut" in rules(frame(chosen=[chosen(250)]))
+    assert "chosen-cut" not in rules(frame(chosen=[chosen(36)]))
+    assert "chosen-cut" not in rules(frame(chosen=[chosen(8, scroll=False, clip=None)]))
+    assert "chosen-cut" not in rules(frame(chosen=[chosen(8)], midway=True))
+
+
 def test_targets_and_panel_size():
     small = dict(box=[400, 20, 22, 22], how="tap", clip=None, scroll=False, path="X")
     assert "small-target" in rules(frame(targets=[small]))
