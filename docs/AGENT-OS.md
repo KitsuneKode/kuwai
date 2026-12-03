@@ -105,6 +105,13 @@ scenario must reach.
 - `bluetooth-forget`: staged devices (`test bluetooth <json>`, cleared by
   `test clear`) in Controls → Bluetooth; hover a row, click its Forget mark,
   the ConfirmationDialog opens.
+- `hover-cards`: the agents and system capsules (`test agentStates`, `test
+  alert`), each card reached straight on, slowly and fast from below, slowly
+  from the side, capsule to capsule, around inside the card, out and back
+  within the grace time, left (it closes and stays closed), and with an alarm
+  card arriving (it gives way, then comes back on the next hover). A capsule
+  that moves from under the pointer, or a card that closes under it, fails.
+  The chart it checks is `shell/modules/island/hoverCard.mjs`.
 
 Before driving, a scenario calls `test quiet on`. The sandbox reads the host's
 memory, temperature and disks, and those warnings, the greeting and the

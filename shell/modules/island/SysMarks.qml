@@ -21,6 +21,7 @@ Row {
     property bool showWarn: true
     property bool yieldRestart: false
     property bool suppressTip: false
+    property bool interactive: true
     spacing: 2
     // From the data, not the children's `visible`: a hidden parent makes
     // every child report invisible, so `any` could never turn on.
@@ -33,6 +34,7 @@ Row {
     readonly property bool hovered: upd.hovered || swp.hovered || warn.hovered || (showLimit && lim.hovered) || updRun.hovered || rst.hovered
     RestMark {
         id: updRun
+        interactive: sys.interactive
         visible: sys.showUpdates && sys.updateOffStage
         anchors.verticalCenter: parent.verticalCenter
         glyph: "arrow-clockwise"
@@ -45,6 +47,7 @@ Row {
     }
     RestMark {
         id: upd
+        interactive: sys.interactive
         // Only while this set is new to you: once you've looked, it steps
         // back (the hover view and Super+Ctrl+Shift+U still have it).
         visible: sys.showUpdates && Updates.fresh && !Updates.running && !sys.quiet
@@ -57,6 +60,7 @@ Row {
     }
     RestMark {
         id: rst
+        interactive: sys.interactive
         visible: sys.restartShown
         anchors.verticalCenter: parent.verticalCenter
         glyph: "arrow-counter-clockwise"
@@ -66,6 +70,7 @@ Row {
     }
     RestMark {
         id: swp
+        interactive: sys.interactive
         visible: sys.showUpdates && Sweep.fresh && !sys.quiet
         anchors.verticalCenter: parent.verticalCenter
         glyph: "broom"
@@ -77,6 +82,7 @@ Row {
     }
     RestMark {
         id: warn
+        interactive: sys.interactive
         visible: sys.warns
         anchors.verticalCenter: parent.verticalCenter
         readonly property var worst: {
@@ -156,6 +162,8 @@ Row {
         MouseArea {
             id: limArea
             anchors.fill: parent
+            enabled: sys.interactive
+            visible: sys.interactive
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: Island.open("usage", sys.bar ? sys.bar.screenName : "", "pointer", "island")
