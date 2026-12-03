@@ -21,3 +21,17 @@ export function takesKeyboard(data, shown) {
     if (!shown.includes(w.workspace)) return "";
     return w.address;
 }
+
+/**
+ * @param {string} data
+ * @param {string[]} shown
+ * @param {boolean} launched
+ * @param {boolean} keyless
+ */
+export function follows(data, shown, launched, keyless) {
+    if (launched) {
+        const address = parseOpen(data).address;
+        return /^[0-9a-f]+$/i.test(address) ? address : "";
+    }
+    return keyless ? "" : takesKeyboard(data, shown);
+}

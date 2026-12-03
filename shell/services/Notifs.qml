@@ -426,16 +426,18 @@ Singleton {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name !== "openwindow" || !root.centerOpen) return;
+            if (event.name !== "openwindow" || !root.centerOpen || Island.hostsCenter) return;
+            const addr = Island.windowToFollow(event.data, false);
+            if (!addr) return;
             root.setCenter(false, "pointer");
-            const addr = String(event.data || "").split(",")[0];
-            if (/^[0-9a-f]+$/i.test(addr)) focusNew.addr = addr, focusNew.restart();
+            focusNew.addr = addr;
+            focusNew.restart();
         }
     }
     Timer {
         id: focusNew
         property string addr: ""
-        interval: 120     // after the center has let go of the keyboard
+        interval: 120
         onTriggered: Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})")
     }
     // Read it in the island: the Read & Reply panel (modules/island/

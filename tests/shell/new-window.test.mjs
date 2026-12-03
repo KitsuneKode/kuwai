@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { parseOpen, takesKeyboard } from '../../shell/services/newWindow.mjs';
+import { follows, parseOpen, takesKeyboard } from '../../shell/services/newWindow.mjs';
 
 const read = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 
@@ -38,4 +38,28 @@ test('every surface that holds the keyboard yields to such a window, not only wi
   expect(island).toMatch(/if \(to\) \{ root\.closeNotchMenu\(\); root\.giveFocus\(to\); \}/);
   expect(read('shell/modules/Shortcuts.qml')).toMatch(/Island\.closeNotchMenu\(\);/);
   expect(read('shell/modules/overview/Overview.qml')).toMatch(/Island\.yieldsTo\(event\.data\)/);
+});
+
+test('a window follows the keyboard only when it was just launched or would have had focus', () => {
+  const shown = ['1'];
+  expect(follows('56a,4,kitty,zsh', shown, false, false)).toBe('');
+  expect(follows('56a,1,kitty,zsh', shown, false, false)).toBe('56a');
+  expect(follows('56a,1,kitty,zsh', shown, false, true)).toBe('');
+  expect(follows('56a,4,kitty,zsh', shown, true, false)).toBe('56a');
+  expect(follows('nothex,1,kitty,zsh', shown, true, false)).toBe('');
+});
+
+test('the floating center steps aside only for a window that follows, and never when the island hosts it', () => {
+  const notifs = read('shell/services/Notifs.qml');
+  const handler = notifs.match(/function onRawEvent\(event\) \{\s*if \(event\.name !== "openwindow"[\s\S]*?\n {8}\}/);
+  expect(handler).not.toBeNull();
+  const body = handler[0];
+  expect(body).toMatch(/\|\| Island\.hostsCenter\) return;/);
+  const follow = body.indexOf('Island.windowToFollow(event.data, false)');
+  expect(follow).toBeGreaterThan(-1);
+  expect(body.indexOf('if (!addr) return;')).toBeGreaterThan(follow);
+  expect(body.indexOf('root.setCenter(false')).toBeGreaterThan(body.indexOf('if (!addr) return;'));
+  const island = read('shell/services/Island.qml');
+  expect(island).toMatch(/function windowToFollow\(data, keyless\) \{[\s\S]*?NewWindow\.follows\(data, shownWorkspaces\(\), launched, keyless\)/);
+  expect(island).toMatch(/const addr = root\.windowToFollow\(event\.data, root\.keyless\);/);
 });
