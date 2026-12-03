@@ -22,6 +22,7 @@ import "notifTidy.mjs" as Tidy
 import "notifTriage.mjs" as Triage
 import "notifMarkup.mjs" as Markup
 import "notifPrivacy.mjs" as Privacy
+import "links.mjs" as Links
 
 Singleton {
     property real copyAskedAt: 0
@@ -571,12 +572,9 @@ Singleton {
     // Its sender gone (a restart since), a link still opens (bin/kuwai-feeds).
     function openUrl(item) {
         // Web and mail links only, and never with a newline or NUL smuggled in.
-        const u = String(item.url || "");
-        if (!/^(https?:\/\/[^\s]+|mailto:[^\s]+)$/.test(u) || /[\0\n\r]/.test(u)) return;
-        // Its own transient unit (as bin/kuwai-feeds does): a browser started
-        // from the shell's process died with the shell's next restart.
-        const p = jumper.createObject(root, { command: ["systemd-run", "--user", "--collect", "--quiet", "--slice=app.slice", "--property=UnsetEnvironment=ELECTRON_RUN_AS_NODE ELECTRON_NO_ASAR ELECTRON_NO_ATTACH_CONSOLE ELECTRON_ENABLE_LOGGING ELECTRON_ENABLE_STACK_DUMPING ELECTRON_LOG_FILE NODE_OPTIONS", "--", "xdg-open", u] });
-        p.running = true;
+        const u = Links.webLink(item.url);
+        if (!u || /[\s\0]/.test(u)) return;
+        Apps.open(u);
     }
 
     // A kittymux agent pane: kitty focuses it (and its tab), then exactly its

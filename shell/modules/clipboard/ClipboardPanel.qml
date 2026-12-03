@@ -685,20 +685,17 @@ Scope {
     property real nowSec: Date.now() / 1000
     Timer { running: root.recording; interval: 250; repeat: true; triggeredOnStart: true; onTriggered: root.nowSec = Date.now() / 1000 }
     function elapsed(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
-    Process { id: opener }
     // A copied image's pill: a click opens it in Satty to annotate.
-    Process { id: annotate }
     function pillClicked() {
         if (recording) { Clipboard.stopRecording(); return; }
-        if (saved) { opener.command = ["xdg-open", Clipboard.recSaved.path]; opener.running = true; Clipboard.recSaved = null; return; }
+        if (saved) { Apps.open(Clipboard.recSaved.path); Clipboard.recSaved = null; return; }
         const e = toastEntry;
         if (e && e.kind === "image") {
             const src = Clipboard.thumb(e).replace(/^file:\/\//, "");
             if (src) {
-                annotate.command = ["satty", "--filename", src, "--output-filename",
+                Apps.run(["satty", "--filename", src, "--output-filename",
                     Quickshell.env("HOME") + "/Pictures/Screenshots/Screenshot_" + new Date().toISOString().replace(/[-:T]/g, "").slice(0, 15) + ".png",
-                    "--copy-command", "wl-copy", "--early-exit"];
-                annotate.running = true;
+                    "--copy-command", "wl-copy", "--early-exit"]);
                 toasting = false;
             }
         } else Clipboard.toggle("all");
