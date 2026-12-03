@@ -224,7 +224,7 @@ Singleton {
         closeNotchMenu();
         if (name === "notifs" || name === "notifications") { Notifs.toggleCenter("notifications", how || "key", screenName || ""); return; }
         if (name === "controls" || name === "sound") { Notifs.toggleCenter(name, how || "key", screenName || ""); return; }
-        if (name === "sweep") { cleanupView = "projects"; name = "cleanup"; }
+        name = cleanupRoute(name);
         if (name === "bluetooth") { Notifs.openControls("bluetooth", how || "key", screenName || ""); return; }
         name = canon(name);
         if (panels.indexOf(name) < 0) return;
@@ -233,9 +233,15 @@ Singleton {
         openOn(name, screenName, how, from);
     }
     property string cleanupView: ""
+    readonly property var cleanupViews: ({ sweep: "projects", caches: "caches" })
+    function cleanupRoute(name) {
+        if (!Object.prototype.hasOwnProperty.call(cleanupViews, name)) return name;
+        cleanupView = cleanupViews[name];
+        return "cleanup";
+    }
     function openOn(name, screenName, how, from) {
         closeNotchMenu();
-        if (name === "sweep") { cleanupView = "projects"; name = "cleanup"; }
+        name = cleanupRoute(name);
         name = canon(name);
         if (Notifs.centerOpen && !hostsCenter) Notifs.setCenter(false, how === "key" ? "key" : "pointer");
         previewing = false;
@@ -355,7 +361,7 @@ Singleton {
     }
     function toggle(name, screenName, how) {
         if (name === "notifs" || name === "notifications" || name === "controls" || name === "sound" || name === "bluetooth") { open(name, screenName, how); return; }
-        if (name === "sweep") { cleanupView = "projects"; name = "cleanup"; }
+        name = cleanupRoute(name);
         name = canon(name);
         if (panels.indexOf(name) < 0) return;
         const go = s => {

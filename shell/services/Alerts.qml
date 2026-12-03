@@ -55,19 +55,30 @@ Singleton {
         if (v.hog && v.hog.kb >= memT * 0.2) out.push({ id: "hog:" + v.hog.name, level: "warn", glyph: "\u{f035b}",
             title: v.hog.name + " is holding " + gb(v.hog.kb),
             detail: (v.hog.tab ? "One browser tab: find it in about:processes and reload or close it" : "Quit or restart it to give the memory back") + " · " + Math.round(v.hog.kb / memT * 100) + "% of memory" });
-        for (const d of v.disks || []) if (d.use >= DiskHealth.LOUD_PCT) out.push({ id: "disk:" + d.mount, level: d.use >= 97 ? "crit" : "warn", glyph: "\u{f02ca}", title: "Disk " + d.mount + " at " + d.use + "%", detail: d.free + " free" });
+        const disks = DiskHealth.withLive(v.trend, v.disks);
+        for (const n of DiskHealth.loud(v.disks, disks)) out.push(n);
         hot = (v.cpuTemp || 0) >= root.tempLimit ? hot + 1 : 0;
         if (hot >= 3) out.push({ id: "temp", level: "crit", glyph: "\u{f050f}", title: "CPU at " + v.cpuTemp + "°", detail: "Running hot for 30 seconds" });
         if (batteryLow) out.push({ id: "battery", level: "crit", glyph: "\u{f008e}", title: "Battery low", detail: "Plug in soon" });
-        for (const n of DiskHealth.notices(v.trend, v.disks)) out.push(n);
+        for (const n of DiskHealth.notices(disks, v.disks)) out.push(n);
         active = out;
         // Announce what's new or worse; forget what cleared.
         const now = {};
         for (const a of out) {
             now[a.id] = a.level;
-            if (!a.quiet && shown[a.id] !== a.level && !(shown[a.id] === "crit" && a.level === "warn")) { banner = a; bannerFor.restart(); }
+            if (!a.disk && shown[a.id] !== a.level && !(shown[a.id] === "crit" && a.level === "warn")) { banner = a; bannerFor.restart(); }
         }
         shown = now;
+        tellDisks(out, disks);
+    }
+    function tellDisks(out, list) {
+        const t = DiskHealth.tell(out, list, diskTold);
+        if (t.say.length) {
+            if (!Moments.settled || Moments.now || Moments.card || banner) return;
+            banner = DiskHealth.banner(t.say, list);
+            bannerFor.restart();
+        }
+        if (JSON.stringify(t.told) !== JSON.stringify(diskTold)) { diskTold = t.told; keepDisks(); }
     }
     // Folds away after 7 s — but never while the pointer is on it.
     property bool held: false
@@ -147,6 +158,30 @@ Singleton {
 
     property int tick: 0
     property var trend: []
+    property var diskTold: ({})
+    property bool disksRead: false
+    readonly property var disks: DiskHealth.shown(DiskHealth.withLive(trend, last.disks))
+    readonly property var diskMounts: {
+        const named = trend.map(d => d && d.mount).filter(m => typeof m === "string" && m.startsWith("/"));
+        return named.length ? named : ["/", Quickshell.env("HOME") || "/home"];
+    }
+    FileView {
+        id: diskFile
+        path: Paths.stateHome + "/kuwai/disks.json"
+        blockLoading: true
+        printErrors: false
+        Component.onCompleted: root.takeDisks()
+    }
+    function takeDisks() {
+        let k = null;
+        try { k = JSON.parse(diskFile.text() || "null"); } catch (e) {}
+        if (!k || typeof k !== "object") return;
+        if (k.told && typeof k.told === "object") diskTold = k.told;
+        if (Array.isArray(k.disks) && k.disks.length && !trend.length) { trend = k.disks; disksRead = true; }
+    }
+    function keepDisks() {
+        diskFile.setText(JSON.stringify({ disks: trend, told: diskTold }) + "\n");
+    }
     Timer {
         interval: 3600000
         repeat: true
@@ -159,9 +194,12 @@ Singleton {
         command: [Paths.bin + "/kuwai-storage", "disks"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { root.trend = JSON.parse(text).disks || []; } catch (e) {}
+                let next = null;
+                try { next = JSON.parse(text).disks; } catch (e) {}
+                if (Array.isArray(next) && JSON.stringify(next) !== JSON.stringify(root.trend)) { root.trend = next; root.keepDisks(); }
             }
         }
+        onExited: root.disksRead = true
     }
     property int cpuTemp: 0
     property int tempLimit: 95
@@ -217,15 +255,14 @@ Singleton {
                 bin=\${bin##*/}
                 printf 'hog\t%s\t%s\t%s\ntop\t%s\t%s\n' "$r" "$t" "$bin" "$c" "$r"
             done
-            df -P -B1 / /home 2>/dev/null | awk 'NR>1 && !seen[$1]++ {printf "disk\t%s\t%s\t%s\n", $6, $5, $4}'`]
+            df -P -B1 -- "$@" 2>/dev/null | awk 'NR>1 && !seen[$1]++ {m=$6; for (i = 7; i <= NF; i++) m = m " " $i; printf "disk\t%s\t%s\t%s\t%s\t%s\n", m, $5, $4, $2, $3}'`, "sh"].concat(root.diskMounts)
         stdout: StdioCollector {
             onStreamFinished: {
                 const out = { disks: [] };
                 for (const line of text.split("\n")) {
                     const f = line.split("\t");
                     if (f[0] === "disk") {
-                        const free = Number(f[3]);
-                        out.disks.push({ mount: f[1], use: parseInt(f[2]), free: Sizes.bytes(free) });
+                        out.disks.push({ mount: f[1], use: parseInt(f[2]), free: Number(f[3]), total: Number(f[4]), used: Number(f[5]) });
                     } else if (f[0] === "hog") {
                         const bin = f[3] || "";
                         const nm = /zen/.test(bin) ? "Zen" : /firefox/.test(bin) ? "Firefox" : /chrom/.test(bin) ? "Chrome" : /t3code/.test(bin) ? "T3 Code" : bin;

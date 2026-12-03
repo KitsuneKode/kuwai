@@ -376,6 +376,18 @@ def test_bad_rows_from_depot_are_dropped(tmp_path):
     assert out["disks"][0]["state"] == "unknown" and out["disks"][0]["pct"] == 40
 
 
+def test_a_nearly_full_disk_is_critical_with_or_without_a_limit(tmp_path):
+    rows = {"disks": [{"mount": "/", "size": 100, "used": 98, "free": 2, "pct": 98, "limit": 80, "days": 0},
+                      {"mount": "/srv/scratch", "size": 100, "used": 97, "free": 3, "pct": 97},
+                      {"mount": "/srv/depot", "size": 100, "used": 96, "free": 4, "pct": 96}]}
+    only = fake_depot(tmp_path, "cat <<'J'\n" + json.dumps(rows) + "\nJ\n")
+    out = run(tmp_path, "disks", path=str(only))
+    assert [d["state"] for d in out["disks"]] == ["critical", "critical", "unknown"]
+    env = {"HOME": str(tmp_path), "PATH": str(only)}
+    text = subprocess.run([str(BIN), "disks", "--text"], capture_output=True, text=True, env=env, timeout=60).stdout
+    assert text.count("almost full") == 2
+
+
 def test_disk_text_says_limit_and_pace_without_paths(tmp_path):
     only = fake_depot(tmp_path, "cat <<'J'\n" + json.dumps(DEPOT_OUT) + "\nJ\n")
     env = {"HOME": str(tmp_path), "PATH": str(only)}

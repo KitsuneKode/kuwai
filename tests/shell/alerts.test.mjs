@@ -5,12 +5,7 @@ import * as DiskHealth from '../../shell/services/diskHealth.mjs';
 
 // services/Alerts.qml's commit(): what earns the island's orange pill.
 function alerts(v) {
-  const s = functions('shell/services/Alerts.qml', ['commit'], {
-    active: [], shown: {}, hot: 0, batteryLow: false, banner: null,
-    bannerFor: { restart() {} }, Screens: { focusedName: '' }, Sizes, DiskHealth,
-  });
-  s.commit(v);
-  return s.active.map(a => a.id);
+  return run(v).active.map(a => a.id);
 }
 const GB = 1048576;     // /proc/meminfo counts kB
 
@@ -22,27 +17,62 @@ test('a full swap while memory is short is', () => {
   expect(alerts({ MemTotal: 23 * GB, MemAvailable: 3 * GB, SwapTotal: 18 * GB, SwapFree: 1 * GB })).toContain('swap');
 });
 
-function run(v) {
-  const s = functions('shell/services/Alerts.qml', ['commit'], {
-    active: [], shown: {}, hot: 0, batteryLow: false, banner: null,
-    bannerFor: { restart() {} }, Screens: { focusedName: '' }, Sizes, DiskHealth,
+function run(v, extra = {}) {
+  const s = functions('shell/services/Alerts.qml', ['commit', 'tellDisks'], {
+    active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, kept: 0,
+    keepDisks() { this.kept++; },
+    Moments: { settled: true, now: null, card: null },
+    bannerFor: { restart() {} }, Screens: { focusedName: '' }, Sizes, DiskHealth, ...extra,
   });
+  s.keepDisks = () => { s.kept++; };
   s.commit(v);
   return s;
 }
 const calm = { MemTotal: 23 * GB, MemAvailable: 13 * GB };
 const depot = { mount: '/d', name: 'Depot', total: 2e11, used: 1.2e11, free: 8e10, pct: 60, limit: 80, perWeek: 3e9, days: 9 };
 
-test('a disk near its limit is a mark at rest, never a banner', () => {
+test('a disk near its limit is a mark at rest, told once', () => {
   const s = run({ ...calm, trend: [depot] });
   expect(s.active.map(a => a.id)).toEqual(['disk-trend:/d']);
+  expect(s.banner.title).toBe('Depot disk at 60%');
+  expect(s.banner.detail).toBe('Limit in 9 days · +3 GB a week');
+  expect(s.diskTold).toEqual({ '/d': 1 });
+  expect(s.kept).toBe(1);
+  s.banner = null;
+  s.commit({ ...calm, trend: [depot] });
   expect(s.banner).toBe(null);
+  expect(s.kept).toBe(1);
+});
+
+test('told before a restart is not told again', () => {
+  const s = run({ ...calm, trend: [depot] }, { diskTold: { '/d': 1 } });
+  expect(s.active.map(a => a.id)).toEqual(['disk-trend:/d']);
+  expect(s.banner).toBe(null);
+  expect(s.kept).toBe(0);
+});
+
+test('a disk notice waits for the session to settle and for the island to be free', () => {
+  const s = run({ ...calm, trend: [depot] }, { Moments: { settled: false } });
+  expect(s.banner).toBe(null);
+  expect(s.diskTold).toEqual({});
+  s.Moments = { settled: true };
+  s.commit({ ...calm, trend: [depot] });
+  expect(s.banner.id).toBe('disk-trend:/d');
+});
+
+test('the minute reads every disk: a full Depot is loud, by its name', () => {
+  const s = run({ ...calm, trend: [depot], disks: [{ mount: '/', use: 50, free: 9e10, total: 2e11, used: 1e11 }, { mount: '/d', use: 95, free: 9e9, total: 2e11, used: 1.9e11 }] });
+  expect(s.active.map(a => a.id)).toEqual(['disk:/d']);
+  expect(s.banner.title).toBe('Depot disk at 95%');
+  expect(s.banner.detail).toBe('Almost full · 9 GB free');
 });
 
 test('a loud alert still banners beside a quiet one', () => {
-  const s = run({ ...calm, trend: [depot], disks: [{ mount: '/', use: 95, free: '9 GB' }] });
+  const s = run({ ...calm, trend: [depot], disks: [{ mount: '/', use: 95, free: 9e9, total: 2e11, used: 1.9e11 }] });
   expect(s.active.map(a => a.id)).toEqual(['disk:/', 'disk-trend:/d']);
   expect(s.banner.id).toBe('disk:/');
+  expect(s.banner.title).toBe('2 disks need room');
+  expect(s.banner.detail).toBe('System: almost full');
 });
 
 test('no trend read yet is no notice', () => {
