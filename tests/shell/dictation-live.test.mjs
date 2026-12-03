@@ -152,6 +152,25 @@ describe('the waveform', () => {
   });
 });
 
+describe('a terminal take shows its words at once', () => {
+  test('terminals never show words in the field, so the pill does not wait for them', () => {
+    for (const cls of ['kitty', 'foot', 'footclient', 'Alacritty', 'org.wezfurlong.wezterm', 'com.mitchellh.ghostty', 'org.kde.konsole', 'xterm'])
+      expect(D.wordsWaitFor(cls)).toBe(0);
+  });
+  test('a window that may show words in the field keeps the wait', () => {
+    for (const cls of ['firefox', 'com.t3tools.T3Code', 'org.gnome.TextEditor', 'code', 'stack', ''])
+      expect(D.wordsWaitFor(cls)).toBe(D.WORDS_WAIT_MS);
+    expect(D.wordsWaitFor(null)).toBe(D.WORDS_WAIT_MS);
+    expect(D.wordsWaitFor(undefined)).toBe(D.WORDS_WAIT_MS);
+  });
+  test('the island opens the words without the timer for a terminal, and knows the take\'s window class', () => {
+    const live = readFileSync(new URL('../../shell/services/DictationLive.qml', import.meta.url), 'utf8');
+    expect(live).toContain('const wait = D.wordsWaitFor(targetClass);');
+    expect(live).toContain('if (wait <= 0) { wordsWait.stop(); wordsOpen = true; return; }');
+    expect(live).toContain('root.targetClass = String(w.class || "");');
+  });
+});
+
 describe('wiring', () => {
   const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
   test('the pill owns every take by default; the island hosts them only when chosen', () => {

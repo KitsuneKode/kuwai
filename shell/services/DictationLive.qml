@@ -23,6 +23,7 @@ Singleton {
     property string takeId: ""
     property real since: 0
     property string app: ""
+    property string targetClass: ""
     property string screen: ""
     property string seatScreen: ""
     readonly property string takeScreen: seatScreen !== "" && Screens.present(seatScreen) ? seatScreen : Screens.focusedName || screen
@@ -147,7 +148,8 @@ Singleton {
         privateTake = sensitiveFile.present();
         if (armed) {
             const t = Hyprland.activeToplevel;
-            app = t ? appFor(String((t.lastIpcObject && t.lastIpcObject.class) || (t.wayland && t.wayland.appId) || "")) : "";
+            targetClass = t ? String((t.lastIpcObject && t.lastIpcObject.class) || (t.wayland && t.wayland.appId) || "") : "";
+            app = appFor(targetClass);
         } else adopt();
     }
     function keep() {
@@ -221,11 +223,13 @@ Singleton {
     }
     function gateWords() {
         if (wordsOpen || fieldTake || !Activities.voxText || !Activities.voxActive) return;
+        const wait = D.wordsWaitFor(targetClass);
+        if (wait <= 0) { wordsWait.stop(); wordsOpen = true; return; }
+        wordsWait.interval = wait;
         if (!wordsWait.running) wordsWait.restart();
     }
     Timer {
         id: wordsWait
-        interval: D.WORDS_WAIT_MS
         onTriggered: {
             Activities.voxRecheckField();
             if (Activities.voxInField) root.fieldTake = true;
@@ -372,11 +376,12 @@ Singleton {
         onLoaded: {
             let w = {};
             try { w = JSON.parse(text() || "{}") || {}; } catch (e) { w = {}; }
-            root.app = root.appFor(String(w.class || ""));
+            root.targetClass = String(w.class || "");
+            root.app = root.appFor(root.targetClass);
             const t = w.address ? Hyprland.toplevels.values.find(x => D.sameWindow(x.address, w.address)) : null;
             if (t && t.monitor && t.monitor.name) root.screen = t.monitor.name;
         }
-        onLoadFailed: root.app = ""
+        onLoadFailed: { root.app = ""; root.targetClass = ""; }
     }
 
     readonly property var pwSource: PwState.defaultSource

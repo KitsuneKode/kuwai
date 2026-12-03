@@ -1,4 +1,5 @@
 // @ts-check
+import { TERMINAL } from "../modules/voxtype/voxRing.mjs";
 
 /**
  * @typedef {{ n: number, say: string }} DoOption
@@ -27,6 +28,11 @@
  */
 
 export const WORDS_WAIT_MS = 400;
+
+/** @param {string | null | undefined} cls @returns {number} */
+export function wordsWaitFor(cls) {
+    return TERMINAL.test(String(cls || '')) ? 0 : WORDS_WAIT_MS;
+}
 export const QUIET_AFTER_MS = 3000;
 export const SILENT_AFTER_MS = 2500;
 export const SPEECH = 0.3;
