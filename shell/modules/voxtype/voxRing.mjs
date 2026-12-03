@@ -39,6 +39,13 @@
  * }} PillWish
  */
 
+export const LOOK_MS = 60;
+
+/** @param {({ lastIpcObject?: unknown } | null | undefined)[] | null | undefined} list @returns {any[]} */
+export function ipcObjects(list) {
+    return (list || []).map(x => (x && x.lastIpcObject && typeof x.lastIpcObject === 'object' ? x.lastIpcObject : null)).filter(x => x);
+}
+
 export const FLOOR_DB = -72;
 export const SPAN_DB = 18;
 

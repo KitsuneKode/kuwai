@@ -68,8 +68,8 @@ Scope {
     readonly property string runtime: Paths.runtime
     property string address: ""
     property var box: null
-    property int border: 3
-    property int rounding: 25
+    readonly property int border: Theme.hyprBorder
+    readonly property int rounding: Theme.hyprRounding
     readonly property int gap: 3
     readonly property int stroke: 3
     readonly property color tint: shownKind === "private" ? (light ? Theme.inkOnLight : Theme.textPrimary) : Theme.dictation[VoxRing.RING_TONE[shownKind]]
@@ -154,9 +154,7 @@ Scope {
     onWishChanged: wishFile.setText(wish + "\n")
     Timer { interval: 1500; running: true; onTriggered: wishFile.setText(root.wish + "\n") }
 
-    function read(address, clients, monitors, rnd, bsz) {
-        if (rnd && rnd.int !== undefined) rounding = rnd.int;
-        if (bsz && bsz.int !== undefined) border = bsz.int;
+    function read(address, clients, monitors) {
         box = VoxRing.place(address, clients, monitors, { border: border, rounding: rounding, gap: gap, stroke: stroke });
         obstacles = box ? VoxRing.others(address, clients, monitors, box.monitor) : [];
         fresh = true;
@@ -174,25 +172,31 @@ Scope {
         drawn = b;
         for (const [s, v] of [[gx, b.x], [gy, b.y], [gw, b.w], [gh, b.h]]) { if (jump) s.snap(v); else s.target = v; }
     }
-    Timer { id: look; interval: 60; onTriggered: root.lookNow() }
+    Timer { id: look; interval: VoxRing.LOOK_MS; onTriggered: root.lookNow() }
+    Timer { id: settleRead; interval: VoxRing.LOOK_MS; onTriggered: root.readNow() }
     function lookNow() {
         if (!on || !address) return;
-        if (where.running) look.restart();
-        else where.running = true;
+        askedAt = Date.now();
+        Hyprland.refreshMonitors();
+        Hyprland.refreshToplevels();
+        settleRead.restart();
     }
-    Process {
-        id: where
-        onRunningChanged: if (running) root.askedAt = Date.now()
-        command: ["sh", "-c", 'hyprctl clients -j; printf "\\036"; hyprctl monitors -j; printf "\\036"; hyprctl getoption decoration:rounding -j; printf "\\036"; hyprctl getoption general:border_size -j']
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let parts = [];
-                const mine = root.askedAt >= root.takeAt;
-                try { parts = text.split("\x1e").map(p => JSON.parse(p)); } catch (e) { root.box = null; root.fresh = mine; return; }
-                root.read(root.address, parts[0], parts[1], parts[2], parts[3]);
-                root.fresh = mine;
-            }
-        }
+    function readNow() {
+        if (!on || !address) return;
+        const mine = askedAt >= takeAt;
+        read(address, VoxRing.ipcObjects(Hyprland.toplevels.values), VoxRing.ipcObjects(Hyprland.monitors.values));
+        fresh = mine;
+    }
+    readonly property var targetTop: on && address ? Hyprland.toplevels.values.find(t => D.sameWindow(t.address, address)) || null : null
+    Connections {
+        target: root.targetTop
+        enabled: root.on
+        function onLastIpcObjectChanged() { settleRead.restart(); }
+    }
+    Connections {
+        target: Theme
+        function onHyprRoundingChanged() { if (root.on) root.readNow(); }
+        function onHyprBorderChanged() { if (root.on) root.readNow(); }
     }
     // A window moving or the workspace changing while a take is on.
     Connections {
