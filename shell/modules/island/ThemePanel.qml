@@ -889,12 +889,23 @@ FocusScope {
                 onPicked: id => picker.lockSurface = id
             }
         }
-        Segmented {
+        Column {
             visible: picker.mode === "live"
             width: parent.width
-            options: [{ id: "", label: "All displays" }].concat(picker.liveDisplays.map(name => ({ id: name, label: name })))
-            current: picker.liveOutput
-            onPicked: output => picker.liveOutput = output
+            spacing: Theme.s1
+            Label {
+                visible: Theme.textScale <= 1.5
+                width: parent.width
+                elide: Text.ElideRight
+                text: "Play on"
+                size: Theme.tSub; weight: Theme.wMedium; color: Theme.textSecondary
+            }
+            Segmented {
+                width: parent.width
+                options: [{ id: "", label: "All displays" }].concat(picker.liveDisplays.map(name => ({ id: name, label: name })))
+                current: picker.liveOutput
+                onPicked: output => picker.liveOutput = output
+            }
         }
         Column {
             visible: picker.mode === "wallpapers" && picker.canTargetScreen
@@ -1065,7 +1076,7 @@ FocusScope {
                     Behavior on opacity { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 }
                 Rectangle {
-                    visible: !!card.modelData.interactive || !!card.modelData.pond
+                    visible: !!card.modelData.interactive || (!!card.modelData.pond && KoiRender.state !== "rendering")
                     anchors { left: parent.left; bottom: parent.bottom; margins: Theme.s2 }
                     width: pondBadgeLbl.implicitWidth + Theme.s3
                     height: pondBadgeLbl.implicitHeight + Theme.s1

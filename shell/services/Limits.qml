@@ -219,10 +219,10 @@ Singleton {
     // session or weekly limit is spent ("Limited") is left out; the Usage
     // panel still lists it, with when it's back.
     readonly property var usable: perAccount.filter(e => !(e.session && e.session.out) && !(e.weekly && e.weekly.out))
-    readonly property var usageCard: L.usageCard(perAccount.map(e => ({
+    readonly property var usageGlance: L.usageGlance(perAccount.map(e => ({
         id: String(e.pid || ""), brand: e.brand, name: e.label !== e.name ? e.name + " · " + e.label : e.name,
         windows: [e.session, e.weekly].filter(w => !!w).map(w => ({ label: w.label, used: 1 - w.left, resetsAt: w.window.resetsAt || 0, out: w.out, near: w.near }))
-    })), now, 6)
+    })), now, 4)
     // One entry per agent for the hover view: its worst window, what's left.
     readonly property var perAgent: {
         const by = {};
@@ -335,7 +335,7 @@ Singleton {
         // a full green ring), the way the island shows any live gauge.
         // A reset says who's back ("Claude is back · weekly"), not "reset".
         const reset = value === "reset";
-        Moments.show({ kind: "limit:" + x.key, image: brandFor(x.provider), glyph: "\u{f029a}",
+        Moments.show({ kind: "limit:" + x.key, image: brandFor(x.provider), glyph: "gauge",
                        label: reset ? providerShort(x.provider) + " is back" : x.name,
                        value: reset ? windowLabel(x.window).toLowerCase() : value,
                        ring: reset ? 1 : x.used, tone: reset ? Theme.green : tone }, ms);
@@ -385,7 +385,7 @@ Singleton {
         for (const k of Object.keys(t)) {
             if (seen[k] || !t[k].resetsAt || t[k].resetsAt > now) continue;
             if (t[k].exhausted && !Notifs.muted)
-                Moments.show({ kind: "limit:" + k, glyph: "\u{f029a}", label: t[k].name, value: "reset", ring: 1, tone: Theme.green }, 2800);
+                Moments.show({ kind: "limit:" + k, glyph: "gauge", label: t[k].name, value: "reset", ring: 1, tone: Theme.green }, 2800);
             delete t[k];
             changed = true;
         }

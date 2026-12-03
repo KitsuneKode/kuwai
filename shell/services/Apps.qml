@@ -89,7 +89,7 @@ Singleton {
     }
 
     function failed(name) {
-        Moments.show({ kind: "launch", glyph: "\u{f0026}", label: "Couldn’t open " + (name || "the app"), value: "", ring: -1, tone: Theme.orange }, 3200);
+        Moments.show({ kind: "launch", glyph: "warning", label: "Couldn’t open " + (name || "the app"), value: "", ring: -1, tone: Theme.orange }, 3200);
     }
 
     Component {

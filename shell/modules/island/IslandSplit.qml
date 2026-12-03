@@ -1475,6 +1475,7 @@ Item {
                 readonly property bool isHiddenR: kind === "hidden-right"
                 readonly property bool isHidden: isHiddenL || isHiddenR
                 readonly property bool isStack: kind === "stack" && !!split.heldStack
+                readonly property bool isLimits: kind === "limits"
                 readonly property Item anchorPill: isHiddenL ? leftBud
                     : isHiddenR ? rightBud
                     : isStack ? split.pillOf(split.heldStack.front)
@@ -1711,22 +1712,15 @@ Item {
                         }));
                     }
                     const toneOf = t => t === "out" ? Theme.redText : t === "near" ? Theme.orange : Theme.textSecondary;
-                    const limitRows = [];
-                    for (const g of Limits.usageCard.groups) {
-                        limitRows.push({ source: g.brand || "", icon: "timer", title: g.name, state: "", loud: g.tone !== "", tone: toneOf(g.tone), limit: { id: g.id } });
-                        for (const l of g.lines) limitRows.push({
-                            nested: true, source: "", glyph: "", icon: "clock-countdown",
-                            title: l.label,
-                            state: (l.tone === "out" ? "Out" : (100 - l.leftPct) + "% used") + (l.reset ? " · " + l.reset : ""),
-                            loud: l.tone !== "", tone: toneOf(l.tone),
-                            bar: Math.max(0, Math.min(1, 1 - l.left)),
-                            barTone: l.tone === "out" ? Theme.red : l.tone === "near" ? Theme.orange : Qt.alpha(Theme.textPrimary, 0.72),
-                            limit: { id: g.id }
-                        });
-                    }
-                    return limitRows;
+                    return Limits.usageGlance.rows.map(r => ({
+                        source: r.brand || "", glyph: "", icon: "timer",
+                        title: r.name + " · " + r.line.label,
+                        state: (r.line.tone === "out" ? "Out" : (100 - r.line.leftPct) + "% used") + (r.line.reset ? " · " + r.line.reset : ""),
+                        loud: r.tone !== "", tone: toneOf(r.tone),
+                        limit: { id: r.id }
+                    }));
                 }
-                readonly property int more: isStack ? 0 : isMin ? Math.max(0, split.minimized.length - 6) : isAgents ? fanData.more : isSys ? Math.max(0, Alerts.active.length - 6) : (isUpdates || isMusic || isCaffeine || isCustom || isHidden) ? 0 : Limits.usageCard.more
+                readonly property int more: isStack ? 0 : isMin ? Math.max(0, split.minimized.length - 6) : isAgents ? fanData.more : isSys ? Math.max(0, Alerts.active.length - 6) : (isUpdates || isMusic || isCaffeine || isCustom || isHidden) ? 0 : Limits.usageGlance.more
                 readonly property string footerLabel: isSys ? "Open System"
                     : isUpdates ? (Sweep.fresh && !Updates.fresh && !Updates.running ? "Open Cleanup" : "Open Updates")
                     : isMusic ? "Now Playing"
@@ -1734,6 +1728,7 @@ Item {
                     : isHidden && (isHiddenL ? split.hiddenLeft : split.hiddenRight) > 1 ? "Show all (" + (isHiddenL ? split.hiddenLeft : split.hiddenRight) + ")"
                     : isMin && split.minimized.length > 1 ? "Restore all (" + split.minimized.length + ")"
                     : more > 0 ? ("+" + more + " more · Open " + (isAgents ? "Agents" : "Usage"))
+                    : isLimits ? "Open Usage"
                     : ""
                 readonly property string footerAltLabel: isMusic ? (Media.playing ? "Pause" : "Play")
                     : isCaffeine ? "Display"

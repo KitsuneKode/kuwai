@@ -32,6 +32,7 @@ import "../../services/proximity.js" as Proximity
 import "state.mjs" as IslandState
 import "panelSwipe.mjs" as PanelSwipe
 import "islandGestures.mjs" as IslandGestures
+import "wheelFlick.mjs" as Flick
 import "../../services/dictationLive.mjs" as DL
 
 Scope {
@@ -612,14 +613,21 @@ Scope {
             }
             function panelLet(vy) {
                 panelTracking = false;
-                if (!panelHere || !PanelSwipe.closes(pull, vy, Theme.swipeThreshold, Theme.swipeFlick)) { pull = 0; return; }
+                if (!panelHere || !PanelSwipe.closes(pull, vy, Theme.swipeThreshold, Theme.swipeFlick)) { pull = 0; return false; }
                 committing = true;
                 sh.value = sh.value - pull;
                 sh.velocity = Math.min(0, vy * 1000);
                 pull = 0;
                 committing = false;
                 Island.close();
+                return true;
             }
+            property var foldTail: null
+            function foldedByWheel() {
+                foldTail = Flick.folded(Date.now(), 1);
+                foldTailEnd.restart();
+            }
+            Timer { id: foldTailEnd; interval: Flick.TAIL_GAP_MS; onTriggered: win.foldTail = null }
             property real wheelUp: 0
             property real wheelV: 0
             property int wheelSeq: 0
@@ -644,7 +652,7 @@ Scope {
                 win.wheelUp = 0;
                 win.wheelV = 0;
                 win.wheelOwner = "";
-                win.panelLet(v);
+                if (win.panelLet(v)) win.foldedByWheel();
             }
             function scrollableInfo(item, x, y) {
                 if (!item || !item.visible || x < 0 || y < 0 || x > item.width || y > item.height) return null;
@@ -695,6 +703,7 @@ Scope {
             }
             function glanceRelease(dy, v) {
                 glanceDragging = false;
+                const folds = !(dy > 28 || v > Theme.swipeFlick) && (dy < -18 || v < -Theme.swipeFlick);
                 if (dy > 28 || v > Theme.swipeFlick) {
                     committing = true;
                     sh.value = sh.value - pull;
@@ -711,6 +720,7 @@ Scope {
                     pushed = true;
                     grown = false;
                 } else pull = 0;
+                return folds;
             }
             property real glanceWheelUp: 0
             property real glanceWheelV: 0
@@ -733,7 +743,7 @@ Scope {
                     const d = -win.glanceWheelUp, v = win.glanceWheelV;
                     win.glanceWheelUp = 0;
                     win.glanceWheelV = 0;
-                    win.glanceRelease(d, v);
+                    if (win.glanceRelease(d, v)) win.foldedByWheel();
                 }
             }
             function glanceWheel(up) {
@@ -1172,6 +1182,26 @@ Scope {
                 Accessible.name: "Close " + Island.titleOf(win.shownPanel)
                 Accessible.onPressAction: Island.close()
             }
+            MouseArea {
+                id: foldTailCatch
+                anchors.fill: parent
+                z: 900
+                enabled: win.foldTail !== null
+                acceptedButtons: Qt.NoButton
+                hoverEnabled: false
+                onWheel: wheel => {
+                    const devType = wheel.device ? wheel.device.type : 0;
+                    const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
+                    if (!touch) { wheel.accepted = false; return; }
+                    const phased = wheel.phase !== Qt.NoScrollPhase;
+                    const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
+                    const r = Flick.swallow(win.foldTail, Date.now(), up, wheel.phase);
+                    win.foldTail = r.tail;
+                    if (r.tail) foldTailEnd.restart();
+                    else foldTailEnd.stop();
+                    wheel.accepted = r.swallow;
+                }
+            }
             Item {
                 id: frame
                 // Under the screensaver nothing here is seen: hidden, its
@@ -1247,7 +1277,7 @@ Scope {
                     interval: 80
                     onTriggered: {
                         if (!win.cardHere) { cardWheel.sum = 0; return; }
-                        if (win.pull >= Theme.swipeThreshold * 0.65) win.pushBack(-600);
+                        if (win.pull >= Theme.swipeThreshold * 0.65) { win.pushBack(-600); win.foldedByWheel(); }
                         else win.pull = 0;
                         cardWheel.sum = 0;
                     }

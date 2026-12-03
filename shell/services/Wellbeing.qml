@@ -43,7 +43,7 @@ Singleton {
         const every = Math.max(20, Settings.breakMins || 50);
         if (mins < every || Date.now() - lastNudge < 20 * 60000) return;
         lastNudge = Date.now();
-        Moments.show({ kind: "break", glyph: "\u{f0645}", label: "Time for a break",
+        Moments.show({ kind: "break", glyph: "person-simple-walk", label: "Time for a break",
                        value: (mins >= 60 ? Math.floor(mins / 60) + " h " + (mins % 60 ? mins % 60 + " min" : "") : mins + " min") + " on screen",
                        ring: -1, tone: Theme.green }, 5000);
     }
@@ -65,7 +65,7 @@ Singleton {
         if (!night || sleepSaid >= 3 || holdOff || here.isIdle || Date.now() - sleepLast < 45 * 60000) return;
         sleepSaid++;
         sleepLast = Date.now();
-        Moments.show({ kind: "sleep", glyph: "\u{f0594}", label: sleepSaid === 1 ? "It's late" : "Still up",
+        Moments.show({ kind: "sleep", glyph: "moon-stars", label: sleepSaid === 1 ? "It's late" : "Still up",
                        value: sleepSaid === 1 ? "time to wind down" : Dates.time(d),
                        ring: -1, tone: Theme.indigo }, sleepSaid === 1 ? 5000 : 3600);
     }

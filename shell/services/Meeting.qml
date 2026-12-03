@@ -169,7 +169,7 @@ Singleton {
     }
 
     function say(words, tone) {
-        Moments.show({ kind: "meeting", glyph: "\u{f036c}", label: words, value: "", ring: -1, tone: tone || Theme.textPrimary }, 4000);
+        Moments.show({ kind: "meeting", glyph: "microphone", label: words, value: "", ring: -1, tone: tone || Theme.textPrimary }, 4000);
     }
 
     function start(o) {

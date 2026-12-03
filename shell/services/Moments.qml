@@ -52,7 +52,7 @@ Singleton {
     }
     IpcHandler {
         target: "moment"
-        function say(text: string): void { root.show({ kind: "note", glyph: "\u{f0e09}", label: String(text).slice(0, 80), value: "", ring: -1, tone: Theme.textPrimary }, 1600); }
+        function say(text: string): void { root.show({ kind: "note", glyph: "chat-text", label: String(text).slice(0, 80), value: "", ring: -1, tone: Theme.textPrimary }, 1600); }
     }
     function show(m, ms) {
         if (!allowed(m)) return;
@@ -201,9 +201,9 @@ Singleton {
     function noteDevice(key, on) { deviceNews(key, on, true); }
 
     readonly property var kindGlyph: ({
-        earbuds: "\u{f184f}", iem: "\u{f184f}", headphones: "\u{f02cb}", speaker: "\u{f04c3}", car: "\u{f010b}",
-        mouse: "\u{f037d}", keyboard: "\u{f030c}", gamepad: "\u{f0296}", phone: "\u{f011c}", watch: "\u{f0897}",
-        usb: "\u{f0553}", laptop: "\u{f0322}", display: "\u{f0f5f}", bluetooth: "\u{f00af}"
+        earbuds: "ear", iem: "ear", headphones: "headphones", speaker: "speaker-high", car: "car",
+        mouse: "mouse", keyboard: "keyboard", gamepad: "game-controller", phone: "device-mobile", watch: "watch",
+        usb: "usb", laptop: "laptop", display: "monitor", bluetooth: "bluetooth"
     })
     // BlueZ calls most audio gear "audio-headset" (earbuds and speakers
     // alike), so the name decides first; devices.json beats both.
@@ -404,7 +404,7 @@ Singleton {
         const s = MomentsLogic.awaySummary(awayCounts(since));
         if (!s) return false;
         const open = scr => s.opens === "agents" ? Island.open("agents", scr || "", "pointer", "island") : Notifs.toggleCenter("notifications", "pointer", scr || "");
-        show({ kind: "away", glyph: "\u{f02da}", label: s.label, value: s.value, ring: -1,
+        show({ kind: "away", glyph: "clock-counter-clockwise", label: s.label, value: s.value, ring: -1,
                tone: s.tone === "attention" ? Theme.orange : s.tone === "caution" ? Theme.orange : Theme.green,
                go: () => open(""), list: open, dismiss: () => {} }, 9000);
         return true;
@@ -444,7 +444,7 @@ Singleton {
     }
     function focusMoment() {
         if (!root.armed || !Notifs.loaded) return;
-        root.show({ kind: "focus", glyph: "\u{f0594}", label: "Do Not Disturb", value: focusMomentValue(), ring: -1, tone: Theme.focus }, 2400);
+        root.show({ kind: "focus", glyph: "moon-stars", label: "Do Not Disturb", value: focusMomentValue(), ring: -1, tone: Theme.focus }, 2400);
     }
 
     // ── Caffeine (Super+\, Super+Shift+C, Controls, the cup) ───────────
@@ -453,7 +453,7 @@ Singleton {
         target: Caffeine
         function onOnChanged() {
             if (!root.armed || !Caffeine.loaded) return;
-            root.show({ kind: "caffeine", glyph: "\u{f0176}", label: "Caffeine", value: Caffeine.on ? "On" : "Off", ring: -1, tone: Caffeine.on ? Theme.yellow : Theme.textSecondary }, 2400);
+            root.show({ kind: "caffeine", glyph: "coffee", label: "Caffeine", value: Caffeine.on ? "On" : "Off", ring: -1, tone: Caffeine.on ? Theme.yellow : Theme.textSecondary }, 2400);
         }
     }
 
@@ -473,10 +473,10 @@ Singleton {
                 const key10 = e.start + "|" + e.title + "|10", key0 = e.start + "|" + e.title + "|0";
                 if (left > 0 && left <= 10 * 60000 && left > 8 * 60000 && !root.announced[key10]) {
                     root.announced[key10] = true;
-                    root.show({ kind: "event", glyph: "\u{f00ed}", label: e.title, value: "in " + Math.ceil(left / 60000) + " min", ring: -1, tone: Theme.textPrimary }, 6000);
+                    root.show({ kind: "event", glyph: "calendar-blank", label: e.title, value: "in " + Math.ceil(left / 60000) + " min", ring: -1, tone: Theme.textPrimary }, 6000);
                 } else if (left <= 0 && left > -60000 && !root.announced[key0]) {
                     root.announced[key0] = true;
-                    root.show({ kind: "event", glyph: "\u{f00ed}", label: e.title, value: "Now", ring: -1, tone: Theme.green }, 6000);
+                    root.show({ kind: "event", glyph: "calendar-blank", label: e.title, value: "Now", ring: -1, tone: Theme.green }, 6000);
                 }
             }
         }
@@ -505,7 +505,7 @@ Singleton {
         const on = !UPower.onBattery;
         const holding = on && (b.state === UPowerDeviceState.PendingCharge || b.state === UPowerDeviceState.FullyCharged);
         const est = on ? (b.timeToFull > 0 ? "Full in " + duration(b.timeToFull) : "") : (b.timeToEmpty > 0 ? duration(b.timeToEmpty) + " left" : "");
-        return { key: "power", glyph: on ? "\u{f06a5}" : "\u{f06a6}", image: "", link: "", battery: root.pct / 100,
+        return { key: "power", glyph: on ? "plugs-connected" : "plugs", image: "", link: "", battery: root.pct / 100,
                  title: !on ? "On Battery" : holding ? (b.state === UPowerDeviceState.FullyCharged ? "Fully Charged" : "Plugged In") : "Charging",
                  state: on ? "Connected" : "Disconnected", tone: on ? Theme.green : Theme.textSecondary, gone: !on,
                  detail: [holding ? "Running on power, battery at rest" : est, PowerMode.switchedLately() ? PowerMode.label : ""].filter(x => x).join(" · "),
@@ -570,7 +570,7 @@ Singleton {
                 const t = root.displays[name];
                 if (!t || !root.armed) return;
                 root.lastGone = { key: "display:" + name, at: Date.now() };
-                root.showCard({ key: "display:" + name, glyph: "\u{f0379}", image: "", title: t, state: "Disconnected",
+                root.showCard({ key: "display:" + name, glyph: "monitor", image: "", title: t, state: "Disconnected",
                                 tone: Theme.textSecondary, detail: "", battery: -1, gone: true, link: "" }, 3400);
                 powerAfterDisplay.restart();
             }
@@ -586,7 +586,7 @@ Singleton {
             const t = root.displayTitle(name);
             const d = Object.assign({}, root.displays); d[name] = t.title; root.displays = d;
             if (!root.armed) return;
-            root.showCard({ key: "display:" + name, glyph: "\u{f0379}", image: "", title: t.title, state: "Connected",
+            root.showCard({ key: "display:" + name, glyph: "monitor", image: "", title: t.title, state: "Connected",
                             tone: Theme.green, detail: t.detail, battery: -1, gone: false, link: "",
                             open: () => Notifs.toggleCenter("controls", "pointer", Screens.focusedName) }, 4000);
             powerAfterDisplay.restart();
@@ -656,7 +656,7 @@ Singleton {
                 if (!root.armed) return;
                 const added = now.filter(x => !was.some(w => w.path === x.path));
                 const gone = was.filter(w => !now.some(x => x.path === w.path));
-                const glyph = d => d.removable ? "\u{f129e}" : "\u{f02ca}";
+                const glyph = d => d.removable ? "usb" : "hard-drive";
                 if (added.length) {
                     const d = added[added.length - 1];
                     root.showCard({ key: "drive:" + d.path, glyph: glyph(d), image: "", title: d.title, state: "Connected",
@@ -691,8 +691,8 @@ Singleton {
         if (c === NetworkConnectivity.Unknown) return;
         const now = c === NetworkConnectivity.Full || c === NetworkConnectivity.Limited || c === NetworkConnectivity.Portal;
         if (root.onlineKnown && now !== root.online && root.armed)
-            root.show(now ? { kind: "net", glyph: "\u{f05a9}", label: "Back online", value: "", ring: -1, tone: Theme.green }
-                          : { kind: "net", glyph: "\u{f05aa}", label: "Offline", value: "", ring: -1, tone: Theme.red }, now ? 2200 : 4000);
+            root.show(now ? { kind: "net", glyph: "wifi-high", label: "Back online", value: "", ring: -1, tone: Theme.green }
+                          : { kind: "net", glyph: "wifi-slash", label: "Offline", value: "", ring: -1, tone: Theme.red }, now ? 2200 : 4000);
         root.online = now;
         root.onlineKnown = true;
     }
@@ -714,7 +714,7 @@ Singleton {
         // A tool asking for a password in a pane (sudo, ssh, git, pacman…)
         // isn't an agent: say what it is, with a key, not a robot.
         if (item.agentTool || (ev && ev.source === "tool")) {
-            root.show({ kind: "agent", glyph: "\u{f0306}", label: "Password", value: name.toLowerCase() + " in kitty", ring: -1, tone: Theme.orange,
+            root.show({ kind: "agent", glyph: "key", label: "Password", value: name.toLowerCase() + " in kitty", ring: -1, tone: Theme.orange,
                         asks: true, go: () => Notifs.jumpTo(pane), list: root.openRecent }, 6000);
             return;
         }
@@ -729,7 +729,7 @@ Singleton {
         const who = name.charAt(0).toUpperCase() + name.slice(1);
         const id = item.event;
         root.show({
-            kind: "agent", image: Kittymux.brand(name) || item.icon, glyph: "\u{f06a9}",
+            kind: "agent", image: Kittymux.brand(name) || item.icon, glyph: "robot",
             label: tab && tab.toLowerCase() !== name.toLowerCase() ? who + " · " + tab : who,
             value: (needs ? (ev && ev.kind === "question" ? "Waiting" : "Needs you")
                     : st === "limited" ? "Hit a limit" : st === "error" ? "Error" : "Done"),
@@ -771,7 +771,7 @@ Singleton {
         const brand = ag ? Kittymux.brand(ag) : "";
         const t3Icon = item.icon || NotifAdapters.entryIcon("t3code") || (Kittymux.brandDir + "/t3.svg");
         show({
-            kind: "agent", image: brand || t3Icon, t3Badge: brand ? t3Icon : "", glyph: "\u{f06a9}",
+            kind: "agent", image: brand || t3Icon, t3Badge: brand ? t3Icon : "", glyph: "robot",
             label: t.length > 28 ? t.slice(0, 27).trim() + "…" : t,
             value: value, ring: -1,
             tone: tone === "critical" ? Theme.red : tone === "caution" ? Theme.orange : Theme.green,
@@ -788,7 +788,7 @@ Singleton {
         target: Timers
         // Done: a card with Repeat and Done (AlarmCard); a pomodoro moves on by itself.
         function onFinished(t) {
-            if (t.pomo) { root.show({ kind: "timer", glyph: "\u{f13ab}", label: t.label, value: "Done", ring: -1, tone: Theme.green }, 4000); return; }
+            if (t.pomo) { root.show({ kind: "timer", glyph: "timer", label: t.label, value: "Done", ring: -1, tone: Theme.green }, 4000); return; }
             const secs = Math.round((t.end - t.start) / 1000);
             root.showCard({ key: "timer", kind: "timer", id: t.id, title: t.label, sub: "Timer · " + Timers.label(secs) + " done",
                             act: { secondary: ["Repeat", () => Timers.start(secs, t.label)], primary: ["Done", () => {}] } }, 8000);
