@@ -307,6 +307,7 @@ Scope {
                     opacity: Theme.reduceMotion ? root.level : root.veiling || root.level >= 0.999 ? 1 : 0
                     focus: true
                     layer.enabled: root.veiling
+                    layer.smooth: true
                     layer.effect: ShaderEffect {
                         property color accent: Theme.accent
                         property vector2d size: Qt.vector2d(stage.width, stage.height)
