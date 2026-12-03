@@ -1,0 +1,328 @@
+"""How bin/kuwai-rehearse shares the machine and lives through a bad scene: the rehearsal slots
+(lib/rehearse/slot.py), --changed (lib/rehearse/changed.py), what a stage's log says
+(lib/rehearse/runlog.py) and the pass that retries a scene once (rehearse_pass), all without
+staging anything."""
+import importlib.machinery
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "lib"))
+from rehearse import changed, gate, runlog, slot  # noqa: E402
+import kuwai_leftovers as leftovers  # noqa: E402
+
+
+def rehearse_module():
+    loader = importlib.machinery.SourceFileLoader("kuwai_rehearse_run", str(ROOT / "bin/kuwai-rehearse"))
+    spec = importlib.util.spec_from_loader("kuwai_rehearse_run", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def test_the_slots_live_in_the_runtime_folder_or_the_cache():
+    assert slot.folder({"XDG_RUNTIME_DIR": "/run/user/7"}) == Path("/run/user/7/kuwai/rehearse-slots")
+    assert slot.folder({"HOME": "/home/x"}) == Path("/home/x/.cache/kw/rehearse-slots")
+
+
+def test_one_full_and_one_targeted_run_unless_the_owner_raises_it(tmp_path):
+    env = {"HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path / "config")}
+    assert slot.limit("full", env) == 1 and slot.limit("targeted", env) == 1
+    (tmp_path / "config/kuwai").mkdir(parents=True)
+    (tmp_path / "config/kuwai/rehearse-slots").write_text("full = 2\n")
+    assert slot.limit("full", env) == 2 and slot.limit("targeted", env) == 1
+    assert slot.limit("targeted", {**env, "KUWAI_REHEARSE_TARGETED_SLOTS": "3"}) == 3
+    assert slot.limit("full", {**env, "KUWAI_REHEARSE_FULL_SLOTS": "nonsense"}) == 1
+
+
+def test_a_second_full_run_finds_the_slot_taken_and_who_holds_it(tmp_path):
+    held = slot.try_take("full", "/runs/a", where=tmp_path, env={})
+    info = json.loads(held.read_text())
+    assert info["pid"] == os.getpid() and info["ticks"] == leftovers.start_ticks(os.getpid()) and info["out"] == "/runs/a"
+    with pytest.raises(slot.Busy) as busy:
+        slot.try_take("full", "/runs/b", where=tmp_path, env={})
+    assert slot.describe(busy.value) == "1 running: /runs/a"
+    other = slot.try_take("targeted", "/runs/c", where=tmp_path, env={})
+    slot.give_back(held)
+    assert not held.exists()
+    slot.try_take("full", "/runs/b", where=tmp_path, env={})
+    slot.give_back(other)
+
+
+def test_two_runs_never_write_to_one_folder_whatever_their_pool(tmp_path):
+    slot.try_take("targeted", "/runs/same", where=tmp_path, env={})
+    with pytest.raises(slot.Busy) as busy:
+        slot.try_take("full", "/runs/same", where=tmp_path, env={})
+    assert "/runs/same" in slot.describe(busy.value)
+
+
+def test_a_dead_holder_gives_its_slot_back(tmp_path):
+    gone = subprocess.Popen(["true"])
+    gone.wait()
+    (tmp_path / f"full-{gone.pid}.json").write_text(json.dumps({"pool": "full", "pid": gone.pid, "ticks": 1, "out": "/runs/dead"}))
+    (tmp_path / "full-1.json").write_text(json.dumps({"pool": "full", "pid": os.getpid(), "ticks": -5, "out": "/runs/reused"}))
+    held = slot.try_take("full", "/runs/new", where=tmp_path, env={})
+    assert sorted(p.name for p in tmp_path.glob("*.json")) == [held.name]
+
+
+def test_a_run_waits_for_a_slot_and_says_for_whom(tmp_path):
+    first = slot.try_take("full", "/runs/a", where=tmp_path, env={})
+    said, naps = [], []
+
+    def nap(_):
+        naps.append(1)
+        if len(naps) == 3:
+            first.unlink()
+
+    got = slot.take("full", "/runs/b", where=tmp_path, env={}, say=said.append, sleep=nap)
+    assert said == ["waiting for a rehearsal slot (1 running: /runs/a)"]
+    assert len(naps) == 3 and json.loads(got.read_text())["out"] == "/runs/b"
+
+
+def test_no_wait_says_who_holds_the_slot_instead(tmp_path, capsys, monkeypatch):
+    slot.try_take("full", "/runs/a", where=tmp_path, env={})
+    monkeypatch.setattr(slot, "folder", lambda env=None: tmp_path)
+    mod = rehearse_module()
+    ran = []
+    assert mod.with_slot("full", "/runs/b", True, lambda: ran.append(1)) == slot.NO_SLOT
+    assert not ran
+    assert "no rehearsal slot free (1 running: /runs/a)" in capsys.readouterr().err
+    assert mod.with_slot("targeted", "/runs/b", True, lambda: 7) == 7
+    assert not list(tmp_path.glob("targeted-*.json"))
+
+
+def test_a_rehearsal_runs_at_nice_10_in_the_idle_io_class(monkeypatch):
+    niced, ran = [], []
+
+    def nice(n):
+        niced.append(n)
+        return 0
+    monkeypatch.setattr(slot.shutil, "which", lambda name: "/usr/bin/" + name)
+    slot.lower_priority(run=lambda cmd, **kw: ran.append(cmd), nice=nice, pid=42)
+    assert niced == [0, 10]
+    assert ran == [["ionice", "-c", "3", "-p", "42"]]
+    niced.clear()
+    slot.lower_priority(run=lambda cmd, **kw: None, nice=lambda n: niced.append(n) or 15, pid=42)
+    assert niced == [0]
+
+
+def scenes():
+    return json.loads((ROOT / changed.SCENES).read_text())["scenes"]
+
+
+def test_a_change_to_one_panel_picks_its_scenes_and_not_the_others():
+    p = changed.plan(ROOT, scenes(), "base", ["shell/modules/island/UsagePanel.qml"])
+    assert not p.everything
+    assert any(i.startswith("usage/") for i in p.ids)
+    assert not any(i.startswith(("calendar/", "lock/", "voxring/")) for i in p.ids)
+    assert len(p.ids) < len(scenes()) / 4
+
+
+def test_the_island_scenes_that_open_a_panel_follow_that_panel():
+    ids = changed.plan(ROOT, scenes(), "base", ["shell/modules/island/SettingsPanel.qml"]).ids
+    opened = [s["id"] for s in scenes() if s["panel"] == "IslandBar" and ["Island", "panel", "settings"] in s.get("set", [])]
+    assert set(opened) <= set(ids)
+
+
+@pytest.mark.parametrize("path", ["shell/config/Theme.qml", "shell/components/ui/Card.qml", "tests/ui/rehearse.qml",
+                                  "lib/rehearse/gate.py", "bin/kuwai-rehearse", "bin/kuwai-ui-test"])
+def test_a_shared_file_rehearses_everything_and_says_why(path):
+    p = changed.plan(ROOT, scenes(), "base", [path, "shell/modules/island/UsagePanel.qml"])
+    assert p.everything and path in p.why and len(p.ids) == len(scenes())
+
+
+def test_a_change_outside_the_shell_rehearses_nothing():
+    assert changed.plan(ROOT, scenes(), "base", ["docs/design/REHEARSAL.md", "hypr/kuwai/binds.lua", changed.KNOWN]).ids == []
+
+
+def test_a_comment_that_names_a_file_is_not_a_dependency():
+    assert changed.code('Item { // IslandRest\n  text: "a // b" /* LockView */ }') == 'Item { \n  text: "a // b"  }'
+
+
+def git(repo, *args):
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True,
+                   env={"PATH": os.environ["PATH"], "HOME": str(repo), "GIT_CONFIG_NOSYSTEM": "1",
+                        "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"})
+
+
+def test_changed_files_and_scene_edits_come_from_git(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "tests/ui").mkdir(parents=True)
+    (repo / "shell/modules/island").mkdir(parents=True)
+    doc = {"seed": {}, "scenes": [{"id": "a/one", "name": "a", "panel": "APanel"}, {"id": "b/one", "name": "b", "panel": "BPanel"}]}
+    (repo / changed.SCENES).write_text(json.dumps(doc))
+    (repo / "shell/modules/island/APanel.qml").write_text("Item {}\n")
+    (repo / "shell/modules/island/BPanel.qml").write_text("Item {}\n")
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "base")
+    base = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    doc["scenes"][1]["props"] = {"x": 1}
+    (repo / changed.SCENES).write_text(json.dumps(doc))
+    (repo / "shell/modules/island/APanel.qml").write_text("Item { width: 2 }\n")
+    (repo / "shell/modules/island/New.qml").write_text("Item {}\n")
+    files = changed.changed_files(repo, base)
+    assert files == ["shell/modules/island/APanel.qml", "shell/modules/island/New.qml", changed.SCENES]
+    assert changed.plan(repo, doc["scenes"], base, files).ids == ["a/one", "b/one"]
+    doc["seed"] = {"x": 1}
+    (repo / changed.SCENES).write_text(json.dumps(doc))
+    p = changed.plan(repo, doc["scenes"], base, [changed.SCENES])
+    assert p.everything and "seed" in p.why
+
+
+LOG = "\n".join([
+    "\x1b[33m  WARN\x1b[0m before: TypeError: Property 'x' of object Foo_QMLTYPE_12(0x7f00) is not a function",
+    " DEBUG qml: REHEARSE_BEGIN a/one",
+    ' DEBUG qml: REHEARSE_PART a/one 0 {"id": "a/one", ',
+    ' DEBUG qml: REHEARSE_PART a/one 1 "texts": []}',
+    " DEBUG qml: REHEARSE_END a/one",
+    " WARN scene: @modules/island/IslandRest.qml[679:-1]: TypeError: Property 'settle' of object Spring_QMLTYPE_299(0x7ffb67a4f9c0) is not a function",
+    " WARN scene: @modules/island/IslandRest.qml[679:-1]: TypeError: Property 'settle' of object Spring_QMLTYPE_299(0x7ffb67a4ea00) is not a function",
+    " DEBUG qml: REHEARSE_BEGIN voxring/off",
+    " DEBUG qml: REHEARSE_FAULT voxring/off scene voxring/off: expected no window, got 1",
+    " DEBUG qml: REHEARSE_BEGIN b/one",
+    " DEBUG qml: REHEARSE_FAULT b/one scene b/one: BPanel opened no window",
+    " DEBUG qml: REHEARSE_BEGIN c/one",
+])
+
+
+def test_the_log_is_read_scene_by_scene():
+    log = runlog.parse(LOG)
+    assert log.frames == {"a/one": {"id": "a/one", "texts": []}}
+    assert log.begun == ["a/one", "voxring/off", "b/one", "c/one"]
+    assert log.faults["b/one"] == "scene b/one: BPanel opened no window"
+    assert log.errors == {"a/one": ["TypeError: Property 'settle' of object Spring(0x) is not a function (2 times)"]}
+    assert log.loose == ["TypeError: Property 'x' of object Foo(0x) is not a function"]
+
+
+def test_only_an_undrawn_frame_a_window_left_open_or_a_scene_never_reached_is_retried():
+    log = runlog.parse(LOG)
+    assert runlog.retry_reason("a/one", log, (400, 300)) is None
+    assert "never drawn" in runlog.retry_reason("a/one", log, (1, 1))
+    assert "expected no window" in runlog.retry_reason("voxring/off", log)
+    assert runlog.retry_reason("b/one", log) is None
+    assert "stopped" in runlog.retry_reason("c/one", log)
+    assert "stopped" in runlog.retry_reason("d/never", log)
+
+
+class FakeStage:
+    """Stages by script: each call answers with the next log, and pictures are sized by name."""
+
+    def __init__(self, logs, sizes):
+        self.logs, self.sizes, self.calls = list(logs), sizes, []
+
+    def __call__(self, doc, scale, out, motion="reduced"):
+        self.calls.append((out.name, [s["id"] for s in doc["scenes"]]))
+        return {"status": "PASS"}, runlog.parse(self.logs.pop(0))
+
+    def picture(self, out, sid):
+        from PIL import Image
+        size = self.sizes.get((out.name, sid), (440, 300))
+        return Image.new("RGB", size, (0, 0, 0))
+
+
+def staged(*ids, fault=None, error=None):
+    lines = []
+    for sid in ids:
+        lines.append(f"REHEARSE_BEGIN {sid}")
+        if fault and sid in fault:
+            lines.append(f"REHEARSE_FAULT {sid} {fault[sid]}")
+            continue
+        facts = {"id": sid, "panel": "P", "kind": "typical", "scale": 1, "w": 440, "h": 300, "wants": [440, 300],
+                 "texts": [], "targets": [], "scrolls": [], "waiting": 0, "wordless": True}
+        lines.append(f"REHEARSE_PART {sid} 0 {json.dumps(facts)}")
+        lines.append(f"REHEARSE_END {sid}")
+        if error and sid in error:
+            lines.append(f"WARN scene: TypeError: {error[sid]}")
+    return "\n".join(lines)
+
+
+def run_pass(tmp_path, monkeypatch, logs, sizes=None, ids=("a/one", "voxring/off", "b/one", "c/one")):
+    mod = rehearse_module()
+    fake = FakeStage(logs, sizes or {})
+    monkeypatch.setattr(mod, "picture", fake.picture)
+    faults, shots, flaky = mod.rehearse_pass([{"id": i} for i in ids], 1, "x1", "reduced", tmp_path, {}, [], staging=fake)
+    return ([f for f in faults if f.level == "fail"], shots, flaky), fake
+
+
+def test_a_scene_that_comes_right_on_its_retry_is_flaky_not_a_fault(tmp_path, monkeypatch):
+    (faults, shots, flaky), fake = run_pass(tmp_path, monkeypatch, [
+        staged("a/one", "voxring/off", "b/one", "c/one", fault={"voxring/off": "scene voxring/off: expected no window, got 1"}),
+        staged("voxring/off"),
+    ])
+    assert fake.calls == [("x1", ["a/one", "voxring/off", "b/one", "c/one"]), ("retry", ["voxring/off"])]
+    assert faults == []
+    assert flaky == [("voxring/off @x1", "scene voxring/off: expected no window, got 1")]
+    assert [s[0] for s in shots] == ["a/one @x1", "voxring/off @x1", "b/one @x1", "c/one @x1"]
+
+
+def test_one_bad_scene_costs_only_itself(tmp_path, monkeypatch):
+    (faults, shots, flaky), fake = run_pass(tmp_path, monkeypatch, [
+        staged("a/one", "voxring/off", "b/one", "c/one", fault={"b/one": "scene b/one: BPanel opened no window"}),
+    ])
+    assert len(fake.calls) == 1 and flaky == []
+    assert [(f.scene, f.rule) for f in faults] == [("b/one @x1", "not-staged")]
+    assert "opened no window" in faults[0].what
+    assert len(shots) == 3
+
+
+def test_a_frame_never_drawn_twice_is_a_fault(tmp_path, monkeypatch):
+    (faults, shots, flaky), fake = run_pass(tmp_path, monkeypatch, [staged("a/one"), staged("a/one")],
+                                            sizes={("x1", "a/one"): (1, 1), ("retry", "a/one"): (1, 1)}, ids=("a/one",))
+    assert fake.calls[1] == ("retry", ["a/one"])
+    assert flaky == [] and [f.rule for f in faults] == ["not-drawn"]
+
+
+def test_scenes_after_a_stage_that_stopped_are_staged_again(tmp_path, monkeypatch):
+    (faults, shots, flaky), fake = run_pass(tmp_path, monkeypatch, [
+        staged("a/one") + "\nREHEARSE_BEGIN voxring/off",
+        staged("voxring/off", "b/one", "c/one"),
+    ])
+    assert fake.calls[1] == ("retry", ["voxring/off", "b/one", "c/one"])
+    assert faults == [] and len(flaky) == 3
+
+
+def test_a_script_error_is_charged_to_the_scene_on_the_stage(tmp_path, monkeypatch):
+    (faults, shots, flaky), _ = run_pass(tmp_path, monkeypatch, [
+        staged("a/one", "voxring/off", "b/one", "c/one", error={"b/one": "Property 'settle' of object Spring_QMLTYPE_9(0x1) is not a function"}),
+    ])
+    assert [(f.scene, f.rule) for f in faults] == [("b/one @x1", "runtime")]
+    assert faults[0].key == "b/one @x1 | runtime | a script error while it was on the stage: TypeError: Property 'settle' of object Spring(0x) is not a function"
+
+
+def test_the_stage_never_quits_for_one_scene():
+    qml = (ROOT / "tests/ui/rehearse.qml").read_text()
+    quits = [line.strip() for line in qml.splitlines() if "fail(" in line and "sceneFault" not in line and "function fail" not in line]
+    assert quits == ['if (at < 0 || at >= scenes.length) { fail(reason); return; }', 'if (Settings.pending || Settings.error) { stage.fail("settings did not acknowledge"); return; }']
+    assert "REHEARSE_FAULT" in qml and "REHEARSE_BEGIN" in qml and "id: watchdog" in qml
+
+
+def test_a_hosted_window_s_items_go_before_their_scope():
+    qml = (ROOT / "tests/ui/rehearse.qml").read_text()
+    body = qml[qml.index("function restore()"):]
+    assert body.index("holder.children") < body.index("hosted.destroy()")
+
+
+def test_a_fault_is_not_a_gate_fault_twice(tmp_path, monkeypatch):
+    (faults, _, _), _ = run_pass(tmp_path, monkeypatch, [
+        "TypeError: early\n" + staged("a/one", "voxring/off", "b/one", "c/one", fault={"c/one": "expected no window, got 1"}),
+        "TypeError: early\n" + staged("c/one"),
+    ])
+    assert [f.key for f in faults] == ["all @x1 | runtime | a script error before the first scene: TypeError: early (x0/runtime.log)"]
+    assert isinstance(faults[0], gate.Fault)
+
+
+def test_a_sandbox_that_never_starts_is_unstaged_not_a_pass(tmp_path, monkeypatch):
+    mod = rehearse_module()
+
+    def nothing(doc, scale, out, motion="reduced"):
+        return {"status": "UNQUALIFIED", "reason": "missing bwrap"}, runlog.parse("")
+    with pytest.raises(mod.Unstaged, match="missing bwrap"):
+        mod.rehearse_pass([{"id": "a/one"}], 1, "x1", "reduced", tmp_path, {}, [], staging=nothing)

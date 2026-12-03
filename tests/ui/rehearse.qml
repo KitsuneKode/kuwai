@@ -20,6 +20,7 @@ import qs.modules.assistant
 import qs.modules.osd
 import qs.modules.notifications
 import qs.modules.voxtype
+import "stagepace.mjs" as Pace
 
 ShellRoot {
     Window {
@@ -99,6 +100,16 @@ ShellRoot {
         }
 
         function fail(reason) { console.log("UI_SMOKE_FAILED: " + reason); Qt.quit(); }
+        property bool faulted: false
+        function sceneFault(reason) {
+            if (at < 0 || at >= scenes.length) { fail(reason); return; }
+            if (faulted) return;
+            faulted = true;
+            settle.stop();
+            watchdog.stop();
+            console.log("REHEARSE_FAULT " + scenes[at].id + " " + String(reason).replace(/\s+/g, " "));
+            next();
+        }
         function r1(v) { return Math.round(v * 10) / 10; }
         function box(item, x, y, w, h) {
             const r = item.mapToItem(ref, x, y, w, h);
@@ -197,8 +208,8 @@ ShellRoot {
         }
 
         function restore() {
+            for (const c of Array.from(holder.children)) { c.visible = false; c.destroy(); }
             if (hosted) { hosted.destroy(); hosted = null; }
-            for (const c of Array.from(holder.children)) c.destroy();
             clipper.width = 0; clipper.height = 0;
             RehearsalWindows.store.list = [];
             ref = island;
@@ -235,11 +246,11 @@ ShellRoot {
             for (const one of sets) {
                 if (one[0] === "@setting") {
                     undo.push([Settings, one[1], Settings.value(one[1])]);
-                    if (!Settings.set(one[1], one[2])) { fail("scene " + s.id + ": setting " + one[1] + " refused"); return false; }
+                    if (!Settings.set(one[1], one[2])) { sceneFault("scene " + s.id + ": setting " + one[1] + " refused"); return false; }
                     continue;
                 }
                 const svc = service(one[0]);
-                if (!svc) { fail("scene " + s.id + " names an unknown service: " + one[0]); return false; }
+                if (!svc) { sceneFault("scene " + s.id + " names an unknown service: " + one[0]); return false; }
                 if (one[1] === "call") { svc[one[2]].apply(svc, one[3] || []); continue; }
                 if (one[1] === "at") {
                     const path = one[2].split(".");
@@ -249,7 +260,7 @@ ShellRoot {
                     holder[path[path.length - 1]] = one[3];
                     continue;
                 }
-                if (!(one[1] in svc)) { fail("scene " + s.id + ": " + one[0] + " has no " + one[1]); return false; }
+                if (!(one[1] in svc)) { sceneFault("scene " + s.id + ": " + one[0] + " has no " + one[1]); return false; }
                 undo.push([svc, one[1], svc[one[1]]]);
                 svc[one[1]] = stage.resolve(one[2]);
             }
@@ -260,6 +271,8 @@ ShellRoot {
         property bool primed: false
         property bool openDone: false
         property int windowWaits: 0
+        property int pendingWaits: 0
+        property int steadyWaits: 0
         function hideKinds(item, kinds) {
             if (kinds.indexOf(kind(item)) >= 0) { item.visible = false; return; }
             const kids = item.children || [];
@@ -273,14 +286,23 @@ ShellRoot {
             primed = false;
             openDone = false;
             windowWaits = 0;
+            pendingWaits = 0;
+            steadyWaits = 0;
+            watchdog.stop();
             panel.source = "";
             if (++at >= scenes.length) { console.log("UI_SMOKE_CAPTURED"); Qt.quit(); return; }
+            gap.interval = Pace.startDelay(scenes[at], Date.now(), Theme.morphMs);
             gap.restart();
         }
-        Timer { id: gap; interval: 60; onTriggered: stage.stageScene() }
+        Timer { id: gap; interval: 60; onTriggered: { try { stage.stageScene(); } catch (e) { stage.sceneFault(e); } } }
+        Timer { id: watchdog; onTriggered: stage.sceneFault("did not settle within " + interval + " ms") }
         function stageScene() {
             const s = scenes[at];
             cur = s;
+            faulted = false;
+            console.log("REHEARSE_BEGIN " + s.id);
+            watchdog.interval = (s.settle || 900) + (s.lateSettle || 0) + 20000;
+            watchdog.restart();
             if (!applySets(s, [["Island", "panel", s.name]].concat(s.set || []))) return;
             for (const k in (s.fake || {})) { undo.push([fakeLock, k, fakeLock[k]]); fakeLock[k] = s.fake[k]; }
             // A property given as "@date:2026-11-18T10:10:00" is that moment (a
@@ -292,9 +314,9 @@ ShellRoot {
             }
             if (s.window) {
                 const comp = Qt.createComponent(stage.panelUrl(s));
-                if (comp.status !== Component.Ready) { fail("scene " + s.id + ": " + s.panel + " did not load: " + comp.errorString()); return; }
+                if (comp.status !== Component.Ready) { sceneFault("scene " + s.id + ": " + s.panel + " did not load: " + comp.errorString()); return; }
                 hosted = comp.createObject(stage, props);
-                if (!hosted) { fail("scene " + s.id + ": " + s.panel + " did not start: " + comp.errorString()); return; }
+                if (!hosted) { sceneFault("scene " + s.id + ": " + s.panel + " did not start: " + comp.errorString()); return; }
                 if (s.workspace) for (const w of windowsOf()) w.screenWs = s.workspace;
                 for (const w of windowsOf()) for (const k in (s.windows || {})) w[k] = stage.resolve(s.windows[k]);
                 for (const c of (s.calls || [])) hosted[c[0]].apply(hosted, stage.resolve(c[1] || []));
@@ -304,80 +326,89 @@ ShellRoot {
                 return;
             }
             panel.setSource(stage.panelUrl(s), props);
-            if (panel.status === Loader.Error) { fail("scene " + s.id + ": " + s.panel + " did not load"); return; }
+            if (panel.status === Loader.Error) { sceneFault("scene " + s.id + ": " + s.panel + " did not load"); return; }
             settle.interval = s.settle || 700;
             settle.restart();
         }
         Timer {
             id: settle
-            onTriggered: {
-                const s = stage.scenes[stage.at];
-                if (s.late && !stage.lateDone) {
-                    stage.lateDone = true;
-                    if (!stage.applySets(s, s.late)) return;
-                    settle.interval = s.lateSettle || 250;
-                    settle.restart();
-                    return;
+            onTriggered: { try { stage.settled(); } catch (e) { stage.sceneFault(e); } }
+        }
+        function settled() {
+            const s = stage.scenes[stage.at];
+            if (s.late && !stage.lateDone) {
+                stage.lateDone = true;
+                if (!stage.applySets(s, s.late)) return;
+                settle.interval = s.lateSettle || 250;
+                settle.restart();
+                return;
+            }
+            if (s.open && !stage.openDone && panel.item) {
+                stage.openDone = true;
+                panel.item[s.open[0]].apply(panel.item, stage.resolve(s.open[1] || []));
+                settle.interval = 600;
+                settle.restart();
+                return;
+            }
+            let it = panel.item, grab = s.open ? stage.contentItem : island;
+            if (s.window && s.noWindow) {
+                const wins = stage.windowsOf().filter(w => w.contentItem.width > 1 && w.contentItem.height > 1);
+                if (wins.length && stage.windowWaits < 8) { stage.windowWaits++; settle.interval = 250; settle.restart(); return; }
+                if (wins.length) { stage.sceneFault("scene " + s.id + ": expected no window, got " + wins.length); return; }
+                holder.width = 40; holder.height = 40;
+                holder.x = 0; holder.y = 0;
+                clipper.width = 40; clipper.height = 40;
+                it = holder; grab = clipper; stage.ref = clipper;
+            } else if (s.window && stage.ref !== clipper) {
+                const wins = stage.windowsOf().filter(w => w.contentItem.width > 1 && w.contentItem.height > 1);
+                if (!wins.length) { stage.sceneFault("scene " + s.id + ": " + s.panel + " opened no window"); return; }
+                for (const k in (s.expectWindow || {})) {
+                    if (wins[0][k] !== s.expectWindow[k]) { stage.sceneFault(s.id + ": expected " + k + " = " + s.expectWindow[k] + ", got " + wins[0][k]); return; }
                 }
-                if (s.open && !stage.openDone && panel.item) {
-                    stage.openDone = true;
-                    panel.item[s.open[0]].apply(panel.item, stage.resolve(s.open[1] || []));
-                    settle.interval = 600;
-                    settle.restart();
-                    return;
-                }
-                let it = panel.item, grab = s.open ? stage.contentItem : island;
-                if (s.window && s.noWindow) {
-                    const wins = stage.windowsOf().filter(w => w.contentItem.width > 1 && w.contentItem.height > 1);
-                    if (wins.length && stage.windowWaits < 8) { stage.windowWaits++; settle.interval = 250; settle.restart(); return; }
-                    if (wins.length) { stage.fail("scene " + s.id + ": expected no window, got " + wins.length); return; }
-                    holder.width = 40; holder.height = 40;
-                    holder.x = 0; holder.y = 0;
-                    clipper.width = 40; clipper.height = 40;
-                    it = holder; grab = clipper; stage.ref = clipper;
-                } else if (s.window && stage.ref !== clipper) {
-                    const wins = stage.windowsOf().filter(w => w.contentItem.width > 1 && w.contentItem.height > 1);
-                    if (!wins.length) { stage.fail("scene " + s.id + ": " + s.panel + " opened no window"); return; }
-                    for (const k in (s.expectWindow || {})) {
-                        if (wins[0][k] !== s.expectWindow[k]) { stage.fail(s.id + ": expected " + k + " = " + s.expectWindow[k] + ", got " + wins[0][k]); return; }
+                it = wins[0].contentItem;
+                const all = Array.from(it.children).filter(c => c.visible && c.width > 1 && c.height > 1);
+                const limit = 0.9 * it.width * it.height;
+                const boxes = [];
+                function collectBoxes(node, ox, oy) {
+                    for (const c of Array.from(node.children || [])) {
+                        if (!c.visible || c.opacity < 0.02 || c.width <= 1 || c.height <= 1) continue;
+                        if (stage.kind(c) === "Elevation") continue;
+                        if (c.width * c.height < limit) boxes.push([ox + c.x, oy + c.y, ox + c.x + c.width, oy + c.y + c.height]);
+                        else collectBoxes(c, ox + c.x, oy + c.y);
                     }
-                    it = wins[0].contentItem;
-                    const all = Array.from(it.children).filter(c => c.visible && c.width > 1 && c.height > 1);
-                    const limit = 0.9 * it.width * it.height;
-                    const boxes = [];
-                    function collectBoxes(node, ox, oy) {
-                        for (const c of Array.from(node.children || [])) {
-                            if (!c.visible || c.opacity < 0.02 || c.width <= 1 || c.height <= 1) continue;
-                            if (stage.kind(c) === "Elevation") continue;
-                            if (c.width * c.height < limit) boxes.push([ox + c.x, oy + c.y, ox + c.x + c.width, oy + c.y + c.height]);
-                            else collectBoxes(c, ox + c.x, oy + c.y);
-                        }
-                    }
-                    collectBoxes(it, 0, 0);
-                    const seen = boxes.length ? boxes : all.map(c => [c.x, c.y, c.x + c.width, c.y + c.height]);
-                    const x0 = Math.max(0, Math.min(...seen.map(b => b[0]))), y0 = Math.max(0, Math.min(...seen.map(b => b[1])));
-                    const x1 = Math.min(it.width, Math.max(...seen.map(b => b[2]))), y1 = Math.min(it.height, Math.max(...seen.map(b => b[3])));
-                    holder.width = it.width; holder.height = it.height;
-                    holder.x = -x0; holder.y = -y0;
-                    clipper.width = Math.max(1, x1 - x0); clipper.height = Math.max(1, y1 - y0);
-                    for (const c of all) c.parent = holder;
-                    it = holder; grab = clipper; stage.ref = clipper;
-                } else if (s.window) {
-                    it = holder; grab = clipper;
                 }
-                if (!it) { stage.fail("scene " + s.id + ": nothing loaded"); return; }
-                if (s.hide && !stage.hideDone) {
-                    stage.hideDone = true;
-                    stage.hideKinds(it, s.hide);
-                    settle.interval = 250;
-                    settle.restart();
-                    return;
-                }
-                if (s.needsShader && !stage.primed) {
-                    stage.primed = true;
-                    grab.grabToImage(() => { settle.interval = 100; settle.restart(); });
-                    return;
-                }
+                collectBoxes(it, 0, 0);
+                const seen = boxes.length ? boxes : all.map(c => [c.x, c.y, c.x + c.width, c.y + c.height]);
+                const x0 = Math.max(0, Math.min(...seen.map(b => b[0]))), y0 = Math.max(0, Math.min(...seen.map(b => b[1])));
+                const x1 = Math.min(it.width, Math.max(...seen.map(b => b[2]))), y1 = Math.min(it.height, Math.max(...seen.map(b => b[3])));
+                holder.width = it.width; holder.height = it.height;
+                holder.x = -x0; holder.y = -y0;
+                clipper.width = Math.max(1, x1 - x0); clipper.height = Math.max(1, y1 - y0);
+                for (const c of all) c.parent = holder;
+                it = holder; grab = clipper; stage.ref = clipper;
+            } else if (s.window) {
+                it = holder; grab = clipper;
+            }
+            if (!it) { stage.sceneFault("scene " + s.id + ": nothing loaded"); return; }
+            if (s.hide && !stage.hideDone) {
+                stage.hideDone = true;
+                stage.hideKinds(it, s.hide);
+                settle.interval = 250;
+                settle.restart();
+                return;
+            }
+            if (s.needsShader && !stage.primed) {
+                stage.primed = true;
+                grab.grabToImage(() => { settle.interval = 100; settle.restart(); });
+                return;
+            }
+            if (Settings.pending && stage.pendingWaits < 30) {
+                stage.pendingWaits++;
+                settle.interval = 100;
+                settle.restart();
+                return;
+            }
+            const facts = () => {
                 const out = { id: s.id, panel: s.panel, kind: s.kind || "typical", scale: Theme.textScale,
                               w: grab.width, h: grab.height, wants: stage.screen && !(stage.cur && stage.cur.size) ? [grab.width, grab.height] : [stage.r1(it.implicitWidth), stage.r1(it.implicitHeight)],
                               texts: [], targets: [], scrolls: [], covers: [], scrims: [], shaders: [], waiting: 0, wordless: s.wordless === true, midway: s.midway === true || stage.caught(s), motion: stage.caught(s), dialog: !!s.open, needsShader: s.needsShader === true };
@@ -386,16 +417,24 @@ ShellRoot {
                     stage.walk(stageScrim, { clip: null, op: 1, scroll: false, path: [], layer: 0 }, out);
                     stage.walkOverlay(out);
                 }
-                // In pieces: a log line has a length the logger may cut.
-                const json = JSON.stringify(out);
+                return JSON.stringify(out);
+            };
+            const json = facts();
+            const px = Number(Quickshell.env("KUWAI_UI_PIXELS") || 1);
+            const here = stage.at;
+            grab.grabToImage(result => {
+                if (stage.at !== here || stage.faulted) return;
+                if (Pace.retake(stage.caught(s), stage.steadyWaits, json, facts())) {
+                    stage.steadyWaits++;
+                    settle.interval = 200;
+                    settle.restart();
+                    return;
+                }
                 for (let i = 0, n = 0; i < json.length; i += 3000, n++) console.log("REHEARSE_PART", s.id, n, json.slice(i, i + 3000));
                 console.log("REHEARSE_END", s.id);
-                const px = Number(Quickshell.env("KUWAI_UI_PIXELS") || 1);
-                grab.grabToImage(result => {
-                    if (!result.saveToFile("/out/" + s.id.replace(/[^\w.-]+/g, "_") + ".png")) { stage.fail("capture failed: " + s.id); return; }
-                    stage.next();
-                }, px === 1 ? Qt.size(0, 0) : Qt.size(Math.round(grab.width * px), Math.round(grab.height * px)));
-            }
+                if (!result.saveToFile("/out/" + s.id.replace(/[^\w.-]+/g, "_") + ".png")) { stage.sceneFault("capture failed: " + s.id); return; }
+                stage.next();
+            }, px === 1 ? Qt.size(0, 0) : Qt.size(Math.round(grab.width * px), Math.round(grab.height * px)));
         }
         Timer {
             // Settings answers through its helper; the first scene waits for it.

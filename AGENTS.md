@@ -42,8 +42,16 @@ bin/kuwai-tokens --check                            # literals never go up
 bin/kuwai-comments --check                          # comments never go up (docs/decisions/ADR-010-comment-ban-and-ratchet.md)
 bin/kuwai-omarchy-ratchet --check                   # Omarchy is named only in its adapter (docs/OMARCHY.md)
 bin/kuwai-check                                     # the running shell: load, orphans, idle, memory, CPU, compile
-bin/kuwai-rehearse --gate                           # every panel in every state, pictured and judged (a minute; then open the sheet)
+bin/kuwai-rehearse --changed --gate                 # the scenes your change can move, pictured and judged (then open the sheet)
 ```
+
+A job runs `bin/kuwai-rehearse --changed` or prefix filters (`bin/kuwai-rehearse
+usage calendar`), never the full gate; the coordinator runs the full gate
+(`bin/kuwai-rehearse --gate`) once per landing. One rehearsal runs on the
+machine at a time: a run takes a slot (`full` or `targeted`, one each) and
+waits, saying who holds it, when its pool is full (`--no-wait` exits 75
+instead). Check `pgrep -af kuwai-rehearse` before you start one, give it its
+own TMPDIR and `--out`, and never stop another agent's run.
 
 ## Rules that came from real failures
 
@@ -68,6 +76,10 @@ bin/kuwai-rehearse --gate                           # every panel in every state
 - A length that holds text is `Theme.sp(n)` (it grows with Text size); a
   message never names a helper, an exit status or a path.
 - Commit only when asked; the stable channel moves only with `bin/kuwai promote`.
+- Five agents each ran the full rehearsal at once (2026-12-03): eight minutes
+  apiece, load 10–20, a slow desktop and agent providers failing their health
+  probe. Hence the slots and `--changed` above; a rehearsal and everything it
+  starts run at nice 10 in the idle I/O class.
 - Never delete run folders by glob in a shared temporary folder (`rm -rf
   ~/.cache/kw/tmp/kuwai-rehearsal-*`): other sessions' live runs are in it, and
   theirs crash with a missing `runtime.log`. Give a run its own TMPDIR or
