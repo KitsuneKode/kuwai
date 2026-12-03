@@ -97,7 +97,7 @@ Scope {
     }
 
     Variants {
-        model: Quickshell.screens
+        model: root.selected ? Quickshell.screens : []
         Scope {
             id: slot
             required property ShellScreen modelData
@@ -137,7 +137,7 @@ Scope {
             // them costs a core for nothing. Plays on an empty or sparse
             // desktop; pauses (the frame stays) once windows cover ~85%.
             readonly property real coverage: {
-                if (!ws) return 0;
+                if (!ws || !(slot.hasVideo || slot.interactive)) return 0;
                 const W = Theme.screenSize(slot.modelData, "width", 0), H = Theme.screenSize(slot.modelData, "height", 0);
                 const mx = mon && mon.lastIpcObject ? mon.lastIpcObject.x : 0, my = mon && mon.lastIpcObject ? mon.lastIpcObject.y : 0;
                 const rects = [];

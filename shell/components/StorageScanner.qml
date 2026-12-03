@@ -88,10 +88,21 @@ Column {
     onLimitPctChanged: field.requestPaint()
     onScanPosChanged: field.requestPaint()
     onScanningChanged: {
-        if (scanning && !Theme.reduceMotion) scanLoop.restart();
-        else { scanLoop.stop(); triggerScan(); }
+        if (scanning && !Theme.reduceMotion) scanPass.restart();
+        else { scanPass.stop(); triggerScan(); }
+    }
+    readonly property bool stepping: scanning && visible && !Theme.reduceMotion
+    property bool counted: false
+    function count() { if (stepping !== counted) { Theme.stepUsers += stepping ? 1 : -1; counted = stepping; } }
+    onSteppingChanged: count()
+    Component.onDestruction: if (counted) Theme.stepUsers--
+    Connections {
+        target: Theme
+        enabled: sc.stepping
+        function onStepChanged() { scanPass.restart(); }
     }
     Component.onCompleted: {
+        count();
         prevOwner = owner.slice();
         prevColors = parts.map(p => p.color);
         if (!Theme.reduceMotion) scanSweep.restart();
@@ -108,13 +119,12 @@ Column {
         easing.bezierCurve: Theme.easeOut
     }
     NumberAnimation {
-        id: scanLoop
+        id: scanPass
         target: sc
         property: "scanPos"
         from: 0
         to: 1.18
         duration: Theme.shimmerMs
-        loops: Animation.Infinite
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Theme.easeSine
     }
