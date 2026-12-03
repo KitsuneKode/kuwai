@@ -14,7 +14,7 @@ Shape {
     property real capH: 34
     function mix(a, b, t) { return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t); }
     readonly property real t: Math.max(0, Math.min(1, expand))
-    readonly property color line: mix(edge, Theme.edge(1), t)
+    readonly property color line: mix(edge, Theme.contrast ? Theme.edge(3) : Theme.edge(1), t)
     property LinearGradient glass: LinearGradient {
         x1: 0; y1: 0; x2: 0; y2: notch.h
         GradientStop { position: 0; color: notch.fill }
