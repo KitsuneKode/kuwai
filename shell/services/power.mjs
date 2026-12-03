@@ -179,27 +179,37 @@ export const LOW = 20;
 
 export const CRITICAL = 10;
 
+/** @typedef {{ kind: string, level: string, pct: number, glyph: string, tone: string, eta: number, word: string }} BatteryInfo */
+/** @typedef {{ present?: boolean, laptop?: boolean, percentage?: number, state?: string, onBattery?: boolean, timeToFull?: number, timeToEmpty?: number } | null | undefined} BatteryReading */
+/** @typedef {{ shown: BatteryInfo | null, pending: BatteryInfo | null, at: number } | null | undefined} BatteryHold */
+
+/** @type {BatteryInfo} */
 export const NO_BATTERY = Object.freeze({ kind: "none", level: "none", pct: 0, glyph: "", tone: "ink", eta: 0, word: "" });
 
+/** @param {unknown} value */
 function percent(value) {
     const n = Number(value);
     if (!Number.isFinite(n) || n < 0) return -1;
     return Math.min(100, Math.round(n > 1 ? n : n * 100));
 }
 
+/** @param {number} pct @param {string} level */
 function levelGlyph(pct, level) {
     if (level === "critical") return "battery-warning";
     if (level === "low") return "battery-low";
     return pct >= 85 ? "battery-full" : pct >= 55 ? "battery-high" : "battery-medium";
 }
 
+/** @param {unknown} secs */
 export function span(secs) {
     const m = Math.round(Number(secs) / 60);
     if (!Number.isFinite(m) || m <= 0) return "";
     return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
 }
 
+/** @param {BatteryReading} reading @returns {BatteryInfo} */
 export function battery(reading) {
+    /** @type {NonNullable<BatteryReading>} */
     const r = reading || {};
     const pct = percent(r.percentage);
     if (!r.present || r.laptop === false || pct < 0) return NO_BATTERY;
@@ -217,17 +227,20 @@ export function battery(reading) {
     };
 }
 
+/** @param {BatteryInfo | null | undefined} info @param {string} place */
 export function shows(info, place) {
     if (!info || info.kind === "none") return false;
     if (place !== "minimal") return true;
     return info.kind !== "battery" || info.level !== "normal";
 }
 
+/** @param {BatteryInfo | null | undefined} info @param {string} place */
 export function number(info, place) {
-    if (!shows(info, place)) return false;
+    if (!info || !shows(info, place)) return false;
     return place !== "minimal" || info.kind !== "plugged";
 }
 
+/** @param {BatteryInfo | null | undefined} info */
 export function status(info) {
     if (!info || info.kind === "none") return "";
     const left = span(info.eta);
@@ -235,6 +248,7 @@ export function status(info) {
     return [info.word, when].filter(x => x).join(" · ");
 }
 
+/** @param {BatteryInfo | null | undefined} info */
 export function detail(info) {
     if (!info || info.kind === "none") return "";
     return info.pct + "% · " + status(info);
@@ -242,11 +256,13 @@ export function detail(info) {
 
 export const SETTLE_MS = 700;
 
+/** @param {string | undefined} shownKind @param {string} rawKind */
 export function holdFor(shownKind, rawKind, ms = SETTLE_MS) {
     if (!shownKind || shownKind === rawKind || shownKind === "none" || rawKind === "none" || rawKind === "charging") return 0;
     return ms;
 }
 
+/** @param {BatteryHold} held @param {BatteryInfo} raw @param {number} now @returns {NonNullable<BatteryHold>} */
 export function settle(held, raw, now, ms = SETTLE_MS) {
     const shown = held && held.shown;
     if (!shown || holdFor(shown.kind, raw.kind, ms) === 0) return { shown: raw, pending: null, at: 0 };
