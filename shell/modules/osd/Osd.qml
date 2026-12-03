@@ -569,7 +569,7 @@ Scope {
         accessoryGlyph = ""; accessory = ""; linkGlyph = ext ? "usb" : "";
         // On: its input level, adjustable like volume. Off: say so.
         showTrack = !micMuted && !!source && !!source.audio;
-        subtitle = micMuted ? "Click the microphone to turn it on" : "";
+        subtitle = micMuted ? "Click to turn on" : "";
         if (showTrack) {
             level = Math.min(1, source.audio.volume);
             valueText = String(Math.round(source.audio.volume * 100));
@@ -595,8 +595,8 @@ Scope {
         accessoryGlyph = ""; accessory = ""; linkGlyph = "";
         showTrack = false;
         subtitle = Notifs.muted
-            ? (Notifs.dndMute && !Notifs.dnd ? "Screen share — only critical alerts" : "Only critical alerts will show")
-            : "Alerts will show again";
+            ? (Notifs.dndMute && !Notifs.dnd ? "Sharing · critical only" : "Critical only")
+            : "All alerts";
         hud.present(focusedScreenName());
     }
 
