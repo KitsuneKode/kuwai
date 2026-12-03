@@ -236,7 +236,7 @@ Scope {
             // resting the pointer on the notch stole typing from the window,
             // and a window that opened then (Satty) came up without focus.
             // (And for its card while you asked for it: Super+Ctrl+↵, Island.cardKeys.)
-            WlrLayershell.keyboardFocus: !Island.authShowing && ((panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere)) || notchMenuOpen)
+            WlrLayershell.keyboardFocus: !Island.authShowing && ((panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere)) || notchMenuOpen || split.pinnedHoverKind !== "")
                 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             mask: Region {
                 item: frame.visible && frame.opacity > 0.01 ? frame : null
@@ -376,6 +376,11 @@ Scope {
                     if (notchMenuLoader.item) notchMenuLoader.item.shown = false;
                     else Island.closeNotchMenu();
                 }
+            }
+            HyprlandFocusGrab {
+                windows: [win]
+                active: split.pinnedHoverKind !== "" && !win.panelHere && !win.notchMenuOpen && !Island.authShowing
+                onCleared: split.closeHoverCard()
             }
 
             // ── Hover, with intent ───────────────────────────────────────
@@ -588,7 +593,7 @@ Scope {
             readonly property bool voxWords: voxHere && DictationLive.wordsHere(screenName) && restRow.activity === "vox" && !panelHere && !grown && !cardHere
             Spring { id: wv; tier: win.voxWords ? win.grow : win.shrink; epsilon: 0.001; target: win.voxWords ? 1 : 0 }
             readonly property real voxWordsH: voxWords && voxWordsLoader.item ? voxWordsLoader.item.implicitHeight : 0
-            readonly property bool overFilm: screenFullscreen && ((filmRest && sh.value > sh.epsilon) || cardHere || askingMoment || voxHere || nv.value > 0.01 || bv.value > 0.01 || dv.value > 0.01 || wv.value > 0.01)
+            readonly property bool overFilm: screenFullscreen && (panelHere || notchMenuOpen || (filmRest && sh.value > sh.epsilon) || cardHere || askingMoment || voxHere || nv.value > 0.01 || bv.value > 0.01 || dv.value > 0.01 || wv.value > 0.01)
             property real pull: 0
             property bool committing: false
             property bool pushed: false
@@ -1071,7 +1076,16 @@ Scope {
                 x: frame.x - 8; y: 0
                 width: frame.width + 16; height: frame.y + frame.height + 8
                 HoverHandler { id: slopHover; onHoveredChanged: win.syncHover() }
-                PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: if (active && !frameHover.hovered) { win.hovered = false; win.syncHover(); } }
+                PointHandler {
+                    acceptedButtons: Qt.AllButtons
+                    onActiveChanged: {
+                        if (!active || frameHover.hovered) return;
+                        if (win.panelHere) Island.close();
+                        else if (split.pinnedHoverKind !== "") split.closeHoverCard();
+                        win.hovered = false;
+                        win.syncHover();
+                    }
+                }
             }
             // The split island: what else is going on, in floating capsules
             // either side of the island at rest (under it, so they bud out

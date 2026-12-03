@@ -23,10 +23,26 @@ Singleton {
     readonly property string script: Paths.bin + "/kuwai-brightness"
 
     property var outputs: []                  // [{ name, value, internal, error }]
+    property var outputNames: []
+    property var outputMap: ({})
     property bool outputsRead: false
     property int temperature: 6500            // K; 6500 = off (identity)
     readonly property bool nightOn: temperature < 6400
     property int nightWarmth: 4200            // what turning it on restores
+
+    onOutputsChanged: {
+        const list = Array.isArray(outputs) ? outputs : [];
+        const map = {};
+        const names = [];
+        for (const o of list) {
+            if (!o || !o.name) continue;
+            map[o.name] = o;
+            names.push(o.name);
+        }
+        outputMap = map;
+        if (names.length !== outputNames.length || names.some((n, i) => n !== outputNames[i]))
+            outputNames = names;
+    }
 
     function setBrightness(name, v) {
         v = Math.round(Math.max(1, Math.min(100, v)));
@@ -47,6 +63,7 @@ Singleton {
     }
 
     function setTemperature(k) {
+        if (nightHeld) return;
         k = Math.round(k / 100) * 100;
         temperature = k;
         if (k < 6400) nightWarmth = k;
@@ -218,13 +235,15 @@ Singleton {
                 const s = {};
                 const list = [];
                 for (const m of d) {
+                    const w = root.hdrWire[m.name];
+                    const hdrObserved = w ? !!w.hdr : /hdr/i.test(m.colorManagementPreset || "");
                     const info = {
                         name: m.name,
                         internal: /^(eDP|LVDS|DSI)-/.test(m.name),
                         model: m.model || "",
                         hz: Math.round(m.refreshRate),
                         depth: /2101010|16161616/.test(m.currentFormat || "") ? 10 : 8,
-                        hdr: !!(root.hdrWire[m.name] && root.hdrWire[m.name].hdr) || /hdr/i.test(m.colorManagementPreset || ""),
+                        hdr: hdrObserved,
                         vrr: !!m.vrr
                     };
                     s[m.name] = info;
@@ -284,7 +303,8 @@ Singleton {
                 const on = {};
                 for (const m of d) {
                     const w = wire[m.name];
-                    if (!(w && w.hdr) && !/hdr/i.test(m.colorManagementPreset || "")) continue;
+                    const hdrNow = w ? !!w.hdr : /hdr/i.test(m.colorManagementPreset || "");
+                    if (!hdrNow) continue;
                     on[m.name] = true;
                     if (!root.hdrOn[m.name]) {
                         // The resting notch is under a fullscreen window, so
@@ -325,13 +345,14 @@ Singleton {
                 let d;
                 try { d = JSON.parse(text); } catch (e) { return; }
                 const outs = d.outputs || {};
-                root.outputs = Object.keys(outs).sort((a, b) => /^eDP/.test(a) ? 1 : /^eDP/.test(b) ? -1 : a.localeCompare(b))
+                const list = Object.keys(outs).sort((a, b) => /^eDP/.test(a) ? 1 : /^eDP/.test(b) ? -1 : a.localeCompare(b))
                     .map(n => ({
                         name: n,
                         value: root.pending[n] ?? (outs[n].pending ?? outs[n].value ?? 0),
                         internal: /^(eDP|LVDS|DSI)-/.test(n),
                         error: outs[n].error || ""
                     }));
+                root.outputs = list;
             }
         }
     }

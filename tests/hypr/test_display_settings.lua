@@ -80,4 +80,33 @@ assert(kuwai.screen("DP-5", "scale", "1.25"):find("scale 1.25"))
 current_mons = { EXT_B }
 assert(kuwai.screen("DP-5", "reset"):find("3840x2160@60"), "unruled baseline isolates distinct monitors on same port")
 
+local D5, K5 = fresh()
+K5.state["display"] = "movie"
+K5.state["display_hdr"] = "on"
+D5.apply()
+assert(modes["DP-3"] == "2560x1440@120" and cms["DP-3"] == "hdredid", "movie + HDR applied")
+modes, cms, scales = {}, {}, {}
+assert(kuwai.screen("DP-3", "scale", "1.25"):find("scale 1.25"), "scale under movie + HDR applied")
+assert(modes["DP-3"] == "2560x1440@120" and cms["DP-3"] == "hdredid" and scales["DP-3"] == 1.25, "scale change preserves active preset and HDR")
+
+local D6, K6 = fresh()
+K6.state["screen.dp-3.scale"] = "1.25"
+_G.__kuwai_raw_monitor = nil
+local orig_mon = _G.hl.monitor
+package.loaded["kuwai.display"] = nil
+_G.hl.monitor = function() error("rejected") end
+local D6b = require("kuwai.display")
+local err_msg = kuwai.screen("DP-3", "scale", "1.5")
+assert(err_msg:find("couldn't apply"), "failed apply reports error")
+assert(K6.state["screen.dp-3.scale"] == "1.25", "rejected scale rolls back persisted state")
+
+local D7, K7 = fresh()
+local SDR_EXT = { name = "DP-6", description = "Plain SDR", refresh_rate = 60, scale = 1, x = 0, y = 0, width = 1920, height = 1080,
+	hardware_details = { hdr = false }, available_modes = { { width = 1920, height = 1080, refresh_rate = 60 } } }
+_G.hl.get_monitors = function() return { SDR_EXT } end
+K7.state["display_hdr"] = "on"
+modes, cms = {}, {}
+D7.apply()
+assert(cms["DP-6"] == nil, "unruled SDR external is never forced into HDR")
+
 print("display settings pass")

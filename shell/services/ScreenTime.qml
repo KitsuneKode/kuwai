@@ -25,6 +25,8 @@ Singleton {
     property string categoryFilter: ""
     property string selectedApp: ""
     property bool appLoading: false
+    property int appReqSeq: 0
+    readonly property bool appReady: selectedApp !== "" && !appLoading && appData.key === selectedApp
     property var dayData: ST.emptyDay()
     property var weekData: ST.emptyWeek()
     property var appData: ST.emptyApp()
@@ -47,7 +49,7 @@ Singleton {
     readonly property var kpis: ST.kpiStats(mode, dayData, weekData)
     readonly property var chart: ST.chartBars(mode, dayData, weekData, { showAgents: showAgents, categoryFilter: categoryFilter })
     readonly property var categories: ST.categoryChips(activeApps, totalSeconds)
-    readonly property var rows: ST.appRows(activeApps, totalSeconds, categoryFilter)
+    readonly property var rows: ST.appRows(activeApps, totalSeconds, categoryFilter, mode === "week")
     readonly property var appChart: ST.appChartBars(mode, appData)
     readonly property string appLimitPreset: ST.limitPresetId(appData.limitSeconds)
     readonly property string appCategoryLabel: ST.categoryMeta(appData.category).label
@@ -81,12 +83,8 @@ Singleton {
     }
 
     function nextDay() {
-        if (customDate !== "") {
-            customDate = "";
-            dayOffset = 0;
-        } else {
-            dayOffset = Math.min(0, dayOffset + 1);
-        }
+        customDate = "";
+        dayOffset = Math.min(0, dayOffset + 1);
         categoryFilter = "";
         if (!staged && watchers > 0) refresh();
     }
@@ -95,8 +93,9 @@ Singleton {
         const s = String(isoDate || "");
         if (s === "") return;
         mode = "day";
-        customDate = s;
-        dayOffset = s === ST.isoDateOffset(0) ? 0 : -1;
+        const diff = ST.isoDayDiff(s, ST.isoDateOffset(0));
+        dayOffset = Math.max(-30, Math.min(0, diff));
+        customDate = dayOffset === 0 ? "" : s;
         categoryFilter = "";
         if (!staged && watchers > 0) refresh();
     }
@@ -114,7 +113,11 @@ Singleton {
         if (k === "") return;
         selectedApp = k;
         if (staged) return;
+        if (appData.key !== k) appData = Object.assign(ST.emptyApp(), { key: k, label: k });
         appLoading = true;
+        appReqSeq++;
+        appProc.reqSeq = appReqSeq;
+        appProc.reqKey = k;
         appProc.running = false;
         const targetDate = customDate !== "" ? customDate : (dayOffset < 0 ? ST.isoDateOffset(dayOffset) : "");
         const cmd = [Paths.bin + "/kuwai-screentime", "app", k, "--json"];
@@ -126,12 +129,13 @@ Singleton {
     function closeApp() {
         selectedApp = "";
         appLoading = false;
+        appReqSeq++;
     }
 
     function setAppLimit(key, presetId) {
         const k = String(key || "");
         const p = String(presetId || "off");
-        if (k === "") return;
+        if (k === "" || (!staged && !appReady)) return;
         if (staged) {
             const found = ST.LIMIT_PRESETS.find(x => x.id === p);
             const sec = found ? found.seconds : 0;
@@ -146,7 +150,7 @@ Singleton {
     function setAppCategory(key, catId) {
         const k = String(key || "");
         const c = String(catId || "");
-        if (k === "" || c === "") return;
+        if (k === "" || c === "" || (!staged && !appReady)) return;
         if (staged) {
             appData = Object.assign({}, appData, { category: c });
             return;
@@ -217,6 +221,9 @@ Singleton {
         dayProc.running = true;
         if (mode === "week" && !weekProc.running) weekProc.running = true;
         if (selectedApp !== "" && !appProc.running) {
+            appReqSeq++;
+            appProc.reqSeq = appReqSeq;
+            appProc.reqKey = selectedApp;
             const aCmd = [Paths.bin + "/kuwai-screentime", "app", selectedApp, "--json"];
             if (targetDate !== "") aCmd.push("--date", targetDate);
             appProc.command = aCmd;
@@ -284,14 +291,17 @@ Singleton {
 
     Process {
         id: appProc
+        property int reqSeq: 0
+        property string reqKey: ""
         stdout: StdioCollector {
             onStreamFinished: {
+                if (appProc.reqSeq !== root.appReqSeq || appProc.reqKey !== root.selectedApp) return;
                 const a = ST.parseApp(text);
-                if (a) root.appData = a;
+                if (a && a.key === root.selectedApp) root.appData = a;
                 root.appLoading = false;
             }
         }
-        onExited: root.appLoading = false
+        onExited: if (appProc.reqSeq === root.appReqSeq) root.appLoading = false
     }
 
     Process {

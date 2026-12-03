@@ -22,6 +22,7 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Io
 import Quickshell.Widgets
 import qs.config
 import qs.components
@@ -350,18 +351,40 @@ Item {
     property string keptHoverKind: ""
     property string pinnedHoverKind: ""
     property bool cardHovered: false
+    Timer {
+        id: hoverOpenTimer
+        interval: Math.max(80, Settings.hoverDelay)
+        onTriggered: {
+            if (split.pillHoverKind !== "") split.keptHoverKind = split.pillHoverKind;
+        }
+    }
     onPillHoverKindChanged: {
-        if (pillHoverKind !== "") { keptHoverKind = pillHoverKind; hoverGrace.stop(); }
-        else if (!cardHovered) hoverGrace.restart();
+        if (pillHoverKind !== "") {
+            hoverGrace.stop();
+            if (keptHoverKind !== "" || hoverCardOut) {
+                hoverOpenTimer.stop();
+                keptHoverKind = pillHoverKind;
+            } else {
+                hoverOpenTimer.restart();
+            }
+        } else {
+            hoverOpenTimer.stop();
+            if (!cardHovered && pinnedHoverKind === "") hoverGrace.restart();
+        }
     }
     onCardHoveredChanged: {
         if (cardHovered) hoverGrace.stop();
-        else if (pillHoverKind === "") hoverGrace.restart();
+        else if (pillHoverKind === "" && pinnedHoverKind === "") hoverGrace.restart();
     }
     onAtRestChanged: if (!atRest) closeHoverCard()
-    Timer { id: hoverGrace; interval: Theme.hoverLeaveMs; onTriggered: { split.keptHoverKind = ""; split.pinnedHoverKind = ""; } }
-    function pinHoverCard(kind) { pinnedHoverKind = pinnedHoverKind === kind ? "" : kind; keptHoverKind = pinnedHoverKind; hoverGrace.stop(); }
-    function closeHoverCard() { hoverGrace.stop(); keptHoverKind = ""; pinnedHoverKind = ""; cardHovered = false; }
+    Timer { id: hoverGrace; interval: Theme.hoverLeaveMs; onTriggered: { split.keptHoverKind = ""; } }
+    function pinHoverCard(kind) {
+        hoverOpenTimer.stop();
+        hoverGrace.stop();
+        pinnedHoverKind = pinnedHoverKind === kind ? "" : kind;
+        keptHoverKind = pinnedHoverKind;
+    }
+    function closeHoverCard() { hoverOpenTimer.stop(); hoverGrace.stop(); keptHoverKind = ""; pinnedHoverKind = ""; cardHovered = false; }
     function askOf(sess) {
         const r = sess && sess.pane && sess.pane.raw ? sess.pane.raw : null;
         const hook = r ? Kittymux.askFor(r) : null;
@@ -387,7 +410,6 @@ Item {
     }
     readonly property string activeHoverKind: (Island.rehearseHover === "agents" || Island.rehearseHover === "ask") && agentsPill.shown && agentsSummary.total > 0 ? "agents"
         : Island.rehearseHover === "limits" && limitsPill.shown && limitActive ? "limits"
-        : pillHoverKind !== "" ? pillHoverKind
         : pinnedHoverKind !== "" && hoverKindValid(pinnedHoverKind) ? pinnedHoverKind
         : keptHoverKind !== "" && hoverKindValid(keptHoverKind) ? keptHoverKind
         : ""
@@ -434,6 +456,43 @@ Item {
     // Windows tucked away with Super+O (special:minimized): a capsule of their
     // icons, each one a way back. Without it they were nowhere to be seen.
     property var minimized: Hyprland.toplevels.values.filter(t => t.workspace && t.workspace.name === "special:minimized")
+    property var minOrder: []
+    readonly property var orderedMinimized: {
+        if (!minimized.length || !minOrder.length) return minimized;
+        const rank = {};
+        for (let i = 0; i < minOrder.length; i++) {
+            const addr = String(minOrder[i].address || "").replace(/^0x/, "").toLowerCase();
+            if (addr) rank[addr] = i;
+        }
+        return minimized.slice().sort((a, b) => {
+            const ka = String(a.address || "").replace(/^0x/, "").toLowerCase();
+            const kb = String(b.address || "").replace(/^0x/, "").toLowerCase();
+            const ra = rank[ka] !== undefined ? rank[ka] : 9999;
+            const rb = rank[kb] !== undefined ? rank[kb] : 9999;
+            return ra - rb;
+        });
+    }
+    function minMetaFor(t) {
+        if (!t || !minOrder.length) return null;
+        const k = String(t.address || "").replace(/^0x/, "").toLowerCase();
+        return minOrder.find(x => String(x.address || "").replace(/^0x/, "").toLowerCase() === k) || null;
+    }
+    onMinimizedChanged: {
+        if (minimized.length > 0 && !minOrderRead.running) minOrderRead.running = true;
+        else if (minimized.length === 0) minOrder = [];
+    }
+    Process {
+        id: minOrderRead
+        command: ["sh", "-c", 'hyprctl lua "return kuwai.minimized_json()" 2>/dev/null || echo "[]"']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const parsed = JSON.parse(text.trim());
+                    if (Array.isArray(parsed)) split.minOrder = parsed;
+                } catch (e) {}
+            }
+        }
+    }
     // Onto the workspace you're on, focused (what Super+Shift+O does for the last one).
     function bringBack(t) {
         if (!t) return;
@@ -1368,7 +1427,7 @@ Item {
         Row {
             spacing: split.minimized.length > 3 ? -4 : 6
             Repeater {
-                model: split.minimized.slice(0, 3)
+                model: split.orderedMinimized.slice(0, 3)
                 delegate: Item {
                     id: mw
                     required property var modelData
@@ -1461,6 +1520,34 @@ Item {
             readonly property Item card: hoverCard
             Item {
                 id: hoverCard
+                focus: split.pinnedHoverKind !== ""
+                onFocusChanged: if (focus) forceActiveFocus()
+                Keys.onEscapePressed: e => { split.closeHoverCard(); e.accepted = true; }
+                Keys.onUpPressed: e => {
+                    if (!rows.length) return;
+                    hot = hot <= 0 ? rows.length - 1 : hot - 1;
+                    e.accepted = true;
+                }
+                Keys.onDownPressed: e => {
+                    if (!rows.length) return;
+                    hot = hot < 0 || hot >= rows.length - 1 ? 0 : hot + 1;
+                    e.accepted = true;
+                }
+                Keys.onReturnPressed: e => {
+                    const i = hot >= 0 && hot < rows.length ? hot : 0;
+                    if (rows.length) choose(rows[i]);
+                    e.accepted = true;
+                }
+                Keys.onEnterPressed: e => {
+                    const i = hot >= 0 && hot < rows.length ? hot : 0;
+                    if (rows.length) choose(rows[i]);
+                    e.accepted = true;
+                }
+                Keys.onSpacePressed: e => {
+                    const i = hot >= 0 && hot < rows.length ? hot : 0;
+                    if (rows.length) choose(rows[i]);
+                    e.accepted = true;
+                }
                 HoverHandler { onHoveredChanged: split.cardHovered = hovered }
                 property int hot: -1
                 readonly property bool floats: true
@@ -1642,7 +1729,7 @@ Item {
                                 stackKey: k
                             });
                             if (k === "min") {
-                                for (const t of split.minimized.slice(0, 3)) {
+                                for (const t of split.orderedMinimized.slice(0, 3)) {
                                     const cls = t.lastIpcObject ? (t.lastIpcObject.class || "") : "";
                                     out.push({
                                         nested: true,
@@ -1687,13 +1774,15 @@ Item {
                         return out;
                     }
                     if (isMin) {
-                        return split.minimized.slice(0, 6).map(t => {
+                        return split.orderedMinimized.slice(0, 6).map(t => {
                             const cls = t.lastIpcObject ? (t.lastIpcObject.class || "") : "";
+                            const meta = split.minMetaFor(t);
+                            const appName = split.appTitleFor(t);
                             return {
                                 source: cls ? NotifAdapters.iconForApp(cls) : "",
                                 glyph: "", icon: "app-window",
-                                title: t.title || split.appTitleFor(t),
-                                detail: split.appTitleFor(t),
+                                title: t.title || appName,
+                                detail: meta && meta.from_ws > 0 ? appName + " · ws " + meta.from_ws : appName,
                                 state: "Restore",
                                 loud: false,
                                 tone: Theme.textSecondary,

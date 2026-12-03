@@ -181,20 +181,44 @@ def split_utc_by_local_buckets(start_utc_us, end_utc_us, zone_name):
     return hour_buckets, day_buckets
 
 
+def iter_local_hour_buckets(start_utc_us, end_utc_us, zone_name):
+    """Yield (bucket_utc_us, local_dt) for each local hour in [start_utc_us, end_utc_us) (DST-safe)."""
+    if end_utc_us <= start_utc_us:
+        return
+    tz = ZoneInfo(zone_name)
+    cur = start_utc_us
+    seen = set()
+    while cur < end_utc_us:
+        cur_dt = dt.datetime.fromtimestamp(cur / 1_000_000, tz=dt.timezone.utc).astimezone(tz)
+        hour_start = cur_dt.replace(minute=0, second=0, microsecond=0)
+        hour_start_utc = int(hour_start.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
+        if hour_start_utc not in seen:
+            seen.add(hour_start_utc)
+            yield hour_start_utc, hour_start
+        next_hour_utc = hour_start_utc + 3_600_000_000
+        if next_hour_utc <= cur:
+            next_hour_utc = cur + 3_600_000_000
+        cur = next_hour_utc
+
+
 class ScreenTimeStore:
     def __init__(self, path=None, *, overrides=None, desktop_dirs=None):
+        self._is_memory = str(path or "") == ":memory:"
         self.path = Path(path) if path else default_db_path()
         self.overrides = overrides or {}
         self.desktop_dirs = desktop_dirs
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        os.chmod(self.path.parent, 0o700)
-        self.conn = sqlite3.connect(str(self.path), isolation_level=None)
+        if not self._is_memory:
+            parent_existed = self.path.parent.exists()
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            if not parent_existed:
+                os.chmod(self.path.parent, 0o700)
+        self.conn = sqlite3.connect(":memory:" if self._is_memory else str(self.path), isolation_level=None)
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.conn.execute("PRAGMA journal_mode = WAL")
         self.conn.execute("PRAGMA synchronous = FULL")
         self.conn.execute("PRAGMA busy_timeout = 5000")
         self.conn.executescript(SCHEMA)
-        if self.path.exists():
+        if not self._is_memory and self.path.exists():
             os.chmod(self.path, 0o600)
 
     def close(self):
@@ -383,6 +407,10 @@ class ScreenTimeStore:
     ):
         self.conn.execute("BEGIN IMMEDIATE")
         try:
+            exists = self.conn.execute("SELECT 1 FROM capture_epoch WHERE id = ?", (epoch_id,)).fetchone()
+            if not exists:
+                self.conn.execute("ROLLBACK")
+                return False
             for seg in closed_segments:
                 app_id = self.ensure_app(seg.app_key)
                 self._insert_segment_tx(epoch_id, app_id, seg.start_us, seg.end_us, seg.end_reason)
@@ -433,6 +461,7 @@ class ScreenTimeStore:
             else:
                 self.conn.execute("DELETE FROM open_span WHERE slot = 1")
             self.conn.execute("COMMIT")
+            return True
         except Exception:
             self.conn.execute("ROLLBACK")
             raise
@@ -489,6 +518,7 @@ class ScreenTimeStore:
             self.conn.execute("DELETE FROM day_metrics WHERE bucket_utc_us < ?", (day_cut,))
             self.conn.execute("DELETE FROM coverage_gap WHERE end_utc_us IS NOT NULL AND end_utc_us < ?", (seg_cut,))
             self.conn.execute("COMMIT")
+            return True
         except Exception:
             self.conn.execute("ROLLBACK")
             raise
@@ -499,6 +529,7 @@ class ScreenTimeStore:
             for tbl in ("open_span", "segment", "app_rollup", "state_rollup", "agent_rollup", "day_metrics", "coverage_gap", "capture_epoch"):
                 self.conn.execute(f"DELETE FROM {tbl}")
             self.conn.execute("COMMIT")
+            return True
         except Exception:
             self.conn.execute("ROLLBACK")
             raise
@@ -613,6 +644,16 @@ class ScreenTimeStore:
 
     def day_summary(self, date_obj, zone_name):
         start_utc, end_utc, tz = local_day_bounds(date_obj, zone_name)
+        started_tx = not self.conn.in_transaction
+        if started_tx:
+            self.conn.execute("BEGIN")
+        try:
+            return self._day_summary_tx(date_obj, zone_name, start_utc, end_utc, tz)
+        finally:
+            if started_tx and self.conn.in_transaction:
+                self.conn.execute("COMMIT")
+
+    def _day_summary_tx(self, date_obj, zone_name, start_utc, end_utc, tz):
         limits = self.get_limits()
 
         apps = {}
@@ -721,9 +762,7 @@ class ScreenTimeStore:
             cats[a["category"]] = round(cats.get(a["category"], 0.0) + a["seconds"], 1)
 
         hourly_series = []
-        cursor = start_utc
-        while cursor < end_utc:
-            local_h = dt.datetime.fromtimestamp(cursor / 1_000_000, tz=dt.timezone.utc).astimezone(tz)
+        for cursor, local_h in iter_local_hour_buckets(start_utc, end_utc, zone_name):
             raw_hc = hour_cats.get(cursor, {})
             by_cat = {k: round(v, 1) for k, v in sorted(raw_hc.items(), key=lambda kv: -kv[1]) if v > 0}
             hourly_series.append({
@@ -734,7 +773,6 @@ class ScreenTimeStore:
                 "agent_seconds": round(hour_agents.get(cursor, 0.0), 1),
                 "by_category": by_cat,
             })
-            cursor += 3_600_000_000
 
         prior_avg = self._prior_daily_average(date_obj, zone_name, days=7)
         delta_pct = round(((total_s - prior_avg) / prior_avg) * 100) if prior_avg >= 60 and total_s > 0 else None
@@ -884,6 +922,19 @@ class ScreenTimeStore:
             for b_utc, used_us in d_rows:
                 day_map[b_utc] = day_map.get(b_utc, 0.0) + used_us / 1_000_000
 
+            cnt_row = self.conn.execute(
+                """
+                SELECT COUNT(*)
+                FROM segment s
+                JOIN capture_epoch e ON e.id = s.epoch_id
+                WHERE s.app_id = ?
+                  AND (MIN(e.anchor_utc_us + (s.end_us - e.anchor_mono_us), ?)
+                       - MAX(e.anchor_utc_us + (s.start_us - e.anchor_mono_us), ?)) >= 1000000
+                """,
+                (app_id, today_end, today_start),
+            ).fetchone()
+            total_session_count = int(cnt_row[0]) if cnt_row else 0
+
             seg_rows = self.conn.execute(
                 """
                 SELECT (e.anchor_utc_us + (s.start_us - e.anchor_mono_us)) AS su,
@@ -912,6 +963,8 @@ class ScreenTimeStore:
                         "start_label": sdt.strftime("%H:%M"),
                         "end_label": edt.strftime("%H:%M"),
                     })
+        else:
+            total_session_count = 0
 
         live = self._open_contribution()
         if live and live["zone"] == zone_name and live["key"] == key:
@@ -926,6 +979,7 @@ class ScreenTimeStore:
                 c_eu = min(live["end_utc"], today_end)
                 dur_s = round((c_eu - c_su) / 1_000_000, 1)
                 if dur_s >= 1.0:
+                    total_session_count += 1
                     sdt = dt.datetime.fromtimestamp(c_su / 1_000_000, tz=dt.timezone.utc).astimezone(tz)
                     edt = dt.datetime.fromtimestamp(c_eu / 1_000_000, tz=dt.timezone.utc).astimezone(tz)
                     today_sessions.insert(0, {
@@ -937,15 +991,12 @@ class ScreenTimeStore:
                     })
 
         hourly_series = []
-        cursor = today_start
-        while cursor < today_end:
-            local_h = dt.datetime.fromtimestamp(cursor / 1_000_000, tz=dt.timezone.utc).astimezone(tz)
+        for cursor, local_h in iter_local_hour_buckets(today_start, today_end, zone_name):
             hourly_series.append({
                 "bucket_utc_us": cursor,
                 "hour": local_h.hour,
                 "seconds": round(hour_map.get(cursor, 0.0), 1),
             })
-            cursor += 3_600_000_000
 
         day_series = []
         for i in range(days - 1, -1, -1):
@@ -970,8 +1021,8 @@ class ScreenTimeStore:
             "today_seconds": today_s,
             "week_seconds": week_s,
             "daily_average_seconds": round(week_s / max(1, recorded_app_days), 1),
-            "session_count": len(today_sessions),
-            "today_sessions": today_sessions,
+            "session_count": max(total_session_count, len(today_sessions)),
+            "today_sessions": today_sessions[:20],
             "hours": hourly_series,
             "days": day_series,
         }

@@ -113,5 +113,26 @@ describe("screentime helpers", () => {
         expect(ST.formatDayLabel(0, "2026-12-01")).toBe("Today");
         expect(ST.formatDayLabel(-1, "2026-11-30")).toBe("Yesterday");
         expect(ST.formatDayLabel(-3, "2026-11-28")).toBe("Sat, Nov 28");
+        expect(ST.isoDayDiff("2026-11-28", "2026-12-01")).toBe(-3);
+    });
+
+    test("week view respects backend per-day over_limit instead of comparing 7d sum to daily limit", () => {
+        const week = ST.parseWeek({
+            zone: "UTC",
+            recorded_days: 2,
+            total_seconds: 2400,
+            daily_average_seconds: 1200,
+            days: [
+                { date: "2026-11-30", total_seconds: 1200 },
+                { date: "2026-12-01", total_seconds: 1200 },
+            ],
+            apps: [
+                { key: "chrome", label: "Chrome", category: "browsing", seconds: 2400, limit_seconds: 1800, over_limit: false },
+            ],
+        });
+        expect(week.apps[0].overLimit).toBe(false);
+        const rows = ST.appRows(week.apps, week.totalSeconds, "", true);
+        expect(rows[0].overLimit).toBe(false);
+        expect(rows[0].subText).not.toContain("Over");
     });
 });
