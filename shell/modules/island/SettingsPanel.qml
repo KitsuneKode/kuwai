@@ -346,7 +346,7 @@ FocusScope {
                         anchors { left: resChip.right; leftMargin: 10; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                         spacing: 1
                         Label {
-                            width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                            width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                             text: res.modelData.row ? res.modelData.row.label : res.modelData.section.label
                             size: Theme.tBody; weight: res.on ? Theme.wMedium : Theme.wRegular
                         }

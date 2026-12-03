@@ -2,6 +2,7 @@ export const fadeLead = 15;
 export const awakeLockDefault = 3600;
 
 const secs = (v = 0) => Math.max(0, Math.round(Number(v) || 0));
+/** @param {number} t */
 const warnAt = t => (t > 2 * fadeLead ? t - fadeLead : 0);
 
 /**
@@ -42,6 +43,7 @@ export function ladder(o) {
     const onBattery = !!o.battery;
     const batteryLook = o.saverBattery || "still";
     const own = Math.max(1, secs(o.saverMins) || 2) * 60;
+    /** @type {"still" | "same"} */
     const look = onBattery && batteryLook === "still" ? "still" : "same";
     const saverOff = when === "off" || (onBattery && batteryLook === "off");
     const caffeine = !!o.caffeine;
@@ -84,7 +86,7 @@ export function ladder(o) {
  * @returns {string}  a file:// URL, or "" for black
  */
 export function lockStill(style, film, clipDir, wallpaper) {
-    const name = String(film || "").split("/").pop();
+    const name = String(film || "").split("/").pop() || "";
     if ((style === "night" || style === "live") && /^[0-9]+-koipond-(natural|garden|lagoon|ink)-[0-9]+\.mp4$/.test(name))
         return "file://" + clipDir + "/" + name.replace(/\.mp4$/, ".jpg");
     return wallpaper ? "file://" + wallpaper : "";
