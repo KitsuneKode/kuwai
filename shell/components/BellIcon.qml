@@ -45,6 +45,8 @@ Item {
         Label {
             id: badgeLbl
             anchors.centerIn: parent
+            height: effectivePx
+            verticalAlignment: Text.AlignVCenter
             text: count > 9 ? "9+" : String(count)
             size: Theme.tCaption
             weight: Theme.wSemibold
