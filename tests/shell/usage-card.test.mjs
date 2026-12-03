@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { usageCard } from "../../shell/services/limits.mjs";
+import { usageCard, usageGlance } from "../../shell/services/limits.mjs";
 
 const now = 1_000_000_000_000;
 const H = 3_600_000;
@@ -53,4 +53,25 @@ test("a reset that has passed, or none, says nothing; nothing in, nothing out", 
   expect(c.groups[0].lines.map(l => l.reset)).toEqual(["", ""]);
   expect(usageCard([], now, 6)).toEqual({ groups: [], more: 0 });
   expect(usageCard([acct("empty", [])], now, 6)).toEqual({ groups: [], more: 0 });
+});
+
+test("the hover glance is one row per account: its most urgent window's number, no bars", () => {
+  const g = usageGlance([
+    acct("roomy", [win("Session", 0.38, 2 * H), win("Weekly", 0.64, 2 * 24 * H)]),
+    acct("out", [win("Session", 1, 0.2 * H, "out"), win("Weekly", 0.64, 2 * 24 * H)]),
+    acct("near", [win("Session", 0.4, H), win("Weekly", 0.88, H, "near")]),
+  ], now, 4);
+  expect(g.rows.map(r => r.id)).toEqual(["out", "near", "roomy"]);
+  expect(g.rows.map(r => r.line.label)).toEqual(["Session", "Weekly", "Weekly"]);
+  expect(g.rows[0]).toEqual({ id: "out", brand: "out.svg", name: "out", tone: "out", line: { label: "Session", left: 0, leftPct: 0, tone: "out", reset: "12m" } });
+  expect(g.rows.every(r => !("lines" in r))).toBe(true);
+  expect(g.more).toBe(0);
+});
+
+test("the glance keeps to its rows; the rest wait behind Open Usage", () => {
+  const many = Array.from({ length: 6 }, (_, i) => acct("a" + i, [win("Session", 0.1 * i, H), win("Weekly", 0.1, 24 * H)]));
+  const g = usageGlance(many, now, 4);
+  expect(g.rows.length).toBe(4);
+  expect(g.more).toBe(2);
+  expect(usageGlance([], now, 4)).toEqual({ rows: [], more: 0 });
 });

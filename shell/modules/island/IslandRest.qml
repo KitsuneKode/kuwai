@@ -421,7 +421,7 @@ Item {
                     smooth: true; mipmap: true
                 }
             }
-            Text { textFormat: Text.PlainText; visible: !momentPic.visible; anchors.centerIn: parent; text: parent.parent.m.glyph || ""; font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphM; color: parent.parent.m.kind !== "device" && parent.parent.m.tone ? parent.parent.m.tone : Theme.textPrimary }
+            Icon { visible: !momentPic.visible; anchors.centerIn: parent; nerd: momentLead.m.glyph || ""; size: Theme.glyphM; color: momentLead.m.kind !== "device" && momentLead.m.tone ? momentLead.m.tone : Theme.textPrimary }
         }
         Label {
             visible: !!parent.m.label && parent.m.kind !== "device"

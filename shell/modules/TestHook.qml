@@ -55,7 +55,7 @@ Scope {
         target: "test"
         function moment(kind: string, label: string, value: string): void {
             const tone = { focus: Theme.focus, battery: Theme.red, timer: Theme.green, agent: Theme.orange }[kind] || Theme.textPrimary;
-            Moments.show({ kind: kind, glyph: "\u{f02cb}", label: label, value: value, ring: -1, tone: tone }, 4000);
+            Moments.show({ kind: kind, glyph: "headphones", label: label, value: value, ring: -1, tone: tone }, 4000);
         }
         function alert(level: string, title: string): void {
             Alerts.active = [{ id: "test", level: level === "crit" ? "crit" : "warn", glyph: "\u{f050f}", title: title, detail: "test" }];

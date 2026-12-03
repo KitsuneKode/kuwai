@@ -214,7 +214,8 @@ export function carouselLimits(quotaExhausted, quotaApproaching, sessionLimited,
  * @typedef {{ label: string, used: number, resetsAt: number, out: boolean, near: boolean }} CardWindowIn
  * @typedef {{ id: string, brand: string, name: string, windows: CardWindowIn[] }} CardAccountIn
  * @typedef {{ label: string, leftPct: number, left: number, tone: "out" | "near" | "", reset: string }} CardLine
- * @typedef {{ id: string, brand: string, name: string, tone: "out" | "near" | "", lines: CardLine[] }} CardGroup
+ * @typedef {{ id: string, brand: string, name: string, tone: "out" | "near" | "", lines: CardLine[], worst: number }} CardGroup
+ * @typedef {{ id: string, brand: string, name: string, tone: "out" | "near" | "", line: CardLine }} GlanceRow
  */
 
 /**
@@ -262,8 +263,24 @@ export function usageCard(accounts, now, maxLines) {
             brand: String(s.a.brand || ""),
             name: String(s.a.name || ""),
             tone: s.worst.line.tone,
-            lines: s.lines.map(x => x.line)
+            lines: s.lines.map(x => x.line),
+            worst: s.lines.indexOf(s.worst)
         });
     }
     return { groups, more: scored.length - groups.length };
+}
+
+/**
+ * The usage capsule's hover card, a glance: one row per account, its most
+ * urgent window's number and when it resets, the most urgent account first.
+ * The bars and every window are the Usage panel's; `more` waits behind the click.
+ * @param {CardAccountIn[]} accounts
+ * @param {number} now
+ * @param {number} maxRows
+ * @returns {{ rows: GlanceRow[], more: number }}
+ */
+export function usageGlance(accounts, now, maxRows) {
+    const all = usageCard(accounts, now, Infinity).groups;
+    const rows = all.slice(0, Math.max(1, maxRows)).map(g => ({ id: g.id, brand: g.brand, name: g.name, tone: g.tone, line: g.lines[g.worst] }));
+    return { rows, more: all.length - rows.length };
 }

@@ -115,7 +115,7 @@ FocusScope {
         Label { text: parent.from; size: Theme.tFootnote; color: Theme.textTertiary; tabular: true }
         Label { text: "  →  "; size: Theme.tFootnote; color: Theme.textTertiary }
         Label { text: parent.split[0]; size: Theme.tFootnote; color: Theme.textSecondary; tabular: true }
-        Label { text: parent.split[1]; size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.accent; tabular: true }
+        Label { text: parent.split[1]; size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.accentText; tabular: true }
     }
 
 

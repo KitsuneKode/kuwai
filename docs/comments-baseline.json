@@ -1,5 +1,5 @@
 {
-  "total_comment_lines": 6684,
+  "total_comment_lines": 6683,
   "files_with_comments": 250,
   "files": {
     "shell/components/ActionMenu.qml": 23,
@@ -167,7 +167,7 @@
     "shell/services/Limits.qml": 104,
     "shell/services/Media.qml": 49,
     "shell/services/MemLog.qml": 4,
-    "shell/services/Moments.qml": 163,
+    "shell/services/Moments.qml": 162,
     "shell/services/Notes.qml": 6,
     "shell/services/NotifAdapters.qml": 91,
     "shell/services/NotifItem.qml": 36,

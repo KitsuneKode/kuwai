@@ -1297,7 +1297,7 @@ Scope {
                     border.color: Theme.edge(1)
                     scale: closeArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    Behavior on scale { NumberAnimation { duration: closeArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     Icon { anchors.centerIn: parent; name: "x"; style: "bold"; size: Theme.sp(Theme.glyphS); color: closeArea.containsMouse ? Theme.textPrimary : Theme.textSecondary }
                     MouseArea {
                         id: closeArea
@@ -1611,8 +1611,8 @@ Scope {
                     height: Theme.sp(30); radius: Theme.r2
                     width: actRow.implicitWidth + 20
                     color: actArea.containsMouse || root.mode === "actions" ? Theme.pillHover : "transparent"
-                    scale: actArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
-                    Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    scale: actArea.pressed ? Theme.pressScale : 1
+                    Behavior on scale { NumberAnimation { duration: actArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     Row {
                         id: actRow
                         anchors.centerIn: parent

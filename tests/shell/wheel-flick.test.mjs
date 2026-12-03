@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { feed, rest } from "../../shell/modules/island/wheelFlick.mjs";
+import { feed, folded, PHASE, rest, swallow, TAIL_GAP_MS, TAIL_MAX_MS } from "../../shell/modules/island/wheelFlick.mjs";
 
 const THRESHOLD = 60;
 
@@ -52,6 +52,86 @@ describe("a touchpad flick on the capsules", () => {
     s = rest();
     let stepped = 0;
     for (const [t, dy] of flick(2000, 40)) { const r = feed(s, t, dy, THRESHOLD); s = r.state; if (r.step) stepped++; }
+    expect(stepped).toBe(1);
+  });
+});
+
+function tailRun(tail, events) {
+  const out = [];
+  for (const [t, dy, phase] of events) {
+    const r = swallow(tail, t, dy, phase);
+    tail = r.tail;
+    out.push(r.swallow);
+  }
+  return { tail, out };
+}
+
+describe("the tail of a two-finger fold", () => {
+  test("nothing folded, nothing is swallowed", () => {
+    expect(swallow(null, 0, 12, PHASE.momentum)).toEqual({ tail: null, swallow: false });
+  });
+
+  test("the folding gesture's momentum and end are swallowed", () => {
+    const events = [[8, 30, PHASE.momentum], [16, 24, PHASE.momentum], [24, 18, PHASE.momentum], [32, 0, PHASE.end]];
+    const { tail, out } = tailRun(folded(0, 1), events);
+    expect(out).toEqual([true, true, true, true]);
+    expect(tail).not.toBeNull();
+  });
+
+  test("its fingers still moving the same way are swallowed", () => {
+    const { out } = tailRun(folded(0, 1), [[10, 8, PHASE.update], [20, 6, PHASE.update]]);
+    expect(out).toEqual([true, true]);
+  });
+
+  test("a new contact passes and ends the tail", () => {
+    const { tail, out } = tailRun(folded(0, 1), [[8, 20, PHASE.momentum], [40, 2, PHASE.begin], [48, 10, PHASE.update]]);
+    expect(out).toEqual([true, false, false]);
+    expect(tail).toBeNull();
+  });
+
+  test("a swipe the other way passes at once", () => {
+    const { tail, out } = tailRun(folded(0, 1), [[8, 20, PHASE.momentum], [16, -14, PHASE.update]]);
+    expect(out).toEqual([true, false]);
+    expect(tail).toBeNull();
+  });
+
+  test("after a pause the next frame is fresh", () => {
+    const { out } = tailRun(folded(0, 1), [[TAIL_GAP_MS + 1, 20, PHASE.momentum]]);
+    expect(out).toEqual([false]);
+  });
+
+  test("without phases, a decaying tail is swallowed and a fresh flick passes", () => {
+    const decay = flick(0, 40, { rise: 0, decay: 0.92, until: 4, sign: 1 }).filter(([t]) => t < 220);
+    const events = decay.concat(flick(220, 45, { sign: 1 }));
+    let tail = folded(-1, 1);
+    const kept = [];
+    let freshAt = -1;
+    for (const [t, dy] of events) {
+      const r = swallow(tail, t, dy);
+      tail = r.tail;
+      if (r.swallow) kept.push(t);
+      else if (freshAt < 0) freshAt = t;
+      if (!tail) break;
+    }
+    expect(kept.length).toBeGreaterThan(decay.length - 1);
+    expect(freshAt).toBeGreaterThanOrEqual(220);
+    expect(tail).toBeNull();
+  });
+
+  test("without phases, a tail never outlives its longest gesture", () => {
+    let tail = folded(0, 1);
+    let last = true;
+    for (let t = 8; t <= TAIL_MAX_MS + 16; t += 8) { const r = swallow(tail, t, 6); tail = r.tail; last = r.swallow; if (!tail) break; }
+    expect(last).toBe(false);
+    expect(tail).toBeNull();
+  });
+
+  test("a fresh flick after the tail still steps the capsules", () => {
+    const { tail } = tailRun(folded(0, 1), [[8, 20, PHASE.momentum], [200, 4, PHASE.begin]]);
+    expect(tail).toBeNull();
+    let s = rest();
+    let stepped = 0;
+    for (const [t, dy] of flick(200, 40)) { const r = feed(s, t, dy, THRESHOLD); s = r.state; if (r.step) stepped++; }
     expect(stepped).toBe(1);
   });
 });

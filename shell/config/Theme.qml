@@ -211,6 +211,20 @@ Singleton {
         return Qt.hsla(h, c.hslSaturation, lo, 1);
     }
     readonly property color accentFill: fillFor(accent)
+    readonly property color raisedGround: "#2c2c2e"
+    function textFor(c) {
+        c = Qt.color(c);
+        if (contrastRatio(c, raisedGround) >= 4.5) return c;
+        let lo = c.hslLightness, hi = 0.96;
+        const h = c.hslHue < 0 ? 0 : c.hslHue;
+        for (let i = 0; i < 8; i++) {
+            const mid = (lo + hi) * 0.5;
+            if (contrastRatio(Qt.hsla(h, c.hslSaturation, mid, 1), raisedGround) >= 4.5) hi = mid;
+            else lo = mid;
+        }
+        return Qt.hsla(h, c.hslSaturation, hi, 1);
+    }
+    readonly property color accentText: textFor(accent)
     readonly property color onAccent: contrastInk(accent)
     readonly property color onDanger: contrastInk(red)
     property color themeBg: "#16161d"

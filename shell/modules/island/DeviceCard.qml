@@ -32,7 +32,7 @@ Item {
     required property var item
     required property var bar
     implicitWidth: Theme.cardWNarrow
-    implicitHeight: 84
+    implicitHeight: Math.max(84, words.implicitHeight + Theme.s5)
     readonly property bool gone: !!(item && item.gone)
     readonly property bool quiet: !!(item && item.quiet)
     readonly property real battery: item && item.battery >= 0 ? item.battery : -1
@@ -171,11 +171,12 @@ Item {
             anchors.centerIn: parent
             color: card.gone ? Theme.textSecondary : card.item && card.item.link === "bluetooth" ? Theme.blue : Theme.textPrimary
             nerd: parent.linkGlyph
-            size: Theme.sp(12)
+            size: parent.width - Theme.s2 - parent.border.width
         }
     }
 
     Column {
+        id: words
         anchors { left: mark.right; leftMargin: 14; right: trail.visible ? trail.left : parent.right; rightMargin: trail.visible ? 12 : 20; verticalCenter: parent.verticalCenter }
         spacing: 3
         Label {
@@ -224,10 +225,10 @@ Item {
                     color: card.item ? card.item.tone || Theme.green : Theme.green
                 }
                 Label {
+                    id: detailBeside
+                    readonly property bool fits: implicitWidth <= parent.width - stateLabel.width - 18
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: text !== ""
-                    width: Math.min(implicitWidth, parent.width - stateLabel.width - 18)
-                    elide: Text.ElideRight
+                    visible: text !== "" && fits
                     text: card.item && card.item.detail ? "·  " + card.item.detail : ""
                     size: Theme.tSub
                     color: Theme.textSecondary
@@ -261,6 +262,17 @@ Item {
                     font.features: { "tnum": 1 }
                 }
             }
+        }
+        Label {
+            visible: !!(card.item && card.item.detail) && !detailBeside.fits && card.swap < 1
+            width: parent.width
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+            text: card.item ? card.item.detail || "" : ""
+            size: Theme.tSub
+            color: Theme.textSecondary
+            opacity: card.line2 * (1 - card.swap)
         }
     }
 

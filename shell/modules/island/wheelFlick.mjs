@@ -51,3 +51,43 @@ export function feed(state, t, dy, threshold) {
     }
     return { state: { samples, armed, tail, acc }, step };
 }
+
+export const TAIL_GAP_MS = 150;
+export const TAIL_MAX_MS = 1500;
+export const PHASE = Object.freeze({ none: 0, begin: 1, update: 2, end: 3, momentum: 4 });
+
+/**
+ * @typedef {{ flick: Flick, sign: number, since: number, last: number }} Tail
+ */
+
+/**
+ * A touchpad gesture just folded something away: what is left of it is its tail.
+ * @param {number} t ms @param {number} sign the folding direction of the delta (+1 or -1)
+ * @param {Sample[]} [samples] the gesture's latest deltas, when known
+ * @returns {Tail}
+ */
+export function folded(t, sign, samples = []) {
+    return { flick: { samples: samples.slice(), armed: false, tail: false, acc: 0 }, sign: Math.sign(sign) || 1, since: t, last: t };
+}
+
+/**
+ * One touchpad wheel event after a fold. The folding gesture's own frames (its fingers still
+ * moving, its end, its momentum) are swallowed so they neither scroll nor reopen what folded; a
+ * fresh gesture passes and ends the tail: a new contact, the other way, a pause, or (on a device
+ * without phases) a flick seen by its rise as wheelFlick's feed sees one.
+ * @param {Tail | null} tail @param {number} t ms @param {number} dy the event's delta, signed as `sign`
+ * @param {number} [phase] Qt's scroll phase
+ * @returns {{ tail: Tail | null, swallow: boolean }}
+ */
+export function swallow(tail, t, dy, phase = PHASE.none) {
+    if (!tail) return { tail: null, swallow: false };
+    const pass = { tail: null, swallow: false };
+    if (phase === PHASE.begin || t - tail.last > TAIL_GAP_MS) return pass;
+    if (dy !== 0 && Math.sign(dy) !== tail.sign) return pass;
+    if (phase === PHASE.momentum || phase === PHASE.end || phase === PHASE.update || dy === 0)
+        return { tail: Object.assign({}, tail, { last: t }), swallow: true };
+    if (t - tail.since > TAIL_MAX_MS) return pass;
+    const r = feed(tail.flick, t, dy, Infinity);
+    if (r.state.armed) return pass;
+    return { tail: Object.assign({}, tail, { flick: r.state, last: t }), swallow: true };
+}

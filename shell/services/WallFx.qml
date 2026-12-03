@@ -508,7 +508,7 @@ Singleton {
         if (!Outcome.unchanged(verifier.before, parse(text), wanted, verifier.targets)) return;
         if (++verifier.tries < 4) { verifyLater.restart(); return; }
         lastRun += " · unchanged";
-        Moments.show({ kind: "note", glyph: "\u{f02ee}", label: Outcome.sentence(verifier.why), value: "", ring: -1, tone: Theme.textPrimary }, 3200);
+        Moments.show({ kind: "note", glyph: "image-broken", label: Outcome.sentence(verifier.why), value: "", ring: -1, tone: Theme.textPrimary }, 3200);
     }
     Timer { id: verifyLater; interval: 2500; onTriggered: if (root.phase === "" && !verifier.running) verifier.running = true }
     Process {
