@@ -60907,11 +60907,6 @@
    },
    "set": [
     [
-     "Hyde",
-     "wallpaper",
-     "/home/test/walls/bright.jpg"
-    ],
-    [
      "Battery",
      "stage",
      {
@@ -60924,7 +60919,10 @@
       "timeToEmpty": 0
      }
     ]
-   ]
+   ],
+   "fake": {
+    "wallpaper": "/home/test/walls/bright.jpg"
+   }
   },
   {
    "id": "lock/power-plugged",
@@ -60979,11 +60977,6 @@
    },
    "set": [
     [
-     "Hyde",
-     "wallpaper",
-     "/home/test/walls/bright.jpg"
-    ],
-    [
      "Battery",
      "stage",
      {
@@ -60996,7 +60989,10 @@
       "timeToEmpty": 0
      }
     ]
-   ]
+   ],
+   "fake": {
+    "wallpaper": "/home/test/walls/bright.jpg"
+   }
   },
   {
    "id": "lock/power-battery",
@@ -61051,11 +61047,6 @@
    },
    "set": [
     [
-     "Hyde",
-     "wallpaper",
-     "/home/test/walls/bright.jpg"
-    ],
-    [
      "Battery",
      "stage",
      {
@@ -61068,7 +61059,10 @@
       "timeToEmpty": 12000
      }
     ]
-   ]
+   ],
+   "fake": {
+    "wallpaper": "/home/test/walls/bright.jpg"
+   }
   },
   {
    "id": "lock/power-low",
@@ -61123,11 +61117,6 @@
    },
    "set": [
     [
-     "Hyde",
-     "wallpaper",
-     "/home/test/walls/bright.jpg"
-    ],
-    [
      "Battery",
      "stage",
      {
@@ -61140,7 +61129,10 @@
       "timeToEmpty": 2700
      }
     ]
-   ]
+   ],
+   "fake": {
+    "wallpaper": "/home/test/walls/bright.jpg"
+   }
   },
   {
    "name": "island",
@@ -61667,6 +61659,11 @@
       "timeToFull": 2400,
       "timeToEmpty": 0
      }
+    ],
+    [
+     "@setting",
+     "restWorkspaces",
+     false
     ]
    ]
   },
@@ -61755,6 +61752,11 @@
       "timeToFull": 0,
       "timeToEmpty": 0
      }
+    ],
+    [
+     "@setting",
+     "restWorkspaces",
+     false
     ]
    ]
   },
@@ -61843,6 +61845,11 @@
       "timeToFull": 0,
       "timeToEmpty": 12000
      }
+    ],
+    [
+     "@setting",
+     "restWorkspaces",
+     false
     ]
    ]
   },
@@ -61931,6 +61938,11 @@
       "timeToFull": 0,
       "timeToEmpty": 2700
      }
+    ],
+    [
+     "@setting",
+     "restWorkspaces",
+     false
     ]
    ]
   },

@@ -37,6 +37,7 @@ Row {
     property bool bluetoothWhenOn: false
     // What the battery shows, if not the charge (LockCorner's plug-in sweep).
     property real shownPct: -1
+    property bool overPicture: false
     readonly property Item batteryItem: batItem
     readonly property var bt: Bluetooth.defaultAdapter
     readonly property var btConnected: Bluetooth.devices.values.filter(d => d.connected)
@@ -119,6 +120,7 @@ Row {
             place: "full"
             ink: status.tint
             shownPct: status.shownPct
+            tintNumber: !status.overPicture
         }
         HoverHandler { id: batHover; cursorShape: status.bar ? Qt.PointingHandCursor : Qt.ArrowCursor }
         TapHandler { enabled: !!status.bar; acceptedButtons: status.showBluetooth ? Qt.LeftButton | Qt.RightButton : Qt.RightButton; onTapped: (p, b) => { if (b === Qt.RightButton) batMenu.open = !batMenu.open; else Notifs.openControls("", "pointer", status.bar.screenName); } }

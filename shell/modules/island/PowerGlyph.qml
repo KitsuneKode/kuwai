@@ -10,6 +10,7 @@ Row {
     property int glyphSize: Theme.sp(Theme.glyphM)
     property int textSize: Theme.tFootnote
     property real shownPct: -1
+    property bool tintNumber: true
     readonly property bool shows: Battery.shows(place)
     readonly property bool numbered: Battery.number(place)
     readonly property color tone: Battery.info.tone === "ink" ? ink : Battery.tone
@@ -59,7 +60,7 @@ Row {
         weight: Theme.wSemibold
         rounded: true
         tabular: true
-        color: power.tone
+        color: power.tintNumber ? power.tone : power.ink
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
     }
 }

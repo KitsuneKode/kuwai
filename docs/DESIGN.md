@@ -465,7 +465,9 @@ battery, Battery low, Battery very low.
   are for the time and the day; power is status, and status lives in the corner
   with Wi-Fi and Bluetooth. The login screen draws the same corner: it reads
   UPower over the system bus as its own unprivileged user, so nothing runs as
-  root and no user-writable file is read. Plugging in while locked counts the
+  root and no user-writable file is read. Over a picture only the glyph takes
+  the colour; the number stays white (a green or amber number fell under 2:1
+  on a bright wallpaper). Plugging in while locked counts the
   number up from empty beside the new glyph and pings twice, green while
   charging, white when it only holds.
 - **The island at rest, full:** glyph and number beside the signal, always (it
