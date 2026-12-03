@@ -303,6 +303,7 @@ Item {
         return keys.map(k => ({
             key: k,
             title: titleFor(k),
+            name: k === "agents" ? "Agents" : titleFor(k),
             state: stateFor(k) || "Hidden",
             icon: iconFor(k),
             source: sourceFor(k),
