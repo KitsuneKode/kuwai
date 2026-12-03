@@ -57,3 +57,25 @@ export function triage(n, focused) {
     if (n.transient) return "toast";
     return "keep";
 }
+
+export function fullscreenAllows(mode, rank, muted) {
+    const m = mode || "important";
+    if (m === "off") return false;
+    if (rank === 0) return true;
+    return m === "important" && rank <= 2 && !muted;
+}
+
+export function levelRank(level) {
+    return level === "crit" ? 0 : level === "warn" ? 1 : 3;
+}
+
+const TOLD_CARDS = ["alarm", "reminder", "timer"];
+const ASKING_CARDS = ["meeting", "output"];
+
+export function cardRank(card) {
+    const kind = card && card.kind || "";
+    if (card && card.critical) return 0;
+    if (TOLD_CARDS.indexOf(kind) >= 0) return 1;
+    if (ASKING_CARDS.indexOf(kind) >= 0) return 2;
+    return 3;
+}

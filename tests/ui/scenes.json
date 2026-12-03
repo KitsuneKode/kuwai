@@ -59385,6 +59385,240 @@
      ]
     ]
    ]
+  },
+  {
+   "id": "fullscreen/update-banner-waits",
+   "name": "",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "wordless": true,
+   "workspace": {
+    "hasFullscreen": true
+   },
+   "expectWindow": {
+    "screenFullscreen": true,
+    "exclusiveZone": 0,
+    "bannerHere": false,
+    "overFilm": false
+   },
+   "set": [
+    [
+     "@setting",
+     "notifFullscreen",
+     "important"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Alerts",
+     "banner",
+     {
+      "id": "updates",
+      "level": "info",
+      "glyph": "󰚰",
+      "panel": "updates",
+      "news": [],
+      "title": "18 updates available",
+      "detail": "Review what changes, then update",
+      "action": "Review"
+     }
+    ],
+    [
+     "Alerts",
+     "bannerOn",
+     "@screen"
+    ]
+   ],
+   "settle": 1000
+  },
+  {
+   "id": "fullscreen/warning-banner",
+   "name": "",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "workspace": {
+    "hasFullscreen": true
+   },
+   "expectWindow": {
+    "screenFullscreen": true,
+    "exclusiveZone": 0,
+    "bannerHere": true,
+    "overFilm": true
+   },
+   "set": [
+    [
+     "@setting",
+     "notifFullscreen",
+     "important"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Alerts",
+     "banner",
+     {
+      "id": "mem",
+      "level": "warn",
+      "glyph": "󰍛",
+      "title": "Memory at 88%",
+      "detail": "Firefox holds the most"
+     }
+    ],
+    [
+     "Alerts",
+     "bannerOn",
+     "@screen"
+    ]
+   ],
+   "settle": 1000
+  },
+  {
+   "id": "fullscreen/device-card-waits",
+   "name": "",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "wordless": true,
+   "workspace": {
+    "hasFullscreen": true
+   },
+   "expectWindow": {
+    "screenFullscreen": true,
+    "exclusiveZone": 0,
+    "deviceHere": false,
+    "overFilm": false
+   },
+   "set": [
+    [
+     "@setting",
+     "notifFullscreen",
+     "important"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     {
+      "id": "d1",
+      "key": "bt:buds",
+      "kind": "device",
+      "title": "Sony WF-C510",
+      "sub": "Connected",
+      "glyph": "󱡏"
+     }
+    ],
+    [
+     "Moments",
+     "cardOn",
+     "@screen"
+    ]
+   ],
+   "settle": 1000
+  },
+  {
+   "id": "fullscreen/alarm-card",
+   "name": "",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "workspace": {
+    "hasFullscreen": true
+   },
+   "expectWindow": {
+    "screenFullscreen": true,
+    "exclusiveZone": 0,
+    "deviceHere": true,
+    "overFilm": true
+   },
+   "set": [
+    [
+     "@setting",
+     "notifFullscreen",
+     "important"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     {
+      "id": "a1",
+      "key": "alarm:7",
+      "kind": "alarm",
+      "title": "Stand-up",
+      "sub": "10:30",
+      "act": ""
+     }
+    ],
+    [
+     "Moments",
+     "cardOn",
+     "@screen"
+    ]
+   ],
+   "settle": 1000
+  },
+  {
+   "id": "popups/fullscreen-waits",
+   "name": "popups",
+   "panel": "../notifications/Popups",
+   "window": true,
+   "kind": "typical",
+   "noWindow": true,
+   "workspace": {
+    "hasFullscreen": true
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "at",
+     "items.0.popup",
+     true
+    ]
+   ],
+   "after": {
+    "targets": "@screens"
+   }
   }
  ]
 }

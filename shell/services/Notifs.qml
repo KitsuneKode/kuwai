@@ -247,13 +247,9 @@ Singleton {
     // Fullscreen keeps the resting notch under the window. An important
     // message still grows it: IslandBar lifts onto the overlay for that
     // peek only. Settings.notifFullscreen: important · critical · off.
-    function fullscreenRankOk(i, fullscreen = fullscreenNow) {
-        if (!fullscreen) return true;
-        const mode = Settings.notifFullscreen || "important", r = rank(i);
-        if (mode === "off") return false;
-        if (r === 0) return true;
-        return mode === "important" && r <= 2 && !muted;
-    }
+    function fullscreenRankOk(i, fullscreen = fullscreenNow) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, rank(i), muted); }
+    function fullscreenLevelOk(level, fullscreen) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, Triage.levelRank(level), muted); }
+    function fullscreenCardOk(card, fullscreen) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, Triage.cardRank(card), muted); }
     function interrupts(i) { return !i.quiet && !centerOpen && (!muted || i.severity === "critical") && fullscreenRankOk(i); }
     // Something covers the island (the assistant, a panel open in it, the
     // clipboard shelf): a peek there would play unseen behind it, so it's a
