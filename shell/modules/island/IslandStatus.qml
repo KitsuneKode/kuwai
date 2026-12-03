@@ -53,12 +53,11 @@ Row {
         visible: !!status.bt && (status.showBluetooth || (status.bluetoothWhenOn && status.bt.enabled))
         width: 14; height: 14
         anchors.verticalCenter: parent.verticalCenter
-        Text {
-            textFormat: Text.PlainText
+        Icon {
             anchors.centerIn: parent
             // On with something connected / on / off.
-            text: !status.bt || !status.bt.enabled ? "\u{f00b2}" : status.btConnected.length ? "\u{f00b1}" : "\u{f00af}"
-            font.family: Theme.fontGlyph; font.pixelSize: 14
+            name: !status.bt || !status.bt.enabled ? "bluetooth-slash" : status.btConnected.length ? "bluetooth-connected" : "bluetooth"
+            size: Theme.sp(14)
             color: status.bt && status.bt.enabled ? (status.btConnected.length ? status.tint : Qt.alpha(status.tint, 0.6)) : Qt.alpha(status.tint, 0.3)
         }
         HoverHandler { id: btHover; cursorShape: status.bar ? Qt.PointingHandCursor : Qt.ArrowCursor }
@@ -80,12 +79,12 @@ Row {
         id: netItem
         width: status.wired ? 14 : bars.width; height: 14
         anchors.verticalCenter: parent.verticalCenter
-        Text {
+        Icon {
             visible: status.wired
             anchors.centerIn: parent
-            text: "\u{f0200}"
-            font.family: Theme.fontGlyph; font.pixelSize: 14
             color: status.tint
+            nerd: "plugs-connected"
+            size: Theme.sp(14)
         }
         Row {
             id: bars
@@ -170,14 +169,14 @@ Row {
             const out = [{ text: status.net ? "Connected to " + status.net.name : Networking.wifiEnabled ? (nets.length ? "Not connected" : "Looking for networks…") : "Wi-Fi is off", enabled: false }];
             if (Networking.wifiEnabled) for (const n of nets) out.push({
                 text: n.name + (n.connected ? "" : "  ·  " + Math.round(n.signalStrength * 100) + "%" + (n.known ? "  ·  saved" : secured(n) ? "  ·  locked" : "")),
-                glyph: n.connected ? "\u{f012c}" : secured(n) && !n.known ? "\u{f033e}" : "\u{f05a9}",
+                glyph: n.connected ? "check" : secured(n) && !n.known ? "lock" : "wifi-high",
                 enabled: !n.connected,
                 // A new locked network needs its password: Controls asks for it.
                 triggered: () => { if (n.known || !secured(n)) n.connect(); else Notifs.toggleCenter("controls", "pointer", status.bar ? status.bar.screenName : ""); }
             });
             out.push({ isSeparator: true });
-            out.push({ text: Networking.wifiEnabled ? "Turn Wi-Fi off" : "Turn Wi-Fi on", glyph: Networking.wifiEnabled ? "\u{f05aa}" : "\u{f05a9}", triggered: () => Networking.wifiEnabled = !Networking.wifiEnabled });
-            out.push({ text: "Wi-Fi settings…", glyph: "\u{f0493}", triggered: () => Notifs.toggleCenter("controls", "pointer", status.bar ? status.bar.screenName : "") });
+            out.push({ text: Networking.wifiEnabled ? "Turn Wi-Fi off" : "Turn Wi-Fi on", glyph: Networking.wifiEnabled ? "wifi-slash" : "wifi-high", triggered: () => Networking.wifiEnabled = !Networking.wifiEnabled });
+            out.push({ text: "Wi-Fi settings…", glyph: "gear-six", triggered: () => Notifs.toggleCenter("controls", "pointer", status.bar ? status.bar.screenName : "") });
             return out;
         }
     }
@@ -197,14 +196,14 @@ Row {
                 text: (d.name || d.deviceName) + (d.state === BluetoothDeviceState.Connecting ? "  ·  connecting…"
                     : d.state === BluetoothDeviceState.Disconnecting ? "  ·  disconnecting…"
                     : d.connected && d.batteryAvailable ? "  ·  " + Math.round(d.battery * 100) + "%" : d.connected ? "" : "  ·  connect"),
-                glyph: d.connected ? "\u{f012c}" : "\u{f00af}",
+                glyph: d.connected ? "check" : "bluetooth",
                 keepOpen: true,
                 triggered: () => { if (d.connected) d.disconnect(); else d.connect(); }
             });
             out.push({ isSeparator: true });
-            out.push({ text: a.enabled ? "Turn Bluetooth off" : "Turn Bluetooth on", glyph: a.enabled ? "\u{f00b2}" : "\u{f00af}", keepOpen: true, triggered: () => a.enabled = !a.enabled });
+            out.push({ text: a.enabled ? "Turn Bluetooth off" : "Turn Bluetooth on", glyph: a.enabled ? "bluetooth-x" : "bluetooth", keepOpen: true, triggered: () => a.enabled = !a.enabled });
             // Pairing and the rest in the island itself (blueman for the rare deep setting).
-            out.push({ text: "Pair a device…", glyph: "\u{f0493}", triggered: () => Island.open("bluetooth", status.bar ? status.bar.screenName : "", "pointer", "island") });
+            out.push({ text: "Pair a device…", glyph: "gear-six", triggered: () => Island.open("bluetooth", status.bar ? status.bar.screenName : "", "pointer", "island") });
             return out;
         }
     }
@@ -214,14 +213,14 @@ Row {
         items: {
             const b = status.battery;
             const left = b && status.hasBattery ? (status.charging ? (b.timeToFull > 0 ? " · full in " + status.hm(b.timeToFull) : " · charging") : (!status.onAC && b.timeToEmpty > 0 ? " · " + status.hm(b.timeToEmpty) + " left" : status.onAC ? " · plugged in" : "")) : "";
-            const modes = [["battery", "Battery saver", "\u{f0083}"], ["focus", "Focus", "\u{f04b2}"], ["default", "As designed", "\u{f0e09}"], ["glass", "Glass", "\u{f0e7d}"], ["gaming", "Gaming", "\u{f0297}"]];
+            const modes = [["battery", "Battery saver", "battery-warning"], ["focus", "Focus", "target"], ["default", "As designed", "image"], ["glass", "Glass", "drop"], ["gaming", "Gaming", "game-controller"]];
             const out = [{ text: status.pct + "%" + left, enabled: false }, { isSeparator: true }];
             for (const m of modes) out.push({
-                text: m[1], glyph: status.mode === m[0] ? "\u{f012c}" : m[2],
+                text: m[1], glyph: status.mode === m[0] ? "check" : m[2],
                 triggered: () => Quickshell.execDetached([Paths.bin + "/kuwai", "mode", m[0]])
             });
             out.push({ isSeparator: true });
-            out.push({ text: "Power…", glyph: "\u{f0425}", triggered: () => Island.open("power", status.bar ? status.bar.screenName : "", "pointer", "island") });
+            out.push({ text: "Power…", glyph: "power", triggered: () => Island.open("power", status.bar ? status.bar.screenName : "", "pointer", "island") });
             return out;
         }
     }

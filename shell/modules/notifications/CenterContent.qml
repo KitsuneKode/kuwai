@@ -43,9 +43,9 @@ Item {
 
     readonly property string settingsPage: ({ notifications: "notifs", sound: "sound", controls: "displays" })[content.center.tab] || ""
     readonly property var sections: ({
-        notifications: { id: "notifications", label: "Notifications", glyph: "\u{f009a}", badge: notifications.unreadCount },
-        sound: { id: "sound", label: "Sound", glyph: "\u{f057e}" },
-        controls: { id: "controls", label: "Controls", glyph: "\u{f062e}" }
+        notifications: { id: "notifications", label: "Notifications", glyph: "bell", badge: notifications.unreadCount },
+        sound: { id: "sound", label: "Sound", glyph: "speaker-high" },
+        controls: { id: "controls", label: "Controls", glyph: "sliders-horizontal" }
     })
     Item {
         id: header
@@ -75,7 +75,7 @@ Item {
                 height: Theme.sp(28)
                 width: Theme.sp(28)
                 kind: "quiet"
-                glyph: "\u{f0594}"
+                icon: "moon-stars"
                 label: Notifs.dnd ? "Do Not Disturb is on" : Notifs.dndMute ? "Do Not Disturb (held while sharing)" : "Do Not Disturb"
                 tone: Notifs.dnd ? Theme.focus : Theme.textSecondary
                 onClicked: Notifs.toggleUserDnd()
@@ -119,15 +119,13 @@ Item {
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
         Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
 
-        Text {
-            textFormat: Text.PlainText
+        Icon {
             id: searchGlyph
             anchors.left: parent.left
             anchors.leftMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            text: "\u{f0349}"                          // magnify
-            font.family: Theme.fontGlyph
-            font.pixelSize: Theme.sp(Theme.glyphS)
+            name: "magnifying-glass"
+            size: Theme.sp(Theme.glyphS)
             color: Theme.textTertiary
         }
 
@@ -206,12 +204,11 @@ Item {
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
             color: clearQueryArea.containsMouse ? Theme.pillHover : Theme.pill
-            Text {
+            Icon {
                 anchors.centerIn: parent
-                text: "\u{f0156}"
-                font.family: Theme.fontGlyph
-                font.pixelSize: 11
                 color: Theme.textPrimary
+                name: "x"
+                size: 11
             }
             MouseArea {
                 id: clearQueryArea
@@ -361,12 +358,11 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 5
             opacity: settingsArea.containsMouse ? 1 : 0.85
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "\u{f0493}"
-                font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.tFootnote)
                 color: settingsArea.containsMouse ? Theme.textSecondary : Theme.textTertiary
+                name: "gear-six"
+                size: Theme.sp(Theme.tFootnote)
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter

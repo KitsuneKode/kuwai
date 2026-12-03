@@ -324,7 +324,7 @@ FocusScope {
         Ui.EmptyState {
             visible: ap.phase === "empty"
             topPadding: 8; bottomPadding: 8
-            glyph: "\u{f06a9}"
+            icon: "robot"
             title: "No agents running"
             body: !Kittymux.available && !T3Code.alive ? "Neither kittymux nor T3 Code is running."
                 : "Search for “claude” or “codex” to start one here."
@@ -448,16 +448,16 @@ FocusScope {
                     ContextMenuLabel { text: row.modelData.title }
                     ContextMenuItem {
                         text: row.modelData.src === "t3" ? "Open in T3 Code" : row.modelData.src === "desktop" ? "Focus " + Kittymux.agentLabel(row.modelData.agent) : row.modelData.src === "recent" ? "Reopen" : "Go to it"
-                        glyph: "\u{f03cc}"; shortcut: "↵"
+                        glyph: "arrow-square-out"; shortcut: "↵"
                         onTriggered: ap.go(row.modelData)
                     }
                     // A kitty agent asking permission: answer it from here too.
-                    ContextMenuItem { text: "Allow"; glyph: "\u{f012c}"; shortcut: "⌃↵"; visible: row.asking && answer.canAllow && !answer.risky; onTriggered: answer.keyAllow() }
+                    ContextMenuItem { text: "Allow"; glyph: "check"; shortcut: "⌃↵"; visible: row.asking && answer.canAllow && !answer.risky; onTriggered: answer.keyAllow() }
                     ContextMenuItem { text: "Deny"; shortcut: "⌃⌫"; visible: row.asking; onTriggered: answer.keyDeny() }
-                    ContextMenuItem { text: "Copy title"; glyph: "\u{f018f}"; onTriggered: Clipboard.copyText(row.modelData.title || "") }
+                    ContextMenuItem { text: "Copy title"; glyph: "copy"; onTriggered: Clipboard.copyText(row.modelData.title || "") }
                     ContextMenuSeparator {}
                     ContextMenuItem { text: "Mark read"; visible: !!row.modelData.event && !row.dismissable; onTriggered: Kittymux.ack(row.modelData.event) }
-                    ContextMenuItem { text: row.modelData.src === "recent" ? "Forget" : "Remove from here"; glyph: "\u{f0156}"; shortcut: "⌫"; visible: row.dismissable; onTriggered: swipe.away(1) }
+                    ContextMenuItem { text: row.modelData.src === "recent" ? "Forget" : "Remove from here"; glyph: "x"; shortcut: "⌫"; visible: row.dismissable; onTriggered: swipe.away(1) }
                     ContextMenuItem { text: "Mark all read"; shortcut: "A"; visible: (Kittymux.attention || []).length > 1; onTriggered: ap.markAllRead() }
                 }
                 opacity: swipe.fade

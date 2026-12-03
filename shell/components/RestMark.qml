@@ -4,7 +4,7 @@
 // marks had one. Hovering draws the surface (it is clickable); colour only
 // for state (a warning, something waiting), never to decorate a count.
 //
-//   RestMark { glyph: "\u{f06b0}"; value: "4"; tip: "…"; onClicked: … }
+//   RestMark { glyph: "arrow-clockwise"; value: "4"; tip: "…"; onClicked: … }
 //   RestMark { wordmark: "T3"; value: "3 active"; previews: true; onPreviewRequested: … }
 // previews: resting on the mark (Settings.hoverDelay) asks for its panel
 // (previewRequested); the owner opens it with Island.preview.
@@ -62,15 +62,13 @@ Item {
             size: Theme.tBody; weight: Theme.wBold; rounded: true
             color: mark.tone
         }
-        Text {
-            textFormat: Text.PlainText
+        Icon {
             visible: mark.glyph !== "" && mark.icon === "" && mark.wordmark === ""
             anchors.verticalCenter: parent.verticalCenter
-            text: mark.glyph
-            font.family: Theme.fontGlyph
-            font.pixelSize: 14
             color: mark.tone
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+            nerd: mark.glyph
+            size: Theme.sp(14)
         }
         IconImage {
             visible: mark.icon !== "" && mark.wordmark === ""

@@ -13,6 +13,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import qs.config
+import qs.components
 import qs.services
 
 Item {
@@ -90,14 +91,13 @@ Item {
         color: Qt.rgba(0.08, 0.08, 0.09, 0.82)
         border.width: 1; border.color: Theme.edge(1)
     }
-    Text {
-        textFormat: Text.PlainText
+    Icon {
         id: glyph
         x: 18; anchors.verticalCenter: parent.verticalCenter
-        font.family: Theme.fontGlyph; font.pixelSize: 18
+        size: Theme.sp(18)
         color: hud.muted ? Theme.textTertiary : Theme.textPrimary
-        text: hud.kind === "brightness" ? "\u{f00e0}"
-            : hud.muted || hud.value <= 0.001 ? "\u{f075f}" : hud.value < 0.34 ? "\u{f057f}" : hud.value < 0.67 ? "\u{f0580}" : "\u{f057e}"
+        name: hud.kind === "brightness" ? "sun"
+            : hud.muted || hud.value <= 0.001 ? "speaker-x" : hud.value < 0.34 ? "speaker-none" : hud.value < 0.67 ? "speaker-low" : "speaker-high"
     }
     Rectangle {
         id: track

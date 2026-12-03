@@ -143,12 +143,11 @@ Item {
             visible: photo.status !== Image.Ready
             radius: width / 2
             color: Theme.platter
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 anchors.centerIn: parent
-                text: card.item ? card.item.glyph || "\u{f00af}" : ""
-                font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphXL
                 color: Theme.textPrimary
+                name: card.item ? card.item.glyph || "bluetooth" : ""
+                size: Theme.glyphXL
             }
         }
     }
@@ -160,7 +159,7 @@ Item {
     }
     // How it's attached, on the device's shoulder: it lands as the link closes.
     Rectangle {
-        readonly property string linkGlyph: !card.item ? "" : card.item.link === "bluetooth" ? "\u{f00af}" : card.item.link === "usb" ? "\u{f0553}" : ""
+        readonly property string linkGlyph: !card.item ? "" : card.item.link === "bluetooth" ? "bluetooth" : card.item.link === "usb" ? "usb" : ""
         visible: linkGlyph !== ""
         x: mark.x + mark.width - width + 3; y: mark.y - 3
         width: 22; height: 22; radius: 11
@@ -168,12 +167,11 @@ Item {
         border.width: 2; border.color: "black"
         scale: 0.8 + 0.2 * card.settle
         opacity: card.enter * card.settle * (card.gone ? 0.6 : 1)
-        Text {
-            textFormat: Text.PlainText
+        Icon {
             anchors.centerIn: parent
-            text: parent.linkGlyph
-            font.family: Theme.fontGlyph; font.pixelSize: 12
             color: card.gone ? Theme.textSecondary : card.item && card.item.link === "bluetooth" ? Theme.blue : Theme.textPrimary
+            nerd: parent.linkGlyph
+            size: Theme.sp(12)
         }
     }
 
@@ -290,11 +288,11 @@ Item {
             scale: 0.8 + 0.2 * card.settle
             opacity: card.settle
             color: Qt.alpha(Theme.green, 0.18)
-            Text {
+            Icon {
                 anchors.centerIn: parent
-                text: "\u{f012c}"
-                font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphM
                 color: Theme.green
+                name: "check"
+                size: Theme.glyphM
             }
         }
     }

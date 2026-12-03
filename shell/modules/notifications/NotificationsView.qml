@@ -189,7 +189,7 @@ Item {
         visible: Notifs.shareKnown && Notifs.dndMute
         width: parent.width
         tone: Theme.purple
-        glyph: "\u{f048b}"
+        glyph: "broadcast"
         title: "Sharing your screen"
         detail: "Notifications and previews are held while you share."
         action: "Stop hiding (I'm not sharing)"
@@ -341,13 +341,11 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 56; height: 56; radius: 28
             color: Theme.platterDim
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 anchors.centerIn: parent
-                text: view.narrowed ? "\u{f0349}" : "\u{f009b}"   // magnify / bell-outline
-                font.family: Theme.fontGlyph
-                font.pixelSize: Theme.glyphXL      // an empty panel's mark (the clipboard's too)
                 color: Theme.textTertiary
+                name: view.narrowed ? "magnifying-glass" : "bell-slash"   // magnify / bell-outline
+                size: Theme.glyphXL      // an empty panel's mark (the clipboard's too)
             }
         }
         Label {

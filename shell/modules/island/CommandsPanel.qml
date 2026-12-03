@@ -31,7 +31,7 @@ FocusScope {
     Item {
         x: cmds.pad; y: Theme.s3
         width: parent.width - 2 * cmds.pad; height: cmds.searchH
-        Text { id: lens; anchors.verticalCenter: parent.verticalCenter; text: "\u{f036c}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphM); color: Theme.textTertiary }
+        Icon { id: lens; anchors.verticalCenter: parent.verticalCenter; color: Theme.textTertiary; name: "microphone"; size: Theme.sp(Theme.glyphM) }
         TextInput {
             id: field
             anchors { left: lens.right; leftMargin: Theme.s3; right: parent.right; verticalCenter: parent.verticalCenter }
@@ -147,7 +147,7 @@ FocusScope {
             visible: cmds.view === "unavailable"
             anchors.centerIn: parent
             width: Math.min(parent.width - 2 * cmds.pad, Theme.sp(300))
-            glyph: "\u{f036c}"
+            icon: "microphone"
             title: VoiceCommands.problem
             body: VoiceCommands.state === "missing" ? "They come with dictation's voice setup; once it's installed, they show here." : "Nothing was changed. Try again in a moment."
             actionLabel: VoiceCommands.state === "missing" ? "" : "Try again"
