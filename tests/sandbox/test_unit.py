@@ -95,15 +95,18 @@ def test_bwrap_argv_isolation_profile(tmp_path):
     ]
     tmp_prefix = str(tmp_path) + "/"
     home_str = str(Path.home())
+    host_paths = []
     for src, dst in all_binds:
         if src == str(sbx.TOOL_ROOT / "lib") and dst == "/run/sbx-lib":
             continue
         if src == str(tmp_path) or src.startswith(tmp_prefix):
             continue
         assert src != home_str and not src.startswith(home_str + "/"), f"real home leaked into bind: {src} -> {dst}"
+        host_paths += [src, dst]
     assert "/run/user" not in joined
     assert "/run/dbus" not in joined
-    assert "/var" not in joined
+    for path in host_paths:
+        assert path != "/var" and not path.startswith("/var/"), f"/var reached the jail: {path}"
     assert "/dev/input" not in joined
     assert "/dev/nvidia" not in joined
     assert "/dev/dri/card" not in joined
@@ -345,7 +348,7 @@ def _fake_sandbox_with_ctl(base, sid, reply):
 
 @pytest.mark.parametrize("name_kind", ["absolute", "traversal", "symlink"])
 def test_capture_never_moves_a_host_file_named_by_the_jail(tmp_path, name_kind):
-    short = Path(f"/tmp/ksbt-{os.getpid()}-{name_kind[:3]}")
+    short = tmp_path / "s"
     short.mkdir(mode=0o700)
     try:
         victim = tmp_path / "secret.png"

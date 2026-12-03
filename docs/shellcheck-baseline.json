@@ -8,9 +8,6 @@
     "SC2088": 3,
     "SC1010": 7
   },
-  "bin/kuwai-perf-check": {
-    "SC2034": 1
-  },
   "bin/kuwai-rec": {
     "SC2100": 1
   },

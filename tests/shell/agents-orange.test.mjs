@@ -13,9 +13,9 @@ test('orange means "needs you" in the Agents panel: only an agent that waits on 
   expect(tone('working')).toBe('cyan');
 });
 
-test('a working row is calm: no breathing brand glow, its dot and newest step in the working tone', () => {
+test('a working row is calm: no breathing brand glow, its chip and newest step in the working tone', () => {
   expect(src).not.toContain('AmbientGlow');
   expect(src).not.toContain('brandOf');
-  expect(src).toContain('dot: ap.tone(row.modelData.state)');
+  expect(src).toContain('Ui.Chip { text: ap.pillText(row.modelData); tone: ap.tone(row.modelData.state) }');
   expect(src).toContain('stepRow.newest ? ap.tone("working")');
 });
