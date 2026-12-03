@@ -29,6 +29,14 @@ import { TERMINAL } from "../modules/voxtype/voxRing.mjs";
 
 export const WORDS_WAIT_MS = 400;
 
+export const VOICE_SCALE = 0.3;
+
+/** @param {number} glow @param {boolean} still @returns {{ scale: number, floor: number }} */
+export function voiceDot(glow, still) {
+    const g = Math.max(0, Math.min(1, Number(glow) || 0));
+    return { scale: still ? 1 : 1 + VOICE_SCALE * g, floor: Math.min(1, 0.45 + 0.55 * g) };
+}
+
 export const TIMED_OUT_MS = 5500;
 /** @type {Record<string, string>} */
 const SOURCE_NAMES = {

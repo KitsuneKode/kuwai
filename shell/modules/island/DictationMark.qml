@@ -3,6 +3,7 @@ import QtQuick.Effects
 import qs.config
 import qs.components
 import qs.services
+import "../../services/dictationLive.mjs" as D
 
 Item {
     id: mark
@@ -41,7 +42,9 @@ Item {
                 width: parent.width; height: width; radius: width / 2
                 color: Theme.dictation.listening
                 property real breath: 1
-                opacity: breathing.running ? breath : 1
+                readonly property var voice: mark.lead && mark.phase === "listening" ? D.voiceDot(DictationLive.level.glow, mark.still) : null
+                scale: voice ? voice.scale : 1
+                opacity: breathing.running ? Math.max(breath, voice ? voice.floor : 0) : voice ? voice.floor : 1
                 SequentialAnimation on breath {
                     id: breathing
                     running: mark.visible && mark.lead && mark.phase === "listening" && !mark.still

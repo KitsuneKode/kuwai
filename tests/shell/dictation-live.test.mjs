@@ -483,3 +483,24 @@ describe('where the cleanup came from', () => {
     expect(panel).toMatch(/text: DictationLive\.source\n\s*size: Theme\.tFootnote/);
   });
 });
+
+describe('the listening dot follows your voice', () => {
+  test('it grows a little and brightens with the voice, never past its size by a third', () => {
+    expect(D.voiceDot(0, false)).toEqual({ scale: 1, floor: 0.45 });
+    expect(D.voiceDot(1, false)).toEqual({ scale: 1 + D.VOICE_SCALE, floor: 1 });
+    expect(D.voiceDot(5, false).scale).toBe(1 + D.VOICE_SCALE);
+    expect(D.voiceDot(NaN, false)).toEqual({ scale: 1, floor: 0.45 });
+    expect(D.VOICE_SCALE).toBeLessThanOrEqual(1 / 3);
+  });
+  test('Reduce Motion keeps its size; only its brightness follows', () => {
+    expect(D.voiceDot(0.8, true).scale).toBe(1);
+    expect(D.voiceDot(0.8, true).floor).toBeCloseTo(0.89);
+  });
+  test('it reads the level DictationLive already meters, and only while listening', () => {
+    const mark = readFileSync(new URL('../../shell/modules/island/DictationMark.qml', import.meta.url), 'utf8');
+    expect(mark).toContain('readonly property var voice: mark.lead && mark.phase === "listening" ? D.voiceDot(DictationLive.level.glow, mark.still) : null');
+    expect(mark).toContain('scale: voice ? voice.scale : 1');
+    expect(mark).not.toMatch(/Behavior on scale/);
+    expect(mark).not.toMatch(/PwNodePeakMonitor|FrameAnimation/);
+  });
+});
