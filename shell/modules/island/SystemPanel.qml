@@ -423,9 +423,7 @@ FocusScope {
                     Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.openCaches("key"); e.accepted = true; } }
                     MouseArea {
                         id: cleanupArea
-                        anchors.centerIn: parent
-                        width: parent.width + Theme.s2
-                        height: parent.height + Theme.s3
+                        anchors { fill: parent; leftMargin: -Theme.s1; rightMargin: -Theme.s1; topMargin: -Theme.s2; bottomMargin: -Theme.s2 }
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: sys.openCaches("pointer")
