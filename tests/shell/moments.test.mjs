@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { awaySummary, dismissMoment, forgetAnnounced, nextHideInterval } from "../../shell/services/moments.mjs";
+import { allowedMoment, awaySummary, dismissMoment, forgetAnnounced, isAmbient, limitGoesTo, nextHideInterval } from "../../shell/services/moments.mjs";
 
 const H = 3600000;
 
@@ -55,5 +55,26 @@ describe("while you were away", () => {
   test("what failed or hit a limit is said, after what needs you", () => {
     expect(awaySummary({ waiting: 1, done: 2, alerts: 0, failed: 1, limited: 2 }).value).toBe("1 needs you · 1 failed · 2 hit a limit · 2 finished");
     expect(awaySummary({ waiting: 0, done: 0, alerts: 0, limited: 1 })).toEqual({ label: "While you were away", value: "1 hit a limit", tone: "caution", opens: "agents" });
+  });
+});
+
+describe("usage limits keep to the budget", () => {
+  test("a limit is ambient, like an agent finishing", () => {
+    expect(isAmbient("limit:claude:personal:weekly")).toBe(true);
+    expect(isAmbient("update")).toBe(true);
+    expect(isAmbient("copied")).toBe(false);
+    expect(isAmbient("battery")).toBe(false);
+  });
+  test("over a fullscreen window a limit waits; what you did still shows", () => {
+    const limit = { kind: "limit:codex::5-hour" };
+    expect(allowedMoment(limit, { muted: false, fullscreen: true })).toBe(false);
+    expect(allowedMoment(limit, { muted: false, fullscreen: false })).toBe(true);
+    expect(allowedMoment(limit, { muted: true, fullscreen: false })).toBe(false);
+    expect(allowedMoment({ kind: "copied" }, { muted: false, fullscreen: true })).toBe(true);
+    expect(allowedMoment({ kind: "agent", sticky: true }, { muted: false, fullscreen: true })).toBe(true);
+  });
+  test("with the split island the right capsule says it, not the centre", () => {
+    expect(limitGoesTo(true)).toBe("capsule");
+    expect(limitGoesTo(false)).toBe("notch");
   });
 });

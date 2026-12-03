@@ -59213,6 +59213,178 @@
      }
     ]
    ]
+  },
+  {
+   "id": "island/usage-nudge",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "motion": true,
+   "settle": 1400,
+   "lateSettle": 260,
+   "wordless": true,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ]
+   ],
+   "late": [
+    [
+     "Limits",
+     "call",
+     "nudged",
+     [
+      false
+     ]
+    ]
+   ]
   }
  ]
 }

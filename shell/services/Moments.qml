@@ -43,13 +43,7 @@ Singleton {
     //       not under Focus / DND, not over a fullscreen window (the capsule's
     //       ✓ and the Agents panel keep them).
     //   what you just did (copied, a timer you set, a toggle) always.
-    readonly property var ambient: ["agent", "update", "break", "hello"]
-    function allowed(m) {
-        const asks = !!m.sticky || !!m.asks;
-        if (Notifs.muted) return !(m.kind === "agent" || ambient.indexOf(m.kind) >= 0);
-        if (Notifs.fullscreenNow && !asks && ambient.indexOf(m.kind) >= 0) return false;
-        return true;
-    }
+    function allowed(m) { return MomentsLogic.allowedMoment(m, { muted: Notifs.muted, fullscreen: Notifs.fullscreenNow }); }
     IpcHandler {
         target: "moment"
         function say(text: string): void { root.show({ kind: "note", glyph: "\u{f0e09}", label: String(text).slice(0, 80), value: "", ring: -1, tone: Theme.textPrimary }, 1600); }

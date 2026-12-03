@@ -66,3 +66,21 @@ export function awaySummary(c) {
     return { label: "While you were away", value: parts.join(" · "), tone: w ? "attention" : a || f || l ? "caution" : "done",
              opens: w || d || f || l ? "agents" : "center" };
 }
+
+export const AMBIENT = ["agent", "update", "break", "hello"];
+
+export function isAmbient(kind) {
+    const k = String(kind || "");
+    return AMBIENT.indexOf(k) >= 0 || k.indexOf("limit:") === 0;
+}
+
+export function allowedMoment(m, ctx) {
+    const asks = !!m.sticky || !!m.asks;
+    if (ctx.muted) return !(m.kind === "agent" || isAmbient(m.kind));
+    if (ctx.fullscreen && !asks && isAmbient(m.kind)) return false;
+    return true;
+}
+
+export function limitGoesTo(splitOwnsNeeds) {
+    return splitOwnsNeeds ? "capsule" : "notch";
+}

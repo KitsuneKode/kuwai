@@ -174,6 +174,7 @@ Item {
     readonly property bool sysLive: sysPresent && !sysMasked
     readonly property bool updatesPresent: updatesMarks.news
     onUpdatesPresentChanged: if (!updatesPresent && !(updatesHidden.startsWith("restart:") && Updates.restartPending)) updatesHidden = ""
+    Connections { target: Limits; function onNudged() { limitsPill.celebrate(); } }
     Connections {
         target: Updates
         function onRestartPendingChanged() {
