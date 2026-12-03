@@ -14,6 +14,26 @@ while IFS= read -r -d '' f; do
     rel=${f#"$SRC"/}
     dst=$HOME/$rel
     case $rel in .config/*) dst=${XDG_CONFIG_HOME:-$HOME/.config}/${rel#.config/} ;; esac
+    seed=0
+    case $rel in .config/*-flags.conf|.config/mpv/mpv.conf) seed=1 ;; esac
+    if [ $seed = 1 ]; then
+        if [ -e "$dst" ] || [ -L "$dst" ]; then continue; fi
+        if [ $DRY = 1 ]; then printf 'would seed %s ← %s\n' "$dst" "$f"; n=$((n + 1)); continue; fi
+        python3 "$REPO/bin/kuwai_install.py" --state "$STATE" remember "$dst" || { printf 'kuwai-home: could not keep %s; left it alone\n' "$dst" >&2; continue; }
+        mkdir -p "$(dirname "$dst")"
+        tmp=$(dirname "$dst")/.$(basename "$dst").kuwai-new
+        rm -f "$tmp"
+        cp -- "$f" "$tmp" && mv -fT "$tmp" "$dst"
+        case $rel in
+            .config/*-flags.conf)
+                tname=$(basename "$rel" -flags.conf)
+                [ -x "$REPO/bin/kuwai-video" ] && "$REPO/bin/kuwai-video" apply --config-dir "$(dirname "$dst")" --targets "$tname" >/dev/null 2>&1 || true ;;
+        esac
+        python3 "$REPO/bin/kuwai_install.py" --state "$STATE" installed "$dst"
+        printf 'seeded %s\n' "$rel"
+        n=$((n + 1))
+        continue
+    fi
     if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$f" ]; then continue; fi
     if [ $DRY = 1 ]; then printf 'would link %s → %s\n' "$dst" "$f"; n=$((n + 1)); continue; fi
     python3 "$REPO/bin/kuwai_install.py" --state "$STATE" remember "$dst" || { printf 'kuwai-home: could not keep %s; left it alone\n' "$dst" >&2; continue; }

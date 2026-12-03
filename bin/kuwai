@@ -399,6 +399,11 @@ cmd_doctor() {
     n=$(faillock --user "$USER" 2>/dev/null | grep -c ' V$'); deny=$(sed -nE 's/^\s*deny\s*=\s*([0-9]+).*/\1/p' /etc/security/faillock.conf); deny=${deny:-3}
     [ "${n:-0}" -ge "$deny" ] && bad "account locked by faillock ($n/$deny failed tries): faillock --user $USER --reset" || ok "faillock: ${n:-0}/$deny recent failed tries"
     [ -S "${XDG_RUNTIME_DIR:-/run/user/$UID}/gcr/ssh" ] && ok "ssh agent socket" || note "no ssh agent socket"
+    if [ -x "$ROOT/bin/kuwai-video" ]; then
+        local vline="" vrc=0
+        vline=$("$ROOT/bin/kuwai-video" doctor 2>/dev/null) || vrc=$?
+        if [ "$vrc" -eq 0 ]; then ok "${vline:-Video: GPU decode}"; else note "${vline:-Video: CPU decode}"; fi
+    fi
 
     echo "Scripts"
     legacy=$(grep -rlE "hyprctl( -q| -j)? (keyword|dispatch (workspace|exit|focuswindow|movetoworkspace|togglespecialworkspace|killactive|exec |submap [a-z]))|hyprctl --batch" \

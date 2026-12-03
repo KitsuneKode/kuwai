@@ -63,17 +63,27 @@ assert(load(machine{ ac = true, external = true }, 'intel').profile == 'balanced
 
 local G1, env1 = load(machine{ ac = true, external = true }, nil, 'sig-a')
 assert(G1.primary == 'nvidia' and env1.KUWAI_GPU_PROFILE == 'docked', 'first load of a session: docked')
+assert(env1.LIBVA_DRIVER_NAME == 'nvidia' and env1.MOZ_DISABLE_RDD_SANDBOX == '1' and env1.KUWAI_VIDEO_ROUTE == 'nvidia', 'NVIDIA primary exports VA-API and RDD sandbox bypass')
 assert(env1.__GL_4718a5 == '0', 'NVIDIA present: its explicit-sync profiler (the leak) is off')
 assert(env1.__GL_SHADER_DISK_CACHE_SIZE == '10737418240', 'NVIDIA present: 10 GiB shader cache avoids eviction stutters')
 assert(env1.__GL_SHADER_DISK_CACHE_SKIP_CLEANUP == '1', 'NVIDIA present: shader cache cleanup skipped')
 local G2 = load(machine{ ac = false }, nil, 'sig-a')
 assert(G2.primary == 'nvidia' and G2.profile == 'docked', 'a config reload in the same session keeps the renderer Hyprland really uses')
-local G3 = load(machine{ ac = false }, nil, 'sig-b')
+local intel_files = machine{ ac = false }
+intel_files['/usr/lib/dri/iHD_drv_video.so'] = ''
+local G3, env3 = load(intel_files, nil, 'sig-b')
 assert(G3.primary == 'intel' and G3.profile == 'battery', 'a new session decides again')
+assert(env3.LIBVA_DRIVER_NAME == 'iHD' and env3.MOZ_DISABLE_RDD_SANDBOX == nil and env3.KUWAI_VIDEO_ROUTE == 'intel', 'Intel primary exports iHD without RDD sandbox bypass')
+local amd_files = {
+    ['/sys/class/drm/card0/device/vendor'] = '0x1002',
+    ['/usr/lib/dri/radeonsi_drv_video.so'] = '',
+}
+local G_amd, env_amd = load(amd_files, nil, 'sig-amd')
+assert(G_amd.primary == 'amd' and env_amd.LIBVA_DRIVER_NAME == 'radeonsi' and env_amd.KUWAI_VIDEO_ROUTE == 'amd', 'AMD primary exports radeonsi')
 local f = io.open(tmp .. '/kuwai-gpu')
 local text = f:read('a')
 f:close()
-assert(text:find('instance=sig%-b') and text:find('profile=battery') and text:find('primary=intel'), 'the session file names the session, its renderer and its profile')
+assert(text:find('instance=sig%-amd') and text:find('primary=amd'), 'the session file names the session, its renderer and its profile')
 local _, env4 = load(machine{ ac = true, external = true }, nil, 'sig-c', { gpu_leakfix = 'off' })
 assert(env4.__GL_4718a5 == nil, 'kuwai state gpu_leakfix=off leaves the driver default')
 os.execute('rm -rf ' .. tmp)
