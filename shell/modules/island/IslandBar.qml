@@ -818,7 +818,7 @@ Scope {
             readonly property real bannerH: bannerHere && alertLoader.item ? alertLoader.item.implicitHeight : 72
             readonly property real targetW: panelHere ? panelSize.width : grown ? hoverSize.width : bannerHere ? Theme.cardW : peekHere ? Theme.cardW : deviceHere ? (win.alarmCard ? Theme.cardW : Theme.cardWNarrow) : voxWords ? Math.max(restRow.implicitWidth + 32, Theme.cardW) : restRow.implicitWidth + 32
             readonly property bool filmRest: screenFullscreen && !panelHere && !grown && !cardHere && !askingMoment && !voxHere && !Activities.micInUse && !Activities.camInUse
-            readonly property real cardH: alarmCard && deviceLoader.item ? Math.min(maxWinH - 40, Math.max(84, deviceLoader.item.implicitHeight)) : 84
+            readonly property real cardH: deviceLoader.item ? Math.min(maxWinH - 40, Math.max(84, deviceLoader.item.implicitHeight)) : 84
             readonly property real targetH: panelHere ? panelSize.height : grown ? hoverSize.height : bannerHere ? bannerH : peekHere ? peekH : deviceHere ? cardH : filmRest ? 0 : restH + voxWordsH
             // Published so surfaces that grow out of the island (the HUD, the
             // clipboard) start from the shape actually on screen: rest, banner,
