@@ -14,7 +14,7 @@ Item {
         xAxis.enabled: false
         dragThreshold: 4
         grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen | PointerDevice.TouchPad
         readonly property Fling fling: Fling {}
         property bool canceled: false
         onCanceled: canceled = true
@@ -53,5 +53,4 @@ Item {
         color: drag.active || grabHover.hovered ? Theme.edge(4) : Theme.edge(1)
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
     }
-    Tip { shown: edge.grabber && grabHover.hovered && !drag.active; below: true; text: "Drag up to close" }
 }

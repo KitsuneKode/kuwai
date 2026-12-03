@@ -1,7 +1,11 @@
+// @ts-check
+
+/** @param {unknown} name @returns {boolean} */
 export function isInternalScreen(name) {
     return typeof name === "string" && /^(?:eDP|LVDS|DSI)-/i.test(name.trim());
 }
 
+/** @param {unknown} eventOutput @param {unknown} screenName @returns {boolean} */
 export function matchesScreen(eventOutput, screenName) {
     const out = typeof eventOutput === "string" ? eventOutput.trim() : "";
     const screen = typeof screenName === "string" ? screenName.trim() : "";
@@ -9,6 +13,7 @@ export function matchesScreen(eventOutput, screenName) {
     return out === screen;
 }
 
+/** @param {unknown} screenName @param {unknown} focusedName @param {number} screenCount @returns {boolean} */
 export function matchesVolumeScreen(screenName, focusedName, screenCount) {
     if (screenCount <= 1) return true;
     const screen = typeof screenName === "string" ? screenName.trim() : "";
@@ -17,6 +22,7 @@ export function matchesVolumeScreen(screenName, focusedName, screenCount) {
     return screen === focused;
 }
 
+/** @param {unknown} text @returns {{ output: string, value: number } | null} */
 export function parseDdcLine(text) {
     const raw = String(text || "").trim();
     if (!raw) return null;
@@ -34,6 +40,7 @@ export function parseDdcLine(text) {
     return null;
 }
 
+/** @param {boolean} active @param {boolean} brightnessFeed @param {boolean} screensOff @param {unknown} screenName @param {boolean} hasBacklight @returns {boolean} */
 export function shouldPollBacklight(active, brightnessFeed, screensOff, screenName, hasBacklight) {
     if (!active || brightnessFeed || screensOff || !hasBacklight) return false;
     const screen = typeof screenName === "string" ? screenName.trim() : "";

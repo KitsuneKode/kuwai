@@ -49,13 +49,3 @@ export function exitScale(shapeW, shapeH, cw, ch) {
     return Math.max(0, Math.min(1, shapeW / Math.max(1, cw), shapeH / Math.max(1, ch)));
 }
 
-/**
- * Whether the island's shape lets its window be its resting size (a strip
- * the screen's width, the resting notch's height). Width never needs more:
- * the strip is already as wide as any panel. Only a shape taller than the
- * resting notch, still on its way, does.
- * @param {boolean} settled @param {number} value @param {number} target @param {number} restH
- */
-export function restWindowHolds(settled, value, target, restH) {
-    return settled || Math.max(value, target) <= restH + 0.5;
-}

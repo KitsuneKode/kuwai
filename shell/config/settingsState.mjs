@@ -1,3 +1,19 @@
+// @ts-check
+
+/**
+ * @typedef {{
+ *   generation: number, readGeneration: number, readBusy: boolean,
+ *   needsRead: boolean, loaded: boolean, activeWrite: unknown, queue: unknown[]
+ * }} SettingsState
+ * @typedef {{
+ *   type: string, patch?: unknown, ok?: boolean, missing?: boolean, text?: string, detail?: string
+ * }} SettingsEvent
+ * @typedef {{
+ *   type: string, readGeneration?: number, missing?: boolean, text?: string, patch?: unknown, detail?: string
+ * }} SettingsEffect
+ */
+
+/** @returns {SettingsState} */
 export function createSettingsState() {
     return {
         generation: 0,
@@ -10,6 +26,11 @@ export function createSettingsState() {
     };
 }
 
+/**
+ * @param {SettingsState | null | undefined} state
+ * @param {SettingsEvent | null | undefined} event
+ * @returns {{ state: SettingsState, effects: SettingsEffect[] }}
+ */
 export function stepSettings(state, event) {
     const s = state || createSettingsState();
     const ev = event || { type: "" };
@@ -48,6 +69,7 @@ export function stepSettings(state, event) {
     case "readCompleted": {
         const fresh = s.readGeneration === s.generation && s.activeWrite === null && s.queue.length === 0;
         const nextNeedsRead = fresh ? s.needsRead : true;
+        /** @type {SettingsEffect[]} */
         const effects = [];
         if (fresh) {
             effects.push({ type: ev.ok ? "acceptDocument" : "recordLoadError", missing: !!ev.missing, text: ev.text || "" });
@@ -79,6 +101,7 @@ export function stepSettings(state, event) {
     case "writeCompleted": {
         const moreQueued = s.queue.length > 0;
         const ok = !!ev.ok;
+        /** @type {SettingsEffect[]} */
         const effects = [];
         if (ok && !moreQueued) {
             effects.push({ type: "acceptDocument", text: ev.text || "" });

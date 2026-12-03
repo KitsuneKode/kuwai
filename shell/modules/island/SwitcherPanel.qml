@@ -21,6 +21,7 @@ FocusScope {
     implicitHeight: count > 0 ? shotH + 112 : Math.round(emptyState.implicitHeight) + 2 * Theme.s5 + 48
 
     Keys.onPressed: event => {
+        Island.noteKey();
         const k = event.key;
         if (k === Qt.Key_Right || k === Qt.Key_Tab) Switcher.step(1);
         else if (k === Qt.Key_Left || k === Qt.Key_Backtab) Switcher.step(-1);

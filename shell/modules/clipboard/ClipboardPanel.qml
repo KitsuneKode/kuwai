@@ -763,8 +763,8 @@ Scope {
     // it (never while you're reading, editing or in a menu).
     property bool pointerIn: false
     readonly property bool busy: pointerIn || reading || ClipState.holdsOpen(mode)
-    function touched() { if (open) idle.restart(); }
-    onBusyChanged: touched()
+    function touched() { if (open && !busy) idle.restart(); }
+    onBusyChanged: if (open && !busy) idle.restart(); else idle.stop()
     Timer {
         id: idle
         interval: 45000
@@ -1095,7 +1095,7 @@ Scope {
                     // Laid out at the shelf's size, pinned to its centre: the
                     // growing island reveals it.
                     x: Math.round((frame.width - win.shelfW) / 2)
-                    y: 0
+                    y: win.pull > 0 ? -win.pull : 0
                     width: win.shelfW
                     height: win.shelfH
                     opacity: (root.setup ? 0 : Math.max(0, Math.min(1, (win.m - 0.5) / 0.4))) * (1 - 0.5 * Math.min(1, Math.max(0, win.pull) / Math.max(80, win.shelfH * 0.35)))
@@ -1119,6 +1119,59 @@ Scope {
                     sourceComponent: QuickLook { panel: root }
                     onLoaded: root.quickLook = item
                 }
+                Item {
+                    id: clipGrabber
+                    z: 50
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: frame.height - height
+                    width: Math.min(frame.width - 300, 180)
+                    height: Theme.s5
+                    visible: root.expanded && !root.reading && !root.setup && width >= 48 && frame.height >= win.pillH + height
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Close clipboard"
+                    Accessible.onPressAction: Clipboard.open = false
+                    MouseArea {
+                        id: clipGrabArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        preventStealing: true
+                        cursorShape: dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        readonly property Fling fling: Fling {}
+                        property real pressY: 0
+                        property bool dragging: false
+                        onPressed: mouse => {
+                            pressY = mapToItem(win.contentItem, mouse.x, mouse.y).y;
+                            dragging = false;
+                            fling.reset();
+                            fling.add(0, 0);
+                        }
+                        onPositionChanged: mouse => {
+                            if (!pressed) return;
+                            const dy = mapToItem(win.contentItem, mouse.x, mouse.y).y - pressY;
+                            if (!dragging && Math.abs(dy) < 4) return;
+                            dragging = true;
+                            fling.add(0, dy);
+                            win.applyPull(-dy);
+                        }
+                        onReleased: {
+                            const was = dragging;
+                            dragging = false;
+                            if (was) win.finishPull(fling.vy());
+                        }
+                        onCanceled: {
+                            const was = dragging;
+                            dragging = false;
+                            if (was) win.cancelPull();
+                        }
+                    }
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height - height - Theme.s1 - 1
+                        width: 32; height: 3; radius: height / 2
+                        color: clipGrabArea.dragging || clipGrabArea.containsMouse ? Theme.edge(4) : Theme.edge(1)
+                        Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                    }
+                }
             }
         }
     }
@@ -1137,7 +1190,7 @@ Scope {
                     target: null
                     xAxis.enabled: false
                     dragThreshold: 4
-                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen | PointerDevice.TouchPad
                     readonly property Fling fling: Fling {}
                     property bool canceled: false
                     onCanceled: canceled = true
@@ -1641,52 +1694,6 @@ Scope {
                     Accessible.expandable: true
                     Accessible.expanded: root.mode === "actions"
                     Accessible.onPressAction: { root.toggleMode("actions"); root.focusSearch(); }
-                }
-                Item {
-                    id: clipGrabber
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: parent.height - height
-                    width: Math.min(parent.width - 300, 180)
-                    height: Theme.s5
-                    visible: width >= 48
-                    DragHandler {
-                        id: clipDrag
-                        target: null
-                        xAxis.enabled: false
-                        dragThreshold: 4
-                        grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
-                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
-                        readonly property Fling fling: Fling {}
-                        property bool canceled: false
-                        onCanceled: canceled = true
-                        onActiveChanged: {
-                            if (active) {
-                                canceled = false;
-                                fling.reset();
-                                fling.add(0, 0);
-                                const dy0 = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                                if (dy0 !== 0) { fling.add(0, dy0); root.dragPulled(-dy0); }
-                                return;
-                            }
-                            if (canceled) { root.dragCanceled(); return; }
-                            root.dragReleased(fling.vy());
-                        }
-                        onCentroidChanged: {
-                            if (!active) return;
-                            const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                            fling.add(0, dy);
-                            root.dragPulled(-dy);
-                        }
-                    }
-                    HoverHandler { id: clipGrabHover; cursorShape: clipDrag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
-                    Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: parent.height - height - Theme.s1 - 1
-                        width: 32; height: 3; radius: height / 2
-                        color: clipDrag.active || clipGrabHover.hovered ? Theme.edge(4) : Theme.edge(1)
-                        Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                    }
-                    Tip { shown: clipGrabHover.hovered && !clipDrag.active; below: true; text: "Drag up to close" }
                 }
             }
 

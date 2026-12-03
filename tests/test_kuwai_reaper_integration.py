@@ -37,7 +37,7 @@ def test_reaper_desktop_and_systemd_unit_exist():
     assert "kuwai-reaper bridge-fg" in unit
 
     rules = (ROOT / "hypr/kuwai/rules.lua").read_text(encoding="utf-8")
-    assert 'namespace = "^reaper-(pill|toast|pin|pins-tray|annotate)$"' in rules
+    assert 'namespace = "^reaper-(pill|toast|pin|pins-tray|annotate|scroll)$"' in rules
     assert 'name = "reaper-annotate-win"' in rules
     assert 'name = "reaper-freeze"' in rules
 

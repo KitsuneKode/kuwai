@@ -181,6 +181,7 @@ FocusScope {
             selectionColor: Qt.alpha(Theme.accent, 0.4)
             onTextChanged: pal.query = text
             Keys.onPressed: event => {
+                Island.noteKey();
                 const k = event.key;
                 const ctrl = !!(event.modifiers & Qt.ControlModifier);
                 if (k === Qt.Key_Down) pal.move(1);

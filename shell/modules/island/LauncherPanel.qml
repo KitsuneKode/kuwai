@@ -81,7 +81,7 @@ FocusScope {
     // Seven rows at 100 %; as rows grow with Text size, fewer of them, so the
     // launcher stays the height the island can give it.
     readonly property int maxRows: Math.max(3, Math.floor(350 / rowH))
-    readonly property int footH: Theme.sp(46)   // its hints grow with the text too
+    readonly property int footH: Theme.sp(52)   // its hints grow with the text too
 
     // A fixed height: a launcher is used a hundred times a day, so it never
     // resizes under your typing (Raycast doesn't either).
@@ -646,7 +646,7 @@ FocusScope {
         const hit = new Set(pos);
         let out = "";
         for (let i = 0; i < name.length; i++)
-            out += hit.has(i) ? "<font color=\"" + Theme.accent + "\">" + esc(name[i]) + "</font>" : esc(name[i]);
+            out += hit.has(i) ? "<font color=\"" + Theme.accentText + "\">" + esc(name[i]) + "</font>" : esc(name[i]);
         return out;
     }
     function move(d) {
@@ -669,7 +669,8 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             name: "magnifying-glass"
             size: Theme.glyphM
-            color: Theme.textTertiary
+            color: field.activeFocus && field.text !== "" ? Theme.accentText : Theme.textTertiary
+            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         }
         TextInput {
             id: field
@@ -679,9 +680,9 @@ FocusScope {
             font.pixelSize: Theme.tTitle3
             font.variableAxes: ({ "opsz": Theme.opszFor(Theme.tTitle3), "wght": Theme.wRegular })
             color: Theme.textPrimary
-            selectionColor: Theme.wash(5)
+            selectionColor: Qt.alpha(Theme.accent, 0.45)
             selectedTextColor: Theme.textPrimary
-            cursorDelegate: Rectangle { width: 2; radius: 1; color: Theme.blue; visible: field.cursorVisible }
+            cursorDelegate: SpringCaret { color: Theme.accent }
             onTextChanged: { launcher.query = text; Island.lastQuery = text; }
             // The last search comes back, selected: typing replaces it, ↵ repeats it.
             Component.onCompleted: {
@@ -689,6 +690,7 @@ FocusScope {
                 else { text = Island.lastQuery; selectAll(); }
             }
             Keys.onPressed: event => {
+                Island.noteKey();
                 const k = event.key, ctrl = event.modifiers & Qt.ControlModifier;
                 const alt = event.modifiers & Qt.AltModifier;
                 if (k === Qt.Key_Escape && field.text !== "") { field.text = ""; event.accepted = true; return; }
@@ -741,7 +743,7 @@ FocusScope {
             }
         }
     }
-    Rectangle { x: 0; y: 63; width: parent.width; height: 1; color: Theme.wash(2) }
+    Rectangle { x: 0; y: 63; width: parent.width; height: 1; color: Theme.edge(0) }
 
     // ── Results ──────────────────────────────────────────────────────────
     ListView {
@@ -749,6 +751,7 @@ FocusScope {
         x: 8; y: 64
         width: parent.width - 16
         height: launcher.maxRows * launcher.rowH
+        bottomMargin: Theme.s2
         clip: true
         model: launcher.results
         boundsBehavior: Flickable.StopAtBounds
@@ -760,8 +763,9 @@ FocusScope {
             target: list.selRow && list.selRow.lit ? list.selRow : null
             instant: !launcher.pointerPicked
             inset: 2
-            fill: Theme.wash(2)
-            edge: Theme.edge(0)
+            radius: Theme.r2
+            fill: Qt.alpha(Theme.accent, 0.18)
+            edge: Qt.alpha(Theme.accent, 0.36)
         }
 
         delegate: Item {
@@ -832,9 +836,12 @@ FocusScope {
                         model: row.tips ? row.modelData.tips : []
                         Rectangle {
                             required property string modelData
-                            width: tipText.implicitWidth + 16; height: 24; radius: Theme.r2
+                            width: tipText.implicitWidth + 16; height: Theme.sp(24); radius: height / 2
                             color: tipArea.containsMouse ? Theme.pillHover : Theme.pill
+                            border.width: 1
+                            border.color: tipArea.containsMouse ? Theme.edge(2) : Theme.edge(1)
                             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                            Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                             Label { id: tipText; anchors.centerIn: parent; text: parent.modelData; size: Theme.tSub; color: Theme.textSecondary; tabular: true }
                             MouseArea {
                                 id: tipArea
@@ -869,6 +876,8 @@ FocusScope {
                         visible: iconBox.path === ""
                         anchors.fill: parent; radius: Theme.r1
                         color: Theme.pill
+                        border.width: 1
+                        border.color: Theme.edge(1)
                         Icon {
                             visible: !!row.modelData.mark || row.modelData.kind === "setting"
                             anchors.centerIn: parent
@@ -951,10 +960,12 @@ FocusScope {
                         Rectangle {
                             anchors.fill: parent
                             radius: Theme.r2
-                            color: Theme.wash(2)
+                            color: tile.chosen ? Qt.alpha(Theme.accent, 0.18) : Theme.wash(2)
                             border.width: 1
-                            border.color: Theme.edge(0)
-                            opacity: tile.chosen ? 1 : tileArea.containsMouse ? 0.6 : 0     // instant, like the rows
+                            border.color: tile.chosen ? Qt.alpha(Theme.accent, 0.38) : Theme.edge(1)
+                            opacity: tile.chosen ? 1 : tileArea.containsMouse ? 0.85 : 0     // instant, like the rows
+                            Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                            Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                         }
                         Item {
                             id: tileIcon
@@ -1069,28 +1080,32 @@ FocusScope {
     ScrollHint { flickable: list; inside: true }
 
     // ── Footer ───────────────────────────────────────────────────────────
-    Rectangle { x: 0; y: parent.height - launcher.footH; width: parent.width; height: 1; color: Theme.wash(1) }
-    Row {
-        anchors { left: parent.left; leftMargin: 20; bottom: parent.bottom; bottomMargin: 14 }
-        spacing: 16
-        Repeater {
-            model: launcher.results[launcher.current] && launcher.results[launcher.current].kind === "file"
-                ? [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"], ["esc", "Close"]]
-                : launcher.onDock ? [["←→", "App"], ["↵", "Open"], ["Alt+1–8", "Open one"], ["esc", "Close"]]
-                : launcher.procMode ? [["↵", "End"], ["Ctrl+↵", "Force quit"]].concat(Theme.textScale < 1.5 ? [["esc", "Close"]] : [])
-                : [["↑↓", "Choose"], ["↵", "Open"], ["esc", "Close"]]
-            Row {
-                required property var modelData
-                spacing: 6
-                KeyCap { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData[0] }
-                Label { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData[1]; size: Theme.tFootnote; color: Theme.textTertiary }
+    Rectangle { x: 0; y: parent.height - launcher.footH; width: parent.width; height: 1; color: Theme.edge(0) }
+    Item {
+        anchors { left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20; bottom: parent.bottom; bottomMargin: Theme.s5 }
+        height: Theme.sp(20)
+        Row {
+            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+            spacing: 16
+            Repeater {
+                model: launcher.results[launcher.current] && launcher.results[launcher.current].kind === "file"
+                    ? [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"], ["esc", "Close"]]
+                    : launcher.onDock ? [["←→", "App"], ["↵", "Open"], ["Alt+1–8", "Open one"], ["esc", "Close"]]
+                    : launcher.procMode ? [["↵", "End"], ["Ctrl+↵", "Force quit"]].concat(Theme.textScale < 1.5 ? [["esc", "Close"]] : [])
+                    : [["↑↓", "Choose"], ["↵", "Open"], ["esc", "Close"]]
+                Row {
+                    required property var modelData
+                    spacing: 6
+                    KeyCap { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData[0] }
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData[1]; size: Theme.tFootnote; color: Theme.textTertiary }
+                }
             }
         }
-    }
-    Label {
-        anchors { right: parent.right; rightMargin: 20; bottom: parent.bottom; bottomMargin: 15 }
-        text: launcher.query && !launcher.procMode ? launcher.selectable + (launcher.selectable === 1 ? " result" : " results") : ""
-        size: Theme.tSub
-        color: Theme.textTertiary
+        Label {
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            text: launcher.query && !launcher.procMode ? launcher.selectable + (launcher.selectable === 1 ? " result" : " results") : ""
+            size: Theme.tSub
+            color: Theme.textTertiary
+        }
     }
 }

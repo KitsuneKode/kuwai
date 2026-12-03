@@ -2,7 +2,7 @@
 //
 //   [ Wi‑Fi ] [ Bluetooth ]          toggle tiles: tap toggles; tinted when on
 //   [ Focus ] [ Night Shift ]        (Apple's blue, Focus indigo, Night orange,
-//   [ Caffeine ] [ Power mode ]       Caffeine yellow)
+//   [ Caffeine ] [ Power mode ]       Caffeine yellow; Power by mode, Fn+Q's too)
 //   Battery     82% · 2h 10m left · charging
 //   Brightness  one slider per monitor
 //   Warmth      Night Shift colour temperature
@@ -126,18 +126,18 @@ Item {
         const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
         return h ? `${h}h ${m}m` : `${m}m`;
     }
-    readonly property var profiles: [
-        { id: PowerProfile.PowerSaver, label: "Saver" },
-        { id: PowerProfile.Balanced, label: "Balanced" },
-        { id: PowerProfile.Performance, label: "Performance" }
-    ]
     readonly property bool profilesAvailable: PowerMode.available
+    readonly property var powerLook: ({
+        extreme: { icon: "rocket-launch", tone: Theme.red },
+        performance: { icon: "speedometer", tone: Theme.orange },
+        balanced: { icon: "scales", tone: Theme.accent },
+        "power-saver": { icon: "leaf", tone: Theme.green },
+        custom: { icon: "sliders", tone: Theme.accent }
+    })[PowerMode.kind]
     readonly property var mic: PwState.defaultSource
     PwObjectTracker { objects: [view.mic].filter(n => n) }
     readonly property bool micMuted: mic && mic.audio ? mic.audio.muted : false
 
-    readonly property int liveProfile: profilesAvailable ? PowerProfiles.profile : PowerProfile.Balanced
-    readonly property string profileLabel: (profiles.find(p => p.id === liveProfile) || profiles[1]).label
 
     readonly property real naturalHeight: column.implicitHeight + 8
     // More that way: the rows fade, and a thumb shows while it scrolls.
@@ -252,26 +252,17 @@ Item {
                     onToggled: if (view.mic && view.mic.audio) view.mic.audio.muted = !view.mic.audio.muted
                 }
                 Tile {
-                    icon: "speedometer"                                  // speedometer (f1b35 isn't in the font)
-                    title: "Reduce Motion"
-                    subtitle: Theme.reduceMotion ? (Theme.envReduce || Theme.hyprStill ? "On (system)" : "On") : "Off"
-                    on: Theme.reduceMotion
-                    tone: Theme.cyan
-                    onToggled: Theme.setReduceMotion(!Theme.reduceMotion)
-                }
-                Tile {
                     visible: view.profilesAvailable
-                    icon: view.liveProfile === PowerProfile.Performance ? "speedometer"
-                         : view.liveProfile === PowerProfile.PowerSaver ? "leaf" : "scales"
+                    icon: view.powerLook.icon
                     title: "Power"
-                    subtitle: view.profileLabel
-                    on: view.liveProfile !== PowerProfile.Balanced
-                    tone: view.liveProfile === PowerProfile.Performance ? Theme.red : Theme.green
-                    // Tap cycles Saver → Balanced → Performance.
+                    subtitle: PowerMode.label || "Balanced"
+                    on: PowerMode.kind !== "balanced"
+                    tone: view.powerLook.tone
+                    // Tap cycles Saver → Balanced → Performance; Extreme and Custom go on to Saver.
                     onToggled: {
                         if (!view.profilesAvailable) return;
                         const names = ["power-saver", "balanced", "performance"];
-                        const i = view.profiles.findIndex(p => p.id === view.liveProfile);
+                        const i = names.indexOf(PowerMode.kind);
                         PowerMode.set(names[(i + 1) % 3]);
                     }
                 }
@@ -389,14 +380,6 @@ Item {
                         color: Theme.textTertiary
                     }
                 }
-                Label {
-                    visible: view.profilesAvailable
-                    anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                    text: view.profileLabel
-                    size: Theme.tSub
-                    weight: Theme.wMedium
-                    color: Theme.textSecondary
-                }
             }
 
             Column {
@@ -412,7 +395,7 @@ Item {
                     icon: dim ? "speaker-none" : "speaker-high"
                     label: view.sink ? (view.sink.nickname || view.sink.description || view.sink.name) : "Output"
                     valueText: dim ? "Muted" : Math.round(value * 100) + "%"
-                    fillColor: Qt.rgba(1, 1, 1, 0.42)
+                    fillColor: Qt.alpha(Theme.accent, 0.3)
                     onMoved: v => { if (view.sinkAudio) view.sinkAudio.volume = v; }
                     onRightClicked: if (view.sinkAudio) view.sinkAudio.muted = !view.sinkAudio.muted
                 }
@@ -439,7 +422,7 @@ Item {
                             icon: out.info.internal ? "laptop" : "monitor"
                             label: out.info.internal ? "Built-in Display" : (view.modelOf(out.info.name) || out.info.name)
                             valueText: Math.round(out.info.value) + "%"
-                            fillColor: Qt.rgba(1, 1, 1, 0.42)
+                            fillColor: Theme.wash(4)
                             onMoved: v => Display.setBrightness(out.info.name, v)
                         }
                         Label {

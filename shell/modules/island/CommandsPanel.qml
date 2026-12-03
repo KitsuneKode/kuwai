@@ -45,6 +45,7 @@ FocusScope {
             onTextChanged: cmds.query = text
             Accessible.name: "Search voice commands"
             Keys.onPressed: event => {
+                Island.noteKey();
                 if (event.key === Qt.Key_Down) cmds.move(1);
                 else if (event.key === Qt.Key_Up) cmds.move(-1);
                 else if (event.key === Qt.Key_Escape) { if (text) text = ""; else Island.back(); }

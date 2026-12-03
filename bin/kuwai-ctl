@@ -298,7 +298,7 @@ case ${1:-} in
                 out=$(/usr/lib/qt6/bin/qmllint --bare -I /usr/lib/qt6/qml "$dev/$f" 2>&1 | grep -E "unknown attached property scope|\[syntax\]|\[unresolved-alias\]|^Error")
                 [ -n "$out" ] && bad="$bad\n$f:\n$out"
                 for id in $(git -C "$dev" diff -U0 "$(git -C "$STABLE" rev-parse HEAD)" "$head" -- "$f" | sed -nE 's/^-\s*id:\s*([A-Za-z_][A-Za-z0-9_]*)\s*$/\1/p' | sort -u); do
-                    git -C "$dev" show "$head:$f" | grep -qE "^\s*id:\s*$id\s*$" && continue
+                    git -C "$dev" show "$head:$f" | grep -qE "(^|[{;[:space:]])id:\s*$id\s*($|[;}])" && continue
                     left=$(git -C "$dev" show "$head:$f" | grep -nE "(^|[^A-Za-z0-9_.\"])$id(\.|\s*[,;)}]|$)" | grep -vE '^\s*[0-9]+:\s*//' | head -3)
                     [ -n "$left" ] && bad="$bad\n$f (uses id '$id', which this promote removes):\n$left"
                 done

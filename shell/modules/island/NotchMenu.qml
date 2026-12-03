@@ -9,8 +9,6 @@ FocusScope {
     id: root
 
     required property string screenName
-    property real anchorX: width / 2
-    property real anchorY: Theme.s5 + Theme.s3
     property bool shown: true
     property bool byKeys: false
     property int current: -1
@@ -20,39 +18,67 @@ FocusScope {
     signal showOneHidden(string key)
     signal closed()
 
-    readonly property var entries: {
+    readonly property real topPad: Theme.s4
+    readonly property real sidePad: Theme.s3
+    readonly property real bottomPad: Theme.s5
+    readonly property real innerPad: Theme.s1
+    readonly property real footerH: Theme.sp(34)
+
+    implicitWidth: Theme.sp(272)
+    implicitHeight: Math.min(Theme.panelMaxH, topPad + rows.implicitHeight + 2 * innerPad + Theme.s2 + footerH + 2 * innerPad + bottomPad)
+
+    readonly property var listEntries: {
         const list = [
             { kind: "item", id: "settings", text: "Settings", icon: "gear-six", enabled: true },
-            { kind: "item", id: "wifi", text: "Wi-Fi", icon: "wifi-high", enabled: true },
-            { kind: "item", id: "bluetooth", text: "Bluetooth", icon: "bluetooth", enabled: true },
-            { kind: "item", id: "sound", text: "Sound", icon: "speaker-high", enabled: true },
-            { kind: "item", id: "notifications", text: "Notifications", icon: "bell", enabled: true }
+            { kind: "item", id: "controls", text: "Controls", icon: "sliders-horizontal", enabled: true },
+            { kind: "item", id: "theme", text: "Themes & Wallpapers", icon: "palette", enabled: true },
+            { kind: "item", id: "notes", text: "Quick Notes", icon: "note-pencil", enabled: true },
+            { kind: "item", id: "keys", text: "Keyboard Shortcuts", icon: "keyboard", enabled: true },
+            { kind: "separator", id: "sep-island" },
+            { kind: "item", id: "island-style", text: "Minimal ⇄ Everything", icon: "arrows-left-right", detail: Settings.islandRest === "full" ? "Everything" : "Minimal", enabled: true },
+            { kind: "checkbox", id: "island-tuck", text: "Tuck bar", icon: Settings.islandTucked ? "eye" : "eye-slash", checked: Settings.islandTucked, enabled: Settings.bar === "island" }
         ];
         if (root.hiddenItems.length > 0) {
-            list.push({ kind: "separator", id: "sep-hidden" });
             for (const h of root.hiddenItems.slice(0, 4))
                 list.push({ kind: "item", id: "show-one:" + h.key, text: "Show " + (h.name || h.title), icon: h.icon || "eye", enabled: true });
             if (root.hiddenItems.length > 1)
                 list.push({ kind: "item", id: "show-hidden", text: "Show all hidden", icon: "eye", enabled: true });
         } else if (root.hiddenCount > 0) {
-            list.push({ kind: "separator", id: "sep-hidden" });
-            list.push({ kind: "item", id: "show-hidden", text: "Show hidden", icon: "eye", enabled: true });
+            list.push({ kind: "item", id: "show-hidden", text: "Show all hidden", icon: "eye", enabled: true });
         }
-        list.push({ kind: "separator", id: "sep" });
+        list.push({ kind: "separator", id: "sep-toggles" });
         list.push({ kind: "checkbox", id: "dnd", text: "Do Not Disturb", icon: "moon-stars", checked: Notifs.dnd, enabled: true });
+        list.push({ kind: "checkbox", id: "caffeine", text: "Caffeine", icon: "coffee", checked: Caffeine.on, enabled: true });
         return list;
     }
+
+    readonly property var footerEntries: [
+        { kind: "item", id: "updates", text: "Updates", icon: "arrow-circle-up", badge: Updates.total > 0 ? String(Updates.total) : "", accent: Updates.running || Updates.total > 0, enabled: true },
+        { kind: "item", id: "lock", text: "Lock", icon: "lock", enabled: true },
+        { kind: "item", id: "power", text: "Power", icon: "power", enabled: true }
+    ]
+
+    readonly property var entries: listEntries.concat(footerEntries)
 
     function trigger(id) {
         root.shown = false;
         if (id === "settings") Island.open("settings", root.screenName, "pointer", "island");
-        else if (id === "wifi") Notifs.openControls("wifi", "pointer", root.screenName);
-        else if (id === "bluetooth") Island.open("bluetooth", root.screenName, "pointer", "island");
-        else if (id === "sound") Notifs.toggleCenter("sound", "pointer", root.screenName);
-        else if (id === "notifications") Notifs.toggleCenter("notifications", "pointer", root.screenName);
-        else if (id.startsWith("show-one:")) root.showOneHidden(id.slice(9));
+        else if (id === "controls") Notifs.toggleCenter("controls", "pointer", root.screenName);
+        else if (id === "theme") Island.open("theme", root.screenName, "pointer", "island");
+        else if (id === "notes") Notes.show(root.screenName);
+        else if (id === "keys") Island.open("keys", root.screenName, "pointer", "island");
+        else if (id === "island-style") {
+            Settings.set("islandTucked", false);
+            Settings.set("islandRest", Settings.islandRest === "full" ? "minimal" : "full");
+        } else if (id === "island-tuck") {
+            if (Settings.bar === "island") Settings.set("islandTucked", !Settings.islandTucked);
+        } else if (id.startsWith("show-one:")) root.showOneHidden(id.slice(9));
         else if (id === "show-hidden") root.showHidden();
         else if (id === "dnd") Notifs.toggleUserDnd();
+        else if (id === "caffeine") Caffeine.toggle();
+        else if (id === "updates") Island.open("updates", root.screenName, "pointer", "island");
+        else if (id === "lock") Island.lock();
+        else if (id === "power") Island.open("power", root.screenName, "pointer", "island");
     }
 
     function choose(i) {
@@ -61,158 +87,282 @@ FocusScope {
         trigger(e.id);
     }
 
+    function ensureVisible(idx) {
+        if (idx < 0 || idx >= root.listEntries.length || idx >= rep.count) return;
+        const it = rep.itemAt(idx);
+        if (!it) return;
+        if (it.y < flick.contentY) flick.contentY = it.y;
+        else if (it.y + it.height > flick.contentY + flick.height)
+            flick.contentY = Math.max(0, it.y + it.height - flick.height);
+    }
+
     focus: true
-    property real k: 0
-    Behavior on k { NumberAnimation { duration: root.shown ? Theme.menuInMs : Theme.menuOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-    Component.onCompleted: { k = 1; forceActiveFocus(); }
-    onShownChanged: { k = shown ? 1 : 0; if (!shown && k === 0) closed(); }
-    onKChanged: if (!shown && k === 0) closed()
+    Component.onCompleted: forceActiveFocus()
+    onShownChanged: if (!shown) closed()
+
+    Accessible.role: Accessible.PopupMenu
+    Accessible.name: "Island menu"
 
     Keys.onPressed: e => {
         e.accepted = true;
         const key = e.key;
+        const footerStart = root.listEntries.length;
         if (key === Qt.Key_Escape || key === Qt.Key_Tab || key === Qt.Key_Backtab || key === Qt.Key_Menu) root.shown = false;
-        else if (key === Qt.Key_Down) { root.byKeys = true; root.current = MenuLogic.step(root.entries, root.current, 1); }
-        else if (key === Qt.Key_Up) { root.byKeys = true; root.current = MenuLogic.step(root.entries, root.current, -1); }
-        else if (key === Qt.Key_Home || key === Qt.Key_PageUp) { root.byKeys = true; root.current = MenuLogic.first(root.entries); }
-        else if (key === Qt.Key_End || key === Qt.Key_PageDown) { root.byKeys = true; root.current = MenuLogic.last(root.entries); }
+        else if (key === Qt.Key_Down) { root.byKeys = true; root.current = MenuLogic.step(root.entries, root.current, 1); root.ensureVisible(root.current); }
+        else if (key === Qt.Key_Up) { root.byKeys = true; root.current = MenuLogic.step(root.entries, root.current, -1); root.ensureVisible(root.current); }
+        else if (key === Qt.Key_Right && root.current >= footerStart) {
+            root.byKeys = true;
+            root.current = footerStart + ((root.current - footerStart + 1) % root.footerEntries.length);
+        } else if (key === Qt.Key_Left && root.current >= footerStart) {
+            root.byKeys = true;
+            const len = root.footerEntries.length;
+            root.current = footerStart + ((root.current - footerStart + len - 1) % len);
+        } else if (key === Qt.Key_Home || key === Qt.Key_PageUp) { root.byKeys = true; root.current = MenuLogic.first(root.entries); root.ensureVisible(root.current); }
+        else if (key === Qt.Key_End || key === Qt.Key_PageDown) { root.byKeys = true; root.current = MenuLogic.last(root.entries); root.ensureVisible(root.current); }
         else if (key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Space) { if (root.current >= 0) root.choose(root.current); }
         else if (e.text && e.text.length === 1 && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
             root.byKeys = true;
             root.current = MenuLogic.typeahead(root.entries, root.current, e.text);
+            root.ensureVisible(root.current);
         }
-    }
-
-    MouseArea {
-        anchors.fill: parent
-        enabled: root.shown
-        acceptedButtons: Qt.AllButtons
-        onPressed: m => { m.accepted = true; root.shown = false; }
-        onWheel: w => w.accepted = true
-        Accessible.ignored: true
     }
 
     Item {
-        id: card
-        readonly property bool floats: true
-        readonly property real pad: Theme.s1
-        readonly property real cardW: Math.min(Theme.sp(232), Math.max(Theme.sp(180), root.width - 2 * Theme.s2))
-        readonly property real cardH: Math.min(rows.implicitHeight + 2 * pad, Math.max(Theme.sp(120), root.height - root.anchorY - Theme.s3))
-        x: Math.round(Math.max(Theme.s2, Math.min(root.width - cardW - Theme.s2, root.anchorX - cardW / 2)))
-        y: Math.round(Math.max(Theme.s2, Math.min(root.height - cardH - Theme.s2, root.anchorY + Theme.s1)))
-        width: cardW
-        height: cardH
-        opacity: root.k
-        transform: Scale {
-            origin.x: card.width / 2
-            origin.y: 0
-            xScale: Theme.reduceMotion ? 1 : 0.95 + 0.05 * root.k
-            yScale: xScale
+        id: sheet
+        anchors {
+            fill: parent
+            topMargin: root.topPad
+            leftMargin: root.sidePad
+            rightMargin: root.sidePad
+            bottomMargin: root.bottomPad
         }
-        Accessible.role: Accessible.PopupMenu
-        Accessible.name: "Island menu"
 
-        MenuSurface { anchors.fill: parent; radius: Theme.r2 }
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: m => m.accepted = true }
-
-        Flickable {
-            id: flick
-            anchors { fill: parent; margins: card.pad }
-            contentHeight: rows.implicitHeight
-            interactive: contentHeight > height
-            boundsBehavior: Flickable.StopAtBounds
-            clip: true
-
-            FluidHighlight {
-                parent: flick.contentItem
-                radius: Theme.r1
-                ring: root.byKeys
-                target: root.current >= 0 && root.current < rep.count ? rep.itemAt(root.current) : null
+        Rectangle {
+            id: listTray
+            anchors {
+                top: parent.top
+                left: parent.left
+                right: parent.right
+                bottom: footerTray.top
+                bottomMargin: Theme.s2
             }
+            radius: Theme.r3
+            color: Theme.card
+            border.width: 1
+            border.color: Theme.cardEdge
 
-            Column {
-                id: rows
-                width: flick.width
+            Flickable {
+                id: flick
+                anchors { fill: parent; margins: root.innerPad }
+                contentHeight: rows.implicitHeight
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+
+                FluidHighlight {
+                    parent: flick.contentItem
+                    radius: Theme.r2
+                    ring: root.byKeys
+                    target: root.current >= 0 && root.current < root.listEntries.length && root.current < rep.count ? rep.itemAt(root.current) : null
+                }
+
+                Column {
+                    id: rows
+                    width: flick.width
+                    Repeater {
+                        id: rep
+                        model: root.listEntries
+                        Item {
+                            id: row
+                            required property var modelData
+                            required property int index
+                            readonly property bool sep: modelData.kind === "separator"
+                            readonly property bool isCheck: modelData.kind === "checkbox"
+                            readonly property bool isEnabled: modelData.enabled !== false
+                            readonly property bool activeOn: isCheck && !!modelData.checked
+                            width: rows.width
+                            height: sep ? Theme.s2 + 1 : Theme.sp(32)
+                            opacity: isEnabled ? 1 : 0.45
+
+                            Rectangle {
+                                visible: row.sep
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: Theme.s2
+                                width: parent.width - 2 * Theme.s2
+                                height: 1
+                                color: Theme.menuEdge
+                            }
+
+                            Item {
+                                visible: !row.sep
+                                anchors.fill: parent
+                                Icon {
+                                    id: leadIcon
+                                    anchors { left: parent.left; leftMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                                    name: row.modelData.icon || ""
+                                    size: Theme.sp(Theme.glyphS)
+                                    color: row.activeOn ? Theme.accent : Theme.textSecondary
+                                    active: row.activeOn
+                                }
+                                Label {
+                                    anchors {
+                                        left: leadIcon.right
+                                        leftMargin: Theme.s2
+                                        right: trailSlot.visible ? trailSlot.left : parent.right
+                                        rightMargin: Theme.s2
+                                        verticalCenter: parent.verticalCenter
+                                    }
+                                    text: row.modelData.text || ""
+                                    size: Theme.tBody
+                                    weight: row.activeOn ? Theme.wMedium : Theme.wRegular
+                                    color: Theme.textPrimary
+                                    elide: Text.ElideRight
+                                }
+                                Item {
+                                    id: trailSlot
+                                    visible: row.isCheck || !!row.modelData.detail
+                                    anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                                    width: row.isCheck ? togglePill.width : detailLabel.implicitWidth
+                                    height: parent.height
+
+                                    Label {
+                                        id: detailLabel
+                                        visible: !row.isCheck && !!row.modelData.detail
+                                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                        text: row.modelData.detail || ""
+                                        size: Theme.tFootnote
+                                        weight: Theme.wMedium
+                                        color: Theme.textTertiary
+                                    }
+
+                                    Rectangle {
+                                        id: togglePill
+                                        visible: row.isCheck
+                                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                        width: Theme.sp(28)
+                                        height: Theme.sp(16)
+                                        radius: height / 2
+                                        color: row.activeOn ? Theme.accent : Theme.wash(2)
+                                        Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                                        Rectangle {
+                                            width: parent.height - Theme.s1
+                                            height: width
+                                            radius: width / 2
+                                            y: Theme.s1 / 2
+                                            x: row.activeOn ? parent.width - width - Theme.s1 / 2 : Theme.s1 / 2
+                                            color: Theme.fill
+                                            Behavior on x { NumberAnimation { duration: Theme.hoverMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                                        }
+                                    }
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: !row.sep && row.isEnabled
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onContainsMouseChanged: {
+                                    if (containsMouse) { root.byKeys = false; root.current = row.index; }
+                                    else if (root.current === row.index && !root.byKeys) root.current = -1;
+                                }
+                                onClicked: root.choose(row.index)
+                            }
+
+                            Accessible.role: row.sep ? Accessible.Separator : Accessible.MenuItem
+                            Accessible.name: row.modelData.text || ""
+                            Accessible.description: row.modelData.detail || ""
+                            Accessible.checkable: row.isCheck
+                            Accessible.checked: row.activeOn
+                            Accessible.selected: root.current === row.index
+                            Accessible.ignored: row.sep
+                            Accessible.onPressAction: if (!row.sep && row.isEnabled) root.choose(row.index)
+                        }
+                    }
+                }
+            }
+            ScrollFade { flickable: flick }
+        }
+
+        Rectangle {
+            id: footerTray
+            anchors {
+                left: parent.left
+                right: parent.right
+                bottom: parent.bottom
+            }
+            height: root.footerH + 2 * root.innerPad
+            radius: Theme.r3
+            color: Theme.card
+            border.width: 1
+            border.color: Theme.cardEdge
+
+            Row {
+                id: footerRow
+                anchors { fill: parent; margins: root.innerPad }
+                spacing: Theme.s1
+
                 Repeater {
-                    id: rep
-                    model: root.entries
-                    Item {
-                        id: row
+                    model: root.footerEntries
+                    Rectangle {
+                        id: pill
                         required property var modelData
                         required property int index
-                        readonly property bool sep: modelData.kind === "separator"
-                        readonly property bool isCheck: modelData.kind === "checkbox"
-                        readonly property bool activeOn: isCheck && !!modelData.checked
-                        width: rows.width
-                        height: sep ? Theme.s2 + 1 : Theme.sp(32)
+                        readonly property int entryIndex: root.listEntries.length + index
+                        readonly property bool selected: root.current === entryIndex
+                        readonly property bool accented: !!modelData.accent
+                        width: (footerRow.width - (root.footerEntries.length - 1) * footerRow.spacing) / root.footerEntries.length
+                        height: footerRow.height
+                        radius: Theme.r2
+                        color: accented
+                            ? Qt.alpha(Theme.accent, selected ? 0.28 : 0.16)
+                            : selected ? (root.byKeys ? Theme.wash(3) : Theme.rowHover) : "transparent"
+                        border.width: selected && root.byKeys ? 2 : 0
+                        border.color: Theme.edge(4)
+                        scale: pillArea.pressed ? Theme.pressScaleSmall : 1
+                        Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                        Behavior on scale { NumberAnimation { duration: pillArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
-                        Rectangle {
-                            visible: row.sep
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: Theme.s1
-                            width: parent.width - 2 * Theme.s1
-                            height: 1
-                            color: Theme.menuEdge
-                        }
-
-                        Item {
-                            visible: !row.sep
-                            anchors.fill: parent
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: Theme.s1
                             Icon {
-                                id: leadIcon
-                                anchors { left: parent.left; leftMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                                name: row.modelData.icon || ""
-                                size: Theme.sp(Theme.glyphS)
-                                color: row.activeOn ? Theme.accent : Theme.textSecondary
-                                active: row.activeOn
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: pill.modelData.icon || ""
+                                size: Theme.sp(Theme.tSub)
+                                color: pill.accented ? Theme.accent : (pill.selected ? Theme.textPrimary : Theme.textSecondary)
+                                active: pill.accented || pill.selected
                             }
                             Label {
-                                anchors {
-                                    left: leadIcon.right
-                                    leftMargin: Theme.s2
-                                    right: checkMark.visible ? checkMark.left : parent.right
-                                    rightMargin: Theme.s2
-                                    verticalCenter: parent.verticalCenter
-                                }
-                                text: row.modelData.text || ""
-                                size: Theme.tBody
-                                weight: Theme.wRegular
-                                color: Theme.textPrimary
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.min(implicitWidth, pill.width - Theme.s5)
                                 elide: Text.ElideRight
-                            }
-                            Icon {
-                                id: checkMark
-                                visible: row.activeOn
-                                anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                                name: "check"
-                                size: Theme.sp(Theme.tSub)
-                                color: Theme.accent
+                                text: pill.modelData.badge ? pill.modelData.text + " " + pill.modelData.badge : pill.modelData.text
+                                size: Theme.tFootnote
+                                weight: Theme.wMedium
+                                color: pill.accented ? Theme.accent : Theme.textPrimary
                             }
                         }
 
                         MouseArea {
+                            id: pillArea
                             anchors.fill: parent
-                            enabled: !row.sep
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onContainsMouseChanged: {
-                                if (containsMouse) { root.byKeys = false; root.current = row.index; }
-                                else if (root.current === row.index && !root.byKeys) root.current = -1;
+                                if (containsMouse) { root.byKeys = false; root.current = pill.entryIndex; }
+                                else if (root.current === pill.entryIndex && !root.byKeys) root.current = -1;
                             }
-                            onClicked: root.choose(row.index)
+                            onClicked: root.choose(pill.entryIndex)
                         }
 
-                        Accessible.role: row.sep ? Accessible.Separator : Accessible.MenuItem
-                        Accessible.name: row.modelData.text || ""
-                        Accessible.checkable: row.isCheck
-                        Accessible.checked: row.activeOn
-                        Accessible.selected: root.current === row.index
-                        Accessible.ignored: row.sep
-                        Accessible.onPressAction: if (!row.sep) root.choose(row.index)
+                        Accessible.role: Accessible.MenuItem
+                        Accessible.name: pill.modelData.badge ? pill.modelData.text + ", " + pill.modelData.badge + " available" : pill.modelData.text
+                        Accessible.selected: pill.selected
+                        Accessible.onPressAction: root.choose(pill.entryIndex)
                     }
                 }
             }
         }
-        ScrollFade { flickable: flick }
     }
 }

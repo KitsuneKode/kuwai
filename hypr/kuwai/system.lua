@@ -92,8 +92,6 @@ for _, bin in ipairs({
 	"/usr/bin/satty",
 	"/usr/bin/reaper-overlay",
 	((K.home .. "/.local/bin/reaper-overlay"):gsub("%.", "\\.")),
-	((K.data_home .. "/reaper/target/release/reaper-overlay"):gsub("%.", "\\.")),
-	((K.home .. "/Projects/reaper/target/release/reaper-overlay"):gsub("%.", "\\.")),
 	((K.data_home .. "/t3code/hyprland-capture/t3-hyprland-snap-shot"):gsub("%.", "\\.")),
 }) do
 	allow(bin, "screencopy")

@@ -20,7 +20,8 @@ Singleton {
     readonly property var levels: daemonUp ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance] : []
     readonly property string profile: pinned && staged ? staged.profile || "" : liveProfile
     readonly property var fw: Power.firmware(pinned && staged ? staged.firmware : fwRaw)
-    readonly property string label: fw.profile === "" && fw.label ? fw.label : (Power.LABELS[profile] || fw.label || "")
+    readonly property string label: Power.labelFor(fw, profile)
+    readonly property string kind: Power.kind(fw, profile)
     readonly property string degraded: daemonUp && PowerProfiles.degradationReason !== PerformanceDegradationReason.None ? "Held back while the laptop is hot or on your lap" : ""
 
     readonly property bool onBattery: pinned && staged ? !!staged.onBattery : UPower.onBattery
@@ -37,6 +38,7 @@ Singleton {
 
     property string fwRaw: ""
     property var expect: null
+    property var settled: null
     property string previous: ""
     property real autoAt: 0
     readonly property bool pending: Settings.powerAuto && loadedSituation && !daemonUp && Power.SITUATIONS.includes(sit) && previous !== sit
@@ -69,24 +71,36 @@ Singleton {
 
     function heard(cause) {
         const mine = Power.ours(expect, profile, Date.now());
+        const key = mine && !!expect.key;
         if (mine) {
-            if (expect && expect.sit && expect.sit !== previous) {
+            if (expect.sit && expect.sit !== previous) {
                 previous = expect.sit;
                 sitFile.setText(expect.sit + "\n");
             }
+            settled = expect;
             expect = null;
-            return;
+            if (!key) return;
         }
         const remember = Power.learn({ auto: Settings.powerAuto, available: available, sit: sit, profile: profile, prefs: prefs, ours: false });
         if (remember) Settings.set(remember.key, remember.value);
-        say(cause);
+        if (!key && !fwWatch.running) say(cause);
+    }
+
+    function landed(raw) {
+        const was = Power.firmware(fwRaw), now = Power.firmware(raw), t = Date.now();
+        fwRaw = now.id;
+        if (pinned || was.id === now.id || Power.asked(expect, now.profile, t) || Power.asked(settled, now.profile, t)) return;
+        const target = Power.firmwareSyncTarget({ fwRaw: now.id, currentProfile: liveProfile, available: daemonUp, expect: expect, now: t });
+        if (now.profile) expect = { profile: now.profile, at: t, key: !!was.id };
+        if (was.id) say("key");
+        if (target) PowerProfiles.profile = levels[Power.PROFILES.indexOf(target)];
     }
 
     function say(cause) {
         if (pinned) return;
         const n = Power.notice({ label: label, sit: sit, cause: cause });
         if (!n) return;
-        n.glyph = Power.glyphFor(fw.profile === "" && fw.id ? "performance" : profile);
+        n.glyph = Power.glyphFor(fw.id ? fw.profile || "performance" : profile);
         n.tone = Theme.textPrimary;
         Moments.show(n, 1800);
     }
@@ -117,19 +131,19 @@ Singleton {
     }
     Timer { id: startup; interval: 3000; onTriggered: root.apply("login") }
 
+    readonly property string fwPath: "/sys/firmware/acpi/platform_profile"
+    property bool fwPresent: false
     FileView {
         id: fwFile
-        path: "/sys/firmware/acpi/platform_profile"
-        watchChanges: true
+        path: root.fwPath
         printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            const was = Power.firmware(root.fwRaw);
-            root.fwRaw = text().trim();
-            const now = Power.firmware(root.fwRaw);
-            if (!was.id || was.id === now.id) return;
-            if (!root.daemonUp || now.profile === "") root.say("key");
-        }
+        onLoaded: { root.fwPresent = true; root.landed(text()); }
+    }
+    Process {
+        id: fwWatch
+        command: ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-power-watch", root.fwPath]
+        running: root.fwPresent && !root.pinned
+        stdout: SplitParser { onRead: line => root.landed(line) }
     }
     FileView { id: gpuFile; path: Paths.runtime + "/kuwai-gpu"; printErrors: false }
     FileView { id: stateFile; path: Paths.stateHome + "/kuwai/state"; watchChanges: true; printErrors: false; onFileChanged: reload() }
@@ -152,6 +166,7 @@ Singleton {
             root.daemonUp = up;
             if (!up && root.reprobe) { root.reprobe = false; probe.running = true; return; }
             root.reprobe = false;
+            if (became) root.follow();
             if (became && root.loadedSituation) { settle.interval = 1500; settle.restart(); }
         }
     }
@@ -164,6 +179,12 @@ Singleton {
             if (probe.running) root.reprobe = true;
             else probe.running = true;
         }
+    }
+    function follow() {
+        const target = Power.firmwareSyncTarget({ fwRaw: fwRaw, currentProfile: liveProfile, available: daemonUp && !pinned, expect: expect, now: Date.now() });
+        if (!target) return;
+        expect = { profile: target, at: Date.now() };
+        PowerProfiles.profile = levels[Power.PROFILES.indexOf(target)];
     }
     function recheck() { if (probe.running) root.reprobe = true; else probe.running = true; gpuFile.reload(); fwFile.reload(); }
 }

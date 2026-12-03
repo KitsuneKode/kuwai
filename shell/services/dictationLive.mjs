@@ -1,3 +1,31 @@
+// @ts-check
+
+/**
+ * @typedef {{ n: number, say: string }} DoOption
+ * @typedef {{
+ *   kind: string, at: number, take: string, chars: number, limit: boolean,
+ *   cls?: string, verb?: string, say?: string, heard?: string, near?: string,
+ *   hint?: string[], options?: DoOption[], voice?: boolean, what?: string,
+ *   askId?: string, choices?: string[], hold?: number, ask?: string
+ * }} LiveEnding
+ * @typedef {{ state: string, at: number, take: string, cls: string, ask?: string }} DoLiveState
+ * @typedef {{ id: string, at: number }} PendingTake
+ * @typedef {{
+ *   command?: string, state?: string, muted?: boolean, silent?: boolean,
+ *   quiet?: boolean, ending?: { kind: string } | null
+ * }} PhaseInput
+ * @typedef {{
+ *   phase: string, ask?: string, hidden?: boolean, hint?: unknown[],
+ *   options?: DoOption[], what?: string, heard?: string, verb?: string,
+ *   inField?: boolean, final?: string, open?: boolean, text?: string
+ * }} WordsInput
+ * @typedef {{
+ *   phase?: string, here?: boolean, away?: boolean, bare?: boolean,
+ *   panel?: string, grown?: boolean, banner?: boolean, peek?: boolean,
+ *   device?: boolean, activity?: string, auth?: boolean, critical?: boolean
+ * }} StageInput
+ */
+
 export const WORDS_WAIT_MS = 400;
 export const QUIET_AFTER_MS = 3000;
 export const SILENT_AFTER_MS = 2500;
@@ -8,6 +36,7 @@ export const LIVE_CHARS = 400;
 export const LINE_CHARS = 160;
 export const BARS = 5;
 
+/** @type {Record<string, number>} */
 export const HOLD_MS = {
     delivered: 1800, clipboard: 5000, recovered: 12000, private: 2600,
     cancelled: 1400, nothing: 2200, silent: 4500, failed: 4500, untyped: 5000,
@@ -18,11 +47,13 @@ export const HOLD_MS = {
 };
 
 export const DO_FRESH_MS = 4000;
+/** @type {Record<string, number>} */
 export const DO_LIVE_MS = { listening: 120000, hearing: 25000 };
 export const HEARD_CHARS = 60;
 export const ASK_CHARS = 80;
 export const LINE_FIT = 48;
 
+/** @param {string[]} parts @returns {string} */
 function fit(parts) {
     let out = '';
     for (const p of parts) {
@@ -33,16 +64,19 @@ function fit(parts) {
     return out;
 }
 
+/** @param {unknown} say @returns {string} */
 function who(say) {
     const parts = String(say || '').split(' · ');
     return parts.length > 2 ? parts.slice(0, 2).join(' · ') : String(say || '');
 }
 
+/** @type {Record<string, string>} */
 const DO_KINDS = {
     sent: 'sent', gone: 'send-gone', moved: 'send-moved', unsent: 'send-unsent', none: 'send-none',
     failed: 'send-failed', commands: 'commands'
 };
 
+/** @type {Record<string, string>} */
 const KINDS = {
     ok: 'delivered', delivered: 'delivered', output_complete: 'delivered',
     clipboard_only: 'clipboard', window_closed: 'clipboard', recovered: 'recovered', private_not_inserted: 'private',
@@ -54,6 +88,11 @@ const KINDS = {
 export const ENDINGS = Object.keys(HOLD_MS);
 export const LIVE = ['listening', 'quiet', 'muted', 'silent-mic'];
 
+/**
+ * @param {Record<string, unknown> | null | undefined} record
+ * @param {{ since?: number, id?: string } | null | undefined} [take]
+ * @returns {LiveEnding | null}
+ */
 export function ending(record, take) {
     if (!record || typeof record !== 'object') return null;
     const kind = KINDS[String(record.outcome || '')];
@@ -66,17 +105,20 @@ export function ending(record, take) {
     return { kind, at, take: String(record.take_id || ''), chars: Number(record.chars) || 0, limit: record.limit_reached === true };
 }
 
+/** @type {Record<string, string>} */
 const COMMAND_KINDS = {
     did: 'did', ask: 'do-ask', miss: 'do-miss', nothing: 'do-nothing', help: 'do-help', not: 'do-not',
     cancelled: 'do-cancelled', status: 'do-status'
 };
 
+/** @param {unknown} list @param {number} n @returns {string[]} */
 function strings(list, n) {
     return (Array.isArray(list) ? list : []).slice(0, n).map(x => String(x || '')).filter(x => x);
 }
 
 const CARD_ID = /^[a-z0-9]{1,40}$/;
 
+/** @param {Record<string, unknown> | null | undefined} record @param {number} now @returns {LiveEnding | null} */
 export function doEnding(record, now) {
     if (!record || typeof record !== 'object') return null;
     const result = String(record.result || '');
@@ -87,13 +129,14 @@ export function doEnding(record, now) {
     const until = Number(record.until_ms) || 0;
     const life = kind === 'do-ask' && until > at ? Math.min(HOLD_MS['do-ask'] * 2, until - at) : DO_FRESH_MS;
     if (!(at > 0) || Math.abs((Number(now) || 0) - at) > life) return null;
+    /** @type {LiveEnding} */
     const e = { kind, at, take: String(record.take_id || ''), cls: String(record.class || ''), chars: 0, limit: false };
     if (!command) return e;
     return Object.assign(e, {
         verb: String(record.verb || ''), say: String(record.say || ''), heard: String(record.heard || ''),
         near: String(record.near || ''), hint: strings(record.hint, 12),
         options: (Array.isArray(record.options) ? record.options : []).slice(0, 5)
-            .map((o, i) => ({ n: Number(o && o.n) || i + 1, say: String((o && o.say) || '') })),
+            .map((/** @type {{ n?: unknown, say?: unknown } | null | undefined} */ o, i) => ({ n: Number(o && o.n) || i + 1, say: String((o && o.say) || '') })),
         voice: record.voice === true, what: heard(record.what, ASK_CHARS),
         askId: CARD_ID.test(String(record.ask_id || '')) ? String(record.ask_id) : '',
         choices: strings(record.choices, 5).filter(c => CARD_ID.test(c)),
@@ -103,9 +146,11 @@ export function doEnding(record, now) {
 
 const AGENT_VERBS = ['allow', 'allow_always', 'deny', 'stop', 'tell', 'agent', 'slash', 'status'];
 
+/** @param {LiveEnding | null | undefined} e @returns {LiveEnding | null | undefined} */
 export function redact(e) {
     if (!e || typeof e !== 'object') return e;
     const agent = AGENT_VERBS.indexOf(String(e.verb || '')) >= 0;
+    /** @type {LiveEnding} */
     const r = Object.assign({}, e, { heard: '', what: '', near: '', ask: '' });
     if (Array.isArray(e.options)) r.options = e.options.map(o => ({ n: o.n, say: '' }));
     if (agent || e.kind === 'do-status') r.hint = [];
@@ -113,43 +158,51 @@ export function redact(e) {
     return r;
 }
 
+/** @param {LiveEnding | null | undefined} e @param {number} n @returns {string[]} */
 export function answer(e, n) {
     if (!e || e.kind !== 'do-ask' || !e.askId) return [];
     const c = (e.choices || [])[(Number(n) || 1) - 1];
     return c ? ['answer', e.askId, c] : [];
 }
 
+/** @param {LiveEnding | null | undefined} e @returns {string[]} */
 export function leave(e) {
     return e && e.kind === 'do-ask' && e.askId ? ['leave', e.askId] : [];
 }
 
+/** @param {Record<string, unknown> | null | undefined} record @param {number} now @returns {DoLiveState | null} */
 export function doLive(record, now) {
     if (!record || typeof record !== 'object') return null;
     const state = String(record.result || '');
     const ttl = DO_LIVE_MS[state];
     const at = Number(record.at_ms) || 0;
     if (!ttl || !(at > 0) || (Number(now) || 0) - at > ttl) return null;
+    /** @type {DoLiveState} */
     const l = { state, at, take: String(record.take_id || ''), cls: String(record.class || '') };
     if (record.ask) l.ask = heard(record.ask, ASK_CHARS);
     return l;
 }
 
+/** @param {unknown} text @param {number} [n] @returns {string} */
 export function heard(text, n) {
     const t = String(text || '').replace(/\s+/g, ' ').trim();
     const max = n || HEARD_CHARS;
     return t.length > max ? t.slice(0, max - 1) + '…' : t;
 }
 
+/** @param {string} kind @param {{ hold?: number } | null | undefined} [e] @returns {number} */
 export function holdFor(kind, e) {
     return (e && e.hold) || HOLD_MS[kind] || 0;
 }
 
+/** @param {string | undefined} state @returns {boolean} */
 export function listening(state) {
     return state === 'recording' || state === 'streaming';
 }
 
 export const COMMAND_LIVE = ['do-listening', 'do-working'];
 
+/** @param {PhaseInput} s @returns {string} */
 export function phase(s) {
     if (s.command === 'listening' && listening(s.state)) return s.muted ? 'muted' : s.silent ? 'silent-mic' : 'do-listening';
     if (s.command === 'hearing' || (s.command === 'listening' && s.state === 'transcribing')) return 'do-working';
@@ -159,25 +212,29 @@ export function phase(s) {
     return '';
 }
 
+/** @param {{ elapsed: number, text?: string, lastSpeech: number, now: number }} s @returns {boolean} */
 export function tooQuiet(s) {
     return s.elapsed >= QUIET_AFTER_MS && !s.text && !(s.lastSpeech > 0 && s.now - s.lastSpeech < QUIET_AFTER_MS - 500);
 }
 
+/** @param {{ feeding: boolean, elapsed: number, lastSignal: number }} s @returns {boolean} */
 export function micSilent(s) {
     return s.feeding && s.elapsed >= SILENT_AFTER_MS && !(s.lastSignal > 0);
 }
 
+/** @param {unknown} cls @param {unknown} [desktopName] @returns {string} */
 export function appName(cls, desktopName) {
     let name = String(desktopName || '').trim();
     if (!name) {
         const c = String(cls || '').trim();
         if (!c) return '';
-        const last = c.split('.').pop().replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
+        const last = (c.split('.').pop() || '').replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
         name = last.charAt(0).toUpperCase() + last.slice(1);
     }
     return name.length > 24 ? name.slice(0, 23) + '…' : name;
 }
 
+/** @param {unknown} text @param {number} [n] @returns {string} */
 export function tail(text, n) {
     const t = String(text || '').replace(/\s+/g, ' ').trim();
     const max = n || LIVE_CHARS;
@@ -186,11 +243,13 @@ export function tail(text, n) {
     return '…' + t.slice(cut > 0 ? cut + 1 : t.length - max);
 }
 
+/** @param {unknown} text @returns {string} */
 export function firstLine(text) {
     const line = String(text || '').split(/\r?\n/).map(x => x.trim()).find(x => x) || '';
     return line.length > LINE_CHARS ? line.slice(0, LINE_CHARS - 1) + '…' : line;
 }
 
+/** @param {unknown} raw @param {number} since @returns {string} */
 export function finalText(raw, since) {
     const s = String(raw || '');
     const nl = s.indexOf('\n');
@@ -200,6 +259,7 @@ export function finalText(raw, since) {
     return s.slice(nl + 1).trim();
 }
 
+/** @param {WordsInput} s @returns {{ mode: string, text: string }} */
 export function words(s) {
     if (s.phase === 'recovered') return { mode: 'note', text: 'Click to bring it back' };
     if ((s.phase === 'do-listening' || s.phase === 'do-working') && s.ask && !s.hidden)
@@ -230,6 +290,7 @@ export function words(s) {
     return { mode: '', text: '' };
 }
 
+/** @param {string} phase @param {string} app @param {string} [why] @param {{ heard?: string, say?: string, options?: DoOption[], voice?: boolean } | null | undefined} [e] @returns {string} */
 export function said(phase, app, why, e) {
     const to = app ? ' into ' + app : '';
     const d = e || {};
@@ -274,6 +335,7 @@ export function said(phase, app, why, e) {
 
 export const TONES = ['listening', 'writing', 'done', 'warn', 'bad'];
 
+/** @param {string} phase @returns {"listening" | "writing" | "done" | "warn" | "bad" | "quiet"} */
 export function tone(phase) {
     if (phase === 'listening') return 'listening';
     if (phase === 'did') return 'done';
@@ -289,6 +351,7 @@ export function tone(phase) {
     return 'quiet';
 }
 
+/** @param {string} phase @param {string} [verb] @returns {string} */
 export function glyph(phase, verb) {
     switch (phase) {
     case 'do-listening': case 'do-working': case 'do-help': return 'command';
@@ -314,29 +377,35 @@ export function glyph(phase, verb) {
     return '';
 }
 
+/** @param {(PendingTake | null | undefined)[] | null | undefined} pending @param {string | null | undefined} id @param {number} now @returns {PendingTake[]} */
 export function started(pending, id, now) {
-    const keep = (pending || []).filter(p => p && p.id !== id && now - p.at < PENDING_MS);
+    const keep = (pending || []).filter(/** @type {(p: PendingTake | null | undefined) => p is PendingTake} */ (p => !!p && p.id !== id && now - p.at < PENDING_MS));
     return id ? keep.concat([{ id: String(id), at: now }]) : keep;
 }
 
+/** @param {(PendingTake | null | undefined)[] | null | undefined} pending @param {unknown} id @returns {PendingTake[]} */
 export function finished(pending, id) {
-    return (pending || []).filter(p => p && p.id !== String(id || ''));
+    return (pending || []).filter(/** @type {(p: PendingTake | null | undefined) => p is PendingTake} */ (p => !!p && p.id !== String(id || '')));
 }
 
+/** @param {(PendingTake | null | undefined)[] | null | undefined} pending @param {string} state @param {unknown} current @returns {number} */
 export function waiting(pending, state, current) {
     if (!state || state === 'idle') return 0;
     return (pending || []).filter(p => p && p.id !== String(current || '')).length;
 }
 
+/** @param {number[] | null | undefined} history @param {number} level @returns {number[]} */
 export function ripple(history, level) {
     const h = [Math.max(0, Math.min(1, Number(level) || 0))].concat(history || []).slice(0, 2 * (BARS >> 1) + 1);
     return h;
 }
 
+/** @param {number[] | null | undefined} history @returns {number[]} */
 export function bars(history) {
     const shape = [0.55, 0.8, 1, 0.8, 0.55];
     const h = history || [];
     const mid = BARS >> 1;
+    /** @type {number[]} */
     const out = [];
     for (let i = 0; i < BARS; i++) {
         const d = Math.abs(i - mid);
@@ -346,6 +415,7 @@ export function bars(history) {
     return out;
 }
 
+/** @param {number} ms @returns {string} */
 export function clock(ms) {
     const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -355,11 +425,13 @@ export const PRESS_MS = 1500;
 export const TAP_MS = 300;
 export const PRESSES = ['hold', 'release', 'toggle', 'command', 'cancel'];
 
+/** @param {unknown} raw @returns {string} */
 export function press(raw) {
     const word = String(raw || '').trim().split(/\s+/)[0];
     return PRESSES.indexOf(word) >= 0 ? word : '';
 }
 
+/** @param {string} kind @param {string} real @param {string} shown @param {number} heldMs @returns {string} */
 export function guess(kind, real, shown, heldMs) {
     const idle = !real || real === 'idle';
     switch (kind) {
@@ -371,6 +443,7 @@ export function guess(kind, real, shown, heldMs) {
     return '';
 }
 
+/** @param {StageInput} s @returns {{ mode: string, warn: boolean }} */
 export function stage(s) {
     if (!s.phase || !s.here || s.away) return { mode: '', warn: false };
     const busy = !!(s.bare || (s.panel && s.panel !== 'dictation') || s.grown || s.banner || s.peek || s.device || (s.activity && s.activity !== 'vox'));
@@ -379,16 +452,20 @@ export function stage(s) {
 
 export const MUST_SEE = ['clipboard', 'recovered', 'failed', 'untyped', 'silent', 'stopped'];
 
+/** @param {LiveEnding | null | undefined} next @param {boolean} asking @returns {LiveEnding | null} */
 export function later(next, asking) {
     if (!next) return null;
     return asking || MUST_SEE.indexOf(next.kind) >= 0 ? next : null;
 }
 
+/** @param {number} at @returns {LiveEnding} */
 export function stopped(at) {
     return { kind: 'stopped', at: Number(at) || 0, take: '', chars: 0, limit: false };
 }
 
+/** @param {unknown} a @param {unknown} b @returns {boolean} */
 export function sameWindow(a, b) {
+    /** @param {unknown} x @returns {string} */
     const norm = x => String(x || '').toLowerCase().replace(/^0x/, '');
     return norm(a) !== '' && norm(a) === norm(b);
 }

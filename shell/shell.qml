@@ -13,6 +13,7 @@ import qs.config
 import qs.modules.osd
 import qs.modules.notifications
 import qs.modules.clipboard
+import qs.modules.notes
 import qs.modules.island
 import qs.modules.lock
 import qs.modules.overview
@@ -77,6 +78,7 @@ ShellRoot {
     Popups {}
     Center {}
     ClipboardPanel {}
+    NotesPanel {}
     IslandBar {}
     Lock { id: lockMod }
     readonly property var _look: Look

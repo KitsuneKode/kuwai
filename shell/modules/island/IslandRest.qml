@@ -269,13 +269,17 @@ Item {
     property real actReveal: 1
     property string lastActivity: ""
     onActivityChanged: {
-        if (lastActivity === "moment" && activity !== "moment" && onScreen && !Theme.reduceMotion) {
-            momentGhost.show = momentGhost.width > 0 ? 1 : 0;
-            trailGhost.show = trailGhost.width > 0 ? 1 : 0;
-            momentOut.restart();
-            chromeRevealAnim.stop();
-            chromeReveal = 0;
-            chromeAfterMoment.restart();
+        if (lastActivity === "moment" && activity !== "moment") {
+            if (onScreen && !Theme.reduceMotion) {
+                momentGhost.show = momentGhost.width > 0 ? 1 : 0;
+                trailGhost.show = trailGhost.width > 0 ? 1 : 0;
+                momentOut.restart();
+                chromeRevealAnim.stop();
+                chromeReveal = 0;
+                chromeAfterMoment.restart();
+            } else {
+                momentHeld = false;
+            }
         }
         if (activity !== "moment" && chromeReveal < 0.99 && !chromeAfterMoment.running) { chromeRevealAnim.from = chromeReveal; chromeRevealAnim.restart(); }
         if (lastActivity !== "" && lastActivity !== "moment" && activity !== lastActivity && !Theme.reduceMotion && actGhost.width > 0) {
@@ -1201,7 +1205,12 @@ Item {
     TapHandler {
         enabled: !rest.agentMoment && rest.activity !== "timer" && rest.activity !== "meet" && rest.activity !== "vox"
         acceptedButtons: Qt.RightButton
-        onTapped: rest.bar.toggleNotchMenu()
+        onTapped: eventPoint => {
+            if (rest.musicHovered) return;
+            const s = statusControl.mapFromItem(rest, eventPoint.position.x, eventPoint.position.y);
+            if (statusControl.visible && s.x >= 0 && s.x <= statusControl.width && s.y >= 0 && s.y <= statusControl.height) return;
+            rest.bar.toggleNotchMenu();
+        }
     }
     Timer { id: wheelXReset; interval: 160; onTriggered: { restWheel.sum = 0; restWheel.sumX = 0; restWheel.axis = ""; restWheel.fired = false; } }
     MouseArea {

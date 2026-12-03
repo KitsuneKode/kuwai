@@ -1,0 +1,214 @@
+"""The island's keyboard fixes against a real Qt Quick, offscreen.
+
+Two things are pinned here. First, the Qt behaviour the fixes stand on: a
+hidden item keeps the keyboard (and its keys), forceActiveFocus() on the scope
+around it does not take it back, a key a child accepts never reaches the
+panel's scope, and Timer.restart() runs a timer whose `running` binding says
+stop. Second, IslandBar's own keyUse watcher and dropHiddenFocus(), lifted out
+of the file and run in a small panel: once a focused control hides, its keys
+go back to the panel. Runs in qmltestrunner with the offscreen platform and an
+empty environment, so nothing of the session is touched. Skips without Qt 6.
+"""
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNNER = next((p for p in ("/usr/lib/qt6/bin/qmltestrunner", shutil.which("qmltestrunner6") or "") if p and Path(p).is_file()), "")
+pytestmark = pytest.mark.skipif(not RUNNER, reason="needs Qt 6 qmltestrunner")
+
+
+def block(source: str, start: int) -> str:
+    depth = 0
+    for i in range(source.index("{", start), len(source)):
+        if source[i] == "{":
+            depth += 1
+        elif source[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[start:i + 1]
+    raise AssertionError("unclosed block")
+
+
+def island_bar_parts() -> str:
+    src = (ROOT / "shell/modules/island/IslandBar.qml").read_text()
+    parts = [block(src, src.index("function inPanel(")), block(src, src.index("function dropHiddenFocus("))]
+    key_use = re.search(r"Item \{\s*\n\s*id: keyUse\b", src)
+    assert key_use, "IslandBar has no keyUse watcher"
+    parts.append(block(src, key_use.start()))
+    return "\n".join(parts)
+
+
+SEMANTICS = """
+import QtQuick
+import QtTest
+
+Item {
+    id: top
+    width: 300; height: 300
+    property bool hold: true
+    property int fired: 0
+    Timer { id: timer; interval: 30; running: !top.hold; onTriggered: top.fired++ }
+    FocusScope {
+        id: scope
+        anchors.fill: parent
+        focus: true
+        property string log: ""
+        Keys.onEscapePressed: log += "scopeEsc;"
+        Keys.onPressed: e => { log += "scopePressed;"; e.accepted = false; }
+        Item { id: box; TextInput { id: field; width: 80; height: 20 } }
+        FocusScope {
+            id: child
+            width: 10; height: 10
+            property bool take: true
+            Keys.onPressed: e => { scope.log += "child;"; if (child.take) e.accepted = true; }
+        }
+    }
+    TestCase {
+        name: "QtFocusSemantics"
+        when: windowShown
+        function test_hidden_field_keeps_keys() {
+            field.forceActiveFocus();
+            box.visible = false;
+            wait(5);
+            verify(field.activeFocus);
+            keyClick(Qt.Key_A);
+            compare(field.text, "a");
+            scope.forceActiveFocus();
+            verify(field.activeFocus, "forceActiveFocus on the scope leaves the hidden field focused");
+            field.focus = false;
+            verify(scope.activeFocus && !field.activeFocus);
+            box.visible = true;
+        }
+        function test_accepted_keys_never_bubble() {
+            child.forceActiveFocus();
+            scope.log = "";
+            keyClick(Qt.Key_Down);
+            compare(scope.log, "child;");
+            child.take = false;
+            scope.log = "";
+            keyClick(Qt.Key_Escape);
+            compare(scope.log, "child;scopeEsc;");
+            child.take = true;
+        }
+        function test_restart_overrides_running_binding() {
+            verify(!timer.running);
+            timer.restart();
+            verify(timer.running);
+            wait(90);
+            verify(top.fired >= 1);
+        }
+    }
+}
+"""
+
+HARNESS = """
+import QtQuick
+import QtTest
+
+Item {
+    id: top
+    width: 300; height: 300
+    Item {
+        id: win
+        anchors.fill: parent
+        property bool panelHere: true
+        property int touches: 0
+        function touchIdle() { touches++; }
+        %(parts)s
+        FocusScope {
+            id: panelScope
+            anchors.fill: parent
+            focus: true
+            Item {
+                id: panelLoader
+                anchors.fill: parent
+                focus: true
+                FocusScope {
+                    id: panel
+                    anchors.fill: parent
+                    focus: true
+                    property int got: 0
+                    Keys.onPressed: e => { got++; e.accepted = true; }
+                    Item {
+                        id: list
+                        anchors.fill: parent
+                        Item { id: row; width: 10; height: 10; activeFocusOnTab: true; property int got: 0; Keys.onPressed: e => { got++; e.accepted = true; } }
+                        TextInput { id: field; y: 20; width: 80; height: 20 }
+                    }
+                    FocusScope {
+                        id: sub
+                        visible: false
+                        TextInput { id: subField; focus: true; width: 80; height: 20 }
+                    }
+                }
+            }
+        }
+    }
+    TestCase {
+        name: "IslandHiddenFocus"
+        when: windowShown
+        function init() { win.panelHere = true; list.visible = true; sub.visible = false; field.text = ""; row.got = 0; panel.got = 0; }
+        function test_a_hidden_row_gives_its_keys_back() {
+            row.forceActiveFocus();
+            list.visible = false;
+            wait(10);
+            verify(!row.activeFocus);
+            verify(panel.activeFocus);
+            keyClick(Qt.Key_Return);
+            compare(row.got, 0);
+            compare(panel.got, 1);
+        }
+        function test_a_hidden_field_stops_taking_text() {
+            field.forceActiveFocus();
+            list.visible = false;
+            wait(10);
+            keyClick(Qt.Key_A);
+            compare(field.text, "");
+        }
+        function test_a_hidden_scope_and_its_field_both_let_go() {
+            sub.visible = true;
+            subField.forceActiveFocus();
+            sub.visible = false;
+            wait(10);
+            verify(!subField.activeFocus && !sub.activeFocus);
+            verify(panel.activeFocus);
+        }
+        function test_a_closing_panel_is_left_alone() {
+            row.forceActiveFocus();
+            win.panelHere = false;
+            list.visible = false;
+            wait(10);
+            verify(row.activeFocus);
+        }
+        function test_moving_focus_counts_as_use() {
+            const before = win.touches;
+            field.forceActiveFocus();
+            row.forceActiveFocus();
+            verify(win.touches >= before + 2);
+        }
+    }
+}
+"""
+
+
+def run_qml(tmp_path: Path, name: str, body: str) -> str:
+    qml = tmp_path / f"tst_{name}.qml"
+    qml.write_text(body)
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "XDG_RUNTIME_DIR": str(tmp_path), "QT_QPA_PLATFORM": "offscreen"}
+    r = subprocess.run([RUNNER, "-input", str(qml)], env=env, capture_output=True, text=True, timeout=60)
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out
+    assert re.search(r"Totals: \d+ passed, 0 failed", out), out
+    return out
+
+
+def test_qt_focus_and_timer_semantics_the_fixes_rely_on(tmp_path):
+    run_qml(tmp_path, "semantics", SEMANTICS)
+
+
+def test_island_bar_gives_a_hidden_controls_keyboard_back(tmp_path):
+    run_qml(tmp_path, "island", HARNESS % {"parts": island_bar_parts()})
