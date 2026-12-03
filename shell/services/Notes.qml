@@ -189,7 +189,7 @@ Singleton {
             property string want
             property var done
             running: true
-            command: ["gio", "trash", "--", want]
+            command: ["sh", "-c", 'gio trash -- "$1"', "sh", want]
             onExited: code => {
                 const cb = done;
                 done = null;

@@ -313,16 +313,19 @@ Column {
                     activeFocusOnTab: slots.length > 0
                     onActiveFocusChanged: if (!activeFocus) hot = -1
                     Keys.onLeftPressed: e => {
+                        Island.noteKey();
                         if (!slots.length) return;
                         hot = hot <= 0 ? slots.length - 1 : hot - 1;
                         e.accepted = true;
                     }
                     Keys.onRightPressed: e => {
+                        Island.noteKey();
                         if (!slots.length) return;
                         hot = hot < 0 || hot >= slots.length - 1 ? 0 : hot + 1;
                         e.accepted = true;
                     }
                     Keys.onEscapePressed: e => {
+                        Island.noteKey();
                         if (hot >= 0) { hot = -1; e.accepted = true; }
                     }
                     Rectangle {

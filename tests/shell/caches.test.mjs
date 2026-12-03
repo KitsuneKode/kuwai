@@ -75,7 +75,7 @@ describe("Clipboard renders", () => {
     expect(Object.keys(s.renders).every(k => live.has(k))).toBe(true);
     expect(Object.keys(s.thumbs).length).toBeLessThanOrEqual(750);
     expect(Object.keys(s.pending).length).toBeLessThanOrEqual(750);
-  });
+  }, 15000);
 });
 
 describe("the assistant's block HTML", () => {

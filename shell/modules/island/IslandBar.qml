@@ -219,17 +219,6 @@ Scope {
             readonly property real maxWinW: Math.min(1120, Theme.screenSize(modelData, "width", 1120))
             readonly property real maxWinH: Math.min(640, Theme.screenSize(modelData, "height", 664) - 24)
             readonly property bool notchMenuOpen: Island.notchMenu && (Island.notchMenuScreen === "" || Island.notchMenuScreen === screenName) && !Saver.showing && !Saver.locked && !Saver.screensOff
-            readonly property bool expandWanted: panelHere || bannerHere || peekHere || deviceHere || grown || notchMenuOpen || split.hoverCardOut
-                || m.value > 0.005 || pv.value > 0.005 || bv.value > 0.005 || nv.value > 0.005 || dv.value > 0.005 || wv.value > 0.005 || voxWords
-                || clockFlying || glanceDragging
-            readonly property bool springsHome: sw.settled && sh.settled && m.settled && pv.settled && bv.settled && nv.settled && dv.settled && wv.settled
-            readonly property bool expandHeld: PanelSwipe.holdsExpanded({ wanted: expandWanted, settled: springsHome, loaded: panelLoader.active })
-            property bool islandExpanded: false
-            onExpandHeldChanged: {
-                if (expandHeld) { collapseHold.stop(); islandExpanded = true; }
-                else collapseHold.restart();
-            }
-            Timer { id: collapseHold; interval: PanelSwipe.COLLAPSE_HOLD_MS; onTriggered: if (!win.expandHeld) win.islandExpanded = false }
             readonly property real screenW: Theme.screenSize(modelData, "width", 1120)
             readonly property var voxStage: DL.stage({ phase: DictationLive.phase, here: voxHere, away: Saver.showing || Saver.locked || Saver.screensOff,
                 panel: panelHere ? Island.panel : "", grown: grown, banner: bannerHere, peek: peekHere, device: deviceHere,
@@ -239,7 +228,7 @@ Scope {
             readonly property real voxNeedW: 2 * (targetW / 2 + 14 + Theme.s2 + voxSat.naturalW + Theme.s4)
             readonly property string voxSeat: !showBar ? "alone" : voxNeedW <= screenW ? "beside" : "below"
             implicitWidth: Math.max(maxWinW, voxSplit || voxSat.out ? Math.min(screenW, voxNeedW) : 0)
-            implicitHeight: islandExpanded ? maxWinH : Math.min(72, maxWinH)
+            implicitHeight: maxWinH
             exclusiveZone: showBar && !tucked && !screenFullscreen ? restH + top + (notch ? 2 : 6) : 0
             color: "transparent"
             WlrLayershell.namespace: "kuwai-islandbar"
@@ -807,7 +796,7 @@ Scope {
             // clipboard) start from the shape actually on screen: rest, banner,
             // hover or panel. Changes with the state, not per frame.
             onTargetWChanged: Island.setRestWidth(screenName, targetW)
-            Component.onCompleted: { Island.setRestWidth(screenName, targetW); Island.setReach(screenName, reach); needGlow = needTarget; lastWaiting = waitingCount; islandExpanded = expandHeld; }
+            Component.onCompleted: { Island.setRestWidth(screenName, targetW); Island.setReach(screenName, reach); needGlow = needTarget; lastWaiting = waitingCount; }
             readonly property real reach: (showBar ? outNow : panelHere || grown || bannerHere || peekHere || deviceHere) ? Math.round(top + targetH) : 0
             onReachChanged: Island.setReach(screenName, reach)
             readonly property var restShape: [restW, restH, top, notch]
@@ -1553,7 +1542,7 @@ Scope {
                         // last few pixels out of the island, and goes back the same
                         // way. The blur layer exists only mid-transition (never at
                         // rest, so no offscreen texture while you use the panel).
-                        transform: Translate { y: Theme.reduceMotion ? 0 : (panelScope.leaving ? -12 : -8) * (1 - panelScope.k) - Math.min(10, win.panelTracking && win.pull > 0 ? win.pull * 0.12 : 0) }
+                        transform: Translate { y: Theme.reduceMotion ? 0 : (panelScope.leaving ? -12 : -8) * (1 - panelScope.k) - (!panelScope.leaving && win.pull > 0 ? win.pull : 0) }
                         // Not from the keyboard: the launcher, settings and the switcher open
                         // dozens of times a day there, and a full-panel blur pass each time
                         // buys nothing at the keyed spring's speed (fade and drop remain).
@@ -1710,16 +1699,6 @@ Scope {
                             width: parent.width
                             height: 36
                         }
-                        PanelEdgeSwipe {
-                            z: 50
-                            bar: win
-                            enabled: win.panelHere
-                            grabber: true
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: parent.height - height
-                            width: Math.min(parent.width - 40, 180)
-                            height: Theme.s5
-                        }
                         PointHandler {
                             acceptedButtons: Qt.AllButtons
                             onActiveChanged: if (active && Island.previewing) Island.previewing = false
@@ -1728,6 +1707,59 @@ Scope {
                         TapHandler {
                             acceptedButtons: Qt.RightButton | Qt.BackButton
                             onTapped: win.backByPointer()
+                        }
+                    }
+                    Item {
+                        id: panelGrabber
+                        z: 90
+                        visible: win.panelHere && body.height >= win.restH + height
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: body.height - height
+                        width: Math.min(body.width - 40, 180)
+                        height: Theme.s5
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Close panel"
+                        Accessible.onPressAction: Island.close()
+                        MouseArea {
+                            id: panelGrabArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            preventStealing: true
+                            cursorShape: dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                            readonly property Fling fling: Fling {}
+                            property real pressY: 0
+                            property bool dragging: false
+                            onPressed: mouse => {
+                                pressY = mapToItem(win.contentItem, mouse.x, mouse.y).y;
+                                dragging = false;
+                                fling.reset();
+                                fling.add(0, 0);
+                            }
+                            onPositionChanged: mouse => {
+                                if (!pressed) return;
+                                const dy = mapToItem(win.contentItem, mouse.x, mouse.y).y - pressY;
+                                if (!dragging && Math.abs(dy) < 4) return;
+                                dragging = true;
+                                fling.add(0, dy);
+                                win.panelPull(-dy);
+                            }
+                            onReleased: {
+                                const was = dragging;
+                                dragging = false;
+                                if (was) win.panelLet(fling.vy());
+                            }
+                            onCanceled: {
+                                const was = dragging;
+                                dragging = false;
+                                if (was) win.resetPanelDrag();
+                            }
+                        }
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: parent.height - height - Theme.s1 - 2
+                            width: 32; height: 3; radius: height / 2
+                            color: panelGrabArea.dragging || panelGrabArea.containsMouse ? Theme.edge(4) : Theme.edge(1)
+                            Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                         }
                     }
                 }

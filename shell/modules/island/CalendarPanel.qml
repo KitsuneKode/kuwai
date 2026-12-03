@@ -119,6 +119,7 @@ FocusScope {
     }
 
     Keys.onPressed: event => {
+        Island.noteKey();
         const k = event.key;
         if (k === Qt.Key_Backtab || (k === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) pick(nextTab(tab, -1));
         else if (k === Qt.Key_Tab) pick(nextTab(tab, 1));

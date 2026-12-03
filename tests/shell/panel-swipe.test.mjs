@@ -45,23 +45,22 @@ test('the island wires the swipe 1:1, hands its speed to the shape, and the card
   expect(bar).not.toMatch(/translation\.y < -60/);
 });
 
-test('full-width edge swipes sit behind controls (click-safe) while a dedicated 12 px grabber pill sits at the bottom center', () => {
+test('full-width edge swipes sit behind controls (click-safe) while a dedicated body-pinned grabber slides the panel up like a drawer', () => {
   const edges = bar.match(/PanelEdgeSwipe \{[^}]*\}/g) || [];
-  expect(edges.length).toBe(3);
-  const bg = edges.filter(e => !/grabber: true/.test(e));
-  const grab = edges.find(e => /grabber: true/.test(e));
-  expect(bg.length).toBe(2);
-  for (const e of bg) { expect(e).toMatch(/z: -1/); expect(e).toMatch(/enabled: win\.panelHere/); }
-  expect(grab).toBeDefined();
-  expect(grab).toMatch(/z: 50/);
-  expect(grab).toMatch(/height: Theme\.s5/);
-  expect(grab).toMatch(/y: parent\.height - height/);
+  expect(edges.length).toBe(2);
+  for (const e of edges) { expect(e).toMatch(/z: -1/); expect(e).toMatch(/enabled: win\.panelHere/); }
+  expect(bar).toMatch(/id: panelGrabber/);
+  expect(bar).toMatch(/y: body\.height - height/);
+  expect(bar).toMatch(/id: panelGrabArea[\s\S]*preventStealing: true/);
+  expect(bar).toMatch(/\(!panelScope\.leaving && win\.pull > 0 \? win\.pull : 0\)/);
   expect(edge).not.toMatch(/MouseArea/);
   expect(edge).toMatch(/DragHandler \{/);
+  expect(edge).toMatch(/PointerDevice\.TouchPad/);
+  expect(edge).not.toMatch(/Tip \{/);
   expect(edge).not.toMatch(/WheelHandler/);
 });
 
-test('the grabber has a 32 x 3 drag-only handle (no click-close, no panel scroll hijack) and a passive mask keeps hit bounds stable while shrinking', () => {
+test('the grabber has a 32 x 3 drag-only handle (no click-close, no xdg_popup Tip, no panel scroll hijack) and a passive mask keeps hit bounds stable while shrinking', () => {
   expect(edge).toMatch(/property bool grabber: false/);
   expect(edge).toMatch(/width: 32; height: 3; radius: height \/ 2/);
   expect(edge).toMatch(/dragThreshold: 4/);

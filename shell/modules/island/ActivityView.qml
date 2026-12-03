@@ -59,6 +59,7 @@ FocusScope {
     }
 
     Keys.onPressed: e => {
+        Island.noteKey();
         if (e.key === Qt.Key_Down) move(1);
         else if (e.key === Qt.Key_Up) move(-1);
         else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && av.view === "list" && selIndex >= 0) act((e.modifiers & Qt.ShiftModifier) ? "force" : "stop");

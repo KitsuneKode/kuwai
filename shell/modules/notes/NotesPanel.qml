@@ -735,50 +735,59 @@ Scope {
                             y: body.height - body.footH + Theme.s1
                             hints: [["Ctrl E", "Neovim"], ["Ctrl R", root.previewMode ? "Edit" : "Preview"], ["Ctrl L", "Checklist"], ["Ctrl N", "New"], ["Esc", "Close"]]
                         }
+                    }
 
-                        Item {
-                            id: grabber
+                    Item {
+                        id: grabber
+                        z: 50
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: frame.height - height
+                        width: Math.min(frame.width - 300, 180)
+                        height: Theme.s5
+                        visible: root.open && width >= 48 && frame.height >= win.pillH + height
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Close notes"
+                        Accessible.onPressAction: Notes.hide()
+                        MouseArea {
+                            id: grabArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            preventStealing: true
+                            cursorShape: dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                            readonly property Fling fling: Fling {}
+                            property real pressY: 0
+                            property bool dragging: false
+                            onPressed: mouse => {
+                                pressY = mapToItem(win.contentItem, mouse.x, mouse.y).y;
+                                dragging = false;
+                                fling.reset();
+                                fling.add(0, 0);
+                            }
+                            onPositionChanged: mouse => {
+                                if (!pressed) return;
+                                const dy = mapToItem(win.contentItem, mouse.x, mouse.y).y - pressY;
+                                if (!dragging && Math.abs(dy) < 4) return;
+                                dragging = true;
+                                fling.add(0, dy);
+                                win.pulled(-dy);
+                            }
+                            onReleased: {
+                                const was = dragging;
+                                dragging = false;
+                                if (was) win.released(fling.vy());
+                            }
+                            onCanceled: {
+                                const was = dragging;
+                                dragging = false;
+                                if (was) { win.dragging = false; win.pull = 0; }
+                            }
+                        }
+                        Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            y: parent.height - height
-                            width: Math.min(parent.width - 300, 180)
-                            height: Theme.s5
-                            visible: width >= 48
-                            DragHandler {
-                                id: grabDrag
-                                target: null
-                                xAxis.enabled: false
-                                dragThreshold: 4
-                                grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
-                                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
-                                readonly property Fling fling: Fling {}
-                                property bool canceled: false
-                                onCanceled: canceled = true
-                                onActiveChanged: {
-                                    if (active) {
-                                        canceled = false;
-                                        fling.reset();
-                                        fling.add(0, 0);
-                                        return;
-                                    }
-                                    if (canceled) { win.dragging = false; win.pull = 0; return; }
-                                    win.released(fling.vy());
-                                }
-                                onCentroidChanged: {
-                                    if (!active) return;
-                                    const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                                    fling.add(0, dy);
-                                    win.pulled(-dy);
-                                }
-                            }
-                            HoverHandler { id: grabHover; cursorShape: grabDrag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
-                            Rectangle {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: parent.height - height - Theme.s1 - 1
-                                width: 32; height: 3; radius: height / 2
-                                color: grabDrag.active || grabHover.hovered ? Theme.edge(4) : Theme.edge(1)
-                                Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                            }
-                            Tip { shown: grabHover.hovered && !grabDrag.active; below: true; text: "Drag up to close" }
+                            y: parent.height - height - Theme.s1 - 1
+                            width: 32; height: 3; radius: height / 2
+                            color: grabArea.dragging || grabArea.containsMouse ? Theme.edge(4) : Theme.edge(1)
+                            Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                         }
                     }
                 }
