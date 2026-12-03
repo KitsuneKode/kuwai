@@ -162,6 +162,16 @@ A new drag is built on `Spring` (interruptible, keeps its velocity), `Fling`
 (the pointer's speed over the last 100 ms) and `Theme.swipeDamp` (resistance
 past an edge), never on a fixed-length animation.
 
+## Scrolling under a still pointer
+
+A whole run also scrolls System's Overview with the wheel while the pointer
+rests on the memory dots (`tests/ui/scroll.qml`; alone: `bin/kuwai-ui-test
+--case scroll --backend x11 --motion full --output DIR`). The list moving
+under the pointer must not light a part of the bar, nothing in the bar or its
+legend may be built again, and the same numbers handed in again must change
+nothing. It prints the frame times (`scroll {…}`: average, p50, p95, max in
+ms) so a change that slows scrolling shows in the log.
+
 ## The lock clock and the wallpaper
 
 Panels bring their own ground (the island's black), so a wallpaper cannot make

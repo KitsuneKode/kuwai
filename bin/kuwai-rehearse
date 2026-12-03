@@ -581,6 +581,19 @@ def main():
                                      (said[1].strip() + (": " + counted[1].strip() if counted else "")) if said else f"the idle run did not finish ({log})", None))
 
     if not args.only and not args.scale:
+        run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "scroll", "--backend", "x11", "--motion", "full",
+                              "--output", str(out / "scroll")], capture_output=True, text=True)
+        log = out / "scroll" / "runtime.log"
+        text = log.read_text(errors="replace") if log.is_file() else ""
+        said = re.search(r"UI_SMOKE_FAILED: (.*)", text)
+        timed = re.search(r"SCROLL_FRAMES (\{.*\})", text)
+        if timed:
+            print("scroll " + timed[1])
+        if said or run.returncode:
+            faults.append(gate.Fault("scroll", "scroll", "fail",
+                                     said[1].strip() if said else f"the scroll run did not finish ({log})", None))
+
+    if not args.only and not args.scale:
         from PIL import Image
         cg = out / "clock-ground"
         leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "clock-ground", "--backend", "x11", "--output", str(cg)], capture_output=True, text=True)
