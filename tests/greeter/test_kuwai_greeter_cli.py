@@ -1,0 +1,108 @@
+"""Tests for `kuwai greeter` CLI subcommand."""
+import shutil
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def make_stub(path: Path, body: str) -> None:
+    path.write_text("#!/bin/sh\n" + body + "\n")
+    path.chmod(0o755)
+
+
+def run_kuwai(args, *, env):
+    return subprocess.run(
+        [str(ROOT / "bin/kuwai"), *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+
+
+def test_greeter_status_when_not_installed(tmp_path):
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "KUWAI_GREETER_DIR": str(tmp_path / "missing"),
+    }
+    r = run_kuwai(["greeter", "status"], env=env)
+    assert r.returncode == 0, r.stderr
+    assert "not installed" in r.stdout
+
+
+def test_greeter_status_reports_revision_and_config(tmp_path):
+    dest = tmp_path / "greeter"
+    (dest / "home/.config").mkdir(parents=True)
+    head = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
+    (dest / "code-revision").write_text(head + "\n")
+    (dest / "home/.kuwai-user").write_text("alice\n")
+    (dest / "home/.config/kuwai-greeter.conf").write_text("kb_layout=us\nmonitor=1920x1080@60;0;0;1;0;8;;Test\n")
+
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "KUWAI_GREETER_DIR": str(dest),
+    }
+    r = run_kuwai(["greeter", "status"], env=env)
+    assert r.returncode == 0, r.stderr
+    assert f"code: {head[:8]} (current with this checkout)" in r.stdout
+    assert "user: alice" in r.stdout
+    assert "config: 1 monitor(s), layout us" in r.stdout
+
+
+def test_greeter_update_refuses_untrusted_clone_without_release(tmp_path):
+    sysroot = tmp_path / "sys"
+    sysroot.mkdir()
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "KUWAI_SYSROOT": str(sysroot),
+    }
+    r = run_kuwai(["greeter", "update"], env=env)
+    assert r.returncode == 1
+    assert "--trust-clone" in r.stderr
+
+
+def test_greeter_update_uses_root_release_when_present(tmp_path):
+    sysroot = tmp_path / "sys"
+    rel = sysroot / "usr/local/lib/kuwai/current/greeter"
+    rel.mkdir(parents=True)
+    make_stub(rel / "install", "exit 0")
+
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    sudo_log = tmp_path / "sudo.log"
+    make_stub(tools / "sudo", f'printf "%s\\n" "$*" > "{sudo_log}"')
+
+    env = {
+        "PATH": f"{tools}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "KUWAI_SYSROOT": str(sysroot),
+    }
+    r = run_kuwai(["greeter", "update", "--yes"], env=env)
+    assert r.returncode == 0, r.stderr
+    assert sudo_log.read_text().strip() == f"{rel / 'install'} --code --yes"
+
+
+def test_greeter_update_trust_clone_passes_flags_to_sudo(tmp_path):
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    sudo_log = tmp_path / "sudo.log"
+    make_stub(tools / "sudo", f'printf "%s\\n" "$*" > "{sudo_log}"')
+
+    env = {
+        "PATH": f"{tools}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "KUWAI_SYSROOT": str(tmp_path / "empty-sys"),
+    }
+    r = run_kuwai(["greeter", "update", "--trust-clone", "--dirty"], env=env)
+    assert r.returncode == 0, r.stderr
+    assert sudo_log.read_text().strip() == f"{ROOT / 'greeter/install'} --code --trust-clone --dirty"
+
+
+def test_greeter_unknown_subcommand_exits_2(tmp_path):
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}
+    r = run_kuwai(["greeter", "bogus"], env=env)
+    assert r.returncode == 2
