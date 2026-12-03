@@ -29,11 +29,17 @@ Item {
         return ({ notifications: notifications, sound: sound, controls: display })[center.tab] || notifications;
     }
     readonly property int inset: Theme.s4
-    readonly property real wantH: pages.y + Theme.s4 + footer.height + Theme.s3
+    readonly property real wantH: pages.y + Theme.s4 + footer.height + Theme.s4
                                   + Math.max(160, currentView().naturalHeight || 0)
     property bool usedKeys: false
+    property bool searchOpen: false
+    readonly property bool searchTucked: center.tab === "controls" && search.text === "" && !searchOpen
+    readonly property string tab: center.tab
+    onTabChanged: searchOpen = false
+    function openSearch() { searchOpen = true; search.forceActiveFocus(); }
     function reset() {
         usedKeys = false;
+        searchOpen = false;
         search.text = "";
         sheet.open = false;
         notifications.reset();
@@ -88,6 +94,17 @@ Item {
                 text: "Clear"
                 onClicked: notifications.clearAll()
             }
+            Ui.Button {
+                visible: content.searchTucked
+                anchors.verticalCenter: parent.verticalCenter
+                height: Theme.sp(28)
+                width: Theme.sp(28)
+                kind: "quiet"
+                icon: "magnifying-glass"
+                label: "Search controls"
+                tone: Theme.textSecondary
+                onClicked: content.openSearch()
+            }
             UndoPill {
                 anchors.verticalCenter: parent.verticalCenter
                 live: side.notifs && notifications.undoing && Notifs.undoLabel !== ""
@@ -109,8 +126,18 @@ Item {
     // ── Search ───────────────────────────────────────────────────────────
     Rectangle {
         id: searchBox
-        anchors { left: parent.left; right: parent.right; top: header.bottom; margins: content.inset; topMargin: Theme.s3 }
-        height: Theme.sp(36)
+        anchors { left: parent.left; right: parent.right; top: header.bottom; margins: content.inset; topMargin: Theme.s3 * reveal }
+        readonly property bool want: !content.searchTucked
+        property real reveal: want ? 1 : 0
+        onWantChanged: {
+            revealAnim.stop();
+            if (want && !Theme.reduceMotion && content.center.tab === "controls") revealAnim.start();
+            else reveal = want ? 1 : 0;
+        }
+        NumberAnimation { id: revealAnim; target: searchBox; property: "reveal"; from: 0; to: 1; duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        height: Theme.sp(36) * reveal
+        opacity: reveal
+        clip: true
         radius: Theme.r2
         color: Theme.wash(search.activeFocus ? 2 : 1)
         border.width: 1
@@ -138,7 +165,7 @@ Item {
                 Qt.callLater(() => content.currentView().selectFirst());
             }
             color: Theme.textPrimary
-            selectionColor: Qt.alpha(Theme.blue, 0.5)
+            selectionColor: Qt.alpha(Theme.accent, 0.45)
             selectedTextColor: Theme.textPrimary
             font.family: Theme.fontText
             readonly property int px: Math.round(Theme.tBody * Theme.textScale)
@@ -167,6 +194,11 @@ Item {
                 const ctrl = event.modifiers & Qt.ControlModifier;
                 const alt = event.modifiers & Qt.AltModifier;
                 const shift = event.modifiers & Qt.ShiftModifier;
+                if ((ctrl && k === Qt.Key_F) || (k === Qt.Key_Slash && !ctrl && content.searchTucked)) {
+                    content.openSearch();
+                    event.accepted = true;
+                    return;
+                }
                 const help = k === Qt.Key_F1 || (ctrl && k === Qt.Key_Slash)
                           || (k === Qt.Key_Question && search.text === "");
                 if (help) {
@@ -179,6 +211,7 @@ Item {
                     notifications.clearAll();
                 } else if (k === Qt.Key_Escape) {
                     if (search.text !== "") search.text = "";
+                    else if (content.searchOpen && content.center.tab === "controls") content.searchOpen = false;
                     else if (!content.currentView().back || !content.currentView().back())
                         Notifs.centerBack();
                 } else if (ctrl && (k === Qt.Key_Tab || k === Qt.Key_Backtab)) {
@@ -290,7 +323,7 @@ Item {
     // ── Keyboard hints: the few that matter here, as keys ────────────────
     Item {
         id: footer
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: content.inset; bottomMargin: Theme.s3 }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: content.inset; bottomMargin: Theme.s4 }
         height: Theme.sp(22)
 
         // Hairline above: where the list ends and the chrome begins.

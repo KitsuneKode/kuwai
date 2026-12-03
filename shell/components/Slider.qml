@@ -7,7 +7,7 @@
 // Craft, from the FF spec: the fill is glued to the pointer while dragging
 // (no spring: direct manipulation); a click on the track springs it to the
 // click (moderate spring); outside changes glide there too. The handle line
-// grows 2px taller and darkens 25% → 50% → 100% across rest / hover / drag;
+// grows 2px taller and brightens 45% → 70% → 100% across rest / hover / drag;
 // at the minimum a zero offset keeps it visible. The value brightens on
 // hover. The hit area runs 8px past each edge. Wheel and two-finger scroll
 // step it. `value` is 0..1 (or from..to); the parent applies `moved(v)`.
@@ -57,7 +57,7 @@ Item {
     Rectangle {
         id: track
         anchors.fill: parent
-        radius: s.vertical ? 14 : 12
+        radius: s.vertical ? 14 : Theme.r3
         color: Qt.rgba(1, 1, 1, s.hot ? 0.08 : 0.065)
         border.width: 1
         border.color: Theme.edge(0)
@@ -85,7 +85,7 @@ Item {
             width: s.vertical ? parent.width - inset * 2 : 2
             height: s.vertical ? 2 : parent.height - inset * 2
             radius: 1
-            color: Qt.rgba(1, 1, 1, s.active ? 1 : s.hot ? 0.5 : 0.25)
+            color: Qt.rgba(1, 1, 1, s.active ? 1 : s.hot ? 0.7 : 0.45)
             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
         }
 
@@ -206,5 +206,5 @@ Item {
         s.moved(Math.max(lo, Math.min(hi, v)));
         e.accepted = true;
     }
-    FocusRing { cornerRadius: 12 }
+    FocusRing { cornerRadius: track.radius }
 }

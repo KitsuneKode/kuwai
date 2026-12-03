@@ -28,6 +28,22 @@ export function firmware(raw) {
     return { id, profile: known ? known.profile : "", label: known ? known.label : id };
 }
 
+export function firmwareSyncTarget({ fwRaw, currentProfile, available, expect, now }) {
+    const target = firmware(fwRaw).profile;
+    if (!available || !target || target === currentProfile) return null;
+    return ours(expect, target, now) ? null : target;
+}
+
+export function kind(fw, profile) {
+    if (fw && fw.id === "max-power") return "extreme";
+    if (fw && fw.id === "custom") return "custom";
+    return (fw && fw.profile) || (PROFILES.includes(profile) ? profile : "balanced");
+}
+
+export function labelFor(fw, profile) {
+    return (fw && fw.label) || LABELS[profile] || "";
+}
+
 export function profileOf(value) {
     if (typeof value === "string") return PROFILES.includes(value) ? value : "";
     return PROFILES[value] || "";
@@ -69,6 +85,10 @@ export function learn({ auto, available, sit, profile, prefs, ours }) {
 
 export function ours(expect, profile, now) {
     return !!expect && expect.profile === profile && now - expect.at < 4000;
+}
+
+export function asked(expect, profile, now) {
+    return ours(expect, profile, now) && !expect.key;
 }
 
 export function notice({ label, sit, cause }) {

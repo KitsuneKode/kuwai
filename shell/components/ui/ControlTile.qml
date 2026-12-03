@@ -1,5 +1,5 @@
-// A Control Center tile: the mark in a disc (filled in its tone while on),
-// a title and one line of state. Expandable ones (Wi-Fi): the disc toggles,
+// A Control Center tile: the mark in a rounded well (filled in its tone, and
+// the tile's edge tinted, while on), a title and one line of state. Expandable ones (Wi-Fi): the disc toggles,
 // the rest opens more (and says which half does what through tip()).
 //
 //   ControlTile { glyph: "\u{f05a9}"; title: "Wi-Fi"; subtitle: "Home"; on: true; expandable: true; moreText: "Show networks" }
@@ -46,7 +46,8 @@ Rectangle {
     radius: Theme.r3
     color: area.containsMouse ? Theme.tileHover : Theme.tileRest
     border.width: 1
-    border.color: Theme.edge(0)
+    border.color: tile.on ? Qt.alpha(tile.tone, 0.28) : Theme.edge(0)
+    Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
     scale: area.pressed ? Theme.pressScale : 1
     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
     Behavior on scale { NumberAnimation { duration: area.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -55,7 +56,7 @@ Rectangle {
         id: disc
         x: 10
         anchors.verticalCenter: parent.verticalCenter
-        width: 34; height: 34; radius: 17
+        width: 34; height: 34; radius: Theme.r2
         color: tile.on ? tile.tone : Theme.wash(2)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         Icon {
@@ -64,7 +65,7 @@ Rectangle {
             nerd: tile.glyph
             size: Theme.glyphS
             active: tile.on
-            color: tile.on && tile.tone === Theme.yellow ? Theme.inkOnLight : Theme.textPrimary
+            color: tile.on ? Theme.inkOnFill(tile.tone) : Theme.textPrimary
         }
     }
     Column {
