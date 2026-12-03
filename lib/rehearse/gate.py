@@ -247,7 +247,9 @@ def judge(frame: dict, image=None) -> list[Fault]:
     if len(sizes) > 6:
         add("many-sizes", "look", "type is set in %d sizes (%s px)" % (len(sizes), ", ".join(f"{s:g}" for s in sizes)))
 
-    if image is not None:
+    if image is not None and (image.size[0] < 3 or image.size[1] < 3):
+        add("not-drawn", "fail", "the surface was never drawn: the frame is %dx%d px" % image.size)
+    elif image is not None:
         out.extend(_cut_rows(frame, texts, image))
         out.extend(_look_at(frame, image))
     return out
