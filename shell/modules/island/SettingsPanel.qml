@@ -110,7 +110,7 @@ FocusScope {
         }
         if (event.key === Qt.Key_Down) current = (current + 1) % sections.length;
         else if (event.key === Qt.Key_Up) current = (current + sections.length - 1) % sections.length;
-        else if (event.key === Qt.Key_PageDown) pageFlick.contentY = Math.min(Math.max(0, pageFlick.contentHeight - pageFlick.height), pageFlick.contentY + pageFlick.height * 0.85);
+        else if (event.key === Qt.Key_PageDown) pageFlick.contentY = Math.min(Math.max(0, pageFlick.contentHeight + pageFlick.bottomMargin - pageFlick.height), pageFlick.contentY + pageFlick.height * 0.85);
         else if (event.key === Qt.Key_PageUp) pageFlick.contentY = Math.max(0, pageFlick.contentY - pageFlick.height * 0.85);
         else return;
         event.accepted = true;
@@ -404,8 +404,8 @@ FocusScope {
             id: pageFlick
             x: 28; y: saveStatus.visible ? saveStatus.y + saveStatus.height + 12 : Math.max(62, heading.y + heading.height + 16)
             width: parent.width - 56
-            height: parent.height - y - Theme.s5
-            bottomMargin: Theme.s2
+            height: parent.height - y - Theme.s2
+            bottomMargin: Theme.s5
             contentHeight: page.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
