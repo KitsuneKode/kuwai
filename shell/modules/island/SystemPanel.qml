@@ -127,16 +127,16 @@ FocusScope {
         if (diskIdx >= 0 && diskIdx < disks.length) return disks[diskIdx];
         return disks[DiskHealth.worst(disks)];
     }
-    property var storageReport: null
+    property var storageReport: PanelCache.get("storage")
     property bool storageScanning: false
     Process {
         id: storageProbe
-        running: sys.overview
+        running: sys.overview && !sys.storageReport
         command: [Paths.bin + "/kuwai-storage", "scan"]
         onRunningChanged: if (running) sys.storageScanning = true
         stdout: StdioCollector {
             onStreamFinished: {
-                try { sys.storageReport = JSON.parse(text); } catch (e) {}
+                try { sys.storageReport = JSON.parse(text); PanelCache.put("storage", sys.storageReport); } catch (e) {}
                 sys.storageScanning = false;
             }
         }

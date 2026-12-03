@@ -21,6 +21,7 @@ import qs.services
 
 FocusScope {
     id: settings
+    readonly property bool holdOpen: true
     focus: true
 
     implicitWidth: Theme.panelL

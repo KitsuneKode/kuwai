@@ -27,9 +27,11 @@ import Quickshell
 import qs.config
 import Quickshell.Io
 import "limits.mjs" as L
+import "moments.mjs" as MomentsLogic
 
 Singleton {
     id: root
+    signal nudged(bool reset)
 
     readonly property bool watching: true       // always (callers read it)
     property bool loaded: false                 // the first snapshot has arrived
@@ -335,6 +337,7 @@ Singleton {
         // a full green ring), the way the island shows any live gauge.
         // A reset says who's back ("Claude is back · weekly"), not "reset".
         const reset = value === "reset";
+        if (MomentsLogic.limitGoesTo(Moments.splitOwnsNeeds) === "capsule") { root.nudged(reset); return; }
         Moments.show({ kind: "limit:" + x.key, image: brandFor(x.provider), glyph: "\u{f029a}",
                        label: reset ? providerShort(x.provider) + " is back" : x.name,
                        value: reset ? windowLabel(x.window).toLowerCase() : value,
@@ -384,7 +387,8 @@ Singleton {
         // A window no longer reported: forgotten once its reset has passed.
         for (const k of Object.keys(t)) {
             if (seen[k] || !t[k].resetsAt || t[k].resetsAt > now) continue;
-            if (t[k].exhausted && !Notifs.muted)
+            if (t[k].exhausted && !Notifs.muted && MomentsLogic.limitGoesTo(Moments.splitOwnsNeeds) === "capsule") root.nudged(true);
+            else if (t[k].exhausted && !Notifs.muted)
                 Moments.show({ kind: "limit:" + k, glyph: "\u{f029a}", label: t[k].name, value: "reset", ring: 1, tone: Theme.green }, 2800);
             delete t[k];
             changed = true;

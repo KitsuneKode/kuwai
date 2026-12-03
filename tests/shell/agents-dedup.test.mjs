@@ -36,7 +36,7 @@ describe("Agents panel", () => {
 function alerts(extra) {
   return functions("shell/services/Alerts.qml", ["updateNote", "tellUpdates", "toldData"], Object.assign({
     bigBatch: 15, banner: null, written: null,
-    Updates: { total: 1, manualNews: [] }, Settings: { updatesAnnounce: true }, Moments: { settled: true, now: null, card: null },
+    Updates: { total: 1, manualNews: [] }, Settings: { updatesAnnounce: true }, Moments: { settled: true, now: null, card: null }, Notifs: { fullscreenNow: false, fullscreenLevelOk: () => true },
     updateKeys: ["htop@3.4"],
     told: { body: "{}", text() { return this.body; }, setText(t) { this.body = t; } },
     tellLater: { interval: 4000, restart() {} }, bannerFor: { restart() {} }
@@ -58,6 +58,16 @@ describe("update notes", () => {
     expect(s.banner.title).toBe("15 updates available");
     expect(s.banner.level).toBe("info");
     expect(JSON.parse(s.told.body).keys).toEqual(keys);
+  });
+  test("over a film an update note waits untold until the film ends", () => {
+    const keys = Array.from({ length: 15 }, (_, i) => "p" + i + "@1");
+    const s = alerts({ Updates: { total: 15, manualNews: [] }, updateKeys: keys, Notifs: { fullscreenNow: true, fullscreenLevelOk: level => level !== "info" } });
+    s.tellUpdates();
+    expect(s.banner).toBeNull();
+    expect(s.told.body).toBe("{}");
+    s.Notifs = { fullscreenNow: false, fullscreenLevelOk: () => true };
+    s.tellUpdates();
+    expect(s.banner.title).toBe("15 updates available");
   });
   test("a big batch, a kernel or Arch news asking for a step are worth one", () => {
     const s = alerts();

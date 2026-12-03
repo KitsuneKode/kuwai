@@ -27,6 +27,7 @@ import "../../services/links.mjs" as Links
 
 FocusScope {
     id: up
+    readonly property bool holdOpen: Updates.running || view === "review"
     focus: true
     implicitWidth: Theme.panelL
     property alias restartOpen: restartRow.open

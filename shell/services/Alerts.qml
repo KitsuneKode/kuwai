@@ -141,7 +141,7 @@ Singleton {
         const note = updateNote(n, unseen, t, manual);
         // Routine ones stay with the island's quiet pill, and stay untold: they
         // count toward the next note that is worth it.
-        if (!note) return;
+        if (!note || !Notifs.fullscreenLevelOk(note.level, Notifs.fullscreenNow)) return;
         const wait = t.at > 0 ? 45 * 60 * 1000 - (Date.now() - t.at) : 0;
         if (wait > 0) { tellLater.interval = wait; tellLater.restart(); return; }
         tellLater.interval = 4000;
@@ -154,6 +154,7 @@ Singleton {
     Timer { id: tellLater; interval: 4000; onTriggered: root.tellUpdates() }
     Connections { target: Updates; function onTotalChanged() { root.tellUpdates(); } }
     Connections { target: Moments; function onSettledChanged() { root.tellUpdates(); } }
+    Connections { target: Notifs; function onFullscreenNowChanged() { if (!Notifs.fullscreenNow) root.tellUpdates(); } }
     function dismiss() { banner = null; }
 
     property int tick: 0

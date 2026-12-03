@@ -87,6 +87,10 @@ Scope {
     // The toast waits (≤150 ms) for Hyprland's answer before it shows: shown
     // at once it flashed on the previous screen, or stayed there.
     property bool placing: false
+    function screenFullscreen(name) {
+        const m = Hyprland.monitors.values.find(x => x.name === name);
+        return !!m && !!m.activeWorkspace && m.activeWorkspace.hasFullscreen;
+    }
     function follow() {
         if (hovered || interacting) return;
         if (stack.length <= 1) placing = true;
@@ -97,8 +101,9 @@ Scope {
                     root.targets = Quickshell.screens.map(s => s.name);
                     root.targetName = Screens.focusedName;
                 } else {
-                    root.targetName = looking;
-                    root.targets = [looking];
+                    const there = root.screenFullscreen(looking) && focused && !root.screenFullscreen(focused) ? focused : looking;
+                    root.targetName = there;
+                    root.targets = [there];
                 }
             }
             root.placing = false;
@@ -145,9 +150,12 @@ Scope {
             id: win
             required property ShellScreen modelData
             readonly property bool here: !!modelData && root.targets.indexOf(modelData.name) >= 0
+            readonly property var monitor: Hyprland.monitorFor(modelData)
+            property var screenWs: monitor ? monitor.activeWorkspace : null
+            readonly property bool overFilm: !!screenWs && screenWs.hasFullscreen
 
             screen: modelData
-            visible: root.active && here && !root.placing
+            visible: root.active && here && !root.placing && !overFilm
 
             anchors.top: true
             anchors.right: !root.fromIsland

@@ -19,6 +19,7 @@ import qs.components.ui as Ui
 
 FocusScope {
     id: rp
+    readonly property bool holdOpen: true
     focus: true
     implicitWidth: convo.length ? 540 : 500
     implicitHeight: col.implicitHeight + 40
