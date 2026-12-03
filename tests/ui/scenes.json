@@ -62116,6 +62116,94 @@
      }
     ]
    ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-minimal-charging-split",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "charging",
+      "onBattery": false,
+      "timeToFull": 2400,
+      "timeToEmpty": 0
+     }
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ]
+   ]
   }
  ]
 }

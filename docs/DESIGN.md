@@ -435,6 +435,69 @@ Each place says one kind of thing, and says it in one way:
   the main thing (privacy dots lead; `IslandRest.markBudget`), and a quiet dot
   says more are held; hovering the island shows them all.
 
+## Power: one indicator (2026-12-03)
+
+The charge is one state, read once and drawn one way everywhere.
+`services/Battery.qml` reads UPower (its D-Bus signals; nothing polls) and
+`services/power.mjs` (`battery`, `settle`) decides what it means; every surface
+draws it with `modules/island/PowerGlyph.qml`: a Phosphor glyph and the
+percentage in a `Label` (tabular, `Theme.sp`-sized), colours from Theme only.
+
+| State | Glyph | Ink | Number |
+|---|---|---|---|
+| Charging | `battery-charging` (the bolt inside the battery) | green (`positive`) | always |
+| Plugged in, not charging (full, or held at a charge limit) | `plug` | white | where the battery is shown anyway |
+| On battery | `battery-full` / `-high` / `-medium` by charge | white | where the battery is shown anyway |
+| Low (20 %, on battery) | `battery-low` | amber (`caution`) | always |
+| Very low (10 %, on battery) | `battery-warning` | red (`critical`) | always |
+| No battery (a desktop) | nothing at all | | |
+
+Low and very low are about running out: plugged in at 5 % is plugged in, not
+low. The thresholds (`power.mjs` `LOW`, `CRITICAL`) are the ones the
+low-battery moment (20 %) and the Alerts banner (10 %) already used; both now
+read `Battery`. The words, three or fewer: Charging, Plugged in, Charged, On
+battery, Battery low, Battery very low.
+
+**Where it shows, and why.**
+
+- **Lock and login screens:** the top-right corner (`LockCorner` →
+  `IslandStatus`), as on a Mac's lock screen. The clock and the glance under it
+  are for the time and the day; power is status, and status lives in the corner
+  with Wi-Fi and Bluetooth. The login screen draws the same corner: it reads
+  UPower over the system bus as its own unprivileged user, so nothing runs as
+  root and no user-writable file is read. Plugging in while locked counts the
+  number up from empty beside the new glyph and pings twice, green while
+  charging, white when it only holds.
+- **The island at rest, full:** glyph and number beside the signal, always (it
+  is where the battery has always been).
+- **The minimal notch:** nothing while on battery and normal (the time is
+  enough). The plug alone when plugged in; the green battery and its number while
+  charging; the amber or red battery and its number when low. It is a mark
+  like the others (`IslandRest.miniMarks`), last in line: it takes a free place
+  of the two and never pushes another mark into the "more" dot. While a live
+  activity has the notch, the activity wins; nearing or hovering the island
+  brings the full status back.
+- **Hover and click (rule 6):** the glyph's tooltip and menu add the time
+  ("62 % · Charging · full in 40 min"); the Power panel's header adds the glyph
+  and the words.
+- **The plug-in card** (`Moments.powerCard`): the same glyph as the state it
+  lands in, green only while charging.
+- **Not on the screensaver, the OSD or Controls.** The screensaver is a picture
+  to rest on; the OSD answers keys; Controls already opens from the status
+  that holds the battery. Each would only repeat it.
+
+**Motion.** A state change cross-fades the glyph (`microMs`) and eases its ink
+(`colorMs`): one timing family, nothing at rest. Adapters report "on power" a
+moment before "charging"; a change of kind waits up to `SETTLE_MS` (700 ms) for
+the next reading, so plugging in goes straight to the green battery instead of
+flashing the plug, and a loose plug flapping inside that wait never moves the
+glyph. Charging and a battery that disappears show at once.
+
+**Rehearsal.** `qs ipc -p <shell> call test power charging|plugged|full|battery|none PCT`
+stages a state without touching the machine (`test clear` puts it back); the
+scenes `lock/power-*`, `greeter/power-*`, `island/power-minimal-*`,
+`island/power-full-*`, `island/power-card-*` and `power/*` picture each one.
+
 ## Dictation in the island (opt in)
 
 With Settings → Dictation words → Island, a take lives in the island, like a
