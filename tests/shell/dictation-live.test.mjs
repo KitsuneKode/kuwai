@@ -9,7 +9,8 @@ describe('how a take ended', () => {
   test('voxtype’s outcomes become the island’s endings', () => {
     const cases = { ok: 'delivered', delivered: 'delivered', output_complete: 'delivered', clipboard_only: 'clipboard',
       recovered: 'recovered', private_not_inserted: 'private', cancelled: 'cancelled', no_speech: 'nothing', too_short: 'nothing',
-      empty: 'nothing', no_input: 'silent', error: 'failed', failed: 'failed', output_failed: 'untyped' };
+      empty: 'nothing', no_input: 'silent', error: 'failed', failed: 'failed', output_failed: 'untyped',
+      window_closed: 'clipboard', audio_kept: 'failed' };
     for (const [outcome, kind] of Object.entries(cases)) expect(D.ending(record({ outcome }), take).kind).toBe(kind);
   });
   test('an outcome from an earlier take or another take is not this one’s', () => {
@@ -166,7 +167,7 @@ describe('wiring', () => {
   });
   test('the pill shows on the take\'s screen and asks the host for Sound', () => {
     const host = read('modules/voxtype/VoxtypeHost.qml');
-    expect(host).toContain('const take = DictationLive.onStage || Activities.voxActive ? DictationLive.screen : "";');
+    expect(host).toContain('const take = DictationLive.onStage || Activities.voxActive ? DictationLive.takeScreen : "";');
     expect(host).toContain('path: host.runtime + "/kuwai/voxtype-pill-ask"');
     expect(host).toContain('if (a.open !== "sound" || !(Math.abs(Date.now() - Number(a.at)) < 5000)');
     expect(read('modules/voxtype/VoxTarget.qml')).toContain('{ hide: Notifs.sharing, contrast: Theme.contrast, tag: tagAt ? Object.assign({ monitor: box.monitor }, tagAt) : null }');

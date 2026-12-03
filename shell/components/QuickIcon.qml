@@ -12,6 +12,8 @@ Item {
     id: q
     property string glyph
     property string glyphOff: ""          // a different glyph when off (a muted speaker)
+    property string icon: ""
+    property string iconOff: ""
     property bool on: false
     property color tone: Theme.textPrimary
     property color offTone: Theme.textTertiary
@@ -45,13 +47,14 @@ Item {
     }
     Icon {
         anchors.centerIn: parent
+        name: !q.on && q.iconOff !== "" ? q.iconOff : q.icon
         nerd: !q.on && q.glyphOff !== "" ? q.glyphOff : q.glyph
         size: Math.round(q.glyphSize)
         active: q.on
         color: q.on ? q.tone : (area.containsMouse ? Theme.textSecondary : q.offTone)
-        scale: area.pressed && !Theme.reduceMotion ? Theme.pressScaleSmall : 1
+        scale: area.pressed ? Theme.pressScaleSmall : 1
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-        Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        Behavior on scale { NumberAnimation { duration: area.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     }
     MouseArea {
         id: area
@@ -73,7 +76,7 @@ Item {
     Shape {
         anchors.fill: parent
         visible: q.holdT > 0.01
-        layer.enabled: true; layer.samples: 4
+        layer.enabled: true; layer.samples: 4; layer.smooth: true
         ShapePath {
             strokeColor: Qt.rgba(1, 1, 1, 0.85); strokeWidth: 2; fillColor: "transparent"; capStyle: ShapePath.RoundCap
             PathAngleArc { centerX: q.width / 2; centerY: q.height / 2; radiusX: q.width / 2 - 1.5; radiusY: q.height / 2 - 1.5; startAngle: -90; sweepAngle: 360 * q.holdT }

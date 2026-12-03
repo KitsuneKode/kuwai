@@ -80,7 +80,7 @@ async function fromT3() {
   const since = now - days * 86400000;
   const payload = { sinceDay: dayOf(since), untilDay: dayOf(now), timeZone: zone, resolution: days === 1 ? "hour" : "day" };
   if (days === 1) { payload.sinceTime = new Date(since).toISOString(); payload.untilTime = new Date(now).toISOString(); }
-  const v = await rpc(ep, "server.getUsageSummary", payload, 45000);
+  const v = await rpc(ep, "server.getUsageSummary", payload, 6000);
   const buckets = (v.buckets || []).map(b => {
     const t = b.totals || {};
     const input = t.uncachedInputTokens || 0, cached = t.cachedInputTokens || 0, cacheWrite = t.cacheCreationTokens || 0, output = t.outputTokens || 0;

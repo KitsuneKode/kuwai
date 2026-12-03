@@ -30,19 +30,27 @@ STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/live-wallpaper"
 IDX="$STATE_DIR/index"
 LAST="$STATE_DIR/last"
 ENABLED="$STATE_DIR/enabled"
+OUTPUTS="$STATE_DIR/outputs.json"
 MPV_HWDEC="hwdec=no"
 MPV_HWDEC_ENV=()
 mpv_detect_hwdec() {
-    local rn v
+    local rn v mode nv=""
     for rn in /dev/dri/renderD*; do
         [ -e "$rn" ] || continue
         v=$(cat "/sys/class/drm/$(basename "$rn")/device/vendor" 2>/dev/null || true)
         case $v in
-            0x8086) MPV_HWDEC="hwdec=vaapi-copy vaapi-device=$rn"; MPV_HWDEC_ENV=(LIBVA_DRIVER_NAME=iHD); return 0 ;;
-            0x1002) MPV_HWDEC="hwdec=vaapi-copy vaapi-device=$rn"; MPV_HWDEC_ENV=(LIBVA_DRIVER_NAME=radeonsi); return 0 ;;
-            0x10de) MPV_HWDEC="hwdec=nvdec-copy"; return 0 ;;
+            0x8086)
+                mode=vaapi-copy
+                [ "${KUWAI_GPU_PRIMARY:-}" = "intel" ] && mode=vaapi
+                MPV_HWDEC="hwdec=$mode vaapi-device=$rn"; MPV_HWDEC_ENV=(LIBVA_DRIVER_NAME=iHD CUDA_VISIBLE_DEVICES=); return 0 ;;
+            0x1002)
+                mode=vaapi-copy
+                [ "${KUWAI_GPU_PRIMARY:-}" = "amd" ] && mode=vaapi
+                MPV_HWDEC="hwdec=$mode vaapi-device=$rn"; MPV_HWDEC_ENV=(LIBVA_DRIVER_NAME=radeonsi CUDA_VISIBLE_DEVICES=); return 0 ;;
+            0x10de) nv="hwdec=nvdec-copy" ;;
         esac
     done
+    if [ -n "$nv" ]; then MPV_HWDEC="$nv"; return 0; fi
     MPV_HWDEC="hwdec=no"
 }
 mpv_detect_hwdec
@@ -75,7 +83,8 @@ playable() {
         if { ffmpeg -hide_banner -encoders 2>/dev/null | grep -q ' h264_nvenc ' \
                 && copy "-c:v h264_nvenc -preset p5 -rc vbr -cq 23 -b:v 0"; } || copy "$x264"; then
             mv -f -- "$out.part" "$out"
-            [ "$(cat "$LAST" 2>/dev/null)" = "$f" ] && printf '%s' "$f" > "$LAST"
+            [ "$(cat "$LAST" 2>/dev/null)" = "$f" ] && touch -- "$LAST"
+            [ ! -e "$OUTPUTS" ] || touch -- "$OUTPUTS"
         else
             rm -f -- "$out.part"
         fi
@@ -95,7 +104,7 @@ theme_live_dir() {
 
 library() {
     local td; td=$(theme_live_dir)
-    if [ -n "$td" ] && find "$td" -maxdepth 1 -type f -print0 2>/dev/null \
+    if [ -n "$td" ] && find -L "$td" -maxdepth 1 -type f -print0 2>/dev/null \
         | while IFS= read -r -d '' f; do is_video "$f" && printf 'x'; done | grep -q x; then
         printf '%s' "$td"
     else
@@ -107,11 +116,11 @@ files() {
     local td; td=$(theme_live_dir)
     {
         if [ -n "$td" ]; then
-            find "$td" -maxdepth 1 -type f \
+            find -L "$td" -maxdepth 1 -type f \
                 \( -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \) \
                 2>/dev/null
         fi
-        find "$GLOBAL_LIB" -maxdepth 1 -type f \
+        find -L "$GLOBAL_LIB" -maxdepth 1 -type f \
             \( -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \) \
             2>/dev/null
     } | sort -V
@@ -156,9 +165,7 @@ spawn() {
 }
 
 start() {
-    mkdir -p "$STATE_DIR"
-    printf '%s' "$1" > "$LAST"
-    touch "$ENABLED"
+    save_selection "" video "$1" || return 1
     if ! shell_up; then
         command -v mpvpaper >/dev/null || { notify "mpvpaper not installed — yay -S mpvpaper"; exit 1; }
         with_out_lock ipc replace_fallback "$1" || return 1
@@ -185,9 +192,8 @@ resume_fallback() { is_running || spawn "$1"; }
 
 stop() {
     local f out
-    mkdir -p "$STATE_DIR"
-    : > "$LAST"
-    rm -f "$ENABLED" "$IDX"
+    save_selection "" video "" || return 1
+    rm -f "$IDX"
     with_out_lock ipc fallback_stop
     for f in "$SOCK_DIR"/mpvpaper-*.pid; do
         [ -f "$f" ] || continue
@@ -258,14 +264,9 @@ out_is_playing() {
 }
 now_ms() { date +%s%3N; }
 out_wait_state() {
-    local out="$1" pid="$2" want_pause="$3" limit_ms="${KUWAI_LIVEWALL_WAIT_MS:-5000}" deadline
-    deadline=$(( $(now_ms) + limit_ms ))
-    while :; do
-        [ "$(out_pid "$out")" = "$pid" ] || return 1
-        if out_is_playing "$out" "$want_pause"; then return 0; fi
-        [ "$(now_ms)" -ge "$deadline" ] && return 1
-        sleep 0.05
-    done
+    local out="$1" pid="$2" want_pause="$3" limit_ms="${KUWAI_LIVEWALL_WAIT_MS:-5000}"
+    [ "$(out_pid "$out")" = "$pid" ] || return 1
+    python3 "$PROCESS" wait "$(out_pidf "$out")" "$(out_sock "$out")" "$want_pause" "$limit_ms"
 }
 out_stop_player() {
     local out="$1"
@@ -386,15 +387,69 @@ out_stop() {
     out_stop_player "$1"
 }
 
+can_play() {
+    command -v mpvpaper >/dev/null && command -v socat >/dev/null && command -v jq >/dev/null
+}
+
+prepare_selection() {
+    mkdir -p "$STATE_DIR" || return 1
+    [ -e "$LAST" ] || touch -- "$LAST" || return 1
+    [ -e "$OUTPUTS" ] || printf '{}\n' >> "$OUTPUTS"
+}
+
+save_selection() (
+    local output=$1 mode=$2 path=$3 current
+    [[ -z "$output" || "$output" =~ ^[[:alnum:]_.-]+$ ]] || return 2
+    [[ "$mode" == video || "$mode" == pond ]] || return 2
+    mkdir -p "$STATE_DIR" || return 1
+    exec 8>"$STATE_DIR/.selection.lock"; flock -x 8 || return 1
+    prepare_selection || return 1
+    if [ -z "$output" ]; then
+        printf '%s' "$path" > "$LAST" || return 1
+        current='{}'
+        if [ -n "$path" ]; then touch "$ENABLED"; else rm -f "$ENABLED"; fi
+    else
+        current=$(jq -ce --arg output "$output" --arg mode "$mode" --arg path "$path" '
+            if $mode == "pond" then map_values(if .mode == "pond" then .mode = "video" else . end) else . end
+            | .[$output] = {mode: $mode, path: $path}
+        ' "$OUTPUTS") || return 1
+    fi
+    _kuwai_staged=$(mktemp "$STATE_DIR/.outputs.XXXXXX") || return 1
+    trap 'rm -f -- "$_kuwai_staged"' EXIT
+    printf '%s\n' "$current" > "$_kuwai_staged" && mv -f -- "$_kuwai_staged" "$OUTPUTS"
+)
+
+selection() {
+    local last; last=$(cat "$LAST" 2>/dev/null || true)
+    if [ -s "$OUTPUTS" ]; then
+        jq -c --arg output "$1" --arg last "$last" \
+            '.[$output] // {mode:"video", path:$last, mixed: (length > 0 and $output == "")}' "$OUTPUTS"
+    else
+        jq -cn --arg last "$last" '{mode:"video", path:$last}'
+    fi
+}
+
+prepare() {
+    (
+        mkdir -p "$STATE_DIR" || exit 1
+        exec 8>"$STATE_DIR/.selection.lock"; flock -x 8 || exit 1
+        prepare_selection
+    ) || return 1
+    can_play
+}
+
 case "${1:-toggle}" in
     toggle)
         if shell_up; then
-            [ -f "$ENABLED" ] && stop || next
+            if [ -f "$ENABLED" ] || jq -e 'any(.[]; .mode == "pond" or .path != "")' "$OUTPUTS" >/dev/null 2>&1; then stop; else next; fi
         else
             is_running && stop || next
         fi ;;
     next)    next ;;
     play)    start "${2:?usage: $0 play <file>}" ;;
+    target)  save_selection "${2:?screen}" "${3:?mode}" "${4:-}" ;;
+    clear)   save_selection "" video "" ;;
+    selection) selection "${2:-}" ;;
     resume)  resume ;;
     stop)    stop ;;
     watch)   watch ;;
@@ -407,7 +462,8 @@ case "${1:-toggle}" in
             files | head -1
         fi ;;
     status)  is_running && echo "playing in: $(library)" || echo "off" ;;
-    can-play) command -v mpvpaper >/dev/null && command -v socat >/dev/null && command -v jq >/dev/null ;;
+    can-play)  can_play ;;
+    prepare)   prepare ;;
     out-play)  with_out_lock "${2:?screen}" out_play "${2:?screen}" "${3:?file}" "${4:-}" ;;
     freeze)    freeze "${2:-}" ;;
     prune)     prune ;;

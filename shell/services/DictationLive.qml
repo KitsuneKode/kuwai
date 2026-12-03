@@ -24,6 +24,8 @@ Singleton {
     property real since: 0
     property string app: ""
     property string screen: ""
+    property string seatScreen: ""
+    readonly property string takeScreen: seatScreen !== "" && Screens.present(seatScreen) ? seatScreen : Screens.focusedName || screen
     property bool privateTake: false
     property bool fieldTake: false
     property bool wordsOpen: false
@@ -377,10 +379,7 @@ Singleton {
         onLoadFailed: root.app = ""
     }
 
-    property var pwSource: null
-    function takeSource() { root.pwSource = Pipewire.defaultAudioSource; }
-    Connections { target: Pipewire; function onDefaultAudioSourceChanged() { Qt.callLater(root.takeSource); } }
-    Timer { running: true; interval: 0; onTriggered: root.takeSource() }
+    readonly property var pwSource: PwState.defaultSource
     function heardFrom(s) {
         const g = s ? PwState.linkGroups.find(l => l && l.target === s && l.source && !l.source.isStream) : null;
         return g ? g.source : pwSource;

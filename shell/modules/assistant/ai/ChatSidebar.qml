@@ -17,7 +17,7 @@ Rectangle {
 
     Behavior on implicitWidth {
         enabled: !Theme.reduceMotion
-        NumberAnimation { duration: root.open ? 240 : 180; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        NumberAnimation { duration: root.open ? Theme.durSettle : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     }
 
     Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.wash(1); visible: root.open }
@@ -57,7 +57,7 @@ Rectangle {
         height: parent.height
         opacity: root.open ? 1 : 0
         Behavior on opacity {
-            NumberAnimation { duration: root.open ? 180 : 120; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            NumberAnimation { duration: root.open ? Theme.enterMs : Theme.durExit; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
         }
 
         Column {
@@ -323,6 +323,8 @@ Rectangle {
                     }
                 }
             }
+            ScrollFade { flickable: list }
+            ScrollHint { flickable: list; inside: true }
         }
     }
 }

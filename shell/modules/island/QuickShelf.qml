@@ -29,7 +29,7 @@ Item {
     id: shelf
     // [{ id, glyph, glyphOff, on, tone, offTone, tip, alert, toggle(), wheel(steps) }]
     property var items: []
-    readonly property string primaryId: Settings.quickPrimary || "caffeine"
+    readonly property string primaryId: (Settings.quickPrimary || "caffeine") === "focus" ? "dnd" : (Settings.quickPrimary || "caffeine")
     readonly property var primary: items.find(i => i.id === primaryId) || items[0] || null
     readonly property var alerts: items.filter(i => primary && i.id !== primary.id && i.alert)
     property bool open: false
@@ -43,7 +43,9 @@ Item {
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         visible: !!shelf.primary
         holdable: true
-        glyph: shelf.primary ? shelf.primary.glyph : ""
+        glyph: shelf.primary ? shelf.primary.glyph || "" : ""
+        icon: shelf.primary ? shelf.primary.icon || "" : ""
+        iconOff: shelf.primary ? shelf.primary.iconOff || "" : ""
         glyphOff: shelf.primary ? (shelf.primary.glyphOff || "") : ""
         on: !!shelf.primary && shelf.primary.on
         tone: shelf.primary ? shelf.primary.tone : Theme.textPrimary
@@ -107,7 +109,9 @@ Item {
                     width: 34; height: 34
                     glyphSize: 17
                     holdable: true
-                    glyph: modelData.glyph
+                    glyph: modelData.glyph || ""
+                    icon: modelData.icon || ""
+                    iconOff: modelData.iconOff || ""
                     glyphOff: modelData.glyphOff || ""
                     on: modelData.on
                     tone: modelData.tone

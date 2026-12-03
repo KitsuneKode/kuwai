@@ -23,6 +23,7 @@ Column {
         size: Theme.tLockHeadline; weight: Theme.wSemibold
         color: "white"
         layer.enabled: true
+        layer.smooth: true
         layer.effect: MultiEffect { shadowEnabled: true; shadowBlur: 0.8; shadowOpacity: 0.5 }
     }
     Label {
@@ -31,6 +32,7 @@ Column {
         size: Theme.tLockLine; weight: Theme.wMedium
         color: Qt.rgba(1, 1, 1, 0.8)
         layer.enabled: true
+        layer.smooth: true
         layer.effect: MultiEffect { shadowEnabled: true; shadowBlur: 0.8; shadowOpacity: 0.5 }
     }
 }

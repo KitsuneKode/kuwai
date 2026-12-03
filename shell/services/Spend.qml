@@ -20,7 +20,17 @@ Singleton {
     property string pricesAsOf: ""
     property bool loaded: false
     // A Usage card's provider (its driver: "claude", "claudeAgent", "codex"…) → the logs it keeps.
-    function key(id) { const s = String(id || "").toLowerCase(); return /claude/.test(s) ? "claude" : /codex/.test(s) ? "codex" : /opencode/.test(s) ? "opencode" : s; }
+    function key(id) {
+        const s = String(id || "").toLowerCase();
+        if (/claude/.test(s)) return "claude";
+        if (/codex|openai/.test(s)) return "codex";
+        if (/opencode/.test(s)) return "opencode";
+        if (/cursor|grok/.test(s)) return "cursor";
+        if (/antigravity|gemini/.test(s)) return "antigravity";
+        if (/devin/.test(s)) return "devin";
+        if (/kiro/.test(s)) return "kiro";
+        return s;
+    }
     function of(id) { return providers[key(id)] || null; }
     // As lib/spend.mjs tokensText (the shell's tree doesn't import lib/).
     function tokens(n) {

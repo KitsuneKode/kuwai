@@ -14,6 +14,15 @@ export LANG="${LANG:-C.UTF-8}"
 mkdir -p "$run/state/kuwai" "$run/cache"
 : >"$run/brightness"
 cp -f "$ROOT/home/.local/state/kuwai/prefs.json" "$run/state/kuwai/" 2>/dev/null
+for p in wallpaper lock-wallpaper look; do
+    [ -e "$ROOT/home/.local/state/kuwai/$p" ] && ln -sfn "$ROOT/home/.local/state/kuwai/$p" "$run/state/kuwai/$p"
+done
+for d in "$ROOT/home/.local/state"/*; do
+    [ -d "$d" ] && [ "$(basename "$d")" != kuwai ] && ln -sfn "$d" "$run/state/$(basename "$d")"
+done
+for d in "$ROOT/home/.cache"/*; do
+    [ -d "$d" ] && ln -sfn "$d" "$run/cache/$(basename "$d")"
+done
 
 who=$(cat "$ROOT/home/.kuwai-user" 2>/dev/null || cat "$ROOT/user" 2>/dev/null)
 face=

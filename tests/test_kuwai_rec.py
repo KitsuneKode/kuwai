@@ -24,13 +24,33 @@ import json, os, signal, sys
 from pathlib import Path
 if os.environ.get('FAIL_START'): sys.exit(1)
 with open(os.environ['REC_TEST_STARTED'], 'a') as f: f.write(str(os.getpid()) + '\\n')
-path = Path(sys.argv[sys.argv.index('-o') + 1])
-path.write_bytes(b'recording')
+if os.environ.get('REC_TEST_ARGS'):
+    Path(os.environ['REC_TEST_ARGS']).write_text(json.dumps(sys.argv[1:]))
+if '--list-monitors' in sys.argv:
+    print('DP-3|2560x1440')
+    sys.exit(0)
+if '--list-audio-devices' in sys.argv:
+    print('default_output')
+    sys.exit(0)
+if '--list-application-audio' in sys.argv:
+    sys.exit(0)
+out = Path(sys.argv[sys.argv.index('-o') + 1])
+if not out.is_dir():
+    out.write_bytes(b'recording')
+sigs = []
+def note(signum, _):
+    sigs.append(signum)
+    if os.environ.get('REC_TEST_SIGS'):
+        Path(os.environ['REC_TEST_SIGS']).write_text(json.dumps(sigs))
 def stop(*_):
-    path.write_bytes(b'finalized')
+    if not out.is_dir():
+        out.write_bytes(b'finalized')
     sys.exit(0)
 signal.signal(signal.SIGINT, stop)
 signal.signal(signal.SIGTERM, stop)
+signal.signal(signal.SIGUSR1, note)
+signal.signal(signal.SIGUSR2, note)
+signal.signal(signal.SIGRTMIN + 2, note)
 signal.alarm(120)
 while True: signal.pause()
 ''')
@@ -135,3 +155,62 @@ def test_failed_state_publication_stops_our_new_recorder(recorder):
         time.sleep(0.05)
     else:
         pytest.fail('state publication failed but the recorder kept running')
+
+
+def test_presets_120fps_pause_status_json_and_capabilities(recorder, tmp_path):
+    run, _, _, _, env = recorder
+    args_file = tmp_path / 'gsr-args.json'
+    sigs_file = tmp_path / 'gsr-sigs.json'
+    env['REC_TEST_ARGS'] = str(args_file)
+    env['REC_TEST_SIGS'] = str(sigs_file)
+
+    caps = run('capabilities')
+    assert caps.returncode == 0, caps.stderr
+    cap_data = json.loads(caps.stdout)
+    assert cap_data['backend'] == 'gpu-screen-recorder'
+    assert cap_data['fps'] == [30, 60, 120]
+    assert set(cap_data['presets']) == {'share', 'sharp', 'showcase', 'hdr'}
+
+    started = run('start', 'DP-1', 'system', '120', 'showcase')
+    assert started.returncode == 0, started.stderr
+    argv = json.loads(args_file.read_text())
+    assert '-k' in argv and argv[argv.index('-k') + 1] == 'av1'
+    assert '-pixfmt' in argv and argv[argv.index('-pixfmt') + 1] == 'yuv444'
+    assert '-cr' in argv and argv[argv.index('-cr') + 1] == 'full'
+    assert '-ac' in argv and argv[argv.index('-ac') + 1] == 'flac'
+    assert '-fm' in argv and argv[argv.index('-fm') + 1] == 'cfr'
+    assert argv[argv.index('-o') + 1].endswith('.mkv')
+
+    st = json.loads(run('status', '--json').stdout)
+    assert st['state'] == 'recording' and st['preset'] == 'showcase' and st['fps'] == 120 and st['paused'] is False
+
+    assert run('pause').returncode == 0
+    st2 = json.loads(run('status', '--json').stdout)
+    assert st2['paused'] is True
+    assert signal.SIGUSR2 in json.loads(sigs_file.read_text())
+    assert run('stop').returncode == 0
+
+
+def test_replay_buffer_start_save_and_stop(recorder, tmp_path):
+    run, _, _, _, env = recorder
+    args_file = tmp_path / 'replay-args.json'
+    sigs_file = tmp_path / 'replay-sigs.json'
+    env['REC_TEST_ARGS'] = str(args_file)
+    env['REC_TEST_SIGS'] = str(sigs_file)
+
+    started = run('replay', 'start', 'DP-1', 'system', '60', '90', 'sharp')
+    assert started.returncode == 0, started.stderr
+    argv = json.loads(args_file.read_text())
+    assert '-r' in argv and argv[argv.index('-r') + 1] == '90'
+    assert '-replay-storage' in argv and argv[argv.index('-replay-storage') + 1] == 'ram'
+    assert json.loads(run('replay', 'status', '--json').stdout)['state'] == 'replay'
+
+    assert run('replay', 'save', '30s').returncode == 0
+    import time
+    for _ in range(20):
+        if sigs_file.exists():
+            break
+        time.sleep(0.05)
+    assert (signal.SIGRTMIN + 2) in json.loads(sigs_file.read_text())
+    assert run('replay', 'stop').returncode == 0
+    assert json.loads(run('replay', 'status', '--json').stdout)['state'] == 'idle'

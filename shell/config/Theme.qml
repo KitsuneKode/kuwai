@@ -14,8 +14,8 @@ Singleton {
     readonly property color glassTintThick: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.96 : 0.78)
     readonly property color glassTintElevated: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.97 : 0.82)
     readonly property color glassIsland: Qt.rgba(0.02, 0.02, 0.027, contrast ? 0.98 : 0.86)
-    readonly property color notchGlassMid: Qt.rgba(0.024, 0.024, 0.031, contrast ? 0.97 : 0.86)
-    readonly property color notchGlassBottom: Qt.rgba(0.035, 0.035, 0.045, contrast ? 0.96 : 0.78)
+    readonly property color notchGlassMid: Qt.rgba(0.024, 0.024, 0.031, contrast ? 0.97 : 0.80)
+    readonly property color notchGlassBottom: Qt.rgba(0.035, 0.035, 0.045, contrast ? 0.96 : 0.79)
     readonly property color platter: Qt.rgba(1, 1, 1, 0.15)
     readonly property color platterDim: Qt.rgba(1, 1, 1, 0.08)
     readonly property color track: Qt.rgba(1, 1, 1, 0.18)
@@ -32,7 +32,6 @@ Singleton {
     readonly property color cardDrop: Qt.rgba(0, 0, 0, 0.5)
     readonly property color glassBlack: "#111114"
     readonly property color glassSolid: "#1c1c1f"
-    readonly property color menuSurface: glassSolid
     readonly property color menuEdge: Qt.rgba(1, 1, 1, contrast ? 0.3 : 0.12)
     readonly property color cutout: "#000000"
     readonly property color desktop: "#0b0b0f"
@@ -48,7 +47,17 @@ Singleton {
     readonly property real tintChip: 0.16
     readonly property real tintNotice: 0.12
     readonly property real tintAsk: 0.05
+    readonly property real tintBrand: 0.05
     readonly property real edgeAsk: 0.32
+    readonly property real chartTop: 0.95
+    readonly property real chartBottom: 0.6
+    readonly property color clockInk: Qt.rgba(1, 0.98, 0.95, 0.95)
+    readonly property var seriesInk: [accent, textSecondary, textTertiary, wash(4)]
+    function brandWash(c) {
+        const k = Qt.color(c);
+        if (contrast || k.hslHue < 0) return Qt.rgba(1, 1, 1, contrast ? 0 : tintBrand * 0.6);
+        return Qt.hsla(k.hslHue, k.hslSaturation * 0.6, k.hslLightness, tintBrand);
+    }
 
     readonly property int tCaption: 11
     readonly property int tFootnote: 12
@@ -110,6 +119,8 @@ Singleton {
     readonly property color textSecondary: Qt.rgba(1, 1, 1, contrast ? 0.88 : 0.72)
     readonly property color textTertiary: Qt.rgba(1, 1, 1, contrast ? 0.74 : 0.56)
     readonly property color textDim: Qt.rgba(1, 1, 1, contrast ? 0.76 : 0.55)
+    readonly property color textDisabled: Qt.rgba(1, 1, 1, contrast ? 0.56 : 0.38)
+    readonly property real leadRead: 1.5
 
     readonly property color red: "#ff453a"
     readonly property color orange: "#ff9f0a"
@@ -173,8 +184,15 @@ Singleton {
         if (level === "thick") return { tint: glassTintThick, rim: edge(1), sheen: 0.18, darkRing: 0.58 };
         if (level === "elevated") return { tint: glassTintElevated, rim: edge(1), sheen: 0.20, darkRing: 0.62 };
         if (level === "island") return { tint: glassIsland, rim: edge(1), sheen: 0.10, darkRing: 0.70 };
+        if (level === "menu") return { tint: glassIsland, rim: edge(1), sheen: 0.12, darkRing: 0.62 };
         if (level === "solid") return { tint: glassSolid, rim: edge(1), sheen: 0.0, darkRing: 0.65 };
         return { tint: glassTint, rim: edge(0), sheen: 0.20, darkRing: 0.55 };
+    }
+    function plated(plate, frost) {
+        const a = frost + plate * (1 - frost);
+        if (a <= 0) return Qt.rgba(0, 0, 0, 0);
+        const mix = ch => (frost + plate * (1 - frost) * ch) / a;
+        return Qt.rgba(mix(glassBlack.r), mix(glassBlack.g), mix(glassBlack.b), a);
     }
     function contrastInk(c) {
         const y = luminance(c);
@@ -234,9 +252,11 @@ Singleton {
             const p = l.trim().split(/\s+/);
             if (p.length >= 2 && /^#[0-9A-Fa-f]{6}$/.test(p[1])) v[p[0]] = p[1];
         }
-        if (!v.color4) return null;
-        const c4 = Qt.color(v.color4);
-        const c = { accent: vivid(v.color4), accentSoft: Qt.rgba(c4.r, c4.g, c4.b, 0.5),
+        const tab = v.active_tab_background;
+        const pick = (tab && tab.toLowerCase() !== (v.background || "").toLowerCase() && tab.toLowerCase() !== (v.foreground || "").toLowerCase()) ? tab : v.color4;
+        if (!pick) return null;
+        const c4 = Qt.color(pick);
+        const c = { accent: vivid(pick), accentSoft: Qt.rgba(c4.r, c4.g, c4.b, 0.5),
                     palette: ["background", "color1", "color3", "color2", "color6", "color4", "color5"].filter(k => v[k]).map(k => v[k]) };
         if (v.background) c.themeBg = Qt.color(v.background);
         if (v.foreground) c.themeFg = Qt.color(v.foreground);
@@ -247,7 +267,9 @@ Singleton {
             const d = JSON.parse(text);
             if (!d || d.schema !== 1 || !d.role || !d.role.accent) return null;
             const m = d.mode || "dark";
-            const c = { accent: Qt.color(d.role.accent), colorMode: m === "theme" ? 0 : m === "auto" ? 1 : m === "light" ? 3 : 2 };
+            const c = { accent: m === "light" ? vivid(d.role.accent) : Qt.color(d.role.accent),
+                        colorMode: m === "theme" ? 0 : m === "auto" ? 1 : m === "light" ? 3 : 2,
+                        kind: d.source && d.source.kind ? String(d.source.kind) : "" };
             if (d.role.accentSoft) c.accentSoft = Qt.color(d.role.accentSoft);
             if (d.role.bg) c.themeBg = Qt.color(d.role.bg);
             if (d.role.fg) c.themeFg = Qt.color(d.role.fg);
@@ -265,7 +287,7 @@ Singleton {
     }
     function colours() {
         const look = kuwaiPalette.loaded ? fromKuwaiLook(kuwaiPalette.text()) : null;
-        if (look) return look;
+        if (look && !(colorMode === 0 && themeName && look.kind === "wallpaper")) return look;
         if (colorMode === 0 && themeName) {
             const dcol = themeDcol.loaded ? fromDcol(parseDcol(themeDcol.text())) : null;
             if (dcol) return dcol;
@@ -431,10 +453,12 @@ Singleton {
     readonly property int durSettle: 260
     readonly property int durSlow: 400
     readonly property int durGentle: 700
-    readonly property real pressScale: 0.97
-    readonly property real pressScaleRow: 0.985
-    readonly property real pressScaleSmall: 0.96
+    readonly property real pressScale: reduceMotion ? 1 : 0.97
+    readonly property real pressScaleRow: reduceMotion ? 1 : 0.985
+    readonly property real pressScaleSmall: reduceMotion ? 1 : 0.96
+    readonly property real pressScaleHold: reduceMotion ? 1 : 0.92
     readonly property int pressMs: durFast
+    readonly property int pressReleaseMs: durBase
     readonly property int enterMs: durBase
     readonly property int exitMs: durFast
     readonly property int glideMs: durFast
@@ -467,6 +491,12 @@ Singleton {
     readonly property int wallCutMs: 1400
     readonly property int wallFadeMs: 120
     readonly property int handoffMs: 30
+    readonly property var staggerSteps: [40, 30, 20]
+    function staggerAt(i) {
+        let t = 0;
+        for (let k = 0; k < Math.min(i, staggerSteps.length); k++) t += staggerSteps[k];
+        return t;
+    }
     readonly property int settleMs: durSettle
     readonly property int kickMs: durInstant
     readonly property int bumpBackMs: 300

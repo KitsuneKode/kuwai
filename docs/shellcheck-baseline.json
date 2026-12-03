@@ -1,0 +1,42 @@
+{
+  "bin/kuwai-check": {
+    "SC2046": 2,
+    "SC2034": 3
+  },
+  "bin/kuwai-demo": {
+    "SC2034": 1,
+    "SC2088": 3,
+    "SC1010": 7
+  },
+  "bin/kuwai-perf-check": {
+    "SC2034": 1
+  },
+  "bin/kuwai-rec": {
+    "SC2100": 1
+  },
+  "bin/kuwai-shell": {
+    "SC2174": 1
+  },
+  "bin/kuwai-wall": {
+    "SC2064": 1,
+    "SC2155": 2
+  },
+  "greeter/install": {
+    "SC2064": 1
+  },
+  "greeter/keys": {
+    "SC2046": 1
+  },
+  "greeter/start": {
+    "SC2034": 1
+  },
+  "lib/fallback-lock.sh": {
+    "SC2174": 1
+  },
+  "lib/platform.sh": {
+    "SC2120": 1
+  },
+  "system/plymouth/install": {
+    "SC2064": 1
+  }
+}

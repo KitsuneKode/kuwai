@@ -17,6 +17,8 @@ import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.services
+import "panelSwipe.mjs" as PanelSwipe
+import "islandGestures.mjs" as IslandGestures
 
 Item {
     id: glance
@@ -42,8 +44,9 @@ Item {
     // side crowded it.
     // From the labels' own text widths: the rows' widths depend on these,
     // and sizing from them settled on almost nothing (the name ran under the clock).
+    readonly property real hiddenW: glance.bar.splitHasHidden ? hiddenBtn.implicitWidth + Theme.s2 : 0
     readonly property real leftW: Math.min(170, 26 + appName.implicitWidth)
-    readonly property real rightW: Math.min(170, rightText.implicitWidth + (glance.playing ? 30 : 0))
+    readonly property real rightW: Math.min(210, rightText.implicitWidth + (glance.playing ? 30 : 0) + hiddenW)
     implicitWidth: Math.round(2 * (pad + gap) + leftW + rightW + when.implicitWidth)
     implicitHeight: 52
 
@@ -62,7 +65,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             readonly property string path: glance.app && glance.app.icon ? NotifAdapters.iconSource(glance.app.icon) : ""
             IconImage { anchors.fill: parent; visible: appIcon.path !== ""; source: appIcon.path; asynchronous: true }
-            Text { visible: appIcon.path === ""; anchors.centerIn: parent; text: "\u{f05b5}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.tCallout; color: Theme.textSecondary }
+            Icon { visible: appIcon.path === ""; anchors.centerIn: parent; name: "app-window"; size: Theme.sp(Theme.tCallout); color: Theme.textSecondary }
         }
         Label {
             id: appName
@@ -89,7 +92,7 @@ Item {
             opacity: glance.clockHidden ? 0 : 1   // not visible: the Row would close up under the flying clock
             now: glance.bar.now; size: Theme.tTitle2
             rounded: false; weight: Theme.wMedium
-            color: Qt.rgba(1, 0.98, 0.95, 0.95)
+            color: Theme.clockInk
             anchors.verticalCenter: parent.verticalCenter
         }
         Label {
@@ -109,19 +112,59 @@ Item {
         baselineOffset: rightText.y + rightText.baselineOffset
         spacing: 8
         layoutDirection: Qt.RightToLeft
+        Rectangle {
+            id: hiddenBtn
+            visible: glance.bar.splitHasHidden
+            anchors.verticalCenter: parent.verticalCenter
+            implicitWidth: hiddenRow.implicitWidth + Theme.s3
+            height: Theme.sp(22); radius: height / 2
+            color: hiddenArea.containsMouse ? Theme.wash(3) : Theme.wash(2)
+            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+            Row {
+                id: hiddenRow
+                anchors.centerIn: parent
+                spacing: Theme.s1
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "eye"; size: Theme.sp(Theme.tFootnote)
+                    color: hiddenArea.containsMouse ? Theme.textPrimary : Theme.textSecondary
+                }
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: String(glance.bar.splitHiddenCount)
+                    size: Theme.tFootnote; weight: Theme.wMedium; tabular: true
+                    color: hiddenArea.containsMouse ? Theme.textPrimary : Theme.textSecondary
+                }
+            }
+            MouseArea {
+                id: hiddenArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: glance.bar.restoreSplit()
+            }
+            Accessible.role: Accessible.Button
+            Accessible.name: "Show " + (glance.bar.splitHiddenCount === 1 ? "hidden capsule" : glance.bar.splitHiddenCount + " hidden capsules")
+            Accessible.onPressAction: glance.bar.restoreSplit()
+            Tip {
+                text: "Show " + (glance.bar.splitHiddenCount === 1 ? "hidden capsule" : glance.bar.splitHiddenCount + " hidden capsules")
+                shown: hiddenArea.containsMouse
+                below: true
+            }
+        }
         Label {
             id: rightText
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, glance.rightW - (art.visible ? 30 : 0))
+            width: Math.min(implicitWidth, Math.max(0, glance.rightW - (art.visible ? 30 : 0) - glance.hiddenW))
             elide: Text.ElideRight
             text: glance.waiting ? glance.bar.waitingWho
                 : glance.playing ? (Media.title(glance.player) || glance.player.identity || "Playing")
-                : Notifs.dnd ? "Focus on"
                 : Notifs.missed.length ? (Notifs.missed.length === 1 ? "1 missed" : Notifs.missed.length + " missed")
+                : Notifs.dnd ? "Focus on"
                 : Notifs.inbox ? (Notifs.inbox === 1 ? "1 notification" : Notifs.inbox + " notifications")
                 : "All caught up"
-            size: Theme.tSub; weight: glance.playing || glance.waiting ? Theme.wMedium : Theme.wRegular
-            color: glance.waiting ? Theme.orange : glance.playing ? Theme.textSecondary : Notifs.missed.length ? Theme.textPrimary : Theme.textTertiary
+            size: Theme.tSub; weight: glance.playing || glance.waiting || Notifs.missed.length ? Theme.wMedium : Theme.wRegular
+            color: glance.waiting ? Theme.orange : Notifs.missed.length ? Theme.textPrimary : glance.playing ? Theme.textSecondary : Theme.textTertiary
         }
         ClippingRectangle {
             id: art
@@ -142,15 +185,44 @@ Item {
     // Pull it down for everything (or up to put it away): the island follows
     // the pointer and the release decides on distance or speed (IslandBar).
     Fling { id: pullFling }
-    DragHandler {
-        target: null
-        xAxis.enabled: false
-        dragThreshold: 4
-        onActiveChanged: {
-            if (active) { pullFling.reset(); return; }
-            glance.bar.glanceRelease(translation.y, pullFling.vy());
+    MouseArea {
+        id: glanceWheelArea
+        anchors.fill: parent
+        z: 40
+        enabled: glance.bar.grown && !glance.bar.hoverFull && !glance.bar.panelHere
+        acceptedButtons: Qt.NoButton
+        hoverEnabled: false
+        onWheel: wheel => {
+            const devType = wheel.device ? wheel.device.type : 0;
+            const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
+            if (!touch) { wheel.accepted = false; return; }
+            const phased = wheel.phase !== Qt.NoScrollPhase;
+            const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
+            if (up !== 0 || glance.bar.glanceDragging) {
+                wheel.accepted = true;
+                if (up !== 0) glance.bar.glanceWheel(up);
+            } else {
+                wheel.accepted = false;
+            }
         }
-        onTranslationChanged: if (active) { pullFling.add(0, translation.y); glance.bar.glancePull(translation.y); }
+    }
+    DragHandler {
+        enabled: glance.bar.grown && !glance.bar.hoverFull && !glance.bar.panelHere
+        target: null
+        dragThreshold: 4
+        property string axis: ""
+        onActiveChanged: {
+            if (active) { axis = ""; pullFling.reset(); return; }
+            const usedAxis = axis || IslandGestures.lockAxis(translation.x, translation.y, "", 4);
+            if (usedAxis === "x") glance.bar.sideSwipe(translation.x, pullFling.vx() * 1000);
+            else glance.bar.glanceRelease(translation.y, pullFling.vy());
+        }
+        onTranslationChanged: {
+            if (!active) return;
+            pullFling.add(translation.x, translation.y);
+            axis = IslandGestures.lockAxis(translation.x, translation.y, axis, 6);
+            if (axis === "y") glance.bar.glancePull(translation.y);
+        }
     }
     TapHandler {
         onTapped: eventPoint => {

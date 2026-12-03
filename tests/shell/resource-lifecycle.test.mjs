@@ -7,10 +7,12 @@ const source = path => readFileSync(new URL('../../' + path, import.meta.url), '
 
 function loadsWallpaper(state) {
   const qml = source(wallpaperPath);
+  const r = { video: '/loop.mp4', locked: false, viaMpv: false, mpvChecked: true, ...state.root };
   const scope = {
-    root: { video: '/loop.mp4', locked: false, viaMpv: false, mpvChecked: true, ...state.root },
+    root: r,
+    LiveWallState: { ready: r.mpvChecked, viaMpv: r.viaMpv, ...state.LiveWallState },
     Saver: { locked: false, screensOff: false, showing: false, isOutputOff: () => false, ...state.Saver },
-    slot: { dpmsOff: false, released: false, shouldPlay: true, ...state.slot },
+    slot: { hasVideo: !!r.video, dpmsOff: false, released: false, shouldPlay: true, ...state.slot },
     fadeOut: false,
   };
   const obscured = qml.match(/readonly property bool obscured: (.*)/);

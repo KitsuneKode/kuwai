@@ -1,0 +1,30 @@
+import { describe, expect, test } from "bun:test";
+import * as R from "../../shell/services/restartNotice.mjs";
+
+describe("pending", () => {
+  test("only for the boot that updated", () => {
+    expect(R.pending({ boot: "a", why: ["systemd"] }, "a")).toEqual({ why: ["systemd"], kernel: false });
+    expect(R.pending({ boot: "a", why: ["systemd"] }, "b")).toBeNull();
+    expect(R.pending({ boot: "a", why: ["systemd"] }, "")).toBeNull();
+    expect(R.pending(null, "a")).toBeNull();
+  });
+  test("nothing changed that needs a restart is nothing", () => {
+    expect(R.pending({ boot: "a", why: [] }, "a")).toBeNull();
+    expect(R.pending({ boot: "a", why: [3, "", null] }, "a")).toBeNull();
+  });
+  test("a removed kernel names the kernel first", () => {
+    expect(R.pending({ boot: "a", why: ["Hyprland"], kernel: true }, "a").why).toEqual(["the kernel", "Hyprland"]);
+    expect(R.pending({ boot: "a", kernel: true }, "a").why).toEqual(["the kernel"]);
+  });
+});
+
+describe("words", () => {
+  test("reasons read as a sentence", () => {
+    const p = R.pending({ boot: "a", why: ["the kernel", "graphics drivers", "Quickshell"] }, "a");
+    expect(R.reasons(p)).toBe("The kernel, graphics drivers and Quickshell changed. Open apps keep the old copy until you restart.");
+    expect(R.summary(p)).toBe("The kernel and 2 more changed");
+    expect(R.summary(R.pending({ boot: "a", why: ["glibc"] }, "a"))).toBe("glibc changed");
+    expect(R.summary(R.pending({ boot: "a", why: ["graphics drivers"] }, "a"))).toBe("Graphics drivers changed");
+    expect(R.reasons(null)).toBe("");
+  });
+});

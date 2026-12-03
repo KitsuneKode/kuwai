@@ -20,7 +20,7 @@ Item {
 
     implicitWidth: size
     implicitHeight: size
-    readonly property string resolvedName: name !== "" ? name : (nerd !== "" ? Icons.phosphorForNerd(nerd.codePointAt(0)) : "")
+    readonly property string resolvedName: name !== "" ? name : nerd === "" ? "" : nerd.codePointAt(0) >= 0xe000 ? Icons.phosphorForNerd(nerd.codePointAt(0)) : nerd
     readonly property bool usePhosphor: resolvedName !== ""
     readonly property string effectiveStyle: style === "auto" ? ((size / Theme.textScale) <= 16 ? "bold" : "regular") : style
     readonly property bool duo: usePhosphor && effectiveStyle === "duotone" && Icons.glyph(resolvedName, "df") !== ""

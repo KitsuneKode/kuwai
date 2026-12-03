@@ -44,3 +44,22 @@ def test_a_paste_is_typed_only_into_the_window_it_was_for():
         r, typed = _paste(d, '{"address": "0xaaa", "class": "kitty"}', "0xaaa", "firefox")
         assert r.returncode == 0, r.stderr
         assert "-M shift" in typed, "the keys follow the window really in front (a terminal), not the hint"
+
+
+def test_dictation_paste_uses_history_copy_before_dispatching(tmp_path):
+    log = tmp_path / "calls"
+    for name, code in {
+        "shuush": f'[ "$*" = "history copy saved-id raw" ] && echo copy >> "{log}"',
+        "hyprctl": """[ "$1" != activewindow ] || printf '%s' '{"address":"0xa","class":"kitty"}'""",
+        "wtype": f'printf "%s\n" "$*" >> "{log}"',
+    }.items():
+        stub = tmp_path / name
+        stub.write_text("#!/bin/sh\n" + code + "\n")
+        stub.chmod(0o755)
+    env = {"HOME": str(tmp_path / "home"), "PATH": f"{tmp_path}:/usr/bin:/bin"}
+    command = [ROOT / "bin/kuwai-clip", "paste-dictation", "saved-id"]
+    assert subprocess.run([*command, "raw", "firefox", "0xa"], env=env, timeout=5).returncode == 0
+    calls = log.read_text().splitlines()
+    assert calls[0] == "copy" and "-M shift" in calls[1]
+    assert subprocess.run([*command, "clean", "firefox", "0xa"], env=env, timeout=5).returncode == 4
+    assert log.read_text().splitlines() == calls

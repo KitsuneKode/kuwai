@@ -10,16 +10,16 @@ local function kuwai(name)
 	return dsp.global("kuwai:" .. name)
 end
 
+local BIN = K.bin
+
 local function app(name)
 	return function()
 		local cmd = K.apps[name]
 		if cmd and cmd ~= "" then
-			hl.exec_cmd(cmd)
+			hl.exec_cmd(K.q(BIN .. "/kuwai-launch") .. " -- " .. cmd)
 		end
 	end
 end
-
-local BIN = K.bin
 
 group("Windows")
 bind(S .. " + Q", "Close window", A.close)
@@ -34,7 +34,7 @@ bind(S .. " + bracketleft", "Previous (tab / window / column)", W.next(false))
 bind(S .. " + bracketright", "Next (tab / window / column)", W.next(true))
 bind(S .. " + J", "Rearrange (split / column / next)", W.arrange, { locked = true })
 bind(S .. " + Escape", "Jump to the window that needs you, or back", dsp.focus({ urgent_or_last = true }))
-bind(S .. " + CTRL + K", "Click a window to kill it", "hyprctl kill")
+bind(S .. " + CTRL + SHIFT + BackSpace", "Click a window to kill it", "hyprctl kill")
 bind(S .. " + DELETE", "Quit Hyprland", A.exit)
 bind(S .. " + L", "Lock", K.q(BIN .. "/kuwai") .. " lock")
 
@@ -68,6 +68,7 @@ end
 if K.feature("overview") then
 	bind(S .. " + Tab", "Mission Control: every workspace and window", kuwai("overview"))
 	bind(S .. " + ALT + I", "Show the island's details (minimal island)", kuwai("island-peek"))
+	bind(S .. " + ALT + H", "Show hidden island capsules", kuwai("island-unhide"))
 	bind(S .. " + SHIFT + C", "Caffeine: keep the screen on", kuwai("caffeine"))
 else
 	bind(S .. " + Tab", "Previous workspace", dsp.focus({ workspace = "previous_per_monitor" }))
@@ -159,6 +160,8 @@ end
 if K.feature("minimize") then
 	bind(S .. " + O", "Minimise window", W.minimize)
 	bind(S .. " + SHIFT + O", "Bring back the last minimized", W.restore)
+	bind(S .. " + ALT + O", "Pick a minimized window to restore", kuwai("switch-minimized"))
+	bind(S .. " + CTRL + SHIFT + O", "Bring back all minimized windows", W.restore_all)
 end
 
 group("Launch")
@@ -181,10 +184,10 @@ bind(S .. " + C", "Editor", app("editor"))
 bind(S .. " + SHIFT + B", "Browser", app("browser"))
 bind(S .. " + SHIFT + Escape", "System monitor", app("monitor"))
 bind(S .. " + CTRL + T", "Drop-down terminal", function()
-	hl.exec_cmd((K.apps.terminal_raw or "kitty") .. " --class drop-term")
+	hl.exec_cmd(K.q(BIN .. "/kuwai-launch") .. " -- " .. (K.apps.terminal_raw or "kitty") .. " --class drop-term")
 end)
 bind(S .. " + ALT + T", "Floating terminal", function()
-	hl.exec_cmd((K.apps.terminal_raw or "kitty") .. " --class float-term")
+	hl.exec_cmd(K.q(BIN .. "/kuwai-launch") .. " -- " .. (K.apps.terminal_raw or "kitty") .. " --class float-term")
 end)
 
 group("Shell")
@@ -240,6 +243,119 @@ bind("SHIFT + Print", "Screenshot this monitor in 3 seconds", shot .. "delay")
 bind(S .. " + SHIFT + P", "Pick a color", "hyprpicker -an")
 bind(S .. " + SHIFT + ALT + R", "Screen recording: set up or stop", kuwai("record"))
 bind(S .. " + CTRL + ALT + R", "Record a region (again to stop)", BIN .. "/kuwai-rec toggle region")
+local reaper_run = K.q(BIN .. "/kuwai-launch") .. " -- " .. K.q(BIN .. "/kuwai-reaper") .. " "
+bind(S .. " + SHIFT + K", "Reaper: toggle floating capture pill", reaper_run .. "pill")
+bind(S .. " + CTRL + K", "Reaper: freeze-frame screenshot & snap", reaper_run .. "shot freeze")
+bind(S .. " + CTRL + ALT + K", "Reaper: screenshot & annotate", reaper_run .. "shot annotate")
+bind(S .. " + SHIFT + ALT + K", "Reaper: copy text from screen (OCR)", reaper_run .. "shot ocr")
+bind(S .. " + CTRL + SHIFT + T", "Reaper: copy text from screen (OCR)", reaper_run .. "shot ocr")
+bind(S .. " + CTRL + SHIFT + K", "Reaper: recent captures & pins tray", reaper_run .. "pins")
+bind(S .. " + ALT + K", "Reaper: launch video & screenshot studio", reaper_run .. "studio")
+do
+	local reaper_active = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/reaper/recording.active"
+	local function emit_click(btn)
+		if not K.exists(reaper_active) then
+			return
+		end
+		local p = hl.get_cursor_pos and hl.get_cursor_pos() or nil
+		if p and p.x and p.y then
+			hl.dispatch(hl.dsp.event(string.format("reaperclick:%s,%d,%d", btn, math.floor(p.x + 0.5), math.floor(p.y + 0.5))))
+		else
+			hl.dispatch(hl.dsp.event("reaperclick:" .. btn))
+		end
+	end
+	bind("mouse:272", nil, function()
+		emit_click("left")
+	end, { transparent = true, ignore_mods = true, non_consuming = true })
+	bind("mouse:273", nil, function()
+		emit_click("right")
+	end, { transparent = true, ignore_mods = true, non_consuming = true })
+
+	local mod_keys = {
+		[37] = "Ctrl",
+		[105] = "Ctrl",
+		[64] = "Alt",
+		[108] = "Alt",
+		[50] = "Shift",
+		[62] = "Shift",
+		[133] = "Super",
+		[134] = "Super",
+	}
+	local special_keys = {
+		[9] = "Esc",
+		[22] = "Backspace",
+		[23] = "Tab",
+		[36] = "Enter",
+		[65] = "Space",
+		[111] = "Up",
+		[113] = "Left",
+		[114] = "Right",
+		[116] = "Down",
+		[119] = "Del",
+		[67] = "F1",
+		[68] = "F2",
+		[69] = "F3",
+		[70] = "F4",
+		[71] = "F5",
+		[72] = "F6",
+		[73] = "F7",
+		[74] = "F8",
+		[75] = "F9",
+		[76] = "F10",
+		[95] = "F11",
+		[96] = "F12",
+	}
+	local char_keys = {
+		[10] = "1", [11] = "2", [12] = "3", [13] = "4", [14] = "5",
+		[15] = "6", [16] = "7", [17] = "8", [18] = "9", [19] = "0",
+		[20] = "-", [21] = "=", [24] = "Q", [25] = "W", [26] = "E",
+		[27] = "R", [28] = "T", [29] = "Y", [30] = "U", [31] = "I",
+		[32] = "O", [33] = "P", [34] = "[", [35] = "]", [38] = "A",
+		[39] = "S", [40] = "D", [41] = "F", [42] = "G", [43] = "H",
+		[44] = "J", [45] = "K", [46] = "L", [47] = ";", [48] = "'",
+		[49] = "`", [51] = "\\", [52] = "Z", [53] = "X", [54] = "C",
+		[55] = "V", [56] = "B", [57] = "N", [58] = "M", [59] = ",",
+		[60] = ".", [61] = "/",
+	}
+	local held_codes = {}
+	local function mod_active(name)
+		for _, m in pairs(held_codes) do
+			if m == name then
+				return true
+			end
+		end
+		return false
+	end
+	if hl.on then
+		hl.on("input.keyboard.key", function(code, _, state)
+			local m = mod_keys[code]
+			if m then
+				if state == 0 then
+					held_codes[code] = nil
+				else
+					held_codes[code] = m
+				end
+				return
+			end
+			if state ~= 1 or not K.exists(reaper_active) then
+				return
+			end
+			local has_cmd_mod = mod_active("Ctrl") or mod_active("Alt") or mod_active("Super")
+			local key_label = special_keys[code] or (has_cmd_mod and char_keys[code])
+			if not key_label then
+				return
+			end
+			local parts = {}
+			for _, name in ipairs({ "Super", "Ctrl", "Alt", "Shift" }) do
+				if mod_active(name) then
+					parts[#parts + 1] = name
+				end
+			end
+			parts[#parts + 1] = key_label
+			hl.dispatch(hl.dsp.event("reaperkey:" .. table.concat(parts, " + ")))
+		end)
+	end
+end
 
 group("Hardware|Audio")
 local VOL = "wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ "

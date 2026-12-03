@@ -23,7 +23,7 @@ Item {
     Accessible.role: Accessible.Dialog
     Accessible.name: sheet.title
     opacity: open ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: sheet.open ? 140 : 90; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    Behavior on opacity { NumberAnimation { duration: sheet.open ? Theme.microMs : Theme.durExit; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
     // Keys from whoever owns the keyboard: anything closes it.
     function key(event) {

@@ -30,6 +30,15 @@ test('nothing switches when automatic is off or the daemon is missing', () => {
   expect(P.plan({ auto: true, available: false, sit: 'battery', previous: 'docked', profile: 'performance', prefs })).toBe(null);
 });
 
+test('a situation change while the daemon is unavailable is not recorded until it recovers', () => {
+  const down = P.step({ auto: true, available: false, sit: 'battery', previous: 'docked', profile: '', prefs });
+  expect(down).toEqual({ want: null, record: false });
+  const up = P.step({ auto: true, available: true, sit: 'battery', previous: 'docked', profile: 'performance', prefs });
+  expect(up).toEqual({ want: 'power-saver', record: true });
+  const steady = P.step({ auto: true, available: true, sit: 'battery', previous: 'battery', profile: 'power-saver', prefs });
+  expect(steady).toEqual({ want: null, record: false });
+});
+
 test('missing or broken preferences fall back to performance docked, power saver on battery', () => {
   expect(P.wanted('docked', {})).toBe('performance');
   expect(P.wanted('battery', { powerBattery: 'turbo' })).toBe('power-saver');

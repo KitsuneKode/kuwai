@@ -112,6 +112,8 @@ end
 
 if nv then
 	hl.env("NVD_BACKEND", "direct")
+	hl.env("__GL_SHADER_DISK_CACHE_SIZE", "10737418240")
+	hl.env("__GL_SHADER_DISK_CACHE_SKIP_CLEANUP", "1")
 	if primary == nv then
 		if K.exists("/usr/lib/dri/nvidia_drv_video.so") then
 			hl.env("LIBVA_DRIVER_NAME", "nvidia")

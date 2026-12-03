@@ -1,5 +1,5 @@
 // Agent usage limits, grown out of the island (rest on the stacked logos, or
-// `kuwai usage`). One card per agent, Claude first, then by urgency: its logo,
+// `kuwai usage`). One card per agent, by urgency (then Claude): its logo,
 // its name and one status ("Out · back in 2h 24m", "82%", "OK"); inside,
 // each window as a thin bar that fills on open, with its percent and reset.
 // A window shared by two accounts (Antigravity's "Claude & GPT") shows once.
@@ -14,6 +14,7 @@ import qs.services
 // Quickshell reloads on QML changes, not on the JS modules they import: after
 // changing usage.mjs, save a QML file too.
 import "../../services/usage.mjs" as Usage
+import "../../services/spendreport.mjs" as SR
 import qs.components.ui as Ui
 
 FocusScope {
@@ -25,21 +26,13 @@ FocusScope {
     readonly property color headerMetaTone: outCount ? Theme.redText : Theme.textTertiary
     focus: true
     implicitWidth: Theme.panelS
-    implicitHeight: col.implicitHeight + 40
-    // The list scrolls past what the island leaves it: the tallest a panel may
-    // be (IslandBar: at most 640, the screen less 24; less its 40 of margin and
-    // the 34 of the section strip), less this panel's own rows around the list.
-    // It was a fixed 470, which with the title and tabs came to 592 against a
-    // ceiling of 566 on a 1080-high screen: the last card ran under the edge.
-    readonly property real ceiling: Math.min(Theme.panelMaxH, Theme.screenSize(Screen, "height", 1080) - 24) - 40 - Theme.sp(34)
+    implicitHeight: col.implicitHeight + (usage.inStrip ? Theme.s2 + Theme.s4 : 2 * Theme.s4)
+    readonly property real ceiling: Math.min(Theme.panelMaxH, Theme.screenSize(Screen, "height", 1080) - Theme.s5) - 2 * Theme.s4 - Theme.sp(34)
     readonly property bool hasTabs: tabs.length > 2
     readonly property string phase: !limitsView ? "" : Limits.loaded && groups.length > 0 ? "content" : Limits.down ? "error" : Limits.loaded ? "empty" : "loading"
     readonly property bool hasFoot: phase === "content"
-    // (By the rows' own heights: they grow with the Text size; fixed numbers
-    // let the panel outgrow the island at 200 %.)
-    readonly property real listMax: Math.max(120, ceiling - 40 - head.height - col.spacing - viewSeg.height - col.spacing
-        - (hasTabs ? tabsRow.height + col.spacing : 0) - (hasFoot ? foot.height + col.spacing : 0)
-        - (healthLine.visible ? healthLine.height + col.spacing : 0))
+    readonly property real listMax: Math.max(Theme.sp(64), ceiling - 2 * Theme.s4 - (head.visible ? head.height + col.spacing : 0) - viewSeg.height - col.spacing
+        - (hasTabs ? tabsRow.height + col.spacing : 0) - (hasFoot ? foot.height + col.spacing : 0))
 
     // Countdowns tick (once a minute) while this is open.
     Binding { target: Limits; property: "panelShown"; value: usage.visible }
@@ -47,7 +40,8 @@ FocusScope {
     // only while this shows.
     Binding { target: Spend; property: "wanted"; value: usage.visible }
     Binding { target: Providers; property: "usageShown"; value: usage.visible }
-    readonly property var healthRows: Providers.trouble.map(p => ({ p: p, tone: Theme.orange, why: Providers.why(p) }))
+    readonly property var healthRows: Providers.trouble.map(p => ({ p: p, why: Providers.why(p) }))
+    readonly property int healthCap: Theme.textScale >= 1.5 ? 1 : 2
     readonly property string uncheckedLine: Providers.unchecked.length ? "Not checked yet: " + Providers.unchecked.map(p => Providers.name(p.id)).join(", ") : ""
     readonly property string offLine: Providers.off.length ? "Off in T3 Code: " + Providers.off.map(p => Providers.name(p.id)).join(", ") : ""
     readonly property string unreadLine: Providers.availability === "unavailable" ? "Provider status unavailable"
@@ -61,6 +55,8 @@ FocusScope {
     property string view: "limits"
     property alias spendData: spendView.doc
     readonly property bool limitsView: view === "limits"
+    onViewChanged: viewSpring.replay(0.4)
+    Spring { id: viewSpring; tier: Theme.springModerate; target: 1; epsilon: 0.005; Component.onCompleted: settle() }
     Component.onCompleted: {
         if (Limits.usageTab === "spend" || Limits.usageTab === "tokens") view = Limits.usageTab;
         else if (Limits.usageTab) tab = Limits.usageTab;
@@ -141,7 +137,7 @@ FocusScope {
                 : (sections.find(x => x.state.partial) || { state: { pool: "" } }).state.pool + " out";
             return Object.assign(g, { accounts: Object.keys(g.accounts).length, rows: rows, sections: sections,
                                       rank: out ? 2 : partial ? 1.5 : g.rank >= 1 ? 1 : 0, back: back, why: why });
-        }).sort((a, b) => (b.claude - a.claude) || (b.rank - a.rank) || (b.top - a.top) || a.name.localeCompare(b.name));
+        }).sort((a, b) => (b.rank - a.rank) || (b.top - a.top) || (b.claude - a.claude) || a.name.localeCompare(b.name));
     }
     readonly property var shown: tab === "all" ? groups : groups.filter(g => g.id === tab)
     readonly property int outCount: groups.filter(g => g.rank === 2).length
@@ -156,9 +152,9 @@ FocusScope {
 
     Column {
         id: col
-        x: 20; y: usage.inStrip ? Theme.s2 : 20
-        width: usage.width - 40
-        spacing: 14
+        x: Theme.s4; y: usage.inStrip ? Theme.s2 : Theme.s4
+        width: usage.width - 2 * Theme.s4
+        spacing: Theme.s3
 
         // ── Title: what matters, in one line ─────────────────────────────
         // Where the summary doesn't fit beside the title (a large Text size), it
@@ -207,48 +203,56 @@ FocusScope {
             visible: !usage.limitsView
             width: parent.width
             metric: usage.view === "tokens" ? "tokens" : "cost"
-            maxH: Math.max(120, usage.ceiling - 40 - head.height - viewSeg.height - 3 * col.spacing - Theme.sp(36) - Theme.s3)
+            maxH: Math.max(Theme.sp(120), usage.ceiling - 2 * Theme.s4 - (head.visible ? head.height + col.spacing : 0) - viewSeg.height - 2 * col.spacing - Theme.sp(36) - Theme.s3)
+            opacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, viewSpring.value))
+            transform: Translate { y: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, viewSpring.value))) * Theme.s1 }
         }
 
-        Row {
+        Flow {
             id: tabsRow
             visible: usage.limitsView && usage.hasTabs
-            spacing: 4
+            width: parent.width
+            spacing: Theme.s1
             Repeater {
                 model: usage.tabs
                 delegate: Rectangle {
                     id: tb
                     required property var modelData
                     readonly property bool on: usage.tab === modelData.id
-                    height: 28
-                    width: tbRow.implicitWidth + 20
-                    radius: 14
-                    color: on ? Theme.platter : tbArea.containsMouse ? Theme.platterDim : "transparent"
+                    readonly property bool isAll: modelData.brand === ""
+                    height: Theme.sp(30)
+                    width: isAll ? tbRow.implicitWidth + Theme.s4 : Theme.sp(36)
+                    radius: isAll ? height / 2 : Theme.r2
+                    color: on ? Theme.wash(3) : tbArea.containsMouse ? Theme.wash(1) : "transparent"
+                    border.width: 1
+                    border.color: on ? Theme.edge(2) : "transparent"
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                    Behavior on width { NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                     Row {
                         id: tbRow
                         anchors.centerIn: parent
-                        spacing: 6
+                        spacing: Theme.s1 + 2
                         Image {
-                            visible: tb.modelData.brand !== ""
+                            visible: !tb.isAll
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 14; height: 14
+                            width: Theme.sp(15); height: width
                             source: tb.modelData.brand
-                            sourceSize: Qt.size(28, 28)
+                            sourceSize: Qt.size(30, 30)
                             asynchronous: true
+                            opacity: tb.on || tbArea.containsMouse ? 1 : 0.78
                         }
                         Label {
-                            visible: tb.on || tb.modelData.brand === ""
+                            visible: tb.isAll
                             anchors.verticalCenter: parent.verticalCenter
                             text: tb.modelData.label
                             size: Theme.tSub; weight: Theme.wSemibold
+                            color: tb.on ? Theme.textPrimary : Theme.textSecondary
                         }
                     }
                     Rectangle {
-                        visible: tb.modelData.rank >= 1.5 && !tb.on
-                        anchors { right: parent.right; top: parent.top; rightMargin: 5; topMargin: 4 }
-                        width: 6; height: 6; radius: 3
+                        visible: tb.modelData.rank >= 1.5
+                        anchors { right: parent.right; top: parent.top; rightMargin: Theme.s1; topMargin: Theme.s1 }
+                        width: Theme.sp(6); height: width; radius: width / 2
                         color: tb.modelData.rank === 2 ? Theme.red : Theme.orange
                     }
                     MouseArea {
@@ -258,6 +262,16 @@ FocusScope {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: usage.tab = tb.modelData.id
                     }
+                    Tip {
+                        shown: !tb.isAll && tbArea.containsMouse
+                        below: true
+                        text: tb.modelData.label + (tb.modelData.rank === 2 ? " · Out" : tb.modelData.rank >= 1.5 ? " · Partly out" : "")
+                    }
+                    FocusRing { cornerRadius: parent.radius }
+                    activeFocusOnTab: visible
+                    Keys.onReturnPressed: usage.tab = tb.modelData.id
+                    Keys.onEnterPressed: usage.tab = tb.modelData.id
+                    Keys.onSpacePressed: usage.tab = tb.modelData.id
                     Accessible.role: Accessible.PageTab
                     Accessible.name: tb.modelData.label
                     Accessible.description: tb.modelData.rank === 2 ? "Out" : tb.modelData.rank >= 1.5 ? "Near its limit" : ""
@@ -267,7 +281,6 @@ FocusScope {
             }
         }
 
-        // ── Error: on the thing that failed, with Retry beside it ─────────
         Ui.Notice {
             id: downBox
             visible: usage.phase === "error"
@@ -277,14 +290,13 @@ FocusScope {
             onActed: Limits.retry()
         }
 
-        // ── Loading: the cards' own shape ────────────────────────────────
         Column {
             visible: usage.phase === "loading"
             width: parent.width
-            spacing: 8
+            spacing: Theme.s2
             Repeater {
                 model: 2
-                Skeleton { width: col.width; height: 92; radius: Theme.r3 }
+                Skeleton { width: col.width; height: Theme.sp(108); radius: Theme.r3 }
             }
         }
 
@@ -296,12 +308,13 @@ FocusScope {
             body: "T3 Code and kittymux report it as your agents work."
         }
 
-        // ── One card per agent ───────────────────────────────────────────
         Item {
           id: listWrap
           visible: usage.phase === "content"
           width: parent.width
           height: flick.height
+          opacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, viewSpring.value))
+          transform: Translate { y: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, viewSpring.value))) * Theme.s1 }
         Flickable {
             id: flick
             width: parent.width
@@ -314,327 +327,334 @@ FocusScope {
             Column {
                 id: cards
                 width: flick.width
-                spacing: 8
+                spacing: Theme.s2
                 Repeater {
                     model: ScriptModel { values: usage.shown; objectProp: "id" }
-                    delegate: Rectangle {
+                    delegate: Ui.Card {
                         id: card
                         required property var modelData
                         required property int index
                         readonly property var g: modelData
-                        // The widest window name in this card: every bar starts at the
-                        // same place ("Session", "Weekly" and "Weekly · Fable" each
-                        // started theirs somewhere else).
+                        readonly property var sp: Spend.of(g.id)
+                        readonly property bool hasSpend: !!sp && ((sp.today && sp.today.tokens > 0) || (sp.week && sp.week.tokens > 0))
                         property real labelW: 0
                         width: cards.width
-                        height: inner.implicitHeight + 24
-                        radius: Theme.r3
-                        color: Theme.card
-                        border.width: 1
-                        border.color: g.rank === 2 ? Qt.alpha(Theme.red, 0.28) : Theme.cardEdge
+                        lift: true
+                        padding: Theme.s4
+                        spacing: Theme.s3
+                        ambient: g.rank === 2 ? Qt.alpha(Theme.red, Theme.tintAsk) : "transparent"
+                        edgeTone: g.rank === 2 ? Qt.alpha(Theme.red, Theme.edgeAsk) : Theme.cardEdge
 
-                        // No entrance of its own: the island's morph carries the cards
-                        // in (one entrance per container); only the bars move, filling
-                        // with the morph as the one piece of data worth watching.
-
-                        Column {
-                            id: inner
-                            x: 14; y: 12
-                            width: parent.width - 28
-                            spacing: 10
-
-                            // Header: logo · name · accounts ……… status. Where the
-                            // status doesn't fit on that line it goes under the name.
-                            Item {
-                                id: cardHead
-                                width: parent.width
-                                readonly property bool stack: logo.width + 10 + pname.implicitWidth + 6 + pcount.implicitWidth + Theme.s3 + pchip.width > width
-                                readonly property real line: Math.max(22, pname.implicitHeight)
-                                height: stack ? line + 4 + pchip.height : line
-                                Rectangle {
-                                    id: logo
-                                    width: 22; height: 22; radius: 11
-                                    y: (cardHead.line - height) / 2
-                                    color: Theme.chip
-                                    Image {
-                                        anchors.centerIn: parent
-                                        width: 13; height: 13
-                                        source: card.g.brand
-                                        sourceSize: Qt.size(26, 26)
-                                        asynchronous: true
-                                        visible: source != ""
-                                    }
-                                    Label {
-                                        anchors.centerIn: parent
-                                        visible: card.g.brand === ""
-                                        text: card.g.name.charAt(0)
-                                        size: Theme.tFootnote; weight: Theme.wBold
-                                    }
+                        Item {
+                            id: cardHead
+                            width: parent.width
+                            readonly property real badgeW: card.g.rank >= 1 ? statusChip.implicitWidth : okLbl.implicitWidth
+                            readonly property bool stack: logo.width + Theme.s2 + pname.implicitWidth + Theme.s1 + pcount.implicitWidth + Theme.s3 + badgeW > width
+                            readonly property real line: Math.max(Theme.sp(28), pname.implicitHeight)
+                            height: stack ? line + Theme.s1 + (card.g.rank >= 1 ? statusChip.implicitHeight : okLbl.implicitHeight) : line
+                            Rectangle {
+                                id: logo
+                                width: Theme.sp(28); height: width; radius: width / 2
+                                y: (cardHead.line - height) / 2
+                                color: Theme.wash(1)
+                                border.width: 1; border.color: Theme.edge(1)
+                                Image {
+                                    anchors.centerIn: parent
+                                    width: Theme.sp(16); height: width
+                                    source: card.g.brand
+                                    sourceSize: Qt.size(32, 32)
+                                    asynchronous: true
+                                    visible: source != ""
                                 }
                                 Label {
-                                    id: pname
-                                    anchors { left: logo.right; leftMargin: 10 }
-                                    y: (cardHead.line - implicitHeight) / 2
-                                    text: card.g.name
-                                    size: Theme.tCallout; weight: Theme.wSemibold
-                                }
-                                Label {
-                                    id: pcount
-                                    anchors { left: pname.right; leftMargin: 6; baseline: pname.baseline }
-                                    visible: text !== ""
-                                    width: Math.min(implicitWidth, Math.max(0, cardHead.width - x))
-                                    elide: Text.ElideRight
-                                    text: card.g.accounts > 1 ? card.g.accounts + " accounts" : (card.g.sections[0] && card.g.sections[0].plan) || ""
-                                    size: Theme.tFootnote; color: Theme.textTertiary
-                                }
-                                // One status: out (and when back), near the line, or fine.
-                                Rectangle {
-                                    id: pchip
-                                    x: cardHead.stack ? pname.x : cardHead.width - width
-                                    y: cardHead.stack ? cardHead.line + 4 : (cardHead.line - height) / 2
-                                    height: Math.max(20, status.implicitHeight + Theme.s1)
-                                    width: status.implicitWidth + 16
-                                    radius: 10
-                                    color: Qt.alpha(usage.tone(card.g.rank === 2 ? "exhausted" : card.g.rank >= 1 ? "approaching" : ""), 0.14)
-                                    Label {
-                                        id: status
-                                        anchors.centerIn: parent
-                                        text: card.g.rank === 2 ? "Out" + (usage.backIn(card.g.back) ? " · back in " + usage.backIn(card.g.back) : "")
-                                            : card.g.rank === 1.5 ? card.g.why
-                                            : card.g.rank === 1 && card.g.early ? "Runs out early"
-                                            : card.g.rank === 1 ? Math.max(0, 100 - Math.round(card.g.top * 100)) + "% left" : "OK"   // the rows' own unit (it said "89%", used, above rows saying "11% left")
-                                        size: Theme.tCaption; weight: Theme.wBold
-                                        // Out: red for text (red itself on its own wash read 4.3:1).
-                                        color: card.g.rank === 2 ? Theme.redText : usage.tone(card.g.rank >= 1 ? "approaching" : "")
-                                        tabular: true
-                                    }
+                                    anchors.centerIn: parent
+                                    visible: card.g.brand === ""
+                                    text: card.g.name.charAt(0)
+                                    size: Theme.tFootnote; weight: Theme.wBold
                                 }
                             }
-
-                            // What it spent (services/Spend): tokens today, and an
-                            // estimate at list prices, from this machine's own logs.
                             Label {
-                                id: spendLine
-                                readonly property string said: Spend.line(card.g.id)
-                                visible: said !== ""
+                                id: pname
+                                anchors { left: logo.right; leftMargin: Theme.s2 }
+                                y: (cardHead.line - implicitHeight) / 2
+                                text: card.g.name
+                                size: Theme.tHeadline; weight: Theme.wSemibold
+                            }
+                            Label {
+                                id: pcount
+                                anchors { left: pname.right; leftMargin: Theme.s1 + 2; baseline: pname.baseline }
+                                visible: text !== ""
+                                width: Math.min(implicitWidth, Math.max(0, cardHead.width - x - (cardHead.stack ? 0 : cardHead.badgeW + Theme.s2)))
+                                elide: Text.ElideRight
+                                text: card.g.accounts > 1 ? card.g.accounts + " accounts" : (card.g.sections[0] && card.g.sections[0].plan) || ""
+                                size: Theme.tFootnote; color: Theme.textTertiary
+                            }
+                            Ui.Chip {
+                                id: statusChip
+                                visible: card.g.rank >= 1
+                                x: cardHead.stack ? pname.x : cardHead.width - width
+                                y: cardHead.stack ? cardHead.line + Theme.s1 : (cardHead.line - height) / 2
+                                icon: card.g.rank === 2 ? "hourglass-medium" : ""
+                                tone: card.g.rank === 2 ? Theme.redText : Theme.orange
+                                text: card.g.rank === 2 ? "Out" + (usage.backIn(card.g.back) ? " · back in " + usage.backIn(card.g.back) : "")
+                                    : card.g.rank === 1.5 ? card.g.why
+                                    : card.g.rank === 1 && card.g.early ? "Runs out early"
+                                    : Math.round(card.g.top * 100) + "% used"
+                            }
+                            Label {
+                                id: okLbl
+                                visible: card.g.rank < 1
+                                x: cardHead.stack ? pname.x : cardHead.width - width
+                                y: cardHead.stack ? cardHead.line + Theme.s1 : (cardHead.line - height) / 2
+                                text: "OK"
+                                size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary
+                            }
+                        }
+
+                        Repeater {
+                          model: card.g.sections
+                          delegate: Column {
+                            id: sec
+                            required property var modelData
+                            required property int index
+                            width: parent.width
+                            spacing: Theme.s2
+                            Rectangle {
+                                visible: sec.index > 0
+                                width: parent.width; height: 1
+                                color: Theme.edge(0)
+                            }
+                            Item {
+                                id: secHead
+                                readonly property var fresh: Usage.freshness(sec.modelData.checkedAt, Limits.now, "")
+                                readonly property bool behind: fresh.known && fresh.stale
+                                    && Math.abs((sec.modelData.checkedAt || 0) - Limits.checkedAt) > 5 * 60000
+                                readonly property string who: (card.g.sections.length > 1 ? sec.modelData.name : "")
+                                    + (card.g.sections.length > 1 && sec.modelData.plan ? " · " + sec.modelData.plan : "")
+                                visible: who !== "" || behind
                                 width: parent.width
-                                wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
-                                text: said
-                                size: Theme.tFootnote
-                                color: Theme.textTertiary
-                                tabular: true
-                                HoverHandler { id: spendHover }
-                                Tip {
-                                    shown: spendHover.hovered
-                                    below: true
-                                    text: "From the logs " + card.g.name + " keeps on this machine. Money is an estimate at list prices"
-                                        + (Spend.pricesAsOf ? " (as of " + Spend.pricesAsOf + ")" : "") + "; a subscription doesn't pay these."
+                                height: visible ? Math.max(Theme.sp(14), whoLbl.implicitHeight) : 0
+                                Label {
+                                    id: whoLbl
+                                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                                    text: secHead.who
+                                    size: Theme.tFootnote; weight: Theme.wSemibold
+                                    color: Theme.textTertiary
+                                }
+                                Label {
+                                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                    visible: secHead.behind
+                                    text: "as of " + secHead.fresh.age
+                                    size: Theme.tCaption
+                                    color: Theme.textTertiary
+                                    tabular: true
                                 }
                             }
-
-                            // Windows, per account: a quiet account line (with a hairline
-                            // above it from the second on), then its windows:
-                            // name ……… what's left, a bar, pace and reset.
-                            Repeater {
-                              model: card.g.sections
-                              delegate: Column {
-                                id: sec
+                          Repeater {
+                            model: sec.modelData.rows
+                            delegate: Column {
+                                id: w
                                 required property var modelData
                                 required property int index
-                                width: inner.width
-                                spacing: 8
-                                Rectangle {
-                                    visible: sec.index > 0
-                                    width: parent.width; height: 1
-                                    color: Theme.cardEdge
-                                }
-                                // Whose windows these are, and how old the reading is when
-                                // that is worth knowing ("as of 45m ago": T3 Code asks each
-                                // provider on its own schedule, so one can be far behind).
+                                readonly property var r: modelData
+                                width: sec.width
+                                spacing: Theme.s1 - 1
+                                opacity: secHead.behind ? 0.72 : 1
+                                readonly property int leftPct: Limits.remaining(w.r.window)
+                                readonly property int usedPct: Math.max(0, Math.min(100, 100 - leftPct))
+                                readonly property int paceAt: Limits.paceLeft(w.r.window)
+                                readonly property int paceUsed: paceAt >= 0 ? Math.max(0, Math.min(100, 100 - paceAt)) : -1
+                                readonly property bool out: w.r.level === "exhausted"
+                                readonly property bool near: w.r.level === "approaching"
+                                readonly property var forecast: w.out ? null : Usage.runsOut(w.r.window, Limits.now)
+                                readonly property string inS: w.r.window.resetsAt ? Limits.resetsIn(w.r.window) : ""
+                                Accessible.role: Accessible.ListItem
+                                Accessible.name: w.r.label + ": " + (w.out ? "out" : w.usedPct + " percent used, " + w.leftPct + " percent left")
+                                    + (w.inS && w.inS !== "now" ? ", resets in " + w.inS : "") + (note.visible ? ". " + note.text : "")
                                 Item {
-                                    id: secHead
-                                    // By its own age only: that the whole reading is a kept one
-                                    // is the footer's line, said once, not once per account.
-                                    readonly property var fresh: Usage.freshness(sec.modelData.checkedAt, Limits.now, "")
-                                    readonly property bool behind: fresh.known && fresh.stale
-                                        && Math.abs((sec.modelData.checkedAt || 0) - Limits.checkedAt) > 5 * 60000
-                                    readonly property string who: (card.g.sections.length > 1 ? sec.modelData.name : "")
-                                        + (card.g.sections.length > 1 && sec.modelData.plan ? " · " + sec.modelData.plan : "")
-                                    visible: who !== "" || behind
+                                    id: line
                                     width: parent.width
-                                    height: 14
+                                    readonly property bool stack: Theme.textScale >= 1.5
+                                    readonly property real first: Math.max(Theme.sp(18), name.implicitHeight, pcRow.implicitHeight)
+                                    height: stack ? first + Theme.s2 + bucket.height : first
                                     Label {
-                                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                                        text: secHead.who
-                                        size: Theme.tFootnote; weight: Theme.wSemibold
-                                        color: Theme.textSecondary
+                                        id: name
+                                        anchors.left: parent.left
+                                        y: (line.first - implicitHeight) / 2
+                                        width: line.stack ? Math.max(0, pcBox.x - Theme.s2) : Math.min(Math.max(implicitWidth, card.labelW), Math.round(parent.width * 0.4))
+                                        onImplicitWidthChanged: card.labelW = Math.max(card.labelW, implicitWidth)
+                                        Component.onCompleted: card.labelW = Math.max(card.labelW, implicitWidth)
+                                        elide: Text.ElideRight
+                                        text: w.r.label
+                                        size: Theme.tSub; color: Theme.textSecondary
                                     }
                                     Label {
-                                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                        visible: secHead.behind
-                                        text: "as of " + secHead.fresh.age
+                                        id: back
+                                        anchors.right: parent.right
+                                        y: (line.first - implicitHeight) / 2
+                                        width: Theme.sp(60)
+                                        horizontalAlignment: Text.AlignRight
+                                        text: w.inS === "now" ? "resetting" : w.inS
                                         size: Theme.tCaption
-                                        color: Theme.textTertiary
+                                        color: w.out ? Theme.redText : Theme.textTertiary
                                         tabular: true
+                                    }
+                                    Item {
+                                        id: pcBox
+                                        anchors { right: back.left; rightMargin: Theme.s2 }
+                                        y: (line.first - height) / 2
+                                        width: Theme.sp(66)
+                                        height: pcRow.implicitHeight
+                                        Row {
+                                            id: pcRow
+                                            anchors.right: parent.right
+                                            spacing: 2
+                                            Label {
+                                                id: pcNum
+                                                anchors.baseline: pcUnit.baseline
+                                                text: w.out ? "Out" : String(w.usedPct)
+                                                size: Theme.tSub; weight: Theme.wSemibold; rounded: true
+                                                color: w.out ? Theme.redText : w.near || w.forecast ? Theme.orange : Theme.textPrimary
+                                                tabular: true
+                                            }
+                                            Label {
+                                                id: pcUnit
+                                                visible: !w.out
+                                                text: "% used"
+                                                size: Theme.tCaption
+                                                color: Theme.textTertiary
+                                            }
+                                        }
+                                    }
+                                    Ui.LevelBar {
+                                        id: bucket
+                                        x: line.stack ? 0 : name.width + Theme.s2
+                                        y: line.stack ? line.first + Theme.s2 : (line.first - height) / 2
+                                        width: line.stack ? line.width : Math.max(0, pcBox.x - Theme.s2 - x)
+                                        height: 6
+                                        property real k: 0
+                                        Component.onCompleted: k = 1
+                                        Behavior on k {
+                                            enabled: !Theme.reduceMotion
+                                            NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                                        }
+                                        glide: false
+                                        value: (w.out ? 1 : Math.max(0, Math.min(1, w.usedPct / 100))) * k
+                                        marker: w.paceUsed >= 0 && !w.out ? w.paceUsed / 100 : -1
+                                        trackColor: Theme.wash(2)
+                                        fillColor: w.out ? Theme.red : w.near || w.forecast ? Theme.orange : Theme.textSecondary
+                                    }
+                                    HoverHandler { id: lineHover }
+                                    Tip {
+                                        shown: lineHover.hovered
+                                        below: true
+                                        text: w.r.label
+                                            + (w.r.window.resetsAt ? "\n" + (w.out ? "Back " : "Resets ") + usage.at(w.r.window.resetsAt) : "")
+                                            + "\n" + w.usedPct + "% used · " + w.leftPct + "% left"
+                                            + (w.paceUsed >= 0 ? " · " + w.paceUsed + "% of window elapsed (tick)" : "")
                                     }
                                 }
-                              Repeater {
-                                model: sec.modelData.rows
-                                // One line per window: what it is, how much is left (the
-                                // bar and the number), when it comes back. A second line
-                                // only when there is news: it is out, or at the rate so
-                                // far it will be before it resets. (Each window used to
-                                // take three lines and say "On pace" when nothing was up;
-                                // three accounts ran off the bottom of the island.)
-                                delegate: Column {
-                                    id: w
-                                    required property var modelData
-                                    required property int index
-                                    readonly property var r: modelData
-                                    width: inner.width
-                                    spacing: 3
-                                    readonly property int leftPct: Limits.remaining(w.r.window)
-                                    readonly property int paceAt: Limits.paceLeft(w.r.window)
-                                    readonly property bool out: w.r.level === "exhausted"
-                                    readonly property bool near: w.r.level === "approaching"
-                                    readonly property var forecast: w.out ? null : Usage.runsOut(w.r.window, Limits.now)
-                                    readonly property string inS: w.r.window.resetsAt ? Limits.resetsIn(w.r.window) : ""
-                                    Accessible.role: Accessible.ListItem
-                                    Accessible.name: w.r.label + ": " + (w.out ? "out" : w.leftPct + " percent left")
-                                        + (w.inS && w.inS !== "now" ? ", resets in " + w.inS : "") + (note.visible ? ". " + note.text : "")
-                                    // Its height from its text; at a large Text size the bar
-                                    // goes under the name and the numbers (it was a fixed
-                                    // 18 px line, and rows ran into each other at 200 %).
-                                    Item {
-                                        id: line
-                                        width: parent.width
-                                        readonly property bool stack: Theme.textScale >= 1.5
-                                        readonly property real first: Math.max(18, name.implicitHeight, pc.implicitHeight)
-                                        height: stack ? first + 6 + bucket.height : first
-                                        Label {
-                                            id: name
-                                            anchors.left: parent.left
-                                            y: (line.first - implicitHeight) / 2
-                                            // As wide as the longest label needs, up to 40 % of the row
-                                            // ("Claude & GPT (shared) · 5-hour" is cut, with the whole of
-                                            // it in the tip); "Session" and "Weekly" leave the bar its room.
-                                            width: line.stack ? Math.max(0, pc.x - 8) : Math.min(Math.max(implicitWidth, card.labelW), Math.round(parent.width * 0.4))
-                                            onImplicitWidthChanged: card.labelW = Math.max(card.labelW, implicitWidth)
-                                            Component.onCompleted: card.labelW = Math.max(card.labelW, implicitWidth)
-                                            elide: Text.ElideRight
-                                            text: w.r.label
-                                            size: Theme.tSub; color: Theme.textSecondary
-                                        }
-                                        Label {
-                                            id: back
-                                            anchors.right: parent.right
-                                            y: (line.first - implicitHeight) / 2
-                                            width: Theme.sp(58)
-                                            horizontalAlignment: Text.AlignRight
-                                            text: w.inS === "now" ? "resetting" : w.inS
-                                            size: Theme.tCaption
-                                            color: w.out ? Theme.redText : Theme.textTertiary      // red for text on dark (85 % red read 4.0:1)
-                                            tabular: true
-                                        }
-                                        Label {
-                                            id: pc
-                                            anchors { right: back.left; rightMargin: 6 }
-                                            y: (line.first - implicitHeight) / 2
-                                            width: Theme.sp(56)
-                                            horizontalAlignment: Text.AlignRight
-                                            text: w.out ? "Out" : w.leftPct + "% left"
-                                            size: Theme.tSub; weight: Theme.wSemibold
-                                            color: w.out ? Theme.red : w.near || w.forecast ? Theme.orange : Theme.textPrimary
-                                            tabular: true
-                                        }
-                                        // The bar drains as you spend. Its colour is its state, not
-                                        // the agent's brand: Claude's own orange made a full, healthy
-                                        // bar look like a warning, and orange means "near the line"
-                                        // everywhere else in the shell.
-                                        Item {
-                                            id: bucket
-                                            x: line.stack ? 0 : name.width + 10
-                                            y: line.stack ? line.first + 6 : (line.first - height) / 2
-                                            width: line.stack ? line.width : Math.max(0, pc.x - 8 - x)
-                                            height: 8
-                                            Ui.SegmentBar {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                width: parent.width
-                                                height: 5
-                                                value: Math.max(0, Math.min(1, w.leftPct / 100))
-                                                tone: w.near || w.forecast ? Theme.orange : Qt.alpha(Theme.textPrimary, 0.72)
-                                                track: w.out ? Qt.alpha(Theme.red, 0.22) : Theme.wash(2)
-                                                delay: w.index * Theme.handoffMs * 2
-                                            }
-                                            // Where the bar would be if spending were even across the
-                                            // window: left of the tick, you are spending faster than that.
-                                            Rectangle {
-                                                visible: w.paceAt >= 0 && !w.out
-                                                x: Math.max(1, Math.min(parent.width - 3, parent.width * w.paceAt / 100 - 1))
-                                                width: 2; height: 8; radius: 1
-                                                color: Theme.textPrimary
-                                                opacity: 0.55
-                                            }
-                                        }
-                                        HoverHandler { id: lineHover }
-                                        Tip {
-                                            shown: lineHover.hovered
-                                            below: true
-                                            text: w.r.label
-                                                + (w.r.window.resetsAt ? "\n" + (w.out ? "Back " : "Resets ") + usage.at(w.r.window.resetsAt) : "")
-                                                + "\n" + (100 - w.leftPct) + "% used"
-                                                + (w.paceAt >= 0 ? " · " + (100 - w.paceAt) + "% of its time gone (the tick)" : "")
-                                        }
-                                    }
-                                    Label {
-                                        id: note
-                                        visible: (w.out && !w.r.window.resetsAt) || (!w.out && !!w.forecast)
-                                        width: parent.width
-                                        wrapMode: Text.Wrap
-                                        text: w.out ? "Spent"
-                                            : w.forecast ? "Runs out in " + Usage.span(w.forecast.inMs) + ", " + Usage.span(w.forecast.earlyMs) + " early" : ""
-                                        size: Theme.tCaption
-                                        color: w.out ? Theme.redText : Theme.orange
-                                        tabular: true
-                                    }
+                                Label {
+                                    id: note
+                                    visible: (w.out && !w.r.window.resetsAt) || (!w.out && !!w.forecast)
+                                    width: parent.width
+                                    wrapMode: Text.Wrap
+                                    text: w.out ? "Spent"
+                                        : w.forecast ? "On pace to run out ~" + Usage.span(w.forecast.earlyMs) + " before reset" : ""
+                                    size: Theme.tCaption
+                                    color: w.out ? Theme.redText : Theme.orange
+                                    tabular: true
                                 }
                             }
-                              }
+                          }
+                          }
+                        }
+
+                        Column {
+                            visible: card.hasSpend
+                            width: parent.width
+                            spacing: Theme.s2
+                            Rectangle { width: parent.width; height: 1; color: Theme.edge(0) }
+                            Item {
+                                id: spendFoot
+                                width: parent.width
+                                height: Math.max(Theme.sp(24), spToday.implicitHeight)
+                                Row {
+                                    id: spToday
+                                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                                    spacing: Theme.s1 + 2
+                                    Label {
+                                        anchors.baseline: spTodayVal.baseline
+                                        text: "Today"
+                                        size: Theme.tCaption; color: Theme.textTertiary
+                                    }
+                                    Label {
+                                        id: spTodayVal
+                                        text: !card.sp || !card.sp.today || !card.sp.today.tokens ? "—"
+                                            : (card.sp.today.priced && card.sp.today.cost > 0 ? "~" + SR.money(card.sp.today.cost) + " · " : "") + Spend.tokens(card.sp.today.tokens)
+                                        size: Theme.tFootnote; weight: Theme.wSemibold; tabular: true
+                                        color: spendFootHover.hovered ? Theme.textPrimary : Theme.textSecondary
+                                    }
+                                }
+                                Row {
+                                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                    spacing: Theme.s1 + 2
+                                    Label {
+                                        anchors.baseline: spWeekVal.baseline
+                                        text: "7d"
+                                        size: Theme.tCaption; color: Theme.textTertiary
+                                    }
+                                    Label {
+                                        id: spWeekVal
+                                        text: !card.sp || !card.sp.week || !card.sp.week.tokens ? "—"
+                                            : card.sp.week.priced && card.sp.week.cost > 0 ? "~" + SR.money(card.sp.week.cost) : Spend.tokens(card.sp.week.tokens)
+                                        size: Theme.tFootnote; weight: Theme.wSemibold; tabular: true
+                                        color: spendFootHover.hovered ? Theme.textPrimary : Theme.textSecondary
+                                    }
+                                }
+                                HoverHandler { id: spendFootHover; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: usage.view = "spend" }
+                                Tip {
+                                    shown: spendFootHover.hovered
+                                    below: true
+                                    text: "API list-price estimate · click for full Spend & Tokens"
+                                }
+                                Accessible.role: Accessible.Button
+                                Accessible.name: card.g.name + " spend: today " + spTodayVal.text + ", 7 days " + spWeekVal.text + ". Open Spend view"
+                                Accessible.onPressAction: usage.view = "spend"
                             }
                         }
                     }
                 }
+                Column {
+                    id: healthLine
+                    visible: usage.hasHealth
+                    width: parent.width
+                    height: visible ? implicitHeight : 0
+                    spacing: 0
+                    Repeater {
+                        model: usage.healthRows.slice(0, usage.healthCap)
+                        ProviderTroubleRow {
+                            required property var modelData
+                            width: healthLine.width
+                            provider: modelData.p
+                            onActed: Island.close()
+                        }
+                    }
+                    Label {
+                        id: infoLine
+                        visible: text !== ""
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: [usage.healthRows.length > usage.healthCap ? (usage.healthRows.length - usage.healthCap) + " more need you in T3 Code" : "",
+                               usage.uncheckedLine, usage.offLine, usage.unreadLine].filter(x => x).join(" · ")
+                        size: Theme.tFootnote; color: Theme.textTertiary
+                    }
+                }
             }
         }
-        // More below: the list fades out (a row cut through its middle read as
-        // broken), and a slim scroll hint shows on the edge.
         ScrollFade { flickable: flick }
-        ScrollHint { flickable: flick; anchors { right: parent.right; top: parent.top; bottom: parent.bottom; rightMargin: -10 } }
-        }
-
-        Item {
-            id: healthLine
-            visible: usage.phase === "content" && usage.hasHealth
-            width: parent.width
-            height: visible ? Math.max(troubleBtn.visible ? troubleBtn.implicitHeight : 0, infoLine.visible ? infoLine.implicitHeight : 0) : 0
-            Ui.Button {
-                id: troubleBtn
-                visible: usage.healthRows.length > 0
-                kind: "quiet"; glyph: "\u{f0026}"; tone: Theme.orange
-                text: usage.healthRows.length === 1 ? Providers.name(usage.healthRows[0].p.id) + " needs you" : usage.healthRows.length + " providers need you"
-                label: usage.healthRows.map(r => Providers.name(r.p.id) + ": " + r.why).join(". ") + ". Open T3 Code"
-                onClicked: { T3Code.focus(); Island.close(); }
-                HoverHandler { id: troubleHover }
-                Tip { text: usage.healthRows.map(r => Providers.name(r.p.id) + ": " + r.why).concat([usage.uncheckedLine, usage.offLine, usage.unreadLine].filter(x => x)).join("\n"); shown: troubleHover.hovered }
-            }
-            Label {
-                id: infoLine
-                visible: !troubleBtn.visible
-                width: parent.width
-                elide: Text.ElideRight
-                text: [usage.uncheckedLine, usage.offLine, usage.unreadLine].filter(x => x).join(" · ")
-                size: Theme.tFootnote; color: Theme.textTertiary
-            }
+        ScrollHint { flickable: flick; inside: true }
         }
         // ── Where the numbers come from, and how old they are ────────────
         // A reading is pushed as it changes (nothing to refresh by hand), so
@@ -643,7 +663,7 @@ FocusScope {
             id: foot
             visible: usage.hasFoot
             width: parent.width
-            height: Math.max(14, retry.visible ? retry.height : 0)
+            height: Math.max(Theme.sp(14), footLabel.implicitHeight, retry.visible ? retry.height : 0)
             readonly property var fresh: Usage.freshness(Limits.checkedAt, Limits.now, Limits.source)
             readonly property bool live: Limits.source === "t3" && !Limits.down && !(fresh.known && fresh.stale)
             Rectangle {
@@ -660,6 +680,7 @@ FocusScope {
                 onClicked: Limits.retry()
             }
             Label {
+                id: footLabel
                 anchors { left: dot.right; leftMargin: 6; right: retry.visible ? retry.left : parent.right; verticalCenter: parent.verticalCenter }
                 elide: Text.ElideRight
                 text: Limits.down ? "Not updating" + (foot.fresh.known ? " · " + foot.fresh.age : "")

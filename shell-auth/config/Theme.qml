@@ -7,12 +7,15 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property color glassTint: Qt.rgba(0.067, 0.067, 0.078, 0.58)
+    readonly property bool contrast: prefsContrast
+    readonly property color glassTint: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.94 : 0.74)
+    readonly property color glassIsland: Qt.rgba(0.02, 0.02, 0.027, contrast ? 0.98 : 0.86)
+    readonly property color notchFill: Qt.rgba(0, 0, 0, contrast ? 1 : 0.94)
     readonly property color pill: Qt.rgba(1, 1, 1, 0.12)
     readonly property color pillHover: Qt.rgba(1, 1, 1, 0.22)
     readonly property color textPrimary: Qt.rgba(1, 1, 1, 0.96)
-    readonly property color textSecondary: Qt.rgba(1, 1, 1, 0.72)
-    readonly property color textTertiary: Qt.rgba(1, 1, 1, 0.50)
+    readonly property color textSecondary: Qt.rgba(1, 1, 1, contrast ? 0.88 : 0.72)
+    readonly property color textTertiary: Qt.rgba(1, 1, 1, contrast ? 0.74 : 0.56)
     readonly property color red: "#ff453a"
     readonly property color orange: "#ff9f0a"
     readonly property color green: "#30d158"
@@ -25,6 +28,8 @@ Singleton {
     readonly property color glassRim2: Qt.rgba(1, 1, 1, 0.03)
     readonly property color glassRim3: Qt.rgba(1, 1, 1, 0.0)
     readonly property color glassBorder: Qt.rgba(1, 1, 1, 0.07)
+    readonly property color notchGlassMid: Qt.rgba(0.024, 0.024, 0.031, contrast ? 0.97 : 0.80)
+    readonly property color notchGlassBottom: Qt.rgba(0.035, 0.035, 0.045, contrast ? 0.96 : 0.79)
 
     readonly property int s1: 4
     readonly property int s2: 8
@@ -100,20 +105,30 @@ Singleton {
         return m ? "#" + m[1] : "";
     }
     function kittyAccent(text) {
-        const m = text.match(/^\s*color4\s+(#[0-9A-Fa-f]{6})\s*$/m);
-        return m ? m[1] : "";
+        const v = {};
+        for (const l of text.split("\n")) {
+            const p = l.trim().split(/\s+/);
+            if (p.length >= 2 && /^#[0-9A-Fa-f]{6}$/.test(p[1])) v[p[0]] = p[1];
+        }
+        const tab = v.active_tab_background;
+        const pick = (tab && tab.toLowerCase() !== (v.background || "").toLowerCase() && tab.toLowerCase() !== (v.foreground || "").toLowerCase()) ? tab : v.color4;
+        return pick || "";
     }
-    function lookAccent(text) {
+    function lookInfo(text) {
         try {
             const d = JSON.parse(text);
-            return d && d.schema === 1 && d.role && typeof d.role.accent === "string" && /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(d.role.accent) ? d.role.accent : "";
+            if (!d || d.schema !== 1 || !d.role || typeof d.role.accent !== "string" || !/^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/.test(d.role.accent)) return null;
+            return {
+                accent: d.mode === "light" ? vivid(d.role.accent) : Qt.color(d.role.accent),
+                kind: d.source && d.source.kind ? String(d.source.kind) : ""
+            };
         } catch (e) {
-            return "";
+            return null;
         }
     }
     function recolor() {
-        const look = kuwaiLook.ok ? lookAccent(kuwaiLook.text()) : "";
-        if (look) { accent = Qt.color(look); return; }
+        const look = kuwaiLook.ok ? lookInfo(kuwaiLook.text()) : null;
+        if (look && !(colorMode === 0 && themeName && look.kind === "wallpaper")) { accent = look.accent; return; }
         let a = "";
         if (colorMode === 0 && themeName) {
             if (themeDcol.ok) a = dcolAccent(themeDcol.text());
@@ -122,7 +137,16 @@ Singleton {
         if (!a && wallDcol.ok) a = dcolAccent(wallDcol.text());
         if (a) accent = vivid(a);
     }
+    function reloadColors() {
+        kuwaiLookState.reload();
+        kuwaiLook.reload();
+        statercFile.reload();
+        wallDcol.reload();
+        prefsFile.reload();
+        stateFile.reload();
+    }
     FileView {
+        id: statercFile
         path: root.home + "/.local/state/hyde/staterc"
         watchChanges: true
         printErrors: false
@@ -131,10 +155,19 @@ Singleton {
             const t = text();
             const m = t.match(/^enableWallDcol="?(\d)"?/m);
             const n = t.match(/^HYDE_THEME="?([^"\n]+)"?/m);
+            const rawTheme = n ? n[1].trim() : "";
             root.colorMode = m ? parseInt(m[1]) : 0;
-            root.themeName = n ? n[1] : "";
+            root.themeName = rawTheme && /^[A-Za-z0-9 ._+-]+$/.test(rawTheme) && rawTheme.indexOf("..") < 0 ? rawTheme : "";
             root.recolor();
         }
+    }
+    FileView {
+        id: kuwaiLookState
+        path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/kuwai/look/state.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: kuwaiLook.reload()
     }
     FileView {
         id: kuwaiLook
@@ -174,10 +207,12 @@ Singleton {
         onLoaded: { ok = true; root.recolor(); }
     }
 
-    FontLoader { id: geist400; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-Regular.ttf") }
-    FontLoader { id: geist500; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-Medium.ttf") }
-    FontLoader { id: geist600; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-SemiBold.ttf") }
-    FontLoader { id: geist700; source: Qt.resolvedUrl("../../shell/assets/fonts/Geist-Bold.ttf") }
+    readonly property bool pinnedRoot: String(Qt.resolvedUrl(".")).indexOf("/usr/local/share/kuwai/shell-auth") >= 0
+    readonly property string fontBase: pinnedRoot ? "../assets/fonts/" : "../../shell/assets/fonts/"
+    FontLoader { id: geist400; source: Qt.resolvedUrl(root.fontBase + "Geist-Regular.ttf") }
+    FontLoader { id: geist500; source: Qt.resolvedUrl(root.fontBase + "Geist-Medium.ttf") }
+    FontLoader { id: geist600; source: Qt.resolvedUrl(root.fontBase + "Geist-SemiBold.ttf") }
+    FontLoader { id: geist700; source: Qt.resolvedUrl(root.fontBase + "Geist-Bold.ttf") }
     readonly property bool geistReady: geist400.status === FontLoader.Ready
     readonly property var installedFonts: Qt.fontFamilies()
     function hasFont(name) { return installedFonts.indexOf(name) >= 0; }
@@ -186,12 +221,14 @@ Singleton {
                                         : hasFont("Inter Variable") ? "Inter Variable"
                                         : hasFont("Inter") ? "Inter"
                                         : hasFont("Inter 28pt") ? "Inter 28pt" : ""
+    property string prefsFontProfile: ""
     readonly property string fontKind: {
-        const want = (Quickshell.env("KUWAI_FONT") || "").toLowerCase();
+        const env = (Quickshell.env("KUWAI_FONT") || "").toLowerCase();
+        const want = ["sf-rounded", "sf", "geist", "inter", "system"].indexOf(env) >= 0 ? env : prefsFontProfile;
         if (want === "system") return "system";
         if (want === "geist" && geistReady) return "geist";
         if (want === "inter" && interFamily) return "inter";
-        if (want === "sf" && hasSf) return "sf";
+        if ((want === "sf" || want === "sf-rounded") && hasSf) return "sf";
         return hasSf ? "sf" : geistReady ? "geist" : interFamily ? "inter" : "system";
     }
     readonly property string systemFamily: Qt.application.font.family || "sans-serif"
@@ -234,29 +271,38 @@ Singleton {
     readonly property var noAxes: ({})
     function axesFor(px) { return fontOpszAxis ? { "opsz": opszFor(px) } : noAxes; }
 
-    readonly property real textScale: Math.max(0.85, Math.min(2, prefsTextScale || 1))
+    readonly property real textScale: Math.max(1, Math.min(2, prefsTextScale || 1))
     property real prefsTextScale: 1
     function sp(n) { return Math.round(n * textScale); }
 
     readonly property var easeOut: [0.23, 1, 0.32, 1, 1, 1]
-    readonly property var easeInOut: [0.65, 0, 0.35, 1, 1, 1]
+    readonly property var easeInOut: [0.77, 0, 0.175, 1, 1, 1]
     readonly property int pressMs: 140
+    readonly property int pressReleaseMs: 200
     readonly property int colorMs: 140
     readonly property int uiMs: 160
+    readonly property int hoverMs: 80
+    readonly property int settleMs: 260
+    readonly property int swipeThreshold: 48
     readonly property int pulseFastMs: 90
     readonly property int pulseFadeMs: 220
     readonly property int shakeStepMs: 65
     readonly property int sweepMs: 620
     readonly property int dotWaveMs: 28
     readonly property int artMs: 400
-    readonly property real pressScaleSmall: 0.97
+    readonly property real pressScale: reduceMotion ? 1 : 0.97
+    readonly property real pressScaleSmall: reduceMotion ? 1 : 0.96
     readonly property var springFast: ({ stiffness: 13300, damping: 231, exitMs: 60 })
     readonly property var springModerate: ({ stiffness: 3329, damping: 115, exitMs: 120 })
     readonly property var springSlow: ({ stiffness: 1069, damping: 57.5, exitMs: 160 })
 
     readonly property bool reduceMotion: prefsReduce || Quickshell.env("KUWAI_REDUCE_MOTION") === "1"
     property bool prefsReduce: false
+    property bool prefsContrast: false
+    property bool trackpadNatural: true
+    property bool mouseNatural: false
     FileView {
+        id: prefsFile
         path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/kuwai/prefs.json"
         watchChanges: true
         printErrors: false
@@ -265,9 +311,27 @@ Singleton {
             try {
                 const d = JSON.parse(text());
                 root.prefsReduce = !!d.reduceMotion;
+                root.prefsContrast = !!d.highContrast;
+                root.prefsFontProfile = typeof d.fontProfile === "string" ? d.fontProfile.toLowerCase() : "";
                 const s = Number(d.textScale);
                 root.prefsTextScale = Number.isFinite(s) ? s : 1;
             } catch (e) {}
+        }
+    }
+    FileView {
+        id: stateFile
+        path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/kuwai/state"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            let nat = "on", mnat = "off";
+            for (const line of text().split("\n")) {
+                if (line.startsWith("ptr.trackpad-natural=")) nat = line.slice("ptr.trackpad-natural=".length).trim();
+                else if (line.startsWith("ptr.mouse-natural=")) mnat = line.slice("ptr.mouse-natural=".length).trim();
+            }
+            root.trackpadNatural = nat === "on";
+            root.mouseNatural = mnat === "on";
         }
     }
 }

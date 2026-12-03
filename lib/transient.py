@@ -39,6 +39,8 @@ KEPT_ENV = (
 )
 
 
+NODE_ONLY = "ELECTRON_RUN_AS_NODE ELECTRON_NO_ASAR ELECTRON_NO_ATTACH_CONSOLE ELECTRON_ENABLE_LOGGING ELECTRON_ENABLE_STACK_DUMPING ELECTRON_LOG_FILE NODE_OPTIONS"
+
 def systemd_run(env=None):
     env = os.environ if env is None else env
     if env.get("KUWAI_SHELL_UNIT") != "1":
@@ -60,6 +62,7 @@ def service_argv(exe, unit, description, cmd, env=None, cwd=None, keep_env=KEPT_
         "--property=Type=exec",
         "--property=StandardOutput=null",
         "--property=StandardError=null",
+        f"--property=UnsetEnvironment={NODE_ONLY}",
         f"--working-directory={cwd or Path.home()}",
     ]
     for name in keep_env:

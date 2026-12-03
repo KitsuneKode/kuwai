@@ -15,12 +15,12 @@ cursor_text_color               #0a0a0c
 url_color                       #8ab4ff
 active_tab_foreground           #0a0a0c
 active_tab_background           #8ab4ff
-inactive_tab_foreground         #5f5f68
+inactive_tab_foreground         #797984
 inactive_tab_background         #0a0a0c
 
 #: black
 color0  #131316
-color8  #5f5f68
+color8  #797984
 
 #: red
 color1  #f27c7c

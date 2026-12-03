@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Kuwai Recorder
+GenericName=Screen Recorder
+Comment=Hardware screen recorder and RAM instant replay
+Exec=kuwai-launch -- kuwai-recorder
+Icon=camera-video
+Terminal=false
+Categories=AudioVideo;Recorder;Utility;
+Keywords=record;screen;video;replay;capture;kuwai;
+StartupWMClass=dev.kuwai.Recorder

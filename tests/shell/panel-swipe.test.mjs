@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { pullFor, closes, fromEdge } from '../../shell/modules/island/panelSwipe.mjs';
+import { pullFor, closes, fromEdge, wheelUpDelta, isTouchpadWheel } from '../../shell/modules/island/panelSwipe.mjs';
 
 const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
 const edge = readFileSync(new URL('../../shell/modules/island/PanelEdgeSwipe.qml', import.meta.url), 'utf8');
@@ -40,22 +40,44 @@ test('the island wires the swipe 1:1, hands its speed to the shape, and the card
   expect(edge).toMatch(/edge\.bar\.panelPull\(-dy\)/);
   expect(edge).toMatch(/edge\.bar\.panelLet\(fling\.vy\(\)\)/);
   expect(bar).toMatch(/sh\.velocity = Math\.min\(0, vy \* 1000\)/);
-  expect(bar).toMatch(/!win\.panelTracking; NumberAnimation/);
+  expect(bar).toMatch(/!win\.panelTracking && !cardWheelLet\.running; NumberAnimation/);
   expect(bar).toMatch(/v < Theme\.swipeFlick && \(win\.pull >= Theme\.swipeThreshold \|\| v < -Theme\.swipeFlick\)/);
   expect(bar).not.toMatch(/translation\.y < -60/);
 });
 
-test('the edges sit under the panel content: a control there still takes its tap, and the swipe still takes a drag from it', () => {
+test('full-width edge swipes sit behind controls (click-safe) while a dedicated 12 px grabber pill sits at the bottom center', () => {
   const edges = bar.match(/PanelEdgeSwipe \{[^}]*\}/g) || [];
-  expect(edges.length).toBe(2);
-  for (const e of edges) { expect(e).toMatch(/z: -1/); expect(e).toMatch(/enabled: win\.panelHere/); }
+  expect(edges.length).toBe(3);
+  const bg = edges.filter(e => !/grabber: true/.test(e));
+  const grab = edges.find(e => /grabber: true/.test(e));
+  expect(bg.length).toBe(2);
+  for (const e of bg) { expect(e).toMatch(/z: -1/); expect(e).toMatch(/enabled: win\.panelHere/); }
+  expect(grab).toBeDefined();
+  expect(grab).toMatch(/z: 50/);
+  expect(grab).toMatch(/height: Theme\.s5/);
+  expect(grab).toMatch(/y: parent\.height - height/);
   expect(edge).not.toMatch(/MouseArea/);
-  expect(readFileSync(new URL('../ui/gestures.qml', import.meta.url), 'utf8')).toMatch(/PanelEdgeSwipe \{ id: panelEdge; z: -1;/);
+  expect(edge).toMatch(/DragHandler \{/);
+  expect(edge).not.toMatch(/WheelHandler/);
 });
 
-test('a two-finger swipe tracks too (no 90 px dead zone), from the panel edge or the notch', () => {
+test('the grabber has a faint 32 x 3 handle and a single unclipped window-level touchpad wheel handler keeps hit bounds stable while shrinking', () => {
+  expect(edge).toMatch(/property bool grabber: false/);
+  expect(edge).toMatch(/width: 32; height: 3; radius: height \/ 2/);
+  expect(bar).toMatch(/id: panelWheelHandler/);
+  expect(bar).toMatch(/id: panelWheelMask/);
+  expect(bar).toMatch(/Region \{ item: win\.panelHere && win\.panelTracking \? panelWheelMask : null \}/);
+  expect((bar.match(/win\.wheelSwipe\(up\)/g) || []).length).toBe(1);
+});
+
+test('a two-finger swipe tracks with no 90 px dead zone through the single non-blocking click-free handler', () => {
   expect(bar).not.toMatch(/if \(sum < 90\) return/);
-  expect((bar.match(/win\.wheelSwipe\(up\)/g) || []).length).toBe(2);
+  const h = bar.slice(bar.indexOf('id: panelWheelHandler'), bar.indexOf('id: notchBand'));
+  expect(h).toMatch(/acceptedButtons: Qt\.NoButton/);
+  expect(h).toMatch(/hoverEnabled: false/);
+  expect(h).toMatch(/PanelSwipe\.isTouchpadWheel\(/);
+  expect(h).toMatch(/wheel\.accepted = false/);
+  expect(h).toMatch(/win\.wheelSwipe\(up\)/);
 });
 
 test('a click on the notch closes the open panel, and the notch takes input while it shows', () => {
@@ -64,4 +86,26 @@ test('a click on the notch closes the open panel, and the notch takes input whil
   expect(band).toMatch(/onClicked: Island\.close\(\)/);
   expect(band).toMatch(/Accessible\.role: Accessible\.Button/);
   expect(bar).toMatch(/Region \{ item: notchBand\.visible \? notchBand : null \}/);
+});
+
+test('wheelUpDelta respects Wayland natural scrolling and phased touchpad frames without double inversion', () => {
+  expect(wheelUpDelta(-18, 0, false, true)).toBe(18);
+  expect(wheelUpDelta(18, 0, false, true)).toBe(-18);
+  expect(wheelUpDelta(18, 0, false, false)).toBe(18);
+  expect(wheelUpDelta(-18, 0, true, false)).toBe(18);
+  expect(wheelUpDelta(-18, 0, true, true)).toBe(18);
+  expect(wheelUpDelta(0, -120, false, true, false)).toBe(40);
+  expect(wheelUpDelta(0, -120, false, true, true)).toBe(0);
+  expect(wheelUpDelta(10, 120, false, false, false, false)).toBe(40);
+  expect(isTouchpadWheel(1, 10, 0, 0, 120, 0)).toBe(false);
+  expect(isTouchpadWheel(1, -12, 0, 2, -120, 0)).toBe(true);
+  expect(isTouchpadWheel(0, 0, 0, 0, 0, 0)).toBe(false);
+  expect(isTouchpadWheel(4, 0, 0, 0, 0, 0)).toBe(true);
+  expect(isTouchpadWheel(1, -12, 0, 0, 0, 0)).toBe(true);
+  expect(bar).toMatch(/PanelSwipe\.wheelUpDelta\(/);
+  expect(bar).toMatch(/win\.hasScrollable\(panelLoader\.item/);
+  const caps = readFileSync(new URL('../../shell/modules/island/Capsules.qml', import.meta.url), 'utf8');
+  expect(caps).toMatch(/^Item \{\n\s+id: caps/m);
+  expect(caps).toMatch(/id: pillRow/);
+  expect(caps).toMatch(/PanelSwipe\.isTouchpadWheel\(/);
 });

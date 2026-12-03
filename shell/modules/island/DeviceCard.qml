@@ -135,6 +135,7 @@ Item {
             asynchronous: true; mipmap: true
             visible: status === Image.Ready
             layer.enabled: visible
+            layer.smooth: true
             layer.effect: MultiEffect { saturation: card.gone ? -1 : 0 }
         }
         Rectangle {

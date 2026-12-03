@@ -18,6 +18,8 @@ Column {
     id: entry
     required property var lock
     property bool preview: false
+    property bool asking: true
+    readonly property Item inputField: field
     property string placeholder: entry.lock && entry.lock.challenge ? entry.lock.challenge : "Enter password"
     property color accent: Theme.accent
     readonly property color onAccent: (0.2126 * accent.r + 0.7152 * accent.g + 0.0722 * accent.b) > 0.55 ? Theme.inkOnLight : "white"
@@ -139,7 +141,13 @@ Column {
             horizontalAlignment: TextInput.AlignHCenter
             Keys.onReturnPressed: entry.lock.submit()
             Keys.onEnterPressed: entry.lock.submit()
-            Keys.onEscapePressed: { entry.lock.password = ""; entry.dismissed(); }
+            Keys.onEscapePressed: event => {
+                if (entry.lock.checking) { event.accepted = true; return; }
+                if (!entry.asking && entry.lock.password === "") { event.accepted = false; return; }
+                entry.lock.password = "";
+                entry.dismissed();
+                event.accepted = true;
+            }
             Keys.onPressed: event => { entry.activity(); capsAsk.restart(); event.accepted = false; }
             Label { visible: !field.text && !entry.lock.password; anchors.centerIn: parent; text: entry.placeholder; size: Theme.tCallout; color: Qt.rgba(1, 1, 1, 0.6) }
         }
@@ -149,8 +157,8 @@ Column {
             width: Theme.sp(30); height: width; radius: width / 2
             color: entry.lock.password ? Qt.alpha(entry.accent, 0.9) : Theme.wash(2)
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-            scale: goPress.pressed ? 0.9 : 1
-            Behavior on scale { NumberAnimation { duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            scale: goPress.pressed ? Theme.pressScaleSmall : 1
+            Behavior on scale { NumberAnimation { duration: goPress.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             Text {
                 textFormat: Text.PlainText
                 anchors.centerIn: parent

@@ -49,24 +49,16 @@ Scope {
     function mediaTouched() { if (!wakeGrace) return; graceEnd.stop(); wakeGrace = false; forced = true; }
     Connections { target: Media; function onPlayingChanged() { root.mediaTouched(); } function onActiveChanged() { root.mediaTouched(); } }
     Connections { target: Media.active; ignoreUnknownSignals: true; function onTrackTitleChanged() { root.mediaTouched(); } }
-    PwObjectTracker { objects: root.showing ? [Pipewire.defaultAudioSink] : [] }
+    PwObjectTracker { objects: root.showing && PwState.defaultSink ? [PwState.defaultSink] : [] }
     Connections {
-        target: Pipewire.defaultAudioSink ? Pipewire.defaultAudioSink.audio : null
+        target: PwState.defaultSink ? PwState.defaultSink.audio : null
         ignoreUnknownSignals: true
         function onVolumeChanged() { root.mediaTouched(); }
         function onMutedChanged() { root.mediaTouched(); }
     }
 
     // What to play: the live wallpaper's pick, else the still wallpaper.
-    readonly property string stateDir: Paths.stateHome
     property string video: ""
-    FileView {
-        path: root.stateDir + "/live-wallpaper/last"
-        watchChanges: true; printErrors: false
-        onFileChanged: reload()
-        onLoaded: root.video = text().trim()
-        onLoadFailed: root.video = ""
-    }
     readonly property bool useVideo: video !== "" && (!UPower.onBattery || Settings.liveOnBattery)
     readonly property string style: Idle.saverLook === "still" ? "still" : Settings.screensaverStyle || "still"
     // Night: a dark film from ~/.local/share/kuwai-data/screensavers (seamless
@@ -232,6 +224,10 @@ Scope {
             ? ["sh", "-c", 'test -r "$KUWAI_SAVER_FILE" || exit 66; '
                 + 'if command -v ffprobe >/dev/null; then ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$KUWAI_SAVER_FILE" 2>/dev/null | grep -q . || exit 65; fi; '
                 + 'home="${XDG_RUNTIME_DIR:?}/kuwai/saver-mpv"; (umask 077; mkdir -p "$home") || exit 1; '
+                + 'for rn in /dev/dri/renderD*; do [ -e "$rn" ] || continue; '
+                + 'v=$(cat "/sys/class/drm/$(basename "$rn")/device/vendor" 2>/dev/null || true); '
+                + 'case "$v" in 0x8086) export LIBVA_DRIVER_NAME=iHD CUDA_VISIBLE_DEVICES=""; printf "vaapi-device=%s\\n" "$rn" > "$home/mpv.conf"; break;; '
+                + '0x1002) export LIBVA_DRIVER_NAME=radeonsi CUDA_VISIBLE_DEVICES=""; printf "vaapi-device=%s\\n" "$rn" > "$home/mpv.conf"; break;; esac; done; '
                 + 'MPV_HOME="$home" exec setpriv --pdeathsig KILL mpvpaper -l top -o "$1" "*" "$KUWAI_SAVER_FILE" </dev/null >/dev/null 2>&1', "kuwai-saver", root.mpvOptions]
             : ["sh", "-c", 'test -r "$KUWAI_SAVER_FILE" || exit 66; exec setpriv --pdeathsig KILL qs -p "$1"', "kuwai-saver", Quickshell.shellDir + "/../shell-saver"]
         onStarted: {
@@ -257,7 +253,7 @@ Scope {
         running: root.showing && Idle.saverLongAfter > 0 && !root.longBlack
         onTriggered: root.longBlack = true
     }
-    onLongBlackChanged: if (longBlack) longFade.restart()
+    onLongBlackChanged: if (longBlack) longFade.restart(); else longFade.stop()
     NumberAnimation { id: longFade; target: root; property: "longLevel"; to: 1; duration: Theme.saverLongFadeMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
 
     // SIGKILL, never SIGTERM: Quickshell can crash on a polite exit and its
@@ -273,7 +269,7 @@ Scope {
 
     property real level: showing ? 1 : 0
     Behavior on level { NumberAnimation { duration: root.showing ? 900 : 220; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-    readonly property bool veiling: !Theme.reduceMotion && level > 0.02 && level < 0.999
+    readonly property bool veiling: !Theme.reduceMotion && level > 0.001 && level < 0.999
 
     Variants {
         model: Quickshell.screens
@@ -312,7 +308,7 @@ Scope {
                     // surface (its own process, Top layer).
                     // (The film wanted, not yet started: the screen darkens first.)
                     readonly property bool filmHere: root.film !== ""
-                    Rectangle { anchors.fill: parent; color: "black"; opacity: stage.filmHere ? root.filmCover : 1; visible: opacity > 0.001 }
+                    Rectangle { anchors.fill: parent; color: "black"; opacity: stage.filmHere ? (root.showing ? root.filmCover : 0) : 1; visible: opacity > 0.001 }
 
                     // What fills the screen: the Dusk scene (default, drawn live,
                     // nothing to decode), your live wallpaper, or the still one.
@@ -334,26 +330,9 @@ Scope {
                         active: !stage.filmHere && !stage.stillHere && !stage.photosHere && !stage.flowHere && !root.longDark
                         readonly property string scene: root.style === "borealis" ? "borealis" : "dusk"
                         sourceComponent: scene === "dusk" ? duskC : borealisC
-                        onLoaded: sceneFrame.scheduleUpdate()
-                        onWidthChanged: sceneFrame.scheduleUpdate()
-                        onHeightChanged: sceneFrame.scheduleUpdate()
                     }
-                    ShaderEffectSource {
-                        id: sceneFrame
-                        anchors.fill: parent
-                        visible: sceneLoader.active
-                        sourceItem: sceneLoader
-                        hideSource: true
-                        live: false
-                        readonly property int frameMs: 66
-                        Timer {
-                            interval: sceneFrame.frameMs; repeat: true
-                            running: root.showing && sceneLoader.active && !Theme.reduceMotion
-                            onTriggered: sceneFrame.scheduleUpdate()
-                        }
-                    }
-                    Component { id: duskC; DuskScene { running: root.showing } }
-                    Component { id: borealisC; BorealisScene { running: root.showing } }
+                    Component { id: duskC; DuskScene { running: root.showing && !root.longBlack } }
+                    Component { id: borealisC; BorealisScene { running: root.showing && !root.longBlack } }
                     Loader {
                         anchors.fill: parent
                         active: stage.flowHere && !root.longDark

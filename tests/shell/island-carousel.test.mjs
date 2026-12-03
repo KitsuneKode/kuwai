@@ -72,7 +72,7 @@ describe("islandCarousel", () => {
     test("Moments leaves Needs-you to the split capsules only while they can show it", () => {
         const moments = readFileSync(resolve(ROOT, "shell/services/Moments.qml"), "utf8");
         expect(moments).toContain("readonly property bool splitOwnsNeeds: Settings.islandSplit && !Settings.islandTucked");
-        expect(moments).toContain("if (needs && root.splitOwnsNeeds) return;");
+        expect(moments).toContain("if (root.splitOwnsNeeds && (needs || st === \"done\")) return;");
         expect(moments).toContain('if (tone === "caution" && !/limit/.test(s) && root.splitOwnsNeeds) return;');
         expect(moments).not.toContain("if (needs && Settings.islandSplit) return;");
     });
@@ -121,6 +121,15 @@ describe("islandCarousel", () => {
 
         const doneOnly = agentStackSummary([{ key: "d1", agent: "claude", state: "done", title: "Done" }], 1);
         expect(doneOnly.status).toBe("done");
+
+        const dupes = agentStackSummary([
+            { key: "a1", agent: "antigravity", state: "needs", title: "One" },
+            { key: "a2", agent: "antigravity", state: "working", title: "Two" }
+        ], 0);
+        expect(dupes.avatars.map(a => a.agent)).toEqual(["antigravity"]);
+
+        const splitSrc = readFileSync(resolve(ROOT, "shell/modules/island/IslandSplit.qml"), "utf8");
+        expect(splitSrc).not.toContain("id: agentCount");
     });
 
     test("agentFanRows sorts needs-you first with concise labels", () => {

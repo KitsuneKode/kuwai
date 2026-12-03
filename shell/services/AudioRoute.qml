@@ -9,7 +9,7 @@ import "outputs.mjs" as O
 Singleton {
     id: root
 
-    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var sink: PwState.defaultSink
     readonly property bool eeDefault: !!sink && sink.name === "easyeffects_sink"
     readonly property var eeSink: PwState.nodes.find(n => n && n.name === "easyeffects_sink") || null
     readonly property var behind: {

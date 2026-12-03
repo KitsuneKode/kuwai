@@ -41,6 +41,7 @@ Item {
         display.reset();
     }
 
+    readonly property string settingsPage: ({ notifications: "notifs", sound: "sound", controls: "displays" })[content.center.tab] || ""
     readonly property var sections: ({
         notifications: { id: "notifications", label: "Notifications", glyph: "\u{f009a}", badge: notifications.unreadCount },
         sound: { id: "sound", label: "Sound", glyph: "\u{f057e}" },
@@ -379,10 +380,10 @@ Item {
             anchors { fill: settingsRow; leftMargin: -Theme.s1; rightMargin: -Theme.s1; topMargin: -Theme.s2; bottomMargin: -Theme.s2 }
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: Island.openSettings("")
+            onClicked: Island.openSettings(content.settingsPage)
             Accessible.role: Accessible.Button
             Accessible.name: "Settings"
-            Accessible.onPressAction: Island.openSettings("")
+            Accessible.onPressAction: Island.openSettings(content.settingsPage)
         }
         MouseArea {
             id: helpArea

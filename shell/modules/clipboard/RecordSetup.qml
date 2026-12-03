@@ -25,12 +25,19 @@ FocusScope {
     readonly property var sources: [...Quickshell.screens.map(s => ({ id: s.name, label: s.name, sub: s.width + "×" + s.height })),
                                     { id: "region", label: "Region", sub: "pick an area" }]
     readonly property var audios: [{ id: "system", label: "System" }, { id: "mic", label: "Mic" }, { id: "both", label: "Both" }, { id: "none", label: "None" }]
-    readonly property var rates: [{ id: "60", label: "60 fps" }, { id: "30", label: "30 fps" }]
+    readonly property var rates: [{ id: "120", label: "120 fps" }, { id: "60", label: "60 fps" }, { id: "30", label: "30 fps" }]
+    readonly property var presets: [
+        { id: "share", label: "Share", sub: "H.264" },
+        { id: "sharp", label: "Sharp", sub: "HEVC" },
+        { id: "showcase", label: "Showcase", sub: "AV1 4:4:4" },
+        { id: "hdr", label: "HDR", sub: "10-bit" }
+    ]
     property string source: Screens.focusedName || (sources.length ? sources[0].id : "region")
     property string audio: "system"
     property string fps: "60"
+    property string preset: "sharp"
 
-    function record() { Clipboard.startRecording(source, audio, Number(fps)); }
+    function record() { Clipboard.startRecording(source, audio, Number(fps), preset); }
     function step(list, cur, d) { const i = list.findIndex(x => x.id === cur); return list[(i + d + list.length) % list.length].id; }
 
     Keys.onPressed: event => {
@@ -41,6 +48,7 @@ FocusScope {
         else if (k === Qt.Key_Left) source = step(sources, source, -1);
         else if (k === Qt.Key_A) audio = step(audios, audio, 1);
         else if (k === Qt.Key_F) fps = step(rates, fps, 1);
+        else if (k === Qt.Key_P) preset = step(presets, preset, 1);
         else return;
         event.accepted = true;
     }
@@ -70,7 +78,8 @@ FocusScope {
             model: [
                 { label: "Source", key: "source", items: setup.sources, hint: "← →" },
                 { label: "Audio", key: "audio", items: setup.audios, hint: "A" },
-                { label: "Quality", key: "fps", items: setup.rates, hint: "F" }
+                { label: "Quality", key: "fps", items: setup.rates, hint: "F" },
+                { label: "Preset", key: "preset", items: setup.presets, hint: "P" }
             ]
             Row {
                 id: line

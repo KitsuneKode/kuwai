@@ -34,16 +34,16 @@ ShellRoot {
         Rectangle { x: split.leftEdge; y: split.topY; width: 112; height: 34; radius: 17; color: Theme.cutout }
         TestCase { id: driver; name: "Pill"; when: false }
         readonly property var states: [
-            { id: "approval", running: 1, waiting: 1, items: [{ thread: "a", status: "waiting", ask: "approval", title: "Approve the plan" }, { thread: "b", status: "running", title: "x" }], pill: "agents", want: "2" },
-            { id: "questions", running: 0, waiting: 2, items: [{ thread: "a", status: "waiting", ask: "question", title: "q1" }, { thread: "b", status: "waiting", ask: "question", title: "q2" }], pill: "agents", want: "2" },
+            { id: "approval", running: 1, waiting: 1, items: [{ thread: "a", status: "waiting", ask: "approval", title: "Approve the plan" }, { thread: "b", status: "running", title: "x" }], pill: "agents", want: "", noCount: true },
+            { id: "questions", running: 0, waiting: 2, items: [{ thread: "a", status: "waiting", ask: "question", title: "q1" }, { thread: "b", status: "waiting", ask: "question", title: "q2" }], pill: "agents", want: "", noCount: true },
             { id: "limit", running: 0, waiting: 0, items: [{ thread: "a", status: "failed", limited: true, provider: "claudeAgent", title: "l" }], pill: "limits", want: "Out" },
-            { id: "many", running: 4, waiting: 1, items: [{ thread: "a", status: "waiting", ask: "approval", provider: "antigravity", title: "Approve the plan" }, { thread: "b", status: "running", provider: "claudeAgent", title: "x" }, { thread: "c", status: "running", provider: "claudeAgent", title: "y" }, { thread: "d", status: "running", provider: "claudeAgent", title: "z" }, { thread: "e", status: "running", provider: "codex", title: "w" }], pill: "agents", want: "5" },
-            { id: "busy", running: 3, waiting: 0, items: [{ thread: "b", status: "running", provider: "claudeAgent", title: "x" }, { thread: "c", status: "running", provider: "claudeAgent", title: "y" }, { thread: "e", status: "running", provider: "codex", title: "w" }], pill: "agents", want: "3" },
+            { id: "many", running: 4, waiting: 1, items: [{ thread: "a", status: "waiting", ask: "approval", provider: "antigravity", title: "Approve the plan" }, { thread: "b", status: "running", provider: "claudeAgent", title: "x" }, { thread: "c", status: "running", provider: "claudeAgent", title: "y" }, { thread: "d", status: "running", provider: "claudeAgent", title: "z" }, { thread: "e", status: "running", provider: "codex", title: "w" }], pill: "agents", want: "", noCount: true },
+            { id: "busy", running: 3, waiting: 0, items: [{ thread: "b", status: "running", provider: "claudeAgent", title: "x" }, { thread: "c", status: "running", provider: "claudeAgent", title: "y" }, { thread: "e", status: "running", provider: "codex", title: "w" }], pill: "agents", want: "", noCount: true },
             { id: "limits-soon", running: 0, waiting: 0, items: [], pill: "limits", want: "15m", quota: [["antigravity", "Antigravity", ["Antigravity", 15], ["Antigravity-2", 25]]] },
             { id: "limits-later", running: 0, waiting: 0, items: [], pill: "limits", want: "1h", quota: [["claude", "Claude", ["Work", 90]], ["codex", "Codex", ["Personal", 200]]] },
             { id: "limits-swipe", running: 0, waiting: 0, items: [], pill: "limits", want: "1h", swipe: true, quota: [["claude", "Claude", ["Work", 90]], ["codex", "Codex", ["Personal", 200]]] },
-            { id: "budget", running: 1, waiting: 1, items: [{ thread: "a", status: "waiting", ask: "approval", title: "Approve the plan" }, { thread: "b", status: "running", title: "x" }], pill: "more", want: "", held: "limits", alerts: [{ id: "temp", level: "warn", glyph: "\u{f050f}", title: "CPU at 96°", detail: "" }], quota: [["antigravity", "Antigravity", ["Antigravity", 15]]] },
-            { id: "working", running: 2, waiting: 0, items: [{ thread: "a", status: "running", title: "w" }, { thread: "b", status: "running", title: "w2" }, { thread: "c", status: "completed", title: "d" }], pill: "agents", want: "3" }
+            { id: "budget", running: 1, waiting: 1, items: [{ thread: "a", status: "waiting", ask: "approval", title: "Approve the plan" }, { thread: "b", status: "running", title: "x" }], pill: "sys", want: "", alerts: [{ id: "temp", level: "warn", glyph: "\u{f050f}", title: "CPU at 96°", detail: "" }], quota: [["antigravity", "Antigravity", ["Antigravity", 15]]] },
+            { id: "working", running: 2, waiting: 0, items: [{ thread: "a", status: "running", title: "w" }, { thread: "b", status: "running", title: "w2" }, { thread: "c", status: "completed", title: "d" }], pill: "agents", want: "", noCount: true }
         ]
         property int at: 0
         function fail(r) { console.log("UI_SMOKE_FAILED: " + r); Qt.quit(); }
@@ -73,6 +73,10 @@ ShellRoot {
                 if (out > split.marks) { scene.fail(s.id + ": " + out + " capsules beside the island, the budget is " + split.marks); return; }
                 if (s.held && split.pills.find(p => p.name === s.held).out) { scene.fail(s.id + ": " + s.held + " should wait behind More"); return; }
                 if (s.pill === "limits" && pill.x < split.rightEdge) { scene.fail(s.id + ": limits must sit on the right"); return; }
+                if (s.noCount) {
+                    const num = scene.find(pill, c => c.text !== undefined && /^\d+$/.test(String(c.text)) && c.visible);
+                    if (num) { scene.fail(s.id + ": agents capsule should not show count \"" + num.text + "\""); return; }
+                }
                 if (s.want) {
                     const said = scene.find(pill, c => c.text !== undefined && String(c.text) === s.want && c.visible);
                     if (!said) { scene.fail(s.id + ": the capsule doesn't say \"" + s.want + "\""); return; }
@@ -87,6 +91,10 @@ ShellRoot {
                     driver.wait(400);
                     if (split.demand.limits) { scene.fail(s.id + ": swiping the limits capsule up did not hide it"); return; }
                     if (split.limitsHidden !== split.limitsKey) { scene.fail(s.id + ": the hidden state is not remembered"); return; }
+                    if (!split.hasHidden || split.hiddenCount < 1) { scene.fail(s.id + ": hidden count was not recorded"); return; }
+                    split.restoreHidden();
+                    driver.wait(200);
+                    if (split.hasHidden) { scene.fail(s.id + ": restoreHidden did not clear hidden state"); return; }
                 }
                 scene.contentItem.grabToImage(img => {
                     img.saveToFile("/out/pill-" + s.id + ".png");

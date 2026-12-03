@@ -701,6 +701,16 @@ def place(what):
     tree = info["path"]
     if what == "update-helper":
         write_atomic(os.path.join(base, "kuwai-update-root"), read_small(os.path.join(tree, "bin/kuwai-update-root"), 1 << 20), 0o755)
+        pol = os.path.join(tree, "system/polkit/org.kuwai.update.policy")
+        if os.path.isfile(pol) and not os.path.islink(pol):
+            pol_dir = sysroot() + "/usr/share/polkit-1/actions"
+            root_folder(pol_dir, sysroot() or "/")
+            write_atomic(os.path.join(pol_dir, "org.kuwai.update.policy"), read_small(pol, 1 << 16), 0o644)
+            ops_dir = os.path.join(base, "ops")
+            root_folder(ops_dir, sysroot() or "/")
+            for op in ("upgrade", "pacnew", "repo", "cache"):
+                tramp = f"#!/bin/sh\nexec /usr/local/lib/kuwai/kuwai-update-root --action={op} \"$@\"\n".encode()
+                write_atomic(os.path.join(ops_dir, op), tramp, 0o755)
         guard = os.path.join(tree, "system/pacman/kuwai-pacman-guard")
         top = sysroot()
         if os.path.isfile(guard) and platform(tree, top) != "omarchy":
@@ -716,6 +726,16 @@ def place(what):
     new = f"{dest}.{secrets.token_hex(6)}.new"
     try:
         copy_tree(os.path.join(tree, "shell-auth"), new, links=False)
+        fonts_src = os.path.join(tree, "shell/assets/fonts")
+        if os.path.isdir(fonts_src):
+            fonts_dst = os.path.join(new, "assets/fonts")
+            os.makedirs(fonts_dst, mode=0o755, exist_ok=True)
+            for fname in sorted(os.listdir(fonts_src)):
+                if fname.endswith(".ttf") and not os.path.islink(os.path.join(fonts_src, fname)):
+                    write_atomic(os.path.join(fonts_dst, fname), read_small(os.path.join(fonts_src, fname), 4 << 20), 0o644)
+        ctl_src = os.path.join(tree, "bin/kuwai-auth-ctl")
+        if os.path.isfile(ctl_src) and not os.path.islink(ctl_src):
+            write_atomic(os.path.join(new, "kuwai-auth-ctl"), read_small(ctl_src, 1 << 20), 0o755)
         if os.path.lexists(dest):
             old = f"{dest}.{secrets.token_hex(6)}.old"
             os.rename(dest, old)
@@ -725,6 +745,18 @@ def place(what):
             os.rename(new, dest)
     finally:
         shutil.rmtree(new, ignore_errors=True)
+    unit_src = os.path.join(tree, "systemd/kuwai-auth.service")
+    if os.path.isfile(unit_src) and not os.path.islink(unit_src):
+        unit_text = read_small(unit_src, 1 << 16).decode("utf-8")
+        unit_text = re.sub(
+            r"^ExecStart=.*$",
+            "ExecStart=/usr/bin/qs -p /usr/local/share/kuwai/shell-auth",
+            unit_text,
+            flags=re.M,
+        )
+        etc_user = sysroot() + "/etc/systemd/user"
+        root_folder(etc_user, sysroot() or "/")
+        write_atomic(os.path.join(etc_user, "kuwai-auth.service"), unit_text.encode("utf-8"), 0o644)
     return {**info, "placed": dest}
 
 

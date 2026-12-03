@@ -29,6 +29,7 @@ Item {
     id: view
     required property var lock
     property bool preview: false
+    property string previewWall: ""
 
     readonly property string home: Quickshell.env("HOME")
     readonly property date now: clockFace.now
@@ -79,7 +80,9 @@ Item {
             easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeDrawer
         }
     }
-    Connections { target: view.lock; function onLeavingChanged() { if (view.lock.leaving) { enterAnim.stop(); view.entered = true; unlockAnim.restart(); } else { unlockAnim.stop(); view.u = 0; } } }
+    Connections { target: view.lock; function onLeavingChanged() { if (view.lock.leaving) { enterAnim.stop(); view.entered = true; unlockAnim.restart(); } else if (view.lock.locked) { unlockAnim.stop(); enterAnim.restart(); } } }
+
+    readonly property string desktopSource: Hyde.wallpaper ? "file://" + Hyde.wallpaper : ""
 
     // ── Background ───────────────────────────────────────────────────────
     Item {
@@ -89,11 +92,14 @@ Item {
         // result.
         Item {
             anchors.fill: parent
+            opacity: sharp.status === Image.Ready ? 1 : 1 - view.u
             layer.enabled: true
+            layer.smooth: true
             Image {
                 id: wall
                 anchors.fill: parent
-                source: Hyde.wallpaper ? "file://" + Hyde.wallpaper : ""      // none: the desktop's ground below (Theme.desktop)
+                source: view.preview && view.previewWall !== "" ? "file://" + view.previewWall
+                    : Hyde.lockWallpaper ? "file://" + Hyde.lockWallpaper : view.desktopSource      // none: the desktop's ground below (Theme.desktop)
                 sourceSize: Qt.size(640, 360)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: false
@@ -108,10 +114,12 @@ Item {
         // when the track changes. It goes with the blur on unlock.
         Item {
             anchors.fill: parent
-            layer.enabled: true
-            opacity: (view.artShown ? 1 : 0) * (1 - view.u)
+            layer.enabled: visible
+            layer.smooth: true
+            property real artFade: view.artShown ? 1 : 0
+            Behavior on artFade { NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
+            opacity: artFade * (1 - view.u)
             visible: opacity > 0.01
-            Behavior on opacity { NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
             Image {
                 id: lockArt
                 anchors.fill: parent
@@ -129,8 +137,8 @@ Item {
             id: sharp
             anchors.fill: parent
             visible: false
-            source: !view.preview || view.u > 0 ? wall.source : ""
-            sourceSize: Qt.size(view.width, view.height)
+            source: !view.preview || view.u > 0 ? view.desktopSource : ""
+            sourceSize: Qt.size(Math.round(view.width * Screen.devicePixelRatio), Math.round(view.height * Screen.devicePixelRatio))
             fillMode: Image.PreserveAspectCrop
             asynchronous: false
             cache: false
@@ -151,7 +159,7 @@ Item {
     Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.22 * (1 - view.u)) }
     // Under the date and clock, as much darker as this wallpaper needs (none
     // over a dark one). It goes with the scrim on unlock.
-    ClockGround { anchors.fill: parent; source: wall.source; ink: view.tint; base: 0.22; face: clockFace; opacity: 1 - view.u }
+    ClockGround { anchors.fill: parent; source: view.artShown ? lockArt.source : wall.source; ink: view.tint; base: 0.22; face: clockFace; opacity: 1 - view.u }
     readonly property bool artShown: Media.playing && lockArt.status === Image.Ready
     WallTone {
         id: tones
@@ -201,7 +209,7 @@ Item {
                 visible: SystemStats.weatherTemp !== "" || Notifs.muted
                 spacing: Theme.s5
                 ClockChip { visible: SystemStats.weatherTemp !== ""; glyph: SystemStats.weatherGlyph; text: SystemStats.weatherTemp; size: clockFace.lineSize; color: view.tint }
-                ClockChip { visible: Notifs.muted; glyph: "\u{f0594}"; text: "Focus"; size: clockFace.lineSize; color: view.tint }
+                ClockChip { visible: Notifs.muted; glyph: "\u{f0594}"; text: "Do Not Disturb"; size: clockFace.lineSize; color: view.tint }
             }
         }
 
@@ -257,6 +265,7 @@ Item {
                 transform: Translate { y: (1 - Math.min(1, ask.value)) * 14 }
                 lock: view.lock
                 preview: view.preview
+                asking: view.asking
                 placeholder: view.lock.challenge ? view.lock.challenge : view.lock.openAfter ? "Unlock to open " + (view.lock.openAfter.app || "it") : "Enter password"
                 onActivity: view.ask()
                 onDismissed: view.asking = false

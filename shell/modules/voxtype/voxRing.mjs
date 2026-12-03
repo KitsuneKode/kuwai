@@ -228,6 +228,11 @@ function bounded(r) {
     return [r.x, r.y, r.w, r.h].every(Number.isFinite) && r.w > 0 && r.h > 0;
 }
 
+function composerLines(app, w, typed) {
+    const perLine = Math.max(1, Math.floor((w - app.pad) / app.charW));
+    return Math.max(0, Math.ceil((Number(typed) || 0) / perLine) - 1);
+}
+
 export function fieldBox(box, seen, cls, typed) {
     const win = box && box.win;
     if (!win || box.full) return null;
@@ -235,7 +240,9 @@ export function fieldBox(box, seen, cls, typed) {
         const f = seen.frame && bounded({ x: 0, y: 0, w: seen.frame.w, h: seen.frame.h }) ? seen.frame : { w: win.w, h: win.h };
         if (f.w < win.w - 2 || f.h < win.h - 2) return null;
         const rx = win.x + seen.x - (f.w - win.w) / 2, ry = win.y + seen.y - (f.h - win.h) / 2;
-        const x0 = Math.max(win.x, rx), y0 = Math.max(win.y, ry);
+        const known = COMPOSERS[cls];
+        const grown = known ? Math.min(known.grow, composerLines(known, seen.w, typed) * known.line) : 0;
+        const x0 = Math.max(win.x, rx), y0 = Math.max(win.y, ry - grown);
         const x1 = Math.min(win.x + win.w, rx + seen.w), y1 = Math.min(win.y + win.h, ry + seen.h);
         return x1 - x0 >= 8 && y1 - y0 >= 8 ? { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0), from: 'field' } : null;
     }
@@ -279,7 +286,7 @@ export function pillWish(style, textScale, box, stroke, motion, colours, seen, s
     if (seen && seen.hide) wish.hide = true;
     if (seen && seen.contrast) wish.contrast = true;
     if (seat && seat.under && Object.keys(seat.under).length) wish.under = seat.under;
-    if (seat && seat.away && box && box.focused === false) wish.away = true;
+    if (seat && seat.away && (!box || box.focused === false)) wish.away = true;
     if (seat && seat.kind) wish.seat = seat.kind;
     if (seat && seat.at > 0) wish.at = seat.at;
     if (seat && seat.wait) wish.wait = true;

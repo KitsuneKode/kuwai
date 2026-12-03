@@ -74,8 +74,8 @@ Item {
         return palette[Math.abs(h) % palette.length];
     }
 
-    readonly property var sink: Pipewire.defaultAudioSink
-    readonly property var source: Pipewire.defaultAudioSource
+    readonly property var sink: PwState.defaultSink
+    readonly property var source: PwState.defaultSource
     readonly property var all: PwState.nodes.filter(n => n)
     // By node type, which PipeWire tells before a node is bound. (Its
     // properties come only once bound, and only listed nodes get bound: the
@@ -376,9 +376,9 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Theme.sp(34); height: Theme.sp(26); radius: height / 2
                 color: strip.muted ? Qt.alpha(Theme.red, 0.85) : muteArea.containsMouse ? Theme.pillHover : Theme.pill
-                scale: muteArea.pressed ? 0.94 : 1
+                scale: muteArea.pressed ? Theme.pressScaleSmall : 1
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                Behavior on scale { NumberAnimation { duration: muteArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 Text {
                     textFormat: Text.PlainText
                     anchors.centerIn: parent

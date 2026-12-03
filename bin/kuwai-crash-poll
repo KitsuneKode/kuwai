@@ -25,11 +25,15 @@ remember() {
 }
 uid=$(id -u)
 json=$(coredumpctl list --since "3 min ago" --json=short 2>/dev/null || true)
-[ -n "$json" ] || exit 0
+if [ -n "$json" ]; then
 while IFS=$'\t' read -r time pid sig exe; do
     [ -n "$pid" ] || continue
     id="${time}-${pid}-${exe}"
     if jq -e --arg k "$id" '.[$k]' "$seen" >/dev/null 2>&1; then continue; fi
+    case $exe in */target/debug/*|*/target/release/*|*/target/*/debug/*|*/target/*/release/*|/usr/lib/qt6/bin/*)
+        remember
+        continue ;;
+    esac
     info=$(coredumpctl info "$pid" 2>/dev/null || true)
     unit=$(sed -n 's/^ *Unit: *//p' <<<"$info" | head -1)
     case $unit in docker-*|libpod-*|machine-*|*containerd*|systemd-nspawn*)
@@ -47,3 +51,30 @@ while IFS=$'\t' read -r time pid sig exe; do
         '{id:$id,exe:$exe,signal:$sig,time:$time,brief:$brief}'
     remember
 done < <(jq -r --argjson me "$uid" '.[] | select(.uid == $me) | [(.time // ""), (.pid // ""), (.sig // ""), (.exe // "")] | @tsv' <<<"$json" 2>/dev/null)
+fi
+
+if [ "${KUWAI_CRASH_POLL_OOM:-1}" != "0" ] && command -v journalctl >/dev/null 2>&1; then
+    while IFS=$'\t' read -r ts msg; do
+        [ -n "$ts" ] && [ -n "$msg" ] || continue
+        case $msg in
+            "Killed /user.slice/user-${uid}.slice/"*|"Marked /user.slice/user-${uid}.slice/"*" for killing due to"*) ;;
+            *) continue ;;
+        esac
+        cpath=${msg#Killed }
+        cpath=${cpath#Marked }
+        cpath=${cpath%% *}
+        unit=${cpath##*/}
+        id="oom-${unit}"
+        if jq -e --arg k "$id" '.[$k]' "$seen" >/dev/null 2>&1; then continue; fi
+        label=${unit%.scope}
+        label=${label%.service}
+        label=${label#app-}
+        label=$(sed -E 's/-[0-9a-fA-F]{4,}$//' <<<"$label")
+        label=${label##*.}
+        [ -n "$label" ] || label="App"
+        jq -cn --arg id "$id" --arg exe "$label" --arg sig "OOM" --arg time "$ts" --arg brief "$msg" \
+            '{id:$id,exe:$exe,signal:$sig,time:$time,brief:$brief}'
+        remember
+    done < <(journalctl -u systemd-oomd --since "3 min ago" -o json --no-pager 2>/dev/null |
+        jq -r 'select(.MESSAGE | type == "string") | [(.["__REALTIME_TIMESTAMP"] // ""), .MESSAGE] | @tsv' 2>/dev/null || true)
+fi

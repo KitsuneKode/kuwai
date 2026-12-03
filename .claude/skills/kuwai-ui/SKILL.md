@@ -122,7 +122,10 @@ or use a ≤ `colorMs` colour/opacity change. Motion is never the sole indicator
   Use `settle()` to initialize a bound target without motion; `snap(v)` breaks bindings (drag
   only). Clamp opacity if a spring can slightly overshoot `1.0`.
 - **Tactile feel:** press scale `Theme.pressScale` (0.97) / `Theme.pressScaleRow` (0.985) /
-  `Theme.pressScaleSmall` (0.96), always gated on `!Theme.reduceMotion`. Enter from ≥ 0.95 scale
+  `Theme.pressScaleSmall` (0.96) / `Theme.pressScaleHold` (0.92). The tokens carry Reduce Motion
+  (they are 1 there), so a call site is only `scale: area.pressed ? Theme.pressScale : 1`. In on
+  `pressMs`, out on `pressReleaseMs` (`duration: area.pressed ? Theme.pressMs : Theme.pressReleaseMs`):
+  a quick press, a softer release. Enter from ≥ 0.95 scale
   and ≤ `s2` travel (never from `0`). In-place updates pulse (`1.02`) rather than re-entering.
   Exit along the axis of entry; rubber-band at boundaries.
 - **Reduced motion (`Theme.reduceMotion`):** Springs settle immediately; every custom travel or

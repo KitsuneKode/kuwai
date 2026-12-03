@@ -64,6 +64,8 @@ assert(load(machine{ ac = true, external = true }, 'intel').profile == 'balanced
 local G1, env1 = load(machine{ ac = true, external = true }, nil, 'sig-a')
 assert(G1.primary == 'nvidia' and env1.KUWAI_GPU_PROFILE == 'docked', 'first load of a session: docked')
 assert(env1.__GL_4718a5 == '0', 'NVIDIA present: its explicit-sync profiler (the leak) is off')
+assert(env1.__GL_SHADER_DISK_CACHE_SIZE == '10737418240', 'NVIDIA present: 10 GiB shader cache avoids eviction stutters')
+assert(env1.__GL_SHADER_DISK_CACHE_SKIP_CLEANUP == '1', 'NVIDIA present: shader cache cleanup skipped')
 local G2 = load(machine{ ac = false }, nil, 'sig-a')
 assert(G2.primary == 'nvidia' and G2.profile == 'docked', 'a config reload in the same session keeps the renderer Hyprland really uses')
 local G3 = load(machine{ ac = false }, nil, 'sig-b')

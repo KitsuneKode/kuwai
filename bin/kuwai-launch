@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -eu
+slice=app.slice
+oom_adj=500
+extra=()
+while [ $# -gt 0 ]; do
+    case $1 in
+        --slice)
+            shift
+            [ $# -gt 0 ] || exit 2
+            slice=$1
+            ;;
+        --oom-adj)
+            shift
+            [ $# -gt 0 ] || exit 2
+            oom_adj=$1
+            ;;
+        --property)
+            shift
+            [ $# -gt 0 ] || exit 2
+            extra+=("--property=$1")
+            ;;
+        --)
+            shift
+            break
+            ;;
+        *)
+            break
+            ;;
+    esac
+    shift
+done
+[ $# -gt 0 ] || exit 2
+
+unset ELECTRON_RUN_AS_NODE ELECTRON_NO_ASAR ELECTRON_NO_ATTACH_CONSOLE ELECTRON_ENABLE_LOGGING ELECTRON_ENABLE_STACK_DUMPING ELECTRON_LOG_FILE NODE_OPTIONS
+
+if [ "${KUWAI_NO_SCOPE:-0}" = "1" ] || ! command -v systemd-run >/dev/null 2>&1; then
+    exec "$@"
+fi
+
+bus=${DBUS_SESSION_BUS_ADDRESS:-}
+bus=${bus#unix:path=}
+bus=${bus%%,*}
+if [ ! -S "$bus" ] && [ ! -S "${XDG_RUNTIME_DIR:-}/bus" ]; then
+    exec "$@"
+fi
+
+cgroup=$(cat "/proc/$$/cgroup" 2>/dev/null || true)
+if [ "$slice" = "app.slice" ] && [[ $cgroup == */app.slice/* ]]; then
+    exec "$@"
+fi
+
+echo "$oom_adj" > /proc/self/oom_score_adj 2>/dev/null || true
+exec systemd-run --user --scope --quiet --expand-environment=no --slice="$slice" "${extra[@]}" -- "$@"

@@ -1,0 +1,51 @@
+$HOME/.config/kitty/theme.conf|killall -SIGUSR1 kitty
+# vim:ft=kitty
+
+## name: Kuwai Night
+## author: kuwai
+## license: GPL-3.0-or-later
+## blurb: Near-black ink with cool ice-blue accent, kuwai's default dark look.
+
+foreground                      #f4f4f6
+background                      #111114
+selection_foreground            #f4f4f6
+selection_background            #243d4d
+cursor                          #66c7ff
+cursor_text_color               #111114
+url_color                       #66c7ff
+active_tab_foreground           #111114
+active_tab_background           #66c7ff
+inactive_tab_foreground         #8c8e99
+inactive_tab_background         #111114
+
+#: black
+color0  #1f1f24
+color8  #8c8e99
+
+#: red
+color1  #ff7a98
+color9  #ffa1b6
+
+#: green
+color2  #86e0b4
+color10 #aae9ca
+
+#: yellow
+color3  #f9e2af
+color11 #fbecc7
+
+#: blue
+color4  #66c7ff
+color12 #8cd6ff
+
+#: magenta
+color5  #c792ea
+color13 #dcb0f2
+
+#: cyan
+color6  #74c7ec
+color14 #9ad8f3
+
+#: white
+color7  #d4d5dc
+color15 #f4f4f6

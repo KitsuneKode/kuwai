@@ -1,0 +1,478 @@
+#!/usr/bin/python3 -I
+"""kuwai-auth-ctl: 0600 SO_PEERCRED Unix domain control socket for kuwai-auth.
+
+Replaces the user-writable auth-pending / auth-summon files so status and
+screen-summon requests travel over a 0600 Unix socket inside a 0700 runtime
+directory with kernel-attested SO_PEERCRED (UID + PID) on both ends.
+
+Modes:
+    kuwai-auth-ctl serve              run by shell-auth; reads state JSON lines
+                                      on stdin, serves status/watch/summon over
+                                      $XDG_RUNTIME_DIR/kuwai/auth.sock, and
+                                      emits summon events on stdout
+    kuwai-auth-ctl status             print current auth state JSON from server
+    kuwai-auth-ctl watch              stream auth state JSON lines (reconnects)
+    kuwai-auth-ctl summon SCREEN      ask the running prompt to move to SCREEN
+"""
+import json
+import os
+import re
+import selectors
+import signal
+import socket
+import stat
+import struct
+import sys
+import time
+
+SO_PEERCRED = getattr(socket, "SO_PEERCRED", 17)
+SCREEN_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+MAX_LINE = 4096
+MAX_CLIENTS = 32
+CLIENT_IDLE_S = 2.0
+EMFILE_PAUSE_S = 1.0
+
+
+def runtime_dir():
+    base = (os.environ.get("XDG_RUNTIME_DIR") or "").rstrip("/")
+    if not base:
+        home = os.environ.get("HOME") or os.path.expanduser("~")
+        base = os.path.join(home, ".cache", "kuwai", "runtime")
+    return os.path.join(base, "kuwai")
+
+
+def socket_path():
+    override = os.environ.get("KUWAI_AUTH_SOCK")
+    if override:
+        return override
+    return os.path.join(runtime_dir(), "auth.sock")
+
+
+def peer_cred(sock):
+    raw = sock.getsockopt(socket.SOL_SOCKET, SO_PEERCRED, struct.calcsize("3i"))
+    return struct.unpack("3i", raw)
+
+
+def ensure_private_dir(path):
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    st = os.lstat(path)
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+        raise PermissionError(f"runtime dir not owned by caller: {path}")
+    if stat.S_IMODE(st.st_mode) & 0o077:
+        os.chmod(path, 0o700)
+
+
+def check_socket_security(path):
+    parent = os.path.dirname(path)
+    pst = os.lstat(parent)
+    if not stat.S_ISDIR(pst.st_mode) or pst.st_uid != os.getuid() or (stat.S_IMODE(pst.st_mode) & 0o077):
+        raise PermissionError(f"socket parent not private: {parent}")
+    st = os.lstat(path)
+    if not stat.S_ISSOCK(st.st_mode) or st.st_uid != os.getuid() or (stat.S_IMODE(st.st_mode) & 0o077):
+        raise PermissionError(f"socket permissions not 0600 or wrong owner: {path}")
+
+
+def bind_server_socket(path):
+    ensure_private_dir(os.path.dirname(path))
+    if os.path.lexists(path):
+        st = os.lstat(path)
+        if not stat.S_ISSOCK(st.st_mode) or st.st_uid != os.getuid():
+            raise PermissionError(f"refusing to replace non-socket path: {path}")
+        probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            probe.settimeout(0.5)
+            probe.connect(path)
+            return None, None
+        except OSError:
+            pass
+        finally:
+            try:
+                probe.close()
+            except OSError:
+                pass
+        os.unlink(path)
+    old_umask = os.umask(0o177)
+    try:
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(path)
+        os.chmod(path, 0o600)
+        srv.listen(16)
+        srv.setblocking(False)
+        bound = os.lstat(path)
+        return srv, (bound.st_dev, bound.st_ino)
+    finally:
+        os.umask(old_umask)
+
+
+def server_peer_info(spid):
+    """Verify via /proc/<spid> that the SO_PEERCRED server is kuwai-auth-ctl serve
+    and return its kernel-attested parent PID (shell-auth), or None if not."""
+    try:
+        with open(f"/proc/{spid}/cmdline", "rb") as f:
+            parts = [p.decode("utf-8", errors="replace") for p in f.read(4096).split(b"\0") if p]
+        with open(f"/proc/{spid}/status", "r", encoding="utf-8", errors="replace") as f:
+            status = f.read(4096)
+    except OSError:
+        return None
+    if "serve" not in parts or not any(os.path.basename(p) == "kuwai-auth-ctl" for p in parts):
+        return None
+    m = re.search(r"^PPid:\s*(\d+)\s*$", status, re.M)
+    return int(m.group(1)) if m else None
+
+
+def sanitize_state(doc, default_pid):
+    if not isinstance(doc, dict):
+        return None
+    pending = str(doc.get("pending") or "").replace("\n", " ").strip()[:120]
+    screen = str(doc.get("screen") or "").strip()
+    if screen and not SCREEN_RE.fullmatch(screen):
+        screen = ""
+    pid = str(doc.get("pid") or default_pid).strip()
+    if not re.fullmatch(r"[0-9]+", pid):
+        pid = str(default_pid)
+    st = str(doc.get("state") or "").strip()
+    if st not in ("", "open", "tucked"):
+        st = ""
+    return {"pending": pending, "screen": screen, "pid": pid, "state": st}
+
+
+def serve():
+    path = socket_path()
+    srv, sock_id = bind_server_socket(path)
+    if srv is None:
+        print(f"kuwai-auth-ctl: another server is already listening on {path}", file=sys.stderr)
+        return 3
+    sel = selectors.DefaultSelector()
+    sel.register(srv, selectors.EVENT_READ, ("accept", None))
+    accept_paused_until = 0.0
+    stdin_fd = sys.stdin.fileno()
+    os.set_blocking(stdin_fd, False)
+    sel.register(stdin_fd, selectors.EVENT_READ, ("stdin", None))
+
+    default_pid = os.getppid()
+    state = {"pending": "", "screen": "", "pid": str(default_pid), "state": ""}
+    watchers = set()
+    buffers = {}
+    client_since = {}
+    stdin_buf = b""
+    stop = False
+
+    def handle_sig(_signum, _frame):
+        nonlocal stop
+        stop = True
+
+    signal.signal(signal.SIGTERM, handle_sig)
+    signal.signal(signal.SIGINT, handle_sig)
+
+    def drop_client(conn):
+        watchers.discard(conn)
+        buffers.pop(conn, None)
+        client_since.pop(conn, None)
+        try:
+            sel.unregister(conn)
+        except (KeyError, ValueError):
+            pass
+        try:
+            conn.close()
+        except OSError:
+            pass
+
+    def broadcast():
+        payload = (json.dumps(state) + "\n").encode()
+        for w in list(watchers):
+            try:
+                w.sendall(payload)
+            except OSError:
+                drop_client(w)
+
+    def emit_event(doc):
+        sys.stdout.write(json.dumps(doc) + "\n")
+        sys.stdout.flush()
+
+    def handle_client_line(conn, peer_pid, raw_line):
+        try:
+            req = json.loads(raw_line.decode("utf-8", errors="strict"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            drop_client(conn)
+            return
+        if not isinstance(req, dict):
+            drop_client(conn)
+            return
+        op = req.get("op")
+        if op == "status":
+            try:
+                conn.sendall((json.dumps(state) + "\n").encode())
+            except OSError:
+                pass
+            drop_client(conn)
+        elif op == "watch":
+            watchers.add(conn)
+            client_since.pop(conn, None)
+            try:
+                conn.sendall((json.dumps(state) + "\n").encode())
+            except OSError:
+                drop_client(conn)
+        elif op == "summon":
+            screen = str(req.get("screen") or "").strip()
+            if not SCREEN_RE.fullmatch(screen):
+                try:
+                    conn.sendall(b'{"ok":false,"error":"invalid screen"}\n')
+                except OSError:
+                    pass
+                drop_client(conn)
+                return
+            ts = int(time.time() * 1000)
+            emit_event({"event": "summon", "screen": screen, "ts": ts, "peerPid": peer_pid})
+            try:
+                conn.sendall(json.dumps({"ok": True, "screen": screen, "ts": ts}).encode() + b"\n")
+            except OSError:
+                pass
+            drop_client(conn)
+        else:
+            drop_client(conn)
+
+    emit_event({"event": "ready", "socket": path, "pid": default_pid})
+    try:
+        while not stop:
+            now = time.monotonic()
+            if accept_paused_until and now >= accept_paused_until:
+                accept_paused_until = 0.0
+                try:
+                    sel.register(srv, selectors.EVENT_READ, ("accept", None))
+                except (KeyError, ValueError):
+                    pass
+            for conn, started in list(client_since.items()):
+                if conn not in watchers and now - started >= CLIENT_IDLE_S:
+                    drop_client(conn)
+            try:
+                events = sel.select(timeout=0.5)
+            except InterruptedError:
+                continue
+            for key, _ in events:
+                kind, meta = key.data
+                if kind == "accept":
+                    try:
+                        conn, _ = srv.accept()
+                    except OSError as ex:
+                        if ex.errno in (24, 23):
+                            try:
+                                sel.unregister(srv)
+                            except (KeyError, ValueError):
+                                pass
+                            accept_paused_until = time.monotonic() + EMFILE_PAUSE_S
+                        continue
+                    if len(buffers) >= MAX_CLIENTS:
+                        oldest = next((c for c in list(client_since) if c not in watchers), None)
+                        if oldest is not None:
+                            drop_client(oldest)
+                        else:
+                            conn.close()
+                            continue
+                    try:
+                        ppid, puid, _pgid = peer_cred(conn)
+                    except OSError:
+                        conn.close()
+                        continue
+                    if puid != os.getuid():
+                        conn.close()
+                        continue
+                    conn.setblocking(False)
+                    buffers[conn] = b""
+                    client_since[conn] = time.monotonic()
+                    sel.register(conn, selectors.EVENT_READ, ("client", ppid))
+                elif kind == "stdin":
+                    try:
+                        chunk = os.read(stdin_fd, 4096)
+                    except BlockingIOError:
+                        continue
+                    except OSError:
+                        stop = True
+                        break
+                    if not chunk:
+                        stop = True
+                        break
+                    stdin_buf += chunk
+                    while b"\n" in stdin_buf:
+                        line, stdin_buf = stdin_buf.split(b"\n", 1)
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            doc = json.loads(line.decode("utf-8"))
+                        except (UnicodeDecodeError, json.JSONDecodeError):
+                            continue
+                        cleaned = sanitize_state(doc, default_pid)
+                        if cleaned is not None and cleaned != state:
+                            state = cleaned
+                            broadcast()
+                elif kind == "client":
+                    conn = key.fileobj
+                    try:
+                        chunk = conn.recv(4096)
+                    except BlockingIOError:
+                        continue
+                    except OSError:
+                        drop_client(conn)
+                        continue
+                    if not chunk:
+                        drop_client(conn)
+                        continue
+                    buf = buffers.get(conn, b"") + chunk
+                    if len(buf) > MAX_LINE:
+                        drop_client(conn)
+                        continue
+                    if b"\n" in buf:
+                        line, rest = buf.split(b"\n", 1)
+                        buffers[conn] = rest
+                        handle_client_line(conn, meta, line)
+                    else:
+                        buffers[conn] = buf
+    finally:
+        for conn in list(buffers):
+            drop_client(conn)
+        try:
+            sel.close()
+        except OSError:
+            pass
+        try:
+            srv.close()
+        except OSError:
+            pass
+        try:
+            if os.path.lexists(path):
+                cur = os.lstat(path)
+                if stat.S_ISSOCK(cur.st_mode) and (cur.st_dev, cur.st_ino) == sock_id:
+                    os.unlink(path)
+        except OSError:
+            pass
+    return 0
+
+
+def connect_verified(path, timeout=2.0):
+    check_socket_security(path)
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.settimeout(timeout)
+    sock.connect(path)
+    spid, suid, _sgid = peer_cred(sock)
+    if suid != os.getuid():
+        sock.close()
+        raise PermissionError("auth socket server UID mismatch")
+    return sock, spid
+
+
+def client_request(payload):
+    path = socket_path()
+    sock, spid = connect_verified(path)
+    try:
+        sock.sendall((json.dumps(payload) + "\n").encode())
+        data = b""
+        while b"\n" not in data and len(data) < MAX_LINE:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            data += chunk
+        if not data:
+            return None, spid
+        return json.loads(data.split(b"\n", 1)[0].decode("utf-8")), spid
+    finally:
+        sock.close()
+
+
+def watch():
+    path = socket_path()
+    empty = {"pending": "", "screen": "", "pid": "", "state": ""}
+    last = None
+
+    def emit(doc):
+        nonlocal last
+        if doc != last:
+            last = doc
+            sys.stdout.write(json.dumps(doc) + "\n")
+            sys.stdout.flush()
+
+    while True:
+        try:
+            sock, spid = connect_verified(path, timeout=2.0)
+        except (OSError, PermissionError):
+            emit(empty)
+            time.sleep(1.0)
+            continue
+        try:
+            parent_pid = server_peer_info(spid)
+            if parent_pid is None:
+                emit(empty)
+                time.sleep(1.0)
+                continue
+            sock.settimeout(None)
+            sock.sendall(b'{"op":"watch"}\n')
+            buf = b""
+            while True:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                buf += chunk
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    if not line.strip():
+                        continue
+                    try:
+                        doc = json.loads(line.decode("utf-8"))
+                    except (UnicodeDecodeError, json.JSONDecodeError):
+                        continue
+                    if isinstance(doc, dict):
+                        if str(doc.get("pid") or "").strip() != str(parent_pid):
+                            emit(empty)
+                            continue
+                        doc["peerPid"] = spid
+                        emit(doc)
+        except OSError:
+            pass
+        finally:
+            try:
+                sock.close()
+            except OSError:
+                pass
+        emit(empty)
+        time.sleep(0.5)
+
+
+def main(argv):
+    os.umask(0o077)
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    cmd = argv[0]
+    if cmd == "serve":
+        return serve()
+    if cmd == "status":
+        try:
+            doc, spid = client_request({"op": "status"})
+        except (OSError, PermissionError, ValueError):
+            print(json.dumps({"pending": "", "screen": "", "pid": "", "state": ""}))
+            return 1
+        if isinstance(doc, dict):
+            doc["peerPid"] = spid
+            print(json.dumps(doc))
+            return 0
+        return 1
+    if cmd == "watch":
+        return watch()
+    if cmd == "summon" and len(argv) == 2:
+        screen = argv[1].strip()
+        if not SCREEN_RE.fullmatch(screen):
+            print("kuwai-auth-ctl: invalid screen name", file=sys.stderr)
+            return 2
+        try:
+            doc, _ = client_request({"op": "summon", "screen": screen})
+        except (OSError, PermissionError, ValueError) as ex:
+            print(f"kuwai-auth-ctl: {ex}", file=sys.stderr)
+            return 1
+        if isinstance(doc, dict) and doc.get("ok"):
+            return 0
+        return 1
+    print("usage: kuwai-auth-ctl [serve|status|watch|summon SCREEN]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

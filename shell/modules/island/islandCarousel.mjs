@@ -79,35 +79,6 @@ function sessionState(s) {
 }
 
 /**
- * Each provider once (Claude, Devin…, never Devin twice), with how many of its
- * sessions there are and its most urgent state. Up to `max` of them: all when
- * there are that few; else the most used, with one that needs you always among
- * them. Ordered by state (needs you first), then by use.
- * @param {{ agent: string, state: string, key: string }[]} items
- * @param {number} max
- * @returns {{ agent: string, state: string, key: string, count: number }[]}
- */
-export function distinctMarks(items, max) {
-    /** @type {Record<string, { agent: string, state: string, key: string, count: number, first: number }>} */
-    const by = {};
-    /** @type {{ agent: string, state: string, key: string, count: number, first: number }[]} */
-    const list = [];
-    (items || []).forEach((it, i) => {
-        const k = String(it.agent || "agent").toLowerCase();
-        let e = by[k];
-        if (!e) list.push(e = by[k] = { agent: it.agent, state: it.state, key: k, count: 0, first: i });
-        e.count++;
-        if ((STATE_RANK[it.state] ?? 9) < (STATE_RANK[e.state] ?? 9)) e.state = it.state;
-    });
-    const rank = (/** @type {{ state: string }} */ e) => STATE_RANK[e.state] ?? 9;
-    let pick = list.slice().sort((a, b) => (b.count - a.count) || (rank(a) - rank(b)) || (a.first - b.first)).slice(0, max);
-    const asking = list.filter(e => e.state === "needs" && !pick.includes(e)).sort((a, b) => b.count - a.count || a.first - b.first)[0];
-    if (asking && pick.length) pick = pick.slice(0, pick.length - 1).concat([asking]);
-    return pick.sort((a, b) => (rank(a) - rank(b)) || (b.count - a.count) || (a.first - b.first))
-        .map(e => ({ agent: e.agent, state: e.state, key: e.key, count: e.count }));
-}
-
-/**
  * @param {any[]} sessions
  * @param {number} [doneCount]
  */
@@ -137,9 +108,19 @@ export function agentStackSummary(sessions, doneCount) {
     const total = items.length + extraDone;
     const status = needs > 0 ? "needs" : error > 0 ? "error" : working > 0 ? "working" : done > 0 ? "done" : "";
 
-    const avatars = distinctMarks(items, 3);
+    /** @type {{ agent: string, state: string, key: string }[]} */
+    const avatars = [];
+    /** @type {Record<string, boolean>} */
+    const seen = {};
+    for (const it of items) {
+        const k = it.agent.toLowerCase();
+        if (seen[k]) continue;
+        seen[k] = true;
+        avatars.push({ agent: it.agent, state: it.state, key: it.key });
+        if (avatars.length >= 3) break;
+    }
     if (avatars.length === 0 && extraDone > 0) {
-        avatars.push({ agent: "agent", state: "done", key: "done:0", count: extraDone });
+        avatars.push({ agent: "agent", state: "done", key: "done:0" });
     }
     return { avatars, total, status, needs, error, working, done, items };
 }
@@ -174,39 +155,110 @@ export function agentFanRows(sessions, nowMs, maxRows) {
     return { rows, more: Math.max(0, sum.items.length - cap) };
 }
 
-/** What the right capsule turns through, nearest the notch first in priority. */
-export const HELD_ORDER = ["limits", "music", "custom", "caffeine", "sys", "min"];
 
 /**
- * The split island's lanes, from what is live only (never from the pointer):
- * the agents on the left; on the right one capsule at a time, the carousel's
- * current item among the held ones. A warning leads the held list; a
- * critical one holds the carousel on it.
- * @param {Record<string, boolean>} demand  which capsules have something to show
- * @param {"" | "warn" | "crit"} alert       the loudest active system warning
- * @param {string} key                      the carousel's current item, if still held
- * @returns {{ sides: Record<string, number>, held: string[], current: string, pinned: boolean, overflow: string[] }}
+ * @typedef {{ members: string[], front: string, index: number }} SlotStack
+ * @typedef {{ sides: Record<string, number>, stacks: Record<string, SlotStack>, overflow: string[] }} SlotPlan
  */
-export function heldLanes(demand, alert, key) {
+
+/**
+ * @param {string[]} keys  what's out, most urgent first
+ * @param {Record<string, number>} preferred  each one's side: -1 left, 1 right
+ * @param {number} leftSlots  how many capsules fit on the left
+ * @param {number} rightSlots  and on the right
+ * @param {number} perSide  the most either side shows
+ * @param {Record<string, string>} [fronts]  per side ("-1", "0", "1"), the stack member in front
+ * @returns {SlotPlan}
+ */
+export function arrangeStacks(keys, preferred, leftSlots, rightSlots, perSide, fronts) {
+    const most = Math.max(0, Math.trunc(perSide || 0));
+    /** @type {Record<string, number>} */
+    const cap = { "-1": Math.max(0, Math.min(most, Math.trunc(leftSlots || 0))), "1": Math.max(0, Math.min(most, Math.trunc(rightSlots || 0))) };
+    /** @type {Record<string, string[]>} */
+    const lanes = { "-1": [], "1": [] };
+    /** @type {Record<string, string[]>} */
+    const spill = { "-1": [], "0": [], "1": [] };
+    for (const key of Array.isArray(keys) ? keys : []) {
+        const pref = (preferred && preferred[key]) === 1 ? 1 : -1;
+        if (lanes[pref].length < cap[pref]) lanes[pref].push(key);
+        else if (lanes[-pref].length < cap[-pref]) lanes[-pref].push(key);
+        else spill[cap[pref] > 0 ? pref : cap[-pref] > 0 ? -pref : 0].push(key);
+    }
     /** @type {Record<string, number>} */
     const sides = {};
-    if (demand && demand.agents) sides.agents = -1;
-    const d = demand || {};
-    const held = (alert ? ["sys"] : []).concat(HELD_ORDER.filter(k => !(alert && k === "sys"))).filter(k => !!d[k]);
-    const pinned = alert === "crit" && held[0] === "sys";
-    const current = !held.length ? "" : pinned ? held[0] : held.includes(key) ? key : held[0];
-    if (current) sides[current] = 1;
-    return { sides, held, current, pinned, overflow: held.filter(k => k !== current) };
+    /** @type {Record<string, SlotStack>} */
+    const stacks = {};
+    /** @type {string[]} */
+    const overflow = [];
+    for (const side of [-1, 1]) {
+        const members = spill[side].length ? [/** @type {string} */ (lanes[side].pop())].concat(spill[side]) : [];
+        for (const k of lanes[side]) sides[k] = side;
+        if (members.length) stacks[side] = stackFrom(members, fronts && fronts[side]);
+    }
+    if (spill[0].length) stacks[0] = stackFrom(spill[0], fronts && fronts[0]);
+    for (const side of Object.keys(stacks)) {
+        const st = stacks[side];
+        sides[st.front] = Number(side);
+        for (const k of st.members) if (k !== st.front) overflow.push(k);
+    }
+    return { sides, stacks, overflow };
+}
+
+/** @param {string[]} members @param {string | undefined} want @returns {SlotStack} */
+function stackFrom(members, want) {
+    const index = Math.max(0, want ? members.indexOf(want) : 0);
+    return { members, front: members[index], index };
+}
+
+/** The stack (and its side) a capsule is in, or null. @param {SlotPlan} plan @param {string} key */
+export function stackOf(plan, key) {
+    const stacks = plan && plan.stacks ? plan.stacks : {};
+    for (const side of Object.keys(stacks)) {
+        const st = stacks[side];
+        if (st.members.indexOf(key) >= 0) return { side: Number(side), members: st.members, front: st.front, index: st.index };
+    }
+    return null;
+}
+
+/** Who comes to the front next (wrapping). @param {string[]} members @param {string} front @param {number} delta */
+export function nextFront(members, front, delta) {
+    if (!Array.isArray(members) || !members.length) return "";
+    const at = Math.max(0, members.indexOf(front));
+    return members[stepIndex(at, delta >= 0 ? 1 : -1, members.length)];
+}
+
+export const STACK_ROUTINE_MS = 4500;
+export const STACK_PRIORITY_MS = 9000;
+/** @param {string} key @param {string[]} urgent */
+export function stackDwell(key, urgent) {
+    return Array.isArray(urgent) && urgent.indexOf(key) >= 0 ? STACK_PRIORITY_MS : STACK_ROUTINE_MS;
 }
 
 /**
- * The next item of the right capsule's carousel (wraps; one item stays put).
- * @param {string[]} held
- * @param {string} current
- * @param {number} delta
+ * The stack takes turns only while nobody's looking at it closely and the
+ * screen is seen: not under the pointer, not with its card out, not locked,
+ * off or under the saver, and never with reduced motion.
+ * @param {{ on: boolean, atRest: boolean, hovered: boolean, card: boolean, locked: boolean, off: boolean, saver: boolean, reduceMotion: boolean, rehearsing?: boolean }} p
  */
-export function stepHeld(held, current, delta) {
-    if (!held || held.length <= 1) return held && held[0] || "";
-    const at = Math.max(0, held.indexOf(current));
-    return held[stepIndex(at, delta >= 0 ? 1 : -1, held.length)];
+export function stackTurns(p) {
+    return !!p.on && !!p.atRest && !p.hovered && !p.card && !p.locked && !p.off && !p.saver && !p.reduceMotion && !p.rehearsing;
+}
+
+/**
+ * The music capsule's edge, from its album art: a cool glass tint, never a
+ * white ring. Bright art is pulled further toward the glass and its alpha
+ * capped (0.32 down to 0.26); the halo stays off (music isn't asking).
+ * @param {number} r @param {number} g @param {number} b  0..1
+ * @returns {{ r: number, g: number, b: number, a: number }}
+ */
+export function calmTone(r, g, b) {
+    const c = [r, g, b].map(v => Math.max(0, Math.min(1, Number(v) || 0)));
+    const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    const bright = Math.max(0, Math.min(1, (lum - 0.5) / 0.5));
+    const glass = [0.56, 0.62, 0.72];
+    const t = 0.35 + 0.4 * bright;
+    const mixed = c.map((v, i) => v + (glass[i] - v) * t);
+    const top = Math.max(mixed[0], mixed[1], mixed[2]);
+    const k = top > 0.8 ? 0.8 / top : 1;
+    return { r: mixed[0] * k, g: mixed[1] * k, b: mixed[2] * k, a: 0.32 - 0.06 * bright };
 }

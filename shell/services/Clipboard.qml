@@ -33,26 +33,53 @@ Singleton {
     // ── Screen recording (bin/kuwai-rec), shown by the island ─────────────
     // recordSetup: the island's setup panel (source, audio, frame rate).
     property bool recordSetup: false
+    property real kuwaiRecSince: 0
+    property string kuwaiRecTarget: ""
+    property bool reaperRecDirReady: false
+    property real reaperRecSince: 0
+    property string reaperRecTarget: ""
+    property real reaperPendingSince: 0
+    property string reaperPendingTarget: ""
+    property string reaperRecPid: ""
     property real recSince: 0                  // epoch seconds while recording, else 0
     property string recTarget: ""
+    readonly property bool reaperRecording: kuwaiRecSince <= 0 && reaperRecSince > 0
+    function syncRecState() {
+        recSince = kuwaiRecSince > 0 ? kuwaiRecSince : reaperRecSince;
+        recTarget = kuwaiRecSince > 0 ? kuwaiRecTarget : reaperRecTarget;
+    }
+    function clearReaperRec() {
+        reaperPendingSince = 0;
+        reaperPendingTarget = "";
+        reaperRecSince = 0;
+        reaperRecTarget = "";
+        reaperRecPid = "";
+        syncRecState();
+    }
     property var recSaved: null                // { at, duration, path, thumb } just after a stop
     readonly property string recBin: Paths.bin + "/kuwai-rec"
+    readonly property string reaperBin: Paths.bin + "/kuwai-reaper"
     readonly property string recState: Paths.stateHome + "/kuwai/recording"
     function recordKey() {
-        if (recSince > 0) { recCmd.command = [recBin, "stop"]; recCmd.running = true; return; }
+        if (reaperRecording) { Apps.run([reaperBin, "stop"]); return; }
+        if (kuwaiRecSince > 0) { recCmd.command = [recBin, "stop"]; recCmd.running = true; return; }
         if (!recordSetup) { open = false; screen = Screens.screenNamed(Screens.focusedName); }
         recordSetup = !recordSetup;
     }
-    function startRecording(source, audio, fps) {
+    function startRecording(source, audio, fps, preset) {
         recordSetup = false;
-        recCmd.command = [recBin, "start", source, audio, String(fps)];
+        recCmd.command = [recBin, "start", source, audio, String(fps), preset || "sharp"];
         recStartLater.restart();                 // let the island fold away first (a region pick follows)
     }
-    function stopRecording() { recCmd.command = [recBin, "stop"]; recCmd.running = true; }
+    function stopRecording() {
+        if (reaperRecording) { Apps.run([reaperBin, "stop"]); return; }
+        recCmd.command = [recBin, "stop"];
+        recCmd.running = true;
+    }
     Timer { id: recStartLater; interval: 260; onTriggered: recCmd.running = true }
     Process { id: recCmd }
     // A crashed recorder cannot update its state file; check only while recording.
-    Timer { interval: Theme.panelPollMs; repeat: true; running: root.recSince > 0; onTriggered: { if (!recCheck.running) recCheck.running = true; } }
+    Timer { interval: Theme.panelPollMs; repeat: true; running: root.kuwaiRecSince > 0; onTriggered: { if (!recCheck.running) recCheck.running = true; } }
     Process { id: recCheck; command: [root.recBin, "status"] }
     FileView {
         path: root.recState
@@ -62,10 +89,64 @@ Singleton {
         onLoaded: {
             const raw = text().trim(), f = raw.includes("\t") ? raw.split("\t") : raw.split(/\s+/);
             const since = Number(f[1]), valid = f.length >= 4 && Number.isFinite(since) && since > 0;
-            root.recSince = valid ? since : 0;
-            root.recTarget = valid ? f[3] : "";
+            root.kuwaiRecSince = valid ? since : 0;
+            root.kuwaiRecTarget = valid ? f[3] : "";
+            root.recSince = root.kuwaiRecSince > 0 ? root.kuwaiRecSince : (root.reaperRecSince || 0);
+            root.recTarget = root.kuwaiRecSince > 0 ? root.kuwaiRecTarget : (root.reaperRecTarget || "");
         }
-        onLoadFailed: { root.recSince = 0; root.recTarget = ""; }
+        onLoadFailed: { root.kuwaiRecSince = 0; root.kuwaiRecTarget = ""; root.syncRecState(); }
+    }
+    Process {
+        running: true
+        command: ["mkdir", "-p", Paths.runtime + "/reaper"]
+        onExited: root.reaperRecDirReady = true
+    }
+    FileView {
+        id: reaperRecView
+        path: root.reaperRecDirReady ? Paths.runtime + "/reaper/recording.active" : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            const r = ClipState.parseReaperRecording(text(), Date.now() / 1000);
+            if (!r.active) { root.clearReaperRec(); return; }
+            if (r.pid) {
+                root.reaperPendingSince = r.since;
+                root.reaperPendingTarget = r.target;
+                root.reaperRecPid = r.pid;
+                reaperRecAlive.reload();
+                return;
+            }
+            root.reaperPendingSince = 0;
+            root.reaperPendingTarget = "";
+            root.reaperRecPid = "";
+            root.reaperRecSince = r.since;
+            root.reaperRecTarget = r.target;
+            root.syncRecState();
+        }
+        onLoadFailed: root.clearReaperRec()
+    }
+    FileView {
+        id: reaperRecAlive
+        path: root.reaperRecPid ? "/proc/" + root.reaperRecPid + "/cmdline" : ""
+        printErrors: false
+        onLoaded: {
+            if (!ClipState.reaperCmdlineAlive(text())) { root.clearReaperRec(); return; }
+            if (root.reaperPendingSince > 0) {
+                root.reaperRecSince = root.reaperPendingSince;
+                root.reaperRecTarget = root.reaperPendingTarget;
+                root.reaperPendingSince = 0;
+                root.reaperPendingTarget = "";
+                root.syncRecState();
+            }
+        }
+        onLoadFailed: root.clearReaperRec()
+    }
+    Timer {
+        interval: Theme.panelPollMs
+        repeat: true
+        running: root.reaperRecSince > 0 && root.reaperRecPid !== ""
+        onTriggered: reaperRecAlive.reload()
     }
     FileView {
         path: root.recState + "-saved"
@@ -112,6 +193,10 @@ Singleton {
     }
     property var times: ({})        // cliphist id → when it was copied (ms)
     property bool loaded: false
+    property var dictationItems: []
+    property string dictationState: "loading"
+    readonly property bool dictationBusy: dictationCommand.running
+    signal dictationActionDone(string action, bool ok)
 
     readonly property string bin: Paths.bin + "/kuwai-clip"
     readonly property string dataDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/kuwai-data/clipboard"
@@ -132,11 +217,16 @@ Singleton {
         if (open && (!filter || filter === startFilter)) { open = false; return; }
         startFilter = filter || "all";
         refresh();
+        target = { cls: "", title: "" };
         targetProbe.running = true;
-        // On the screen you're on: ask Hyprland (the shell's own idea of the
-        // focused screen can lag behind).
-        Screens.refresh(n => { root.screen = Screens.screenNamed(n); root.open = true; });
+        // Open at once where the shell thinks you are (a key pressed right after
+        // must find the panel); Hyprland's answer moves it if that lagged behind.
+        const seq = ++openSeq;
+        root.screen = Screens.focused;
+        root.open = true;
+        Screens.refresh(n => { if (seq === root.openSeq && root.open) root.screen = Screens.screenNamed(n); });
     }
+    property int openSeq: 0
 
     // Where ↵ will paste: the window that had focus when the panel opened.
     property var target: ({ cls: "", title: "" })
@@ -147,6 +237,9 @@ Singleton {
             onStreamFinished: {
                 try { const w = JSON.parse(text); root.target = { cls: w.class || "", title: w.title || "", address: w.address || "" }; }
                 catch (e) { root.target = { cls: "", title: "" }; }
+                const p = root.pendingPaste;
+                root.pendingPaste = null;
+                if (p) root.pasteTo(p);
             }
         }
     }
@@ -160,6 +253,37 @@ Singleton {
 
     // ── Reading ──────────────────────────────────────────────────────────
     function refresh() { if (!lister.running) lister.running = true; }
+    function refreshDictation() {
+        if (!dictationLister.running) dictationLister.running = true;
+    }
+    function dictationAction(action, id) {
+        if (dictationCommand.running) return;
+        dictationCommand.command = id ? [bin, "dictation", action, id] : [bin, "dictation", action];
+        dictationCommand.running = true;
+    }
+    Process {
+        id: dictationLister
+        command: [root.bin, "dictation", "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.dictationItems = JSON.parse(text).map(item =>
+                        Object.assign({ pin: "", kind: "text", dictation: true, secret: root.looksSecret(item.preview) }, item));
+                    root.dictationState = "ready";
+                } catch (err) {
+                    root.dictationItems = [];
+                    root.dictationState = "unavailable";
+                }
+            }
+        }
+    }
+    Process {
+        id: dictationCommand
+        onExited: code => {
+            root.dictationActionDone(command[2], code === 0);
+            root.refreshDictation();
+        }
+    }
     Process {
         id: lister
         command: [root.bin, "list"]
@@ -376,7 +500,13 @@ Singleton {
 
     // ── Actions ──────────────────────────────────────────────────────────
     function ref(e) { return e.pin !== "" ? "pin:" + e.pin : e.id; }
-    function paste(e) { const cls = target.cls || ""; const addr = target.address || ""; open = false; run(["paste", ref(e), cls, addr]); }
+    property var pendingPaste: null
+    function pasteTo(args) {
+        if (targetProbe.running) { pendingPaste = args; return; }
+        run(args.concat([target.cls || "", target.address || ""]));
+    }
+    function paste(e) { open = false; pasteTo(["paste", ref(e)]); }
+    function pasteDictation(e, field) { open = false; pasteTo(["paste-dictation", e.id, field]); }
     function copy(e) { open = false; run(["copy", ref(e)]); }
     function openWith(e) {
         open = false;
@@ -486,7 +616,7 @@ Singleton {
     function wipe() { commitHeld(); setRaw([]); run(["wipe"]); }
     // Edited or transformed text: copy it, or paste it where you were.
     function copyText(t) { open = false; run(["copy-text", t]); }
-    function pasteText(t) { const cls = target.cls || ""; const addr = target.address || ""; open = false; run(["paste-text", t, cls, addr]); }
+    function pasteText(t) { open = false; pasteTo(["paste-text", t]); }
     // Copied files, checked each time they're shown (moved? deleted?):
     // cb([{ path, name, exists, dir, type, size, pages, preview }]).
     property var fileInfo: ({})
@@ -572,6 +702,8 @@ Singleton {
             onExited: code => {
                 if (code === 3 && command[1] && command[1].startsWith("paste"))
                     Moments.show({ kind: "copied", glyph: "\u{f018f}", label: "Copied", value: "Its window has gone: paste it where you like", ring: -1, tone: Theme.textPrimary }, 2600);
+                if (code === 4 && command[1] === "paste-dictation")
+                    Moments.show({ kind: "error", glyph: "\u{f002c}", label: "Couldn’t paste dictation", ring: -1, tone: Theme.textPrimary }, 2600);
                 destroy();
                 root.refresh();
             }

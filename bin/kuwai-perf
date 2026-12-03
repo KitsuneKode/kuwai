@@ -1,0 +1,523 @@
+#!/usr/bin/env python3
+"""kuwai perf: what the desktop went through, recorded for a fixed time, to compare two setups.
+
+  kuwai perf run CASE [options] [-- WORKLOAD...]
+      records for --seconds (120), or until WORKLOAD exits when one is given without
+      --seconds, into ~/power-runs/<date>-<CASE>.txt
+  kuwai perf ab CASE_A CASE_B [--rounds N] [--set-a CMD] [--set-b CMD] [options] [-- WORKLOAD...]
+      alternates the two cases (A B, B A, A B, ...) so drift (heat, caches, a leak) hits both;
+      before each run it runs --set-a/--set-b (yours, through sh -c) or asks you to switch
+  kuwai perf compare FILE...
+      the summaries side by side, with each case's mean
+
+What it records, every --interval (1 s):
+  memory, CPU and I/O pressure (PSI) for the system, Hyprland's login scope and session.slice;
+  swap-ins and swap-outs, zswap traffic, direct reclaim (allocstall, pgscan_direct), kswapd,
+  refaults; swap and available memory; session.slice's memory.events (throttled, capped, killed);
+  frame times on every screen (lib/kuwai_frameprobe.py, one invisible 1x1 surface per screen
+  that animates like an app; --no-frames leaves the screens alone);
+  turbostat (package watts, busy %, MHz, temperature) only with --turbostat, through sudo.
+
+It changes nothing and needs no root; turbostat is the one reader that does, and says so."""
+import argparse
+import datetime
+import json
+import os
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PROC = Path(os.environ.get("KUWAI_PERF_PROC", "/proc"))
+SYS = Path(os.environ.get("KUWAI_PERF_SYS", "/sys"))
+CGROUP = Path(os.environ.get("KUWAI_PERF_CGROUP", "/sys/fs/cgroup"))
+PROBE = Path(os.environ.get("KUWAI_PERF_PROBE", str(ROOT / "lib/kuwai_frameprobe.py")))
+LAYER_SHELL = "/usr/lib/libgtk4-layer-shell.so"
+
+VMSTAT = ("pswpin", "pswpout", "zswpin", "zswpout", "zswpwb", "pgscan_direct", "pgsteal_direct",
+          "pgscan_kswapd", "pgsteal_kswapd", "workingset_refault_anon", "workingset_refault_file",
+          "pgmajfault", "compact_stall", "thp_fault_fallback", "oom_kill")
+EVENTS = ("high", "max", "oom", "oom_kill")
+
+
+def read(path):
+    try:
+        return Path(path).read_text()
+    except OSError:
+        return ""
+
+
+def psi(path):
+    out = {}
+    for line in read(path).splitlines():
+        kind, _, rest = line.partition(" ")
+        for field in rest.split():
+            k, _, v = field.partition("=")
+            try:
+                out[f"{kind}_{k}"] = float(v)
+            except ValueError:
+                pass
+    return out
+
+
+def vmstat():
+    out = {}
+    for line in read(PROC / "vmstat").splitlines():
+        k, _, v = line.partition(" ")
+        if k in VMSTAT or k.startswith("allocstall_"):
+            out[k] = int(v)
+    out["allocstall"] = sum(v for k, v in out.items() if k.startswith("allocstall_"))
+    return out
+
+
+def meminfo():
+    out = {}
+    for line in read(PROC / "meminfo").splitlines():
+        k, _, v = line.partition(":")
+        parts = v.split()
+        if parts:
+            out[k] = int(parts[0])
+    return out
+
+
+def kv(path):
+    out = {}
+    for line in read(path).splitlines():
+        k, _, v = line.partition(" ")
+        if v.strip().isdigit():
+            out[k] = int(v)
+    return out
+
+
+def hyprland_cgroup():
+    for d in PROC.glob("[0-9]*"):
+        if read(d / "comm").strip() == "Hyprland":
+            for line in read(d / "cgroup").splitlines():
+                if line.startswith("0::"):
+                    return CGROUP / line[3:].lstrip("/")
+    return None
+
+
+def session_slice():
+    uid = os.getuid()
+    p = CGROUP / f"user.slice/user-{uid}.slice/user@{uid}.service/session.slice"
+    return p if p.is_dir() else None
+
+
+def snapshot(groups):
+    snap = {"t": time.monotonic(), "vm": vmstat(), "mem": meminfo(),
+            "psi": {r: psi(PROC / "pressure" / r) for r in ("cpu", "memory", "io")}, "groups": {}}
+    for name, path in groups.items():
+        snap["groups"][name] = {"memory": psi(path / "memory.pressure"), "cpu": psi(path / "cpu.pressure"),
+                                "events": kv(path / "memory.events"),
+                                "current": int(read(path / "memory.current").strip() or 0),
+                                "swap": int(read(path / "memory.swap.current").strip() or 0)}
+    return snap
+
+
+def pct(a, b, dt):
+    return round(100.0 * (b - a) / (dt * 1e6), 3) if dt > 0 else 0.0
+
+
+def percentile(sorted_values, q):
+    if not sorted_values:
+        return 0.0
+    i = min(len(sorted_values) - 1, max(0, int(round(q * (len(sorted_values) - 1)))))
+    return sorted_values[i]
+
+
+def frame_stats(name, data):
+    iv = sorted(data.get("intervals_ms") or [])
+    if not iv:
+        return {}
+    med = percentile(iv, 0.5)
+    refresh = data.get("refresh_ms") or 0.0
+    key = re.sub(r"[^A-Za-z0-9]+", "_", name)
+    return {
+        f"frames.{key}.n": len(iv),
+        f"frames.{key}.refresh_ms": refresh,
+        f"frames.{key}.p50_ms": med,
+        f"frames.{key}.p95_ms": percentile(iv, 0.95),
+        f"frames.{key}.p99_ms": percentile(iv, 0.99),
+        f"frames.{key}.max_ms": iv[-1],
+        f"frames.{key}.over_2x_median": sum(1 for v in iv if v > 2 * med),
+        f"frames.{key}.over_50ms": sum(1 for v in iv if v > 50),
+    }
+
+
+def summarise(first, last, frames, workload, turbo):
+    dt = last["t"] - first["t"]
+    s = {"seconds": round(dt, 1)}
+    for r in ("cpu", "memory", "io"):
+        a, b = first["psi"][r], last["psi"][r]
+        for kind in ("some", "full"):
+            if f"{kind}_total" in a and f"{kind}_total" in b:
+                s[f"psi.{r}.{kind}_pct"] = pct(a[f"{kind}_total"], b[f"{kind}_total"], dt)
+    for k in sorted(last["vm"]):
+        s[f"vm.{k}"] = last["vm"][k] - first["vm"].get(k, 0)
+    m0, m1 = first["mem"], last["mem"]
+    if "SwapTotal" in m1:
+        s["swap_used_mib.start"] = (m0.get("SwapTotal", 0) - m0.get("SwapFree", 0)) // 1024
+        s["swap_used_mib.end"] = (m1["SwapTotal"] - m1.get("SwapFree", 0)) // 1024
+    if "MemAvailable" in m1:
+        s["mem_available_mib.end"] = m1["MemAvailable"] // 1024
+    for name in last["groups"]:
+        g0, g1 = first["groups"][name], last["groups"][name]
+        for res in ("memory", "cpu"):
+            for kind in ("some", "full"):
+                k = f"{kind}_total"
+                if k in g0[res] and k in g1[res]:
+                    s[f"{name}.{res}.{kind}_pct"] = pct(g0[res][k], g1[res][k], dt)
+        for e in EVENTS:
+            if e in g1["events"]:
+                s[f"{name}.events.{e}"] = g1["events"][e] - g0["events"].get(e, 0)
+        s[f"{name}.ram_mib.end"] = g1["current"] // 1048576
+        s[f"{name}.swap_mib.end"] = g1["swap"] // 1048576
+    for name, data in sorted((frames or {}).get("monitors", {}).items()):
+        s.update(frame_stats(name, data))
+    if workload:
+        s["workload.exit"] = workload["exit"]
+        s["workload.seconds"] = workload["seconds"]
+    s.update(turbo or {})
+    return s
+
+
+def header(case, seconds, groups):
+    rows = [f"case: {case}", f"started: {datetime.datetime.now().isoformat(timespec='seconds')}",
+            f"kernel: {read(PROC / 'sys/kernel/osrelease').strip()}",
+            f"swappiness: {read(PROC / 'sys/vm/swappiness').strip()}",
+            f"swappiness_source: {read('/run/kuwai/swappiness').strip() or '-'}",
+            f"zswap: {read(SYS / 'module/zswap/parameters/enabled').strip() or '-'}",
+            f"thp: {read(SYS / 'kernel/mm/transparent_hugepage/enabled').strip() or '-'}",
+            f"cpuidle_governor: {read(SYS / 'devices/system/cpu/cpuidle/current_governor').strip() or '-'}",
+            f"platform_profile: {read(SYS / 'firmware/acpi/platform_profile').strip() or '-'}",
+            f"epp: {read(SYS / 'devices/system/cpu/cpu0/cpufreq/energy_performance_preference').strip() or '-'}",
+            f"ac_online: {next((read(p / 'online').strip() for p in sorted((SYS / 'class/power_supply').glob('A*')) if (p / 'online').exists()), '-')}"]
+    for line in read(PROC / "swaps").splitlines()[1:]:
+        f = line.split()
+        if len(f) >= 5:
+            rows.append(f"swap: {f[0]} size={int(f[2]) // 1024}MiB used={int(f[3]) // 1024}MiB prio={f[4]}")
+    for name, path in groups.items():
+        rows.append(f"cgroup.{name}: {path}")
+        for prop in ("memory.low", "memory.high", "memory.max", "memory.swap.max", "cpu.weight"):
+            v = read(path / prop).strip()
+            if v:
+                rows.append(f"cgroup.{name}.{prop}: {v}")
+    if shutil.which("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        try:
+            mons = json.loads(subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True, text=True, timeout=5).stdout or "[]")
+            for m in mons:
+                rows.append(f"monitor: {m.get('name')} {m.get('width')}x{m.get('height')}@{round(m.get('refreshRate', 0), 2)} vrr={m.get('vrr')}")
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    return rows
+
+
+def out_path(out_dir, case):
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "-", case).strip("-.") or "case"
+    base = out_dir / f"{datetime.date.today().isoformat()}-{safe}"
+    p = base.with_suffix(".txt")
+    n = 2
+    while p.exists():
+        p = Path(f"{base}-{n}.txt")
+        n += 1
+    return p
+
+
+def start_probe(seconds, monitors, log):
+    if not PROBE.exists() or not os.environ.get("WAYLAND_DISPLAY"):
+        return None, "frames: skipped (no Wayland session)"
+    env = dict(os.environ)
+    if Path(LAYER_SHELL).exists():
+        env["LD_PRELOAD"] = (LAYER_SHELL + " " + env.get("LD_PRELOAD", "")).strip()
+    cmd = [sys.executable, str(PROBE), "--seconds", str(seconds)]
+    for m in monitors:
+        cmd += ["--monitor", m]
+    placed = "as an app (app.slice)"
+    if shutil.which("systemd-run") and subprocess.run(["systemctl", "--user", "show-environment"], capture_output=True).returncode == 0:
+        cmd = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=app.slice",
+               "--description=kuwai perf frame probe", "--"] + cmd
+    else:
+        placed = "in this terminal's cgroup"
+    proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=log, text=True)
+    return proc, f"frames: probe on every screen, {placed}"
+
+
+def start_turbostat(interval, log):
+    if not shutil.which("turbostat"):
+        return None, "turbostat: skipped (not installed)"
+    cmd = ["turbostat", "--quiet", "--Summary", "--show", "Busy%,Bzy_MHz,PkgWatt,CorWatt,GFXWatt,PkgTmp",
+           "--interval", str(interval)]
+    if os.geteuid() != 0:
+        if subprocess.run(["sudo", "-v"]).returncode != 0:
+            return None, "turbostat: skipped (sudo refused)"
+        cmd = ["sudo", "-n"] + cmd
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    return proc, "turbostat: running through sudo" if os.geteuid() != 0 else "turbostat: running"
+
+
+def stop(proc):
+    if proc is None:
+        return ""
+    if proc.poll() is None:
+        try:
+            if proc.pid == os.getpgid(proc.pid):
+                os.killpg(proc.pid, signal.SIGINT)
+            else:
+                proc.send_signal(signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            proc.terminate()
+    try:
+        out, _ = proc.communicate(timeout=10)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out, _ = proc.communicate()
+    return out or ""
+
+
+def turbostat_summary(text):
+    rows = [l.split() for l in text.splitlines() if l.strip()]
+    head = next((r for r in rows if "PkgWatt" in r or "Busy%" in r), None)
+    if not head:
+        return {}
+    data = [r for r in rows if r != head and len(r) == len(head)]
+    out = {}
+    for i, col in enumerate(head):
+        vals = []
+        for r in data:
+            try:
+                vals.append(float(r[i]))
+            except ValueError:
+                pass
+        if vals:
+            out[f"turbostat.{col}.mean"] = round(sum(vals) / len(vals), 2)
+            out[f"turbostat.{col}.max"] = round(max(vals), 2)
+    return out
+
+
+def record(case, args, workload_cmd):
+    out_dir = Path(args.out).expanduser() if args.out else Path.home() / "power-runs"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_path(out_dir, case)
+    groups = {}
+    h = hyprland_cgroup()
+    if h is not None:
+        groups["hyprland"] = h
+    s = session_slice()
+    if s is not None:
+        groups["session"] = s
+    until_workload = bool(workload_cmd) and args.seconds is None
+    seconds = args.seconds if args.seconds is not None else (3600 if until_workload else 120)
+    notes = []
+    log = tempfile.TemporaryFile(mode="w+")
+    probe, note = (None, "frames: skipped (--no-frames)") if args.no_frames else start_probe(seconds + 5, args.monitor, log)
+    notes.append(note)
+    turbo, note = start_turbostat(max(1, int(args.interval * 5)), log) if args.turbostat else (
+        None, "turbostat: skipped (needs root; add --turbostat to run it through sudo)")
+    notes.append(note)
+    if probe is not None:
+        time.sleep(1.0)
+    rows = header(case, seconds, groups) + notes
+    first = prev = snapshot(groups)
+    samples = []
+    started = time.monotonic()
+    work = subprocess.Popen(workload_cmd) if workload_cmd else None
+    workload = None
+    print(f"kuwai perf: recording {case} for {'the workload' if until_workload else f'{seconds:g} s'} → {path}", file=sys.stderr)
+    try:
+        while True:
+            time.sleep(args.interval)
+            cur = snapshot(groups)
+            dt = cur["t"] - prev["t"]
+            row = {"t": round(cur["t"] - started, 1),
+                   "mem_some%": pct(prev["psi"]["memory"].get("some_total", 0), cur["psi"]["memory"].get("some_total", 0), dt),
+                   "mem_full%": pct(prev["psi"]["memory"].get("full_total", 0), cur["psi"]["memory"].get("full_total", 0), dt),
+                   "cpu_some%": pct(prev["psi"]["cpu"].get("some_total", 0), cur["psi"]["cpu"].get("some_total", 0), dt),
+                   "io_full%": pct(prev["psi"]["io"].get("full_total", 0), cur["psi"]["io"].get("full_total", 0), dt),
+                   "swpin": cur["vm"].get("pswpin", 0) - prev["vm"].get("pswpin", 0),
+                   "swpout": cur["vm"].get("pswpout", 0) - prev["vm"].get("pswpout", 0),
+                   "zswpin": cur["vm"].get("zswpin", 0) - prev["vm"].get("zswpin", 0),
+                   "allocstall": cur["vm"].get("allocstall", 0) - prev["vm"].get("allocstall", 0),
+                   "scan_direct": cur["vm"].get("pgscan_direct", 0) - prev["vm"].get("pgscan_direct", 0),
+                   "avail_mib": cur["mem"].get("MemAvailable", 0) // 1024}
+            if "hyprland" in cur["groups"]:
+                g0, g1 = prev["groups"]["hyprland"]["memory"], cur["groups"]["hyprland"]["memory"]
+                row["hypr_mem_full%"] = pct(g0.get("full_total", 0), g1.get("full_total", 0), dt)
+            samples.append(row)
+            prev = cur
+            if work is not None and workload is None and work.poll() is not None:
+                workload = {"exit": work.returncode, "seconds": round(time.monotonic() - started, 1)}
+                if until_workload:
+                    break
+            if not until_workload and cur["t"] - started >= seconds:
+                break
+    except KeyboardInterrupt:
+        notes.append("stopped early (Ctrl+C)")
+    finally:
+        if work is not None and work.poll() is None:
+            if until_workload:
+                work.terminate()
+            work.wait()
+            workload = workload or {"exit": work.returncode, "seconds": round(time.monotonic() - started, 1)}
+        frames_text = stop(probe)
+        turbo_text = stop(turbo)
+    try:
+        frames = json.loads(frames_text.strip().splitlines()[-1]) if frames_text.strip() else {}
+    except ValueError:
+        frames = {}
+    if frames.get("error"):
+        rows.append(f"frames: {frames['error']}")
+    summary = summarise(first, prev, frames, workload, turbostat_summary(turbo_text))
+    with path.open("w") as f:
+        f.write(f"# kuwai perf · {case}\n")
+        for r in rows:
+            f.write(r + "\n")
+        if workload_cmd:
+            f.write("workload: " + shlex.join(workload_cmd) + "\n")
+        f.write("\n[summary]\n")
+        for k, v in summary.items():
+            f.write(f"{k} = {v}\n")
+        f.write("\n[samples]\n")
+        if samples:
+            cols = list(samples[0])
+            f.write("  ".join(cols) + "\n")
+            for r in samples:
+                f.write("  ".join(str(r.get(c, "")) for c in cols) + "\n")
+        if turbo_text.strip():
+            f.write("\n[turbostat]\n" + turbo_text.strip() + "\n")
+        for name, data in sorted(frames.get("monitors", {}).items()):
+            f.write(f"\n[frames {name}]\n")
+            f.write("intervals_ms: " + " ".join(str(v) for v in data.get("intervals_ms", [])) + "\n")
+            if data.get("presented_ms"):
+                f.write("presented_ms: " + " ".join(str(v) for v in data["presented_ms"]) + "\n")
+    print(str(path))
+    return path
+
+
+def read_summary(path):
+    case, out, inside = "", {}, False
+    for line in Path(path).read_text().splitlines():
+        if line.startswith("case: "):
+            case = line[6:].strip()
+        elif line == "[summary]":
+            inside = True
+        elif line.startswith("["):
+            inside = False
+        elif inside and " = " in line:
+            k, _, v = line.partition(" = ")
+            try:
+                out[k] = float(v)
+            except ValueError:
+                pass
+    return case, out
+
+
+KEY_ORDER = ("psi.memory.full_pct", "psi.memory.some_pct", "psi.cpu.some_pct", "psi.io.full_pct",
+             "hyprland.memory.full_pct", "session.memory.full_pct", "vm.pswpin", "vm.pswpout",
+             "vm.zswpin", "vm.zswpwb", "vm.allocstall", "vm.pgscan_direct", "vm.workingset_refault_anon",
+             "session.events.high", "session.events.oom_kill", "workload.seconds")
+
+
+def compare(files):
+    runs = [read_summary(f) for f in files]
+    cases = []
+    for c, _ in runs:
+        if c not in cases:
+            cases.append(c)
+    keys = [k for k in KEY_ORDER if any(k in s for _, s in runs)]
+    keys += sorted({k for _, s in runs for k in s if k.startswith("frames.") and k.endswith(("p50_ms", "p99_ms", "max_ms", "over_50ms"))})
+    keys += sorted({k for _, s in runs for k in s if k.startswith("turbostat.") and k.endswith(".mean")})
+    width = max([len(k) for k in keys] + [10])
+    print(" " * width + "".join(f"{c[:16]:>18}" for c in cases))
+    for k in keys:
+        cells = []
+        for c in cases:
+            vals = [s[k] for cc, s in runs if cc == c and k in s]
+            cells.append(f"{sum(vals) / len(vals):>12.2f} (n={len(vals)})" if vals else f"{'-':>18}")
+        print(f"{k:<{width}}" + "".join(f"{x:>18}" for x in cells))
+    return 0
+
+
+def order(rounds):
+    out = []
+    for i in range(rounds):
+        out += ["A", "B"] if i % 2 == 0 else ["B", "A"]
+    return out
+
+
+def switch(label, case, cmd):
+    if cmd:
+        print(f"kuwai perf: switching to {case}: {cmd}", file=sys.stderr)
+        if subprocess.run(["sh", "-c", cmd]).returncode != 0:
+            print(f"kuwai perf: switching to {case} failed; stopping", file=sys.stderr)
+            return False
+        return True
+    if not sys.stdin.isatty():
+        print(f"kuwai perf: set up {case} by hand, or give --set-{label.lower()} CMD", file=sys.stderr)
+        return False
+    input(f"Set up case {label} ({case}), then press Enter… ")
+    return True
+
+
+def main(argv):
+    workload = []
+    if "--" in argv:
+        i = argv.index("--")
+        argv, workload = argv[:i], argv[i + 1:]
+    ap = argparse.ArgumentParser(prog="kuwai perf", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def run_options(p):
+        p.add_argument("--seconds", type=float, default=None, help="how long to record (default 120, or until the workload exits)")
+        p.add_argument("--interval", type=float, default=1.0, help="seconds between samples (1)")
+        p.add_argument("--out", default="", help="folder for the reports (~/power-runs)")
+        p.add_argument("--no-frames", action="store_true", help="don't put the frame probe on the screens")
+        p.add_argument("--monitor", action="append", default=[], help="probe only this screen (repeatable)")
+        p.add_argument("--turbostat", action="store_true", help="also run turbostat through sudo (asks for the password first)")
+
+    r = sub.add_parser("run", help="record one case")
+    r.add_argument("case")
+    run_options(r)
+    ab = sub.add_parser("ab", help="alternate two cases")
+    ab.add_argument("case_a")
+    ab.add_argument("case_b")
+    ab.add_argument("--rounds", type=int, default=2, help="pairs of runs, alternating order (2: A B B A)")
+    ab.add_argument("--set-a", default="", help="command that switches to case A (run through sh -c)")
+    ab.add_argument("--set-b", default="", help="command that switches to case B")
+    ab.add_argument("--settle", type=float, default=10.0, help="seconds to wait after switching (10)")
+    run_options(ab)
+    c = sub.add_parser("compare", help="summaries side by side")
+    c.add_argument("files", nargs="+")
+    args = ap.parse_args(argv)
+
+    if args.cmd == "compare":
+        return compare(args.files)
+    if args.interval <= 0 or (args.seconds is not None and args.seconds <= 0):
+        ap.error("--seconds and --interval are positive")
+    if args.cmd == "run":
+        record(args.case, args, workload)
+        return 0
+    if args.rounds < 1:
+        ap.error("--rounds is at least 1")
+    files = []
+    for label in order(args.rounds):
+        case = args.case_a if label == "A" else args.case_b
+        if not switch(label, case, args.set_a if label == "A" else args.set_b):
+            return 1
+        time.sleep(args.settle)
+        files.append(str(record(case, args, workload)))
+    print("", file=sys.stderr)
+    return compare(files)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except KeyboardInterrupt:
+        sys.exit(130)

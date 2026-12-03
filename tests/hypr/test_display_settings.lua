@@ -60,4 +60,24 @@ local D2, K2 = (function()
 	return D, K
 end)()
 assert(scales["DP-3"] == 1.5, "a saved scale is applied when the rule is registered")
+
+local D3, K3 = fresh()
+K3.state["screen.dp-3.scale"] = "1.25"
+K3.state["screen.dp-3.rate"] = "120"
+modes, scales = {}, {}
+assert(type(handlers["monitor.added"]) == "function", "monitor.added handler registered")
+handlers["monitor.added"]({ name = "DP-3" })
+assert(scales["DP-3"] == 1.25 and modes["DP-3"] == "2560x1440@120", "hotplug reapplies saved scale and rate overrides")
+
+local D4, K4 = fresh()
+local EXT_A = { name = "DP-5", description = "Monitor A", refresh_rate = 144, scale = 1, x = 0, y = 0, width = 2560, height = 1440, available_modes = {
+	{ width = 2560, height = 1440, refresh_rate = 144 } } }
+local EXT_B = { name = "DP-5", description = "Monitor B", refresh_rate = 60, scale = 1.5, x = 0, y = 0, width = 3840, height = 2160, available_modes = {
+	{ width = 3840, height = 2160, refresh_rate = 60 } } }
+local current_mons = { EXT_A }
+_G.hl.get_monitors = function() return current_mons end
+assert(kuwai.screen("DP-5", "scale", "1.25"):find("scale 1.25"))
+current_mons = { EXT_B }
+assert(kuwai.screen("DP-5", "reset"):find("3840x2160@60"), "unruled baseline isolates distinct monitors on same port")
+
 print("display settings pass")

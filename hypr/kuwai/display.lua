@@ -200,12 +200,28 @@ end
 local unruled = {}
 local applied_screens = {}
 
+local function unruled_key(m)
+	return (m.name or "") .. "|" .. (m.description or "")
+end
+
 local function unruled_base(m)
-	if not unruled[m.name] then
+	local uk = unruled_key(m)
+	if not unruled[uk] then
 		local mode
 		if m.width and m.height then
-			if m.refresh_rate and m.refresh_rate > 0 then
-				mode = ("%dx%d@%d"):format(m.width, m.height, math.floor(m.refresh_rate + 0.5))
+			local hz = m.refresh_rate and m.refresh_rate > 0 and math.floor(m.refresh_rate + 0.5) or 0
+			local cur_preset = D.current()
+			if cur_preset == "battery" or cur_preset == "movie" then
+				local best = hz
+				for _, am in ipairs(m.available_modes or {}) do
+					if am.width == m.width and am.height == m.height and am.refresh_rate and am.refresh_rate > best then
+						best = math.floor(am.refresh_rate + 0.5)
+					end
+				end
+				hz = best
+			end
+			if hz > 0 then
+				mode = ("%dx%d@%d"):format(m.width, m.height, hz)
 			else
 				mode = ("%dx%d"):format(m.width, m.height)
 			end
@@ -213,10 +229,10 @@ local function unruled_base(m)
 			mode = "preferred"
 		end
 		local pos = (m.x ~= nil and m.y ~= nil) and ("%dx%d"):format(m.x, m.y) or "auto"
-		unruled[m.name] = { output = m.name, mode = mode, position = pos, scale = m.scale or "auto" }
+		unruled[uk] = { output = m.name, mode = mode, position = pos, scale = m.scale or "auto" }
 	end
 	local spec = {}
-	for k, v in pairs(unruled[m.name]) do
+	for k, v in pairs(unruled[uk]) do
 		spec[k] = v
 	end
 	return spec
@@ -543,14 +559,28 @@ function kuwai.screens_json()
 	return "[" .. table.concat(out, ",") .. "]"
 end
 
-hl.on("hyprland.start", function()
+local function apply_saved_overrides(target)
 	local mons = hl.get_monitors() or {}
 	for _, m in ipairs(mons) do
-		local k = screen_key(m, rule_for(m), mons)
-		if K.state[k .. ".scale"] or K.state[k .. ".rate"] then
-			apply_override(m)
+		if not target or m.name == target or m == target then
+			local k = screen_key(m, rule_for(m), mons)
+			if K.state[k .. ".scale"] or K.state[k .. ".rate"] then
+				apply_override(m)
+			end
 		end
 	end
+end
+
+hl.on("hyprland.start", function()
+	apply_saved_overrides(nil)
+end)
+
+hl.on("monitor.added", function(m)
+	if K.shutting_down then
+		return
+	end
+	local name = type(m) == "table" and m.name or (type(m) == "string" and m or nil)
+	apply_saved_overrides(name)
 end)
 
 return D

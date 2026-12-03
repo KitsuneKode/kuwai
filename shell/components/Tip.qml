@@ -79,9 +79,9 @@ Item {
                 radius: Math.min(Theme.r3, height / 2)
                 opacity: tip.k
                 y: Theme.reduceMotion ? 0 : (1 - tip.k) * (tip.below ? -3 : 3)
-                color: Qt.rgba(0.11, 0.11, 0.13, 0.98)
+                color: Theme.glassTintElevated
                 border.width: 1
-                border.color: Theme.edge(1)
+                border.color: Theme.menuEdge
                 // Measure the widest unwrapped line independently of elision.
                 Label {
                     id: naturalText

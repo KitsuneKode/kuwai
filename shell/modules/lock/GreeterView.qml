@@ -55,7 +55,7 @@ Item {
     // reduced motion), `f` how visible.
     Spring { id: focusSpring; tier: Theme.springSlow; target: view.asking || view.lock.checking ? 1 : 0 }
     readonly property real f: Math.max(0, Math.min(1, focusSpring.value))
-    readonly property real fp: move ? focusSpring.value : (asking ? 1 : 0)
+    readonly property real fp: move ? focusSpring.value : (asking || view.lock.checking ? 1 : 0)
     function mix(a, b, t) { return a + (b - a) * t; }
 
     // ── Choreography ─────────────────────────────────────────────────────
@@ -105,7 +105,7 @@ Item {
         entry.focusField();
         if (!preview) focusGrab.arm();
     }
-    FocusGrabber { id: focusGrab; target: entry }
+    FocusGrabber { id: focusGrab; target: view.preview ? null : entry.inputField }
     // A goodbye quiets everything under it.
     function shown(t) { return t * (1 - leave) * (1 - bye.tIn); }
     function lift(t) { return ((1 - t) * 12 - leave * 10) * move; }
@@ -131,6 +131,7 @@ Item {
             visible: view.f > 0.01
             opacity: view.f
             layer.enabled: true
+            layer.smooth: true
             Image {
                 id: wallSmall
                 anchors.fill: parent
@@ -287,6 +288,7 @@ Item {
                 scale: 0.96 + 0.04 * Math.min(1, view.fp)
                 lock: view.lock
                 preview: view.preview
+                asking: view.asking
                 accent: view.accent
                 onActivity: view.ask()
                 onDismissed: view.asking = false
@@ -341,7 +343,7 @@ Item {
             }
             view.revealAt = avatar.mapToItem(view, avatar.width / 2, avatar.height / 2);
             outro.start();
-            if (desk.status === Image.Ready) reveal.start();
+            if (desk.status === Image.Ready || !view.lock.desktopWall) reveal.start();
         }
     }
     Rectangle { anchors.fill: parent; color: Theme.desktop; opacity: desk.status === Image.Ready ? 0 : view.leave }   // no wallpaper: the desktop as it is
@@ -357,20 +359,20 @@ Item {
             sourceSize: Qt.size(Theme.screenSize(Screen, "width", 1920), Theme.screenSize(Screen, "height", 1080))
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
-            onStatusChanged: if (status === Image.Ready && view.lock.leaving && outro.running && !reveal.running && view.tReveal === 0) reveal.start()
+            onStatusChanged: if (status === Image.Ready && view.lock.leaving && !reveal.running && view.tReveal === 0) reveal.start()
         }
     }
     ShaderEffectSource {
         id: deskTex
-        sourceItem: view.tReveal > 0 ? deskBox : null
-        live: view.tReveal > 0 && view.tReveal < 1
+        sourceItem: view.tReveal > 0 && desk.status === Image.Ready ? deskBox : null
+        live: view.tReveal > 0 && view.tReveal < 1 && desk.status === Image.Ready
         hideSource: true
         visible: false
     }
     ShaderEffect {
         id: hole
         anchors.fill: parent
-        visible: view.tReveal > 0
+        visible: view.tReveal > 0 && desk.status === Image.Ready
         property var source: deskTex
         property color accent: view.accent
         property vector2d size: Qt.vector2d(width, height)

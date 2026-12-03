@@ -17,8 +17,9 @@ Item {
         source: face.still !== "" && !face.longDark ? face.still : ""
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
-        sourceSize: Qt.size(Math.min(face.width, 1920), Math.min(face.height, 1080))
-        scale: 1.06
+        cache: false
+        sourceSize: Qt.size(Math.min(face.width, 2560), Math.min(face.height, 1440))
+        scale: face.zoom ? 1.06 : 1
         NumberAnimation on scale {
             running: face.zoom && face.still !== "" && !Theme.reduceMotion
             from: 1.06; to: 1.12; duration: Theme.saverZoomMs

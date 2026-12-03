@@ -1,0 +1,16 @@
+[Unit]
+Description=kuwai Screen Time recorder (session-scoped, survives shell reloads)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/kuwai/bin/kuwai-screentime watch
+Restart=on-failure
+RestartSec=3
+Slice=background.slice
+CPUWeight=10
+IOWeight=10
+
+[Install]
+WantedBy=graphical-session.target

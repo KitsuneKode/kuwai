@@ -25,7 +25,7 @@ _HOME_SECRETS = (
 )
 _CONFIG_SECRETS = (
     "kuwai/secrets", "kuwai/feeds", "chromium", "google-chrome", "BraveSoftware",
-    "gh", "gcloud", "op", "rclone", "Cursor", "devin", "sops", "age",
+    "gh", "gcloud", "op", "rclone", "Cursor", "devin", "sops", "age", "voxtype/memory.md",
 )
 _DATA_SECRETS = (
     "keyrings", "kwalletd", "devin", "fish/fish_history", "kuwai-data/clipboard",

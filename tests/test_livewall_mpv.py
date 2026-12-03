@@ -167,6 +167,17 @@ def test_can_play_needs_mpvpaper(tmp_path):
     assert r.returncode != 0
 
 
+def test_shell_prepares_the_state_file_without_overwriting_a_selection(tmp_path):
+    env, _, _ = setup(tmp_path)
+    last = tmp_path / "state/live-wallpaper/last"
+    assert not last.exists()
+    assert lw(env, "prepare").returncode == 0
+    assert last.read_text() == ""
+    last.write_text("/videos/pond.mp4")
+    assert lw(env, "prepare").returncode == 0
+    assert last.read_text() == "/videos/pond.mp4"
+
+
 def test_play_starts_one_player_per_screen_then_stop_ends_it(tmp_path):
     env, log, sock = setup(tmp_path)
     video = tmp_path / "loop.mp4"

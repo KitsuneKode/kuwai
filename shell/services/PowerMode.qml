@@ -39,6 +39,7 @@ Singleton {
     property var expect: null
     property string previous: ""
     property real autoAt: 0
+    readonly property bool pending: Settings.powerAuto && loadedSituation && !daemonUp && Power.SITUATIONS.includes(sit) && previous !== sit
     function switchedLately() { return Date.now() - autoAt < 6000; }
 
     function set(id) {
@@ -52,21 +53,30 @@ Singleton {
 
     function apply(cause) {
         if (pinned || !loadedSituation) return;
-        const want = Power.plan({ auto: Settings.powerAuto, available: available, sit: sit, previous: previous, profile: profile, prefs: prefs });
-        if (sit !== previous) {
-            previous = sit;
-            sitFile.setText(sit + "\n");
+        const next = Power.step({ auto: Settings.powerAuto, available: available, sit: sit, previous: previous, profile: profile, prefs: prefs });
+        if (!next.want) {
+            if (next.record) {
+                previous = sit;
+                sitFile.setText(sit + "\n");
+            }
+            return;
         }
-        if (!want) return;
-        expect = { profile: want, at: Date.now() };
+        expect = { profile: next.want, sit: next.record ? sit : "", at: Date.now() };
         autoAt = Date.now();
-        console.info("[power] " + cause + ": " + sit + " → " + want);
-        PowerProfiles.profile = levels[Power.PROFILES.indexOf(want)];
+        console.info("[power] " + cause + ": " + sit + " → " + next.want);
+        PowerProfiles.profile = levels[Power.PROFILES.indexOf(next.want)];
     }
 
     function heard(cause) {
         const mine = Power.ours(expect, profile, Date.now());
-        if (mine) { expect = null; return; }
+        if (mine) {
+            if (expect && expect.sit && expect.sit !== previous) {
+                previous = expect.sit;
+                sitFile.setText(expect.sit + "\n");
+            }
+            expect = null;
+            return;
+        }
         const remember = Power.learn({ auto: Settings.powerAuto, available: available, sit: sit, profile: profile, prefs: prefs, ours: false });
         if (remember) Settings.set(remember.key, remember.value);
         say(cause);
@@ -131,11 +141,29 @@ Singleton {
         onTriggered: { nvPower.reload(); nvRuntime.reload(); }
     }
 
+    property bool reprobe: false
     Process {
         id: probe
         command: ["busctl", "--system", "status", "org.freedesktop.UPower.PowerProfiles"]
         running: true
-        onExited: code => { root.daemonUp = code === 0; }
+        onExited: code => {
+            const up = code === 0;
+            const became = up && !root.daemonUp;
+            root.daemonUp = up;
+            if (!up && root.reprobe) { root.reprobe = false; probe.running = true; return; }
+            root.reprobe = false;
+            if (became && root.loadedSituation) { settle.interval = 1500; settle.restart(); }
+        }
     }
-    function recheck() { if (!probe.running) probe.running = true; gpuFile.reload(); fwFile.reload(); }
+    Process {
+        id: waiter
+        command: ["setpriv", "--pdeathsig", "KILL", "--", "gdbus", "wait", "--system", "--timeout", "0", "org.freedesktop.UPower.PowerProfiles"]
+        running: root.pending && !root.daemonUp && !root.pinned
+        onExited: code => {
+            if (code !== 0) return;
+            if (probe.running) root.reprobe = true;
+            else probe.running = true;
+        }
+    }
+    function recheck() { if (probe.running) root.reprobe = true; else probe.running = true; gpuFile.reload(); fwFile.reload(); }
 }

@@ -56,7 +56,10 @@ Singleton {
         onExited: (code, status) => root.ownerChecked(code)
     }
     Connections { target: Settings; function onIdleOwnerChanged() { root.reconcileOwner(); } }
-    Component.onCompleted: Qt.callLater(root.reconcileOwner)
+    Component.onCompleted: {
+        Qt.callLater(root.reconcileOwner);
+        Qt.callLater(root.syncScreenTime);
+    }
     Timer {
         interval: 5000; repeat: true; running: Settings.idleOwner === "hypridle"
         onTriggered: {
@@ -69,6 +72,13 @@ Singleton {
     readonly property bool dictating: Activities.voxBusy && dictationLive
     readonly property bool fullscreen: Hyprland.workspaces.values.some(w => w.hasFullscreen
         && Hyprland.monitors.values.some(m => m.activeWorkspace === w))
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "fullscreen" || event.name === "workspace" || event.name === "workspacev2")
+                Hyprland.refreshWorkspaces();
+        }
+    }
     readonly property bool inCall: Activities.micInUse || Activities.camInUse
     readonly property bool awake: dictating || fullscreen || inCall || appHeld || (Platform.omarchy && Omarchy.stayAwake)
     readonly property bool held: Caffeine.on || awake
@@ -192,9 +202,20 @@ Singleton {
         onIsIdleChanged: root.syncScreens()
         onEnabledChanged: root.syncScreens()
     }
+    property bool lockedOffArmed: false
+    Timer { id: lockedOffGrace; interval: Math.max(1000, root.steps.lockedOff * 1000); onTriggered: if (Saver.locked) root.lockedOffArmed = true }
+    Connections {
+        target: Saver
+        function onLockedChanged() {
+            root.lockedOffArmed = false;
+            if (Saver.locked && root.enabled && root.steps.off > 0 && root.steps.lockedOff > 0) lockedOffGrace.restart();
+            else lockedOffGrace.stop();
+            root.syncScreens();
+        }
+    }
     IdleMonitor {
         id: lockedOff
-        enabled: root.enabled && Saver.locked
+        enabled: root.enabled && Saver.locked && root.steps.off > 0 && root.lockedOffArmed
         timeout: root.steps.lockedOff
         respectInhibitors: false
         onIsIdleChanged: root.syncScreens()
@@ -247,4 +268,36 @@ Singleton {
         onExited: if (root.enabled) relisten.restart()
     }
     Timer { id: relisten; interval: 3000; onTriggered: if (root.enabled) lockSignal.running = true }
+
+    IdleMonitor {
+        id: screenTimeIdle
+        enabled: !root.inCall && !root.fullscreen
+        timeout: 120
+        respectInhibitors: false
+        onIsIdleChanged: root.syncScreenTime()
+        onEnabledChanged: root.syncScreenTime()
+    }
+    readonly property bool stIdleWanted: (screenTimeIdle.enabled && screenTimeIdle.isIdle) || Saver.showing || Saver.screensOff
+    readonly property bool stLockWanted: Saver.locked
+    property int stIdleSent: -1
+    property int stLockSent: -1
+    function syncScreenTime() {
+        const wantIdle = stIdleWanted ? 1 : 0;
+        const wantLock = stLockWanted ? 1 : 0;
+        if (wantIdle !== stIdleSent) {
+            stIdleSent = wantIdle;
+            if (wantIdle) {
+                const backdate = (screenTimeIdle.enabled && screenTimeIdle.isIdle && !Saver.showing && !Saver.screensOff) ? "120" : "0";
+                Quickshell.execDetached([Paths.bin + "/kuwai-screentime", "idle", "on", "--backdate", backdate]);
+            } else {
+                Quickshell.execDetached([Paths.bin + "/kuwai-screentime", "idle", "off"]);
+            }
+        }
+        if (wantLock !== stLockSent) {
+            stLockSent = wantLock;
+            Quickshell.execDetached([Paths.bin + "/kuwai-screentime", "lock", wantLock ? "on" : "off"]);
+        }
+    }
+    onStIdleWantedChanged: syncScreenTime()
+    onStLockWantedChanged: syncScreenTime()
 }

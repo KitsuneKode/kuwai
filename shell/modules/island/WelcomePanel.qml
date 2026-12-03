@@ -13,7 +13,7 @@ FocusScope {
 
     property string shownMode: ""
     property string activeGroup: ""
-    property bool firstEntryDone: Theme.reduceMotion
+    property bool firstEntryDone: Theme.reduceMotion || Welcome.mode === ""
     readonly property real swapOpacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, swapSpring.value))
     readonly property real swapOffset: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, swapSpring.value))) * Theme.s2
     readonly property bool first: shownMode === "first"
@@ -34,18 +34,17 @@ FocusScope {
         firstEntryDone = true;
         activeGroup = name;
         flick.contentY = 0;
-        if (Theme.reduceMotion) return;
-        swapSpring.value = Math.min(swapSpring.value, 0.4);
-        swapSpring.target = 1;
+        swapSpring.replay(0.4);
     }
 
     Component.onCompleted: {
+        const ceremony = Welcome.mode !== "";
         shownMode = Welcome.mode || "new";
         swapSpring.settle();
-        if (!Theme.reduceMotion) {
+        if (!Theme.reduceMotion && ceremony) {
             enterAnim.start();
             entryDoneTimer.start();
-        }
+        } else firstEntryDone = true;
     }
     Component.onDestruction: Welcome.markSeen()
     Keys.onEscapePressed: Island.close()
@@ -59,7 +58,7 @@ FocusScope {
 
     Timer {
         id: entryDoneTimer
-        interval: Theme.enterMs + Theme.handoffMs * 4
+        interval: Theme.enterMs + Theme.staggerAt(4)
         onTriggered: wp.firstEntryDone = true
     }
 
@@ -270,9 +269,9 @@ FocusScope {
                             color: selected ? "transparent" : pillArea.containsMouse ? Theme.wash(2) : Theme.wash(1)
                             border.width: selected ? 0 : 1
                             border.color: Theme.edge(1)
-                            scale: pillArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
+                            scale: pillArea.pressed ? Theme.pressScale : 1
                             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                            Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                            Behavior on scale { NumberAnimation { duration: pillArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
                             Row {
                                 id: pillRow
@@ -338,7 +337,7 @@ FocusScope {
                         }
                         SequentialAnimation {
                             id: cardIn
-                            PauseAnimation { duration: Math.min(cardSlot.index, 4) * Theme.handoffMs }
+                            PauseAnimation { duration: Theme.staggerAt(cardSlot.index) }
                             ParallelAnimation {
                                 NumberAnimation { target: cardSlot; property: "opacity"; from: 0; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                                 NumberAnimation { target: cardShift; property: "y"; from: Theme.s2; to: 0; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
@@ -438,7 +437,7 @@ FocusScope {
                                                 text: noteWrap.modelData.detail
                                                 size: Theme.tFootnote
                                                 color: Theme.textSecondary
-                                                lineHeight: 1.35
+                                                lineHeight: Theme.leadRead
                                             }
                                         }
                                     }

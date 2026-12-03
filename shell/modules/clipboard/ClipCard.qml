@@ -4,10 +4,9 @@
 // masked. Under it: what it is and when it was copied. A section header
 // (Pinned, Today…) is a slim vertical label between cards.
 //
-// Selected: a blue ring and full size; the rest sit at 97%, so the eye
-// lands on one card. Hovered: pin / open / delete on the card's corner.
-// Alt held: the ⌥n that pastes it. On open the first cards rise in 22ms
-// apart.
+// Chosen: a blue ring and a lighter plate, drawn at once (keys step it,
+// nothing glides or grows). Hovered: pin / open / delete on the card's
+// corner. Alt held: the ⌥n that pastes it.
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
@@ -25,7 +24,7 @@ Item {
     readonly property var r: modelData
     readonly property bool header: !!r.header
     readonly property var e: r.e || null
-    readonly property bool selected: !header && panel.selKey === r.key
+    readonly property bool selected: !header && panel.curKey === r.key
     readonly property bool marked: !header && !!panel.marked[r.key]
     readonly property bool pinned: e ? Clipboard.isPinned(e) : false
     readonly property bool masked: e ? e.secret && !(selected && panel.revealed) : false
@@ -37,8 +36,12 @@ Item {
     readonly property var file0: fileList && fileList.length ? fileList[0] : null
     readonly property int missing: fileList ? fileList.filter(f => !f.exists).length : 0
     function bytes(n) { return Sizes.bytes(n); }
+    function baseName(s) {
+        const last = String(s).trim().split("\n")[0].replace(/^file:\/\//, "").replace(/\/+$/, "").split("/").pop();
+        try { return decodeURIComponent(last); } catch (err) { return last; }
+    }
 
-    width: header ? 30 : 184
+    width: header ? Theme.sp(30) : panel.cardW
     height: ListView.view ? ListView.view.height : 220
 
     onSelectedChanged: if (selected) panel.selRow = card
@@ -67,17 +70,16 @@ Item {
         anchors.fill: parent
         anchors.topMargin: 4
         anchors.bottomMargin: 4
-        scale: card.selected || Theme.reduceMotion ? 1 : (hover.hovered ? 0.985 : 0.965)
+        scale: tap.pressed && !Theme.reduceMotion ? Theme.pressScaleRow : 1
         Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
         Rectangle {
             id: plate
             anchors.fill: parent
-            radius: 18
-            color: Qt.rgba(1, 1, 1, card.selected ? 0.10 : 0.06)
+            radius: Theme.r4
+            color: card.selected || hover.hovered ? Theme.wash(2) : Theme.wash(1)
             border.width: card.selected || card.marked ? 2 : 1
             border.color: card.selected ? Qt.alpha(Theme.blue, 0.85) : card.marked ? Qt.alpha(Theme.accent, 0.7) : Theme.edge(1)
-            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         }
         HoverHandler { id: hover }
         // Screen readers: one entry of the list; pressing it pastes, as a double click does.
@@ -91,6 +93,7 @@ Item {
         Accessible.selected: card.selected
         Accessible.onPressAction: { card.panel.select(card.r.key); card.panel.run("paste"); }
         TapHandler {
+            id: tap
             acceptedModifiers: Qt.NoModifier
             onTapped: { card.panel.clearMarks(); card.panel.select(card.r.key); }
             onDoubleTapped: { card.panel.select(card.r.key); card.panel.run("paste"); }
@@ -101,19 +104,17 @@ Item {
         }
         TapHandler {
             acceptedModifiers: Qt.ShiftModifier
-            onTapped: { card.panel.mark(card.panel.selKey, true); card.panel.markRange(card.r.key); card.panel.focusSearch(); }
+            onTapped: { card.panel.mark(card.panel.curKey, true); card.panel.markRange(card.r.key); card.panel.focusSearch(); }
         }
         // Marked: a check in the theme's colour, top left.
         Rectangle {
             z: 5
             visible: card.marked
             x: 12; y: 12
-            width: 20; height: 20; radius: 10
+            width: Theme.sp(20); height: width; radius: width / 2
             color: Theme.accent
             border.width: 2; border.color: Qt.rgba(0, 0, 0, 0.5)
-            scale: card.marked ? 1 : 0.6
-            Behavior on scale { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            Text { anchors.centerIn: parent; text: "\u{f012c}"; font.family: Theme.fontGlyph; font.pixelSize: 12; color: Theme.onAccent }
+            Icon { anchors.centerIn: parent; name: "check"; style: "bold"; size: Theme.sp(Theme.tFootnote); color: Theme.onAccent }
         }
 
         // Face: the entry itself.
@@ -121,8 +122,8 @@ Item {
             id: face
             x: 6; y: 6
             width: parent.width - 12
-            height: parent.height - 66
-            radius: 13
+            height: parent.height - Theme.sp(40)
+            radius: Theme.r2
             color: card.e && card.e.kind === "color" ? card.panel.colorOf(card.e.preview)
                  : card.e && card.e.kind === "image" ? Qt.rgba(0, 0, 0, 0.25)
                  : card.e && card.e.secret ? Qt.alpha(Theme.orange, 0.10)
@@ -142,7 +143,7 @@ Item {
                 opacity: status === Image.Ready ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.quickMs } }
             }
-            Skeleton { anchors.fill: parent; radius: 13; visible: card.e && card.e.kind === "image" && img.status !== Image.Ready }
+            Skeleton { anchors.fill: parent; radius: Theme.r2; visible: card.e && card.e.kind === "image" && img.status !== Image.Ready }
 
             // Files: a PDF's first page or the image itself; else its kind.
             Image {
@@ -162,12 +163,11 @@ Item {
                 visible: card.isFiles && !(card.file0 && card.file0.preview)
                 anchors.centerIn: parent
                 spacing: 6
-                Text {
-                    textFormat: Text.PlainText
+                Icon {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: card.file0 && card.file0.dir ? "\u{f024b}" : "\u{f0214}"
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: Theme.glyphXL      // a card's stand-in mark: one size for all of them
+                    name: card.file0 && card.file0.dir ? "folder" : "file"
+                    style: "duotone"
+                    size: Theme.sp(Theme.glyphXL)
                     color: card.file0 && card.file0.dir ? Theme.cyan : Theme.textSecondary
                 }
                 Label {
@@ -182,7 +182,7 @@ Item {
             Rectangle {
                 visible: card.isFiles && card.fileList !== null && (card.fileList.length > 1 || card.missing > 0)
                 anchors { left: parent.left; bottom: parent.bottom; margins: 8 }
-                height: 20; radius: 10
+                height: Theme.sp(20); radius: height / 2
                 width: fcount.implicitWidth + 14
                 color: card.missing ? Qt.alpha(Theme.red, 0.9) : Qt.rgba(0.08, 0.08, 0.1, 0.9)
                 Label {
@@ -213,7 +213,7 @@ Item {
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 12 }
                 spacing: 4
                 readonly property var u: card.e && card.e.kind === "link" ? card.e.preview.trim().replace(/^\w+:\/\//, "") : ""
-                Text { text: "\u{f0339}"; font.family: Theme.fontGlyph; font.pixelSize: 20; color: Theme.blue }
+                Icon { name: "link"; size: Theme.sp(Theme.glyphL); color: Theme.blue }
                 Label { width: parent.width; elide: Text.ElideRight; text: parent.u ? parent.u.split("/")[0] : ""; size: Theme.tHeadline; weight: Theme.wSemibold }
                 Label { width: parent.width; elide: Text.ElideMiddle; text: parent.u ? "/" + parent.u.split("/").slice(1).join("/") : ""; size: Theme.tFootnote; color: Theme.textTertiary; visible: text.length > 1 }
             }
@@ -232,22 +232,22 @@ Item {
                 text: card.rendered ? card.rendered : (card.e ? card.e.preview.slice(0, 400) : "")
                 color: Theme.textPrimary
                 font.family: card.e && card.e.kind === "code" ? Theme.fontMono : Theme.fontText
-                font.pixelSize: card.e && card.e.kind === "code" ? 10 : 12
+                font.pixelSize: Theme.sp(card.e && card.e.kind === "code" ? Theme.tCaption : Theme.tFootnote)
                 renderType: Text.NativeRendering
             }
             Column {
                 visible: card.masked
                 anchors.centerIn: parent
                 spacing: 6
-                Text { anchors.horizontalCenter: parent.horizontalCenter; text: "\u{f0306}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.glyphXL; color: Theme.orange }
+                Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "key"; style: "duotone"; size: Theme.sp(Theme.glyphXL); color: Theme.orange }
                 Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Looks like a secret"; size: Theme.tFootnote; color: Theme.orange }
             }
-            Text {
+            Icon {
                 visible: card.e && card.e.kind === "file"
                 anchors.centerIn: parent
-                text: "\u{f0214}"
-                font.family: Theme.fontGlyph
-                font.pixelSize: Theme.glyphXL
+                name: "file"
+                style: "duotone"
+                size: Theme.sp(Theme.glyphXL)
                 color: Theme.textTertiary
             }
 
@@ -257,24 +257,25 @@ Item {
                 anchors { right: parent.right; top: parent.top; margins: 6 }
                 spacing: 3
                 Repeater {
-                    model: [
-                        { a: "pin", g: "\u{f0403}", t: card.pinned ? "Unpin" : "Pin", k: ["Ctrl", "P"] },
-                        { a: "open", g: "\u{f03cc}", t: "Open with its app", k: ["Ctrl", "↵"] },
-                        { a: "delete", g: "\u{f0a7a}", t: "Delete", k: ["Shift", "Del"] }
+                    model: card.e && card.e.dictation ? [
+                        { a: "delete", g: "trash", t: "Delete", k: ["Shift", "Del"] }
+                    ] : [
+                        { a: "pin", g: "push-pin", t: card.pinned ? "Unpin" : "Pin", k: ["Ctrl", "P"] },
+                        { a: "open", g: "arrow-square-out", t: "Open with its app", k: ["Ctrl", "↵"] },
+                        { a: "delete", g: "trash", t: "Delete", k: ["Shift", "Del"] }
                     ]
                     Rectangle {
                         id: q
                         required property var modelData
-                        width: 26; height: 26; radius: 9
+                        width: Theme.sp(26); height: width; radius: Theme.r1
                         color: qa.containsMouse ? (q.modelData.a === "delete" ? Qt.alpha(Theme.red, 0.9) : Qt.rgba(0.25, 0.25, 0.28, 0.98)) : Qt.rgba(0.12, 0.12, 0.14, 0.92)
-                        scale: qa.pressed ? 0.92 : 1
+                        scale: qa.pressed ? Theme.pressScaleHold : 1
                         Behavior on scale { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                        Text {
-                            textFormat: Text.PlainText
+                        Icon {
                             anchors.centerIn: parent
-                            text: q.modelData.g
-                            font.family: Theme.fontGlyph
-                            font.pixelSize: 13
+                            name: q.modelData.g
+                            style: q.modelData.a === "pin" && card.pinned ? "fill" : "auto"
+                            size: Theme.sp(Theme.glyphS)
                             color: q.modelData.a === "pin" && card.pinned ? Theme.yellow : Theme.textPrimary
                         }
                         MouseArea {
@@ -296,43 +297,30 @@ Item {
                 anchors { right: parent.right; top: parent.top; margins: 8 }
                 text: "Alt+" + (card.rank + 1)
             }
-            Text {
+            Icon {
                 visible: card.pinned && !hover.hovered
                 anchors { right: parent.right; top: parent.top; margins: 8 }
-                text: "\u{f0403}"
-                font.family: Theme.fontGlyph
-                font.pixelSize: 13
+                name: "push-pin"
+                style: "fill"
+                size: Theme.sp(Theme.glyphS)
                 color: Theme.yellow
             }
         }
 
-        // What it is, when it was copied.
+        // One line under the face: what it is and when; a file's name; while you search, why it matched.
         Label {
-            id: title
-            anchors { left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12 }
-            y: parent.height - 54
+            readonly property bool hit: !!(card.r.m && card.r.m.pos && card.r.m.pos.length) && !card.masked && !card.isFiles
+            anchors { left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12; top: face.bottom; topMargin: Theme.sp(9) }
             elide: Text.ElideRight
-            textFormat: Text.StyledText
+            textFormat: (card.isFiles && card.file0) || hit ? Text.StyledText : Text.PlainText
             text: !card.e ? ""
-                : card.e.kind === "image" ? "Image" + (card.e.dims ? "  " + card.e.dims.replace("x", " × ") : "")
-                : card.isFiles && card.file0 ? Clipboard.marked(card.file0.name, [], Theme.yellow) + (card.fileList.length > 1 ? "  +" + (card.fileList.length - 1) : "")
-                : card.masked ? "•••••••••"
-                : Clipboard.marked(card.e.preview.replace(/\s+/g, " ").slice(0, 120), card.r.m ? card.r.m.pos : [], Theme.yellow)
-            size: Theme.tSub
-            weight: card.selected ? Theme.wSemibold : Theme.wMedium
-        }
-        Label {
-            anchors { left: title.left; right: title.right }
-            y: parent.height - 34
-            elide: Text.ElideRight
-            text: !card.e ? ""
-                : card.isFiles && card.file0 ? (card.missing === card.fileList.length ? "Moved or deleted"
-                    : [card.file0.dir ? "Folder" : card.file0.type === "application/pdf" ? "PDF" : (card.file0.type.split("/")[1] || "File").toUpperCase(),
-                       card.file0.dir ? "" : card.bytes(card.file0.size),
-                       card.file0.pages ? card.file0.pages + (card.file0.pages === 1 ? " page" : " pages") : ""].filter(x => x).join("  ·  "))
+                : card.isFiles && card.file0 ? (card.missing === card.fileList.length ? "Moved or deleted" : Clipboard.marked(card.file0.name, [], Theme.yellow))
+                : card.isFiles ? card.baseName(card.e.preview)
+                : hit ? Clipboard.marked(card.e.preview.replace(/\s+/g, " ").slice(0, 120), card.r.m.pos, Theme.yellow)
+                : card.e.kind === "image" ? [card.e.ext.toUpperCase(), card.e.dims.replace("x", " × "), card.panel.ago(Clipboard.times[card.e.id])].filter(x => x).join("  ·  ")
                 : card.panel.metaOf(card.e)
             size: Theme.tFootnote
-            color: Theme.textTertiary
+            color: card.isFiles || hit ? Theme.textSecondary : Theme.textTertiary
         }
     }
 
@@ -346,7 +334,7 @@ Item {
         onTriggered: {
             const key = card.previewKey;
             Clipboard.render(card.e, d => {
-                if (card.previewKey === key && (d.kind === "code" || d.kind === "markdown")) card.rendered = d.html;
+                if (card && card.previewKey === key && (d.kind === "code" || d.kind === "markdown")) card.rendered = d.html;
             });
         }
     }

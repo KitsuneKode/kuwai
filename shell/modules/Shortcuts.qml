@@ -159,6 +159,7 @@ Scope {
         onPressed: Island.toggle("system", "", "key")
     }
     GlobalShortcut { appid: "kuwai"; name: "island-peek"; description: "Show the island's details (minimal island)"; onPressed: Island.peekFor(2500) }
+    GlobalShortcut { appid: "kuwai"; name: "island-unhide"; description: "Show hidden island capsules"; onPressed: Island.unhide() }
     // Ctrl+Alt+Shift+W: the mini notch ⇄ everything (workspaces, time, status).
     GlobalShortcut { appid: "kuwai"; name: "island-style"; description: "Island: minimal ⇄ everything"; onPressed: { Settings.set("islandTucked", false); Settings.set("islandRest", Settings.islandRest === "full" ? "minimal" : "full"); } }
     GlobalShortcut { appid: "kuwai"; name: "island-tuck"; description: "Tuck the island away / bring it back"
@@ -198,6 +199,7 @@ Scope {
     GlobalShortcut { appid: "kuwai"; name: "switch-prev"; description: "Windows: previous"; onPressed: Switcher.begin(-1, false) }
     GlobalShortcut { appid: "kuwai"; name: "switch-app"; description: "Windows of this app"; onPressed: Switcher.begin(1, true) }
     GlobalShortcut { appid: "kuwai"; name: "switch-ws"; description: "Windows on this workspace"; onPressed: Switcher.begin(1, false, true) }
+    GlobalShortcut { appid: "kuwai"; name: "switch-minimized"; description: "Pick a minimized window to restore"; onPressed: Switcher.beginMinimized() }
     GlobalShortcut { appid: "kuwai"; name: "switch-commit"; description: "Windows: switch (Alt released)"; onPressed: Switcher.commit() }
     GlobalShortcut { appid: "kuwai"; name: "switch-cancel"; description: "Windows: cancel"; onPressed: Switcher.cancel() }
     GlobalShortcut {

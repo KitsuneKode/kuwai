@@ -21,7 +21,7 @@ Singleton {
 
     Process {
         id: worker
-        command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-wall", "koipond"]
+        command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-wall", "koipond", "--profile", "balanced"]
         stdout: SplitParser {
             onRead: line => {
                 let update = {};
