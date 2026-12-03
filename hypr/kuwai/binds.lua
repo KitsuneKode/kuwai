@@ -160,6 +160,7 @@ end
 if K.feature("minimize") then
 	bind(S .. " + O", "Minimise window", W.minimize)
 	bind(S .. " + SHIFT + O", "Bring back the last minimized", W.restore)
+	bind(S .. " + ALT + O", "Pick a minimized window to restore", kuwai("switch-minimized"))
 	bind(S .. " + CTRL + SHIFT + O", "Bring back all minimized windows", W.restore_all)
 end
 

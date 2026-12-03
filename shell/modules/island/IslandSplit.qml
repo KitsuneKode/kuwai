@@ -21,6 +21,7 @@
 // Separate pills.
 import QtQuick
 import QtQuick.Effects
+import Quickshell
 import Quickshell.Widgets
 import qs.config
 import qs.components
@@ -217,20 +218,38 @@ Item {
     property string limitsHidden: ""
     readonly property bool limitsMasked: (limitsHidden !== "" && limitsKey === limitsHidden) || Island.rehearseHiddenMarks.indexOf("limits") >= 0
     readonly property bool limitsLive: limitList.length > 0 && !limitsMasked
+    property bool caffeineDismissed: false
+    property bool caffeineHidden: !Caffeine.news
+    Connections { target: Caffeine; function onOnChanged() { split.caffeineHidden = false; split.caffeineDismissed = false; if (Caffeine.on) caffeineFold.restart(); } }
+    Timer { id: caffeineFold; interval: 8000; onTriggered: split.caffeineHidden = true }
     readonly property int hiddenLeft: ((agentsMasked && agentsPresent) || Island.rehearseHiddenMarks.indexOf("agents") >= 0 || Island.rehearseHiddenMarks.indexOf("ask") >= 0 ? 1 : 0)
         + ((musicMasked && !!player) || Island.rehearseHiddenMarks.indexOf("music") >= 0 ? 1 : 0)
     readonly property int hiddenRight: ((limitsMasked && limitList.length > 0) || Island.rehearseHiddenMarks.indexOf("limits") >= 0 ? 1 : 0)
         + ((sysMasked && sysPresent) || Island.rehearseHiddenMarks.indexOf("sys") >= 0 ? 1 : 0)
         + ((updatesMasked && updatesPresent) || Island.rehearseHiddenMarks.indexOf("updates") >= 0 ? 1 : 0)
+        + (caffeineDismissed && Caffeine.on ? 1 : 0)
     readonly property int hiddenCount: (limitsMasked && limitList.length > 0 ? 1 : 0)
         + (sysMasked && sysPresent ? 1 : 0)
         + (updatesMasked && updatesPresent ? 1 : 0)
         + (agentsMasked && agentsPresent ? 1 : 0)
         + (musicMasked && !!player ? 1 : 0)
-    property bool caffeineHidden: !Caffeine.news
-    Connections { target: Caffeine; function onOnChanged() { split.caffeineHidden = false; if (Caffeine.on) caffeineFold.restart(); } }
-    Timer { id: caffeineFold; interval: 8000; onTriggered: split.caffeineHidden = true }
+        + (caffeineDismissed && Caffeine.on ? 1 : 0)
     readonly property bool hasHidden: hiddenCount > 0 || Island.rehearseHiddenMarks.length > 0
+    function restoreOne(k) {
+        if (!k) return false;
+        let had = false;
+        if (k === "agents" || k === "ask") { had = agentsMasked; agentsHiddenKey = ""; }
+        else if (k === "music") { had = musicMasked; musicHiddenKey = ""; }
+        else if (k === "limits") { had = limitsMasked; limitsHidden = ""; }
+        else if (k === "sys") { had = sysMasked; sysHidden = ""; }
+        else if (k === "updates") { had = updatesMasked; updatesHidden = ""; }
+        else if (k === "caffeine") { had = caffeineDismissed || caffeineHidden; caffeineDismissed = false; caffeineHidden = false; if (Caffeine.on) caffeineFold.restart(); }
+        if (Island.rehearseHiddenMarks.indexOf(k) >= 0) {
+            had = true;
+            Island.rehearseHiddenMarks = Island.rehearseHiddenMarks.filter(x => x !== k);
+        }
+        return had;
+    }
     function restoreHidden() {
         const had = hasHidden;
         limitsHidden = "";
@@ -238,6 +257,7 @@ Item {
         updatesHidden = "";
         agentsHiddenKey = "";
         musicHiddenKey = "";
+        if (caffeineDismissed) { caffeineDismissed = false; caffeineHidden = false; if (Caffeine.on) caffeineFold.restart(); }
         if (Island.rehearseHiddenMarks.length) Island.rehearseHiddenMarks = [];
         return had;
     }
@@ -255,11 +275,49 @@ Item {
             limitsHidden = "";
             sysHidden = "";
             updatesHidden = "";
+            if (caffeineDismissed) { caffeineDismissed = false; caffeineHidden = false; if (Caffeine.on) caffeineFold.restart(); }
             if (Island.rehearseHiddenMarks.length)
-                Island.rehearseHiddenMarks = Island.rehearseHiddenMarks.filter(k => k !== "limits" && k !== "sys" && k !== "updates");
+                Island.rehearseHiddenMarks = Island.rehearseHiddenMarks.filter(k => k !== "limits" && k !== "sys" && k !== "updates" && k !== "caffeine");
             return had;
         }
         return restoreHidden();
+    }
+    function iconFor(k) {
+        return ({ agents: "robot", music: "music-notes", sys: "warning-circle", updates: "arrow-circle-up", limits: "timer", custom: "sparkle", caffeine: "coffee", min: "app-window" })[k] || "eye";
+    }
+    function hiddenItemsFor(side) {
+        const keys = [];
+        if (side <= 0) {
+            if ((agentsMasked && agentsPresent) || Island.rehearseHiddenMarks.indexOf("agents") >= 0 || Island.rehearseHiddenMarks.indexOf("ask") >= 0) keys.push("agents");
+            if ((musicMasked && !!player) || Island.rehearseHiddenMarks.indexOf("music") >= 0) keys.push("music");
+        }
+        if (side >= 0) {
+            if ((limitsMasked && limitList.length > 0) || Island.rehearseHiddenMarks.indexOf("limits") >= 0) keys.push("limits");
+            if ((sysMasked && sysPresent) || Island.rehearseHiddenMarks.indexOf("sys") >= 0) keys.push("sys");
+            if ((updatesMasked && updatesPresent) || Island.rehearseHiddenMarks.indexOf("updates") >= 0) keys.push("updates");
+            if (caffeineDismissed && Caffeine.on) keys.push("caffeine");
+        }
+        return keys.map(k => ({
+            key: k,
+            title: titleFor(k),
+            state: stateFor(k) || "Hidden",
+            icon: iconFor(k),
+            source: sourceFor(k),
+            tone: pillOf(k) && pillOf(k).toned ? pillOf(k).tone : Theme.textSecondary
+        }));
+    }
+    readonly property var hiddenItemsAll: hiddenItemsFor(0)
+    function appTitleFor(t) {
+        if (!t) return "Window";
+        const cls = t.lastIpcObject ? (t.lastIpcObject.class || "") : "";
+        const app = cls ? DesktopEntries.heuristicLookup(cls) : null;
+        return app ? app.name : (cls || "Window");
+    }
+    function closeMinimized(t) {
+        if (!t) return;
+        const address = "0x" + String(t.address || "").replace(/^0x/, "");
+        if (!/^0x[0-9a-f]+$/i.test(address)) return;
+        Hyprland.dispatch("hl.dsp.window.close({ window = " + JSON.stringify("address:" + address) + " })");
     }
     readonly property bool askCarousel: agentsPill.shown && shownAskList.length > 1
     readonly property bool usageCarousel: limitsPill.shown && shownLimitList.length > 1
@@ -277,11 +335,19 @@ Item {
     onHoverStackSideChanged: if (hoverStackSide !== 2) heldStackSide = hoverStackSide
     readonly property var heldStack: heldStackSide !== 2 ? (arrangement.stacks[heldStackSide] || null) : null
     readonly property string pillHoverKind: hoverStackSide !== 2 ? "stack"
+        : leftBud.visible && leftBud.hovered && hiddenLeft > 0 ? "hidden-left"
+        : rightBud.visible && rightBud.hovered && hiddenRight > 0 ? "hidden-right"
         : agentsPill.shown && agentsPill.hovered && agentsSummary.total > 0 ? "agents"
         : limitsPill.shown && limitsPill.hovered && limitActive ? "limits"
         : minPill.shown && minPill.hovered && minimized.length > 0 ? "min"
+        : sysPill.shown && sysPill.hovered && Alerts.active.length > 0 ? "sys"
+        : updatesPill.shown && updatesPill.hovered && updatesPresent ? "updates"
+        : musicPill.shown && musicPill.hovered && !!player ? "music"
+        : caffeinePill.shown && caffeinePill.hovered && Caffeine.on ? "caffeine"
+        : customPill.shown && customPill.hovered && UserCapsules.items.length > 0 ? "custom"
         : ""
     property string keptHoverKind: ""
+    property string pinnedHoverKind: ""
     property bool cardHovered: false
     onPillHoverKindChanged: {
         if (pillHoverKind !== "") { keptHoverKind = pillHoverKind; hoverGrace.stop(); }
@@ -291,8 +357,10 @@ Item {
         if (cardHovered) hoverGrace.stop();
         else if (pillHoverKind === "") hoverGrace.restart();
     }
-    Timer { id: hoverGrace; interval: Theme.hoverLeaveMs; onTriggered: split.keptHoverKind = "" }
-    function closeHoverCard() { hoverGrace.stop(); keptHoverKind = ""; cardHovered = false; }
+    onAtRestChanged: if (!atRest) closeHoverCard()
+    Timer { id: hoverGrace; interval: Theme.hoverLeaveMs; onTriggered: { split.keptHoverKind = ""; split.pinnedHoverKind = ""; } }
+    function pinHoverCard(kind) { pinnedHoverKind = pinnedHoverKind === kind ? "" : kind; keptHoverKind = pinnedHoverKind; hoverGrace.stop(); }
+    function closeHoverCard() { hoverGrace.stop(); keptHoverKind = ""; pinnedHoverKind = ""; cardHovered = false; }
     function askOf(sess) {
         const r = sess && sess.pane && sess.pane.raw ? sess.pane.raw : null;
         const hook = r ? Kittymux.askFor(r) : null;
@@ -302,13 +370,25 @@ Item {
             : r && Kittymux.canAnswer(r) ? Ap.parse({ what: r.question }) : null;
         return a && a.target ? a : null;
     }
+    function hoverKindValid(k) {
+        if (k === "hidden-left") return hiddenLeft > 0 && leftBud.visible;
+        if (k === "hidden-right") return hiddenRight > 0 && rightBud.visible;
+        if (k === "stack") return !!heldStack && heldStack.members.length > 1;
+        if (k === "agents") return agentsPill.shown && agentsSummary.total > 0;
+        if (k === "limits") return limitsPill.shown && !!limitActive;
+        if (k === "min") return minPill.shown && minimized.length > 0;
+        if (k === "sys") return sysPill.shown && Alerts.active.length > 0;
+        if (k === "updates") return updatesPill.shown && updatesPresent;
+        if (k === "music") return musicPill.shown && !!player;
+        if (k === "caffeine") return caffeinePill.shown && Caffeine.on;
+        if (k === "custom") return customPill.shown && UserCapsules.items.length > 0;
+        return false;
+    }
     readonly property string activeHoverKind: (Island.rehearseHover === "agents" || Island.rehearseHover === "ask") && agentsPill.shown && agentsSummary.total > 0 ? "agents"
         : Island.rehearseHover === "limits" && limitsPill.shown && limitActive ? "limits"
         : pillHoverKind !== "" ? pillHoverKind
-        : keptHoverKind === "stack" && !!heldStack && heldStack.members.length > 1 ? "stack"
-        : keptHoverKind === "agents" && agentsPill.shown && agentsSummary.total > 0 ? "agents"
-        : keptHoverKind === "limits" && limitsPill.shown && limitActive ? "limits"
-        : keptHoverKind === "min" && minPill.shown && minimized.length > 0 ? "min"
+        : pinnedHoverKind !== "" && hoverKindValid(pinnedHoverKind) ? pinnedHoverKind
+        : keptHoverKind !== "" && hoverKindValid(keptHoverKind) ? keptHoverKind
         : ""
     readonly property Item hoverCardItem: hoverDetailLoader.item ? hoverDetailLoader.item.card : null
     readonly property bool hoverCardShown: activeHoverKind !== ""
@@ -540,24 +620,40 @@ Item {
         z: -1
         side: -1
         count: split.hiddenLeft
-        armed: (split.bar.near || split.bar.hovered || split.hovered) && split.atRest
+        armed: (split.bar.near || split.bar.hovered || split.hovered || split.hoverCardOut) && split.atRest
         edgeX: split.budEdge(-1)
         ph: split.ph
         maxW: split.width
         y: split.topY + Math.round((split.h - height) / 2)
-        onRestore: split.restoreSide(-1)
+        onRestore: {
+            const list = split.hiddenItemsFor(-1);
+            if (list.length) split.restoreOne(list[list.length - 1].key);
+        }
+        onClicked: {
+            const list = split.hiddenItemsFor(-1);
+            if (list.length === 1) split.restoreOne(list[0].key);
+            else if (list.length > 1) split.pinHoverCard("hidden-left");
+        }
     }
     HiddenBud {
         id: rightBud
         z: -1
         side: 1
         count: split.hiddenRight
-        armed: (split.bar.near || split.bar.hovered || split.hovered) && split.atRest
+        armed: (split.bar.near || split.bar.hovered || split.hovered || split.hoverCardOut) && split.atRest
         edgeX: split.budEdge(1)
         ph: split.ph
         maxW: split.width
         y: split.topY + Math.round((split.h - height) / 2)
-        onRestore: split.restoreSide(1)
+        onRestore: {
+            const list = split.hiddenItemsFor(1);
+            if (list.length) split.restoreOne(list[list.length - 1].key);
+        }
+        onClicked: {
+            const list = split.hiddenItemsFor(1);
+            if (list.length === 1) split.restoreOne(list[0].key);
+            else if (list.length > 1) split.pinHoverCard("hidden-right");
+        }
     }
 
     // One capsule: black glass like the island, sized to `content` (a
@@ -579,7 +675,10 @@ Item {
             } else if (name === "custom") UserCapsules.activate();
             else if (name === "caffeine") Notifs.openControls("", how, split.bar.screenName);
             else if (panel) openPanel(how);
-            else if (name === "min") split.bringBack(split.minimized[split.minimized.length - 1]);
+            else if (name === "min") {
+                if (split.minimized.length === 1) split.bringBack(split.minimized[0]);
+                else split.pinHoverCard("min");
+            }
         }
         readonly property bool hovered: pillHover.hovered
         readonly property alias inputTarget: hitTarget
@@ -717,6 +816,11 @@ Item {
                     return;
                 }
                 const ended = gesture;
+                if (!pill.enabled || !split.atRest) {
+                    pull.target = 0;
+                    swipeX.target = 0;
+                    return;
+                }
                 const usedAxis = axis || IslandGestures.lockAxis(rawX, rawY, "", 4);
                 const vx = centroid.velocity.x, vy = centroid.velocity.y;
                 const outcome = IslandGestures.pillSwipeOutcome({
@@ -738,23 +842,23 @@ Item {
                 swipeX.velocity = Theme.reduceMotion ? 0 : vx;
                 swipeX.target = outcome === "dismiss" ? -Theme.swipeThreshold * 1.4 : 0;
                 if (outcome === "next") {
-                    Qt.callLater(() => { if (ended === gesture && !active) pill.step(1); });
+                    Qt.callLater(() => { if (ended === gesture && pill.enabled && split.atRest && !active) pill.step(1); });
                     return;
                 }
                 if (outcome === "prev") {
-                    Qt.callLater(() => { if (ended === gesture && !active) pill.step(-1); });
+                    Qt.callLater(() => { if (ended === gesture && pill.enabled && split.atRest && !active) pill.step(-1); });
                     return;
                 }
                 if (outcome === "merge") {
-                    Qt.callLater(() => { if (ended === gesture && !active) pill.merged(); });
+                    Qt.callLater(() => { if (ended === gesture && pill.enabled && split.atRest && !active) pill.merged(); });
                     return;
                 }
                 if (outcome === "dismiss" || outcome === "dismissUp") {
-                    Qt.callLater(() => { if (ended === gesture && !active) pill.dismissed(); });
+                    Qt.callLater(() => { if (ended === gesture && pill.enabled && split.atRest && !active) pill.dismissed(); });
                     return;
                 }
                 if (outcome === "open" && pill.panel !== "") Qt.callLater(() => {
-                    if (ended === gesture && pill.enabled && !active) pill.openPanel();
+                    if (ended === gesture && pill.enabled && split.atRest && !active) pill.openPanel();
                 });
             }
             onTranslationChanged: {
@@ -941,7 +1045,6 @@ Item {
             color: pill.toned ? pill.tone : Theme.textPrimary
           }
         }
-        Tip { text: split.labelFor(pill.name) + " · open for details"; shown: pill.compact && pill.hovered; below: true }
         // Snapshot the moments the capsule shows a state at rest: as it comes
         // out, once it has arrived, after a swap, and when what it holds
         // changes size (a count, a time). A timer refreshing it twice a second
@@ -1072,7 +1175,6 @@ Item {
                     }
                 }
             }
-            Tip { text: (split.player ? (Media.title(split.player) || split.player.identity || "Playing") : "") + (Media.playing ? " · playing" : " · paused") + "\nClick: Now Playing · right-click: play/pause · swipe up: hide" + (musicPill.mergeable ? " · swipe left: into the notch" : ""); shown: musicPill.hovered; below: true }
         }
     }
 
@@ -1143,6 +1245,7 @@ Item {
             bar: split.bar
             showLimit: false
             showUpdates: false
+            suppressTip: true
         }
     }
 
@@ -1158,6 +1261,7 @@ Item {
             bar: split.bar
             showLimit: false
             showWarn: false
+            suppressTip: true
             quiet: split.activity !== "" && split.activity !== "media"
             yieldRestart: split.sysLive || split.limitsLive
             updateOffStage: Updates.running && split.activity !== "update"
@@ -1170,7 +1274,7 @@ Item {
         dismissible: true
         hasAlt: true
         stateKey: String(Caffeine.until)
-        onDismissed: { split.caffeineHidden = true; caffeineFold.stop(); }
+        onDismissed: { split.caffeineDismissed = true; split.caffeineHidden = true; caffeineFold.stop(); }
         onAltActivated: Caffeine.stop()
         Icon {
             name: "coffee"
@@ -1178,7 +1282,6 @@ Item {
             active: true
             color: Qt.alpha(Theme.yellow, 0.9)
         }
-        Tip { text: "Caffeine on, " + Caffeine.endsText + "\nClick: Display · right-click: off"; shown: caffeinePill.hovered; below: true }
         Accessible.name: "Caffeine on, " + Caffeine.endsText
     }
     Pill {
@@ -1317,10 +1420,10 @@ Item {
                     color: Theme.textSecondary
                 }
                 HoverHandler { id: moreHover; enabled: parent.enabled; cursorShape: Qt.PointingHandCursor }
-                TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: split.bringBackAll() }
+                TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: split.pinHoverCard("min") }
                 Accessible.role: Accessible.Button
-                Accessible.name: "Restore all " + split.minimized.length + " minimized windows"
-                Accessible.onPressAction: split.bringBackAll()
+                Accessible.name: "Show " + split.minimized.length + " minimized windows"
+                Accessible.onPressAction: split.pinHoverCard("min")
             }
         }
     }
@@ -1363,17 +1466,176 @@ Item {
                 HoverHandler { onHoveredChanged: split.cardHovered = hovered }
                 property int hot: -1
                 readonly property bool floats: true
-                readonly property bool isAgents: split.heldHoverKind === "agents"
-                readonly property bool isMin: split.heldHoverKind === "min"
-                readonly property bool isStack: split.heldHoverKind === "stack" && !!split.heldStack
-                readonly property Item anchorPill: isStack ? split.pillOf(split.heldStack.front) : isAgents ? agentsPill : isMin ? minPill : limitsPill
+                readonly property string kind: split.heldHoverKind
+                readonly property bool isAgents: kind === "agents"
+                readonly property bool isMin: kind === "min"
+                readonly property bool isSys: kind === "sys"
+                readonly property bool isUpdates: kind === "updates"
+                readonly property bool isMusic: kind === "music"
+                readonly property bool isCaffeine: kind === "caffeine"
+                readonly property bool isCustom: kind === "custom"
+                readonly property bool isHiddenL: kind === "hidden-left"
+                readonly property bool isHiddenR: kind === "hidden-right"
+                readonly property bool isHidden: isHiddenL || isHiddenR
+                readonly property bool isStack: kind === "stack" && !!split.heldStack
+                readonly property Item anchorPill: isHiddenL ? leftBud
+                    : isHiddenR ? rightBud
+                    : isStack ? split.pillOf(split.heldStack.front)
+                    : isAgents ? agentsPill
+                    : isMin ? minPill
+                    : isSys ? sysPill
+                    : isUpdates ? updatesPill
+                    : isMusic ? musicPill
+                    : isCaffeine ? caffeinePill
+                    : isCustom ? customPill
+                    : limitsPill
                 readonly property var fanData: isAgents ? IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 6) : ({ rows: [], more: 0 })
+                readonly property string headTitle: isSys ? "System alerts"
+                    : isUpdates ? (Updates.running ? "Updating" : "Updates")
+                    : isMusic ? "Now Playing"
+                    : isCaffeine ? "Caffeine"
+                    : isMin ? "Minimized windows"
+                    : isHidden ? "Hidden capsules"
+                    : isCustom ? "Status"
+                    : ""
+                readonly property string headIcon: isSys ? "warning-circle"
+                    : isUpdates ? "arrow-circle-up"
+                    : isMusic ? "music-notes"
+                    : isCaffeine ? "coffee"
+                    : isMin ? "app-window"
+                    : isHidden ? "eye-slash"
+                    : isCustom ? "sparkle"
+                    : ""
+                readonly property string headChipText: {
+                    if (isSys) {
+                        const crits = Alerts.active.filter(a => a.level === "crit").length;
+                        return crits > 0 ? (crits === 1 ? "Critical" : crits + " critical") : Alerts.active.length + (Alerts.active.length === 1 ? " warning" : " warnings");
+                    }
+                    if (isCaffeine) return Caffeine.endsText || "On";
+                    if (isMusic) return Media.playing ? "Playing" : "Paused";
+                    if (isMin) return String(split.minimized.length);
+                    if (isHidden) return String(isHiddenL ? split.hiddenLeft : split.hiddenRight);
+                    return "";
+                }
+                readonly property color headChipTone: isSys ? (Alerts.active.some(a => a.level === "crit") ? Theme.redText : Theme.orange)
+                    : isCaffeine ? Theme.yellow
+                    : isMusic && Media.playing ? Theme.accent
+                    : Theme.textSecondary
+                function alertIcon(a) {
+                    const id = String((a && a.id) || "");
+                    if (id.indexOf("disk") >= 0) return "hard-drives";
+                    if (id === "temp") return "thermometer";
+                    if (id === "battery") return "battery-warning";
+                    if (id === "mem" || id === "swap" || id.indexOf("hog:") === 0) return "cpu";
+                    return "warning-circle";
+                }
+                function alertBar(a) {
+                    if (!a) return undefined;
+                    const txt = String(a.title || "") + " " + String(a.detail || "");
+                    const pct = txt.match(/(\d+)\s*%/);
+                    if (pct) return Math.max(0, Math.min(1, Number(pct[1]) / 100));
+                    const deg = txt.match(/(\d+)\s*°/);
+                    if (deg) return Math.max(0, Math.min(1, Number(deg[1]) / 105));
+                    return undefined;
+                }
+                function alertState(a) {
+                    if (!a) return "";
+                    const t = String(a.title || "");
+                    const m = t.match(/(\d+\s*[%°])/);
+                    if (m) return m[1].replace(/\s+/g, "");
+                    const d = t.match(/in\s+(a\s+day|\d+\s+days?)/i);
+                    if (d) return d[1] === "a day" ? "~1d left" : "~" + d[1].replace(/\s+days?/i, "d") + " left";
+                    return a.level === "crit" ? "Critical" : "Warning";
+                }
                 readonly property var rows: {
+                    if (isHidden) {
+                        return split.hiddenItemsFor(isHiddenL ? -1 : 1).map(h => ({
+                            source: h.source || "", glyph: "", icon: h.icon || "eye",
+                            title: h.title,
+                            detail: h.state,
+                            state: "Show",
+                            loud: false,
+                            tone: Theme.accent,
+                            restoreKey: h.key
+                        }));
+                    }
+                    if (isSys) {
+                        const sorted = Alerts.active.slice().sort((a, b) => (b.level === "crit" ? 1 : 0) - (a.level === "crit" ? 1 : 0));
+                        return sorted.slice(0, 6).map(a => {
+                            const barVal = alertBar(a);
+                            const crit = a.level === "crit" || (barVal !== undefined && barVal >= 0.9);
+                            return {
+                                source: "", glyph: "", icon: alertIcon(a),
+                                title: String(a.title || "System alert"),
+                                detail: String(a.detail || ""),
+                                state: alertState(a),
+                                loud: true,
+                                tone: crit ? Theme.redText : Theme.orange,
+                                bar: barVal,
+                                barTone: crit ? Theme.red : Theme.orange,
+                                panelTarget: a.panel || "system"
+                            };
+                        });
+                    }
+                    if (isUpdates) {
+                        const out = [];
+                        if (Updates.running) {
+                            out.push({
+                                source: "", glyph: "", icon: "arrow-circle-up",
+                                title: Updates.phaseLabel || "Installing updates",
+                                state: Math.round(Updates.progress * 100) + "%",
+                                loud: true, tone: Theme.accent,
+                                bar: Math.max(0.04, Math.min(1, Updates.progress)),
+                                barTone: Theme.accent,
+                                panelTarget: "updates"
+                            });
+                        } else {
+                            if (Updates.repoLive.length) out.push({ source: "", glyph: "", icon: "package", title: "Arch packages", state: String(Updates.repoLive.length), loud: false, tone: Theme.accent, panelTarget: "updates" });
+                            if (Updates.aurLive.length) out.push({ source: "", glyph: "", icon: "cube", title: "AUR packages", detail: Updates.waitingReview ? Updates.waitingReview + " waiting review" : "", state: String(Updates.aurLive.length), loud: Updates.waitingReview > 0, tone: Updates.waitingReview > 0 ? Theme.orange : Theme.textSecondary, panelTarget: "updates" });
+                            if (Updates.flatpak.length) out.push({ source: "", glyph: "", icon: "squares-four", title: "Flatpak apps", state: String(Updates.flatpak.length), loud: false, tone: Theme.textSecondary, panelTarget: "updates" });
+                            if (Updates.restartPending) out.push({ source: "", glyph: "", icon: "arrow-clockwise", title: "Restart when ready", detail: Updates.restartSummary || "", state: "Ready", loud: false, tone: Theme.orange, panelTarget: "updates" });
+                            if (Sweep.fresh) out.push({ source: "", glyph: "", icon: "broom", title: "Reclaimable build files", detail: Sweep.tip || "", state: Sweep.compact, loud: false, tone: Theme.textSecondary, panelTarget: "sweep" });
+                        }
+                        return out.slice(0, 6);
+                    }
+                    if (isMusic && split.player) {
+                        return [{
+                            source: split.player.trackArtUrl || "", glyph: "", icon: "music-notes",
+                            title: Media.title(split.player) || split.player.identity || "Now Playing",
+                            detail: split.player.trackArtist || split.player.identity || "",
+                            state: Media.playing ? "Playing" : "Paused",
+                            loud: Media.playing,
+                            tone: Media.playing ? Theme.accent : Theme.textSecondary,
+                            panelTarget: "media"
+                        }];
+                    }
+                    if (isCaffeine) {
+                        return [{
+                            source: "", glyph: "", icon: "coffee",
+                            title: "Keeping screen awake",
+                            detail: Caffeine.endsText || "Active",
+                            state: "On",
+                            loud: true,
+                            tone: Theme.yellow,
+                            openControls: true
+                        }];
+                    }
+                    if (isCustom) {
+                        return UserCapsules.items.slice(0, 6).map(u => ({
+                            source: "", glyph: u.glyph || "", icon: "sparkle",
+                            title: u.text || u.name || "Status",
+                            detail: u.detail || "",
+                            state: u.badge || "",
+                            loud: u.tone === "red" || u.tone === "orange",
+                            tone: ({ green: Theme.green, orange: Theme.orange, red: Theme.redText })[u.tone] || Theme.textSecondary,
+                            customName: u.name
+                        }));
+                    }
                     if (isStack) {
                         const out = [];
                         for (const k of split.heldStack.members) {
                             out.push({
-                                source: split.sourceFor(k), glyph: k === "min" ? "" : split.glyphFor(k), icon: k === "min" ? "app-window" : "",
+                                source: split.sourceFor(k), glyph: "", icon: split.iconFor(k),
                                 title: split.titleFor(k),
                                 state: split.stateFor(k),
                                 loud: split.urgentKeys.indexOf(k) >= 0,
@@ -1387,24 +1649,13 @@ Item {
                                     out.push({
                                         nested: true,
                                         source: cls ? NotifAdapters.iconForApp(cls) : "",
-                                        glyph: "",
-                                        icon: "app-window",
-                                        title: t.title || cls || "Minimized window",
-                                        state: cls || "Restore",
+                                        glyph: "", icon: "app-window",
+                                        title: t.title || split.appTitleFor(t),
+                                        detail: split.appTitleFor(t),
+                                        state: "Restore",
                                         loud: false,
                                         tone: Theme.textTertiary,
                                         minTarget: t
-                                    });
-                                }
-                                if (split.minimized.length > 1) {
-                                    out.push({
-                                        nested: true,
-                                        source: "", glyph: "", icon: "arrows-out",
-                                        title: "Restore all (" + split.minimized.length + ")",
-                                        state: "Super+Ctrl+Shift+O",
-                                        loud: true,
-                                        tone: Theme.accent,
-                                        restoreAll: true
                                     });
                                 }
                             } else if (k === "agents") {
@@ -1416,7 +1667,7 @@ Item {
                                         title: r.task ? r.who + " · " + r.task : r.who,
                                         state: r.stateLabel,
                                         loud: r.state === "needs" || r.state === "error",
-                                        tone: r.state === "needs" ? Theme.orange : r.state === "error" ? Theme.red : r.state === "working" ? Theme.accent : Theme.green,
+                                        tone: r.state === "needs" ? Theme.orange : r.state === "error" ? Theme.redText : r.state === "working" ? Theme.cyan : Theme.green,
                                         ask: r.state === "needs" ? split.askOf(r.raw) : null,
                                         raw: r.raw
                                     });
@@ -1429,7 +1680,7 @@ Item {
                                         title: [String(p.name || "Usage"), p.windowLabel || ""].filter(x => x).join(" · "),
                                         state: p.tone === "near" ? (p.usedPct ? p.usedPct + "% used" : "Almost out") : p.resetsAt > Limits.now ? "Back in " + p.label : "Out",
                                         loud: p.tone !== "near",
-                                        tone: p.tone === "out" ? Theme.red : Theme.orange,
+                                        tone: p.tone === "out" ? Theme.redText : Theme.orange,
                                         limit: p
                                     });
                                 }
@@ -1438,33 +1689,26 @@ Item {
                         return out;
                     }
                     if (isMin) {
-                        return split.minimized.slice(0, 8).map(t => {
+                        return split.minimized.slice(0, 6).map(t => {
                             const cls = t.lastIpcObject ? (t.lastIpcObject.class || "") : "";
                             return {
                                 source: cls ? NotifAdapters.iconForApp(cls) : "",
-                                glyph: "",
-                                icon: "app-window",
-                                title: t.title || cls || "Minimized window",
-                                state: cls || "Restore",
+                                glyph: "", icon: "app-window",
+                                title: t.title || split.appTitleFor(t),
+                                detail: split.appTitleFor(t),
+                                state: "Restore",
                                 loud: false,
                                 tone: Theme.textSecondary,
                                 minTarget: t
                             };
-                        }).concat(split.minimized.length > 1 ? [{
-                            source: "", glyph: "", icon: "arrows-out",
-                            title: "Restore all (" + split.minimized.length + ")",
-                            state: "Super+Ctrl+Shift+O",
-                            loud: true,
-                            tone: Theme.accent,
-                            restoreAll: true
-                        }] : []);
+                        });
                     }
                     if (isAgents) {
                         return fanData.rows.map(r => ({
                             source: Kittymux.brand(r.agent), icon: "robot",
                             title: r.task ? r.who + " · " + r.task : r.who,
                             state: r.stateLabel, loud: r.state === "needs" || r.state === "error",
-                            tone: r.state === "needs" ? Theme.orange : r.state === "error" ? Theme.red : r.state === "working" ? Theme.accent : Theme.green,
+                            tone: r.state === "needs" ? Theme.orange : r.state === "error" ? Theme.redText : r.state === "working" ? Theme.cyan : Theme.green,
                             ask: r.state === "needs" ? split.askOf(r.raw) : null,
                             raw: r.raw
                         }));
@@ -1474,16 +1718,50 @@ Item {
                         title: [String(p.name || "Usage") + (p.account && p.account.toLowerCase() !== String(p.name || "").toLowerCase() ? " (" + p.account + ")" : ""), p.windowLabel || ""].filter(x => x).join(" · "),
                         state: p.tone === "near" ? (p.usedPct ? p.usedPct + "% used" : "Almost out") : p.resetsAt > Limits.now ? "Back in " + p.label : "Out",
                         loud: p.tone !== "near",
-                        tone: p.tone === "out" ? Theme.red : Theme.orange,
+                        tone: p.tone === "out" ? Theme.redText : Theme.orange,
                         bar: Math.max(0, Math.min(1, (p.usedPct || 0) / 100)),
+                        barTone: p.tone === "out" ? Theme.red : Theme.orange,
                         limit: p
                     }));
                 }
-                readonly property int more: isStack ? 0 : isMin ? Math.max(0, split.minimized.length - 8) : isAgents ? fanData.more : Math.max(0, split.shownLimitList.length - 6)
+                readonly property int more: isStack ? 0 : isMin ? Math.max(0, split.minimized.length - 6) : isAgents ? fanData.more : isSys ? Math.max(0, Alerts.active.length - 6) : (isUpdates || isMusic || isCaffeine || isCustom || isHidden) ? 0 : Math.max(0, split.shownLimitList.length - 6)
+                readonly property string footerLabel: isSys ? "Open System"
+                    : isUpdates ? (Sweep.fresh && !Updates.fresh && !Updates.running ? "Open Cleanup" : "Open Updates")
+                    : isMusic ? "Now Playing"
+                    : isCaffeine ? "Turn off"
+                    : isHidden && (isHiddenL ? split.hiddenLeft : split.hiddenRight) > 1 ? "Show all (" + (isHiddenL ? split.hiddenLeft : split.hiddenRight) + ")"
+                    : isMin && split.minimized.length > 1 ? "Restore all (" + split.minimized.length + ")"
+                    : more > 0 ? ("+" + more + " more · Open " + (isAgents ? "Agents" : "Usage"))
+                    : ""
+                readonly property string footerAltLabel: isMusic ? (Media.playing ? "Pause" : "Play")
+                    : isCaffeine ? "Display"
+                    : isMin ? "Pick"
+                    : ""
+                function runFooter() {
+                    split.closeHoverCard();
+                    if (isSys) Island.open("system", split.bar.screenName, "pointer");
+                    else if (isUpdates) Island.open(Sweep.fresh && !Updates.fresh && !Updates.running ? "sweep" : "updates", split.bar.screenName, "pointer");
+                    else if (isMusic) Island.open("media", split.bar.screenName, "pointer");
+                    else if (isCaffeine) Caffeine.stop();
+                    else if (isHidden) split.restoreSide(isHiddenL ? -1 : 1);
+                    else if (isMin) split.bringBackAll();
+                    else if (isAgents) Island.open("agents", split.bar.screenName, "pointer");
+                    else Island.open("usage", split.bar.screenName, "pointer");
+                }
+                function runFooterAlt() {
+                    split.closeHoverCard();
+                    if (isMusic && split.player) split.player.togglePlaying();
+                    else if (isCaffeine) Notifs.openControls("", "pointer", split.bar.screenName);
+                    else if (isMin) Switcher.beginMinimized();
+                }
                 function choose(row) {
                     split.closeHoverCard();
-                    if (row.restoreAll) split.bringBackAll();
+                    if (row.restoreKey) split.restoreOne(row.restoreKey);
+                    else if (row.restoreAll) split.bringBackAll();
                     else if (row.minTarget) split.bringBack(row.minTarget);
+                    else if (row.openControls) Notifs.openControls("", "pointer", split.bar.screenName);
+                    else if (row.panelTarget) Island.open(row.panelTarget, split.bar.screenName, "pointer");
+                    else if (row.customName) UserCapsules.activate(row.customName);
                     else if (row.stackKey) split.pillOf(row.stackKey).activate();
                     else if (row.limit) {
                         if (row.limit.id) Limits.usageTab = row.limit.id;
@@ -1491,8 +1769,8 @@ Item {
                     } else if (row.ask || !Agents.go(row.raw)) agentsPill.openPanel("pointer");
                 }
                 readonly property real maxCardW: Math.min(Theme.sp(380), Math.max(Theme.sp(220), split.width - 2 * Theme.s2))
-                width: Math.min(maxCardW, Math.max(Theme.sp(250), Math.min(Theme.sp(330), maxCardW)))
-                height: Math.ceil(agentsCol.implicitHeight) + 2 * Theme.s2
+                width: Math.min(maxCardW, Math.max(Theme.sp(260), Math.min(Theme.sp(340), maxCardW)))
+                height: Math.ceil(agentsCol.implicitHeight) + 2 * Theme.s3
                 x: Math.round(Math.max(Theme.s2, Math.min(split.width - width - Theme.s2, anchorPill.x + anchorPill.width / 2 - width / 2)))
                 y: Math.round(anchorPill.y + anchorPill.height + Theme.s1)
                 property real k: 0
@@ -1514,7 +1792,41 @@ Item {
                 Column {
                     id: agentsCol
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s3; rightMargin: Theme.s3 }
-                    spacing: 0
+                    spacing: Theme.s1
+                    Item {
+                        visible: hoverCard.headTitle !== ""
+                        width: parent.width
+                        height: visible ? Math.max(Theme.sp(22), headChip.visible ? headChip.height : headRow.implicitHeight) + Theme.s1 : 0
+                        Row {
+                            id: headRow
+                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            spacing: Theme.s1 + 2
+                            Icon {
+                                visible: hoverCard.headIcon !== ""
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: hoverCard.headIcon
+                                size: Theme.sp(Theme.tSub)
+                                color: hoverCard.headChipTone
+                            }
+                            Label {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: hoverCard.headTitle
+                                size: Theme.tSub; weight: Theme.wSemibold
+                                color: Theme.textPrimary
+                            }
+                        }
+                        Chip {
+                            id: headChip
+                            visible: hoverCard.headChipText !== ""
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            text: hoverCard.headChipText
+                            tone: hoverCard.headChipTone
+                        }
+                        Rectangle {
+                            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                            height: 1; color: Theme.edge(0)
+                        }
+                    }
                     Repeater {
                         id: fanRep
                         model: hoverCard.rows
@@ -1523,23 +1835,40 @@ Item {
                             required property var modelData
                             required property int index
                             width: agentsCol.width
+                            readonly property bool hasDetail: !!(fanRow.modelData.detail && fanRow.modelData.detail !== "")
                             readonly property real headH: Math.max(Theme.s5, Math.ceil(Math.max(rowLeft.implicitHeight, rowRight.implicitHeight)) + Theme.s1)
                             readonly property bool barred: fanRow.modelData.bar !== undefined
-                            height: headH + (barred ? Theme.s2 + Theme.s1 : 0) + (askLine.visible ? askLine.implicitHeight + Theme.s1 : 0)
-                            SegmentBar {
+                            readonly property real detailY: headH
+                            readonly property real detailH: hasDetail ? detailLbl.implicitHeight + 2 : 0
+                            readonly property real barY: detailY + detailH + (barred ? 2 : 0)
+                            height: headH + detailH + (barred ? Theme.s2 + 2 : 0) + (askLine.visible ? askLine.implicitHeight + Theme.s1 : 0)
+                            Label {
+                                id: detailLbl
+                                visible: fanRow.hasDetail
+                                x: (fanRow.modelData.nested ? Theme.s4 : 0) + Theme.sp(14) + Theme.s1 + 2
+                                y: fanRow.detailY
+                                width: Math.max(Theme.sp(40), fanRow.width - x)
+                                text: fanRow.modelData.detail || ""
+                                size: Theme.tCaption
+                                color: Theme.textTertiary
+                                elide: Text.ElideRight
+                            }
+                            LevelBar {
                                 visible: fanRow.barred
-                                x: Theme.sp(14) + Theme.s1 + 2
-                                y: fanRow.headH + 1
-                                width: parent.width - x
+                                x: (fanRow.modelData.nested ? Theme.s4 : 0) + Theme.sp(14) + Theme.s1 + 2
+                                y: fanRow.barY
+                                width: Math.max(Theme.sp(40), parent.width - x)
                                 height: 4
+                                glide: false
                                 value: fanRow.modelData.bar || 0
-                                tone: fanRow.modelData.tone
+                                fillColor: fanRow.modelData.barTone || fanRow.modelData.tone
+                                trackColor: Theme.wash(2)
                             }
                             AskLine {
                                 id: askLine
                                 visible: !!fanRow.modelData.ask
-                                y: fanRow.headH - Theme.s1 / 2
-                                x: Theme.sp(14) + Theme.s1 + 2
+                                y: fanRow.headH
+                                x: (fanRow.modelData.nested ? Theme.s4 : 0) + Theme.sp(14) + Theme.s1 + 2
                                 width: fanRow.width - x
                                 icon: fanRow.modelData.ask ? fanRow.modelData.ask.icon : ""
                                 text: fanRow.modelData.ask ? fanRow.modelData.ask.target : ""
@@ -1552,7 +1881,7 @@ Item {
                                 onClicked: hoverCard.choose(fanRow.modelData)
                             }
                             Accessible.role: Accessible.Button
-                            Accessible.name: fanRow.modelData.title + ", " + fanRow.modelData.state + (fanRow.modelData.ask ? ", " + fanRow.modelData.ask.verb + " " + fanRow.modelData.ask.target : "")
+                            Accessible.name: fanRow.modelData.title + (fanRow.modelData.state ? ", " + fanRow.modelData.state : "") + (fanRow.modelData.ask ? ", " + fanRow.modelData.ask.verb + " " + fanRow.modelData.ask.target : "")
                             Accessible.onPressAction: hoverCard.choose(fanRow.modelData)
                             Row {
                                 id: rowRight
@@ -1560,17 +1889,39 @@ Item {
                                 y: (fanRow.headH - height) / 2
                                 spacing: Theme.s1
                                 Rectangle {
+                                    visible: !!fanRow.modelData.state && !fanRow.modelData.minTarget
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: Theme.sp(6); height: width; radius: width / 2
                                     color: fanRow.modelData.tone
                                 }
                                 Label {
+                                    visible: !!fanRow.modelData.state && !fanRow.modelData.minTarget
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: fanRow.modelData.state
+                                    text: fanRow.modelData.state || ""
                                     size: Theme.tFootnote
                                     weight: fanRow.modelData.loud ? Theme.wSemibold : Theme.wMedium
                                     color: fanRow.modelData.loud ? fanRow.modelData.tone : Theme.textSecondary
                                     tabular: true
+                                }
+                                Item {
+                                    visible: !!fanRow.modelData.minTarget
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Theme.s5; height: Theme.s5
+                                    Icon {
+                                        anchors.centerIn: parent
+                                        name: "x"; size: Theme.sp(Theme.tCaption)
+                                        color: minCloseArea.containsMouse ? Theme.redText : Theme.textTertiary
+                                    }
+                                    MouseArea {
+                                        id: minCloseArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: mouse => { mouse.accepted = true; split.closeMinimized(fanRow.modelData.minTarget); }
+                                    }
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: "Close " + fanRow.modelData.title
+                                    Accessible.onPressAction: split.closeMinimized(fanRow.modelData.minTarget)
                                 }
                             }
                             Rectangle {
@@ -1600,7 +1951,7 @@ Item {
                                         anchors.centerIn: parent
                                         name: fanRow.modelData.icon || "robot"
                                         size: Theme.sp(12)
-                                        color: Theme.textSecondary
+                                        color: fanRow.modelData.loud ? fanRow.modelData.tone : Theme.textSecondary
                                     }
                                     Text {
                                         visible: !rowBrand.visible && !!fanRow.modelData.glyph
@@ -1623,13 +1974,39 @@ Item {
                             }
                         }
                     }
-                    Label {
-                        visible: hoverCard.more > 0
+                    Item {
+                        visible: hoverCard.footerLabel !== "" || hoverCard.footerAltLabel !== ""
                         width: parent.width
-                        text: "+" + hoverCard.more + " more"
-                        size: Theme.tFootnote
-                        color: Theme.textSecondary
-                        tabular: true
+                        height: visible ? Theme.sp(30) : 0
+                        Rectangle {
+                            anchors { left: parent.left; right: parent.right; top: parent.top }
+                            height: 1; color: Theme.edge(0)
+                        }
+                        Row {
+                            anchors { left: parent.left; bottom: parent.bottom }
+                            spacing: Theme.s2
+                            Button {
+                                visible: hoverCard.footerLabel !== ""
+                                kind: "quiet"
+                                height: Theme.sp(26)
+                                size: Theme.tFootnote
+                                text: hoverCard.footerLabel
+                                onClicked: hoverCard.runFooter()
+                            }
+                            Button {
+                                visible: hoverCard.footerAltLabel !== ""
+                                kind: "quiet"
+                                height: Theme.sp(26)
+                                size: Theme.tFootnote
+                                text: hoverCard.footerAltLabel
+                                onClicked: hoverCard.runFooterAlt()
+                            }
+                        }
+                        KeyCap {
+                            visible: hoverCard.isMin
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter; verticalCenterOffset: 2 }
+                            text: "Super+Alt+O"
+                        }
                     }
                 }
             }

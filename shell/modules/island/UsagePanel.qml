@@ -1,5 +1,5 @@
 // Agent usage limits, grown out of the island (rest on the stacked logos, or
-// `kuwai usage`). One card per agent, Claude first, then by urgency: its logo,
+// `kuwai usage`). One card per agent, by urgency (then Claude): its logo,
 // its name and one status ("Out · back in 2h 24m", "82%", "OK"); inside,
 // each window as a thin bar that fills on open, with its percent and reset.
 // A window shared by two accounts (Antigravity's "Claude & GPT") shows once.
@@ -26,19 +26,12 @@ FocusScope {
     readonly property color headerMetaTone: outCount ? Theme.redText : Theme.textTertiary
     focus: true
     implicitWidth: Theme.panelS
-    implicitHeight: col.implicitHeight + 40
-    // The list scrolls past what the island leaves it: the tallest a panel may
-    // be (IslandBar: at most 640, the screen less 24; less its 40 of margin and
-    // the 34 of the section strip), less this panel's own rows around the list.
-    // It was a fixed 470, which with the title and tabs came to 592 against a
-    // ceiling of 566 on a 1080-high screen: the last card ran under the edge.
-    readonly property real ceiling: Math.min(Theme.panelMaxH, Theme.screenSize(Screen, "height", 1080) - 24) - 40 - Theme.sp(34)
+    implicitHeight: col.implicitHeight + (usage.inStrip ? Theme.s2 + Theme.s4 : 2 * Theme.s4)
+    readonly property real ceiling: Math.min(Theme.panelMaxH, Theme.screenSize(Screen, "height", 1080) - Theme.s5) - 2 * Theme.s4 - Theme.sp(34)
     readonly property bool hasTabs: tabs.length > 2
     readonly property string phase: !limitsView ? "" : Limits.loaded && groups.length > 0 ? "content" : Limits.down ? "error" : Limits.loaded ? "empty" : "loading"
     readonly property bool hasFoot: phase === "content"
-    // (By the rows' own heights: they grow with the Text size; fixed numbers
-    // let the panel outgrow the island at 200 %.)
-    readonly property real listMax: Math.max(Theme.sp(64), ceiling - 40 - (head.visible ? head.height + col.spacing : 0) - viewSeg.height - col.spacing
+    readonly property real listMax: Math.max(Theme.sp(64), ceiling - 2 * Theme.s4 - (head.visible ? head.height + col.spacing : 0) - viewSeg.height - col.spacing
         - (hasTabs ? tabsRow.height + col.spacing : 0) - (hasFoot ? foot.height + col.spacing : 0))
 
     // Countdowns tick (once a minute) while this is open.
@@ -144,7 +137,7 @@ FocusScope {
                 : (sections.find(x => x.state.partial) || { state: { pool: "" } }).state.pool + " out";
             return Object.assign(g, { accounts: Object.keys(g.accounts).length, rows: rows, sections: sections,
                                       rank: out ? 2 : partial ? 1.5 : g.rank >= 1 ? 1 : 0, back: back, why: why });
-        }).sort((a, b) => (b.claude - a.claude) || (b.rank - a.rank) || (b.top - a.top) || a.name.localeCompare(b.name));
+        }).sort((a, b) => (b.rank - a.rank) || (b.top - a.top) || (b.claude - a.claude) || a.name.localeCompare(b.name));
     }
     readonly property var shown: tab === "all" ? groups : groups.filter(g => g.id === tab)
     readonly property int outCount: groups.filter(g => g.rank === 2).length
@@ -159,8 +152,8 @@ FocusScope {
 
     Column {
         id: col
-        x: 20; y: usage.inStrip ? Theme.s2 : 20
-        width: usage.width - 40
+        x: Theme.s4; y: usage.inStrip ? Theme.s2 : Theme.s4
+        width: usage.width - 2 * Theme.s4
         spacing: Theme.s3
 
         // ── Title: what matters, in one line ─────────────────────────────
@@ -210,14 +203,15 @@ FocusScope {
             visible: !usage.limitsView
             width: parent.width
             metric: usage.view === "tokens" ? "tokens" : "cost"
-            maxH: Math.max(120, usage.ceiling - 40 - head.height - viewSeg.height - 3 * col.spacing - Theme.sp(36) - Theme.s3)
+            maxH: Math.max(Theme.sp(120), usage.ceiling - 2 * Theme.s4 - (head.visible ? head.height + col.spacing : 0) - viewSeg.height - 2 * col.spacing - Theme.sp(36) - Theme.s3)
             opacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, viewSpring.value))
             transform: Translate { y: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, viewSpring.value))) * Theme.s1 }
         }
 
-        Row {
+        Flow {
             id: tabsRow
             visible: usage.limitsView && usage.hasTabs
+            width: parent.width
             spacing: Theme.s1
             Repeater {
                 model: usage.tabs
@@ -225,36 +219,39 @@ FocusScope {
                     id: tb
                     required property var modelData
                     readonly property bool on: usage.tab === modelData.id
-                    height: Theme.sp(28)
-                    width: tbRow.implicitWidth + Theme.s4 + Theme.s1
-                    radius: height / 2
+                    readonly property bool isAll: modelData.brand === ""
+                    height: Theme.sp(30)
+                    width: isAll ? tbRow.implicitWidth + Theme.s4 : Theme.sp(36)
+                    radius: isAll ? height / 2 : Theme.r2
                     color: on ? Theme.wash(3) : tbArea.containsMouse ? Theme.wash(1) : "transparent"
-                    border.width: on ? 1 : 0
-                    border.color: Theme.edge(1)
+                    border.width: 1
+                    border.color: on ? Theme.edge(2) : "transparent"
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                    Behavior on width { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                     Row {
                         id: tbRow
                         anchors.centerIn: parent
                         spacing: Theme.s1 + 2
                         Image {
-                            visible: tb.modelData.brand !== ""
+                            visible: !tb.isAll
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Theme.sp(14); height: width
+                            width: Theme.sp(15); height: width
                             source: tb.modelData.brand
-                            sourceSize: Qt.size(28, 28)
+                            sourceSize: Qt.size(30, 30)
                             asynchronous: true
+                            opacity: tb.on || tbArea.containsMouse ? 1 : 0.78
                         }
                         Label {
-                            visible: tb.on || tb.modelData.brand === ""
+                            visible: tb.isAll
                             anchors.verticalCenter: parent.verticalCenter
                             text: tb.modelData.label
                             size: Theme.tSub; weight: Theme.wSemibold
+                            color: tb.on ? Theme.textPrimary : Theme.textSecondary
                         }
                     }
                     Rectangle {
-                        visible: tb.modelData.rank >= 1.5 && !tb.on
-                        anchors { right: parent.right; top: parent.top; rightMargin: Theme.s1 + 1; topMargin: Theme.s1 }
+                        visible: tb.modelData.rank >= 1.5
+                        anchors { right: parent.right; top: parent.top; rightMargin: Theme.s1; topMargin: Theme.s1 }
                         width: Theme.sp(6); height: width; radius: width / 2
                         color: tb.modelData.rank === 2 ? Theme.red : Theme.orange
                     }
@@ -265,7 +262,12 @@ FocusScope {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: usage.tab = tb.modelData.id
                     }
-                    FocusRing { cornerRadius: height / 2 }
+                    Tip {
+                        shown: !tb.isAll && tbArea.containsMouse
+                        below: true
+                        text: tb.modelData.label + (tb.modelData.rank === 2 ? " · Out" : tb.modelData.rank >= 1.5 ? " · Partly out" : "")
+                    }
+                    FocusRing { cornerRadius: parent.radius }
                     activeFocusOnTab: visible
                     Keys.onReturnPressed: usage.tab = tb.modelData.id
                     Keys.onEnterPressed: usage.tab = tb.modelData.id
@@ -279,7 +281,6 @@ FocusScope {
             }
         }
 
-        // ── Error: on the thing that failed, with Retry beside it ─────────
         Ui.Notice {
             id: downBox
             visible: usage.phase === "error"
@@ -289,14 +290,13 @@ FocusScope {
             onActed: Limits.retry()
         }
 
-        // ── Loading: the cards' own shape ────────────────────────────────
         Column {
             visible: usage.phase === "loading"
             width: parent.width
-            spacing: 8
+            spacing: Theme.s2
             Repeater {
                 model: 2
-                Skeleton { width: col.width; height: 92; radius: Theme.r3 }
+                Skeleton { width: col.width; height: Theme.sp(108); radius: Theme.r3 }
             }
         }
 
@@ -342,7 +342,7 @@ FocusScope {
                         lift: true
                         padding: Theme.s4
                         spacing: Theme.s3
-                        ambient: g.rank === 2 ? Qt.alpha(Theme.red, Theme.tintAsk) : Theme.brandWash(g.tint)
+                        ambient: g.rank === 2 ? Qt.alpha(Theme.red, Theme.tintAsk) : "transparent"
                         edgeTone: g.rank === 2 ? Qt.alpha(Theme.red, Theme.edgeAsk) : Theme.cardEdge
 
                         Item {
@@ -399,7 +399,7 @@ FocusScope {
                                 text: card.g.rank === 2 ? "Out" + (usage.backIn(card.g.back) ? " · back in " + usage.backIn(card.g.back) : "")
                                     : card.g.rank === 1.5 ? card.g.why
                                     : card.g.rank === 1 && card.g.early ? "Runs out early"
-                                    : Math.max(0, 100 - Math.round(card.g.top * 100)) + "% left"
+                                    : Math.round(card.g.top * 100) + "% used"
                             }
                             Label {
                                 id: okLbl
@@ -459,14 +459,17 @@ FocusScope {
                                 readonly property var r: modelData
                                 width: sec.width
                                 spacing: Theme.s1 - 1
+                                opacity: secHead.behind ? 0.72 : 1
                                 readonly property int leftPct: Limits.remaining(w.r.window)
+                                readonly property int usedPct: Math.max(0, Math.min(100, 100 - leftPct))
                                 readonly property int paceAt: Limits.paceLeft(w.r.window)
+                                readonly property int paceUsed: paceAt >= 0 ? Math.max(0, Math.min(100, 100 - paceAt)) : -1
                                 readonly property bool out: w.r.level === "exhausted"
                                 readonly property bool near: w.r.level === "approaching"
                                 readonly property var forecast: w.out ? null : Usage.runsOut(w.r.window, Limits.now)
                                 readonly property string inS: w.r.window.resetsAt ? Limits.resetsIn(w.r.window) : ""
                                 Accessible.role: Accessible.ListItem
-                                Accessible.name: w.r.label + ": " + (w.out ? "out" : w.leftPct + " percent left")
+                                Accessible.name: w.r.label + ": " + (w.out ? "out" : w.usedPct + " percent used, " + w.leftPct + " percent left")
                                     + (w.inS && w.inS !== "now" ? ", resets in " + w.inS : "") + (note.visible ? ". " + note.text : "")
                                 Item {
                                     id: line
@@ -500,7 +503,7 @@ FocusScope {
                                         id: pcBox
                                         anchors { right: back.left; rightMargin: Theme.s2 }
                                         y: (line.first - height) / 2
-                                        width: Theme.sp(62)
+                                        width: Theme.sp(66)
                                         height: pcRow.implicitHeight
                                         Row {
                                             id: pcRow
@@ -509,7 +512,7 @@ FocusScope {
                                             Label {
                                                 id: pcNum
                                                 anchors.baseline: pcUnit.baseline
-                                                text: w.out ? "Out" : String(w.leftPct)
+                                                text: w.out ? "Out" : String(w.usedPct)
                                                 size: Theme.tSub; weight: Theme.wSemibold; rounded: true
                                                 color: w.out ? Theme.redText : w.near || w.forecast ? Theme.orange : Theme.textPrimary
                                                 tabular: true
@@ -517,7 +520,7 @@ FocusScope {
                                             Label {
                                                 id: pcUnit
                                                 visible: !w.out
-                                                text: "% left"
+                                                text: "% used"
                                                 size: Theme.tCaption
                                                 color: Theme.textTertiary
                                             }
@@ -536,10 +539,10 @@ FocusScope {
                                             NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                                         }
                                         glide: false
-                                        value: Math.max(0, Math.min(1, w.leftPct / 100)) * k
-                                        marker: w.paceAt >= 0 && !w.out ? w.paceAt / 100 : -1
-                                        trackColor: w.out ? Qt.alpha(Theme.red, Theme.tintNotice) : Theme.wash(2)
-                                        fillColor: w.near || w.forecast ? Theme.orange : Theme.textSecondary
+                                        value: (w.out ? 1 : Math.max(0, Math.min(1, w.usedPct / 100))) * k
+                                        marker: w.paceUsed >= 0 && !w.out ? w.paceUsed / 100 : -1
+                                        trackColor: Theme.wash(2)
+                                        fillColor: w.out ? Theme.red : w.near || w.forecast ? Theme.orange : Theme.textSecondary
                                     }
                                     HoverHandler { id: lineHover }
                                     Tip {
@@ -547,8 +550,8 @@ FocusScope {
                                         below: true
                                         text: w.r.label
                                             + (w.r.window.resetsAt ? "\n" + (w.out ? "Back " : "Resets ") + usage.at(w.r.window.resetsAt) : "")
-                                            + "\n" + (100 - w.leftPct) + "% used"
-                                            + (w.paceAt >= 0 ? " · " + (100 - w.paceAt) + "% of its time gone (the tick)" : "")
+                                            + "\n" + w.usedPct + "% used · " + w.leftPct + "% left"
+                                            + (w.paceUsed >= 0 ? " · " + w.paceUsed + "% of window elapsed (tick)" : "")
                                     }
                                 }
                                 Label {
@@ -557,7 +560,7 @@ FocusScope {
                                     width: parent.width
                                     wrapMode: Text.Wrap
                                     text: w.out ? "Spent"
-                                        : w.forecast ? "Runs out in " + Usage.span(w.forecast.inMs) + ", " + Usage.span(w.forecast.earlyMs) + " early" : ""
+                                        : w.forecast ? "On pace to run out ~" + Usage.span(w.forecast.earlyMs) + " before reset" : ""
                                     size: Theme.tCaption
                                     color: w.out ? Theme.redText : Theme.orange
                                     tabular: true

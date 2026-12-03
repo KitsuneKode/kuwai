@@ -403,7 +403,9 @@ Singleton {
     }
 
     signal unhideRequested()
+    signal restoreOneRequested(string key)
     function unhide() { unhideRequested(); }
+    function restoreOne(key) { if (key) restoreOneRequested(key); }
 
     IpcHandler {
         target: "island"
@@ -416,6 +418,7 @@ Singleton {
         function themes(mode: string): void { root.themes(mode || "themes"); }
         function menu(): void { root.toggleNotchMenu(""); }
         function unhide(): void { root.unhide(); }
+        function restore(key: string): void { root.restoreOne(key); }
         function state(): string { return root.panel ? root.panel + " " + root.screen : "none"; }
     }
 

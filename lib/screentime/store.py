@@ -543,8 +543,8 @@ class ScreenTimeStore:
         total_s = sum(used_us for _, used_us in rows) / 1_000_000
         return round(total_s / max(1, len(rows)), 1)
 
-    def _focus_analytics(self, start_utc, end_utc, total_s, cats, hourly_series):
-        rows = self.conn.execute(
+    def _focus_analytics(self, start_utc, end_utc, total_s, cats, hourly_series, *, live=None):
+        rows = list(self.conn.execute(
             """
             SELECT a.key,
                    (e.anchor_utc_us + (s.start_us - e.anchor_mono_us)) AS su,
@@ -557,7 +557,10 @@ class ScreenTimeStore:
             ORDER BY su ASC
             """,
             (start_utc, end_utc),
-        ).fetchall()
+        ).fetchall())
+        if live and live["end_utc"] > start_utc and live["start_utc"] < end_utc:
+            rows.append((live["key"], live["start_utc"], live["end_utc"]))
+            rows.sort(key=lambda r: r[1])
 
         stretches = []
         cur_key = None
@@ -735,7 +738,7 @@ class ScreenTimeStore:
 
         prior_avg = self._prior_daily_average(date_obj, zone_name, days=7)
         delta_pct = round(((total_s - prior_avg) / prior_avg) * 100) if prior_avg >= 60 and total_s > 0 else None
-        focus = self._focus_analytics(start_utc, end_utc, total_s, cats, hourly_series)
+        focus = self._focus_analytics(start_utc, end_utc, total_s, cats, hourly_series, live=live if (live and live["zone"] == zone_name) else None)
 
         return {
             "date": date_obj.isoformat(),
@@ -818,11 +821,13 @@ class ScreenTimeStore:
             {"provider": p, "label": agent_provider_label(p), "seconds": sec}
             for p, sec in sorted(agent_totals.items(), key=lambda kv: -kv[1])
         ]
+        recorded_days = sum(1 for d in day_rows if d["total_seconds"] > 0)
         return {
             "zone": zone_name,
             "days": day_rows,
+            "recorded_days": recorded_days,
             "total_seconds": total,
-            "daily_average_seconds": round(total / max(1, days), 1),
+            "daily_average_seconds": round(total / max(1, recorded_days), 1),
             "states": {k: round(v, 1) for k, v in state_totals.items()},
             "agents": agents_list,
             "focus": {
@@ -916,6 +921,20 @@ class ScreenTimeStore:
                     hour_map[b_utc] = hour_map.get(b_utc, 0.0) + dur / 1_000_000
             for b_utc, dur in d_buckets:
                 day_map[b_utc] = day_map.get(b_utc, 0.0) + dur / 1_000_000
+            if live["end_utc"] > today_start and live["start_utc"] < today_end:
+                c_su = max(live["start_utc"], today_start)
+                c_eu = min(live["end_utc"], today_end)
+                dur_s = round((c_eu - c_su) / 1_000_000, 1)
+                if dur_s >= 1.0:
+                    sdt = dt.datetime.fromtimestamp(c_su / 1_000_000, tz=dt.timezone.utc).astimezone(tz)
+                    edt = dt.datetime.fromtimestamp(c_eu / 1_000_000, tz=dt.timezone.utc).astimezone(tz)
+                    today_sessions.insert(0, {
+                        "start_utc_us": c_su,
+                        "end_utc_us": c_eu,
+                        "duration_s": dur_s,
+                        "start_label": sdt.strftime("%H:%M"),
+                        "end_label": edt.strftime("%H:%M"),
+                    })
 
         hourly_series = []
         cursor = today_start
@@ -939,6 +958,7 @@ class ScreenTimeStore:
 
         today_s = round(sum(h["seconds"] for h in hourly_series), 1)
         week_s = round(sum(x["seconds"] for x in day_series), 1)
+        recorded_app_days = sum(1 for x in day_series if x["seconds"] > 0)
         return {
             "key": key,
             "label": label_for(key),
@@ -949,7 +969,7 @@ class ScreenTimeStore:
             "over_limit": bool(lim and today_s >= lim),
             "today_seconds": today_s,
             "week_seconds": week_s,
-            "daily_average_seconds": round(week_s / max(1, days), 1),
+            "daily_average_seconds": round(week_s / max(1, recorded_app_days), 1),
             "session_count": len(today_sessions),
             "today_sessions": today_sessions,
             "hours": hourly_series,

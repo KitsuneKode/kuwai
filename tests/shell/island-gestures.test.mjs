@@ -132,4 +132,16 @@ describe("islandGestures", () => {
         const bar = readFileSync(resolve(root, "shell/modules/island/IslandBar.qml"), "utf8");
         expect(bar).toMatch(/function glanceWheel\(up\)/);
     });
+
+    test("specific restore exposes restoreOne, hiddenItemsFor, and minimized-only Switcher shortcut", () => {
+        const split = readFileSync(resolve(root, "shell/modules/island/IslandSplit.qml"), "utf8");
+        expect(split).toContain("function restoreOne(");
+        expect(split).toContain("function hiddenItemsFor(");
+        expect(split).toContain("function pinHoverCard(");
+        const switcher = readFileSync(resolve(root, "shell/services/Switcher.qml"), "utf8");
+        expect(switcher).toContain("function beginMinimized(");
+        expect(switcher).toContain("function restoreAddress(");
+        const binds = readFileSync(resolve(root, "hypr/kuwai/binds.lua"), "utf8");
+        expect(binds).toContain('kuwai("switch-minimized")');
+    });
 });

@@ -20,6 +20,7 @@ Row {
     property bool showUpdates: true
     property bool showWarn: true
     property bool yieldRestart: false
+    property bool suppressTip: false
     spacing: 2
     // From the data, not the children's `visible`: a hidden parent makes
     // every child report invisible, so `any` could never turn on.
@@ -60,7 +61,7 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         glyph: "\u{f0709}"
         tone: Theme.textTertiary
-        tip: "Restart when ready · " + Updates.restartSummary
+        tip: sys.suppressTip ? "" : ("Restart when ready · " + Updates.restartSummary)
         onClicked: Island.open("updates", sys.bar ? sys.bar.screenName : "", "pointer", "island")
     }
     RestMark {
@@ -69,7 +70,7 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         glyph: "\u{f00e2}"
         value: Sweep.compact
-        tip: Sweep.tip
+        tip: sys.suppressTip ? "" : Sweep.tip
         previews: true
         onPreviewRequested: if (Island.panel === "" && sys.bar) Island.preview("sweep", sys.bar.screenName)
         onClicked: { Sweep.markViewed(); Island.open("sweep", sys.bar ? sys.bar.screenName : "", "pointer", "island"); }
@@ -78,12 +79,16 @@ Row {
         id: warn
         visible: sys.warns
         anchors.verticalCenter: parent.verticalCenter
-        glyph: Alerts.active.length ? Alerts.active[0].glyph : ""
+        readonly property var worst: {
+            if (!Alerts.active.length) return null;
+            return Alerts.active.find(a => a.level === "crit") || Alerts.active[0];
+        }
+        glyph: worst ? worst.glyph : ""
         // The number that matters (96°, 91 %), when the title has one.
-        value: Alerts.active.length ? ((Alerts.active[0].title.match(/\d+\s*[%°]/) || [""])[0]).replace(/\s+/g, "") : ""
-        tone: Alerts.active.length && Alerts.active[0].level === "crit" ? Theme.red : Theme.orange
-        tip: Alerts.active.length ? Alerts.active.map(a => a.title).join(" · ") + " · click for System" : ""
-        onClicked: Island.open("system", sys.bar ? sys.bar.screenName : "", "pointer", "island")
+        value: worst ? ((worst.title.match(/\d+\s*[%°]/) || [""])[0]).replace(/\s+/g, "") : ""
+        tone: worst && worst.level === "crit" ? Theme.red : Theme.orange
+        tip: sys.suppressTip ? "" : (Alerts.active.length ? Alerts.active.map(a => a.title).join(" · ") + " · click for System" : "")
+        onClicked: Island.open(worst && worst.panel ? worst.panel : "system", sys.bar ? sys.bar.screenName : "", "pointer", "island")
     }
     // An agent's usage window used up (services/Limits): the gauge and the
     // soonest reset ("3d") in a solid orange ring, until it resets. Like

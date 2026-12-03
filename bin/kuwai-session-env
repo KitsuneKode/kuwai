@@ -13,7 +13,7 @@ if [ "${1:-}" = --stop ]; then
     env=$(timeout 2s systemctl --user show-environment) || exit 1
     grep -qxF -- "HYPRLAND_INSTANCE_SIGNATURE=$sig" <<<"$env" || exit 0
     timeout -k 1s 6s systemctl --user stop kuwai-shell.service kuwai-shell-broken.service \
-        kuwai-sleepguard.service kuwai-clipboard.service kuwai-auth.service kuwai-feeds.service kuwai-wallpaper.service
+        kuwai-sleepguard.service kuwai-screentime.service kuwai-clipboard.service kuwai-auth.service kuwai-feeds.service kuwai-wallpaper.service
     exec timeout 2s systemctl --user unset-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE KUWAI_ENV_STAMP
 fi
 stamp=${1:-0}

@@ -56,7 +56,10 @@ Singleton {
         onExited: (code, status) => root.ownerChecked(code)
     }
     Connections { target: Settings; function onIdleOwnerChanged() { root.reconcileOwner(); } }
-    Component.onCompleted: Qt.callLater(root.reconcileOwner)
+    Component.onCompleted: {
+        Qt.callLater(root.reconcileOwner);
+        Qt.callLater(root.syncScreenTime);
+    }
     Timer {
         interval: 5000; repeat: true; running: Settings.idleOwner === "hypridle"
         onTriggered: {
@@ -265,4 +268,36 @@ Singleton {
         onExited: if (root.enabled) relisten.restart()
     }
     Timer { id: relisten; interval: 3000; onTriggered: if (root.enabled) lockSignal.running = true }
+
+    IdleMonitor {
+        id: screenTimeIdle
+        enabled: !root.inCall && !root.fullscreen
+        timeout: 120
+        respectInhibitors: false
+        onIsIdleChanged: root.syncScreenTime()
+        onEnabledChanged: root.syncScreenTime()
+    }
+    readonly property bool stIdleWanted: (screenTimeIdle.enabled && screenTimeIdle.isIdle) || Saver.showing || Saver.screensOff
+    readonly property bool stLockWanted: Saver.locked
+    property int stIdleSent: -1
+    property int stLockSent: -1
+    function syncScreenTime() {
+        const wantIdle = stIdleWanted ? 1 : 0;
+        const wantLock = stLockWanted ? 1 : 0;
+        if (wantIdle !== stIdleSent) {
+            stIdleSent = wantIdle;
+            if (wantIdle) {
+                const backdate = (screenTimeIdle.enabled && screenTimeIdle.isIdle && !Saver.showing && !Saver.screensOff) ? "120" : "0";
+                Quickshell.execDetached([Paths.bin + "/kuwai-screentime", "idle", "on", "--backdate", backdate]);
+            } else {
+                Quickshell.execDetached([Paths.bin + "/kuwai-screentime", "idle", "off"]);
+            }
+        }
+        if (wantLock !== stLockSent) {
+            stLockSent = wantLock;
+            Quickshell.execDetached([Paths.bin + "/kuwai-screentime", "lock", wantLock ? "on" : "off"]);
+        }
+    }
+    onStIdleWantedChanged: syncScreenTime()
+    onStLockWantedChanged: syncScreenTime()
 }

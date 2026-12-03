@@ -37,7 +37,9 @@ Singleton {
     readonly property string dayLabel: ST.formatDayLabel(dayOffset, customDate || dayData.date)
     readonly property bool canNextDay: dayOffset < 0 || customDate !== ""
     readonly property string subText: mode === "week"
-        ? (weekData.dailyAverageSeconds > 0 ? "Daily average " + ST.formatDuration(weekData.dailyAverageSeconds) : "Last 7 days")
+        ? (weekData.dailyAverageSeconds > 0
+            ? "Daily average " + ST.formatDuration(weekData.dailyAverageSeconds) + (weekData.recordedDays > 0 && weekData.recordedDays < 7 ? " (" + weekData.recordedDays + (weekData.recordedDays === 1 ? " day)" : " days)") : "")
+            : "Last 7 days")
         : (paused && dayOffset === 0 ? "Tracking paused" : (dayOffset === 0 && customDate === "" ? "Active today" : dayLabel))
     readonly property var delta: ST.deltaBadge(mode, dayData)
     readonly property string insightText: ST.insightLine(mode, dayData, weekData)

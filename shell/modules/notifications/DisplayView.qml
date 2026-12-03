@@ -514,7 +514,7 @@ Item {
                     color: Theme.textTertiary
                 }
                 Rectangle {
-                    visible: Display.outputs.some(o => !o.internal)
+                    visible: Display.monitorList.some(o => !o.internal) || Display.outputs.some(o => !o.internal)
                     width: parent.width
                     height: Math.max(48, hdrText.implicitHeight + 18)
                     radius: Theme.r3
@@ -533,7 +533,7 @@ Item {
                             text: Display.hdrHeld ? "Paused · Accurate"
                                 : Display.hdrPending ? (Display.hdrRequested ? "Turning HDR on…" : "Returning to SDR…")
                                 : Display.hdrError !== "" ? Display.hdrError
-                                : Display.hdrActive ? "On · external display (EDID) · reload YouTube for HDR"
+                                : Display.hdrActive ? "On · external display (EDID)"
                                 : "Off · turn on before watching HDR content"
                             size: Theme.tFootnote
                             color: Display.hdrError !== "" ? Theme.orange : Theme.textTertiary
@@ -549,7 +549,7 @@ Item {
                     }
                 }
                 Repeater {
-                    model: Display.outputs
+                    model: Display.monitorList.length ? Display.monitorList : Display.outputs
                     Row {
                         id: sig
                         required property var modelData
@@ -558,7 +558,7 @@ Item {
                         x: 4
                         spacing: 6
                         Label {
-                            text: sig.modelData.internal ? "Built-in" : (view.modelOf(sig.modelData.name) || sig.modelData.name)
+                            text: sig.modelData.internal ? "Built-in" : (sig.modelData.model || view.modelOf(sig.modelData.name) || sig.modelData.name)
                             size: Theme.tSub; weight: Theme.wMedium
                             color: Theme.textSecondary
                         }

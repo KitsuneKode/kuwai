@@ -208,12 +208,12 @@ class ScreenTimeReducer:
             self.last_utc_us = utc_us
         return closed, gaps
 
-    def _close_open(self, mono_us, reason):
+    def _close_open(self, mono_us, reason, *, exact_end=False):
         if self.open_span is None:
             return []
         span = self.open_span
         self.open_span = None
-        end_us = max(mono_us, span.confirmed_through_us)
+        end_us = mono_us if exact_end else max(mono_us, span.confirmed_through_us)
         if end_us <= span.start_us:
             return []
         dur = end_us - span.start_us
@@ -289,12 +289,22 @@ class ScreenTimeReducer:
             closed.extend(self._reconcile(mono_us, "pending_focus"))
         return closed, gaps
 
-    def set_gate(self, name, value, mono_us, utc_us=None, boottime_us=None):
+    def set_gate(self, name, value, mono_us, utc_us=None, boottime_us=None, *, backdate_us=0):
         closed, gaps = self._check_sleep_jump(mono_us, boottime_us, utc_us)
-        setattr(self, name, bool(value))
-        reason = name if value else f"{name}_cleared"
-        if name == "session_active" and not value:
+        prev = getattr(self, name, False)
+        val = bool(value)
+        setattr(self, name, val)
+        reason = name if val else f"{name}_cleared"
+        if name == "session_active" and not val:
             reason = "session_inactive"
+        if name == "idle" and val and not prev and backdate_us > 0:
+            raw_back = max(0, mono_us - int(backdate_us))
+            if self.open_span is not None:
+                eff_end = max(self.open_span.start_us, raw_back)
+                closed.extend(self._close_open(eff_end, reason, exact_end=True))
+            eff_state = max(self._state_start_us or raw_back, raw_back) if self._state_start_us is not None else raw_back
+            self._transition_state(eff_state)
+            return closed, gaps
         closed.extend(self._reconcile(mono_us, reason))
         return closed, gaps
 

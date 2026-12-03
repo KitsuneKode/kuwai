@@ -12,7 +12,7 @@ FRIENDLY = [(r"zen-bin", "Zen"), (r"firefox", "Firefox"), (r"chrome|chromium", "
 SESSION = re.compile(r"(Hyprland|start-hyprland|uwsm|systemd|\(sd-pam\)|dbus-broker(-launch)?|dbus-daemon|pipewire(-pulse)?|wireplumber"
                      r"|xdg-desktop-portal.*|xdg-desktop-por|xdg-document-portal|xdg-permission-store|polkitd|gnome-keyring-d.*|kwalletd.*|awww-daemon|hypridle|hyprlock"
                      r"|greetd|agreety|sshd|ssh-agent|gcr-ssh-agent|gpg-agent|NetworkManager|Xwayland)")
-SESSION_UNITS = ("kuwai-shell.service", "kuwai-auth.service", "kuwai-wallpaper.service", "kuwai-sleepguard.service")
+SESSION_UNITS = ("kuwai-shell.service", "kuwai-auth.service", "kuwai-wallpaper.service", "kuwai-sleepguard.service", "kuwai-screentime.service")
 
 
 def protected(pid, name):

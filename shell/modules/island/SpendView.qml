@@ -15,6 +15,8 @@ Column {
     property var doc: null
     property var cache: ({})
     property bool failed: false
+    property bool showSourceNote: false
+    readonly property bool loadingPeriod: proc.running && proc.want === sv.period && (!sv.doc || sv.doc.period !== sv.period)
     readonly property bool tokens: metric === "tokens"
     readonly property var rep: doc ? SR.report(doc.buckets || [], doc.sessions || {}, doc.period, metric, Date.now()) : null
     readonly property bool fromT3: !!doc && (doc.source === "t3" || doc.source === "t3-db")
@@ -47,8 +49,11 @@ Column {
         return idx >= 0 ? idx : 4;
     }
     function tone(id) {
+        if (id === "other") return Theme.textTertiary;
+        const key = id === "codex" ? "openai" : id === "gemini" ? "googlegemini" : id;
+        if (Theme.brandTint[key]) return Theme.brandTint[key];
         const i = rankIndex(id);
-        return i < Theme.seriesInk.length ? Theme.seriesInk[i] : Theme.wash(3);
+        return i < Theme.seriesInk.length ? Theme.seriesInk[i] : Theme.textTertiary;
     }
     readonly property string sourceNote: sv.doc && sv.doc.source === "t3-db"
         ? "From T3 Code's turn records" + (sv.doc.outside > 0 ? " and local logs for agents run outside T3" : "") + ". Money is an estimate at list prices; a subscription doesn't pay these."
@@ -138,6 +143,8 @@ Column {
             id: body
             width: flick.width
             spacing: Theme.s4
+            opacity: sv.loadingPeriod ? 0.55 : 1
+            Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
 
             Ui.Card {
                 id: heroCard
@@ -145,7 +152,7 @@ Column {
                 lift: true
                 padding: Theme.s4
                 spacing: Theme.s3
-                ambient: Qt.alpha(Theme.accent, Theme.tintAsk)
+                ambient: "transparent"
                 readonly property bool hasChip: !!sv.rep && ((!sv.tokens && sv.rep.totals.saved > 0) || (sv.tokens && sv.rep.hitRate > 0))
                 readonly property bool hasMakeup: sv.fromT3 && !!sv.rep && (sv.rep.totals.input + sv.rep.totals.cached + sv.rep.totals.cacheWrite + sv.rep.totals.output) > 0
                 readonly property var makeupItems: !sv.rep ? [] : [
@@ -187,7 +194,7 @@ Column {
                         anchors { left: parent.left; right: infoBtn.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                         wrapMode: Text.Wrap
                         text: !sv.rep ? "" : [
-                            sv.tokens ? "processed tokens" : "API estimate",
+                            sv.tokens ? "processed tokens" : "API list-price estimate",
                             sv.rep.sessions ? sv.rep.sessions + (sv.rep.sessions === 1 ? " session" : " sessions") : "",
                             sv.rep.totals.unpriced > 0 ? SR.compact(sv.rep.totals.unpriced) + " unpriced" : "",
                             sv.coverage
@@ -195,18 +202,26 @@ Column {
                         size: Theme.tFootnote; color: Theme.textTertiary
                         tabular: true
                     }
-                    Item {
+                    Ui.Button {
                         id: infoBtn
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        width: Theme.sp(24); height: width
-                        Icon {
-                            anchors.centerIn: parent
-                            name: "info"; size: Theme.sp(Theme.tSub)
-                            color: infoHover.hovered ? Theme.textSecondary : Theme.textTertiary
-                        }
-                        HoverHandler { id: infoHover; cursorShape: Qt.PointingHandCursor }
-                        Tip { shown: infoHover.hovered; below: true; text: sv.sourceNote }
+                        kind: "quiet"
+                        icon: "info"
+                        label: "About these numbers"
+                        size: Theme.tFootnote
+                        tone: sv.showSourceNote ? Theme.textPrimary : Theme.textTertiary
+                        implicitHeight: Theme.sp(28)
+                        implicitWidth: implicitHeight
+                        onClicked: sv.showSourceNote = !sv.showSourceNote
                     }
+                }
+                Label {
+                    visible: sv.showSourceNote
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: sv.sourceNote
+                    size: Theme.tCaption
+                    color: Theme.textTertiary
                 }
 
                 Column {
@@ -275,7 +290,8 @@ Column {
                     Label {
                         id: chartHeadLeft
                         anchors.left: parent.left
-                        text: !parent.activeSlot ? "" : chart.hot >= 0
+                        text: sv.loadingPeriod ? "Refreshing…"
+                            : !parent.activeSlot ? "" : chart.hot >= 0
                             ? (sv.period === "24h" ? parent.activeSlot.label + ":00" : parent.activeSlot.key)
                             : (sv.period === "24h" ? "Latest hour" : "Today")
                         size: Theme.tFootnote; color: Theme.textTertiary; tabular: true
@@ -289,23 +305,54 @@ Column {
                 Item {
                     id: chart
                     width: parent.width
-                    height: Theme.sp(96)
+                    height: Theme.sp(102)
                     property int hot: -1
                     readonly property var slots: sv.rep ? sv.rep.chart : []
                     readonly property real slotW: slots.length ? width / slots.length : 0
+                    readonly property real headroom: Math.max(Theme.sp(18), peakLbl.implicitHeight + Theme.s1)
+                    activeFocusOnTab: slots.length > 0
+                    onActiveFocusChanged: if (!activeFocus) hot = -1
+                    Keys.onLeftPressed: e => {
+                        if (!slots.length) return;
+                        hot = hot <= 0 ? slots.length - 1 : hot - 1;
+                        e.accepted = true;
+                    }
+                    Keys.onRightPressed: e => {
+                        if (!slots.length) return;
+                        hot = hot < 0 || hot >= slots.length - 1 ? 0 : hot + 1;
+                        e.accepted = true;
+                    }
+                    Keys.onEscapePressed: e => {
+                        if (hot >= 0) { hot = -1; e.accepted = true; }
+                    }
+                    Rectangle {
+                        visible: !!sv.rep && sv.rep.peak > 0
+                        y: chart.headroom
+                        width: parent.width; height: 1
+                        color: Theme.edge(0)
+                    }
+                    Label {
+                        id: peakLbl
+                        visible: !!sv.rep && sv.rep.peak > 0
+                        anchors { right: parent.right; top: parent.top }
+                        text: !sv.rep ? "" : "Peak " + (sv.tokens ? SR.compact(sv.rep.peak) : SR.money(sv.rep.peak))
+                        size: Theme.tCaption; color: Theme.textTertiary; tabular: true
+                    }
                     Rectangle {
                         visible: chart.hot >= 0 && chart.slotW > 0
                         x: chart.hot * chart.slotW
-                        width: chart.slotW; height: parent.height
+                        y: chart.headroom
+                        width: chart.slotW; height: parent.height - chart.headroom
                         radius: 2
                         color: Theme.wash(1)
                     }
                     Canvas {
                         id: bars
-                        anchors.fill: parent
+                        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom; topMargin: chart.headroom }
                         property var rep: sv.rep
                         onRepChanged: requestPaint()
                         onWidthChanged: requestPaint()
+                        onHeightChanged: requestPaint()
                         onPaint: {
                             const c = getContext("2d");
                             c.reset();
@@ -364,8 +411,9 @@ Column {
                         anchors.fill: parent
                         hoverEnabled: true
                         onPositionChanged: m => chart.hot = chart.slotW > 0 ? Math.max(0, Math.min(chart.slots.length - 1, Math.floor(m.x / chart.slotW))) : -1
-                        onExited: chart.hot = -1
+                        onExited: if (!chart.activeFocus) chart.hot = -1
                     }
+                    FocusRing { cornerRadius: Theme.r1 }
                     Accessible.role: Accessible.Chart
                     Accessible.name: (sv.tokens ? "Tokens" : "Spend") + " by " + (sv.period === "24h" ? "hour" : "day")
                 }
@@ -408,18 +456,28 @@ Column {
                                 name: prow.modelData.id === "other" ? "Other" : SR.providerName(prow.modelData.id)
                                 tint: sv.tone(prow.modelData.id)
                             }
-                            Label {
-                                id: pname
+                            Row {
+                                id: ptitleRow
                                 x: Theme.sp(20) + Theme.s2
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: (prow.modelData.id === "other" ? "Other" : SR.providerName(prow.modelData.id)) + (prow.modelData.sessions ? "  " : "")
-                                size: Theme.tBody; weight: Theme.wMedium
-                            }
-                            Label {
-                                anchors { left: pname.right; verticalCenter: parent.verticalCenter }
-                                visible: prow.modelData.sessions > 0
-                                text: prow.modelData.sessions + (prow.modelData.sessions === 1 ? " session" : " sessions")
-                                size: Theme.tFootnote; color: Theme.textTertiary
+                                width: Math.max(0, pval.x - x - Theme.s2)
+                                spacing: Theme.s2
+                                clip: true
+                                Label {
+                                    id: pname
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(implicitWidth, Math.max(0, ptitleRow.width - (psess.visible ? psess.implicitWidth + ptitleRow.spacing : 0)))
+                                    elide: Text.ElideRight
+                                    text: prow.modelData.id === "other" ? "Other" : SR.providerName(prow.modelData.id)
+                                    size: Theme.tBody; weight: Theme.wMedium
+                                }
+                                Label {
+                                    id: psess
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: prow.modelData.sessions > 0
+                                    text: prow.modelData.sessions + (prow.modelData.sessions === 1 ? " session" : " sessions")
+                                    size: Theme.tFootnote; color: Theme.textTertiary
+                                }
                             }
                             Label {
                                 id: pshare
@@ -431,6 +489,7 @@ Column {
                                 tabular: true
                             }
                             Label {
+                                id: pval
                                 anchors { right: pshare.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                                 text: sv.value(prow.modelData)
                                 size: Theme.tBody; weight: Theme.wSemibold

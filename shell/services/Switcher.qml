@@ -29,6 +29,7 @@ Singleton {
     property bool shown: false         // the panel is up (after the flick window)
     property bool appOnly: false
     property bool workspaceOnly: false
+    property bool minimizedOnly: false
     property string appClass: ""
     property int index: 0
 
@@ -66,8 +67,7 @@ Singleton {
     function usable(t) {
         if (!t || !t.wayland || !t.workspace) return false;
         const ws = t.workspace;
-        // Skip the shell's own and minimized windows; specials otherwise count.
-        return !(ws.name === "special:minimized");
+        return minimizedOnly ? ws.name === "special:minimized" : !(ws.name === "special:minimized");
     }
 
     readonly property var list: {
@@ -105,6 +105,7 @@ Singleton {
         if (!active) {
             if (Hyprland.activeToplevel) touch(Hyprland.activeToplevel.address);
             Hyprland.refreshToplevels();
+            minimizedOnly = false;
             appOnly = !!app;
             appClass = app ? (classOf(Hyprland.activeToplevel) || (list.length ? classOf(list[0]) : "")) : "";
             workspaceOnly = !!ws;
@@ -117,6 +118,44 @@ Singleton {
         }
         step(dir);
     }
+    function beginMinimized() {
+        Hyprland.refreshToplevels();
+        if (active && minimizedOnly) { step(1); return; }
+        reveal.stop();
+        minimizedOnly = true;
+        appOnly = false;
+        workspaceOnly = false;
+        appClass = "";
+        active = true;
+        index = 0;
+        pinnedAddr = selected ? selected.address : "";
+        shown = true;
+        Hyprland.dispatch("kuwai.capture_hold(true, \"switcher\")");
+        Island.open("switcher", "", "key");
+    }
+    function restoreAddress(address) {
+        const addr = String(address || "").replace(/^0x/i, "");
+        if (!addr || !/^[0-9a-fA-F]+$/.test(addr)) return;
+        Island.closeSpecial();
+        const ws = (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id > 0) ? Hyprland.focusedWorkspace.id : 1;
+        Hyprland.dispatch("hl.dsp.window.move({ window = " + JSON.stringify("address:0x" + addr) + ", workspace = " + ws + " })");
+        Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:0x" + addr) + " })");
+    }
+    function restoreAllMinimized() {
+        const items = list.slice();
+        finish();
+        if (!items.length) return;
+        Island.closeSpecial();
+        const ws = (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id > 0) ? Hyprland.focusedWorkspace.id : 1;
+        let last = "";
+        for (const t of items) {
+            const addr = String(t.address || "").replace(/^0x/i, "");
+            if (!addr || !/^[0-9a-fA-F]+$/.test(addr)) continue;
+            Hyprland.dispatch("hl.dsp.window.move({ window = " + JSON.stringify("address:0x" + addr) + ", workspace = " + ws + ", follow = false })");
+            last = addr;
+        }
+        if (last) Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:0x" + last) + " })");
+    }
     function step(d) {
         if (!list.length) return;
         index = (index + d + list.length) % list.length;
@@ -125,8 +164,10 @@ Singleton {
         if (!active) return;
         const t = selected;
         const hadPanel = shown;
+        const wasMin = minimizedOnly;
         finish();
         if (!t) return;
+        if (wasMin) { restoreAddress(t.address); return; }
         // With the panel up, the island holds the keyboard; focusing now would
         // be undone the moment it lets go. Focus just after it has.
         if (hadPanel) { pendingFocus = t.address; focusLater.restart(); }
@@ -151,6 +192,7 @@ Singleton {
     function finish() {
         reveal.stop();
         active = false;
+        minimizedOnly = false;
         if (shown) {
             shown = false;
             if (Island.panel === "switcher") Island.close();

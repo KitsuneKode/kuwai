@@ -205,6 +205,7 @@ export function parseWeek(raw) {
         if (!d || typeof d !== "object") return null;
         return {
             zone: String(d.zone || ""),
+            recordedDays: Math.max(0, Math.round(Number(d.recorded_days) || 0)),
             totalSeconds: Math.max(0, Number(d.total_seconds) || 0),
             dailyAverageSeconds: Math.max(0, Number(d.daily_average_seconds) || 0),
             states: parseStates(d.states),
@@ -435,7 +436,7 @@ export function chartBars(mode, day, week, options) {
             }
         }
     }
-    const avgRatio = avgSec > 0 && peak > 0 ? Math.max(0.08, Math.min(0.95, avgSec / scale)) : 0;
+    const avgRatio = avgSec > 0 && peak > 0 ? Math.max(0.02, Math.min(0.98, avgSec / scale)) : 0;
 
     return {
         peakSeconds: peak,

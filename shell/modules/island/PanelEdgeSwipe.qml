@@ -28,8 +28,8 @@ Item {
         visible: edge.grabber
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height - height - Theme.s1 - 2
-        width: 32; height: 3; radius: 1.5
-        color: Qt.rgba(1, 1, 1, grabHover.hovered ? 0.30 : 0.14)
+        width: 32; height: 3; radius: height / 2
+        color: grabHover.hovered ? Theme.edge(4) : Theme.edge(1)
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
     }
 }

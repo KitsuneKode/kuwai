@@ -15,7 +15,9 @@ FocusScope {
     property bool byKeys: false
     property int current: -1
     property int hiddenCount: 0
+    property var hiddenItems: []
     signal showHidden()
+    signal showOneHidden(string key)
     signal closed()
 
     readonly property var entries: {
@@ -26,7 +28,13 @@ FocusScope {
             { kind: "item", id: "sound", text: "Sound", icon: "speaker-high", enabled: true },
             { kind: "item", id: "notifications", text: "Notifications", icon: "bell", enabled: true }
         ];
-        if (root.hiddenCount > 0) {
+        if (root.hiddenItems.length > 0) {
+            list.push({ kind: "separator", id: "sep-hidden" });
+            for (const h of root.hiddenItems.slice(0, 4))
+                list.push({ kind: "item", id: "show-one:" + h.key, text: "Show " + h.title, icon: h.icon || "eye", enabled: true });
+            if (root.hiddenItems.length > 1)
+                list.push({ kind: "item", id: "show-hidden", text: "Show all hidden (" + root.hiddenItems.length + ")", icon: "eye", enabled: true });
+        } else if (root.hiddenCount > 0) {
             list.push({ kind: "separator", id: "sep-hidden" });
             list.push({ kind: "item", id: "show-hidden", text: "Show hidden (" + root.hiddenCount + ")", icon: "eye", enabled: true });
         }
@@ -42,6 +50,7 @@ FocusScope {
         else if (id === "bluetooth") Island.open("bluetooth", root.screenName, "pointer", "island");
         else if (id === "sound") Notifs.toggleCenter("sound", "pointer", root.screenName);
         else if (id === "notifications") Notifs.toggleCenter("notifications", "pointer", root.screenName);
+        else if (id.startsWith("show-one:")) root.showOneHidden(id.slice(9));
         else if (id === "show-hidden") root.showHidden();
         else if (id === "dnd") Notifs.toggleUserDnd();
     }

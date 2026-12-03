@@ -280,3 +280,41 @@ def test_store_reanchors_epoch_across_overnight_suspend(tmp_path):
     )
     assert csv_out.returncode == 0
     assert "date,app_key,label,category,seconds" in csv_out.stdout
+
+
+def test_idle_backdate_live_focus_and_recorded_days_average(tmp_path):
+    db = tmp_path / "accuracy.db"
+    store = ScreenTimeStore(db)
+    try:
+        tz = ZoneInfo("UTC")
+        t0 = dt.datetime(2026, 12, 2, 10, 0, 0, tzinfo=tz)
+        anchor_utc = int(t0.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
+        epoch = store.start_epoch("boot-acc", 0, anchor_utc, "UTC")
+
+        r = ScreenTimeReducer()
+        r.open_window("0x1", "kitty", 0, anchor_utc, 0)
+        r.focus_window("0x1", None, 0, anchor_utc, 0)
+        closed, _ = r.set_gate("idle", True, 300_000_000, anchor_utc + 300_000_000, 300_000_000, backdate_us=120_000_000)
+        assert len(closed) == 1
+        assert closed[0].end_us == 180_000_000
+        store.commit_batch(epoch, closed, [], None, state_spans=r.drain_state_spans())
+
+        r.set_gate("idle", False, 600_000_000, anchor_utc + 600_000_000, 600_000_000)
+        r.heartbeat(1_500_000_000, anchor_utc + 1_500_000_000, 1_500_000_000)
+        store.commit_batch(epoch, [], [], r.open_span, state_spans=r.drain_state_spans())
+
+        day = store.day_summary(dt.date(2026, 12, 2), "UTC")
+        assert day["total_seconds"] == 1080.0
+        assert day["focus"]["longest_seconds"] == 900.0
+        assert day["focus"]["longest_app"] == "Kitty"
+
+        app = store.app_summary("kitty", dt.date(2026, 12, 2), "UTC", 7)
+        assert len(app["today_sessions"]) == 2
+        assert app["today_sessions"][0]["duration_s"] == 900.0
+        assert app["daily_average_seconds"] == 1080.0
+
+        week = store.week_summary(dt.date(2026, 12, 2), "UTC")
+        assert week["recorded_days"] == 1
+        assert week["daily_average_seconds"] == 1080.0
+    finally:
+        store.close()

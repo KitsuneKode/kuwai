@@ -199,6 +199,7 @@ Scope {
     GlobalShortcut { appid: "kuwai"; name: "switch-prev"; description: "Windows: previous"; onPressed: Switcher.begin(-1, false) }
     GlobalShortcut { appid: "kuwai"; name: "switch-app"; description: "Windows of this app"; onPressed: Switcher.begin(1, true) }
     GlobalShortcut { appid: "kuwai"; name: "switch-ws"; description: "Windows on this workspace"; onPressed: Switcher.begin(1, false, true) }
+    GlobalShortcut { appid: "kuwai"; name: "switch-minimized"; description: "Pick a minimized window to restore"; onPressed: Switcher.beginMinimized() }
     GlobalShortcut { appid: "kuwai"; name: "switch-commit"; description: "Windows: switch (Alt released)"; onPressed: Switcher.commit() }
     GlobalShortcut { appid: "kuwai"; name: "switch-cancel"; description: "Windows: cancel"; onPressed: Switcher.cancel() }
     GlobalShortcut {

@@ -11,6 +11,7 @@ Item {
     property real ph: 28
     property real maxW: 9999
     signal restore()
+    signal clicked()
 
     readonly property bool open: hov.hovered || drag.active
     readonly property bool hovered: hov.hovered || drag.active
@@ -68,7 +69,7 @@ Item {
 
     Fling { id: fl }
     HoverHandler { id: hov; margin: Theme.s2; cursorShape: Qt.PointingHandCursor }
-    TapHandler { margin: Theme.s2; onTapped: bud.restore() }
+    TapHandler { margin: Theme.s2; onTapped: bud.clicked() }
     DragHandler {
         id: drag
         target: null
@@ -89,8 +90,7 @@ Item {
         }
     }
 
-    Tip { text: bud.tipText; shown: hov.hovered; below: true }
     Accessible.role: Accessible.Button
     Accessible.name: bud.tipText
-    Accessible.onPressAction: bud.restore()
+    Accessible.onPressAction: bud.clicked()
 }

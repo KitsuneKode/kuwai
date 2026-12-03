@@ -116,9 +116,38 @@ def parse_timestamp(val):
 
 def current_logind_session_marker():
     sid = os.environ.get("XDG_SESSION_ID", "").strip()
+    if not sid:
+        uid = str(os.getuid())
+        try:
+            r = subprocess.run(["loginctl", "list-sessions", "--no-legend"], capture_output=True, text=True, timeout=2)
+            if r.returncode == 0:
+                best = ""
+                for line in r.stdout.splitlines():
+                    parts = line.split()
+                    if len(parts) >= 2 and parts[1] == uid:
+                        cand = parts[0]
+                        if not best or "seat" in line or "wayland" in line:
+                            best = cand
+                sid = best
+        except (OSError, subprocess.SubprocessError):
+            pass
     if sid:
-        return f"/org/freedesktop/login1/session/_{sid}"
-    return None
+        return f"/org/freedesktop/login1/session/_{sid}", sid
+    return None, ""
+
+
+def hypr_monitors_dpms():
+    mons = {}
+    try:
+        r = subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True, text=True, timeout=3)
+        if r.returncode == 0:
+            for item in json.loads(r.stdout or "[]"):
+                name = str(item.get("name") or "").strip()
+                if name:
+                    mons[name] = bool(item.get("dpmsStatus", True))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return mons
 
 
 def agent_activity_providers():
@@ -194,6 +223,23 @@ def idle_flag_path():
     return state_dir() / "screentime.idle"
 
 
+def lock_flag_path():
+    return state_dir() / "screentime.locked"
+
+
+def read_idle_flag():
+    p = idle_flag_path()
+    if not p.exists():
+        return False, 0
+    try:
+        raw = p.read_text().strip()
+        if raw.isdigit():
+            return True, max(0, min(3600, int(raw))) * 1_000_000
+    except OSError:
+        pass
+    return True, 0
+
+
 def run_watch(db_path):
     cfg = load_user_config()
     aliases = cfg.get("aliases") or {}
@@ -209,12 +255,20 @@ def run_watch(db_path):
     epoch_id = store.start_epoch(boot_id(), mono, utc, zone)
     reducer = ScreenTimeReducer()
     reducer.paused = pause_flag_path().exists()
-    reducer.idle = idle_flag_path().exists()
+    flag_idle, _ = read_idle_flag()
+    flag_locked = lock_flag_path().exists()
+    logind_idle = False
+    logind_locked = False
+    reducer.idle = flag_idle
+    reducer.locked = flag_locked
+    monitor_dpms = hypr_monitors_dpms()
+    if monitor_dpms and not any(monitor_dpms.values()):
+        reducer.display_off = True
 
     pending_closed = []
     pending_gaps = []
     notified_limits = set()
-    session_marker = current_logind_session_marker()
+    session_marker, session_id = current_logind_session_marker()
     last_flush = mono
     last_beat = mono
     last_poll = mono
@@ -227,7 +281,7 @@ def run_watch(db_path):
     signal.signal(signal.SIGTERM, on_stop)
 
     def check_limits_and_nudge():
-        if reducer.paused or reducer.locked or reducer.sleeping:
+        if reducer.paused or reducer.locked or reducer.sleeping or reducer.idle or reducer.display_off:
             return
         lims = store.get_limits()
         if not lims:
@@ -295,23 +349,57 @@ def run_watch(db_path):
             pending_gaps.extend(g)
             reanchor_if_sleep_jump(g, m, u)
         elif ev == "dpms":
-            parts = payload.split(",", 1)
-            if len(parts) == 2 and parts[1].strip() in ("0", "1"):
-                off = parts[1].strip() == "0"
-                c, g = reducer.set_gate("display_off", off, m, u, b)
-                pending_closed.extend(c)
-                pending_gaps.extend(g)
-                reanchor_if_sleep_jump(g, m, u)
+            parts = [p.strip() for p in payload.split(",", 1)]
+            if len(parts) == 2:
+                mon, val = (parts[1], parts[0]) if parts[0] in ("0", "1") else (parts[0], parts[1])
+                if val in ("0", "1"):
+                    if mon:
+                        monitor_dpms[mon] = (val == "1")
+                        off = not any(monitor_dpms.values())
+                    else:
+                        off = (val == "0")
+                    if off != reducer.display_off:
+                        c, g = reducer.set_gate("display_off", off, m, u, b)
+                        pending_closed.extend(c)
+                        pending_gaps.extend(g)
+                        reanchor_if_sleep_jump(g, m, u)
+        elif ev in ("monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2"):
+            fresh_dpms = hypr_monitors_dpms()
+            if fresh_dpms:
+                monitor_dpms.clear()
+                monitor_dpms.update(fresh_dpms)
+                off = not any(monitor_dpms.values())
+                if off != reducer.display_off:
+                    c, g = reducer.set_gate("display_off", off, m, u, b)
+                    pending_closed.extend(c)
+                    pending_gaps.extend(g)
+                    reanchor_if_sleep_jump(g, m, u)
 
     def matches_my_session(line):
         if not session_marker:
             return True
         if "/org/freedesktop/login1/session/" not in line:
             return True
-        return session_marker in line or f"/session/{os.environ.get('XDG_SESSION_ID', '')}" in line
+        return session_marker in line or (session_id and f"/session/{session_id}" in line)
+
+    def sync_presence_gates(m, u, b, idle_backdate_us=0):
+        want_locked = logind_locked or flag_locked
+        want_idle = logind_idle or flag_idle
+        if want_locked != reducer.locked:
+            c, g = reducer.set_gate("locked", want_locked, m, u, b)
+            pending_closed.extend(c)
+            pending_gaps.extend(g)
+            reanchor_if_sleep_jump(g, m, u)
+            if want_locked:
+                flush_store(force=True)
+        if want_idle != reducer.idle:
+            c, g = reducer.set_gate("idle", want_idle, m, u, b, backdate_us=idle_backdate_us if want_idle else 0)
+            pending_closed.extend(c)
+            pending_gaps.extend(g)
+            reanchor_if_sleep_jump(g, m, u)
 
     def handle_logind_line(line):
-        nonlocal epoch_id
+        nonlocal epoch_id, logind_idle, logind_locked
         m, b, u = now_clocks()
         if "PrepareForSleep (true,)" in line:
             c, g = reducer.prepare_for_sleep(True, m, u, b)
@@ -327,22 +415,17 @@ def run_watch(db_path):
         elif not matches_my_session(line):
             return
         elif "Session.Lock ()" in line or "'LockedHint': <true>" in line:
-            c, g = reducer.set_gate("locked", True, m, u, b)
-            pending_closed.extend(c)
-            pending_gaps.extend(g)
-            flush_store(force=True)
+            logind_locked = True
+            sync_presence_gates(m, u, b)
         elif "Session.Unlock ()" in line or "'LockedHint': <false>" in line:
-            c, g = reducer.set_gate("locked", False, m, u, b)
-            pending_closed.extend(c)
-            pending_gaps.extend(g)
+            logind_locked = False
+            sync_presence_gates(m, u, b)
         elif "'IdleHint': <true>" in line:
-            c, g = reducer.set_gate("idle", True, m, u, b)
-            pending_closed.extend(c)
-            pending_gaps.extend(g)
+            logind_idle = True
+            sync_presence_gates(m, u, b)
         elif "'IdleHint': <false>" in line:
-            c, g = reducer.set_gate("idle", False, m, u, b)
-            pending_closed.extend(c)
-            pending_gaps.extend(g)
+            logind_idle = False
+            sync_presence_gates(m, u, b)
 
     logind = None
     logind_fd = None
@@ -432,14 +515,17 @@ def run_watch(db_path):
                 pending_closed.extend(c)
                 pending_gaps.extend(g)
                 flush_store(force=True)
-            idle_flag = idle_flag_path().exists()
-            if idle_flag != reducer.idle:
-                c, g = reducer.set_gate("idle", idle_flag, m, u, b)
-                pending_closed.extend(c)
-                pending_gaps.extend(g)
+            next_flag_idle, backdate_us = read_idle_flag()
+            next_flag_locked = lock_flag_path().exists()
+            if flag_locked and not next_flag_locked:
+                logind_locked = False
+            if next_flag_idle != flag_idle or next_flag_locked != flag_locked:
+                flag_idle = next_flag_idle
+                flag_locked = next_flag_locked
+                sync_presence_gates(m, u, b, idle_backdate_us=backdate_us)
             if (m - last_poll) >= 15_000_000:
                 last_poll = m
-                if not reducer.locked and not reducer.sleeping and not reducer.paused and not reducer.display_off:
+                if not reducer.sleeping and not reducer.paused:
                     provs = agent_activity_providers()
                     reducer.set_agent_active(bool(provs), m, provs)
             if (m - last_beat) >= 30_000_000:
@@ -505,6 +591,9 @@ def main(argv):
     p_exp.add_argument("--format", choices=("json", "csv"), default="json")
     p_idle = sub.add_parser("idle")
     p_idle.add_argument("state", choices=("on", "off"))
+    p_idle.add_argument("--backdate", type=int, default=0)
+    p_lock = sub.add_parser("lock")
+    p_lock.add_argument("state", choices=("on", "off"))
     sub.add_parser("pause")
     sub.add_parser("resume")
     p_status = sub.add_parser("status")
@@ -531,7 +620,16 @@ def main(argv):
         p = idle_flag_path()
         if args.state == "on":
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text("idle\n")
+            bd = max(0, min(3600, int(args.backdate or 0)))
+            p.write_text(f"{bd}\n" if bd > 0 else "idle\n")
+        else:
+            p.unlink(missing_ok=True)
+        return 0
+    if args.cmd == "lock":
+        p = lock_flag_path()
+        if args.state == "on":
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text("locked\n")
         else:
             p.unlink(missing_ok=True)
         return 0

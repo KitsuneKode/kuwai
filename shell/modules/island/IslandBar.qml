@@ -26,6 +26,7 @@ import Quickshell.Io
 import Quickshell.Services.Mpris
 import qs.config
 import qs.components
+import qs.components.ui as Ui
 import qs.services
 import "../../services/proximity.js" as Proximity
 import "state.mjs" as IslandState
@@ -624,42 +625,54 @@ Scope {
             property real wheelUp: 0
             property real wheelV: 0
             property int wheelSeq: 0
+            property string wheelOwner: ""
+            property real wheelLastAt: 0
+            property real contentAtEndSince: 0
             readonly property Fling wheelFling: Fling {}
             function resetPanelWheel() {
                 wheelLet.stop();
                 const had = panelTracking || wheelUp !== 0;
                 wheelUp = 0;
                 wheelV = 0;
+                wheelOwner = "";
                 wheelFling.reset();
                 panelTracking = false;
                 if (had) pull = 0;
             }
-            function hasScrollable(item, x, y, up, momentum) {
-                if (!item || !item.visible || x < 0 || y < 0 || x > item.width || y > item.height) return false;
-                if (item.contentHeight !== undefined && item.contentHeight > item.height + 1 && item.interactive !== false) {
-                    if (up > 0 && item.atYEnd && !momentum) return false;
-                    return true;
-                }
+            function finishPanelWheel() {
+                wheelLet.stop();
+                if (!win.panelHere || win.wheelSeq !== win.panelSeq) { win.resetPanelWheel(); return; }
+                const v = win.wheelV;
+                win.wheelUp = 0;
+                win.wheelV = 0;
+                win.wheelOwner = "";
+                win.panelLet(v);
+            }
+            function scrollableInfo(item, x, y) {
+                if (!item || !item.visible || x < 0 || y < 0 || x > item.width || y > item.height) return null;
+                if (item.flicking !== undefined && item.contentHeight > item.height + 1 && item.interactive !== false)
+                    return { scrollable: true, atEnd: !!item.atYEnd };
                 const ch = item.children;
                 for (let i = ch.length - 1; i >= 0; i--) {
                     const c = ch[i];
                     if (c && c.visible) {
                         const pt = c.mapFromItem(item, x, y);
-                        if (hasScrollable(c, pt.x, pt.y, up, momentum)) return true;
+                        const found = scrollableInfo(c, pt.x, pt.y);
+                        if (found) return found;
                     }
                 }
-                return false;
+                return null;
+            }
+            function hasScrollable(item, x, y, up, momentum) {
+                const info = scrollableInfo(item, x, y);
+                if (!info) return false;
+                if (up > 0 && info.atEnd && !momentum && contentAtEndSince > 0 && (Date.now() - contentAtEndSince) >= 350) return false;
+                return true;
             }
             Timer {
                 id: wheelLet
-                interval: 80
-                onTriggered: {
-                    if (!win.panelHere || win.wheelSeq !== win.panelSeq) { win.resetPanelWheel(); return; }
-                    const v = win.wheelV;
-                    win.wheelUp = 0;
-                    win.wheelV = 0;
-                    win.panelLet(v);
-                }
+                interval: 140
+                onTriggered: win.finishPanelWheel()
             }
             function wheelSwipe(d) {
                 if (!panelHere) return;
@@ -998,7 +1011,11 @@ Scope {
                 if (act === "attachMedia") return attachMedia();
                 return false;
             }
-            Connections { target: Island; function onUnhideRequested() { win.restoreSplit(); } }
+            Connections {
+                target: Island
+                function onUnhideRequested() { win.restoreSplit(); }
+                function onRestoreOneRequested(key) { split.restoreOne(key); }
+            }
             function stepAsk(delta) { return split.stepAsk(delta); }
             function stepLimit(delta) { return split.stepLimit(delta); }
             function toggleNotchMenu() { Island.toggleNotchMenu(win.screenName); }
@@ -1102,19 +1119,34 @@ Scope {
                     acceptedButtons: Qt.NoButton
                     hoverEnabled: false
                     onWheel: wheel => {
+                        if (Island.previewing) Island.previewing = false;
                         const devType = wheel.device ? wheel.device.type : 0;
                         const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
                         if (!touch) { wheel.accepted = false; return; }
                         const phased = wheel.phase !== Qt.NoScrollPhase;
-                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
-                        if (up === 0) { wheel.accepted = win.panelTracking; return; }
-                        const fullH = Math.max(frame.height, sh.value);
-                        const localY = wheel.y - win.top;
-                        const atEdge = PanelSwipe.fromEdge(localY, fullH, Math.max(win.backH, 36), 36);
+                        const nowMs = Date.now();
+                        if (wheel.phase === Qt.ScrollBegin || (nowMs - win.wheelLastAt) > 150) win.wheelOwner = "";
+                        win.wheelLastAt = nowMs;
                         const pt = panelLoader.item ? panelLoader.item.mapFromItem(panelWheelMask, wheel.x, wheel.y) : Qt.point(-1, -1);
+                        const sc = win.scrollableInfo(panelLoader.item, pt.x, pt.y);
+                        if (sc && sc.atEnd) { if (win.contentAtEndSince === 0) win.contentAtEndSince = nowMs; }
+                        else win.contentAtEndSince = 0;
+                        if (wheel.phase === Qt.ScrollEnd) {
+                            if (win.wheelOwner === "panel" || win.panelTracking) { wheel.accepted = true; win.finishPanelWheel(); }
+                            else { win.wheelOwner = ""; wheel.accepted = false; }
+                            return;
+                        }
                         const momentum = !touch || wheel.phase === Qt.ScrollMomentum;
-                        const freeBody = !atEdge && up > 0 && !win.hasScrollable(panelLoader.item, pt.x, pt.y, up, momentum);
-                        if (win.panelTracking || (up > 0 && (atEdge || freeBody))) {
+                        const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
+                        if (up === 0) { wheel.accepted = win.wheelOwner === "panel" || win.panelTracking; return; }
+                        if (win.wheelOwner === "") {
+                            const localY = wheel.y - win.top;
+                            const atHead = win.backH > 0 && localY >= 0 && localY <= win.backH;
+                            const freeBody = !atHead && up > 0 && !momentum && !win.hasScrollable(panelLoader.item, pt.x, pt.y, up, momentum);
+                            win.wheelOwner = (up > 0 && !momentum && (atHead || freeBody)) ? "panel" : "content";
+                        }
+                        if (win.wheelOwner === "panel") {
+                            if (momentum) { wheel.accepted = true; win.finishPanelWheel(); return; }
                             wheel.accepted = true;
                             win.wheelSwipe(up);
                         } else {
@@ -1127,15 +1159,18 @@ Scope {
                 id: notchBand
                 visible: win.panelHere && frame.visible
                 z: 800
-                width: Math.max(win.zoneW, Theme.sp(120))
-                height: win.top + Theme.s2
+                width: Math.max(win.zoneW, Theme.sp(140))
+                height: win.backH > 0 ? win.top + Theme.s2 + 2 : Math.max(Theme.sp(18), win.top + Theme.s4)
                 x: Math.round((win.width - width) / 2)
                 MouseArea {
+                    id: notchBandArea
                     readonly property bool screenEdge: true
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: Island.close()
                 }
+                Tip { text: "Click to close"; shown: notchBandArea.containsMouse; below: true }
                 Accessible.role: Accessible.Button
                 Accessible.name: "Close " + Island.titleOf(win.shownPanel)
                 Accessible.onPressAction: Island.close()
@@ -1648,6 +1683,14 @@ Scope {
                                 Accessible.name: "Back to " + win.shownBackLabel
                                 Accessible.onPressAction: Island.back()
                             }
+                            Ui.Button {
+                                id: panelCloseBtn
+                                anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                                kind: "quiet"
+                                icon: "x"
+                                label: "Close " + Island.titleOf(win.shownPanel)
+                                onClicked: Island.close()
+                            }
                         }
                         Loader {
                             id: panelLoader
@@ -1693,7 +1736,11 @@ Scope {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: parent.height - height
                             width: Math.min(parent.width - 40, 112)
-                            height: 12
+                            height: Theme.s5
+                        }
+                        PointHandler {
+                            acceptedButtons: Qt.AllButtons
+                            onActiveChanged: if (active && Island.previewing) Island.previewing = false
                         }
                         // Right click (anywhere a control doesn't take it) or the mouse's back button: back.
                         TapHandler {
@@ -1713,7 +1760,9 @@ Scope {
                     anchorX: frame.x + frame.width / 2
                     anchorY: frame.y + frame.height
                     hiddenCount: win.splitHiddenCount
+                    hiddenItems: split.hiddenItemsAll
                     onShowHidden: win.restoreSplit()
+                    onShowOneHidden: key => split.restoreOne(key)
                     onClosed: Island.closeNotchMenu()
                 }
             }

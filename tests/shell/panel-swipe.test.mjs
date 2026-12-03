@@ -54,7 +54,7 @@ test('full-width edge swipes sit behind controls (click-safe) while a dedicated 
   for (const e of bg) { expect(e).toMatch(/z: -1/); expect(e).toMatch(/enabled: win\.panelHere/); }
   expect(grab).toBeDefined();
   expect(grab).toMatch(/z: 50/);
-  expect(grab).toMatch(/height: 12/);
+  expect(grab).toMatch(/height: Theme\.s5/);
   expect(grab).toMatch(/y: parent\.height - height/);
   expect(edge).not.toMatch(/MouseArea/);
   expect(edge).toMatch(/DragHandler \{/);
@@ -63,7 +63,7 @@ test('full-width edge swipes sit behind controls (click-safe) while a dedicated 
 
 test('the grabber has a faint 32 x 3 handle and a single unclipped window-level touchpad wheel handler keeps hit bounds stable while shrinking', () => {
   expect(edge).toMatch(/property bool grabber: false/);
-  expect(edge).toMatch(/width: 32; height: 3; radius: 1\.5/);
+  expect(edge).toMatch(/width: 32; height: 3; radius: height \/ 2/);
   expect(bar).toMatch(/id: panelWheelHandler/);
   expect(bar).toMatch(/id: panelWheelMask/);
   expect(bar).toMatch(/Region \{ item: win\.panelHere && win\.panelTracking \? panelWheelMask : null \}/);
