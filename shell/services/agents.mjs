@@ -378,8 +378,8 @@ export function targetOf(list) {
 }
 
 /**
- * The capsule's marks: each provider once (T3 threads kept distinct from
- * terminal/desktop runs), the one that wants you first, with how many of its
+ * The capsule's marks: each provider once (the T3 badge only when every one of
+ * its runs is a T3 thread), the one that wants you first, with how many of its
  * agents are active and whether any of them needs you or failed.
  * @param {{ agent?: string, needs?: boolean, failed?: boolean, src?: string, t3?: boolean }[]} list @param {number} max
  * @returns {{ marks: { agent: string, count: number, needs: boolean, t3?: boolean, failed?: boolean }[], more: number }}
@@ -392,16 +392,15 @@ export function stackMarks(list, max) {
     for (const a of list || []) {
         const ag = String(a.agent || "agent");
         const isT3 = a.src === "t3" || !!a.t3;
-        const k = isT3 ? ag + ":t3" : ag;
-        if (!by[k]) {
+        if (!by[ag]) {
             /** @type {{ agent: string, count: number, needs: boolean, t3?: boolean, failed?: boolean }} */
             const entry = { agent: ag, count: 0, needs: false };
             if (isT3) entry.t3 = true;
-            all.push(by[k] = entry);
-        }
-        by[k].count++;
-        if (a.needs) by[k].needs = true;
-        if (a.failed) by[k].failed = true;
+            all.push(by[ag] = entry);
+        } else if (!isT3) delete by[ag].t3;
+        by[ag].count++;
+        if (a.needs) by[ag].needs = true;
+        if (a.failed) by[ag].failed = true;
     }
     all.sort((a, b) => Number(b.needs) - Number(a.needs) || Number(!!b.failed) - Number(!!a.failed));
     return { marks: all.slice(0, max), more: Math.max(0, all.length - max) };

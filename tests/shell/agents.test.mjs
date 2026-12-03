@@ -154,7 +154,7 @@ describe("the capsule's marks", () => {
     expect(stackMarks([], 3)).toEqual({ marks: [], more: 0 });
   });
 
-  test("failed agents stay with their own provider and T3 badge, never mixed with working ones", () => {
+  test("failed agents keep their provider and T3 badge; one provider is one mark", () => {
     const list = sessions(
       [pane({ key: "w1.1", agent: "kiro", title: "Build UI", state: "working", working: true })],
       [thread({ thread: "th-ag", provider: "provider-instance:antigravity_2", title: "Design pass", status: "failed" })],
@@ -169,8 +169,10 @@ describe("the capsule's marks", () => {
       { agent: "antigravity", count: 1, needs: false, t3: true, failed: true }
     ]);
     expect(stackMarks([{ agent: "antigravity", src: "kitty" }, { agent: "antigravity", src: "t3" }], 3).marks).toEqual([
-      { agent: "antigravity", count: 1, needs: false },
-      { agent: "antigravity", count: 1, needs: false, t3: true }
+      { agent: "antigravity", count: 2, needs: false }
+    ]);
+    expect(stackMarks([{ agent: "antigravity", src: "t3" }, { agent: "antigravity", src: "t3" }], 3).marks).toEqual([
+      { agent: "antigravity", count: 2, needs: false, t3: true }
     ]);
   });
 

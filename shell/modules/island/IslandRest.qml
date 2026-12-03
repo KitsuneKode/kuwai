@@ -184,7 +184,7 @@ Item {
 
     // Music owns the two sides (art leading, waveform trailing). Then a
     // second activity doesn't split itself around the clock as well: T3
-    // folds into one "T3 ②" mark after the time. (Split, it read as
+    // folds into one "T3" mark after the time. (Split, it read as
     // "T3 [art] 21:43 ② • ····", nothing in its place.)
     readonly property bool musicSides: activity === "media" || (restMusic && !Media.playing && activity === "")
     readonly property string timerLeft: Timers.next ? Timers.clock(Timers.remaining(Timers.next)) : ""
@@ -373,8 +373,8 @@ Item {
          : 0
       spacing: 10
     SysMarks { id: leadSys; opacity: rest.detail; bar: rest.bar; updateOffStage: Updates.running && rest.activity !== "update"; visible: rest.mini && any && !rest.helloFocus && !Settings.islandSplit && rest.shows("sys"); anchors.verticalCenter: parent.verticalCenter }
-    // Mini notch, T3 at work: its name leads the time and its count trails
-    // it (t3mark), a live activity's two sides with the time between.
+    // Mini notch, T3 at work: its name leads the time in its state's colour;
+    // which threads, and how many, is the hover's job (rule 1).
     RestMark {
         id: t3word
         opacity: rest.detail
@@ -611,12 +611,11 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
             // Another screen's: a small mark of which one.
-            Text {
-                textFormat: Text.PlainText
+            Icon {
                 visible: !!rest.shownHint && rest.shownHint.screen !== ""
                 anchors.verticalCenter: parent.verticalCenter
-                text: rest.shownHint && rest.shownHint.screen === "Laptop" ? "\u{f0322}" : "\u{f0379}"
-                font.family: Theme.fontGlyph; font.pixelSize: 13
+                name: rest.shownHint && rest.shownHint.screen === "Laptop" ? "laptop" : "monitor"
+                size: Theme.sp(Theme.tSub)
                 color: Theme.textTertiary
             }
             Label {
@@ -630,17 +629,17 @@ Item {
                 model: hintBox.apps.slice(0, 2)
                 Item {
                     required property var modelData
-                    width: 16; height: 16
+                    width: Theme.sp(16); height: width
                     anchors.verticalCenter: parent.verticalCenter
                     readonly property string path: NotifAdapters.iconSource(modelData.icon)
                     IconImage { anchors.fill: parent; visible: parent.path !== ""; source: parent.path; asynchronous: true }
-                    Text { visible: parent.path === ""; anchors.centerIn: parent; text: "\u{f05b5}"; font.family: Theme.fontGlyph; font.pixelSize: 13; color: Theme.textSecondary }
+                    Icon { visible: parent.path === ""; anchors.centerIn: parent; name: "app-window"; size: Theme.sp(Theme.tSub); color: Theme.textSecondary }
                 }
             }
             Label {
-                visible: hintBox.apps.length > 2 || hintBox.apps.length === 0
+                visible: hintBox.apps.length === 0
                 anchors.verticalCenter: parent.verticalCenter
-                text: hintBox.apps.length ? "+" + (hintBox.apps.length - 2) : "empty"
+                text: "empty"
                 size: Theme.tBody; weight: Theme.wMedium
                 color: Theme.textTertiary
             }
@@ -648,7 +647,7 @@ Item {
     }
 
     // A live activity has the stage (dictation, a recording, a timer): it
-    // keeps the two sides, and T3 ③ takes the middle where the time was.
+    // keeps the two sides, and T3 takes the middle where the time was.
     RestMark {
         id: t3centre
         opacity: rest.detail
@@ -659,8 +658,6 @@ Item {
         Spring { id: t3x; tier: t3x.target >= t3x.value ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.3; target: (rest.width - t3centre.width) / 2; Component.onCompleted: settle() }
         anchors.verticalCenter: parent.verticalCenter
         wordmark: "T3"
-        value: T3Code.waiting > 0 ? String(T3Code.waiting) : String(T3Code.running)
-        ring: T3Code.waiting > 0 ? "solid" : "spin"
         tone: T3Code.waiting > 0 ? Theme.orange : Theme.cyan
         previews: true
         onPreviewRequested: if (Island.panel === "") Island.preview("t3", rest.bar.screenName)
@@ -803,21 +800,14 @@ Item {
         opacity: rest.detail
         spacing: 7
         anchors.verticalCenter: parent.verticalCenter
-        // (First: the count hugs the time, its name sits the other side.)
-        // T3 Code at work (services/T3Code): its icon and how many threads are
-        // running; orange with the count waiting for you. Click: T3.
-        // Like T3's own live activity ("T3 · 24 active"): the wordmark and
-        // the state in words, one colour; orange when a thread needs you.
+        // T3 Code at work (services/T3Code): its wordmark in its state's
+        // colour; orange when a thread needs you, red when one failed.
         // Rest on it: the T3 panel (threads, who's waiting). Click: T3 Code.
         RestMark {
             id: t3mark
-            visible: (T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !Settings.islandSplit && rest.shows("t3")
+            visible: (T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !Settings.islandSplit && rest.shows("t3") && !t3word.visible
             anchors.verticalCenter: parent.verticalCenter
-            wordmark: rest.mini && !rest.musicSides ? "" : "T3"
-            // T3 ③: the count in a ring that turns while threads work, solid
-            // orange (with how many) when one needs you. Hover says which.
-            value: T3Code.waiting > 0 ? String(T3Code.waiting) : Agents.t3FailedCount > 0 && T3Code.running === 0 ? String(Agents.t3FailedCount) : String(T3Code.running)
-            ring: T3Code.waiting > 0 || (Agents.t3FailedCount > 0 && T3Code.running === 0) ? "solid" : "spin"
+            wordmark: "T3"
             tone: T3Code.waiting > 0 ? Theme.orange : Agents.t3FailedCount > 0 && T3Code.running === 0 ? Theme.red : Theme.cyan
             previews: true
             onPreviewRequested: if (Island.panel === "") Island.preview("t3", rest.bar.screenName)

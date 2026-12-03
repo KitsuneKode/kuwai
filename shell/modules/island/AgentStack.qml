@@ -1,9 +1,9 @@
-// Agents at work (kittymux), as their marks stacked one over the next, the
-// first on top (three at most, then "+2"). One blocked on you (an unread
-// needs-you event) comes first, ringed in orange. Resting on it, the stack fans
-// a little apart: there's more than one in there.
+// Agents at work (kittymux): their marks stacked, three at most, each provider
+// once, nothing after them (rule 3). One blocked on you (an unread needs-you
+// event) comes first, ringed in orange. Resting on it, the stack fans a little
+// apart: there's more than one in there.
 //
-//   ✳◐◑ +2     click: the island grows into every agent (AgentsPanel: kitty
+//   ✳◐◑        click: the island grows into every agent (AgentsPanel: kitty
 //              panes and T3 threads, the model each runs, what it asks)
 //              right-click: straight to the one that needs you most
 import QtQuick
@@ -94,23 +94,7 @@ Item {
                         }
                     }
                 }
-                Label {
-                    visible: m.modelData.count > 1
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.verticalCenterOffset: 1
-                    text: String(m.modelData.count)
-                    size: Theme.tCaption; weight: Theme.wBold; rounded: true
-                    color: m.modelData.failed ? Theme.red : m.modelData.needs ? Theme.orange : Theme.textSecondary
-                    tabular: true
-                }
             }
-        }
-        Label {
-            visible: stack.marks.more > 0
-            anchors.verticalCenter: parent.verticalCenter
-            text: "+" + stack.marks.more
-            size: Theme.tFootnote; weight: Theme.wSemibold; rounded: true
-            color: Theme.textSecondary
         }
     }
 
