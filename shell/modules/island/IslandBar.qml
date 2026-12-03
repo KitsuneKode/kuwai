@@ -177,10 +177,11 @@ Scope {
             // starts the wait again. A field merely holding the focus doesn't:
             // the launcher focuses its search at once, and left alone it must
             // still fold away.
+            readonly property bool panelHolds: bodyScrim.holds > 0 || (!!panelLoader.item && panelLoader.item.holdOpen === true)
             Timer {
                 id: idle
                 interval: ["calendar", "system", "power"].includes(win.shownPanel) && Island.via !== "key" ? 12000 : 30000
-                running: win.panelHere && !win.hovered
+                running: win.panelHere && !win.hovered && !win.panelHolds
                 onTriggered: Island.close()
             }
             Item {

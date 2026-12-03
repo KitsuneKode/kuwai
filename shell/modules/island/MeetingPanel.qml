@@ -7,6 +7,7 @@ import qs.services
 
 FocusScope {
     id: panel
+    readonly property bool holdOpen: true
     focus: true
 
     property string view: Meeting.startView !== "" ? Meeting.startView : (Meeting.active || Meeting.lastId !== "" ? "now" : "past")
