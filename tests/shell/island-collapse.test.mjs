@@ -109,6 +109,19 @@ describe('a shape folding home never blinks (owner report 2026-12-03)', () => {
     expect(bar).toMatch(/visible: win\.panelHere \|\| opacity > 0\.05\n/);
   });
 
+  test('every surface that grows out of the island takes no input once it is leaving', () => {
+    for (const [id, on] of [['glanceLoader', 'win.grown || win.glanceDragging'], ['hoverLoader', '(win.grown && win.hoverFull) || win.glanceDragging'],
+                            ['alertLoader', 'win.bannerHere'], ['peekLoader', 'win.peekHere'], ['deviceLoader', 'win.deviceHere']])
+      expect(bar).toContain(`id: ${id}\n                        enabled: ${on}\n`);
+  });
+
+  test('the rehearsal counts a click target only where Qt would deliver to it (enabled all the way down)', () => {
+    const walk = read('../ui/rehearse.qml');
+    expect(walk).toContain('on: ctx.on !== false && item.enabled');
+    expect(walk).toContain('item instanceof MouseArea && here.on &&');
+    expect(walk).toContain('h instanceof TapHandler && h.enabled && here.on &&');
+  });
+
   test('a moment leaving hands over to the clock after handoffMs, not after its own exit', () => {
     expect(rest).toMatch(/Timer \{ id: chromeAfterMoment; interval: Theme\.handoffMs;/);
   });

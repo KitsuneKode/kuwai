@@ -1398,6 +1398,7 @@ Scope {
                     // ── Hovered ──────────────────────────────────────────
                     Loader {
                         id: glanceLoader
+                        enabled: win.grown || win.glanceDragging
                         active: (win.grown && !win.hoverFull) || (m.value > 0.01 && fv.value < 0.99 && Settings.hoverView !== "full")
                         x: Math.round((body.width - width) / 2)
                         width: item ? item.implicitWidth : 460
@@ -1417,6 +1418,7 @@ Scope {
                     }
                     Loader {
                         id: hoverLoader
+                        enabled: (win.grown && win.hoverFull) || win.glanceDragging
                         active: (win.grown && win.hoverFull) || (m.value > 0.01 && fv.value > 0.01)
                         // Its own size, always (hoverSize is the glance's while
                         // a glance shows; the full view mustn't take it).
@@ -1437,6 +1439,7 @@ Scope {
                     // ── A warning ────────────────────────────────────────
                     Loader {
                         id: alertLoader
+                        enabled: win.bannerHere
                         active: win.bannerHere || bv.value > 0.01
                         x: Math.round((body.width - Theme.cardW) / 2)
                         readonly property real k: win.reveal(bv.value, win.bannerHere)
@@ -1453,6 +1456,7 @@ Scope {
                     // ── A notification that matters ──────────────────────
                     Loader {
                         id: peekLoader
+                        enabled: win.peekHere
                         active: win.peekHere || nv.value > 0.01
                         x: Math.round((body.width - Math.min(Theme.cardW, body.width)) / 2)
                         width: Math.min(Theme.cardW, Math.max(body.width, 1))
@@ -1473,6 +1477,7 @@ Scope {
                     // ── A device ─────────────────────────────────────────
                     Loader {
                         id: deviceLoader
+                        enabled: win.deviceHere
                         active: win.deviceHere || dv.value > 0.01
                         readonly property real cardW: alarmKind ? Theme.cardW : Theme.cardWNarrow
                         x: Math.round((body.width - cardW) / 2)
