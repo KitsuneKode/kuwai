@@ -447,7 +447,7 @@ Singleton {
         target: Caffeine
         function onOnChanged() {
             if (!root.armed || !Caffeine.loaded) return;
-            root.show({ kind: "caffeine", glyph: "coffee", label: "Caffeine", value: Caffeine.on ? "On" : "Off", ring: -1, tone: Caffeine.on ? Theme.yellow : Theme.textSecondary }, 2400);
+            root.show({ kind: "caffeine", glyph: "coffee", label: "Caffeine", value: Caffeine.on ? "" : "Off", ring: -1, tone: Caffeine.on ? Theme.yellow : Theme.textSecondary }, 2400);
         }
     }
 
