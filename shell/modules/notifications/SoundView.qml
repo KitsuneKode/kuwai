@@ -172,6 +172,16 @@ Item {
                     }
                 }
 
+                Label {
+                    visible: view.apps.length === 0
+                    anchors { left: strips.left; leftMargin: stripRow.implicitWidth; right: masterCard.left; verticalCenter: parent.verticalCenter }
+                    horizontalAlignment: Text.AlignHCenter
+                    text: "No apps playing"
+                    size: Theme.tSub
+                    color: Theme.textTertiary
+                    elide: Text.ElideRight
+                }
+
                 // Master: framed and pinned, like a desk's master section.
                 Rectangle {
                     id: masterCard
