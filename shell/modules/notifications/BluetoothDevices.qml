@@ -365,8 +365,8 @@ Item {
             visible: !bt.on
             width: parent.width
             icon: "bluetooth"
-            title: !bt.adapter ? "No Bluetooth adapter." : "Bluetooth is off."
-            body: !bt.adapter ? "Connect a Bluetooth adapter to pair devices." : "Turn Bluetooth on above to connect or pair nearby devices."
+            title: !bt.adapter ? "No Bluetooth adapter" : "Bluetooth is off"
+            body: !bt.adapter ? "Plug in an adapter to pair" : "Turn it on above to pair"
         }
         Section { visible: bt.mine.length > 0; text: "My devices" }
         Column {
