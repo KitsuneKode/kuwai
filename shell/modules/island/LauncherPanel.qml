@@ -461,7 +461,7 @@ FocusScope {
             if (pkgNote) out.push({ kind: "tips", name: "", sub: pkgNote, tips: [] });
             if (n.length < 2) out.push({ kind: "tips", name: "", prefix: "+ ", sub: "Type a package name: Arch, the AUR and Flatpak", tips: ["+ firefox", "+ ripgrep", "+ obs"] });
             else if (!pkgLoaded) out.push({ kind: "tips", name: "", sub: "Searching…", tips: [] });
-            else if (!pkgHits.length && pkgDone) out.push({ kind: "tips", name: "", sub: "No package matches “" + n + "”", tips: [] });
+            else if (!pkgHits.length && pkgDone) return out;
             else {
                 section("Arch", pkgHits.filter(p => !p.aur && !p.flatpak).map(pkgRow));
                 section("AUR", pkgHits.filter(p => p.aur).map(pkgRow));
@@ -475,7 +475,7 @@ FocusScope {
             const port = /^:?\d{1,5}$/.test(n);
             if (procNote) out.push({ kind: "tips", name: "", sub: procNote, tips: [] });
             if (!procLoaded) out.push({ kind: "tips", name: "", sub: "Reading what's running…", tips: [] });
-            else if (!procHits.length) out.push({ kind: "tips", name: "", prefix: "! ", sub: port ? "Nothing listens on " + n.replace(/^:/, "") : n ? "Nothing running matches “" + n + "”" : "Nothing found", tips: ["! zen", "! 3000", "! node"] });
+            else if (!procHits.length) out.push({ kind: "tips", name: "", prefix: "! ", sub: "", tips: ["! zen", "! 3000", "! node"] });
             else {
                 const parts = ProcRows.split(procHits);
                 section(port ? "Listening on " + n.replace(/^:/, "") : n ? "Yours" : "Using the most", parts.yours.map(launcher.procRow));
@@ -555,6 +555,14 @@ FocusScope {
     readonly property bool onDock: !!results[current] && results[current].kind === "dock"
     onDockRowChanged: dockSel = 0
     readonly property int selectable: results.filter(r => launcher.isRow(r)).length
+    readonly property string emptyNote: {
+        if (procMode && procLoaded && !procHits.length) {
+            const n = procQuery.trim();
+            return /^:?\d{1,5}$/.test(n) ? "Nothing listens on " + n.replace(/^:/, "") : n ? "Nothing running matches “" + n + "”" : "Nothing running";
+        }
+        if (pkgMode && pkgLoaded && pkgDone && !pkgHits.length && pkgQuery.trim().length >= 2) return "No package matches “" + pkgQuery.trim() + "”";
+        return "";
+    }
     // New results snap: the selection lands on the first real row and the list
     // is back at the top on the same frame. No highlight travels between
     // keystrokes (DESIGN.md: searching snaps, no choreography between keys) —
@@ -1049,9 +1057,9 @@ FocusScope {
         }
 
         Label {
-            visible: launcher.selectable === 0 && launcher.query.trim() !== "" && !launcher.calcMode
+            visible: launcher.selectable === 0 && launcher.query.trim() !== "" && !launcher.calcMode && !launcher.results.some(r => r.kind === "tips" && !!r.sub)
             anchors.centerIn: parent
-            text: "No results for “" + launcher.query.trim() + "”"
+            text: launcher.emptyNote || "No results for “" + launcher.query.trim() + "”"
             size: Theme.tBody
             color: Theme.textTertiary
         }
