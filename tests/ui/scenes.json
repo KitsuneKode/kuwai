@@ -3188,6 +3188,27 @@
    ]
   },
   {
+   "id": "launcher/find-package",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "neofetch"
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "neofetch"
+    ]
+   ]
+  },
+  {
    "id": "launcher/packages",
    "name": "launcher",
    "panel": "LauncherPanel",

@@ -134,6 +134,7 @@ FocusScope {
         { name: "T3 Code", need: "t3", sub: "Open T3 Code", glyph: "\u{f0a1e}", run: () => T3Code.focus() },
         { name: "Bluetooth", sub: "Pair and manage devices", glyph: "\u{f00af}", run: () => Notifs.openControls("bluetooth", "key") },
         { name: "Cleanup", sub: "Unused skills, caches, and idle projects", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("cleanup", Island.screen, "key")), keep: true },
+        { name: "Install software", sub: "Search Arch, the AUR and Flatpak · or type + name", also: "package app store pacman aur flatpak add remove uninstall", glyph: "\u{f03d7}", run: () => launcher.enterMode("+ "), keep: true },
         { name: "Software Update", sub: "Review and install updates", glyph: "\u{f06b0}", run: () => Qt.callLater(() => Island.open("updates", Island.screen, "key")), keep: true },
         { name: "Update in a terminal", sub: "Arch, the AUR and Flatpak", glyph: "\u{f018d}", run: () => Updates.terminal() },
         { name: "Do Not Disturb", sub: Notifs.dnd ? "On · turn off" : "Off · turn on", glyph: "\u{f0594}", run: () => { Notifs.toggleUserDnd(); } },
@@ -361,7 +362,7 @@ FocusScope {
     }
     // A file's other two answers (⌃↵, ⌥↵; and its row's menu).
     // What ↵ does to a result, as its row and its menu say it.
-    readonly property var verbs: ({ app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use", emoji: "Type", glyph: "Type", file: "Open", web: "Search", timer: "Start", pkg: "Install" })
+    readonly property var verbs: ({ findpkg: "Search", app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use", emoji: "Type", glyph: "Type", file: "Open", web: "Search", timer: "Start", pkg: "Install" })
     property int menuAt: -1                       // a row whose menu is open (the rehearsal stages it)
     function fileFolder(r) { Apps.open(r.dir ? r.path : r.path.slice(0, r.path.lastIndexOf("/"))); Island.close(); }
     function copyPath(r) { Quickshell.execDetached(["wl-copy", "--", r.path]); Island.close(); }
@@ -558,6 +559,7 @@ FocusScope {
         if (q.length >= 3) section("Settings", SettingsIndex.search(q).slice(0, 2).map(x => ({ kind: "setting", name: x.label, sub: "Settings", glyph: x.glyph, page: x.id })));
         section("Files", fileHits);
         // Last: the web, for anything the machine doesn't have.
+        if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow && !appsHit.length && /^[\w.+-]{2,}$/.test(query.trim())) section("Install", [{ kind: "findpkg", name: "Find “" + query.trim() + "” to install", sub: "Arch, AUR and Flatpak", glyph: "\u{f03d7}" }]);
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow) section("Web", [{ kind: "web", name: "Search the web for “" + query.trim() + "”", sub: "DuckDuckGo", glyph: "\u{f059f}" }]);
         return out;
     }
@@ -651,6 +653,9 @@ FocusScope {
             Timers.pomo ? Timers.stopPomo() : Timers.startPomo();
         } else if (r.kind === "file") {
             Apps.open(r.path);
+        } else if (r.kind === "findpkg") {
+            enterMode("+ " + query.trim());
+            return;
         } else if (r.kind === "web") {
             Apps.open("https://duckduckgo.com/?q=" + encodeURIComponent(query.trim()));
         } else if (r.kind === "window") {
@@ -1076,7 +1081,7 @@ FocusScope {
                 // The rehearsal stages a row's menu: menuAt (-2: the first result that has one).
                 Component.onCompleted: {
                     const at = launcher.menuAt === -2 ? launcher.results.findIndex(r => ["header", "tips", "dock"].indexOf(r.kind) < 0) : launcher.menuAt;
-                    if (at >= 0 && at === row.index && rowMenu.enabled) Qt.callLater(() => rowMenu.popup(row.width * 0.55, row.height / 2));
+                    if (at >= 0 && at === row.index && rowMenu.enabled) Qt.callLater(() => { if (typeof rowMenu.popup === "function") rowMenu.popup(row.width * 0.55, row.height / 2); });
                 }
                 ContextMenuItem { visible: rowMenu.file; text: "Copy path"; glyph: "\u{f018f}"; shortcut: "Alt+↵"; onTriggered: launcher.copyPath(row.modelData) }
             }
