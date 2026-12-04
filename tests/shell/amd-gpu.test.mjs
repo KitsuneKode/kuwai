@@ -2,9 +2,10 @@ import { test, expect } from 'bun:test';
 import { readFileSync, mkdirSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { SENSORS_SH } from '../../shell/services/systemstats.mjs';
 
 const src = readFileSync(new URL('../../shell/services/SystemStats.qml', import.meta.url), 'utf8');
-const script = eval(/"sh", "-c", (`[\s\S]*?`)\]/.exec(src)[1]);
+const script = SENSORS_SH + eval(/"sh", "-c", Stats\.SENSORS_SH \+ (`[\s\S]*?`)\]/.exec(src)[1]);
 
 function sample(state) {
   const root = mkdtempSync(tmpdir() + '/amd-');
@@ -16,8 +17,8 @@ function sample(state) {
   writeFileSync(`${dev}/power/runtime_status`, state + '\n');
   writeFileSync(`${dev}/hwmon/hwmon3/power1_average`, '45000000\n');
   writeFileSync(`${dev}/hwmon/hwmon3/temp1_input`, '61000\n');
-  const fake = script.replaceAll('/sys/class/drm', `${root}/drm`).replaceAll('/sys/bus/pci/drivers/nvidia', `${root}/none`).replace('sleep 2', 'exit 0');
-  return spawnSync('sh', ['-c', fake], { encoding: 'utf8' }).stdout;
+  const fake = script.replaceAll('/sys/class/drm', `${root}/drm`).replaceAll('/sys/bus/pci/drivers/nvidia', `${root}/none`).replace('sleep $pause', 'exit 0');
+  return spawnSync('sh', ['-c', fake], { encoding: 'utf8', env: { ...process.env, HWMON: `${root}/hwmon` } }).stdout;
 }
 
 test('an awake AMD GPU reports use, VRAM, power and temperature', () => {

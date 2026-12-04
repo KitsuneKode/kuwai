@@ -185,6 +185,7 @@ FocusScope {
             required property string tone
             required property string cpuText
             required property string memText
+            required property string swapText
             required property string detail
             required property string note
             readonly property var entry: appId !== "" ? DesktopEntries.heuristicLookup(appId) : null
@@ -197,7 +198,7 @@ FocusScope {
             width: list.width
             height: av.rowH
             Accessible.role: Accessible.ListItem
-            Accessible.name: name + ", " + cpuText + " CPU" + (memText !== "" ? ", " + memText : "") + ", " + detail + (locked ? ", your session needs it" : "")
+            Accessible.name: name + ", " + cpuText + " CPU" + (memText !== "" ? ", " + memText : "") + (swapText !== "" ? ", " + swapText : "") + ", " + detail + (locked ? ", your session needs it" : "")
 
             ListRow {
                 anchors.fill: parent
@@ -221,7 +222,7 @@ FocusScope {
                 title: row.name
                 titleWeight: Theme.wMedium
                 titleSize: Theme.tBody
-                sub: row.note !== "" ? row.note : row.locked ? "Keeps your session running · " + row.detail : row.detail
+                sub: row.note !== "" ? row.note : row.locked ? "Your session needs it" : row.detail
                 subColor: row.stuck ? Theme.orange : Theme.textTertiary
                 forceStacked: false
                 trail: Item {
@@ -243,6 +244,8 @@ FocusScope {
                             width: av.memW; horizontalAlignment: Text.AlignRight
                             text: row.memText !== "" ? row.memText : "–"
                             size: Theme.tSub; tabular: true; color: Theme.textSecondary
+                            HoverHandler { id: memHover }
+                            Tip { text: row.swapText; shown: memHover.hovered && row.swapText !== ""; below: true }
                         }
                     }
                     Row {

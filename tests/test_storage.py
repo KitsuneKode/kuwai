@@ -408,3 +408,27 @@ def test_kuwai_disk_routes_to_the_text_table(tmp_path):
     assert r.returncode == 0 and "limit 75%" in r.stdout
     j = subprocess.run([str(ROOT / "bin/kuwai"), "disk", "--json"], capture_output=True, text=True, env=env, timeout=60)
     assert json.loads(j.stdout)["source"] == "depot"
+
+
+def test_btrfs_subvolumes_at_root_and_home_are_one_disk(tmp_path, monkeypatch):
+    m = module()
+    info = tmp_path / "mountinfo"
+    info.write_text(
+        "29 1 0:26 /@ / rw,relatime shared:1 - btrfs /dev/nvme0n1p2 rw,subvol=/@\n"
+        "30 29 0:28 /@home /home rw,relatime shared:2 - btrfs /dev/nvme0n1p2 rw,subvol=/@home\n"
+        "31 29 0:30 / /mnt/my\\040disk rw - ext4 /dev/sda1 rw\n")
+    sources = m.mount_sources(str(info))
+    assert sources["/"] == sources["/home"] == ("btrfs", "/dev/nvme0n1p2")
+    assert sources["/mnt/my disk"] == ("ext4", "/dev/sda1")
+    assert m.covering("/home/me", sources) == "/home"
+    assert m.covering("/var/log", sources) == "/"
+
+    class Fs:
+        f_blocks, f_frsize, f_bfree, f_bavail = 1000, 4096, 400, 350
+
+    devs = iter([26, 28])
+    monkeypatch.setattr(m, "HOME", "/home/me")
+    monkeypatch.setattr(m.os, "statvfs", lambda path: Fs())
+    monkeypatch.setattr(m.os, "stat", lambda path: type("S", (), {"st_dev": next(devs)})())
+    rows = m.plain_disks(sources)
+    assert [r["mount"] for r in rows] == ["/"], "two subvolumes of one filesystem counted its space twice"

@@ -246,3 +246,9 @@ describe("the card opens on the disk the capsule leads with", () => {
     expect(Disk.worst(r)).toBe(2);
   });
 });
+
+test("space ext4 keeps back is its own part, not room for files", () => {
+  expect(Disk.reserved({ total: 194388135936, used: 129497714688, free: 54941532160 })).toBe(194388135936 - 129497714688 - 54941532160);
+  expect(Disk.reserved({ total: 1000, used: 600, free: 399 })).toBe(0);
+  expect(Disk.reserved({ total: 1000, used: 600, free: 500 })).toBe(0);
+});

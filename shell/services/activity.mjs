@@ -3,6 +3,13 @@ import { bytes as sizeText } from "./sizes.mjs";
 
 export const BEAT = 5;
 
+/** @type {string[]} a unit systemd keeps (stopped as a unit), a program the session started (stopped by its main
+ * process), or the session itself (never stopped) */
+export const KINDS = ["unit", "tree", "session"];
+
+/** @type {number} swapped bytes worth a word under a row */
+export const SWAP_NOTE = 100e6;
+
 const REVERSE_DNS = /^(?:org|com|io|net|dev|app|me|de|uk|fr|nl|se|ch|eu|info)\.[a-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+$/i;
 const GENERIC_TAIL = /^(?:desktop|app|client|studio|devel)$/i;
 
@@ -28,20 +35,28 @@ export function parseFrame(line) {
     if (!v || typeof v !== "object" || !Array.isArray(v.units)) return null;
     const units = [];
     for (const u of v.units) {
-        if (!u || typeof u.unit !== "string" || u.unit === "") continue;
+        if (!u || typeof u !== "object") continue;
+        const unit = typeof u.unit === "string" ? u.unit : "";
+        const key = typeof u.key === "string" && u.key !== "" ? u.key : unit;
+        if (key === "") continue;
+        const kind = KINDS.indexOf(u.kind) >= 0 ? u.kind : "unit";
+        if (kind === "unit" && unit === "") continue;
         units.push({
-            key: u.unit,
-            unit: u.unit,
+            key,
+            kind,
+            unit,
             id: String(u.id || ""),
             launcher: String(u.launcher || ""),
-            label: humanName(String(u.label || u.main || u.id || u.unit)),
+            label: humanName(String(u.label || u.main || u.id || unit || key)),
             main: String(u.main || ""),
             pid: Number(u.pid) || 0,
             start: Number(u.start) || 0,
             procs: Math.max(1, Number(u.procs) || 1),
             cpu: Math.max(0, Number(u.cpu) || 0),
             mem: u.mem === null || u.mem === undefined ? -1 : Math.max(0, Number(u.mem) || 0),
-            protected: !!u.protected
+            swap: Math.max(0, Number(u.swap) || 0),
+            agents: Math.max(0, Math.trunc(Number(u.agents) || 0)),
+            protected: !!u.protected || kind === "session"
         });
     }
     return { cpus: Math.max(1, Number(v.cpus) || 1), units };
@@ -145,9 +160,38 @@ export function cpuTone(cpu, cpus) {
     return share > 0.9 ? "red" : share > 0.7 ? "orange" : "";
 }
 
-/** @param {{procs: number}} r */
+/**
+ * The line under a row: its coding agents when it runs any, else its processes. Short enough for large text.
+ * @param {{procs: number, agents?: number}} r
+ */
 export function detail(r) {
+    const agents = r.agents || 0;
+    if (agents > 0) return agents === 1 ? "1 agent" : agents + " agents";
     return r.procs === 1 ? "1 process" : r.procs + " processes";
+}
+
+/**
+ * What a row has in swap, for the tip on its memory, or "" when it is not worth saying.
+ * @param {number} swap bytes
+ */
+export function swapText(swap) {
+    return swap >= SWAP_NOTE ? sizeText(swap) + " more in swap" : "";
+}
+
+/**
+ * The command that stops a row, or [] when it is not offered: a unit by its name, a program by its main process
+ * and the start time that pins it (a reused number is refused).
+ * @param {string} bin
+ * @param {{kind: string, unit: string, pid: number, start: number, protected: boolean}} r
+ * @param {boolean} force
+ * @returns {string[]}
+ */
+export function endCommand(bin, r, force) {
+    if (!r || r.protected) return [];
+    const more = force ? ["--force"] : [];
+    if (r.kind === "unit" && r.unit) return [bin + "/kuwai-procs", "--end-unit", r.unit].concat(more);
+    if (r.kind === "tree" && r.pid > 0) return [bin + "/kuwai-procs", "--end", String(r.pid), "--start", String(r.start)].concat(more);
+    return [];
 }
 
 /** @returns {{key: string, action: string}} */

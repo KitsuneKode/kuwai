@@ -444,8 +444,8 @@ Item {
             model: [
                 { k: "CPU", g: "cpu", on: 0.70, off: 0.55, v: () => SystemStats.cpu, line: () => "CPU " + Math.round(SystemStats.cpu * 100) + "% · " + SystemStats.cores.length + " threads" },
                 { k: "Memory", g: "memory", on: 0.85, off: 0.78, v: () => SystemStats.mem, line: () => "Memory " + Math.round(SystemStats.mem * 100) + "% · " + SystemStats.bytes(SystemStats.memUsed) + " of " + SystemStats.bytes(SystemStats.memTotal) },
-                { k: "GPU", g: "circuitry", on: 0.70, off: 0.55, v: () => SystemStats.gpuState === "suspended" ? 0 : SystemStats.gpu, line: () => SystemStats.gpuState === "suspended" ? "NVIDIA asleep · Intel drives the screens" : "GPU " + Math.round(SystemStats.gpu * 100) + "% · " + SystemStats.gpuTemp + "°" },
-                { k: "Temp", g: "thermometer", on: 0.80, off: 0.72, v: () => Math.min(1, SystemStats.cpuTemp / 100), line: () => "CPU " + SystemStats.cpuTemp + "° · GPU " + SystemStats.gpuTemp + "°", temp: true }
+                { k: "GPU", g: "circuitry", on: 0.70, off: 0.55, v: () => SystemStats.gpuState === "suspended" || !SystemStats.gpuRead ? 0 : SystemStats.gpu, line: () => SystemStats.gpuState === "suspended" ? "NVIDIA asleep · Intel drives the screens" : !SystemStats.gpuRead ? "GPU: no reading" : "GPU " + Math.round(SystemStats.gpu * 100) + "% · " + SystemStats.gpuTemp + "°" },
+                { k: "Temp", g: "thermometer", on: 0.90, off: 0.85, v: () => Math.min(1, SystemStats.cpuTemp / (SystemStats.cpuTempCrit || 100)), line: () => "CPU " + SystemStats.cpuTemp + "° · GPU " + SystemStats.gpuTemp + "°", temp: true }
             ]
             delegate: StatRing {
                 required property var modelData
@@ -459,7 +459,7 @@ Item {
                 size: mediaRow.ring; stroke: 2.5
                 value: reading
                 text: ""; label: ""
-                color: !modelData.temp ? Theme.accent : SystemStats.cpuTemp >= 90 ? Theme.red : SystemStats.cpuTemp >= 80 ? Theme.orange : Theme.green
+                color: !modelData.temp ? Theme.accent : SystemStats.tempTone(SystemStats.cpuTemp) === "hot" ? Theme.red : SystemStats.tempTone(SystemStats.cpuTemp) === "warm" ? Theme.orange : Theme.green
                 // What it measures, inside the ring (chip, memory, card, thermometer):
                 // four bare rings beside the agents' logos read as four more agents.
                 Icon {
@@ -606,15 +606,15 @@ Item {
                 visible: opacity > 0.01
                 Behavior on opacity { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 StatRing {
-                    value: SystemStats.gpu; label: "GPU"; size: Theme.statRingSize
-                    text: SystemStats.gpuState === "suspended" ? "off" : Math.round(SystemStats.gpu * 100) + "%"
+                    value: SystemStats.gpuRead ? SystemStats.gpu : 0; label: "GPU"; size: Theme.statRingSize
+                    text: SystemStats.gpuState === "suspended" ? "off" : !SystemStats.gpuRead ? "–" : Math.round(SystemStats.gpu * 100) + "%"
                     HoverHandler { id: h3 }
-                    Tip { text: SystemStats.gpuState === "suspended" ? "NVIDIA asleep · Intel drives the screens" : "NVIDIA " + SystemStats.gpuTemp + "° · " + Math.round(SystemStats.gpuPower) + " W · Intel " + SystemStats.igpuMHz + " MHz"; shown: h3.hovered }
+                    Tip { text: SystemStats.gpuState === "suspended" ? "NVIDIA asleep · Intel drives the screens" : !SystemStats.gpuRead ? "NVIDIA: no reading · Intel " + SystemStats.igpuMHz + " MHz" : "NVIDIA " + SystemStats.gpuTemp + "° · " + Math.round(SystemStats.gpuPower) + " W · Intel " + SystemStats.igpuMHz + " MHz"; shown: h3.hovered }
                 }
                 StatRing {
-                    value: Math.min(1, SystemStats.cpuTemp / 100); label: "Temp"; size: Theme.statRingSize
+                    value: Math.min(1, SystemStats.cpuTemp / (SystemStats.cpuTempCrit || 100)); label: "Temp"; size: Theme.statRingSize
                     text: SystemStats.cpuTemp ? SystemStats.cpuTemp + "°" : "–"
-                    color: SystemStats.cpuTemp >= 90 ? Theme.red : SystemStats.cpuTemp >= 80 ? Theme.orange : Theme.green
+                    color: SystemStats.tempTone(SystemStats.cpuTemp) === "hot" ? Theme.red : SystemStats.tempTone(SystemStats.cpuTemp) === "warm" ? Theme.orange : Theme.green
                     HoverHandler { id: h4 }
                     Tip { text: "CPU " + SystemStats.cpuTemp + "° · GPU " + SystemStats.gpuTemp + "°" + (SystemStats.fans.length ? " · fans " + SystemStats.fans.join(" / ") + " rpm" : ""); shown: h4.hovered }
                 }

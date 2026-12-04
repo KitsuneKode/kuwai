@@ -232,6 +232,7 @@ def likely(r):
 
 USER_CGROUP = "/sys/fs/cgroup/user.slice/user-%d.slice/user@%d.service" % (ME, ME)
 UNIT = re.compile(r"(app|run)-[^/\x00]+\.(scope|service)")
+APP_SCOPE = re.compile(r"(?!init\.scope$)[^/\x00.][^/\x00]*\.scope")
 SKIP_SLICES = ("session", "background")
 
 
@@ -242,6 +243,8 @@ def unit_app(name):
     a dash inside the ID written \\x2d."""
     if name.startswith("run-"):
         return "", ""
+    if not name.startswith("app-"):
+        return "", re.sub(r"\.(scope|service)$", "", name).split("-")[0]
     base = re.sub(r"\.(scope|service)$", "", name)[4:]
     base = re.sub(r"@[^@]*$", "", base) if name.endswith(".service") else re.sub(r"-\d+$", "", base)
     parts = [re.sub(r"\\x([0-9a-fA-F]{2})", lambda m: chr(int(m.group(1), 16)), p) for p in base.split("-")]
@@ -250,9 +253,15 @@ def unit_app(name):
     return parts[0], "-".join(parts[1:])
 
 
+def stoppable(unit):
+    """An app unit, or a scope an app made for its children (kitty-123-4.scope): never the manager's own."""
+    return bool(UNIT.fullmatch(unit) or APP_SCOPE.fullmatch(unit))
+
+
 def find_units(root=None):
     """{unit name: cgroup directory} for the app-*.scope, app-*.service and run-*.service units of this user's
-    manager, looking inside its slices (app.slice, uwsm's app-graphical.slice…), never the session's."""
+    manager and the scopes apps made, looking inside its slices (app.slice, uwsm's app-graphical.slice…), never
+    the session's."""
     out = {}
     top = root or USER_CGROUP
 
@@ -264,7 +273,7 @@ def find_units(root=None):
         for e in entries:
             if not e.is_dir(follow_symlinks=False):
                 continue
-            if UNIT.fullmatch(e.name):
+            if stoppable(e.name):
                 out.setdefault(e.name, e.path)
             elif e.name.endswith(".slice") and depth < 4 and not e.name.startswith(SKIP_SLICES):
                 walk(e.path, depth + 1)
@@ -313,7 +322,7 @@ def own_unit():
 def end_unit(unit, force, root=None):
     """Stop (SIGTERM) or force-quit (SIGKILL) every process of one app unit, never one that holds
     the session or this launcher, and say whether it is gone."""
-    if not UNIT.fullmatch(unit):
+    if not stoppable(unit):
         return {"ok": False, "why": "that is not an app"}
     path = find_units(root).get(unit)
     pids = [p for p in unit_pids(path) if alive(p)] if path else []
@@ -409,35 +418,7 @@ def end(pid, force, start=None):
         os.close(fd)
 
 
-def pss(pid):
-    """Proportional memory (shared pages split between their users), bytes."""
-    try:
-        with open(f"/proc/{pid}/smaps_rollup") as f:
-            for line in f:
-                if line.startswith("Pss:"):
-                    return int(line.split()[1]) * 1024
-    except OSError:
-        pass
-    return None
-
-
-def by_app(limit=7):
-    """Memory by app (PSS where readable, else RSS): [{app, mb, count}], biggest first."""
-    groups = {}
-    for r in procs().values():
-        key = friendly(r) or r["name"]
-        m = pss(r["pid"]) if r["uid"] == ME else None
-        g = groups.setdefault(key, {"app": key, "bytes": 0, "count": 0})
-        g["bytes"] += m if m is not None else r["rss"]
-        g["count"] += 1
-    rows = sorted(groups.values(), key=lambda g: -g["bytes"])
-    return [{"app": g["app"], "mb": round(g["bytes"] / 1048576), "count": g["count"]} for g in rows[:limit]]
-
-
 def main(argv):
-    if argv[:1] == ["--by-app"]:
-        print(json.dumps(by_app()))
-        return
     if argv[:1] == ["--end"]:
         try:
             pid = int(argv[1])

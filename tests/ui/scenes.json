@@ -11982,6 +11982,439 @@
    ]
   },
   {
+   "id": "system/memory-compressed",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "memApps": [
+     {
+      "app": "T3 Code",
+      "mb": 2729,
+      "swapMb": 647,
+      "count": 49
+     },
+     {
+      "app": "Zen",
+      "mb": 751,
+      "swapMb": 1072,
+      "count": 11
+     },
+     {
+      "app": "kuwai",
+      "mb": 307,
+      "swapMb": 263,
+      "count": 27
+     },
+     {
+      "app": "ZapZap",
+      "mb": 305,
+      "swapMb": 2025,
+      "count": 8
+     },
+     {
+      "app": "Hyprland",
+      "mb": 286,
+      "swapMb": 407,
+      "count": 4
+     },
+     {
+      "app": "Cider",
+      "mb": 281,
+      "swapMb": 325,
+      "count": 10
+     }
+    ]
+   },
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     24879841280
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15650000000
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     19350000000
+    ],
+    [
+     "SystemStats",
+     "compressedUsed",
+     6055000000
+    ],
+    [
+     "SystemStats",
+     "compressedHeld",
+     13930000000
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     86
+    ],
+    [
+     "SystemStats",
+     "cpuTempCrit",
+     100
+    ]
+   ]
+  },
+  {
+   "id": "system/gpu-no-reading",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "memApps": [
+     {
+      "app": "Firefox",
+      "mb": 4600,
+      "count": 14
+     },
+     {
+      "app": "Steam",
+      "mb": 2100,
+      "count": 9
+     },
+     {
+      "app": "Code",
+      "mb": 1700,
+      "count": 11
+     },
+     {
+      "app": "Spotify",
+      "mb": 780,
+      "count": 6
+     },
+     {
+      "app": "Quickshell",
+      "mb": 520,
+      "count": 1
+     },
+     {
+      "app": "Kitty",
+      "mb": 330,
+      "count": 3
+     }
+    ]
+   },
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpuRead",
+     false
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     57
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     1450
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     700
+    ],
+    [
+     "SystemStats",
+     "igpuBusy",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     96
+    ],
+    [
+     "SystemStats",
+     "cpuTempCrit",
+     100
+    ]
+   ]
+  },
+  {
+   "id": "system/activity-session",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "activity"
+   },
+   "set": [
+    [
+     "Activity",
+     "call",
+     "show",
+     [
+      {
+       "t": 0,
+       "cpus": 16,
+       "units": [
+        {
+         "key": "app-com.t3tools.T3Code-3122375.scope",
+         "kind": "unit",
+         "unit": "app-com.t3tools.T3Code-3122375.scope",
+         "id": "com.t3tools.T3Code",
+         "launcher": "",
+         "label": "T3 Code",
+         "main": "t3code",
+         "pid": 3122375,
+         "start": 1000,
+         "procs": 50,
+         "agents": 4,
+         "cpu": 40.5,
+         "mem": 2865000000,
+         "swap": 678000000,
+         "protected": false
+        },
+        {
+         "key": "tree:3889946:124859013",
+         "kind": "tree",
+         "unit": "",
+         "id": "zen-bin",
+         "launcher": "",
+         "label": "Zen",
+         "main": "zen-bin",
+         "pid": 3889946,
+         "start": 124859013,
+         "procs": 11,
+         "agents": 0,
+         "cpu": 12.0,
+         "mem": 787000000,
+         "swap": 1124000000,
+         "protected": false
+        },
+        {
+         "key": "tree:2448774:61004787",
+         "kind": "tree",
+         "unit": "",
+         "id": "zapzap",
+         "launcher": "",
+         "label": "ZapZap",
+         "main": "zapzap",
+         "pid": 2448774,
+         "start": 61004787,
+         "procs": 8,
+         "agents": 0,
+         "cpu": 0.4,
+         "mem": 320000000,
+         "swap": 2123000000,
+         "protected": false
+        },
+        {
+         "key": "session:session-4.scope",
+         "kind": "session",
+         "unit": "",
+         "id": "start-hyprland",
+         "launcher": "",
+         "label": "Hyprland",
+         "main": "start-hyprland",
+         "pid": 2490,
+         "start": 2000,
+         "procs": 4,
+         "agents": 0,
+         "cpu": 3.6,
+         "mem": 300000000,
+         "swap": 427000000,
+         "protected": true
+        },
+        {
+         "key": "run-p3400795-i104047769.scope",
+         "kind": "unit",
+         "unit": "run-p3400795-i104047769.scope",
+         "id": "",
+         "launcher": "",
+         "label": "Kitty",
+         "main": "kitty",
+         "pid": 3400795,
+         "start": 3000,
+         "procs": 5,
+         "agents": 1,
+         "cpu": 2.1,
+         "mem": 242000000,
+         "swap": 223000000,
+         "protected": false
+        }
+       ]
+      }
+     ]
+    ]
+   ]
+  },
+  {
    "id": "system/disks-ok",
    "name": "system",
    "panel": "SystemPanel",

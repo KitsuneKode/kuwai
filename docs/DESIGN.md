@@ -42,6 +42,7 @@ One face, resolved live by `shell/config/Fonts.qml` (`Settings → Appearance` o
 - **Icons**: 4-weight **Phosphor** (`Regular`, `Bold`, `Fill`, `Duotone`, MIT, resolved synchronously via `shell/config/icons.mjs`), rendered via `Icon { name: ... }` or auto-mapped via `Icon { nerd: ... }` across primitives (`RaisedButton`, `ui/Button`, `ControlTile`, `EmptyState`, `Notice`, `Segmented`, `QuickIcon`) with graceful Nerd Font fallback for unmapped glyphs.
 - Changing numbers use tabular figures (`Theme.numeralFeatures(rounded, true)`) and fixed width.
 - Sizes are decimal (1 kB = 1000 B, 1 GB = 1000 MB) from `shell/services/sizes.mjs`.
+- CPU shares of an app or a server are of the whole machine (100 % is every thread busy) and are measured between two readings, never since a process started. An app's memory is what it holds that can't be dropped, shared pages split, with what it has in swap said beside it, so the parts of Memory never add up to more than is in use.
 - Words: sentence case for actions, rows and section labels; a panel's own name keeps its capitals ("Software Update", "Now Playing"). "Island Behaviour" keeps its British spelling: the owner's call (2026-12-03), not to be asked again.
 - Over glass, text uses `.96 / .72 / .56` opacity; primary raised buttons use `#0071e3` (`Theme.blueFill`) or `Theme.accentFill` (darkened for >= 4.5:1 white ink on light theme accents), and danger `#d72621` (`Theme.redFill`).
 

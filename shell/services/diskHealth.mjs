@@ -277,3 +277,13 @@ export function banner(say, list) {
     const words = said ? said.charAt(0).toLowerCase() + said.slice(1) : first.title;
     return Object.assign({}, first, { title: say.length + " disks need room", detail: name + ": " + words });
 }
+
+/**
+ * Space the filesystem keeps back (ext4 holds about 5 % for root): neither used nor free to your files, so a bar
+ * of the whole disk shows it as its own part, not as room. Zero when it is under 1 % of the disk.
+ * @param {{total: number, used: number, free: number}} d bytes
+ */
+export function reserved(d) {
+    const kept = count(d && d.total) - count(d && d.used) - count(d && d.free);
+    return kept >= count(d && d.total) * 0.01 ? kept : 0;
+}

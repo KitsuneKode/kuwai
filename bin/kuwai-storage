@@ -285,17 +285,44 @@ def disk_row(raw):
             "state": disk_state(pct, limit, days)}
 
 
-def plain_disks():
+def mount_sources(path="/proc/self/mountinfo"):
+    """{mount point: (filesystem type, source device)}. btrfs subvolumes mounted at / and ~ are one filesystem
+    with two device numbers; their source is the same."""
+    out = {}
+    try:
+        with open(path) as f:
+            for line in f:
+                left, _, right = line.partition(" - ")
+                a, b = left.split(), right.split()
+                if len(a) >= 5 and len(b) >= 2:
+                    out[a[4].replace("\\040", " ")] = (b[0], b[1])
+    except OSError:
+        pass
+    return out
+
+
+def covering(mount, sources):
+    """The mount a path is on: the longest mount point that holds it."""
+    best = "/"
+    for m in sources:
+        if (mount == m or mount.startswith(m.rstrip("/") + "/")) and len(m) > len(best):
+            best = m
+    return best
+
+
+def plain_disks(sources=None):
     out, seen = [], set()
+    sources = mount_sources() if sources is None else sources
     for mount in ("/", HOME):
         try:
             st = os.statvfs(mount)
             dev = os.stat(mount).st_dev
         except OSError:
             continue
-        if dev in seen:
+        key = sources.get(covering(mount, sources)) or dev
+        if key in seen:
             continue
-        seen.add(dev)
+        seen.add(key)
         total = st.f_blocks * st.f_frsize
         used = total - st.f_bfree * st.f_frsize
         free = st.f_bavail * st.f_frsize

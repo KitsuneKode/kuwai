@@ -262,3 +262,30 @@ describe("the service's model", () => {
     expect(s.ready).toBe(false);
   });
 });
+
+describe("apps that are not units", () => {
+  test("a program the session started is keyed by itself and kept apart from units", () => {
+    const f = A.parseFrame(JSON.stringify({ cpus: 16, units: [
+      { key: "tree:42:900", kind: "tree", unit: "", label: "Zen", main: "zen-bin", pid: 42, start: 900, procs: 11, mem: 7e8, swap: 1.1e9 },
+      { key: "session:session-4.scope", kind: "session", unit: "", label: "Hyprland", pid: 7, procs: 4, protected: false },
+      { key: "tree:43:1", kind: "nonsense", unit: "" },
+    ] }));
+    expect(f.units.map(u => [u.key, u.kind])).toEqual([["tree:42:900", "tree"], ["session:session-4.scope", "session"]]);
+    expect(f.units[0]).toMatchObject({ unit: "", swap: 1.1e9, agents: 0, protected: false });
+    expect(f.units[1].protected).toBe(true);
+  });
+  test("the line under a row names its agents, else its processes; a lot of swap goes in the memory's tip", () => {
+    expect(A.detail({ procs: 50, agents: 4 })).toBe("4 agents");
+    expect(A.detail({ procs: 1, agents: 1 })).toBe("1 agent");
+    expect(A.detail({ procs: 3 })).toBe("3 processes");
+    expect(A.swapText(6.8e8)).toBe("680 MB more in swap");
+    expect(A.swapText(5e7)).toBe("");
+  });
+  test("a unit stops as a unit, a program by its pinned main process, the session never", () => {
+    expect(A.endCommand("/b", { kind: "unit", unit: "app-x-1.scope", pid: 9, start: 1, protected: false }, false)).toEqual(["/b/kuwai-procs", "--end-unit", "app-x-1.scope"]);
+    expect(A.endCommand("/b", { kind: "tree", unit: "", pid: 42, start: 900, protected: false }, true)).toEqual(["/b/kuwai-procs", "--end", "42", "--start", "900", "--force"]);
+    expect(A.endCommand("/b", { kind: "session", unit: "", pid: 7, start: 1, protected: true }, false)).toEqual([]);
+    expect(A.endCommand("/b", { kind: "tree", unit: "", pid: 0, start: 1, protected: false }, false)).toEqual([]);
+    expect(A.endCommand("/b", { kind: "unit", unit: "app-x-1.scope", pid: 9, start: 1, protected: true }, false)).toEqual([]);
+  });
+});

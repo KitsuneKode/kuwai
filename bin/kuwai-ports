@@ -4,7 +4,11 @@
   kuwai-ports    print rows for listening TCP ports as JSON, by port
 
 Each row names the port, host, process, project, pid, start time, age, memory,
-CPU and the coding agent or terminal it was started from. `start` is the
+CPU and the coding agent or terminal it was started from. CPU is the share of
+the whole machine (100 = every thread busy) since the last run, as the Activity
+tab counts it; null the first time a process is seen (a share since it started
+is not "now"). Memory is what the process holds that can't be dropped
+(Pss_Anon + Pss_Shmem, shared pages split), as the Activity tab counts it. `start` is the
 kernel's start time, so stopping it later can check it's still the same one.
 Listeners and their owners come from /proc: net/tcp and net/tcp6 name the
 socket inodes, and each process's fd links name the sockets it holds.
@@ -104,6 +108,8 @@ def uptime(proc=None):
 
 
 def project(cwd):
+    if os.path.realpath(cwd) == HOME:
+        return ""
     p = cwd
     while p.startswith(HOME) and p != HOME:
         if os.path.exists(os.path.join(p, ".git")):
@@ -192,10 +198,14 @@ def socket_owners(inodes, proc=None):
 
 def memory_bytes(pid, proc=None, stat_row=None):
     try:
-        with open(os.path.join(root(proc), str(pid), "smaps_rollup")) as f:
-            for line in f:
-                if line.startswith("Pss:"):
-                    return int(line.split()[1]) * 1024
+        f = {}
+        with open(os.path.join(root(proc), str(pid), "smaps_rollup")) as rollup:
+            for line in rollup:
+                k, _, rest = line.partition(":")
+                if k in ("Pss", "Pss_Anon", "Pss_Shmem"):
+                    f[k] = int(rest.split()[0]) * 1024
+        if "Pss" in f:
+            return f["Pss_Anon"] + f.get("Pss_Shmem", 0) if "Pss_Anon" in f else f["Pss"]
     except (OSError, ValueError, IndexError):
         pass
     if stat_row is not None:
@@ -218,6 +228,7 @@ def pretty_app(app):
     app = re.sub(r"\.desktop$", "", app)
     word = app.split(".")[-1] if app.count(".") >= 2 else app
     word = word.split("-")[0] if word.split("-")[0].lower() in ("org", "com", "io") and len(word.split("-")) > 1 else word
+    word = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", word)
     return word[:1].upper() + word[1:] if word else ""
 
 
@@ -278,8 +289,16 @@ def prune_cpu_snapshots(path):
                 continue
 
 
-def cpu_percents(samples, proc=None, up=None):
+def cpu_count():
+    try:
+        return max(1, len(os.sched_getaffinity(0)))
+    except (AttributeError, OSError):
+        return os.cpu_count() or 1
+
+
+def cpu_percents(samples, proc=None, up=None, cpus=None):
     up = uptime(proc) if up is None else up
+    cpus = cpus or cpu_count()
     path = state_path(proc)
     before = {}
     try:
@@ -296,10 +315,9 @@ def cpu_percents(samples, proc=None, up=None):
         now[ident] = {"pid": pid, "start": s["start"], "t": up, "ticks": s["ticks"]}
         old = before.get(ident)
         if old and up > old.get("t", 0) and s["ticks"] >= old.get("ticks", 0):
-            out[pid] = round(max(0.0, (s["ticks"] - old["ticks"]) * 100 / ((up - old["t"]) * TICK)), 1)
+            out[pid] = round(max(0.0, (s["ticks"] - old["ticks"]) * 100 / ((up - old["t"]) * TICK * cpus)), 1)
         else:
-            lived = max(0.1, up - s["start"] / TICK)
-            out[pid] = round(max(0.0, s["ticks"] * 100 / (lived * TICK)), 1)
+            out[pid] = None
     tmp = None
     try:
         directory = os.path.dirname(path)
@@ -355,7 +373,7 @@ def candidate(pid, proc, up):
                 return None
         elif not cwd.startswith(HOME + os.sep):
             return None
-    return {"proc": name, "what": what(pid, name, proc), "project": project(cwd) if cwd else name, "pid": pid,
+    return {"proc": name, "what": what(pid, name, proc), "project": project(cwd) if cwd else "", "pid": pid,
             "start": info["start"], "age": max(0, int(up - info["start"] / TICK)), "agent": agent(pid, proc),
             "parentApp": parent_app(pid, proc), "memBytes": memory_bytes(pid, proc, info), "ticks": info["ticks"]}
 
@@ -409,7 +427,7 @@ def scan(proc=None):
         rows_by_pair.append(row)
     cpus = cpu_percents(samples, proc, up)
     for row in rows_by_pair:
-        row["cpu"] = cpus.get(row["pid"], 0.0)
+        row["cpu"] = cpus.get(row["pid"])
         out.append(row)
     return sorted(out, key=lambda r: (r["port"], r["pid"]))
 

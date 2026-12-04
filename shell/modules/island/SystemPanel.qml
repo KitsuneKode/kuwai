@@ -25,6 +25,7 @@ import qs.components.ui
 import qs.services
 import "../../services/sizes.mjs" as Sizes
 import "../../services/diskHealth.mjs" as DiskHealth
+import "../../services/memparts.mjs" as MemParts
 
 FocusScope {
     id: sys
@@ -71,14 +72,14 @@ FocusScope {
         }
     }
 
-    // Memory by what holds it: PSS, so a browser's twenty processes count once.
+    // Memory by what holds it: what each app can't drop, shared pages split, so a browser's twenty processes count once.
     property var memApps: []
     property bool memReady: false
     property bool memFailed: false
     readonly property string memHint: Theme.textScale >= 1.5 ? "" : memFailed ? " · app memory unavailable" : !memReady ? " · reading apps" : ""
     Process {
         id: memProbe
-        command: [Paths.bin + "/kuwai-procs", "--by-app"]
+        command: [Paths.bin + "/kuwai-activity", "--by-app"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -220,7 +221,7 @@ FocusScope {
                             visible: SystemStats.cpuTemp > 0
                             text: SystemStats.cpuTemp + "°"
                             size: Theme.tCallout; weight: Theme.wMedium; rounded: true
-                            color: SystemStats.cpuTemp >= 90 ? Theme.red : SystemStats.cpuTemp >= 80 ? Theme.orange : Theme.textSecondary
+                            color: SystemStats.tempTone(SystemStats.cpuTemp) === "hot" ? Theme.red : SystemStats.tempTone(SystemStats.cpuTemp) === "warm" ? Theme.orange : Theme.textSecondary
                         }
                     }
                     Label { text: SystemStats.fans.length ? "Fans " + SystemStats.fans.join(" · ") + " rpm" : ""; size: Theme.tFootnote; color: Theme.textTertiary }
@@ -296,12 +297,10 @@ FocusScope {
                 total: Sizes.inGB(SystemStats.memTotal)
                 unit: " GB"
                 parts: {
-                    const pal = [Theme.blue, Theme.green, Theme.indigo, Theme.cyan, Theme.mint, Theme.brown, Theme.pink];
-                    const used = Sizes.inGB(SystemStats.memUsed);
-                    const top = sys.memApps.slice(0, 6).map((a, i) => ({ label: a.app, value: Sizes.inGB(Sizes.fromMiB(a.mb)), color: pal[i],
-                        detail: a.count + (a.count === 1 ? " process" : " processes") }));
-                    const rest = Math.max(0, used - top.reduce((n, p) => n + p.value, 0));
-                    return rest > 0.05 ? top.concat([{ label: "Everything else", value: rest, color: Theme.gray, detail: "the system, caches the kernel can't drop, the rest" }]) : top;
+                    const pal = [Theme.blue, Theme.green, Theme.indigo, Theme.cyan, Theme.mint];
+                    return MemParts.parts(sys.memApps, SystemStats.memUsed, SystemStats.compressedUsed, SystemStats.compressedHeld)
+                        .map((p, i) => ({ label: p.label, value: Sizes.inGB(p.bytes), detail: p.detail,
+                            color: p.kind === "compressed" ? Theme.brown : p.kind === "rest" ? Theme.gray : pal[i % pal.length] }));
                 }
             }
         }
@@ -320,23 +319,27 @@ FocusScope {
             width: sys.hasIntel ? (parent.width - parent.spacing) / 2 : parent.width
             visible: sys.hasNvidia
             Meter {
-                title: (SystemStats.gpuVendor === "amd" ? "AMD GPU" : "NVIDIA GPU") + (SystemStats.gpuTemp ? "  ·  " + SystemStats.gpuTemp + "°" : "") + (SystemStats.gpuPower ? "  ·  " + Math.round(SystemStats.gpuPower) + " W" : "")
-                value: SystemStats.gpuState === "suspended" ? 0 : SystemStats.gpu
-                big: SystemStats.gpuState === "suspended" ? "Asleep" : Math.round(SystemStats.gpu * 100) + "%"
-                detail: SystemStats.gpuState === "suspended" ? "Powered down: nothing is using it"
+                readonly property bool asleep: SystemStats.gpuState === "suspended"
+                readonly property bool unread: !asleep && !SystemStats.gpuRead
+                title: (SystemStats.gpuVendor === "amd" ? "AMD GPU" : "NVIDIA GPU") + (SystemStats.gpuTemp && !asleep ? "  ·  " + SystemStats.gpuTemp + "°" : "") + (SystemStats.gpuPower && !unread ? "  ·  " + Math.round(SystemStats.gpuPower) + " W" : "")
+                value: asleep || unread ? 0 : SystemStats.gpu
+                big: asleep ? "Asleep" : unread ? "No reading" : Math.round(SystemStats.gpu * 100) + "%"
+                detail: asleep ? "Powered down: nothing is using it"
+                      : unread ? "Driver not answering"
                       : "VRAM " + SystemStats.bytes(Sizes.fromMiB(SystemStats.gpuMemUsed)) + " of " + SystemStats.bytes(Sizes.fromMiB(SystemStats.gpuMemTotal))
             }
         }
 
-        // The Intel GPU (it drives the laptop screen; no busy % is exposed, so its clock stands in).
+        // The Intel GPU (it drives the laptop screen): busy is the time it wasn't asleep; its clock without that.
         Card {
             id: intel
             width: sys.hasNvidia ? (parent.width - parent.spacing) / 2 : parent.width
             visible: sys.hasIntel
             Meter {
+                readonly property bool measured: SystemStats.igpuBusy >= 0
                 title: "Intel GPU (integrated)"
-                value: SystemStats.igpuMax ? SystemStats.igpuMHz / SystemStats.igpuMax : 0
-                big: SystemStats.igpuMHz ? SystemStats.igpuMHz + " MHz" : "Idle"
+                value: measured ? SystemStats.igpuBusy : SystemStats.igpuMax ? SystemStats.igpuMHz / SystemStats.igpuMax : 0
+                big: measured ? Math.round(SystemStats.igpuBusy * 100) + "%" : SystemStats.igpuMHz ? SystemStats.igpuMHz + " MHz" : "Idle"
                 detail: "Clock " + SystemStats.igpuMHz + " of " + SystemStats.igpuMax + " MHz"
             }
         }
@@ -452,6 +455,8 @@ FocusScope {
                     if (!d) return [];
                     const usedGB = Sizes.inGB(d.used);
                     const totalGB = Sizes.inGB(d.total);
+                    const kept = DiskHealth.reserved(d);
+                    const tail = kept > 0 ? [{ label: "Reserved", value: Sizes.inGB(kept), color: Theme.gray, detail: "kept back for the system; files can't use it" }] : [];
                     if (d.mount === "/" && sys.storageReport && Array.isArray(sys.storageReport.items)) {
                         const pal = [Theme.cyan, Theme.blue, Theme.indigo, Theme.mint, Theme.green];
                         const items = sys.storageReport.items.filter(x => x.bytes > 0).slice(0, 4);
@@ -463,7 +468,7 @@ FocusScope {
                         }));
                         const accounted = mapped.reduce((n, p) => n + p.value, 0);
                         const rest = Math.max(0, usedGB - accounted);
-                        return mapped.concat([{ label: "System & files", value: rest, color: isCrit ? Theme.red : Theme.accent, detail: SystemStats.bytes(d.free) + " free" }]);
+                        return mapped.concat([{ label: "System & files", value: rest, color: isCrit ? Theme.red : Theme.accent, detail: SystemStats.bytes(d.free) + " free" }], tail);
                     }
                     if (d.limit !== null && d.pct > d.limit) {
                         const capGB = totalGB * (d.limit / 100);
@@ -471,11 +476,11 @@ FocusScope {
                         return [
                             { label: d.name + " files", value: capGB, color: Theme.blue, detail: "up to " + d.limit + "% limit" },
                             { label: "Over limit", value: overGB, color: isCrit ? Theme.red : Theme.orange, detail: DiskHealth.growth(d) || "free up space in Cleanup" }
-                        ];
+                        ].concat(tail);
                     }
                     return [
                         { label: d.name + " used", value: usedGB, color: isNear ? Theme.orange : Theme.accent, detail: d.pct + "% · " + SystemStats.bytes(d.free) + " free" }
-                    ];
+                    ].concat(tail);
                 }
             }
         }

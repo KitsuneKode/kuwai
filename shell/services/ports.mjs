@@ -69,12 +69,24 @@ export function ageText(age) {
 
 /** @param {PortRow} r */
 export function subline(r) {
+    /** @type {string[]} */
     const parts = [];
-    if (r.what && r.what !== r.title) parts.push(r.what);
-    if (r.agent) parts.push(r.agent);
-    if (r.parentApp) parts.push(r.parentApp);
+    const said = [r.title.toLowerCase()];
+    for (const w of [r.what, r.agent, r.parentApp]) {
+        if (!w || said.indexOf(w.toLowerCase()) >= 0) continue;
+        said.push(w.toLowerCase());
+        parts.push(w);
+    }
     parts.push(ageText(r.age));
     return parts.join(" · ");
+}
+
+/**
+ * The CPU column: a share of the whole machine as Activity shows it, or a dash before there are two readings.
+ * @param {number} cpu percent of the machine, -1 when not measured yet
+ */
+export function cpuText(cpu) {
+    return cpu < 0 ? "–" : Math.round(cpu) + "%";
 }
 
 /** @param {any} raw */
@@ -92,7 +104,7 @@ function row(raw) {
     const r = {
         port, host, proc, what, project, pid, start,
         age: Math.max(0, num(raw.age)), agent: text(raw.agent), parentApp: text(raw.parentApp),
-        memBytes: Math.max(0, num(raw.memBytes)), cpu: Math.max(0, num(raw.cpu)), local: !!raw.local,
+        memBytes: Math.max(0, num(raw.memBytes)), cpu: raw.cpu === null || raw.cpu === undefined ? -1 : Math.max(0, num(raw.cpu)), local: !!raw.local,
         key: keyOf({ pid, start, port }), title: project || what || proc,
         monogram: monogram(what, proc), scope: scopeOf(host), memText: sizeText(num(raw.memBytes)),
         sub: "", openable: openable(host)

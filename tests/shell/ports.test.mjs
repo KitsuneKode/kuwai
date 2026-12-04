@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { ageText, compare, empty, keepArmed, monogram, openable, parseRows, phase, press, scopeOf, step } from "../../shell/services/ports.mjs";
+import { ageText, compare, cpuText, empty, keepArmed, monogram, openable, parseRows, phase, press, scopeOf, step } from "../../shell/services/ports.mjs";
 
 function raw(extra = {}) {
   return Object.assign({
@@ -100,4 +100,22 @@ test("ages and the service stop path are safe and speak plainly", () => {
   expect(src).not.toContain("--end-unit");
   expect(src).not.toContain("SIGTERM");
   expect(src).not.toContain("SIGKILL");
+});
+
+test("CPU is a dash until there are two readings, then the machine's share", () => {
+  const rows = parseRows(JSON.stringify([
+    { port: 3000, host: "127.0.0.1", proc: "node", pid: 10, start: 5, cpu: null },
+    { port: 3001, host: "127.0.0.1", proc: "node", pid: 11, start: 5, cpu: 6.4 },
+  ]));
+  expect(rows.map(r => r.cpu)).toEqual([-1, 6.4]);
+  expect(rows.map(r => cpuText(r.cpu))).toEqual(["–", "6%"]);
+});
+
+test("a server's line never says the same name twice", () => {
+  const [cider, tunnel] = parseRows(JSON.stringify([
+    { port: 10767, host: "127.0.0.1", proc: "Cider", what: "Cider", project: "", parentApp: "Cider", pid: 10, start: 5, age: 7200 },
+    { port: 39783, host: "127.0.0.1", proc: "cloudflared", project: "", agent: "T3 Code", parentApp: "T3 Code", pid: 11, start: 5, age: 30 },
+  ]));
+  expect([cider.title, cider.sub]).toEqual(["Cider", "2h"]);
+  expect([tunnel.title, tunnel.sub]).toEqual(["cloudflared", "T3 Code · now"]);
 });

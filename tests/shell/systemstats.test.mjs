@@ -1,0 +1,130 @@
+import { describe, expect, test } from "bun:test";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import * as S from "../../shell/services/systemstats.mjs";
+
+const src = readFileSync(new URL("../../shell/services/SystemStats.qml", import.meta.url), "utf8");
+const loop = S.SENSORS_SH + eval(/"sh", "-c", Stats\.SENSORS_SH \+ (`[\s\S]*?`)\]/.exec(src)[1]);
+
+function put(path, text) {
+  mkdirSync(path.slice(0, path.lastIndexOf("/")), { recursive: true });
+  writeFileSync(path, text);
+}
+
+function hwmon(root, n, name, files) {
+  put(`${root}/hwmon${n}/name`, name + "\n");
+  for (const [k, v] of Object.entries(files)) put(`${root}/hwmon${n}/${k}`, v + "\n");
+}
+
+function sensors(build) {
+  const root = mkdtempSync(tmpdir() + "/hwmon-");
+  build(root);
+  const out = spawnSync("sh", ["-c", S.SENSORS_SH + 'echo "$cpu_in|$cpu_crit|$fan_dir|$gpu_in"'], { encoding: "utf8", env: { PATH: process.env.PATH, HWMON: root } }).stdout.trim();
+  return out.split("|").map(s => s.replace(root, "@"));
+}
+
+describe("CPU share", () => {
+  test("guest time is already in user time and is not counted twice", () => {
+    const [idle, total] = S.cpuTimes([100, 0, 50, 800, 50, 0, 0, 0, 40, 10]);
+    expect(idle).toBe(850);
+    expect(total).toBe(1000);
+  });
+  test("the first reading has no share: a share since boot is not now", () => {
+    expect(S.busyShare(undefined, [850, 1000])).toBeNull();
+    expect(S.busyShare([850, 1000], [850, 1000])).toBeNull();
+  });
+  test("between two readings it is the busy part of the time that passed", () => {
+    expect(S.busyShare([850, 1000], [900, 1200])).toBeCloseTo(0.75, 5);
+    expect(S.busyShare([850, 1000], [1050, 1200])).toBe(0);
+  });
+});
+
+describe("Intel GPU busy", () => {
+  test("is the time it spent awake, from its sleep counter", () => {
+    expect(S.rc6Busy({ rc6: 1000, at: 0 }, { rc6: 1500, at: 2000 })).toBeCloseTo(0.75, 5);
+    expect(S.rc6Busy({ rc6: 1000, at: 0 }, { rc6: 3000, at: 2000 })).toBe(0);
+  });
+  test("needs two readings and a counter", () => {
+    expect(S.rc6Busy(null, { rc6: 1, at: 1 })).toBeNull();
+    expect(S.rc6Busy({ rc6: -1, at: 0 }, { rc6: -1, at: 2000 })).toBeNull();
+  });
+});
+
+describe("temperature", () => {
+  test("warm from ten under the chip's limit, hot from five", () => {
+    expect(S.tempTone(86, 100)).toBe("");
+    expect(S.tempTone(90, 100)).toBe("warm");
+    expect(S.tempTone(95, 100)).toBe("hot");
+    expect(S.tempTone(80, 85)).toBe("hot");
+  });
+  test("no limit or an odd one reads against 100 °C; no reading has no colour", () => {
+    expect(S.tempTone(91, 0)).toBe("warm");
+    expect(S.tempTone(91, 250)).toBe("warm");
+    expect(S.tempTone(0, 100)).toBe("");
+  });
+  test("the package sensor is read before a laptop controller's lagging one", () => {
+    const [cpu, crit, fans, gpu] = sensors(r => {
+      hwmon(r, 1, "legion_hwmon", { temp1_input: 74000, temp1_label: "CPU Temperature", temp2_input: 57000, temp2_label: "GPU Temperature", fan1_input: 2600 });
+      hwmon(r, 2, "coretemp", { temp1_input: 86000, temp1_label: "Package id 0", temp1_crit: 100000, temp2_input: 81000, temp2_label: "Core 0" });
+    });
+    expect(cpu).toBe("@/hwmon2/temp1_input");
+    expect(crit).toBe("100000");
+    expect(fans).toBe("@/hwmon1");
+    expect(gpu).toBe("@/hwmon1/temp2_input");
+  });
+  test("an AMD chip's die reading is preferred to its offset control reading", () => {
+    const [cpu] = sensors(r => hwmon(r, 0, "k10temp", { temp1_input: 70000, temp1_label: "Tctl", temp2_input: 60000, temp2_label: "Tdie" }));
+    expect(cpu).toBe("@/hwmon0/temp2_input");
+  });
+  test("a laptop controller is still read when it is the only one", () => {
+    const [cpu, crit, fans] = sensors(r => hwmon(r, 3, "legion_hwmon", { temp1_input: 74000, temp1_label: "CPU Temperature", fan1_input: 2600 }));
+    expect(cpu).toBe("@/hwmon3/temp1_input");
+    expect(crit).toBe("");
+    expect(fans).toBe("@/hwmon3");
+  });
+  test("no sensor at all leaves every path empty", () => {
+    expect(sensors(() => {})).toEqual(["", "", "", ""]);
+  });
+});
+
+describe("NVIDIA", () => {
+  test("a usable line is read", () => {
+    expect(S.nvidiaLine("33, 1200, 6144, 28.5, 72")).toEqual({ util: 0.33, used: 1200, total: 6144, watts: 28.5, temp: 72 });
+    expect(S.nvidiaLine(" 5, 10, 6144, [N/A], 40")).toEqual({ util: 0.05, used: 10, total: 6144, watts: 0, temp: 40 });
+  });
+  test("a driver that does not answer is no reading, not 0 %", () => {
+    expect(S.nvidiaLine("")).toBeNull();
+    expect(S.nvidiaLine("Failed to initialize NVML: Driver/library version mismatch")).toBeNull();
+    expect(S.nvidiaLine("NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver")).toBeNull();
+  });
+  test("the sampler says nothing for the GPU when nvidia-smi fails, and never wakes a sleeping one", () => {
+    const root = mkdtempSync(tmpdir() + "/nv-");
+    put(`${root}/nvidia/0000:01:00.0/power/runtime_status`, "active\n");
+    put(`${root}/bin/nvidia-smi`, "#!/bin/sh\necho 'Failed to initialize NVML: Driver/library version mismatch'\nexit 18\n");
+    chmodSync(`${root}/bin/nvidia-smi`, 0o755);
+    const run = () => spawnSync("sh", ["-c", loop.replaceAll("/sys/bus/pci/drivers/nvidia", `${root}/nvidia`).replaceAll("/sys/block", `${root}/block`)
+      .replaceAll("/sys/class/drm", `${root}/drm`).replace("sleep $pause", "exit 0")],
+      { encoding: "utf8", env: { PATH: `${root}/bin:${process.env.PATH}`, HWMON: `${root}/hwmon` } }).stdout;
+    const out = run();
+    expect(out).toContain("gpustate active");
+    expect(out.split("\n")).toContain("gpu ");
+    expect(S.nvidiaLine(out.split("\n").find(l => l.startsWith("gpu ")).slice(4))).toBeNull();
+    put(`${root}/nvidia/0000:01:00.0/power/runtime_status`, "suspended\n");
+    expect(run()).not.toMatch(/^gpu /m);
+  });
+});
+
+describe("compressed swap", () => {
+  test("zram's store and zswap's pool are memory in use, with what they hold", () => {
+    expect(S.compressed([{ stored: 10e9, used: 4e9 }], 1000000, 3000000)).toEqual({ used: 4e9 + 1024e6, held: 10e9 + 3072e6 });
+    expect(S.compressed([], 0, 0)).toEqual({ used: 0, held: 0 });
+  });
+  test("the sampler reads each zram device's original and used sizes", () => {
+    const root = mkdtempSync(tmpdir() + "/zr-");
+    put(`${root}/block/zram0/mm_stat`, "10729603072 4900000000 5044871168 0 5100000000 0 0 0 0\n");
+    const out = spawnSync("sh", ["-c", loop.replaceAll("/sys/block", `${root}/block`).replaceAll("/sys/bus/pci/drivers/nvidia", `${root}/none`)
+      .replaceAll("/sys/class/drm", `${root}/drm`).replace("sleep $pause", "exit 0")], { encoding: "utf8", env: { PATH: process.env.PATH, HWMON: `${root}/hwmon` } }).stdout;
+    expect(out.split("\n")).toContain("zram 10729603072 5044871168");
+  });
+});

@@ -121,6 +121,8 @@ FocusScope {
                     text: "CPU" + (Ports.sortKey === "cpu" ? (Ports.sortDir < 0 ? " ↓" : " ↑") : "")
                     size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textTertiary
                 }
+                HoverHandler { id: portsCpuHover }
+                Tip { text: "100% is the whole machine busy"; shown: portsCpuHover.hovered; below: true }
                 Accessible.role: Accessible.Button
                 Accessible.name: "Sort by CPU"
                 Accessible.onPressAction: Ports.chooseSort("cpu")
@@ -257,7 +259,7 @@ FocusScope {
             height: pv.rowH
             clip: true
             Accessible.role: Accessible.ListItem
-            Accessible.name: title + ", port " + port + ", " + Math.round(cpu) + "% CPU, " + memText + (scope === "lan" ? ", on this network" : ", local")
+            Accessible.name: title + ", port " + port + ", " + (cpu < 0 ? "" : Math.round(cpu) + "% CPU, ") + memText + (scope === "lan" ? ", on this network" : ", local")
 
             ListRow {
                 anchors.fill: parent
@@ -331,7 +333,7 @@ FocusScope {
                         }
                         Label {
                             width: pv.cpuW; horizontalAlignment: Text.AlignRight
-                            text: Math.round(row.cpu) + "%"
+                            text: P.cpuText(row.cpu)
                             size: Theme.tSub; weight: Theme.wMedium; tabular: true; color: Theme.textPrimary
                         }
                         Label {
