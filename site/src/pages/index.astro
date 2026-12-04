@@ -54,13 +54,13 @@ const homeSchema = {
         <figure class="stack" aria-label="The kuwai desktop taken apart: the island on top, Notification Centre under it, the desktop at the bottom">
           <div class="floor" aria-hidden="true"></div>
           <div class="layer layer-desk">
-            <div class="pane"><img src="/media/hero/desktop-1600.webp" srcset="/media/hero/desktop-800.webp 800w, /media/hero/desktop-1600.webp 1600w, /media/hero/desktop.webp 2560w" sizes="(max-width: 60rem) min(72vw, 560px), min(50vw, 780px)" alt="A kuwai desktop under a night sky with an aurora: an agent waiting to run a build, a release checklist and passing tests" width="1600" height="900" fetchpriority="high"></div>
+            <div class="pane"><img src="/media/hero/desktop-1600.webp" srcset="/media/hero/desktop-800.webp 800w, /media/hero/desktop-1600.webp 1600w, /media/hero/desktop.webp 2560w" sizes="(max-width: 60rem) min(72vw, 560px), min(50vw, 780px)" alt="A kuwai desktop over a koi pond: an agent waiting to run a build, a release checklist and passing tests" width="1600" height="900" fetchpriority="high"></div>
           </div>
           <div class="layer layer-centre">
-            <div class="pane"><img src="/media/hero/centre-460.webp" srcset="/media/hero/centre-460.webp 460w, /media/hero/centre.webp 920w" sizes="(max-width: 60rem) min(29vw, 224px), min(20vw, 312px)" alt="Notification Centre with Slack, mail and calendar alerts grouped by app" width="460" height="600"></div>
+            <div class="pane"><img src="/media/hero/centre-460.webp" srcset="/media/hero/centre-460.webp 460w, /media/hero/centre.webp 920w" sizes="(max-width: 60rem) min(29vw, 224px), min(20vw, 312px)" alt="Notification Centre with calendar, mail and Slack alerts grouped by app" width="460" height="572"></div>
           </div>
           <div class="layer layer-island">
-            <div class="pane"><img src="/media/hero/island-721.webp" srcset="/media/hero/island-721.webp 721w, /media/hero/island.webp 1442w" sizes="(max-width: 60rem) min(66vw, 515px), min(46vw, 718px)" alt="The island opened as a glance: the desktop, the time and date, CPU, memory, GPU and temperature" width="721" height="150"></div>
+            <div class="pane"><img src="/media/hero/island-721.webp" srcset="/media/hero/island-721.webp 721w, /media/hero/island.webp 1442w" sizes="(max-width: 60rem) min(66vw, 515px), min(46vw, 718px)" alt="The island opened as a glance: the desktop, the time and date, CPU, memory, GPU and temperature" width="721" height="145"></div>
           </div>
         </figure>
       </div>
@@ -77,13 +77,13 @@ const homeSchema = {
       <div id="island-clip" class="clip-pop" popover aria-label="The island in motion">
         <figure>
           <img
-            src="/media/clips/island-hover.webp"
-            data-clip="/media/clips/island-hover.webp"
-            data-still="/media/clips/island-hover-still.webp"
-            alt="The pointer rests on the top edge and the island opens: the desktop, the time, CPU and memory, Claude, Codex and Cursor at work"
-            width="960" height="252" loading="lazy"
+            src="/media/clips/island-opens.webp"
+            data-clip="/media/clips/island-opens.webp"
+            data-still="/media/clips/island-glance-900.webp"
+            alt="The pointer rests on the island at the top of the screen and it grows into the glance: the desktop, workspaces, the time and date, CPU, memory, GPU and temperature"
+            width="900" height="210" loading="lazy"
           >
-          <figcaption>Recorded on Hyprland 0.57 at 2560 by 1440, 60 frames a second.</figcaption>
+          <figcaption>Recorded in a sandboxed Hyprland 0.57 session over the koi pond wallpaper, 60 frames a second.</figcaption>
         </figure>
         <button type="button" class="btn btn-ghost btn-compact" popovertarget="island-clip" popovertargetaction="hide">Close</button>
       </div>
@@ -127,7 +127,7 @@ const homeSchema = {
               <p>Rest the pointer on the top edge for the time, your machine and every agent. Approvals wait in the Agents panel.</p>
             </div>
             <figure class="card-media pair">
-              <img class="shot" src="/media/clips/island-hover-still.webp" alt="The island's glance row: the desktop, the time, CPU, memory, Claude, Codex and Cursor" width="960" height="252" loading="lazy">
+              <img class="shot" src="/media/clips/island-glance-900.webp" srcset="/media/clips/island-glance-900.webp 900w, /media/clips/island-glance.webp 1800w" sizes="(max-width: 60rem) 92vw, 640px" alt="The island's glance: the desktop, workspaces, the time and date, CPU, memory, GPU and temperature" width="900" height="210" loading="lazy">
               <video class="pair-panel" poster="/media/clips/agent-ask-allow-poster.webp" data-clip="/media/clips/agent-ask-allow.mp4" width="760" height="525" muted loop playsinline preload="none" aria-label="An agent asks to run a build. A click on its orange capsule opens the Agents panel, Hold to allow is held, and the pane prints the build"></video>
             </figure>
           </li>

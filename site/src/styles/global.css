@@ -140,7 +140,13 @@ main, footer { position: relative; z-index: var(--z-base); }
 /* hero */
 .hero {
   position: relative; min-height: max(100svh, 760px); display: grid; grid-template-rows: minmax(0, 1fr) auto;
-  padding-bottom: var(--space-xl); view-timeline: --hero block;
+  padding-bottom: var(--space-xl); view-timeline: --hero block; isolation: isolate;
+}
+.hero::before, .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.hero::before { background: var(--tex-hero-tint); }
+.hero::after {
+  background-image: var(--grain); background-size: 180px; opacity: 0.14; mix-blend-mode: overlay;
+  mask-image: var(--tex-hero-tint);
 }
 .stage { position: relative; min-height: 0; perspective: 2200px; perspective-origin: 50% 0%; }
 .stack {
@@ -216,7 +222,7 @@ main, footer { position: relative; z-index: var(--z-base); }
 .card {
   position: relative; display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr); gap: var(--gap-columns); align-items: center;
   min-height: 540px; padding: var(--space-2xl) var(--space-2xl) var(--space-2xl) var(--space-2xl);
-  border-radius: var(--radius-card); background: linear-gradient(180deg, var(--color-paper-3), var(--color-paper-2) 38%);
+  border-radius: var(--radius-card); background: var(--tex-card-tint), linear-gradient(180deg, var(--color-paper-3), var(--color-paper-2) 38%);
   box-shadow: inset 0 1px 0 var(--color-glass-edge), inset 0 0 0 1px var(--color-rule), 0 -30px 60px -30px var(--color-shadow);
   color: var(--color-ink);
 }
