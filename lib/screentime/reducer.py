@@ -1,7 +1,7 @@
 """Deterministic Screen Time interval reducer with monotonic, presence, agent-provider, and sleep-gap invariants."""
 from dataclasses import dataclass
 
-from .identity import normalize_agent_provider
+from .identity import is_transient, normalize_agent_provider
 
 SWITCH_MIN_US = 3_000_000
 SLEEP_DRIFT_THRESHOLD_US = 5_000_000
@@ -43,6 +43,13 @@ class OpenSpan:
     confirmed_through_us: int
 
 
+@dataclass(frozen=True)
+class Candidate:
+    app_key: str
+    since_us: int
+    reason: str
+
+
 class ScreenTimeReducer:
     """Turns focus, presence, lock, display, sleep, and agent edges into non-overlapping segments."""
 
@@ -51,6 +58,9 @@ class ScreenTimeReducer:
         self.addr_to_app = {}
         self.focused_addr = None
         self.focused_app = None
+        self.behind_app = None
+        self.watching_app = None
+        self.candidate = None
         self.pending_addr = None
         self.idle = False
         self.locked = False
@@ -75,16 +85,24 @@ class ScreenTimeReducer:
         self._agent_providers = {}
         self._agent_spans = []
 
-    def eligible(self):
+    def present(self):
         return (
-            not self.idle
-            and not self.locked
+            not self.locked
             and not self.display_off
             and self.session_active
             and not self.sleeping
             and not self.paused
-            and bool(self.focused_app)
         )
+
+    def target_app(self):
+        if not self.present():
+            return None
+        if self.idle:
+            return self.watching_app or None
+        return self.focused_app or None
+
+    def eligible(self):
+        return bool(self.target_app())
 
     def current_state(self):
         if self.sleeping:
@@ -93,9 +111,9 @@ class ScreenTimeReducer:
             return "paused"
         if self.locked or not self.session_active:
             return "locked"
-        if self.display_off or self.idle:
+        if self.display_off or (self.idle and not self.watching_app):
             return "idle"
-        if self.focused_app:
+        if self.target_app():
             return "active"
         return "desktop"
 
@@ -183,6 +201,8 @@ class ScreenTimeReducer:
             cur_offset = boottime_us - mono_us
             drift = cur_offset - prev_offset
             if drift >= SLEEP_DRIFT_THRESHOLD_US:
+                closed.extend(self._settle(self.last_mono_us))
+                self.candidate = None
                 if self.open_span is not None:
                     end_us = self.open_span.confirmed_through_us
                     if end_us > self.open_span.start_us:
@@ -224,43 +244,74 @@ class ScreenTimeReducer:
             self.last_committed_app = span.app_key
         return [ClosedSegment(span.app_key, span.start_us, end_us, reason)]
 
+    def _settle(self, mono_us):
+        cand = self.candidate
+        if cand is None or mono_us - cand.since_us < SWITCH_MIN_US:
+            return []
+        self.candidate = None
+        out = []
+        if self.open_span is not None:
+            out = self._close_open(cand.since_us, cand.reason, exact_end=True)
+        if cand.app_key:
+            self.open_span = OpenSpan(cand.app_key, cand.since_us, mono_us)
+        return out
+
+    def _hard_end(self, mono_us, reason, *, exact_end=False):
+        out = self._settle(mono_us)
+        self.candidate = None
+        out.extend(self._close_open(mono_us, reason, exact_end=exact_end))
+        return out
+
     def _reconcile(self, mono_us, reason):
         self._transition_state(mono_us)
-        if not self.eligible():
-            return self._close_open(mono_us, reason)
+        tgt = self.target_app()
+        if not self.present() or (self.idle and not tgt):
+            return self._hard_end(mono_us, reason)
+        out = self._settle(mono_us)
         if self.open_span is None:
-            self.open_span = OpenSpan(self.focused_app, mono_us, mono_us)
-            return []
-        if self.open_span.app_key == self.focused_app:
-            if mono_us > self.open_span.confirmed_through_us:
-                self.open_span = OpenSpan(self.open_span.app_key, self.open_span.start_us, mono_us)
-            return []
-        out = self._close_open(mono_us, reason)
-        self.open_span = OpenSpan(self.focused_app, mono_us, mono_us)
+            self.candidate = None
+            if tgt:
+                self.open_span = OpenSpan(tgt, mono_us, mono_us)
+            return out
+        if self.open_span.app_key == tgt:
+            self.candidate = None
+        elif self.candidate is None or self.candidate.app_key != (tgt or ""):
+            self.candidate = Candidate(tgt or "", mono_us, reason)
+        if mono_us > self.open_span.confirmed_through_us:
+            self.open_span = OpenSpan(self.open_span.app_key, self.open_span.start_us, mono_us)
         return out
+
+    def _focus_target(self, key):
+        if key and is_transient(key):
+            return self.behind_app
+        self.behind_app = key or None
+        return key
 
     def open_window(self, address, app_key, mono_us, utc_us=None, boottime_us=None):
         closed, gaps = self._check_sleep_jump(mono_us, boottime_us, utc_us)
         addr = normalize_addr(address)
+        prev_key = self.addr_to_app.get(addr) if addr else None
         if addr:
             self.addr_to_app[addr] = app_key
         if addr and addr == self.pending_addr:
             self.pending_addr = None
             self.focused_addr = addr
-            self.focused_app = app_key
+            self.focused_app = self._focus_target(app_key)
             closed.extend(self._reconcile(mono_us, "focus"))
-        elif addr and addr == self.focused_addr and app_key != self.focused_app:
-            self.focused_app = app_key
+        elif addr and addr == self.focused_addr and app_key != prev_key:
+            self.focused_app = self._focus_target(app_key)
             closed.extend(self._reconcile(mono_us, "class_change"))
         return closed, gaps
 
     def close_window(self, address, mono_us, utc_us=None, boottime_us=None):
         closed, gaps = self._check_sleep_jump(mono_us, boottime_us, utc_us)
         addr = normalize_addr(address)
-        self.addr_to_app.pop(addr, None)
+        key = self.addr_to_app.pop(addr, None)
         if addr and addr == self.pending_addr:
             self.pending_addr = None
         if addr and addr == self.focused_addr:
+            if not is_transient(key):
+                self.behind_app = None
             self.focused_addr = None
             self.focused_app = None
             closed.extend(self._reconcile(mono_us, "window_closed"))
@@ -281,12 +332,21 @@ class ScreenTimeReducer:
         self.focused_addr = addr
         if resolved:
             self.pending_addr = None
-            self.focused_app = resolved
+            self.focused_app = self._focus_target(resolved)
             closed.extend(self._reconcile(mono_us, "focus"))
         else:
             self.pending_addr = addr
             self.focused_app = None
             closed.extend(self._reconcile(mono_us, "pending_focus"))
+        return closed, gaps
+
+    def set_watching(self, app_key, mono_us, utc_us=None, boottime_us=None):
+        closed, gaps = self._check_sleep_jump(mono_us, boottime_us, utc_us)
+        nxt = app_key or None
+        if nxt == self.watching_app:
+            return closed, gaps
+        self.watching_app = nxt
+        closed.extend(self._reconcile(mono_us, "watching" if nxt else "watching_cleared"))
         return closed, gaps
 
     def set_gate(self, name, value, mono_us, utc_us=None, boottime_us=None, *, backdate_us=0):
@@ -299,12 +359,18 @@ class ScreenTimeReducer:
             reason = "session_inactive"
         if name == "paused" and val and not prev:
             self.set_agent_active(False, mono_us, [])
-        if name == "idle" and val and not prev and backdate_us > 0:
+        if name in ("idle", "locked") and val and not prev and backdate_us > 0:
             raw_back = max(0, mono_us - int(backdate_us))
             if self.open_span is not None:
-                eff_end = max(self.open_span.start_us, raw_back)
-                closed.extend(self._close_open(eff_end, reason, exact_end=True))
-            eff_state = max(self._state_start_us or raw_back, raw_back) if self._state_start_us is not None else raw_back
+                raw_back = max(self.open_span.start_us, raw_back)
+            tgt = self.target_app()
+            closed.extend(self._settle(raw_back))
+            self.candidate = None
+            if self.open_span is None or self.open_span.app_key != tgt:
+                closed.extend(self._close_open(raw_back, reason, exact_end=True))
+                if tgt:
+                    self.open_span = OpenSpan(tgt, raw_back, mono_us)
+            eff_state = max(self._state_start_us, raw_back) if self._state_start_us is not None else raw_back
             self._transition_state(eff_state)
             return closed, gaps
         closed.extend(self._reconcile(mono_us, reason))
@@ -313,9 +379,11 @@ class ScreenTimeReducer:
     def prepare_for_sleep(self, sleeping, mono_us, utc_us=None, boottime_us=None):
         if sleeping:
             closed, gaps = self._check_sleep_jump(mono_us, boottime_us, utc_us)
+            self.set_agent_active(False, mono_us, [])
             self.sleeping = True
             self._transition_state(mono_us)
-            closed.extend(self._close_open(mono_us, "sleep"))
+            closed.extend(self._hard_end(mono_us, "sleep"))
+            self.checkpoint_states(mono_us)
             return closed, gaps
         self.last_mono_us = mono_us
         if boottime_us is not None:
@@ -327,8 +395,9 @@ class ScreenTimeReducer:
 
     def heartbeat(self, mono_us, utc_us=None, boottime_us=None):
         closed, gaps = self._check_sleep_jump(mono_us, boottime_us, utc_us)
-        if self.open_span is None and self.eligible():
-            self.open_span = OpenSpan(self.focused_app, mono_us, mono_us)
+        closed.extend(self._settle(mono_us))
+        if self.open_span is None and self.candidate is None and self.eligible():
+            self.open_span = OpenSpan(self.target_app(), mono_us, mono_us)
         elif self.open_span is not None and mono_us > self.open_span.confirmed_through_us:
             self.open_span = OpenSpan(self.open_span.app_key, self.open_span.start_us, mono_us)
         self.checkpoint_states(mono_us)
@@ -341,7 +410,7 @@ class ScreenTimeReducer:
         self.pending_addr = None
         if addr and addr in self.addr_to_app:
             self.focused_addr = addr
-            self.focused_app = self.addr_to_app[addr]
+            self.focused_app = self._focus_target(self.addr_to_app[addr])
         else:
             self.focused_addr = None
             self.focused_app = None
@@ -350,7 +419,7 @@ class ScreenTimeReducer:
 
     def flush(self, mono_us, reason="shutdown"):
         self.checkpoint_states(mono_us)
-        return self._close_open(mono_us, reason)
+        return self._hard_end(mono_us, reason)
 
 
 def normalize_addr(address):

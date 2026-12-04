@@ -8,11 +8,15 @@ from zoneinfo import ZoneInfo
 from .identity import (
     PRODUCTIVE_CATEGORIES,
     agent_provider_label,
+    canonical_key,
     category_for,
+    desktop_category_for,
     effective_aliases,
+    is_transient,
     label_for,
     normalize_agent_provider,
 )
+from .reducer import SWITCH_MIN_US
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS app (
@@ -100,6 +104,27 @@ CREATE TABLE IF NOT EXISTS coverage_gap (
 VALID_STATES = ("active", "idle", "locked", "sleep", "paused", "agent")
 DEEP_FOCUS_MIN_S = 1500.0
 DEEP_FOCUS_MERGE_GAP_S = 120.0
+SCHEMA_VERSION = 1
+HOUR_US = 3_600_000_000
+
+
+def rejudge_segments(segs):
+    """Apply the recorder's focus judgement to one epoch's (start_us, end_us, key, reason) rows."""
+    out = []
+    for start, end, key, reason in sorted(segs):
+        if end <= start:
+            continue
+        prev = out[-1] if out else None
+        touching = prev is not None and start - prev[1] < SWITCH_MIN_US
+        if is_transient(key):
+            if touching and not is_transient(prev[2]):
+                out[-1] = [prev[0], end, prev[2], reason]
+            continue
+        if touching and (key == prev[2] or end - start < SWITCH_MIN_US):
+            out[-1] = [prev[0], max(prev[1], end), prev[2], reason]
+            continue
+        out.append([start, end, key, reason])
+    return [tuple(x) for x in out]
 
 
 def default_db_path():
@@ -201,6 +226,12 @@ def iter_local_hour_buckets(start_utc_us, end_utc_us, zone_name):
         cur = next_hour_utc
 
 
+def work_share(productive_s, known_s):
+    if known_s < 60:
+        return 0
+    return int(round(min(1.0, productive_s / known_s) * 100))
+
+
 class ScreenTimeStore:
     def __init__(self, path=None, *, overrides=None, desktop_dirs=None):
         self._is_memory = str(path or "") == ":memory:"
@@ -223,6 +254,128 @@ class ScreenTimeStore:
 
     def close(self):
         self.conn.close()
+
+    def schema_version(self):
+        return int(self.conn.execute("PRAGMA user_version").fetchone()[0])
+
+    def migrate(self, aliases=None):
+        if self.schema_version() >= SCHEMA_VERSION:
+            return False
+        self.merge_aliases(aliases)
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            self._recategorize_curated_tx()
+            self._merge_agent_providers_tx()
+            self._rejudge_history_tx(aliases)
+            self.conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            self.conn.execute("COMMIT")
+            return True
+        except Exception:
+            self.conn.execute("ROLLBACK")
+            raise
+
+    def _recategorize_curated_tx(self):
+        for app_id, key, cat in self.conn.execute("SELECT id, key, category FROM app").fetchall():
+            fresh = category_for(key, overrides=self.overrides, desktop_dirs=self.desktop_dirs)
+            if fresh == cat or fresh == "uncategorized":
+                continue
+            if cat == "uncategorized" or cat == desktop_category_for(key, desktop_dirs=self.desktop_dirs):
+                self.conn.execute("UPDATE app SET category = ? WHERE id = ?", (fresh, app_id))
+
+    def _merge_agent_providers_tx(self):
+        rows = self.conn.execute("SELECT zone, grain, bucket_utc_us, provider, used_us FROM agent_rollup").fetchall()
+        merged = {}
+        for zone, grain, b_utc, prov, used in rows:
+            k = (zone, grain, b_utc, normalize_agent_provider(prov))
+            merged[k] = merged.get(k, 0) + int(used)
+        self.conn.execute("DELETE FROM agent_rollup")
+        hours = {}
+        for (zone, grain, b_utc, prov), used in merged.items():
+            if grain == "hour":
+                used = min(used, HOUR_US)
+                hours[(zone, prov)] = hours.get((zone, prov), []) + [(b_utc, used)]
+            self.conn.execute(
+                "INSERT INTO agent_rollup(zone, grain, bucket_utc_us, provider, used_us) VALUES (?, ?, ?, ?, ?)",
+                (zone, grain, b_utc, prov, used),
+            )
+        for (zone, prov), items in hours.items():
+            per_day = {}
+            for b_utc, used in items:
+                day_b = local_day_bucket_utc(b_utc, zone)
+                per_day[day_b] = per_day.get(day_b, 0) + used
+            for day_b, used in per_day.items():
+                self.conn.execute(
+                    "UPDATE agent_rollup SET used_us = MIN(used_us, ?) WHERE zone = ? AND grain = 'day' AND bucket_utc_us = ? AND provider = ?",
+                    (used, zone, day_b, prov),
+                )
+
+    def _rejudge_history_tx(self, aliases=None):
+        rows = self.conn.execute(
+            """
+            SELECT s.epoch_id, s.start_us, s.end_us, a.key, s.end_reason,
+                   e.anchor_mono_us, e.anchor_utc_us, e.zone
+            FROM segment s
+            JOIN app a ON a.id = s.app_id
+            JOIN capture_epoch e ON e.id = s.epoch_id
+            ORDER BY s.epoch_id, s.start_us
+            """
+        ).fetchall()
+        if not rows:
+            return
+        epochs = {}
+        for epoch_id, st, en, key, reason, a_mono, a_utc, zone in rows:
+            ep = epochs.setdefault(epoch_id, {"anchor": (a_mono, a_utc, zone), "segs": []})
+            ep["segs"].append((st, en, canonical_key(key, "", aliases), reason))
+        first_utc = min(info["anchor"][1] + (info["segs"][0][0] - info["anchor"][0]) for info in epochs.values())
+        zones = {info["anchor"][2] for info in epochs.values()}
+        boundaries = {}
+        for zone in zones:
+            day0 = local_day_bucket_utc(first_utc, zone)
+            older = self.conn.execute(
+                "SELECT 1 FROM app_rollup WHERE zone = ? AND grain = 'hour' AND bucket_utc_us < ? LIMIT 1",
+                (zone, first_utc - first_utc % HOUR_US),
+            ).fetchone()
+            if older:
+                tz = ZoneInfo(zone)
+                d = dt.datetime.fromtimestamp(day0 / 1_000_000, tz=dt.timezone.utc).astimezone(tz).date() + dt.timedelta(days=1)
+                day0, _, _ = local_day_bounds(d, zone)
+            boundaries[zone] = day0
+            self.conn.execute("DELETE FROM app_rollup WHERE zone = ? AND bucket_utc_us >= ?", (zone, day0))
+        self.conn.execute("DELETE FROM segment")
+        for epoch_id, info in epochs.items():
+            a_mono, a_utc, zone = info["anchor"]
+            for st, en, key, reason in rejudge_segments(info["segs"]):
+                app_id = self.ensure_app(key)
+                self.conn.execute(
+                    "INSERT OR IGNORE INTO segment(epoch_id, start_us, end_us, app_id, end_reason) VALUES (?, ?, ?, ?, ?)",
+                    (epoch_id, st, en, app_id, reason),
+                )
+                s_utc = max(a_utc + (st - a_mono), boundaries[zone])
+                e_utc = a_utc + (en - a_mono)
+                self._add_app_rollup_tx(zone, app_id, s_utc, e_utc)
+        live = self.conn.execute("SELECT app_id FROM open_span").fetchall()
+        keep = {r[0] for r in live} | {r[0] for r in self.conn.execute("SELECT app_id FROM app_limit").fetchall()}
+        for app_id, key in self.conn.execute("SELECT id, key FROM app").fetchall():
+            if app_id in keep or not (is_transient(key) or canonical_key(key, "", aliases) != key):
+                continue
+            used = self.conn.execute("SELECT 1 FROM app_rollup WHERE app_id = ? LIMIT 1", (app_id,)).fetchone()
+            seg = self.conn.execute("SELECT 1 FROM segment WHERE app_id = ? LIMIT 1", (app_id,)).fetchone()
+            if not used and not seg:
+                self.conn.execute("DELETE FROM app WHERE id = ?", (app_id,))
+
+    def _add_app_rollup_tx(self, zone, app_id, start_utc, end_utc):
+        hours, days = split_utc_by_local_buckets(start_utc, end_utc, zone)
+        for grain, buckets in (("hour", hours), ("day", days)):
+            for b_utc, dur in buckets:
+                self.conn.execute(
+                    """
+                    INSERT INTO app_rollup(zone, grain, bucket_utc_us, app_id, used_us)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(zone, grain, bucket_utc_us, app_id)
+                    DO UPDATE SET used_us = used_us + excluded.used_us
+                    """,
+                    (zone, grain, b_utc, app_id, dur),
+                )
 
     def ensure_app(self, app_key):
         row = self.conn.execute("SELECT id FROM app WHERE key = ?", (app_key,)).fetchone()
@@ -337,20 +490,7 @@ class ScreenTimeStore:
         if cur.rowcount == 0:
             return False
         anchor_mono, anchor_utc, zone = self._epoch_info(epoch_id)
-        start_utc = anchor_utc + (start_us - anchor_mono)
-        end_utc = anchor_utc + (end_us - anchor_mono)
-        hours, days = split_utc_by_local_buckets(start_utc, end_utc, zone)
-        for grain, buckets in (("hour", hours), ("day", days)):
-            for b_utc, dur in buckets:
-                self.conn.execute(
-                    """
-                    INSERT INTO app_rollup(zone, grain, bucket_utc_us, app_id, used_us)
-                    VALUES (?, ?, ?, ?, ?)
-                    ON CONFLICT(zone, grain, bucket_utc_us, app_id)
-                    DO UPDATE SET used_us = used_us + excluded.used_us
-                    """,
-                    (zone, grain, b_utc, app_id, dur),
-                )
+        self._add_app_rollup_tx(zone, app_id, anchor_utc + (start_us - anchor_mono), anchor_utc + (end_us - anchor_mono))
         return True
 
     def _insert_state_span_tx(self, epoch_id, state, start_us, end_us):
@@ -577,7 +717,7 @@ class ScreenTimeStore:
     def _focus_analytics(self, start_utc, end_utc, total_s, cats, hourly_series, *, live=None):
         rows = list(self.conn.execute(
             """
-            SELECT a.key,
+            SELECT a.key, a.category,
                    (e.anchor_utc_us + (s.start_us - e.anchor_mono_us)) AS su,
                    (e.anchor_utc_us + (s.end_us - e.anchor_mono_us)) AS eu
             FROM segment s
@@ -590,28 +730,47 @@ class ScreenTimeStore:
             (start_utc, end_utc),
         ).fetchall())
         if live and live["end_utc"] > start_utc and live["start_utc"] < end_utc:
-            rows.append((live["key"], live["start_utc"], live["end_utc"]))
-            rows.sort(key=lambda r: r[1])
+            rows.append((live["key"], live["category"], live["start_utc"], live["end_utc"]))
+            rows.sort(key=lambda r: r[2])
 
+        gap_us = DEEP_FOCUS_MERGE_GAP_S * 1_000_000
         stretches = []
         cur_key = None
         cur_start = None
         cur_end = None
-        for key, su, eu in rows:
+        blocks = []
+        blk_work = 0.0
+        blk_end = None
+        for key, cat, su, eu in rows:
             c_su = max(su, start_utc)
             c_eu = min(eu, end_utc)
             if c_eu <= c_su:
                 continue
-            if cur_key == key and cur_end is not None and (c_su - cur_end) <= DEEP_FOCUS_MERGE_GAP_S * 1_000_000:
+            if cur_key == key and cur_end is not None and (c_su - cur_end) <= gap_us:
                 cur_end = max(cur_end, c_eu)
             else:
                 if cur_key is not None:
                     stretches.append((cur_key, (cur_end - cur_start) / 1_000_000))
                 cur_key, cur_start, cur_end = key, c_su, c_eu
+            dur_s = (c_eu - c_su) / 1_000_000
+            if blk_end is not None and c_su - blk_end > gap_us:
+                blocks.append(blk_work)
+                blk_work, blk_end = 0.0, None
+            if cat in PRODUCTIVE_CATEGORIES:
+                blk_work += dur_s
+                blk_end = c_eu
+            elif blk_end is not None:
+                if dur_s > DEEP_FOCUS_MERGE_GAP_S:
+                    blocks.append(blk_work)
+                    blk_work, blk_end = 0.0, None
+                else:
+                    blk_end = c_eu
         if cur_key is not None:
             stretches.append((cur_key, (cur_end - cur_start) / 1_000_000))
+        if blk_end is not None:
+            blocks.append(blk_work)
 
-        deep_blocks = [dur for _, dur in stretches if dur >= DEEP_FOCUS_MIN_S]
+        deep_blocks = [w for w in blocks if w >= DEEP_FOCUS_MIN_S]
         deep_s = round(sum(deep_blocks), 1)
         longest_key, longest_s = ("", 0.0)
         for k, dur in stretches:
@@ -619,11 +778,7 @@ class ScreenTimeStore:
                 longest_key, longest_s = k, dur
 
         productive_s = sum(sec for cat, sec in cats.items() if cat in PRODUCTIVE_CATEGORIES)
-        score = 0
-        if total_s >= 60:
-            prod_ratio = min(1.0, productive_s / total_s)
-            deep_ratio = min(1.0, deep_s / total_s)
-            score = int(round(prod_ratio * 80 + deep_ratio * 20))
+        known_s = sum(sec for cat, sec in cats.items() if cat != "uncategorized")
 
         peak_hour = None
         peak_s = 0.0
@@ -633,8 +788,9 @@ class ScreenTimeStore:
                 peak_hour = h["hour"]
 
         return {
-            "score": score,
+            "score": work_share(productive_s, known_s),
             "productive_seconds": round(productive_s, 1),
+            "known_seconds": round(known_s, 1),
             "deep_seconds": deep_s,
             "deep_blocks": len(deep_blocks),
             "longest_seconds": round(longest_s, 1),
@@ -795,8 +951,9 @@ class ScreenTimeStore:
             "gaps": [{"start_utc_us": s, "end_utc_us": e, "reason": r} for s, e, r in gap_rows],
         }
 
-    def week_summary(self, end_date, zone_name, days=7):
+    def week_summary(self, end_date, zone_name, days=7, today=None):
         day_rows = []
+        known_seconds = 0.0
         totals_by_app = {}
         agent_totals = {}
         state_totals = {s: 0.0 for s in VALID_STATES}
@@ -820,6 +977,7 @@ class ScreenTimeStore:
             deep_blocks += f["deep_blocks"]
             deep_seconds += f["deep_seconds"]
             productive_seconds += f["productive_seconds"]
+            known_seconds += f.get("known_seconds", 0.0)
             if f["longest_seconds"] > longest_s:
                 longest_s = f["longest_seconds"]
                 longest_app = f["longest_app"]
@@ -852,25 +1010,30 @@ class ScreenTimeStore:
                     cur["over_limit"] = True
         apps = sorted(totals_by_app.values(), key=lambda x: -x["seconds"])
         total = round(sum(d["total_seconds"] for d in day_rows), 1)
-        score = 0
-        if total >= 60:
-            score = int(round(min(1.0, productive_seconds / total) * 80 + min(1.0, deep_seconds / total) * 20))
+        score = work_share(productive_seconds, known_seconds)
         agents_list = [
             {"provider": p, "label": agent_provider_label(p), "seconds": sec}
             for p, sec in sorted(agent_totals.items(), key=lambda kv: -kv[1])
         ]
-        recorded_days = sum(1 for d in day_rows if d["total_seconds"] > 0)
+        recorded = [d for d in day_rows if d["total_seconds"] > 0]
+        if today is None:
+            today = dt.datetime.now(ZoneInfo(zone_name)).date()
+        whole = [d for d in recorded if d["date"] != today.isoformat()]
+        basis = whole or recorded
         return {
             "zone": zone_name,
             "days": day_rows,
-            "recorded_days": recorded_days,
+            "recorded_days": len(recorded),
+            "average_days": len(basis),
+            "average_includes_today": any(d["date"] == today.isoformat() for d in basis),
             "total_seconds": total,
-            "daily_average_seconds": round(total / max(1, recorded_days), 1),
+            "daily_average_seconds": round(sum(d["total_seconds"] for d in basis) / max(1, len(basis)), 1),
             "states": {k: round(v, 1) for k, v in state_totals.items()},
             "agents": agents_list,
             "focus": {
                 "score": score,
                 "productive_seconds": round(productive_seconds, 1),
+                "known_seconds": round(known_seconds, 1),
                 "deep_seconds": round(deep_seconds, 1),
                 "deep_blocks": deep_blocks,
                 "longest_seconds": round(longest_s, 1),

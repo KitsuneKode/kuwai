@@ -64739,7 +64739,9 @@
         "longest_seconds": 4200,
         "longest_app": "Kitty",
         "peak_hour": null
-       }
+       },
+       "recorded_days": 5,
+       "average_days": 4
       },
       false,
       null
@@ -65213,7 +65215,9 @@
          "limit_seconds": 1800,
          "over_limit": false
         }
-       ]
+       ],
+       "recorded_days": 5,
+       "average_days": 4
       },
       false,
       {

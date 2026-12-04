@@ -207,3 +207,28 @@ The portal is checked twice: `tests/shell/test_shader_portability.py` compiles
 it as GLSL ES 1.00 (NVIDIA's), 1.20 and 1.50 and fails rather than skips, and
 the rehearsal's `shader` rule fails a frame whose shader reports an error or a
 scene (`lock/opening`) that needs one and shows none.
+
+## What Screen Time counts
+
+Screen Time (`bin/kuwai-screentime`, `lib/screentime/`) counts attention, not
+an unlocked screen. `Idle` feeds it:
+
+- Input counts. A still screen keeps counting for up to five minutes
+  (`ATTENTION_GRACE_S`, the same five minutes Wellbeing calls a break), so a
+  long read or a review is counted. When the quiet ends in idle, a lock, the
+  saver or the screens going off, the whole quiet stretch is taken back.
+- A video counts with no input only while it is playing, its window is on a
+  screen, and it is a video: something holds the screen awake, the window is
+  fullscreen, or it is a video player. That time goes to the player, also
+  when the focus is on another screen. Fullscreen on its own, a paused film or
+  music in the background counts nothing.
+- A call (microphone or camera in use, dictation aside) keeps counting.
+- A focus held under three seconds (follow-mouse passing over a window, an
+  empty workspace for a moment) stays with the app you came from. Dialogs,
+  pickers, portals and the shell's own windows give their time to the app
+  behind them.
+- Agents count while one of them shows fresh work: a T3 run with activity in
+  the last five minutes that isn't only waiting on its delegate, a hook entry
+  from the last ten minutes whose process lives. Sleep stops them.
+- "Work" is the share of time in development, design and writing apps among
+  the apps with a category; apps with none are left out of the share.

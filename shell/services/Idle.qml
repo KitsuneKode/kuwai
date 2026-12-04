@@ -18,6 +18,7 @@ import Quickshell.Hyprland
 import Quickshell.Services.UPower
 import qs.config
 import "idleLadder.mjs" as Ladder
+import "screentime.mjs" as ST
 
 Singleton {
     id: root
@@ -283,35 +284,75 @@ Singleton {
     }
     Timer { id: relisten; interval: 3000; onTriggered: if (root.enabled) lockSignal.running = true }
 
+    IdleStep {
+        id: screenTimeQuiet
+        wanted: true
+        after: ST.QUIET_PROBE_S
+        respectInhibitors: false
+        onIsIdleChanged: {
+            root.stQuietSince = isIdle ? Date.now() - timeout * 1000 : 0;
+            root.syncScreenTime();
+        }
+    }
     IdleMonitor {
         id: screenTimeIdle
-        enabled: !root.inCall && !root.fullscreen
-        timeout: 120
+        timeout: ST.ATTENTION_GRACE_S
         respectInhibitors: false
         onIsIdleChanged: root.syncScreenTime()
-        onEnabledChanged: root.syncScreenTime()
     }
-    readonly property bool stIdleWanted: (screenTimeIdle.isIdle && screenTimeIdle.enabled) || Saver.showing || Saver.screensOff
+    property real stQuietSince: 0
+    property real stHeldUntil: 0
+    onInCallChanged: if (!inCall) stHeldUntil = Date.now()
+    readonly property var stWatchWindow: {
+        const p = Media.active;
+        if (!Media.playing || !p) return null;
+        const t = Media.windowShowing(p) || (Media.isBrowser(p) ? null : Media.windowOf(p));
+        const o = t ? t.lastIpcObject : null;
+        if (!t || !o || !t.workspace) return null;
+        return { cls: String(o.class || o.initialClass || ""), fullscreen: Number(o.fullscreen) || 0, workspaceId: t.workspace.id };
+    }
+    readonly property string stWatching: ST.watchingClass({
+        playing: Media.playing,
+        held: root.appHeld,
+        window: root.stWatchWindow,
+        shownWorkspaces: Hyprland.monitors.values.filter(m => m.activeWorkspace).map(m => m.activeWorkspace.id)
+    })
+    readonly property var stWant: ST.attention({
+        quietIdle: screenTimeIdle.isIdle,
+        inCall: root.inCall,
+        saverShowing: Saver.showing,
+        screensOff: Saver.screensOff,
+        locked: Saver.locked,
+        watching: root.stWatching
+    })
     readonly property bool stLockWanted: Saver.locked
     property int stIdleSent: -1
+    property string stWatchSent: ""
     property int stLockSent: -1
     function syncScreenTime() {
-        const wantIdle = stIdleWanted ? 1 : 0;
+        const wantIdle = stWant.idle ? 1 : 0;
         const wantLock = stLockWanted ? 1 : 0;
-        if (wantIdle !== stIdleSent) {
+        const st = Paths.bin + "/kuwai-screentime";
+        if (wantIdle !== stIdleSent || (wantIdle && stWant.watching !== stWatchSent)) {
+            const fresh = wantIdle !== stIdleSent;
             stIdleSent = wantIdle;
+            stWatchSent = stWant.watching;
             if (wantIdle) {
-                const backdate = (screenTimeIdle.enabled && screenTimeIdle.isIdle && !Saver.showing && !Saver.screensOff) ? "120" : "0";
-                Quickshell.execDetached([Paths.bin + "/kuwai-screentime", "idle", "on", "--backdate", backdate]);
+                const back = fresh ? ST.backdateSeconds(Date.now(), stQuietSince, stHeldUntil) : 0;
+                const cmd = [st, "idle", "on", "--backdate", String(back)];
+                if (stWant.watching !== "") cmd.push("--watching", stWant.watching);
+                Quickshell.execDetached(cmd);
             } else {
-                Quickshell.execDetached([Paths.bin + "/kuwai-screentime", "idle", "off"]);
+                Quickshell.execDetached([st, "idle", "off"]);
             }
         }
         if (wantLock !== stLockSent) {
             stLockSent = wantLock;
-            Quickshell.execDetached([Paths.bin + "/kuwai-screentime", "lock", wantLock ? "on" : "off"]);
+            Quickshell.execDetached(wantLock
+                ? [st, "lock", "on", "--backdate", String(ST.backdateSeconds(Date.now(), stQuietSince, stHeldUntil))]
+                : [st, "lock", "off"]);
         }
     }
-    onStIdleWantedChanged: syncScreenTime()
+    onStWantChanged: syncScreenTime()
     onStLockWantedChanged: syncScreenTime()
 }

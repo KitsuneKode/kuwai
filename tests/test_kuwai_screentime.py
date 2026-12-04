@@ -29,15 +29,16 @@ def test_reducer_coalesces_same_app_handles_pending_open_and_counts_real_switche
 
     r.open_window("0x20", "google-chrome", 10_000_000, 109_000_000, 10_000_000)
     c, g = r.focus_window("0x20", None, 10_000_000, 109_000_000, 10_000_000)
-    assert len(c) == 1 and c[0].app_key == "kitty" and c[0].end_us - c[0].start_us == 8_000_000
+    assert c == [] and r.open_span.app_key == "kitty"
 
     c, g = r.focus_window("0x11", None, 11_000_000, 110_000_000, 11_000_000)
-    assert len(c) == 1 and c[0].app_key == "google-chrome" and r.switch_count == 0
+    assert c == [] and r.open_span.app_key == "kitty" and r.candidate is None and r.switch_count == 0
 
     c, g = r.focus_window("0x20", None, 16_000_000, 115_000_000, 16_000_000)
-    assert len(c) == 1 and c[0].app_key == "kitty"
+    assert c == []
     c = r.flush(22_000_000)
-    assert len(c) == 1 and c[0].app_key == "google-chrome" and r.switch_count == 1
+    assert [(x.app_key, x.start_us, x.end_us) for x in c] == [("kitty", 2_000_000, 16_000_000), ("google-chrome", 16_000_000, 22_000_000)]
+    assert r.switch_count == 1
 
 
 def test_reducer_closes_on_sleep_lock_idle_and_detects_unobserved_sleep_jump():
