@@ -654,8 +654,6 @@ Scope {
             Spring { id: nv; tier: win.peekHere ? win.grow : win.shrink; epsilon: 0.001; target: win.peekHere ? 1 : 0 }
             // A device connecting or going (Moments.card), below both.
             readonly property bool deviceHere: Moments.card !== null && Notifs.fullscreenCardOk(Moments.card, screenFullscreen) && screenName === (Screens.present(Moments.cardOn) ? Moments.cardOn : Screens.focusedName) && !panelHere && !notchMenuOpen && !grown && !bannerHere && !peekHere
-            // An alarm, a reminder or a timer done (AlarmCard) rides the device card's place.
-            readonly property bool alarmCard: !!Moments.card && ["alarm", "reminder", "timer", "meeting", "output"].indexOf(Moments.card.kind || "") >= 0
             Spring { id: dv; tier: win.deviceHere ? win.grow : win.shrink; epsilon: 0.001; target: win.deviceHere ? 1 : 0 }
 
             // ── Pushing a card back ──────────────────────────────────────
@@ -868,7 +866,7 @@ Scope {
             // Expanded with a whole message (a mail, a comment): room to read it.
             readonly property real peekH: Notifs.peekExpanded ? (peekLoader.item ? Math.min(peekLoader.item.wantH, maxWinH - 40) : 172) : Theme.sp(76) + (peekLoader.item ? peekLoader.item.restGrow : 0)
             readonly property real bannerH: bannerHere && alertLoader.item ? alertLoader.item.implicitHeight : 72
-            readonly property real targetW: panelHere ? panelSize.width : notchMenuOpen ? menuSize.width : grown ? hoverSize.width : bannerHere ? Theme.cardW : peekHere ? Theme.cardW : deviceHere ? (win.alarmCard ? Theme.cardW : Theme.cardWNarrow) : voxWords ? Math.max(restRow.implicitWidth + 32, Theme.cardW) : restRow.implicitWidth + 32
+            readonly property real targetW: panelHere ? panelSize.width : notchMenuOpen ? menuSize.width : grown ? hoverSize.width : bannerHere ? Theme.cardW : peekHere ? Theme.cardW : deviceHere ? deviceLoader.cardW : voxWords ? Math.max(restRow.implicitWidth + 32, Theme.cardW) : restRow.implicitWidth + 32
             readonly property bool filmRest: screenFullscreen && !panelHere && !notchMenuOpen && !grown && !cardHere && !askingMoment && !voxHere && !Activities.micInUse && !Activities.camInUse
             readonly property real cardH: deviceLoader.item ? Math.min(maxWinH - 40, Math.max(84, deviceLoader.item.implicitHeight)) : 84
             readonly property real targetH: panelHere ? panelSize.height : notchMenuOpen ? menuSize.height : grown ? hoverSize.height : bannerHere ? bannerH : peekHere ? peekH : deviceHere ? cardH : filmRest ? 0 : restH + voxWordsH
@@ -1599,7 +1597,7 @@ Scope {
                         id: deviceLoader
                         enabled: win.deviceHere
                         active: win.deviceHere || dv.value > 0.01
-                        readonly property real cardW: alarmKind ? Theme.cardW : Theme.cardWNarrow
+                        readonly property real cardW: alarmKind ? Theme.cardW : powerKind && item ? Math.min(win.maxWinW - 40, item.implicitWidth) : Theme.cardWNarrow
                         x: Math.round((body.width - cardW) / 2)
                         readonly property real k: win.reveal(dv.value, win.deviceHere)
                         readonly property real lift: win.deviceHere ? Math.max(0, win.pull) : 0
@@ -1613,9 +1611,11 @@ Scope {
                         property var keep: null
                         readonly property bool alarmKind: { const c = Moments.card || keep; return !!c && ["alarm", "reminder", "timer", "meeting", "output"].indexOf(c.kind || "") >= 0; }
                         readonly property bool outputKind: { const c = Moments.card || keep; return !!c && c.kind === "output"; }
-                        sourceComponent: outputKind ? outputComp : alarmKind ? alarmComp : deviceComp
+                        readonly property bool powerKind: { const c = Moments.card || keep; return !!c && c.key === "power"; }
+                        sourceComponent: outputKind ? outputComp : alarmKind ? alarmComp : powerKind ? powerComp : deviceComp
                         Component { id: deviceComp; DeviceCard { item: Moments.card || deviceLoader.keep; bar: win } }
                         Component { id: alarmComp; AlarmCard { item: Moments.card || deviceLoader.keep; bar: win } }
+                        Component { id: powerComp; PowerCard { item: Moments.card || deviceLoader.keep; bar: win; reveal: deviceLoader.opacity } }
                         Component { id: outputComp; OutputCard { item: Moments.card || deviceLoader.keep; bar: win; reveal: deviceLoader.k } }
                         Connections { target: Moments; function onCardChanged() { if (Moments.card) deviceLoader.keep = Moments.card; } }
                     }

@@ -273,7 +273,7 @@ export function settle(held, raw, now, ms = SETTLE_MS) {
 
 export const PLUG_TURN = -45;
 
-export const PLUG_IN_MS = 2000;
+export const PLUG_CARD_MS = 2500;
 
 export const PLUG_OUT_MS = 1400;
 
@@ -302,16 +302,30 @@ export function plugNews(watch, kind, now, ms = SETTLE_MS) {
     return { watch: { told: watch.told, pending: g, at: now }, fire: "" };
 }
 
-/** @param {BatteryInfo} info @param {string} plug */
-export function plugMoment(info, plug) {
-    const into = plug === "in";
-    const left = !into ? span(info.eta) : "";
+/** @param {BatteryInfo} info */
+export function unplugMoment(info) {
+    const left = span(info.eta);
     return {
-        kind: "power", plug, pct: info.pct, mark: info.glyph,
-        glyph: into ? "plug" : "", turn: into ? PLUG_TURN : 0,
-        label: info.kind === "charging" ? "Charging" : into ? info.word : left ? left + " left" : "On battery",
+        kind: "power", plug: "out", pct: info.pct, mark: info.glyph, glyph: "",
+        label: left ? left + " left" : "On battery",
         value: info.pct + "%",
         ring: -1,
         tone: info.tone,
+    };
+}
+
+/** @param {BatteryInfo} info @param {"in" | "done"} how */
+export function plugCard(info, how) {
+    const done = how === "done";
+    const charging = info.kind === "charging";
+    const left = charging ? span(info.eta) : "";
+    return {
+        key: "power", plug: "in", done,
+        mark: charging ? "battery-charging" : done ? info.glyph : "plug",
+        turn: charging || done ? 0 : PLUG_TURN,
+        title: done ? (info.word === "Charged" ? "Charged" : "Charge limit reached") : charging ? "Charging" : info.word,
+        state: "Connected",
+        detail: left ? "Full in " + left : "",
+        battery: Math.max(0, Math.min(100, info.pct)) / 100,
     };
 }

@@ -486,21 +486,30 @@ battery, Battery low, Battery very low.
 - **Hover and click (rule 6):** the glyph's tooltip and menu add the time
   ("62 % · Charging · full in 40 min"); the Power panel's header adds the glyph
   and the words.
-- **Plugging in and out** are island moments (`Moments.plugMoment`,
-  `modules/island/PowerMoment.qml`), not cards: two seconds of the upright
-  plug and "Charging" (or "Plugged in", "Charged") on the left, the battery and
-  its number on the right. Charging, the number counts up from empty
-  (`chargeFillMs`, the lock's count) in green while the battery rises in and a
-  ring pings once out of it. Unplugging is quieter and shorter (1.4 s): "On
-  battery" or the time left, the number and the battery, fading in. A charge
-  you watched finish says "Charged" or "Charge limit reached" the same way,
-  once per plug. `Battery.plugNews` fires only on a change the adapter keeps
-  for `SETTLE_MS`: never the first reading (startup, a shell reload, UPower
-  arriving late), never a flap inside the wait, never a battery that goes
-  away; a second change within 20 s only updates one still showing. Reduced
-  motion: no count, rise or ring, only the fade. They are moments like
-  Caffeine's (what you just did): shown under Do Not Disturb, under a
-  fullscreen window with the resting notch.
+- **Plugging in** grows a card out of the island (`Moments.plugMoment`,
+  `Moments.powerCard`, `modules/island/PowerCard.qml`; the owner, 2026-12-04:
+  "Why not the previous one, or something more like Apple?"): a round tile
+  with the charging battery (or the upright plug when it only holds), the
+  title ("Charging", "Plugged in", "Charged"), "● Connected" in green and
+  "Full in …" beside it only when UPower gives a time, and a green ring with
+  the charge in tabular figures. It rides the device card's path, so the
+  shape grows and shrinks as one body (`Morph`) and the content arrives once
+  it fits; then the glyph lands once (`springLand`) and the ring fills from
+  empty to the charge (`springFill`), its number counting with it. 2.5 s
+  (`PLUG_CARD_MS`), held under the pointer, a click opens Power; unloaded
+  after, nothing ticks at rest. A charge you watched finish is the same card,
+  "Charged" or "Charge limit reached", once per plug. Text size widens the
+  card instead of cutting its words. Reduced motion: the ring is already at
+  the charge and the glyph in place; the island's fade alone.
+- **Unplugging** stays a quiet island moment (`PowerMoment.qml`, 1.4 s): "On
+  battery" or the time left, the number and the battery, fading in; the
+  status row's battery steps aside while it shows. `Battery.plugNews` fires
+  only on a change the adapter keeps for `SETTLE_MS`: never the first reading
+  (startup, a shell reload, UPower arriving late), never a flap inside the
+  wait, never a battery that goes away; a second change within 20 s only
+  updates a card or moment still showing. The moment shows under Do Not
+  Disturb and over a fullscreen window with the resting notch; the card goes
+  wherever a device card may.
 - **Not on the screensaver, the OSD or Controls.** The screensaver is a picture
   to rest on; the OSD answers keys; Controls already opens from the status
   that holds the battery. Each would only repeat it.
@@ -516,9 +525,9 @@ slides over instead of jumping.
 
 **Rehearsal.** `qs ipc -p <shell> call test power charging|plugged|full|battery|none PCT`
 stages a state without touching the machine (`test clear` puts it back), and
-`test plug in|out` plays its moment; the scenes `lock/power-*`,
+`test plug in|out|done` plays its card or moment; the scenes `lock/power-*`,
 `greeter/power-*`, `island/power-minimal-*`, `island/power-full-*`,
-`island/power-moment-*` (with `-midway` frames caught in motion) and `power/*`
+`island/power-card-*` and `island/power-moment-unplug*` (with `-midway` frames caught in motion: the ring filling, the unplug arriving) and `power/*`
 picture each one.
 
 ## Dictation in the island (opt in)

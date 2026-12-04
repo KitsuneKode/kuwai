@@ -636,6 +636,8 @@ Singleton {
     readonly property var springFast: ({ stiffness: 13300, damping: 231, exitMs: 60 })
     readonly property var springModerate: ({ stiffness: 3329, damping: 115, exitMs: 120 })
     readonly property var springSlow: ({ stiffness: 1069, damping: 57.5, exitMs: 160 })
+    readonly property var springFill: ({ stiffness: 70, damping: 15 })
+    readonly property var springLand: ({ stiffness: 300, damping: 22.5 })
     readonly property var surfaceIn: ({ stiffness: 300, damping: 27.7 })
     readonly property var surfaceOut: ({ stiffness: 560, damping: 47.3 })
     readonly property var surfaceKeyIn: ({ stiffness: 560, damping: 47.3 })

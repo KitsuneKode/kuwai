@@ -135,16 +135,25 @@ test('the charge moving inside one state updates at once', () => {
   expect(P.settle({ shown: a }, b, 10).shown.pct).toBe(49);
 });
 
-test('a plug moment: the plug turned upright and the green battery while charging, the level and the time left on unplug', () => {
-  const chg = P.plugMoment(read({ state: 'charging', onBattery: false, timeToFull: 2400 }), 'in');
-  expect(chg).toMatchObject({ kind: 'power', plug: 'in', glyph: 'plug', turn: P.PLUG_TURN, label: 'Charging', value: '62%', pct: 62, mark: 'battery-charging', tone: 'positive', ring: -1 });
-  expect(P.plugMoment(read({ percentage: 0.8, state: 'pending-charge', onBattery: false }), 'in')).toMatchObject({ label: 'Plugged in', mark: 'battery-high', tone: 'ink' });
-  expect(P.plugMoment(read({ percentage: 1, state: 'full', onBattery: false }), 'in').label).toBe('Charged');
-  const out = P.plugMoment(read({ timeToEmpty: 3 * 3600 + 20 * 60 }), 'out');
-  expect(out).toMatchObject({ kind: 'power', plug: 'out', glyph: '', turn: 0, label: '3 h 20 min left', value: '62%', mark: 'battery-high' });
-  expect(P.plugMoment(read({}), 'out').label).toBe('On battery');
-  expect(P.plugMoment(read({ percentage: 0.15 }), 'out')).toMatchObject({ mark: 'battery-low', tone: 'caution' });
-  expect(P.PLUG_OUT_MS).toBeLessThan(P.PLUG_IN_MS);
+test('plugging in is a card: the charging battery or the upright plug, "Connected", the ring at the charge, the time only when UPower gives one', () => {
+  const chg = P.plugCard(read({ state: 'charging', onBattery: false, timeToFull: 2400 }), 'in');
+  expect(chg).toEqual({ key: 'power', plug: 'in', done: false, mark: 'battery-charging', turn: 0, title: 'Charging', state: 'Connected', detail: 'Full in 40 min', battery: 0.62 });
+  expect(P.plugCard(read({ state: 'charging', onBattery: false, timeToFull: 0 }), 'in').detail).toBe('');
+  expect(P.plugCard(read({ percentage: 0.8, state: 'pending-charge', onBattery: false }), 'in')).toMatchObject({ title: 'Plugged in', state: 'Connected', detail: '', mark: 'plug', turn: P.PLUG_TURN, battery: 0.8 });
+  expect(P.plugCard(read({ percentage: 1, state: 'full', onBattery: false }), 'in')).toMatchObject({ title: 'Charged', battery: 1 });
+});
+
+test('a charge you watched finish is the same card: "Charged" at the full, "Charge limit reached" held below it', () => {
+  expect(P.plugCard(read({ percentage: 1, state: 'full', onBattery: false }), 'done')).toMatchObject({ title: 'Charged', done: true, mark: 'battery-full', turn: 0, detail: '' });
+  expect(P.plugCard(read({ percentage: 0.8, state: 'pending-charge', onBattery: false }), 'done')).toMatchObject({ title: 'Charge limit reached', mark: 'battery-high', battery: 0.8 });
+});
+
+test('unplugging stays a quiet moment: the time left (or "On battery"), the level and its glyph, shorter than the card', () => {
+  const out = P.unplugMoment(read({ timeToEmpty: 3 * 3600 + 20 * 60 }));
+  expect(out).toMatchObject({ kind: 'power', plug: 'out', glyph: '', label: '3 h 20 min left', value: '62%', mark: 'battery-high', ring: -1 });
+  expect(P.unplugMoment(read({})).label).toBe('On battery');
+  expect(P.unplugMoment(read({ percentage: 0.15 }))).toMatchObject({ mark: 'battery-low', tone: 'caution' });
+  expect(P.PLUG_OUT_MS).toBeLessThan(P.PLUG_CARD_MS);
 });
 
 test('the plug turned upright stands straight: Phosphor draws it at 45 degrees', () => {

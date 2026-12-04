@@ -421,7 +421,7 @@ Item {
                     smooth: true; mipmap: true
                 }
             }
-            Icon { visible: !momentPic.visible; anchors.centerIn: parent; nerd: momentLead.m.glyph || ""; turn: momentLead.m.turn || 0; ink: momentLead.m.turn ? Battery.plugInk : Qt.size(1, 1); size: Theme.glyphM; color: momentLead.m.kind !== "device" && momentLead.m.kind !== "power" && momentLead.m.tone ? momentLead.m.tone : Theme.textPrimary }
+            Icon { visible: !momentPic.visible; anchors.centerIn: parent; nerd: momentLead.m.glyph || ""; size: Theme.glyphM; color: momentLead.m.kind !== "device" && momentLead.m.kind !== "power" && momentLead.m.tone ? momentLead.m.tone : Theme.textPrimary }
         }
         Label {
             visible: !!parent.m.label && parent.m.kind !== "device"

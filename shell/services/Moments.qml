@@ -477,39 +477,51 @@ Singleton {
     }
 
     // ── Power: the charger in and out, and charged ───────────────────────
-    // A moment, as on a phone: plugging in grows the island for two seconds,
-    // the green battery filling to its charge (PowerMoment); unplugging is
-    // quieter and shorter. Battery says when (plugNews: a change the adapter
-    // kept for SETTLE_MS, never the first reading or a reload). A loose plug
-    // says so once: a second change within 20 s only updates one still showing.
+    // Plugging in grows a card out of the island for 2.5 s (PowerCard): the
+    // charging battery, "Connected", its ring filling to the charge. Unplugging
+    // is a quieter, shorter moment (PowerMoment). Battery says when (plugNews:
+    // a change the adapter kept for SETTLE_MS, never the first reading or a
+    // reload). A loose plug says so once: a second change within 20 s only
+    // updates one still showing.
     property real powerToldAt: 0
+    readonly property bool powerShowing: (!!now && now.kind === "power") || (!!card && card.key === "power")
     Connections {
         target: Battery
         function onPlugNews(plug) {
             if (!root.armed) return;
-            const showing = !!root.now && root.now.kind === "power";
-            if (!showing && Date.now() - root.powerToldAt < 20000) return;
+            if (!root.powerShowing && Date.now() - root.powerToldAt < 20000) return;
             root.powerToldAt = Date.now();
             root.toldDone = false;
             root.sawCharging = Battery.raw.kind === "charging";
             root.plugMoment(plug);
         }
-        function onKindChanged() {
-            const k = Battery.kind;
-            if (root.now && root.now.kind === "power" && root.now.plug === "in" && PowerLogic.plugOf(k) === "in" && root.now.label !== PowerLogic.plugMoment(Battery.info, "in").label)
-                root.plugMoment("in");
-            root.chargeDone(k);
-        }
+        function onKindChanged() { root.chargeDone(Battery.kind); }
+        function onInfoChanged() { root.freshenPowerCard(); }
+        function onRawChanged() { root.freshenPowerCard(); }
     }
+    function powerReading() { return PowerLogic.plugOf(Battery.info.kind) === "in" ? Battery.info : Battery.raw; }
     function plugMoment(plug, ms) {
-        const r = plug === "in" && PowerLogic.plugOf(Battery.info.kind) !== "in" ? Battery.raw : Battery.info;
-        const same = !!now && now.kind === "power" && now.plug === plug;
-        const m = PowerLogic.plugMoment(r, plug);
-        show(Object.assign(m, { tone: Battery.toneOf(r), at: same && m.mark === now.mark ? now.at : Date.now() }), ms || (plug === "in" ? PowerLogic.PLUG_IN_MS : PowerLogic.PLUG_OUT_MS));
+        if (plug === "in") return powerCard("in", ms);
+        if (card && card.key === "power") dropCard();
+        const m = PowerLogic.unplugMoment(Battery.info);
+        const same = !!now && now.kind === "power" && now.mark === m.mark;
+        show(Object.assign(m, { tone: Battery.toneOf(Battery.info), at: same ? now.at : Date.now() }), ms || PowerLogic.PLUG_OUT_MS);
+    }
+    function powerCard(how, ms) {
+        if (now && now.kind === "power") dismissNow();
+        const r = powerReading();
+        const c = PowerLogic.plugCard(r, how === "done" ? "done" : "in");
+        const same = !!card && card.key === "power" && card.title === c.title;
+        return showCard(Object.assign(c, { at: same ? card.at : Date.now(), open: () => Island.open("power", Screens.focusedName, "pointer", "island") }), ms || PowerLogic.PLUG_CARD_MS);
+    }
+    function freshenPowerCard() {
+        if (!card || card.key !== "power" || card.done || PowerLogic.plugOf(powerReading().kind) !== "in") return;
+        const c = PowerLogic.plugCard(powerReading(), "in");
+        if (c.title === card.title && c.detail === card.detail && c.battery === card.battery && c.mark === card.mark) return;
+        card = Object.assign({}, card, c);
     }
     // Done charging, once each time it's plugged in: to the full, or to the
-    // charge limit. Only a charge you watched finish: a shell that started
-    // already holding, or a flicker at the limit (79 ↔ 80 %), isn't news.
+    // charge limit. Only a charge you watched finish.
     property bool toldDone: false
     property bool sawCharging: false
     function chargeDone(k) {
@@ -517,10 +529,7 @@ Singleton {
         if (k === "charging") { sawCharging = true; return; }
         if (!armed || toldDone || !sawCharging || k !== "plugged") return;
         toldDone = true;
-        show(Object.assign(PowerLogic.plugMoment(Battery.info, "in"), {
-            label: Battery.info.word === "Charged" ? "Charged" : "Charge limit reached",
-            tone: Battery.toneOf(Battery.info), at: Date.now()
-        }), PowerLogic.PLUG_IN_MS);
+        powerCard("done");
     }
 
     // ── Displays: one plugged in or out ──────────────────────────────────

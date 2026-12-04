@@ -21,8 +21,9 @@ Item {
     implicitHeight: col.implicitHeight
 
     property real shown: value
+    property bool glides: true
     // A reading, not an event: it chases the value like the shell's meters.
-    Behavior on shown { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    Behavior on shown { enabled: ring.glides; NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
   Column {
     id: col
