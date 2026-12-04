@@ -82,3 +82,14 @@ def test_locked_session_skips_interactive_picker_and_satty(capture, tmp_path):
     assert r_mon.returncode == 0
     assert len(list(directory.glob('*.png'))) == 1
     assert not satty_hit.exists()
+
+
+@pytest.mark.parametrize('mask,want', [(0o022, 0o644), (0o077, 0o600)])
+def test_saved_shot_takes_the_session_file_mode(capture, mask, want):
+    env, directory = capture
+    r = subprocess.run([str(ROOT / 'bin/kuwai-shot'), 'quick'], env=dict(env, CAPTURE_TEXT='pixels'), capture_output=True, timeout=5,
+                       preexec_fn=lambda: os.umask(mask))
+    assert r.returncode == 0, r.stderr
+    files = list(directory.glob('*.png'))
+    assert len(files) == 1
+    assert files[0].stat().st_mode & 0o777 == want

@@ -19,6 +19,7 @@ The shot goes on the clipboard at once (the clipboard island shows it) and
 is saved to ~/Pictures/Screenshots; then Satty opens on it to annotate,
 KUWAI_USAGE
 }
+share=$(printf '%04o' $(( 0666 & ~0$(umask) )))
 umask 077
 
 NOTIFY="$(dirname "$(readlink -f "$0")")/kuwai-notify"
@@ -38,7 +39,7 @@ out=$(mktemp "$dir/Screenshot_$(date +%Y%m%d_%H%M%S)_XXXXXX.png") || exit 1
 frz=""
 cleanup() {
     if [ -n "$frz" ]; then kill "$frz" 2>/dev/null || true; fi
-    if [ ! -s "$out" ]; then rm -f -- "$out"; fi
+    if [ ! -s "$out" ]; then rm -f -- "$out"; else chmod "$share" -- "$out" 2>/dev/null || true; fi
 }
 trap cleanup EXIT
 trap 'exit 130' INT
