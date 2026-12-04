@@ -35,7 +35,7 @@ Rectangle {
         }
     }
     Rectangle {
-        readonly property bool show: ab.tipShown
+        readonly property bool show: ab.tipShown || (ab.activeFocus && ab.tip !== "")
         visible: opacity > 0.01
         opacity: show ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: ab.tipShown ? Theme.enterMs : Theme.exitMs } }

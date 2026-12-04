@@ -63,10 +63,11 @@ Item {
             const it = shown[sel];
             if (it) { open = false; picked(it.id); }
         }
+        else if (k === Qt.Key_Home || k === Qt.Key_PageUp) sel = k === Qt.Key_Home ? 0 : Math.max(0, sel - 5);
+        else if (k === Qt.Key_End || k === Qt.Key_PageDown) sel = k === Qt.Key_End ? shown.length - 1 : Math.min(shown.length - 1, sel + 5);
         else if (k === Qt.Key_Backspace) query = query.slice(0, -1);
         else if (event.text && event.text.length === 1 && event.text >= " " && !(event.modifiers & Qt.ControlModifier)) query += event.text;
-        else if (!(event.modifiers & Qt.ControlModifier) || k !== Qt.Key_K) return true;     // swallow the rest
-        else open = false;                                                                  // Ctrl+K again closes
+        else if (event.modifiers & Qt.ControlModifier) { open = false; return k === Qt.Key_K; }
         return true;
     }
 

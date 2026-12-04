@@ -9,7 +9,8 @@ Rectangle {
     property real gap: Theme.focusRingGap
     property real cornerRadius: parent && parent.radius !== undefined ? parent.radius : 8
     property Item focusOf: parent
-    readonly property bool shown: !!focusOf && focusOf.activeFocus && focusOf.focusReason !== Qt.MouseFocusReason
+    property bool cursor: false
+    readonly property bool shown: cursor || (!!focusOf && focusOf.activeFocus && focusOf.focusReason !== Qt.MouseFocusReason)
     readonly property real at: shown && cramped() ? -1 : gap
     function cramped() {
         for (let p = parent.parent; p; p = p.parent) {

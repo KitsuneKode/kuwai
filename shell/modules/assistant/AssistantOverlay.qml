@@ -139,47 +139,7 @@ Scope {
                 // A click in it after a window took the keyboard: it's yours again.
                 PointHandler { onActiveChanged: if (active && Assistant.yielded) Assistant.yielded = false }
                 focus: true
-                Keys.onEscapePressed: {
-                    if (OllamaService.pendingHere) {
-                        OllamaService.resolveRequest(OllamaService.pendingHere.id, "decline");
-                    } else if (root.appLauncherOpen) {
-                        root.appLauncherOpen = false;
-                    } else if (OllamaService.busyHere) {
-                        OllamaService.cancel();
-                    } else {
-                        Assistant.hide();
-                    }
-                }
-                Keys.onPressed: event => {
-                    if (event.modifiers & Qt.ControlModifier) {
-                        if (event.key === Qt.Key_N) {
-                            event.accepted = true;
-                            OllamaService.newChat();
-                        } else if (event.key === Qt.Key_O || event.key === Qt.Key_P) {
-                            event.accepted = true;
-                            root.appLauncherOpen = !root.appLauncherOpen;
-                        } else if (event.key === Qt.Key_K) {
-                            event.accepted = true;
-                            modelPicker.toggle();
-                        } else if (event.key === Qt.Key_F) {
-                            event.accepted = true;
-                            root.searchChats();
-                        } else if (event.key === Qt.Key_L) {
-                            event.accepted = true;
-                            OllamaService.requestClear();
-                        } else if (event.key === Qt.Key_B) {
-                            event.accepted = true;
-                            if (!root.studioMode) root.studioMode = true;
-                            root.sidebarOpen = !root.sidebarOpen;
-                        } else if (event.key === Qt.Key_M && (event.modifiers & Qt.ShiftModifier)) {
-                            event.accepted = true;
-                            root.fullMode = !root.fullMode;
-                        } else if (event.key === Qt.Key_M || event.key === Qt.Key_E) {
-                            event.accepted = true;
-                            root.studioMode = !root.studioMode;
-                        }
-                    }
-                }
+                Keys.forwardTo: [frame]
             }
 
             // ── Dynamic Island Emergence Springs ───────────────────────
@@ -268,6 +228,47 @@ Scope {
                 color: "transparent"
                 opacity: Math.min(1, win.m * 2.2)
                 clip: true
+                Keys.onEscapePressed: {
+                    if (OllamaService.pendingHere) {
+                        OllamaService.resolveRequest(OllamaService.pendingHere.id, "decline");
+                    } else if (root.appLauncherOpen) {
+                        root.appLauncherOpen = false;
+                    } else if (OllamaService.busyHere) {
+                        OllamaService.cancel();
+                    } else {
+                        Assistant.hide();
+                    }
+                }
+                Keys.onPressed: event => {
+                    if (event.modifiers & Qt.ControlModifier) {
+                        if (event.key === Qt.Key_N) {
+                            event.accepted = true;
+                            OllamaService.newChat();
+                        } else if (event.key === Qt.Key_O || event.key === Qt.Key_P) {
+                            event.accepted = true;
+                            root.appLauncherOpen = !root.appLauncherOpen;
+                        } else if (event.key === Qt.Key_K) {
+                            event.accepted = true;
+                            modelPicker.toggle();
+                        } else if (event.key === Qt.Key_F) {
+                            event.accepted = true;
+                            root.searchChats();
+                        } else if (event.key === Qt.Key_L) {
+                            event.accepted = true;
+                            OllamaService.requestClear();
+                        } else if (event.key === Qt.Key_B) {
+                            event.accepted = true;
+                            if (!root.studioMode) root.studioMode = true;
+                            root.sidebarOpen = !root.sidebarOpen;
+                        } else if (event.key === Qt.Key_M && (event.modifiers & Qt.ShiftModifier)) {
+                            event.accepted = true;
+                            root.fullMode = !root.fullMode;
+                        } else if (event.key === Qt.Key_M || event.key === Qt.Key_E) {
+                            event.accepted = true;
+                            root.studioMode = !root.studioMode;
+                        }
+                    }
+                }
 
                 GlassCard {
                     visible: !win.notch
@@ -363,11 +364,13 @@ Scope {
                             onClicked: Assistant.hide()
                         }
                         Ui.Button {
+                            id: turnOnBtn
                             primary: true
                             text: "Turn on"
                             onClicked: {
                                 Settings.set("assistantOptIn", true);
                                 Settings.set("seenAssistantPrompt", true);
+                                Qt.callLater(() => promptInput.focusInput());
                             }
                         }
                     }
@@ -397,6 +400,8 @@ Scope {
                         onNewChatRequested: {
                             promptInput.focusInput();
                         }
+                        onSessionSelected: promptInput.focusInput()
+                        onDismissed: promptInput.focusInput()
                     }
 
                     // ── Main Conversation Canvas ──────────────────────
@@ -575,6 +580,7 @@ Scope {
 
                                             ChatMessage {
                                                 width: msgCol.width
+                                                onEditDone: promptInput.focusInput()
                                                 msgIndex: index
                                                 msg: OllamaService.messages[index] || ({})
                                                 isLast: index === msgRepeater.count - 1 && !OllamaService.busyHere
@@ -687,6 +693,10 @@ Scope {
                                     root.sidebarOpen = !root.sidebarOpen;
                                 }
                                 onToggleStudioRequested: root.studioMode = !root.studioMode
+                                onPageRequested: dir => {
+                                    if (dir < 0) scroll.userScrolledUp = true;
+                                    scroll.contentY = Math.max(0, Math.min(Math.max(0, scroll.contentHeight - scroll.height), scroll.contentY + dir * scroll.height * 0.85));
+                                }
                                 onEscapeRequested: {
                                     if (OllamaService.pendingHere) {
                                         OllamaService.resolveRequest(OllamaService.pendingHere.id, "decline");
@@ -854,6 +864,12 @@ Scope {
                                         Keys.onEscapePressed: {
                                             root.appLauncherOpen = false;
                                         }
+                                        Keys.onEnterPressed: { if (appListView.currentItem) appListView.currentItem.launch(); }
+                                        Keys.onTabPressed: { if (appListView.count > 0) appListView.currentIndex = (appListView.currentIndex + 1) % appListView.count; }
+                                        Keys.onBacktabPressed: { if (appListView.count > 0) appListView.currentIndex = (appListView.currentIndex - 1 + appListView.count) % appListView.count; }
+                                        Accessible.role: Accessible.EditableText
+                                        Accessible.name: "Search apps to launch"
+                                        Accessible.description: appListView.currentItem && appListView.currentItem.Accessible ? String(appListView.currentItem.Accessible.name || "") : ""
                                     }
 
                                     Rectangle {
@@ -986,11 +1002,14 @@ Scope {
                     }
                 }
 
+            function takeKeys() {
+                if (root.needsOptIn) turnOnBtn.forceActiveFocus(Qt.TabFocusReason);
+                else promptInput.focusInput();
+            }
+            Component.onCompleted: if (up) takeKeys()
             onUpChanged: {
                 if (up) {
-                    Qt.callLater(() => {
-                        promptInput.focusInput();
-                    });
+                    takeKeys();
                 } else {
                     assistWheelSnap.stop();
                     swiping = false;
@@ -1012,6 +1031,7 @@ Scope {
                 onOpened: standardButton(Dialog.Cancel).forceActiveFocus()
                 onAccepted: OllamaService.confirmClear()
                 onRejected: OllamaService.cancelClear()
+                onClosed: promptInput.focusInput()
                 Keys.onPressed: e => { if (e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space)) e.accepted = true; }
             }
             Connections {

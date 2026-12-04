@@ -899,6 +899,7 @@ Scope {
             }
             Item {
                 focus: true
+                Keys.forwardTo: root.setup && root.setupPanel ? [root.setupPanel] : []
                 Keys.onPressed: event => {
                     if (!win.hosts || !root.open) return;
                     if (!root.searchField && event.text >= " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) { root.query += event.text; event.accepted = true; }
@@ -1273,6 +1274,10 @@ Scope {
                     }
                     Keys.onPressed: event => root.key(event)
                     Keys.onReleased: event => { if (event.key === Qt.Key_Alt) root.altHeld = false; }
+                    Accessible.role: Accessible.EditableText
+                    Accessible.name: "Search the clipboard"
+                    Accessible.description: !root.entry ? "" : root.entry.secret ? "Hidden secret"
+                        : root.entry.kind === "image" ? "Image" : String(root.entry.preview || "").replace(/\s+/g, " ").slice(0, 120)
                 }
                 Rectangle {
                     id: dateBtn
@@ -1552,6 +1557,7 @@ Scope {
 
             // ── Naming a screenshot (⌃S) ─────────────────────────────────
             Rectangle {
+                Keys.onEscapePressed: root.finishNaming(false)
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: foot.top; bottomMargin: 8 }
                 width: Theme.sp(460); height: Theme.sp(40); radius: Theme.r2
                 z: 21
@@ -1803,6 +1809,8 @@ Scope {
             if (i >= 0 && entries[j]) { mark(curKey, true); markRange(entries[j].key); }
         }
         else if (ctrl && k === Qt.Key_A && field && field.text === "") markAll();
+        else if (qlOpen && quickLook && !ctrl && !alt && (k === Qt.Key_Up || k === Qt.Key_Down || k === Qt.Key_PageUp || k === Qt.Key_PageDown || k === Qt.Key_Home || k === Qt.Key_End))
+            quickLook.scroll(k === Qt.Key_Up ? -56 : k === Qt.Key_Down ? 56 : k === Qt.Key_PageUp ? -0.85 : k === Qt.Key_PageDown ? 0.85 : k === Qt.Key_Home ? -Infinity : Infinity);
         else if ((k === Qt.Key_Left || k === Qt.Key_Right) && !alt && field && field.text !== ""
                  && (ctrl || field.selectedText !== "" || (k === Qt.Key_Right ? field.cursorPosition < field.length : field.cursorPosition > 0))) return;
         // (⌃P is Pin: it was also "previous card" here, first, so pinning broke.)
@@ -1813,6 +1821,8 @@ Scope {
         else if ((k === Qt.Key_Home || k === Qt.Key_End) && (ctrl || (field && field.text === ""))) move(k === Qt.Key_Home ? -1e6 : 1e6);
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && ctrl) run("open");
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && shift) run("copy");
+        else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !entry && emptyNote.off) Welcome.setCollecting("clipboard", true);
+        else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !entry && dictation && Clipboard.dictationState === "unavailable") Clipboard.refreshDictation();
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) run("paste");
         else if (ctrl && shift && k === Qt.Key_E) run("nvim");
         else if (ctrl && k === Qt.Key_P) run("pin");

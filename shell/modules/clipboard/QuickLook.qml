@@ -40,6 +40,13 @@ Item {
     }
     onEditingChanged: if (editing) { editor.forceActiveFocus(); editor.cursorPosition = editor.length; }
     function lerp(a, b, k) { return a + (b - a) * k; }
+    function scroll(by) {
+        const f = richView.visible ? richView : rawView.visible ? rawView : null;
+        if (!f) return;
+        const top = f.originY || 0, bottom = top + Math.max(0, f.contentHeight - f.height);
+        const dy = Math.abs(by) < 1 ? by * f.height : by;
+        f.contentY = Math.max(top, Math.min(bottom, dy === Infinity ? bottom : dy === -Infinity ? top : f.contentY + dy));
+    }
 
     readonly property bool isImage: entry && entry.kind === "image"
     readonly property bool isColor: entry && entry.kind === "color"

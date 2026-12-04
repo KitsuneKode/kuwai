@@ -9,6 +9,7 @@ Rectangle {
     property bool open: true
     signal newChatRequested()
     signal sessionSelected(string id)
+    signal dismissed()
 
     implicitWidth: open ? 260 : 0
     implicitHeight: parent ? parent.height : 600
@@ -28,6 +29,24 @@ Rectangle {
     property Item hoverRow: null
 
     function focusSearch() { search.forceActiveFocus(); search.selectAll(); }
+    function focusRow(i) {
+        const n = root.rows.length;
+        if (!n) { search.forceActiveFocus(Qt.TabFocusReason); return; }
+        let at = Math.max(0, Math.min(n - 1, i));
+        while (at < n && root.rows[at].header) at++;
+        if (at >= n) { at = Math.min(n - 1, i); while (at >= 0 && root.rows[at].header) at--; }
+        if (at < 0) { search.forceActiveFocus(Qt.TabFocusReason); return; }
+        list.positionViewAtIndex(at, ListView.Contain);
+        const it = list.itemAtIndex(at);
+        if (it) it.forceActiveFocus(Qt.TabFocusReason);
+    }
+    property ListKeys rowKeys: ListKeys {
+        count: root.rows.length
+        activate: false
+        page: 8
+        skip: i => !!root.rows[i].header
+        onMoved: i => root.focusRow(i)
+    }
     function snippet(s, q) { return OllamaService.chatSnippet(s, q); }
     onQueryChanged: OllamaService.searchChats(query)
 
@@ -81,6 +100,7 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 30; height: 30
                     icon: "note-pencil"
+                    tip: "New chat"
                     onClicked: { OllamaService.newChat(); root.newChatRequested(); }
                 }
             }
@@ -103,7 +123,11 @@ Rectangle {
                     selectionColor: Qt.alpha(Theme.accent, 0.5)
                     clip: true
                     onTextChanged: root.query = text
-                    Keys.onEscapePressed: event => { if (text) { text = ""; event.accepted = true; } else event.accepted = false; }
+                    Keys.onEscapePressed: event => { if (text) text = ""; else root.dismissed(); event.accepted = true; }
+                    Keys.onDownPressed: root.focusRow(0)
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.EditableText
+                    Accessible.name: "Search chats"
                     Label {
                         anchors.fill: parent
                         verticalAlignment: Text.AlignVCenter
@@ -151,6 +175,9 @@ Rectangle {
                     Accessible.selected: selected
                     Accessible.onPressAction: { if (chat) { OllamaService.switchSession(chat.id); root.sessionSelected(chat.id); } }
                     Keys.onPressed: e => {
+                        if (e.key === Qt.Key_Up && !(e.modifiers & Qt.ControlModifier) && root.rows.findIndex(r => !r.header) === row.index) { search.forceActiveFocus(Qt.BacktabFocusReason); e.accepted = true; return; }
+                        root.rowKeys.current = row.index;
+                        if (root.rowKeys.handle(e)) { e.accepted = true; return; }
                         if (!chat || e.isAutoRepeat) return;
                         if (e.key === Qt.Key_Return || e.key === Qt.Key_Space) { OllamaService.switchSession(chat.id); root.sessionSelected(chat.id); }
                         else if (e.key === Qt.Key_F2) root.renaming = chat.id;
@@ -193,8 +220,11 @@ Rectangle {
                         selectionColor: Qt.alpha(Theme.accent, 0.5)
                         clip: true
                         onVisibleChanged: if (visible) { text = row.chat ? row.chat.title : ""; selectAll(); forceActiveFocus(); }
-                        Keys.onReturnPressed: { OllamaService.renameSession(row.chat.id, text); root.renaming = ""; }
-                        Keys.onEscapePressed: event => { root.renaming = ""; event.accepted = true; }
+                        Keys.onReturnPressed: { OllamaService.renameSession(row.chat.id, text); root.renaming = ""; row.forceActiveFocus(Qt.TabFocusReason); }
+                        Keys.onEnterPressed: { OllamaService.renameSession(row.chat.id, text); root.renaming = ""; row.forceActiveFocus(Qt.TabFocusReason); }
+                        Keys.onEscapePressed: event => { root.renaming = ""; row.forceActiveFocus(Qt.TabFocusReason); event.accepted = true; }
+                        Accessible.role: Accessible.EditableText
+                        Accessible.name: "Chat name"
                         onActiveFocusChanged: if (!activeFocus && row.renamingThis) root.renaming = ""
                     }
                     Rectangle {
@@ -265,6 +295,8 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 28; height: 28
                         icon: "trash"
+                        tip: "Delete"
+                        activeFocusOnTab: false
                         Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
                         onClicked: root.confirming = row.chat.id
                     }
@@ -274,7 +306,7 @@ Rectangle {
                         anchors.fill: parent
                         focus: row.asking
                         onVisibleChanged: if (visible) forceActiveFocus()
-                        Keys.onEscapePressed: root.confirming = ""
+                        Keys.onEscapePressed: { root.confirming = ""; row.forceActiveFocus(Qt.TabFocusReason); }
                         Label {
                             x: 8
                             anchors.verticalCenter: parent.verticalCenter
@@ -296,7 +328,7 @@ Rectangle {
                                 Accessible.role: Accessible.Button
                                 Accessible.name: "Cancel"
                                 Accessible.onPressAction: root.confirming = ""
-                                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { root.confirming = ""; e.accepted = true; } }
+                                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { root.confirming = ""; row.forceActiveFocus(Qt.TabFocusReason); e.accepted = true; } }
                                 FocusRing { cornerRadius: Theme.r1 }
                             }
                             Label {
@@ -315,7 +347,7 @@ Rectangle {
                                 Accessible.name: "Delete chat"
                                 Accessible.description: row.chat ? row.chat.title || "" : ""
                                 Accessible.onPressAction: { const id = row.chat.id; root.confirming = ""; root.hoverRow = null; OllamaService.deleteSession(id); }
-                                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { const id = row.chat.id; root.confirming = ""; root.hoverRow = null; OllamaService.deleteSession(id); e.accepted = true; } }
+                                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { const id = row.chat.id, at = row.index; root.confirming = ""; root.hoverRow = null; OllamaService.deleteSession(id); Qt.callLater(() => root.focusRow(at)); e.accepted = true; } }
                                 FocusRing { cornerRadius: Theme.r1 }
                             }
                         }

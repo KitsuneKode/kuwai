@@ -46,6 +46,7 @@ Item {
         if (!open) return false;
         const k = event.key;
         if (k === Qt.Key_Escape) dismissed();
+        else if ((k === Qt.Key_Tab || k === Qt.Key_Backtab) && quickCol.firstRow()) quickCol.firstRow().forceActiveFocus(Qt.TabFocusReason);
         else if (k === Qt.Key_PageUp || k === Qt.Key_PageDown) shift(k === Qt.Key_PageUp ? -1 : 1);
         else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) pickDay(focusedDay, event.modifiers & Qt.ShiftModifier);
         else {
@@ -147,6 +148,10 @@ Item {
             // Quick ranges
             Column {
                 id: quickCol
+                function firstRow() {
+                    for (const c of children) if (c.activeFocusOnTab && c.visible) return c;
+                    return null;
+                }
                 x: 10; y: 12
                 width: 118
                 spacing: 2
@@ -171,6 +176,8 @@ Item {
                         Accessible.name: modelData.t
                         Accessible.onPressAction: dp.quick(modelData.id)
                         Keys.onReturnPressed: dp.quick(modelData.id)
+                        Keys.onEnterPressed: dp.quick(modelData.id)
+                        Keys.onEscapePressed: dp.dismissed()
                         Keys.onSpacePressed: dp.quick(modelData.id)
                         FocusRing { cornerRadius: Theme.r1 }
                         color: qa.containsMouse || activeFocus ? Theme.accentFill : "transparent"
@@ -261,9 +268,9 @@ Item {
                                 anchors.centerIn: parent
                                 width: 30; height: 30; radius: 15
                                 color: cell.inRange ? Theme.accentFill : ca.containsMouse ? Theme.pillHover : "transparent"
-                                border.width: cell.today || dp.dayKey(dp.focusedDay) === cell.modelData.key ? 1 : 0
-                                 border.color: Theme.accent
-                                 FocusRing { focusOf: dayGrid; visible: shown && dp.dayKey(dp.focusedDay) === cell.modelData.key }
+                                border.width: cell.today ? 1 : 0
+                                border.color: Theme.accent
+                                FocusRing { focusOf: dayGrid; cursor: dp.open && dp.dayKey(dp.focusedDay) === cell.modelData.key }
                             }
                             Label {
                                 anchors.centerIn: parent
