@@ -13,12 +13,23 @@ SettingsGroup {
     readonly property var shown: Account.pictures.slice(0, 12)
 
     Component.onCompleted: Account.loadPictures()
+    function holdsKeys() {
+        const w = g.Window.window, it = w ? w.activeFocusItem : null;
+        for (let p = it; p; p = p.parent) if (p === g) return true;
+        return false;
+    }
+    onCountingChanged: if (counting && holdsKeys()) Qt.callLater(() => countCancel.forceActiveFocus(Qt.TabFocusReason))
+    onEditingChanged: {
+        const keyed = holdsKeys();
+        if (editing) Qt.callLater(() => cropView.forceActiveFocus(Qt.TabFocusReason));
+        else if (keyed) Qt.callLater(() => { if (chooseBtn.visible) chooseBtn.forceActiveFocus(Qt.TabFocusReason); });
+    }
 
     SettingsRow {
         visible: !g.editing && !g.counting
         label: "Your picture"
         detail: "On the login and lock screens"
-        Button { height: Theme.sp(30); size: Theme.tSub; text: Account.choosing ? "Choosing…" : "Choose…"; visible: Account.info.chooser !== false; enabled: !Account.choosing; onClicked: Account.browse() }
+        Button { id: chooseBtn; height: Theme.sp(30); size: Theme.tSub; text: Account.choosing ? "Choosing…" : "Choose…"; visible: Account.info.chooser !== false; enabled: !Account.choosing; onClicked: Account.browse() }
         Button { height: Theme.sp(30); size: Theme.tSub; text: "Take Photo"; visible: !!Account.info.camera; onClicked: Account.takePhoto() }
         Button { height: Theme.sp(30); size: Theme.tSub; kind: "quiet"; text: "Remove"; visible: Account.face !== ""; enabled: !Account.savingPicture; onClicked: Account.removePicture() }
     }
@@ -100,12 +111,13 @@ SettingsGroup {
                 color: Theme.textTertiary
             }
             Item { width: 1; height: Theme.s1 }
-            Button { anchors.horizontalCenter: parent.horizontalCenter; height: Theme.sp(30); size: Theme.tSub; text: "Cancel"; enabled: !Account.capturing; onClicked: Account.cancelDraft() }
+            Button { id: countCancel; anchors.horizontalCenter: parent.horizontalCenter; height: Theme.sp(30); size: Theme.tSub; text: "Cancel"; label: "Cancel the photo"; enabled: !Account.capturing; onClicked: Account.cancelDraft() }
         }
         Accessible.role: Accessible.StaticText
         Accessible.name: Account.capturing ? "Taking the photo" : "Taking a photo in " + Account.countdown
     }
     AccountCrop {
+        id: cropView
         visible: g.editing
         source: Account.draft
         busy: Account.savingPicture

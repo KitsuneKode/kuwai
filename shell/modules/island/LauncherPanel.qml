@@ -568,6 +568,18 @@ FocusScope {
     readonly property bool onDock: !!results[current] && results[current].kind === "dock"
     onDockRowChanged: dockSel = 0
     readonly property int selectable: results.filter(r => launcher.isRow(r)).length
+    readonly property var tipsRow: results.find(r => r.kind === "tips" && r.tips && r.tips.length > 0) || null
+    property int tipSel: -1
+    onTipsRowChanged: tipSel = -1
+    function tipText(t) { return (tipsRow && tipsRow.prefix !== undefined ? tipsRow.prefix : "= ") + t.replace(/^! /, "").replace("×", "*"); }
+    function tryTip(t) { field.text = tipText(t); field.cursorPosition = field.text.length; field.forceActiveFocus(); }
+    readonly property string currentName: {
+        const r = results[current];
+        if (!selectable && tipsRow && tipSel >= 0) return "Try " + tipsRow.tips[tipSel];
+        if (!r || !isRow(r)) return "";
+        if (r.kind === "dock") { const it = r.items[Math.max(0, Math.min(dockSel, r.items.length - 1))]; return it ? it.name || "" : ""; }
+        return (r.name || "") + (r.sub ? ", " + r.sub : "");
+    }
     readonly property string emptyNote: {
         if (procMode && procLoaded && !procHits.length) {
             const n = procQuery.trim();
@@ -672,8 +684,19 @@ FocusScope {
             out += hit.has(i) ? "<font color=\"" + Theme.accentText + "\">" + esc(name[i]) + "</font>" : esc(name[i]);
         return out;
     }
-    function move(d) {
+    function page(d) {
         if (!selectable) return;
+        let i = current, left = launcher.maxRows;
+        for (let j = current + d; j >= 0 && j < results.length && left > 0; j += d) if (isRow(results[j])) { i = j; left--; }
+        current = i;
+        list.positionViewAtIndex(current, ListView.Contain);
+        if (current <= 1) list.positionViewAtBeginning();
+    }
+    function move(d) {
+        if (!selectable) {
+            if (tipsRow) { const n = tipsRow.tips.length; tipSel = tipSel < 0 ? (d > 0 ? 0 : n - 1) : (tipSel + d + n) % n; }
+            return;
+        }
         let i = current;
         do { i = (i + d + results.length) % results.length; } while (!isRow(results[i]));
         current = i;
@@ -706,6 +729,9 @@ FocusScope {
             selectionColor: Qt.alpha(Theme.accent, 0.45)
             selectedTextColor: Theme.textPrimary
             cursorDelegate: SpringCaret { color: Theme.accent }
+            Accessible.role: Accessible.EditableText
+            Accessible.name: "Search apps, windows, actions"
+            Accessible.description: launcher.currentName
             onTextChanged: { launcher.query = text; Island.lastQuery = text; }
             // The last search comes back, selected: typing replaces it, ↵ repeats it.
             Component.onCompleted: launcher.arrive()
@@ -732,7 +758,9 @@ FocusScope {
                     const it = launcher.dockRow.items[k - Qt.Key_1];
                     if (it) { launcher.run(it); event.accepted = true; return; }
                 }
-                if (k === Qt.Key_Down || k === Qt.Key_Tab || (ctrl && (k === Qt.Key_J || k === Qt.Key_N))) launcher.move(1);
+                if (k === Qt.Key_PageDown || k === Qt.Key_PageUp) launcher.page(k === Qt.Key_PageDown ? 1 : -1);
+                else if (!launcher.selectable && launcher.tipSel >= 0 && (k === Qt.Key_Return || k === Qt.Key_Enter)) launcher.tryTip(launcher.tipsRow.tips[launcher.tipSel]);
+                else if (k === Qt.Key_Down || k === Qt.Key_Tab || (ctrl && (k === Qt.Key_J || k === Qt.Key_N))) launcher.move(1);
                 else if (k === Qt.Key_Up || k === Qt.Key_Backtab || (ctrl && (k === Qt.Key_K || k === Qt.Key_P))) launcher.move(-1);
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && launcher.results[launcher.current] && launcher.results[launcher.current].kind === "proc") {
                     const r = launcher.results[launcher.current];
@@ -856,10 +884,12 @@ FocusScope {
                         model: row.tips ? row.modelData.tips : []
                         Rectangle {
                             required property string modelData
+                            required property int index
+                            readonly property bool chosen: !launcher.selectable && launcher.tipSel === index && launcher.tipsRow === row.modelData
                             width: tipText.implicitWidth + 16; height: Theme.sp(24); radius: height / 2
-                            color: tipArea.containsMouse ? Theme.pillHover : Theme.pill
-                            border.width: 1
-                            border.color: tipArea.containsMouse ? Theme.edge(2) : Theme.edge(1)
+                            color: tipArea.containsMouse || chosen ? Theme.pillHover : Theme.pill
+                            border.width: chosen ? Theme.focusRingW : 1
+                            border.color: chosen ? Theme.focusRing : tipArea.containsMouse ? Theme.edge(2) : Theme.edge(1)
                             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                             Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                             Label { id: tipText; anchors.centerIn: parent; text: parent.modelData; size: Theme.tSub; color: Theme.textSecondary; tabular: true }
@@ -868,11 +898,12 @@ FocusScope {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: { field.text = (row.modelData.prefix !== undefined ? row.modelData.prefix : "= ") + parent.modelData.replace(/^! /, "").replace("×", "*"); field.cursorPosition = field.text.length; field.forceActiveFocus(); }
+                                onClicked: launcher.tryTip(parent.modelData)
                             }
                             Accessible.role: Accessible.Button
                             Accessible.name: "Try " + modelData
-                            Accessible.onPressAction: { field.text = (row.modelData.prefix !== undefined ? row.modelData.prefix : "= ") + modelData.replace(/^! /, "").replace("×", "*"); field.cursorPosition = field.text.length; field.forceActiveFocus(); }
+                            Accessible.selected: chosen
+                            Accessible.onPressAction: launcher.tryTip(modelData)
                         }
                     }
                 }
@@ -1108,11 +1139,14 @@ FocusScope {
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
             spacing: 16
             Repeater {
-                model: launcher.results[launcher.current] && launcher.results[launcher.current].kind === "file"
-                    ? [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"], ["esc", "Close"]]
-                    : launcher.onDock ? [["←→", "App"], ["↵", "Open"], ["Alt+1–8", "Open one"], ["esc", "Close"]]
-                    : launcher.procMode ? [["↵", "End"], ["Ctrl+↵", "Force quit"]].concat(Theme.textScale < 1.5 ? [["esc", "Close"]] : [])
-                    : [["↑↓", "Choose"], ["↵", "Open"], ["esc", "Close"]]
+                readonly property var esc: ["esc", launcher.query !== "" ? "Clear" : "Close"]
+                readonly property var cur: launcher.results[launcher.current] || null
+                model: cur && cur.kind === "file"
+                    ? [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"], esc]
+                    : launcher.onDock ? [["←→", "App"], ["↵", "Open"], ["Alt+1–8", "Open one"], esc]
+                    : launcher.procMode ? [cur && cur.kind === "proc" && cur.end === "hold" ? ["Hold ↵", "End"] : ["↵", "End"], ["Hold Ctrl+↵", "Force quit"]].concat(Theme.textScale < 1.5 ? [esc] : [])
+                    : !launcher.selectable && launcher.tipsRow ? [["Tab", "Try one"], ["↵", "Fill in"], esc]
+                    : [["↑↓", "Choose"], ["↵", "Open"], esc]
                 Row {
                     required property var modelData
                     spacing: 6

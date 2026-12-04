@@ -17,6 +17,36 @@ Column {
     property string query: ""
     property string jumped: ""
     property Item returnTo: null
+    property string returnAid: ""
+    property Item typeTarget: field
+    function stopIn(it) {
+        for (const c of it.children) {
+            if (!c.visible || c.enabled === false) continue;
+            if (c.activeFocusOnTab) return c;
+            const d = page.stopIn(c);
+            if (d) return d;
+        }
+        return null;
+    }
+    function rowWhere(test, it) {
+        for (const c of it.children) {
+            if (c.entry !== undefined && c.entry && test(c)) return c;
+            const d = page.rowWhere(test, c);
+            if (d) return d;
+        }
+        return null;
+    }
+    function focusRow(test) {
+        const row = page.rowWhere(test, page);
+        const stop = row ? page.stopIn(row) : null;
+        if (stop) stop.forceActiveFocus(Qt.TabFocusReason);
+        return !!stop;
+    }
+    function settle() {
+        if (page.returnAid) { const aid = page.returnAid; page.returnAid = ""; page.focusRow(r => r.entry.aid === aid); }
+        else if (page.jumped && page.filter === page.jumped) page.focusRow(r => r.target);
+    }
+    Connections { target: KeyBinds; function onEntriesChanged() { Qt.callLater(page.settle); } }
     property bool captured: false
     readonly property var groups: KC.groupsOf(KeyBinds.entries, filter)
 
@@ -28,12 +58,14 @@ Column {
         if (!query) return;
         jumped = query;
         field.text = query;
+        Qt.callLater(page.settle);
         Qt.callLater(() => { Island.shortcutsQuery = ""; });
     }
 
     function edit(e, from) {
         if (!e || e.fixed || KeyBinds.busy) return;
         returnTo = from || null;
+        returnAid = from ? e.aid : "";
         KeyBinds.editing = e.aid;
         KeyBinds.pending = null;
         KeyBinds.error = "";
@@ -47,6 +79,7 @@ Column {
     }
     function stop(refocus) {
         release();
+        returnAid = "";
         if (!KeyBinds.editing) return;
         KeyBinds.editing = "";
         KeyBinds.pending = null;
@@ -61,7 +94,9 @@ Column {
     function none() {
         const e = KeyBinds.editEntry;
         if (!e || !e.keys || KeyBinds.busy) return;
+        const keyed = !!returnTo;
         stop(true);
+        if (keyed) returnAid = e.aid;
         KeyBinds.none(e);
     }
     function chordText(keys) { return KC.caps(keys).join("+"); }
@@ -226,6 +261,7 @@ Column {
                                 id: change
                                 height: Theme.sp(30); size: Theme.tSub; kind: "secondary"
                                 text: r.modelData.keys ? "Change" : "Set"
+                                label: (r.modelData.keys ? "Change the shortcut for " : "Set a shortcut for ") + r.modelData.text
                                 enabled: !KeyBinds.busy
                                 onClicked: page.edit(r.modelData, change)
                             }
@@ -235,8 +271,9 @@ Column {
                                 sourceComponent: Button {
                                     height: Theme.sp(30); size: Theme.tSub; kind: "quiet"
                                     text: "Default"
+                                    label: "Default shortcut for " + r.modelData.text
                                     enabled: !KeyBinds.busy
-                                    onClicked: KeyBinds.reset(r.modelData)
+                                    onClicked: { page.returnAid = r.modelData.aid; KeyBinds.reset(r.modelData); }
                                 }
                             }
                         }

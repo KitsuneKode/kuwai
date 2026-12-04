@@ -30,6 +30,15 @@ Item {
     // group's 12 px corners, so 8 px: concentric.
     property bool found: false
     property real pulseK: 0
+    function firstStop(it) {
+        for (const c of it.children) {
+            if (!c.visible || c.enabled === false) continue;
+            if (c.activeFocusOnTab) return c;
+            const d = row.firstStop(c);
+            if (d) return d;
+        }
+        return null;
+    }
     function pulse() { if (!Theme.reduceMotion) pulseIn.restart(); }
     NumberAnimation { id: pulseIn; target: row; property: "pulseK"; from: 1; to: 0; duration: Theme.breathOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     Rectangle {
@@ -84,8 +93,13 @@ Item {
         Accessible.name: "Reset " + row.label + " to the default"
         activeFocusOnTab: changed
         Accessible.onPressAction: Settings.reset(row.key)
-        Keys.onReturnPressed: Settings.reset(row.key)
-        Keys.onSpacePressed: Settings.reset(row.key)
+        Keys.onPressed: e => {
+            if (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter && e.key !== Qt.Key_Space) return;
+            e.accepted = true;
+            const next = row.firstStop(slot);
+            Settings.reset(row.key);
+            if (next) next.forceActiveFocus(Qt.TabFocusReason);
+        }
         FocusRing { cornerRadius: Theme.r1 }
     }
     RowLayout {

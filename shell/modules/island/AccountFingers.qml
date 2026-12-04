@@ -13,6 +13,14 @@ SettingsGroup {
     readonly property var enrolled: f.enrolled || []
     readonly property string nextOne: A.nextFinger(enrolled)
     readonly property bool busy: Account.enrolling !== ""
+    onBusyChanged: {
+        const w = g.Window.window;
+        let keyed = false;
+        for (let p = w ? w.activeFocusItem : null; p; p = p.parent) if (p === g) keyed = true;
+        if (!keyed) return;
+        if (busy) Qt.callLater(() => stop.forceActiveFocus(Qt.TabFocusReason));
+        else Qt.callLater(() => { if (addBtn.visible) addBtn.forceActiveFocus(Qt.TabFocusReason); });
+    }
 
     SettingsRow {
         label: "Fingerprint"
@@ -20,7 +28,7 @@ SettingsGroup {
               : !g.enrolled.length ? (g.f.name ? g.f.name + ": " : "") + "unlock and approve changes with a touch"
               : g.f.pam ? "Unlocks the lock screen and approves changes"
               : "An administrator has to turn it on"
-        Button { height: Theme.sp(30); size: Theme.tSub; text: g.enrolled.length ? "Add Another…" : "Add…"; visible: g.reader && !g.busy && g.nextOne !== ""; enabled: !Account.fingerBusy; onClicked: Account.enroll(g.nextOne) }
+        Button { id: addBtn; height: Theme.sp(30); size: Theme.tSub; text: g.enrolled.length ? "Add Another…" : "Add…"; label: g.enrolled.length ? "Add another fingerprint" : "Add a fingerprint"; visible: g.reader && !g.busy && g.nextOne !== ""; enabled: !Account.fingerBusy; onClicked: Account.enroll(g.nextOne) }
     }
     Repeater {
         model: g.reader ? g.enrolled : []

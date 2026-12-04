@@ -25,6 +25,7 @@ Rectangle {
     activeFocusOnTab: true
     Keys.onSpacePressed: rr.open = !rr.open
     Keys.onReturnPressed: rr.open = !rr.open
+    Keys.onEnterPressed: rr.open = !rr.open
     FocusRing { cornerRadius: rr.radius }
 
     MouseArea {

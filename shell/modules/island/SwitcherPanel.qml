@@ -20,11 +20,18 @@ FocusScope {
     // No window: as tall as its empty state, not a row of missing shots.
     implicitHeight: count > 0 ? shotH + 112 : Math.round(emptyState.implicitHeight) + 2 * Theme.s5 + 48
 
+    property point lastPointer: Qt.point(-1, -1)
+    function pointerMoved(area, x, y) {
+        const p = area.mapToItem(sw, x, y), was = sw.lastPointer;
+        sw.lastPointer = p;
+        return was.x >= 0 && (Math.abs(p.x - was.x) >= 1 || Math.abs(p.y - was.y) >= 1);
+    }
     Keys.onPressed: event => {
         Island.noteKey();
         const k = event.key;
         if (k === Qt.Key_Right || k === Qt.Key_Tab) Switcher.step(1);
         else if (k === Qt.Key_Left || k === Qt.Key_Backtab) Switcher.step(-1);
+        else if ((k === Qt.Key_Home || k === Qt.Key_End) && sw.count > 0) Switcher.index = k === Qt.Key_Home ? 0 : sw.count - 1;
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
             if (Switcher.minimizedOnly && (event.modifiers & Qt.ShiftModifier)) Switcher.restoreAllMinimized();
             else Switcher.commit();
@@ -141,10 +148,12 @@ FocusScope {
                 }
             }
             MouseArea {
+                id: cardArea
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onEntered: Switcher.index = card.index
+                onEntered: if (sw.pointerMoved(cardArea, cardArea.mouseX, cardArea.mouseY)) Switcher.index = card.index
+                onPositionChanged: mouse => { if (sw.pointerMoved(cardArea, mouse.x, mouse.y) && Switcher.index !== card.index) Switcher.index = card.index; }
                 onClicked: { Switcher.index = card.index; Switcher.commit(); }
             }
             Accessible.role: Accessible.ListItem

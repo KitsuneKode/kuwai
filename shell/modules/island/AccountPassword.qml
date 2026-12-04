@@ -20,6 +20,11 @@ SettingsGroup {
         const c = current.text, n = next.text;
         if (Account.changePassword(c, n)) current.clear();
     }
+    function holdsKeys() {
+        const w = g.Window.window, it = w ? w.activeFocusItem : null;
+        for (let p = it; p; p = p.parent) if (p === formCol) return true;
+        return false;
+    }
     function close() { wipe(); Account.pwOpen = false; Account.dismissPassword(); }
 
     Component.onCompleted: {
@@ -36,13 +41,18 @@ SettingsGroup {
             next.clear(); confirm.clear();
             if (state === "weak") next.take();
         }
-        function onPwOpenChanged() { if (Account.pwOpen) current.take(); else g.wipe(); }
+        function onPwOpenChanged() {
+            if (Account.pwOpen) { current.take(); return; }
+            const keyed = g.holdsKeys();
+            g.wipe();
+            if (keyed) Qt.callLater(() => changeBtn.forceActiveFocus(Qt.TabFocusReason));
+        }
     }
 
     SettingsRow {
         label: "Login password"
         detail: "For logging in, unlocking and approving changes"
-        Button { height: Theme.sp(30); size: Theme.tSub; text: "Change…"; visible: !Account.pwOpen; onClicked: { Account.dismissPassword(); Account.pwOpen = true; } }
+        Button { id: changeBtn; height: Theme.sp(30); size: Theme.tSub; text: "Change…"; label: "Change password"; visible: !Account.pwOpen; onClicked: { Account.dismissPassword(); Account.pwOpen = true; } }
     }
     Item {
         visible: !Account.pwOpen && !!g.out && g.out.state === "done"
@@ -70,6 +80,8 @@ SettingsGroup {
 
         Field {
             id: current
+            takesEscape: true
+            onEscaped: g.close()
             x: Theme.s3 + 2; width: formCol.inner
             secret: true
             placeholder: "Current password"
@@ -88,6 +100,8 @@ SettingsGroup {
         }
         Field {
             id: next
+            takesEscape: true
+            onEscaped: g.close()
             x: Theme.s3 + 2; width: formCol.inner
             secret: true
             placeholder: "New password"
@@ -125,6 +139,8 @@ SettingsGroup {
         }
         Field {
             id: confirm
+            takesEscape: true
+            onEscaped: g.close()
             x: Theme.s3 + 2; width: formCol.inner
             secret: true
             placeholder: "Confirm new password"

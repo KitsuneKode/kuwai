@@ -472,9 +472,11 @@ FocusScope {
         current = j;
         grid.positionViewAtIndex(j, GridView.Contain);
     }
+    property Item cards: null
     function toGrid() {
         searchInput.focus = false;
         picker.forceActiveFocus();
+        if (picker.cards) picker.cards.forceActiveFocus(Qt.TabFocusReason);
     }
     onSearchOpenChanged: if (!searchOpen && searchInput.activeFocus) toGrid()
     property point pointerAt: Qt.point(-1, -1)
@@ -493,12 +495,19 @@ FocusScope {
             return;
         }
         if ([Qt.Key_Right, Qt.Key_Left, Qt.Key_Down, Qt.Key_Up].indexOf(k) >= 0) touched = true;
-        if (k === Qt.Key_Right) current = Math.min(items.length - 1, current + 1);
+        const pageRows = Math.max(1, Math.floor(grid.height / Math.max(1, grid.cellHeight)));
+        if ([Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp, Qt.Key_PageDown].indexOf(k) >= 0) touched = true;
+        if ((k === Qt.Key_Tab || k === Qt.Key_Backtab) && (event.modifiers & Qt.ControlModifier)) mode = modes[(modes.indexOf(mode) + (k === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? modes.length - 1 : 1)) % modes.length];
+        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) return;
+        else if (k === Qt.Key_Right) current = Math.min(items.length - 1, current + 1);
         else if (k === Qt.Key_Left) current = Math.max(0, current - 1);
         else if (k === Qt.Key_Down) current = Math.min(items.length - 1, current + cols);
         else if (k === Qt.Key_Up) current = Math.max(0, current - cols);
+        else if (k === Qt.Key_Home) current = 0;
+        else if (k === Qt.Key_End) current = Math.max(0, items.length - 1);
+        else if (k === Qt.Key_PageDown) current = Math.min(items.length - 1, current + cols * pageRows);
+        else if (k === Qt.Key_PageUp) current = Math.max(0, current - cols * pageRows);
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) apply(current);
-        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) mode = modes[(modes.indexOf(mode) + (k === Qt.Key_Backtab ? modes.length - 1 : 1)) % modes.length];
         else if (k === Qt.Key_P && mode === "saver") { previewSaver(); event.accepted = true; return; }
         else if (k === Qt.Key_P && mode === "lock") { previewLockOrLogin(); event.accepted = true; return; }
         else if (k === Qt.Key_Space && canPreview) { previewPlaying = !previewPlaying; event.accepted = true; return; }
@@ -562,6 +571,10 @@ FocusScope {
                 color: Theme.textPrimary; selectionColor: Theme.accent; selectedTextColor: Theme.onAccent
                 font.family: Theme.fontUi; font.pixelSize: Theme.tSub
                 text: picker.searchQuery
+                activeFocusOnTab: true
+                Accessible.role: Accessible.EditableText
+                Accessible.name: "Filter " + picker.mode
+                Keys.onUpPressed: Island.noteKey()
                 onTextEdited: { Island.noteKey(); picker.searchQuery = text; picker.current = 0; }
                 Keys.onEscapePressed: { Island.noteKey(); picker.searchOpen = false; picker.searchQuery = ""; picker.toGrid(); }
                 Keys.onReturnPressed: { Island.noteKey(); picker.apply(picker.current); }
@@ -1033,6 +1046,13 @@ FocusScope {
         boundsBehavior: Flickable.StopAtBounds
         model: picker.items
         cacheBuffer: 400
+        focus: true
+        Component.onCompleted: picker.cards = grid
+        activeFocusOnTab: picker.items.length > 0
+        keyNavigationEnabled: false
+        Accessible.role: Accessible.List
+        Accessible.name: ({ themes: "Themes", wallpapers: "Wallpapers", lock: "Lock screens", live: "Live wallpapers", saver: "Screensavers" })[picker.mode] || "Themes"
+        Accessible.description: picker.items[picker.current] ? String(picker.items[picker.current].label || picker.items[picker.current].name || "") : ""
 
         delegate: Item {
             id: card
@@ -1041,6 +1061,7 @@ FocusScope {
             readonly property bool on: index === picker.current
             readonly property bool isCurrent: picker.isItemCurrent(modelData)
             width: grid.cellWidth; height: grid.cellHeight
+            FocusRing { focusOf: grid; visible: shown && card.on; anchors.fill: shot; cornerRadius: shot.radius }
 
             ClippingRectangle {
                 id: shot
@@ -1223,7 +1244,7 @@ FocusScope {
             // Tab goes to Screensaver; nothing after ⇥ on Screensaver; and
             // "F Favourite" on every tab, though only themes have favourites.)
             model: [["← → ↑ ↓", "Choose"], ...((picker.needsRender && KoiRender.state === "rendering") ? [] : [["↵", picker.needsRender ? "Render" : picker.mode === "saver" ? "Use" : "Apply"]]),
-                    ["Tab", ({ themes: "Wallpapers", wallpapers: "Lock", lock: "Live", live: "Screensaver", saver: "Themes" })[picker.mode]]]
+                    ["Ctrl+Tab", ({ themes: "Wallpapers", wallpapers: "Lock", lock: "Live", live: "Screensaver", saver: "Themes" })[picker.mode]]]
                 .concat(picker.canPreview ? [["space", picker.previewPlaying ? "Stop preview" : "Preview"]] : [])
                 .concat(picker.mode === "saver" ? [["P", "Use and show now"]] : [])
                 .concat(picker.mode === "lock" ? [["P", "Preview window"]] : [])
@@ -1309,13 +1330,16 @@ FocusScope {
                     color: Theme.textPrimary
                 }
                 MouseArea { id: cmdArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: picker.copyCmd(picker.guideNow.cmd) }
+                activeFocusOnTab: true
+                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { picker.copyCmd(picker.guideNow.cmd); e.accepted = true; } }
+                FocusRing {}
                 Accessible.role: Accessible.Button
                 Accessible.name: picker.copied === picker.guideNow.cmd ? "Copied" : "Copy the command"
                 Accessible.description: picker.guideNow.cmd
                 Accessible.onPressAction: picker.copyCmd(picker.guideNow.cmd)
             }
             Label {
-                text: picker.copied === picker.guideNow.cmd ? "Copied: paste it in a terminal" : "Click the command to copy it"
+                text: picker.copied === picker.guideNow.cmd ? "Copied: paste it in a terminal" : "Click or press ↵ on the command to copy it"
                 size: Theme.tFootnote
                 color: picker.copied === picker.guideNow.cmd ? Theme.green : Theme.textTertiary
             }

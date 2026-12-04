@@ -19,7 +19,7 @@ ShellRoot {
         readonly property var panels: [
             { name: "launcher", comp: launcherC, types: true },
             { name: "settings", comp: settingsC, types: true },
-            { name: "theme", comp: themeC, types: true },
+            { name: "theme", comp: themeC },
             { name: "keys", comp: keysC, types: true },
             { name: "commands", comp: commandsC, types: true },
             { name: "switcher", comp: switcherC },
@@ -60,7 +60,7 @@ ShellRoot {
             focus: true
             width: 1000; height: 680
             property PanelKeys keys: PanelKeys { scope: host }
-            Keys.onEscapePressed: scene.escapes++
+            Keys.onEscapePressed: { scene.escapes++; Island.back(); }
             Keys.onPressed: e => { if (keys.handle(e, scene)) e.accepted = true; }
             Rectangle {
                 id: closeStop
@@ -84,6 +84,7 @@ ShellRoot {
         function walk(panel) {
             const faults = [];
             scene.escapes = 0;
+            Island.open(panel.name, "", "key");
             loader.sourceComponent = panel.comp;
             loader.active = true;
             host.forceActiveFocus();
@@ -111,8 +112,9 @@ ShellRoot {
                 if (scene.activeFocusItem !== stops[stops.length - 1]) faults.push("Shift+Tab from " + scene.label(at) + " went to " + scene.label(scene.activeFocusItem));
             }
             const deep = scene.activeFocusItem;
-            for (let i = 0; i < 4 && scene.escapes === 0; i++) t.keyClick(Qt.Key_Escape);
-            if (scene.escapes === 0) faults.push("Esc never reached the island (from " + scene.label(deep) + ")");
+            for (let i = 0; i < 4 && Island.panel === panel.name; i++) t.keyClick(Qt.Key_Escape);
+            if (Island.panel === panel.name) faults.push("Esc never closed it (from " + scene.label(deep) + ")");
+            Island.close();
             console.log("PANEL_WALK " + panel.name + " " + stops.length + " stops: " + stops.slice(0, 40).map(s => String(s.Accessible.name || "?")).join(" | "));
             loader.active = false;
             loader.sourceComponent = null;
