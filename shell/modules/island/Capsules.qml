@@ -143,7 +143,7 @@ Item {
     }
     function go(k) {
         if (!k) return;
-        Hyprland.dispatch(k.modelData.desktop ? "kuwai.desktop(" + k.modelData.desktop + ")" : "kuwai.show_ws(" + JSON.stringify(bar.screenName) + ", " + k.ws + ")");
+        Hyprland.dispatch(k.modelData.desktop ? "kuwai.desktop(" + k.modelData.desktop + ", " + JSON.stringify(bar.screenName) + ")" : "kuwai.show_ws(" + JSON.stringify(bar.screenName) + ", " + k.ws + ")");
     }
     readonly property var capSpan: {
         const ks = capsList();
@@ -180,6 +180,7 @@ Item {
             required property int index
             required property var modelData
             readonly property int ws: modelData.id
+            objectName: "ws-" + ws
             readonly property bool guest: modelData.guest
             // Its number on its own screen (kuwai: 1–10 per screen).
             readonly property int label: caps.num(ws)
@@ -324,6 +325,7 @@ Item {
             Item {
                 id: dot
                 required property var modelData
+                objectName: "wsdot-" + modelData.id
                 width: caps.px(8 * caps.scale)
                 height: caps.height
                 RectangularShadow {

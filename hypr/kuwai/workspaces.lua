@@ -232,13 +232,49 @@ local function show(m, id)
 	end
 end
 
+local function monitor_named(name)
+	for _, m in ipairs(hl.get_monitors() or {}) do
+		if m.name == name then
+			return m
+		end
+	end
+end
+
+local function last_window(id)
+	local best
+	for _, w in ipairs(hl.get_windows() or {}) do
+		if w.workspace and w.workspace.id == id and (not best or (w.focus_history_id or 99) < (best.focus_history_id or 99)) then
+			best = w
+		end
+	end
+	return best
+end
+
+local function land(m, id)
+	if showing(m) ~= id then
+		hl.dispatch(dsp.focus({ workspace = id }))
+	else
+		local w = last_window(id)
+		K.config({ cursor = { no_warps = true } })
+		hl.dispatch(w and dsp.focus({ window = "address:" .. tostring(w.address) }) or dsp.focus({ monitor = m.name }))
+		K.config({ cursor = { no_warps = false } })
+	end
+	local now = monitor_named(m.name)
+	local sp = now and (now.special_workspace or now.active_special_workspace)
+	local name = sp and sp.name or ""
+	if name ~= "" then
+		hl.dispatch(dsp.workspace.toggle_special((name:gsub("^special:", ""))))
+	end
+end
+
 local prev_desktop
 
-function W.go(n)
+function W.go(n, on)
 	n = math.max(1, math.min(10, n))
-	local here = hl.get_active_monitor()
+	local here = on or hl.get_active_monitor()
+	local put = on and land or show
 	if not desktops() then
-		show(here, W.ws(n))
+		put(here, W.base(here) + n)
 		return
 	end
 	local was = W.current()
@@ -249,7 +285,7 @@ function W.go(n)
 		end
 	end
 	if here then
-		show(here, W.base(here) + n)
+		put(here, W.base(here) + n)
 	end
 	K.config({ cursor = { no_warps = false } })
 	if was ~= n then
@@ -877,16 +913,9 @@ function W.windows_to_screen(dir)
 	end
 end
 
-function kuwai.desktop(n)
-	W.go(tonumber(n) or 1)
+function kuwai.desktop(n, screen)
+	W.go(tonumber(n) or 1, screen and monitor_named(screen) or nil)
 	return hl.dsp.no_op()
-end
-local function monitor_named(name)
-	for _, m in ipairs(hl.get_monitors() or {}) do
-		if m.name == name then
-			return m
-		end
-	end
 end
 
 function kuwai.ws_step(d, screen)
@@ -898,7 +927,7 @@ function kuwai.show_ws(screen, id)
 	local m = monitor_named(screen) or hl.get_active_monitor()
 	id = tonumber(id)
 	if m and id then
-		show(m, id)
+		land(m, id)
 	end
 	return hl.dsp.no_op()
 end

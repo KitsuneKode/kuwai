@@ -13,6 +13,7 @@ so a miss is the shell's, not the driver's.
     kuwai-sandbox-session scenario memory [...]
     kuwai-sandbox-session scenario dictation-stack [...]
     kuwai-sandbox-session scenario keyboard-panels [...]
+    kuwai-sandbox-session scenario workspace-pills [...]
 """
 import json
 import os
@@ -705,6 +706,107 @@ def scenario_keyboard_panels(sb):
         sb.park()
 
 
+def _hypr(sb, what):
+    reply = sb.call("hypr", sb.sid, what)
+    if not reply.get("ok"):
+        raise ScenarioFailed(f"hypr {what}: {reply.get('error', reply)}")
+    return reply.get("data")
+
+
+def _seat(sb):
+    mons = [m for m in _hypr(sb, "monitors") or [] if not m.get("disabled")]
+    win = _hypr(sb, "activewindow") or {}
+    return {
+        "focused": next((m["name"] for m in mons if m.get("focused")), None),
+        "shown": {m["name"]: (m.get("activeWorkspace") or {}).get("id") for m in mons},
+        "special": {m["name"]: m["specialWorkspace"]["name"] for m in mons if (m.get("specialWorkspace") or {}).get("name")},
+        "keys": (win.get("workspace") or {}).get("id"),
+        "boxes": {m["name"]: (m["x"], m["y"], m["width"] / m["scale"], m["height"] / m["scale"]) for m in mons},
+    }
+
+
+def _seat_becomes(sb, what, want, timeout=3.0):
+    seen = {}
+
+    def probe():
+        seen.update(_seat(sb))
+        return seen if want(seen) else None
+    try:
+        found = sb.wait(what, probe, timeout=timeout, every=0.15)
+    except ScenarioFailed:
+        raise ScenarioFailed(f"{what}: got focused={seen.get('focused')} shown={seen.get('shown')} keys={seen.get('keys')} special={seen.get('special')}")
+    return {k: v for k, v in found.items() if k != "boxes"}
+
+
+def _click_pill(on, name):
+    frame = on.dump().get("frameBox") or [0, 0, 0, 0]
+    ox, oy, _w, _h = on.bar_origin()
+    on.move(ox + frame[0] + frame[2] + 30, oy + frame[1] + frame[3] / 2.0)
+
+    def read():
+        found = on.find(name)
+        return found[0] if found else None
+    box = _stable_box(on, read, f"the {name} pill on {on.output} to come out and settle")
+    on.move(*on.to_global(box))
+    box = _stable_box(on, read, f"the {name} pill on {on.output} to stay under the pointer")
+    on.click(*on.to_global(box))
+    return box
+
+
+def scenario_workspace_pills(sb):
+    seat = _seat(sb)
+    outs = sorted(seat["boxes"], key=lambda o: (o != sb.output, o))
+    if len(outs) < 2:
+        raise ScenarioFailed("workspace-pills needs two screens (--monitors dual)")
+    a, b = outs[0], outs[1]
+    on = {a: sb, b: Sandbox(sb.sid, b, sb.out_dir)}
+    base = {o: ((seat["shown"][o] or 1) - 1) // 10 * 10 for o in (a, b)}
+
+    def body(o):
+        x, y, w, h = _seat(sb)["boxes"][o]
+        on[o].move(x + w / 2.0, y + h * 0.6)
+
+    def windows():
+        for o in (a, b):
+            body(o)
+            _seat_becomes(sb, f"{o} to take focus under the pointer", lambda s, o=o: s["focused"] == o)
+            sb.call("launch", sb.sid, "--class", "kitty", "--", "kitty", "--title", f"pills-{o}", "sh", "-c", "sleep 600")
+        return _seat_becomes(sb, "a window on each screen's first workspace", lambda s: s["keys"] == base[b] + 1)
+
+    def go(o, ws, what, want):
+        def act():
+            box = _click_pill(on[o], f"ws-{ws}")
+            return {"pill": box, **_seat_becomes(sb, what, want)}
+        return act
+
+    def lands(o, ws, keys=None):
+        return lambda s: s["focused"] == o and s["shown"][o] == ws and o not in s["special"] and (keys is None or s["keys"] == keys)
+
+    sb.step("windows", windows)
+    sb.step("pill-a-other", go(a, base[a] + 3, f"workspace {base[a] + 3} on {a}", lands(a, base[a] + 3)))
+    sb.step("pill-b-other", go(b, base[b] + 2, f"workspace {base[b] + 2} on {b}", lands(b, base[b] + 2)))
+    sb.step("pill-a-back", go(a, base[a] + 1, f"workspace {base[a] + 1} on {a} with its window's keys", lands(a, base[a] + 1, base[a] + 1)))
+    sb.step("pill-b-back", go(b, base[b] + 1, f"workspace {base[b] + 1} on {b} with its window's keys", lands(b, base[b] + 1, base[b] + 1)))
+    sb.step("pill-a-current", go(a, base[a] + 1, f"the current pill on {a} to bring the keys back from {b}", lands(a, base[a] + 1, base[a] + 1)))
+    sb.step("pill-b-current", go(b, base[b] + 1, f"the current pill on {b} to bring the keys back from {a}", lands(b, base[b] + 1, base[b] + 1)))
+
+    def special():
+        body(a)
+        _seat_becomes(sb, f"{a} to take focus under the pointer", lambda s: s["focused"] == a)
+        sb.input("key", "SUPER+S")
+        _seat_becomes(sb, f"the scratchpad to open on {a}", lambda s: a in s["special"])
+        return go(a, base[a] + 1, f"the current pill on {a} to close the scratchpad", lands(a, base[a] + 1, base[a] + 1))()
+
+    sb.step("pill-closes-scratchpad", special)
+
+    def dot():
+        shown = _seat(sb)["shown"][b]
+        box = _click_pill(on[a], f"wsdot-{shown}")
+        return {"dot": box, **_seat_becomes(sb, f"{b}'s dot on {a}'s island to go to {b}", lands(b, shown, shown))}
+
+    sb.step("dot-other-screen", dot)
+
+
 SCENARIOS = {
     "notch": scenario_notch,
     "bluetooth-forget": scenario_bluetooth_forget,
@@ -712,7 +814,10 @@ SCENARIOS = {
     "memory": scenario_memory,
     "dictation-stack": scenario_dictation_stack,
     "keyboard-panels": scenario_keyboard_panels,
+    "workspace-pills": scenario_workspace_pills,
 }
+
+SCENARIO_MONITORS = {"workspace-pills": "dual"}
 
 
 def cache_root():
@@ -720,13 +825,13 @@ def cache_root():
     return root()
 
 
-def run(name, sid=None, monitors="single", worktree=".", output=None, out_dir=None, keep=False):
+def run(name, sid=None, monitors=None, worktree=".", output=None, out_dir=None, keep=False):
     if name not in SCENARIOS:
         return {"ok": False, "error": {"code": "no_such_scenario", "message": f"no scenario {name!r}", "hint": "one of: " + ", ".join(sorted(SCENARIOS))}}
     started = None
     probe = Sandbox(sid or "", output or "", out_dir or ".")
     if not sid:
-        reply = probe.call("start", "--worktree", worktree, "--monitors", monitors, timeout=120.0)
+        reply = probe.call("start", "--worktree", worktree, "--monitors", monitors or SCENARIO_MONITORS.get(name, "single"), timeout=120.0)
         if not reply.get("ok"):
             return {"ok": False, "scenario": name, "error": reply.get("error", reply)}
         sid = started = reply["id"]
