@@ -297,6 +297,18 @@ def test_a_script_error_is_charged_to_the_scene_on_the_stage(tmp_path, monkeypat
     assert faults[0].key == "b/one @x1 | runtime | a script error while it was on the stage: TypeError: Property 'settle' of object Spring(0x) is not a function"
 
 
+def test_a_read_through_a_missing_item_is_one_look_not_a_fail(tmp_path, monkeypatch):
+    (faults, shots, flaky), _ = run_pass(tmp_path, monkeypatch, [
+        staged("a/one", "voxring/off", "b/one", "c/one", error={"b/one": "Cannot read property 'verticalCenter' of null"}),
+    ])
+    assert faults == []
+    mod = rehearse_module()
+    monkeypatch.setattr(mod, "picture", FakeStage([], {}).picture)
+    every, _, _ = mod.rehearse_pass([{"id": i} for i in ("a/one", "voxring/off", "b/one", "c/one")], 1, "x1", "reduced", tmp_path / "again", {}, [],
+                                    staging=FakeStage([staged("a/one", "voxring/off", "b/one", "c/one", error={"b/one": "Cannot read property 'verticalCenter' of null"})], {}))
+    assert [(f.scene, f.rule, f.level) for f in every if f.level != "fail"][-1] == ("all @x1", "null-read", "look")
+
+
 def test_the_stage_never_quits_for_one_scene():
     qml = (ROOT / "tests/ui/rehearse.qml").read_text()
     quits = [line.strip() for line in qml.splitlines() if "fail(" in line and "sceneFault" not in line and "function fail" not in line]

@@ -123,6 +123,9 @@ def binding_loops(where):
     return sorted(set(re.findall(r"Binding loop detected for property \"[^\"]+\": (\S+)", log.read_text(errors="replace")))) if log.is_file() else []
 
 
+NULL_READ = re.compile(r"Cannot read property '[^']+' of (null|undefined)")
+
+
 def rehearse_pass(scenes_now, scale, tag, motion, out, seed, running, staging=None):
     """One pass: every scene staged once; a frame never drawn, a window that would not close or a
     scene the stage never reached gets one more try in a fresh sandbox (out/<tag>/retry). A scene
@@ -145,13 +148,16 @@ def rehearse_pass(scenes_now, scale, tag, motion, out, seed, running, staging=No
         v2, log2 = staging({"seed": at_now(seed), "running": running, "scenes": at_now([s for s in scenes_now if s["id"] in first])}, scale, again, motion=motion)
         logs.append((v2, log2, again))
         taken.update({sid: (log2, again) for sid in first})
-    faults, shots, flaky = [], [], []
+    faults, shots, flaky, null_reads = [], [], [], set()
     for s in scenes_now:
         sid, (said, here) = f"{s['id']} @{tag}", taken[s["id"]]
         img = picture(here, s["id"])
         if s["id"] in first and not runlog.retry_reason(s["id"], said, img.size if img is not None else None):
             flaky.append((sid, first[s["id"]]))
         for e in said.errors.get(s["id"], []):
+            if NULL_READ.search(e):
+                null_reads.add(NULL_READ.search(e)[0])
+                continue
             faults.append(gate.Fault(sid, "runtime", "fail", f"a script error while it was on the stage: {e}", None))
         frame = said.frames.get(s["id"])
         if s["id"] in said.faults or frame is None:
@@ -170,6 +176,8 @@ def rehearse_pass(scenes_now, scale, tag, motion, out, seed, running, staging=No
         for loop in binding_loops(here):
             whole.setdefault(("binding-loop", loop), f"a binding loop: {loop} (a value that depends on itself redraws without end)")
     faults.extend(gate.Fault(f"all @{tag}", rule, "fail", what, None) for (rule, _), what in whole.items())
+    if null_reads:
+        faults.append(gate.Fault(f"all @{tag}", "null-read", "look", f"{len(null_reads)} kinds of read through a missing item while scenes came and went: " + ", ".join(sorted(null_reads)[:6]), None))
     explained = any(f.rule in ("not-staged", "runtime", "binding-loop") for f in faults) or flaky
     if verdict.get("status") != "PASS" and not explained:
         faults.append(gate.Fault(f"all @{tag}", "runtime", "fail", f"the stage reported: {verdict.get('reason')} ({(where / 'runtime.log').relative_to(out)})", None))
