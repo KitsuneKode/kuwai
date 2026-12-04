@@ -670,9 +670,9 @@ export function attention(s) {
     return { idle: idle, watching: idle && !away ? String(s.watching || "") : "" };
 }
 
-/** @param {number} now @param {number} quietSince @param {number} heldUntil @returns {number} */
-export function backdateSeconds(now, quietSince, heldUntil) {
-    if (!(quietSince > 0)) return 0;
+/** @param {number} now @param {number} quietSince @param {number} heldUntil @param {boolean} [counting] @returns {number} */
+export function backdateSeconds(now, quietSince, heldUntil, counting = false) {
+    if (!(quietSince > 0) || counting) return 0;
     const from = Math.max(quietSince, Number(heldUntil) || 0);
     return Math.max(0, Math.min(3600, Math.round((now - from) / 1000)));
 }

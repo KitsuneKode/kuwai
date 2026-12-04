@@ -33,7 +33,10 @@ fallback_lock_start() {
         fallback_lock_pid >/dev/null && exit 0
         pidof hyprlock >/dev/null && exit 0
         : >"$d/hyprlock.log"
-        setsid -f sh -c '
+        local own=()
+        command -v systemd-run >/dev/null && systemd-run --user --scope --quiet --collect -- true 2>/dev/null &&
+            own=(systemd-run --user --scope --quiet --collect --description="kuwai fallback lock" --)
+        "${own[@]}" setsid -f sh -c '
             pidf=$1 log=$2 flag=$3; shift 3
             stamp=$(stat -c "%d:%i:%y" -- "$flag" 2>/dev/null)
             hyprlock "$@" >>"$log" 2>&1 &

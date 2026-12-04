@@ -163,6 +163,52 @@ describe("screentime helpers", () => {
         expect(ST.backdateSeconds(10_000_000, 1, 0)).toBe(3600);
     });
 
+    test("a lock or saver during a call or a watched video never takes back what was counted", () => {
+        const replay = events => {
+            let quietSince = 0, heldUntil = 0, call = false, watching = "", locked = false, quiet = false;
+            let idleSent = -1, watchSent = "", lockSent = -1;
+            const sent = [];
+            for (const [t, ev] of events) {
+                const now = t * 1000;
+                const was = call || watching !== "";
+                if (ev === "quiet") quietSince = now - 10_000;
+                if (ev === "call") call = true;
+                if (ev === "hangup") call = false;
+                if (ev === "play") watching = "mpv";
+                if (ev === "stop") watching = "";
+                if (ev === "grace") quiet = true;
+                if (ev === "lock") locked = true;
+                const counting = call || watching !== "";
+                if (was && !counting) heldUntil = now;
+                const want = ST.attention({ quietIdle: quiet, inCall: call, locked, watching });
+                const wantIdle = want.idle ? 1 : 0;
+                if (wantIdle !== idleSent || (wantIdle && want.watching !== watchSent)) {
+                    const fresh = wantIdle !== idleSent;
+                    idleSent = wantIdle;
+                    watchSent = want.watching;
+                    if (wantIdle) sent.push(["idle", fresh ? ST.backdateSeconds(now, quietSince, heldUntil, counting && want.watching === "") : 0, want.watching]);
+                    else sent.push(["active"]);
+                }
+                if ((locked ? 1 : 0) !== lockSent) {
+                    lockSent = locked ? 1 : 0;
+                    sent.push(locked ? ["lock", ST.backdateSeconds(now, quietSince, heldUntil, counting)] : ["unlocked"]);
+                }
+            }
+            return sent.slice(2);
+        };
+        const start = [[0, "start"]];
+        expect(replay([...start, [20, "quiet"], [20, "call"], [300, "grace"], [2400, "lock"]]))
+            .toEqual([["idle", 0, ""], ["lock", 0]]);
+        expect(replay([...start, [20, "quiet"], [20, "call"], [300, "grace"], [1000, "hangup"], [1300, "lock"]]))
+            .toEqual([["idle", 0, ""], ["lock", 300]]);
+        expect(replay([...start, [1, "play"], [20, "quiet"], [300, "grace"], [3600, "lock"]]))
+            .toEqual([["idle", 290, "mpv"], ["idle", 0, ""], ["lock", 0]]);
+        expect(replay([...start, [1, "play"], [20, "quiet"], [100, "stop"], [300, "grace"]]))
+            .toEqual([["idle", 200, ""]]);
+        expect(replay([...start, [20, "quiet"], [300, "grace"], [400, "lock"]]))
+            .toEqual([["idle", 290, ""], ["lock", 390]]);
+    });
+
     test("week average names its basis and the work share is labelled for what it is", () => {
         const w = ST.parseWeek({ total_seconds: 4 * 3600, daily_average_seconds: 3600, recorded_days: 5, average_days: 4 });
         expect(ST.weekAverageText(w)).toBe("Daily average 1h over 4 days");

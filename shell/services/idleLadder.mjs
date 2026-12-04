@@ -173,3 +173,13 @@ export function caffeineOver(until, now, battery) {
     if (until === -1) return battery;
     return until > 0 && now >= until;
 }
+
+/**
+ * @param {boolean} wanted
+ * @param {boolean} done
+ * @returns {"off"|"on"|""}
+ */
+export function screensStep(wanted, done) {
+    if (wanted) return "off";
+    return done ? "on" : "";
+}

@@ -90,6 +90,11 @@ Singleton {
     // watched, so read once.
     onAwayChanged: if (!away) { settling = true; read(); }
     Timer {
+        interval: 60000; repeat: true
+        running: root.away && root.running > 0
+        onTriggered: root.read()
+    }
+    Timer {
         id: again
         interval: 5000
         onTriggered: {

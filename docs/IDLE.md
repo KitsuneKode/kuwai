@@ -12,7 +12,9 @@ go dark. Only sleep stops the machine, and it always locks first.
 ## The chart
 
 The states and what moves between them are one chart, in
-[`docs/design/STATES.md`](design/STATES.md#idle-away-from-the-machine). In short:
+[`docs/design/STATES.md`](design/STATES.md#idle-away-from-the-machine); every
+state the code can be in, with the line that moves it, is in
+[`docs/states/idle.md`](states/idle.md). In short:
 
 ```
  Active ──dim──▶ Dimmed ──fade──▶ Fading ──lock──▶ Locked ──▶ Saver over the lock ──▶ Screens off
@@ -176,7 +178,10 @@ What follows from it, and why the defaults are what they are:
   and the loser either aborts (hyprlock) or holds a request nobody answers.
 - If hyprlock holds the lock anyway, the shell stands down after
   `Theme.lockClaimMs` (6 s) of asking: otherwise the next Super+L found the
-  shell "already locked" and did nothing.
+  shell "already locked" and did nothing. While kuwai's own hyprlock holds a
+  lock, `kuwai lock` leaves it be (the idle lock asked the shell again every
+  21 s), and that hyprlock runs in a scope of its own, so restarting the
+  shell or hypridle doesn't kill it and leave the session lock-dead.
 - A shell restart while locked (a crash, a monitor that came back without a
   lock surface) leaves the screens locked and blank; the new shell takes the
   lock back (`allow_session_lock_restore`). Hyprland waits
@@ -216,7 +221,8 @@ an unlocked screen. `Idle` feeds it:
 - Input counts. A still screen keeps counting for up to five minutes
   (`ATTENTION_GRACE_S`, the same five minutes Wellbeing calls a break), so a
   long read or a review is counted. When the quiet ends in idle, a lock, the
-  saver or the screens going off, the whole quiet stretch is taken back.
+  saver or the screens going off, the whole quiet stretch is taken back, but
+  never what a call or a watched video counted in it.
 - A video counts with no input only while it is playing, its window is on a
   screen, and it is a video: something holds the screen awake, the window is
   fullscreen, or it is a video player. That time goes to the player, also
