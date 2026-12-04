@@ -13,6 +13,9 @@ import qs.services
 FocusScope {
     id: sw
     focus: true
+    Accessible.role: Accessible.List
+    Accessible.name: Switcher.minimizedOnly ? "Minimized windows" : "Windows"
+    Accessible.description: sw.count > 0 && Switcher.list[Switcher.index] ? sw.appName(Switcher.list[Switcher.index]) + ": " + (Switcher.list[Switcher.index].title || "") : "No windows"
     readonly property int cardW: 216
     readonly property int shotH: 128
     readonly property int count: Switcher.list.length

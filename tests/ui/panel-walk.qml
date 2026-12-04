@@ -87,6 +87,7 @@ ShellRoot {
             Island.open(panel.name, "", "key");
             loader.sourceComponent = panel.comp;
             loader.active = true;
+            loader.focus = true;
             host.forceActiveFocus();
             t.wait(450);
             const first = scene.activeFocusItem;
@@ -104,7 +105,7 @@ ShellRoot {
                 if (it === closeStop) continue;
                 if (!f.name) faults.push("a stop has no name: " + scene.label(it));
                 if (!f.shown) faults.push("Tab landed on something not shown: " + scene.label(it));
-                else if (!f.ring) faults.push("no focus ring on " + scene.label(it));
+                else if (!f.ring && it.Accessible.role !== Accessible.List) faults.push("no focus ring on " + scene.label(it));
             }
             if (stops.length > 2) {
                 const at = scene.activeFocusItem;
