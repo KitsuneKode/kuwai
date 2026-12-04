@@ -1,6 +1,7 @@
 """Canonical app identity, default window-class aliases, agent provider labels, and category mapping."""
 import json
 import os
+import re
 from pathlib import Path
 
 PRODUCTIVE_CATEGORIES = frozenset({"development", "design", "writing"})
@@ -14,7 +15,41 @@ DEFAULT_ALIASES = {
     "code-oss": "code",
     "vesktop": "discord",
     "org.telegram.desktop": "telegram-desktop",
+    "org.telegram": "telegram-desktop",
+    "telegramdesktop": "telegram-desktop",
+    "float-term-test": "kitty",
+    "kuwai-console": "kitty",
+    "kuwai-edit": "kitty",
+    "kuwai-monitor": "kitty",
+    "com.github.wwmm.easyeffects": "org.kde.easyeffects",
+    "io.missioncenter.missioncenter": "missioncenter",
 }
+
+TERMINAL_CLASS_PREFIXES = ("float-term", "drop-term", "kittymux-term")
+
+TRANSIENT_KEYS = frozenset({
+    "hyprland-dialog",
+    "hyprland-share-picker",
+    "hyprpolkitagent",
+    "polkit-gnome-authentication-agent-1",
+    "org.kde.polkit-kde-authentication-agent-1",
+    "lxqt-policykit-agent",
+    "gcr-prompter",
+    "org.gnome.zenity",
+    "zenity",
+    "yad",
+    "org.quickshell",
+    "quickshell",
+    "kt-launch",
+    "kittymux-usage",
+    "io.github.kitsunekode.reaper.overlay",
+    "reaper-overlay",
+})
+
+TRANSIENT_PREFIXES = ("xdg-desktop-portal", "pinentry")
+
+CHROME_APP_RE = re.compile(r"^(chrome|chromium|brave|msedge|vivaldi|helium)-(.+?)__(.*)-([a-z0-9_]+)$")
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "0.0.0.0", "[__1]", "__1"})
 
 CURATED_CATEGORIES = {
     "kitty": "development",
@@ -33,6 +68,10 @@ CURATED_CATEGORIES = {
     "com.t3tools.t3code": "development",
     "antigravity": "development",
     "claude": "development",
+    "chatgpt": "development",
+    "com.openai.chatgpt": "development",
+    "devin-desktop-next": "development",
+    "devin": "development",
     "postman": "development",
     "bruno": "development",
     "insomnia": "development",
@@ -68,6 +107,7 @@ CURATED_CATEGORIES = {
     "zapzap": "communication",
     "telegram-desktop": "communication",
     "signal": "communication",
+    "com.rtosta.zapzap": "communication",
     "mpv": "media",
     "vlc": "media",
     "spotify": "media",
@@ -85,6 +125,10 @@ CURATED_CATEGORIES = {
     "pavucontrol": "utilities",
     "org.kde.easyeffects": "utilities",
     "hyprpicker": "utilities",
+    "missioncenter": "utilities",
+    "blueman-manager": "utilities",
+    "nm-connection-editor": "utilities",
+    "org.gnome.systemmonitor": "utilities",
 }
 
 DESKTOP_CATEGORY_MAP = {
@@ -126,7 +170,17 @@ FRIENDLY_LABELS = {
     "com.gabm.satty": "Satty",
     "dev.kuwai.recorder": "Kuwai Recorder",
     "dev.kuwai.reaper": "Reaper",
+    "io.github.kitsunekode.reaper": "Reaper",
     "mpv": "mpv",
+    "cider": "Cider",
+    "chatgpt": "ChatGPT",
+    "com.rtosta.zapzap": "WhatsApp",
+    "missioncenter": "Mission Center",
+    "blueman-manager": "Bluetooth",
+    "org.kde.easyeffects": "EasyEffects",
+    "org.kde.dolphin": "Dolphin",
+    "brave-browser": "Brave",
+    "devin-desktop-next": "Devin",
 }
 
 AGENT_PROVIDER_LABELS = {
@@ -148,9 +202,14 @@ AGENT_PROVIDER_LABELS = {
 
 def normalize_agent_provider(name):
     raw = str(name or "").strip().lower().replace("-agent", "")
+    raw = re.sub(r"^acpregistry[_-]", "", raw)
+    raw = re.sub(r"[_-]\d+$", "", raw)
+    parts = [p for p in re.split(r"[_-]", raw) if p]
+    if len(parts) == 2 and parts[0] == parts[1]:
+        raw = parts[0]
     if raw in ("agy", "antigravity"):
         return "antigravity"
-    if raw in ("claudeagent", "claude-code", "claude"):
+    if raw in ("claudeagent", "claude-code", "claudecode", "claude"):
         return "claude"
     if raw in ("t3code", "t3-code", "t3"):
         return "t3"
@@ -202,7 +261,36 @@ def canonical_key(app_class, initial_class="", aliases=None):
     table = effective_aliases(aliases)
     if key in table:
         return table[key]
+    if key.startswith(TERMINAL_CLASS_PREFIXES):
+        return table.get("float-term", "kitty")
     return key
+
+
+def is_transient(key):
+    k = str(key or "")
+    return k in TRANSIENT_KEYS or k.startswith(TRANSIENT_PREFIXES)
+
+
+def chrome_app(key):
+    m = CHROME_APP_RE.match(str(key or ""))
+    if not m:
+        return None
+    host = m.group(2)
+    path = m.group(3).strip("_").replace("_", "/")
+    profile = m.group(4)
+    return {"host": host, "path": path, "profile": profile, "loopback": host in LOOPBACK_HOSTS}
+
+
+def _chrome_app_label(info):
+    if info["loopback"]:
+        name = "Local web app"
+    else:
+        host = info["host"][4:] if info["host"].startswith("www.") else info["host"]
+        name = host + ("/" + info["path"] if info["path"] else "")
+    prof = info["profile"]
+    if prof and prof != "default":
+        name += " (" + prof.replace("_", " ").title() + ")"
+    return name
 
 
 def label_for(key):
@@ -210,6 +298,9 @@ def label_for(key):
         return "Unknown app"
     if key in FRIENDLY_LABELS:
         return FRIENDLY_LABELS[key]
+    info = chrome_app(key)
+    if info:
+        return _chrome_app_label(info)
     tail = key.split(".")[-1]
     return tail[:1].upper() + tail[1:] if tail else key
 
@@ -251,6 +342,9 @@ def category_for(key, overrides=None, desktop_dirs=None):
         return "gaming"
     if canonical.startswith("jetbrains-"):
         return "development"
+    info = chrome_app(canonical)
+    if info:
+        return "development" if info["loopback"] else "browsing"
     found = desktop_category_for(canonical, desktop_dirs=desktop_dirs)
     if found:
         return found

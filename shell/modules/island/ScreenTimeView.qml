@@ -565,6 +565,13 @@ FocusScope {
                         text: ScreenTime.gapText
                         size: Theme.tCaption; color: Theme.orange
                     }
+
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: ScreenTime.ruleText
+                        size: Theme.tCaption; color: Theme.textTertiary
+                    }
                 }
             }
 

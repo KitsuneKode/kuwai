@@ -14,7 +14,7 @@
  *   categories: Record<string, unknown>, hours: ScreenHour[], gaps: unknown[]
  * }} ScreenDay
  * @typedef {{
- *   zone: string, recordedDays?: number, days: ScreenWeekDay[], totalSeconds: number,
+ *   zone: string, recordedDays?: number, averageDays?: number, days: ScreenWeekDay[], totalSeconds: number,
  *   dailyAverageSeconds: number, states: ScreenStates, agents: ScreenAgent[],
  *   focus: ScreenFocus, switches: number, pickups: number, apps: ScreenAppEntry[]
  * }} ScreenWeek
@@ -265,6 +265,7 @@ export function parseWeek(raw) {
         return {
             zone: String(d.zone || ""),
             recordedDays: Math.max(0, Math.round(Number(d.recorded_days) || 0)),
+            averageDays: Math.max(0, Math.round(Number(d.average_days ?? d.recorded_days) || 0)),
             totalSeconds: Math.max(0, Number(d.total_seconds) || 0),
             dailyAverageSeconds: Math.max(0, Number(d.daily_average_seconds) || 0),
             states: parseStates(d.states),
@@ -395,7 +396,7 @@ export function kpiStats(mode, day, week) {
     return [
         {
             id: "focus",
-            label: "Focus",
+            label: "Work",
             value: f.score > 0 ? f.score + "%" : "—",
             tone: f.score >= 65 ? "green" : "accent",
             interactive: false,
@@ -640,3 +641,49 @@ export function gapSummary(gaps) {
     if (n <= 0) return "";
     return n === 1 ? "1 pause in tracking today" : n + " pauses in tracking today";
 }
+
+export const ATTENTION_GRACE_S = 300;
+export const QUIET_PROBE_S = 10;
+
+const VIDEO_PLAYERS = /mpv|vlc|celluloid|totem|haruna|showtime|clapper|kodi|jellyfin/i;
+
+/**
+ * @param {{ playing?: boolean, browser?: boolean, held?: boolean, window?: { cls?: string, fullscreen?: number, workspaceId?: number } | null, shownWorkspaces?: number[] }} s
+ * @returns {string}
+ */
+export function watchingClass(s) {
+    const w = s && s.window;
+    if (!s || !s.playing || !w) return "";
+    const cls = String(w.cls || "");
+    if (cls === "" || !(s.shownWorkspaces || []).includes(Number(w.workspaceId))) return "";
+    const video = !!s.held || (Number(w.fullscreen) || 0) > 0 || VIDEO_PLAYERS.test(cls);
+    return video ? cls : "";
+}
+
+/**
+ * @param {{ quietIdle?: boolean, inCall?: boolean, saverShowing?: boolean, screensOff?: boolean, locked?: boolean, watching?: string }} s
+ * @returns {{ idle: boolean, watching: string }}
+ */
+export function attention(s) {
+    const away = !!(s.saverShowing || s.screensOff || s.locked);
+    const idle = away || (!!s.quietIdle && !s.inCall);
+    return { idle: idle, watching: idle && !away ? String(s.watching || "") : "" };
+}
+
+/** @param {number} now @param {number} quietSince @param {number} heldUntil @returns {number} */
+export function backdateSeconds(now, quietSince, heldUntil) {
+    if (!(quietSince > 0)) return 0;
+    const from = Math.max(quietSince, Number(heldUntil) || 0);
+    return Math.max(0, Math.min(3600, Math.round((now - from) / 1000)));
+}
+
+/** @param {ScreenWeek | null | undefined} week @returns {string} */
+export function weekAverageText(week) {
+    const avg = week ? week.dailyAverageSeconds : 0;
+    if (!(avg > 0)) return "Last 7 days";
+    const n = week && typeof week.averageDays === "number" ? week.averageDays : 0;
+    const basis = n > 0 && n < 7 ? " over " + n + (n === 1 ? " day" : " days") : "";
+    return "Daily average " + formatDuration(avg) + basis;
+}
+
+export const RULE_TEXT = "Counts typing, pointing, a playing video and calls; a still screen up to " + Math.round(ATTENTION_GRACE_S / 60) + " min";

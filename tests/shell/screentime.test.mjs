@@ -135,4 +135,41 @@ describe("screentime helpers", () => {
         expect(rows[0].overLimit).toBe(false);
         expect(rows[0].subText).not.toContain("Over");
     });
+
+    test("judges attention: input, a watched video, a call; fullscreen alone is not attention", () => {
+        const shown = [1, 4];
+        const win = (cls, ws, fullscreen = 0) => ({ cls, workspaceId: ws, fullscreen });
+        expect(ST.watchingClass({ playing: false, held: true, window: win("zen", 1, 1), shownWorkspaces: shown })).toBe("");
+        expect(ST.watchingClass({ playing: true, held: true, window: win("zen", 1), shownWorkspaces: shown })).toBe("zen");
+        expect(ST.watchingClass({ playing: true, held: false, window: win("zen", 1), shownWorkspaces: shown })).toBe("");
+        expect(ST.watchingClass({ playing: true, held: false, window: win("zen", 4, 2), shownWorkspaces: shown })).toBe("zen");
+        expect(ST.watchingClass({ playing: true, held: false, window: win("mpv", 4), shownWorkspaces: shown })).toBe("mpv");
+        expect(ST.watchingClass({ playing: true, held: true, window: win("cider", 7), shownWorkspaces: shown })).toBe("");
+        expect(ST.watchingClass({ playing: true, held: false, window: win("cider", 1), shownWorkspaces: shown })).toBe("");
+
+        expect(ST.attention({ quietIdle: false })).toEqual({ idle: false, watching: "" });
+        expect(ST.attention({ quietIdle: true })).toEqual({ idle: true, watching: "" });
+        expect(ST.attention({ quietIdle: true, inCall: true })).toEqual({ idle: false, watching: "" });
+        expect(ST.attention({ quietIdle: true, watching: "mpv" })).toEqual({ idle: true, watching: "mpv" });
+        expect(ST.attention({ quietIdle: false, locked: true, watching: "mpv" })).toEqual({ idle: true, watching: "" });
+        expect(ST.attention({ quietIdle: false, screensOff: true })).toEqual({ idle: true, watching: "" });
+        expect(ST.attention({ quietIdle: false, saverShowing: true, watching: "zen" })).toEqual({ idle: true, watching: "" });
+    });
+
+    test("backdates only the quiet stretch, never a call that just ended", () => {
+        expect(ST.backdateSeconds(1_000_000, 0, 0)).toBe(0);
+        expect(ST.backdateSeconds(1_000_000, 700_000, 0)).toBe(300);
+        expect(ST.backdateSeconds(1_000_000, 700_000, 999_000)).toBe(1);
+        expect(ST.backdateSeconds(10_000_000, 1, 0)).toBe(3600);
+    });
+
+    test("week average names its basis and the work share is labelled for what it is", () => {
+        const w = ST.parseWeek({ total_seconds: 4 * 3600, daily_average_seconds: 3600, recorded_days: 5, average_days: 4 });
+        expect(ST.weekAverageText(w)).toBe("Daily average 1h over 4 days");
+        expect(ST.weekAverageText(ST.parseWeek({ daily_average_seconds: 3600, recorded_days: 1 }))).toBe("Daily average 1h over 1 day");
+        expect(ST.weekAverageText(ST.parseWeek({ daily_average_seconds: 3600, average_days: 7 }))).toBe("Daily average 1h");
+        expect(ST.weekAverageText(ST.emptyWeek())).toBe("Last 7 days");
+        expect(ST.kpiStats("day", ST.emptyDay(), ST.emptyWeek())[0].label).toBe("Work");
+        expect(ST.RULE_TEXT).toContain("5 min");
+    });
 });
