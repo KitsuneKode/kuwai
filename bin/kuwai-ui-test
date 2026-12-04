@@ -108,6 +108,8 @@ def main():
                 stub.write_text('#!/bin/sh\nexit 99\n')
                 stub.chmod(0o755)
         shutil.copy2(root/'bin/kuwai-settings', helpers/'kuwai-settings')
+        if args.case == 'notes-editor':
+            shutil.copy2(root/'bin/kuwai-render', helpers/'kuwai-render')
         if args.case == 'pillstates':
             (helpers/'shuush').write_text('#!/bin/sh\ncase "$1 $2" in\n"caps "*) echo \'{"probe_ok":true,"caps":{"take_identity":true,"sensitive_field":true}}\' ;;\n"mic --json") cat /run/test/mic.json ;;\n*) exit 0 ;;\nesac\n')
             (helpers/'shuush').chmod(0o755)

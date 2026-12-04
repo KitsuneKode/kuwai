@@ -626,3 +626,84 @@ export function count(rows) {
     }
     return { all, done };
 }
+
+/**
+ * An open fence left with blocks after it is closed, so the file reads back as the editor showed it.
+ * @param {string} raw
+ */
+export function sealed(raw) {
+    const i = classify(raw);
+    if (i.kind !== "code" || i.closed) return raw;
+    const nl = raw.indexOf("\n");
+    const f = fenceOf((nl < 0 ? raw : raw.slice(0, nl)).replace(/\r$/, ""));
+    const fence = f ? f.char.repeat(f.size) : "```";
+    const cr = nl > 0 && raw[nl - 1] === "\r" ? "\r" : "";
+    if (nl >= 0 && /\n\r?$/.test(raw) && raw.length > nl + 1) return raw + fence + cr;
+    return raw + cr + "\n" + fence + cr;
+}
+
+/**
+ * What one Tab is inside a code block: a tab if its lines use tabs, else the narrowest indent it has (4 spaces if none).
+ * @param {string} raw
+ */
+export function tabUnit(raw) {
+    const i = classify(raw);
+    let least = 0;
+    for (const line of i.body.split("\n")) {
+        if (line.startsWith("\t")) return "\t";
+        const n = (/^ */.exec(line) || [""])[0].length;
+        if (n > 0 && n < line.length && (!least || n < least)) least = n;
+    }
+    return " ".repeat(least >= 2 && least <= 8 ? least : 4);
+}
+
+/**
+ * Tab and Shift+Tab inside a code block. `a`..`b` is the selection in raw; with none, Tab indents at the caret.
+ * A selection over lines, or Shift+Tab, indents or outdents each line it touches. The fences never move.
+ * @param {string} raw @param {number} a @param {number} b @param {boolean} back
+ * @returns {{ raw: string, a: number, b: number }}
+ */
+export function codeTab(raw, a, b, back) {
+    const i = classify(raw);
+    const lo = Math.max(i.start, Math.min(a, b)), hi = Math.max(i.start, Math.max(a, b));
+    const unit = tabUnit(raw);
+    if (i.kind !== "code" || i.start > raw.length) return { raw, a, b };
+    const end = i.start + i.body.length;
+    if (!back && lo === hi) {
+        const at = Math.min(lo, end);
+        return { raw: raw.slice(0, at) + unit + raw.slice(at), a: at + unit.length, b: at + unit.length };
+    }
+    const first = Math.max(i.start, raw.lastIndexOf("\n", Math.min(lo, end) - 1) + 1);
+    const last = Math.min(hi > lo && raw[hi - 1] === "\n" ? hi - 1 : hi, end);
+    /** @type {{ at: number, cut: number, add: number }[]} */
+    const edits = [];
+    for (let at = first; at <= last;) {
+        const stop = raw.indexOf("\n", at);
+        const lineEnd = stop < 0 || stop > end ? end : stop;
+        const line = raw.slice(at, lineEnd);
+        if (back) {
+            const cut = line.startsWith("\t") ? 1 : Math.min(unit === "\t" ? 4 : unit.length, (/^ */.exec(line) || [""])[0].length);
+            if (cut) edits.push({ at, cut, add: 0 });
+        } else if (line.length) {
+            edits.push({ at, cut: 0, add: unit.length });
+        }
+        if (lineEnd >= end) break;
+        at = lineEnd + 1;
+    }
+    let out = "", from = 0;
+    for (const e of edits) {
+        out += raw.slice(from, e.at) + (e.add ? unit : "");
+        from = e.at + e.cut;
+    }
+    out += raw.slice(from);
+    const move = (/** @type {number} */ p) => {
+        let q = p;
+        for (const e of edits) {
+            if (e.add && p >= e.at && !(p === e.at && p === lo && lo !== hi)) q += e.add;
+            if (e.cut && p > e.at) q -= Math.min(e.cut, p - e.at);
+        }
+        return q;
+    };
+    const na = move(a), nb = move(b);
+    return { raw: out, a: Math.max(0, Math.min(out.length, na)), b: Math.max(0, Math.min(out.length, nb)) };
+}

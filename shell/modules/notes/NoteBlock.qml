@@ -1,7 +1,10 @@
 import QtQuick
 import qs.config
 import qs.components
+import qs.components.ui as Ui
+import qs.services
 import "blocks.mjs" as B
+import "code.mjs" as C
 
 FocusScope {
     id: block
@@ -16,6 +19,14 @@ FocusScope {
     readonly property bool editing: !!host && host.editing && host.cur === index
     readonly property bool picked: !!host && host.blockSel && index >= host.selLow && index <= host.selHigh
     property Item live: null
+    readonly property bool coded: kind === "code"
+    readonly property bool pressing: area.pressed
+    property var lit: null
+    property string litKey: ""
+    property bool copied: false
+    readonly property string codeLabel: !coded ? "" : C.isMermaid(info.lang) ? "Mermaid" : C.label(info.lang, lit ? lit.name : "")
+    readonly property bool drawn: coded && !editing && !!lit && lit.image !== "" && diagram.status === Image.Ready
+    readonly property real headH: coded && !editing ? Theme.sp(28) : 0
 
     readonly property int px: kind === "heading" ? Theme.sp(info.level === 1 ? Theme.tTitle2 : info.level === 2 ? Theme.tTitle3 : info.level === 3 ? Theme.tHeadline : Theme.tCallout)
         : boxed ? Theme.sp(Theme.tSub) : Theme.sp(Theme.tCallout)
@@ -31,16 +42,52 @@ FocusScope {
     readonly property real lineH: metrics.height
 
     readonly property var inks: host ? { link: host.ink.link, code: host.ink.code, mono: host.ink.mono, faint: host.ink.faint, bold: boldFamily } : {}
+    readonly property var plainCode: coded && !editing && host ? B.renderCode(raw) : null
     readonly property var shown: editing || !host ? null
-        : kind === "code" ? B.renderCode(raw)
+        : coded ? (lit && lit.html ? { html: C.wrap(lit.html), map: plainCode.map } : plainCode)
         : kind === "table" ? B.renderTable(raw, inks, { edge: host.css(Theme.edge(2)), pad: Theme.s1 })
         : kind === "divider" ? null
         : B.render(info.body, inks)
 
     width: ListView.view ? ListView.view.width : 0
-    height: Math.max(Theme.sp(Theme.s5), topGap + body.height + pad * 2 + Theme.s1)
+    height: Math.max(Theme.sp(Theme.s5), topGap + headH + body.height + pad * 2 + Theme.s1)
+
+    function shade() {
+        const h = host ? host.highlighter : null;
+        if (!coded || editing || !h) {
+            if (lit) lit = null;
+            litKey = "";
+            return;
+        }
+        const text = C.source(info.body);
+        const key = C.keyOf(info.lang, text);
+        litKey = key;
+        const got = h.look(key);
+        if (got !== lit) lit = got;
+        if (!got) h.want(key, info.lang, text);
+    }
+    function copyCode() {
+        Clipboard.copyText(C.source(info.body));
+        copied = true;
+        copiedTimer.restart();
+    }
+    Component.onCompleted: shade()
+    onEditingChanged: shade()
+    onIndexChanged: shade()
+    ListView.onReused: shade()
+    Connections {
+        target: block.host ? block.host.highlighter : null
+        enabled: block.litKey !== ""
+        function onReady(key) { if (key === block.litKey) block.shade(); }
+    }
+    Timer {
+        id: copiedTimer
+        interval: Theme.flashFadeMs
+        onTriggered: block.copied = false
+    }
 
     function sourceAt(x, y) {
+        if (drawn) return info.start;
         if (!shown || kind === "table") return 0;
         const p = view.mapFromItem(block, x, y);
         const at = B.sourceAt(shown.map, view.positionAt(p.x, p.y));
@@ -76,7 +123,7 @@ FocusScope {
         x: 0
         y: block.topGap
         width: parent.width - Theme.s3
-        height: body.height + block.pad * 2
+        height: block.headH + body.height + block.pad * 2
         radius: Theme.r1
         color: Theme.wash(1)
         border.width: 1
@@ -150,9 +197,21 @@ FocusScope {
     Item {
         id: body
         x: block.inset
-        y: block.topGap + block.pad
+        y: block.topGap + block.pad + block.headH
         width: Math.max(Theme.sp(40), block.width - x - Theme.s3 - block.pad)
-        height: Math.max(block.lineH, block.editing ? (block.live ? block.live.height : block.lineH) : block.kind === "divider" ? block.lineH : view.height)
+        height: Math.max(block.lineH, block.editing ? (block.live ? block.live.height : block.lineH) : block.kind === "divider" ? block.lineH : block.drawn ? diagram.height : view.height)
+
+        Image {
+            id: diagram
+            visible: block.drawn
+            width: Math.min(parent.width, implicitWidth > 0 ? implicitWidth / 2 : parent.width)
+            height: implicitWidth > 0 ? width * implicitHeight / implicitWidth : 0
+            asynchronous: true
+            fillMode: Image.PreserveAspectFit
+            source: block.coded && !block.editing && block.lit && block.lit.image ? "file://" + block.lit.image : ""
+            Accessible.role: Accessible.Graphic
+            Accessible.name: "Mermaid diagram"
+        }
 
         Rectangle {
             visible: block.kind === "divider" && !block.editing
@@ -163,13 +222,13 @@ FocusScope {
         }
         TextEdit {
             id: view
-            visible: !block.editing && block.kind !== "divider"
+            visible: !block.editing && block.kind !== "divider" && !block.drawn
             width: parent.width
             readOnly: true
             activeFocusOnPress: false
             selectByMouse: false
             textFormat: TextEdit.RichText
-            wrapMode: block.kind === "code" ? TextEdit.WrapAnywhere : TextEdit.Wrap
+            wrapMode: TextEdit.Wrap
             text: block.shown ? block.shown.html : ""
             color: block.ink
             font.family: block.family
@@ -180,7 +239,7 @@ FocusScope {
             font.strikeout: block.kind === "task" && block.info.done
             renderType: Text.NativeRendering
             Accessible.role: Accessible.StaticText
-            Accessible.name: block.kind === "divider" ? "Divider" : block.kind === "code" ? "Code: " + block.info.body : block.info.body
+            Accessible.name: block.kind === "divider" ? "Divider" : block.kind === "code" ? (block.codeLabel || "Code") + ": " + block.info.body : block.info.body
         }
         Loader {
             active: block.editing
@@ -193,7 +252,7 @@ FocusScope {
                 property bool quiet: false
                 width: parent ? parent.width : 0
                 readOnly: !block.host || !block.host.ready
-                wrapMode: block.kind === "code" || block.kind === "table" ? TextEdit.WrapAnywhere : TextEdit.Wrap
+                wrapMode: block.kind === "table" ? TextEdit.WrapAnywhere : TextEdit.Wrap
                 textFormat: TextEdit.PlainText
                 selectByMouse: false
                 persistentSelection: true
@@ -226,7 +285,10 @@ FocusScope {
         }
     }
 
-    onRawChanged: if (live) host.sync(index, live)
+    onRawChanged: {
+        if (live) host.sync(index, live);
+        shade();
+    }
 
     MouseArea {
         id: area
@@ -248,6 +310,7 @@ FocusScope {
         onPositionChanged: m => {
             if (!pressed) { overLink = block.linkAt(m.x, m.y) !== ""; return; }
             if (link !== "") return;
+            block.host.dragged(block, mapToItem(block.host, m.x, m.y).y);
             const row = block.host.rowAt(mapToItem(block.host.content, m.x, m.y).y);
             if (row !== block.index && row >= 0) { spanning = true; block.host.span(block.index, row); return; }
             if (spanning) { spanning = false; block.host.place(block.index, block.sourceAt(m.x, m.y)); }
@@ -256,7 +319,9 @@ FocusScope {
         onReleased: m => {
             if (link !== "" && block.linkAt(m.x, m.y) === link) block.host.followLink(link);
             link = "";
+            block.host.dropped();
         }
+        onCanceled: block.host.dropped()
         onDoubleClicked: if (block.live) block.live.selectWord()
         Accessible.ignored: true
     }
@@ -271,5 +336,35 @@ FocusScope {
         cursorShape: Qt.PointingHandCursor
         onClicked: block.host.toggle(block.index)
         Accessible.ignored: true
+    }
+
+    Item {
+        id: head
+        visible: block.headH > 0
+        x: block.inset
+        y: block.topGap + block.pad / 2
+        z: 2
+        width: body.width
+        height: block.headH
+        Label {
+            anchors { left: parent.left; right: copy.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+            elide: Text.ElideRight
+            text: block.codeLabel
+            size: Theme.tCaption
+            weight: Theme.wMedium
+            color: Theme.textTertiary
+        }
+        Ui.Button {
+            id: copy
+            anchors { right: parent.right; rightMargin: -Theme.s1; verticalCenter: parent.verticalCenter }
+            height: block.headH
+            width: height
+            kind: "quiet"
+            icon: block.copied ? "check" : "copy"
+            tone: block.copied ? Theme.green : Theme.textTertiary
+            size: Theme.tSub
+            label: block.copied ? "Copied" : "Copy code"
+            onClicked: block.copyCode()
+        }
     }
 }

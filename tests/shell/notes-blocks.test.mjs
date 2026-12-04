@@ -203,3 +203,85 @@ test("a big note parses and serialises fast", () => {
     expect(t1 - t0).toBeLessThan(200);
     expect(t2 - t1).toBeLessThan(100);
 });
+
+test("typing a fence and Enter opens a closed code block with the caret inside", () => {
+    for (const [line, fence] of [["```", "```"], ["```python", "```"], ["~~~sh", "~~~"], ["````md", "````"]]) {
+        const r = B.split(line, line.length);
+        expect(r.rows).toEqual([line + "\n\n" + fence]);
+        expect(r.caret).toBe(line.length + 1);
+        expect(B.classify(r.rows[0])).toMatchObject({ kind: "code", closed: true, body: "" });
+    }
+    expect(B.classify("```python").lang).toBe("python");
+    expect(B.classify("```python title=x").lang).toBe("python");
+});
+
+test("Enter inside a code block is a newline: the block never splits", () => {
+    const raw = "```js\nconst a = 1;\nconst b = 2;\n```";
+    for (let at = 6; at < raw.length; at++) expect(B.split(raw, at)).toBeNull();
+    expect(B.split("```\nunclosed", 6)).toBeNull();
+});
+
+test("a closing fence typed inside a block closes it where the file would", () => {
+    expect(B.parse("```\nabc\n```").length).toBe(1);
+    const typed = "```\nabc\n```\nmore\n```";
+    const parts = B.parse(typed).map(r => r.raw);
+    expect(parts).toEqual(["```\nabc\n```", "more", "```"]);
+    expect(B.serialise(B.parse(typed))).toBe(typed);
+    expect(B.parse("```\nabc\n``").length).toBe(1);
+    expect(B.classify("```\nabc\n``").closed).toBe(false);
+    expect(B.classify("```\nabc\n```").closed).toBe(true);
+    expect(B.classify("````\nabc\n```").closed).toBe(false);
+    expect(B.classify("~~~\nabc\n```").closed).toBe(false);
+});
+
+test("an open fence left with blocks after it is closed, nothing else is touched", () => {
+    expect(B.sealed("```")).toBe("```\n```");
+    expect(B.sealed("```js")).toBe("```js\n```");
+    expect(B.sealed("```js\nx = 1")).toBe("```js\nx = 1\n```");
+    expect(B.sealed("```js\nx = 1\n")).toBe("```js\nx = 1\n```");
+    expect(B.sealed("```js\n")).toBe("```js\n\n```");
+    expect(B.sealed("~~~~\nx")).toBe("~~~~\nx\n~~~~");
+    expect(B.sealed("```\r\nx\r\n")).toBe("```\r\nx\r\n```\r");
+    for (const keep of ["```\nx\n```", "plain", "", "- item", "| a |\n|---|"]) expect(B.sealed(keep)).toBe(keep);
+    for (const raw of ["```", "```js\nx", "```js\nx\n"]) expect(B.classify(B.sealed(raw)).closed).toBe(true);
+});
+
+test("the / menu's Code wraps the line and puts the caret inside", () => {
+    expect(B.convert("", "code", 0)).toEqual({ raw: "```\n\n```", caret: 4, rest: null });
+    const c = B.convert("print(1)", "code", 3);
+    expect(c.raw).toBe("```\nprint(1)\n```");
+    expect(c.caret).toBe(7);
+    expect(B.classify(c.raw)).toMatchObject({ kind: "code", closed: true, body: "print(1)" });
+});
+
+test("Tab inside code indents with the block's own unit; Shift+Tab outdents; fences stay", () => {
+    expect(B.tabUnit("```\nx\n```")).toBe("    ");
+    expect(B.tabUnit("```\nif x:\n  y\n```")).toBe("  ");
+    expect(B.tabUnit("```\nif x:\n\ty\n```")).toBe("\t");
+    const raw = "```py\nif x:\n    y = 1\nz\n```";
+    const at = raw.indexOf("z");
+    expect(B.codeTab(raw, at, at, false)).toEqual({ raw: "```py\nif x:\n    y = 1\n    z\n```", a: at + 4, b: at + 4 });
+    const lines = B.codeTab(raw, 6, at + 1, false);
+    expect(lines.raw).toBe("```py\n    if x:\n        y = 1\n    z\n```");
+    expect(lines.raw.slice(lines.a, lines.b)).toBe("    if x:\n        y = 1\n    z");
+    const back = B.codeTab(lines.raw, lines.a, lines.b, true);
+    expect(back.raw).toBe(raw);
+    expect(back.raw.slice(back.a, back.b)).toBe("if x:\n    y = 1\nz");
+    const caret = raw.indexOf("y =");
+    const out = B.codeTab(raw, caret, caret, true);
+    expect(out.raw).toBe("```py\nif x:\ny = 1\nz\n```");
+    expect(out.a).toBe(caret - 4);
+    expect(B.codeTab(raw, 0, 0, true).raw).toBe(raw);
+    expect(B.codeTab(raw, 2, 2, false).raw.startsWith("```py\n")).toBe(true);
+    expect(B.codeTab("plain", 0, 0, false)).toEqual({ raw: "plain", a: 0, b: 0 });
+});
+
+test("a note with code blocks round-trips, and so does every block on its own", () => {
+    const note = "intro\n```python\ndef f():\n\treturn 1\n```\n\n```sh\necho \"$HOME\" | grep x\n```\n```mermaid\ngraph TD\n  A --> B\n```\nend\n";
+    expect(roundTrip(note)).toBe(note);
+    expect(roundTrip(note.replace(/\n/g, "\r\n"))).toBe(note.replace(/\n/g, "\r\n"));
+    const rows = B.parse(note);
+    expect(rows.map(r => B.classify(r.raw).kind)).toEqual(["paragraph", "code", "blank", "code", "code", "paragraph", "blank"]);
+    expect(rows.map(r => B.classify(r.raw).lang).filter(Boolean)).toEqual(["python", "sh", "mermaid"]);
+    for (const r of rows) expect(B.serialise([r])).toBe(r.raw);
+});

@@ -74695,6 +74695,441 @@
      ]
     }
    ]
+  },
+  {
+   "id": "notes/code",
+   "name": "notes",
+   "panel": "../notes/NotesPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notes",
+     "notes",
+     [
+      {
+       "name": "inbox.md",
+       "path": "/home/test/Notes/inbox.md",
+       "title": "Inbox",
+       "mtime": "@now-3600000ms",
+       "exists": true,
+       "isInbox": true,
+       "isToday": false
+      },
+      {
+       "name": "2026-12-05.md",
+       "path": "/home/test/Notes/2026-12-05.md",
+       "title": "Today",
+       "mtime": 0,
+       "exists": false,
+       "isInbox": false,
+       "isToday": true
+      },
+      {
+       "name": "week-plan.md",
+       "path": "/home/test/Notes/week-plan.md",
+       "title": "Week plan",
+       "mtime": "@now-300000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "groceries.md",
+       "path": "/home/test/Notes/groceries.md",
+       "title": "Groceries",
+       "mtime": "@now-86400000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "reading.md",
+       "path": "/home/test/Notes/reading.md",
+       "title": "Reading",
+       "mtime": "@now-259200000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      }
+     ]
+    ],
+    [
+     "Notes",
+     "shown",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "calls": [
+      [
+       "highlighter.take",
+       [
+        "python",
+        "def migrate(db, *, dry_run=False):\n    \"\"\"Move every unfinished job to the new table.\"\"\"\n    for row in db.query(\"SELECT * FROM jobs\"):\n        if row.state != \"done\" and not dry_run:\n            db.insert(\"jobs_v2\", row)  # keeps the id\n    return len(db) > 0",
+        {
+         "name": "Python",
+         "html": "<span style=\"color:#ff7ab2\">def</span> <span style=\"color:#67b7a4\">migrate</span><span style=\"color:#a0a0a8\">(</span>db<span style=\"color:#a0a0a8\">,</span> *<span style=\"color:#a0a0a8\">,</span> dry_run=<span style=\"color:#ff7ab2\">False</span><span style=\"color:#a0a0a8\">)</span><span style=\"color:#a0a0a8\">:</span><br>    <span style=\"color:#ff8170\">&quot;&quot;&quot;Move every unfinished job to the new table.&quot;&quot;&quot;</span><br>    <span style=\"color:#ff7ab2\">for</span> row in db.query<span style=\"color:#a0a0a8\">(</span><span style=\"color:#ff8170\">&quot;</span><span style=\"color:#ff8170\">SELECT * FROM jobs</span><span style=\"color:#ff8170\">&quot;</span><span style=\"color:#a0a0a8\">)</span><span style=\"color:#a0a0a8\">:</span><br>        <span style=\"color:#ff7ab2\">if</span> row.state != <span style=\"color:#ff8170\">&quot;</span><span style=\"color:#ff8170\">done</span><span style=\"color:#ff8170\">&quot;</span> and not dry_run<span style=\"color:#a0a0a8\">:</span><br>            db.insert<span style=\"color:#a0a0a8\">(</span><span style=\"color:#ff8170\">&quot;</span><span style=\"color:#ff8170\">jobs_v2</span><span style=\"color:#ff8170\">&quot;</span><span style=\"color:#a0a0a8\">,</span> row<span style=\"color:#a0a0a8\">)</span>  <span style=\"color:#7f8c98\"># keeps the id</span><br>    <span style=\"color:#ff7ab2\">return</span> <span style=\"color:#b281eb\">len</span><span style=\"color:#a0a0a8\">(</span>db<span style=\"color:#a0a0a8\">)</span> &gt; <span style=\"color:#d9c97c\">0</span>"
+        }
+       ]
+      ],
+      [
+       "highlighter.take",
+       [
+        "sh",
+        "sudo systemctl restart worker.service && journalctl -u worker -f | grep --line-buffered \"ready\"",
+        {
+         "name": "Bash",
+         "html": "sudo systemctl restart worker.service &amp;&amp; journalctl -u worker -f <span style=\"color:#a0a0a8\">|</span> grep --line-buffered <span style=\"color:#ff8170\">&quot;ready&quot;</span>"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "after": {
+      "activePath": "/home/test/Notes/week-plan.md"
+     },
+     "calls": [
+      [
+       "adopt",
+       [
+        "# Deploy notes\n\nRun the migration first, then restart the worker.\n```python\ndef migrate(db, *, dry_run=False):\n    \"\"\"Move every unfinished job to the new table.\"\"\"\n    for row in db.query(\"SELECT * FROM jobs\"):\n        if row.state != \"done\" and not dry_run:\n            db.insert(\"jobs_v2\", row)  # keeps the id\n    return len(db) > 0\n```\nThen the service, and watch it come back:\n```sh\nsudo systemctl restart worker.service && journalctl -u worker -f | grep --line-buffered \"ready\"\n```\n- [ ] Tell the team once it says ready\n",
+        false
+       ]
+      ]
+     ]
+    },
+    {
+     "calls": [
+      [
+       "editor.place",
+       [
+        1,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notes/code-caret",
+   "name": "notes",
+   "panel": "../notes/NotesPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notes",
+     "notes",
+     [
+      {
+       "name": "inbox.md",
+       "path": "/home/test/Notes/inbox.md",
+       "title": "Inbox",
+       "mtime": "@now-3600000ms",
+       "exists": true,
+       "isInbox": true,
+       "isToday": false
+      },
+      {
+       "name": "2026-12-05.md",
+       "path": "/home/test/Notes/2026-12-05.md",
+       "title": "Today",
+       "mtime": 0,
+       "exists": false,
+       "isInbox": false,
+       "isToday": true
+      },
+      {
+       "name": "week-plan.md",
+       "path": "/home/test/Notes/week-plan.md",
+       "title": "Week plan",
+       "mtime": "@now-300000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "groceries.md",
+       "path": "/home/test/Notes/groceries.md",
+       "title": "Groceries",
+       "mtime": "@now-86400000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "reading.md",
+       "path": "/home/test/Notes/reading.md",
+       "title": "Reading",
+       "mtime": "@now-259200000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      }
+     ]
+    ],
+    [
+     "Notes",
+     "shown",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "calls": [
+      [
+       "highlighter.take",
+       [
+        "python",
+        "def migrate(db, *, dry_run=False):\n    \"\"\"Move every unfinished job to the new table.\"\"\"\n    for row in db.query(\"SELECT * FROM jobs\"):\n        if row.state != \"done\" and not dry_run:\n            db.insert(\"jobs_v2\", row)  # keeps the id\n    return len(db) > 0",
+        {
+         "name": "Python",
+         "html": "<span style=\"color:#ff7ab2\">def</span> <span style=\"color:#67b7a4\">migrate</span><span style=\"color:#a0a0a8\">(</span>db<span style=\"color:#a0a0a8\">,</span> *<span style=\"color:#a0a0a8\">,</span> dry_run=<span style=\"color:#ff7ab2\">False</span><span style=\"color:#a0a0a8\">)</span><span style=\"color:#a0a0a8\">:</span><br>    <span style=\"color:#ff8170\">&quot;&quot;&quot;Move every unfinished job to the new table.&quot;&quot;&quot;</span><br>    <span style=\"color:#ff7ab2\">for</span> row in db.query<span style=\"color:#a0a0a8\">(</span><span style=\"color:#ff8170\">&quot;</span><span style=\"color:#ff8170\">SELECT * FROM jobs</span><span style=\"color:#ff8170\">&quot;</span><span style=\"color:#a0a0a8\">)</span><span style=\"color:#a0a0a8\">:</span><br>        <span style=\"color:#ff7ab2\">if</span> row.state != <span style=\"color:#ff8170\">&quot;</span><span style=\"color:#ff8170\">done</span><span style=\"color:#ff8170\">&quot;</span> and not dry_run<span style=\"color:#a0a0a8\">:</span><br>            db.insert<span style=\"color:#a0a0a8\">(</span><span style=\"color:#ff8170\">&quot;</span><span style=\"color:#ff8170\">jobs_v2</span><span style=\"color:#ff8170\">&quot;</span><span style=\"color:#a0a0a8\">,</span> row<span style=\"color:#a0a0a8\">)</span>  <span style=\"color:#7f8c98\"># keeps the id</span><br>    <span style=\"color:#ff7ab2\">return</span> <span style=\"color:#b281eb\">len</span><span style=\"color:#a0a0a8\">(</span>db<span style=\"color:#a0a0a8\">)</span> &gt; <span style=\"color:#d9c97c\">0</span>"
+        }
+       ]
+      ],
+      [
+       "highlighter.take",
+       [
+        "sh",
+        "sudo systemctl restart worker.service && journalctl -u worker -f | grep --line-buffered \"ready\"",
+        {
+         "name": "Bash",
+         "html": "sudo systemctl restart worker.service &amp;&amp; journalctl -u worker -f <span style=\"color:#a0a0a8\">|</span> grep --line-buffered <span style=\"color:#ff8170\">&quot;ready&quot;</span>"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "after": {
+      "activePath": "/home/test/Notes/week-plan.md"
+     },
+     "calls": [
+      [
+       "adopt",
+       [
+        "# Deploy notes\n\nRun the migration first, then restart the worker.\n```python\ndef migrate(db, *, dry_run=False):\n    \"\"\"Move every unfinished job to the new table.\"\"\"\n    for row in db.query(\"SELECT * FROM jobs\"):\n        if row.state != \"done\" and not dry_run:\n            db.insert(\"jobs_v2\", row)  # keeps the id\n    return len(db) > 0\n```\nThen the service, and watch it come back:\n```sh\nsudo systemctl restart worker.service && journalctl -u worker -f | grep --line-buffered \"ready\"\n```\n- [ ] Tell the team once it says ready\n",
+        false
+       ]
+      ]
+     ]
+    },
+    {
+     "calls": [
+      [
+       "editor.place",
+       [
+        3,
+        40
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notes/code-plain",
+   "name": "notes",
+   "panel": "../notes/NotesPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notes",
+     "notes",
+     [
+      {
+       "name": "inbox.md",
+       "path": "/home/test/Notes/inbox.md",
+       "title": "Inbox",
+       "mtime": "@now-3600000ms",
+       "exists": true,
+       "isInbox": true,
+       "isToday": false
+      },
+      {
+       "name": "2026-12-05.md",
+       "path": "/home/test/Notes/2026-12-05.md",
+       "title": "Today",
+       "mtime": 0,
+       "exists": false,
+       "isInbox": false,
+       "isToday": true
+      },
+      {
+       "name": "week-plan.md",
+       "path": "/home/test/Notes/week-plan.md",
+       "title": "Week plan",
+       "mtime": "@now-300000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "groceries.md",
+       "path": "/home/test/Notes/groceries.md",
+       "title": "Groceries",
+       "mtime": "@now-86400000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "reading.md",
+       "path": "/home/test/Notes/reading.md",
+       "title": "Reading",
+       "mtime": "@now-259200000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      }
+     ]
+    ],
+    [
+     "Notes",
+     "shown",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "after": {
+      "activePath": "/home/test/Notes/week-plan.md"
+     },
+     "calls": [
+      [
+       "adopt",
+       [
+        "# Deploy notes\n\nRun the migration first, then restart the worker.\n```python\ndef migrate(db, *, dry_run=False):\n    \"\"\"Move every unfinished job to the new table.\"\"\"\n    for row in db.query(\"SELECT * FROM jobs\"):\n        if row.state != \"done\" and not dry_run:\n            db.insert(\"jobs_v2\", row)  # keeps the id\n    return len(db) > 0\n```\nThen the service, and watch it come back:\n```sh\nsudo systemctl restart worker.service && journalctl -u worker -f | grep --line-buffered \"ready\"\n```\n- [ ] Tell the team once it says ready\n",
+        false
+       ]
+      ]
+     ]
+    },
+    {
+     "calls": [
+      [
+       "editor.place",
+       [
+        1,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notes/mermaid",
+   "name": "notes",
+   "panel": "../notes/NotesPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notes",
+     "notes",
+     [
+      {
+       "name": "inbox.md",
+       "path": "/home/test/Notes/inbox.md",
+       "title": "Inbox",
+       "mtime": "@now-3600000ms",
+       "exists": true,
+       "isInbox": true,
+       "isToday": false
+      },
+      {
+       "name": "2026-12-05.md",
+       "path": "/home/test/Notes/2026-12-05.md",
+       "title": "Today",
+       "mtime": 0,
+       "exists": false,
+       "isInbox": false,
+       "isToday": true
+      },
+      {
+       "name": "week-plan.md",
+       "path": "/home/test/Notes/week-plan.md",
+       "title": "Week plan",
+       "mtime": "@now-300000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "groceries.md",
+       "path": "/home/test/Notes/groceries.md",
+       "title": "Groceries",
+       "mtime": "@now-86400000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "reading.md",
+       "path": "/home/test/Notes/reading.md",
+       "title": "Reading",
+       "mtime": "@now-259200000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      }
+     ]
+    ],
+    [
+     "Notes",
+     "shown",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "calls": [
+      [
+       "highlighter.take",
+       [
+        "mermaid",
+        "flowchart LR\n  dev[Branch] --> pr{Review}\n  pr -->|approved| main[Main]\n  pr -->|changes| dev\n  main --> stable((Stable))",
+        {
+         "name": "Mermaid",
+         "html": "<span style=\"color:#ff7ab2\">flowchart</span> <span style=\"color:#ff7ab2\">LR</span><br>  dev<span style=\"color:#a0a0a8\">[</span>Branch<span style=\"color:#a0a0a8\">]</span> <span style=\"color:#b281eb\">--&gt;</span> pr<span style=\"color:#a0a0a8\">{</span>Review<span style=\"color:#a0a0a8\">}</span><br>  pr <span style=\"color:#b281eb\">--&gt;</span><span style=\"color:#ff8170\">|approved|</span> main<span style=\"color:#a0a0a8\">[</span>Main<span style=\"color:#a0a0a8\">]</span><br>  pr <span style=\"color:#b281eb\">--&gt;</span><span style=\"color:#ff8170\">|changes|</span> dev<br>  main <span style=\"color:#b281eb\">--&gt;</span> stable<span style=\"color:#a0a0a8\">((</span>Stable<span style=\"color:#a0a0a8\">))</span>"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "after": {
+      "activePath": "/home/test/Notes/week-plan.md"
+     },
+     "calls": [
+      [
+       "adopt",
+       [
+        "# Release flow\n\n```mermaid\nflowchart LR\n  dev[Branch] --> pr{Review}\n  pr -->|approved| main[Main]\n  pr -->|changes| dev\n  main --> stable((Stable))\n```\nA branch reaches stable only through review.\n",
+        false
+       ]
+      ]
+     ]
+    },
+    {
+     "calls": [
+      [
+       "editor.place",
+       [
+        1,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
   }
  ]
 }

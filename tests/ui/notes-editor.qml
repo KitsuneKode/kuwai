@@ -13,6 +13,7 @@ ShellRoot {
         color: Theme.glassSolid
         property string saved: ""
         property bool timing: false
+        property int closed: 0
         NoteEditor {
             id: spare
             visible: false
@@ -25,9 +26,11 @@ ShellRoot {
             anchors.margins: 12
             ready: true
             name: "Note"
-            keys: e => false
+            keys: e => { if (e.key === Qt.Key_Escape) { scene.closed++; return true; } return false; }
+            highlighter: shades
             onChanged: if (!scene.timing) scene.saved = text()
         }
+        Highlighter { id: shades }
         TestCase { id: t; name: "NotesEditor"; when: false }
         function fail(reason) { console.log("UI_SMOKE_FAILED: " + reason); Qt.quit(); }
         function expectText(want, what) {
@@ -40,6 +43,141 @@ ShellRoot {
         function type(s) { for (const c of s) t.keyClick(c); }
         function key(k, mods) { t.keyClick(k, mods || Qt.NoModifier); }
         function row(i) { return ed.view.itemAtIndex(i); }
+        function until(test, ms) {
+            const end = Date.now() + ms;
+            while (!test() && Date.now() < end) t.wait(5);
+            return test();
+        }
+        function lit(i) { const r = row(i); return !!r && !!r.lit && r.lit.html !== ""; }
+        function codeChecks() {
+            ed.show("one\ntwo", false);
+            t.wait(30);
+            ed.place(0, 3);
+            t.wait(20);
+            key(Qt.Key_Return);
+            type("```python");
+            key(Qt.Key_Return);
+            if (!expectText("one\n```python\n\n```\ntwo", "```python and Enter made a closed Python block")) return false;
+            if (ed.cur !== 1 || !ed.live || ed.live.cursorPosition !== 10) { fail("the caret is not inside the new block (" + ed.cur + ", " + (ed.live && ed.live.cursorPosition) + ")"); return false; }
+            type("if x:");
+            key(Qt.Key_Return);
+            type("y");
+            if (!expectText("one\n```python\nif x:\ny\n```\ntwo", "Enter inside code is a newline")) return false;
+            key(Qt.Key_Home);
+            key(Qt.Key_Tab);
+            if (!expectText("one\n```python\nif x:\n    y\n```\ntwo", "Tab indented inside code")) return false;
+            if (ed.cur !== 1) { fail("Tab left the code block"); return false; }
+            key(Qt.Key_Backtab);
+            if (!expectText("one\n```python\nif x:\ny\n```\ntwo", "Shift+Tab outdented inside code")) return false;
+            key(Qt.Key_Escape);
+            if (ed.cur !== 2 || scene.closed !== 0 || !expectText("one\n```python\nif x:\ny\n```\ntwo", "Esc left the code block")) { fail("Esc did not leave the code block (" + ed.cur + ", closed " + scene.closed + ")"); return false; }
+            key(Qt.Key_Escape);
+            if (scene.closed !== 1) { fail("Esc outside code did not reach the panel"); return false; }
+
+            ed.show("```sh\nls\n```", false);
+            t.wait(30);
+            ed.place(0, 7);
+            t.wait(20);
+            key(Qt.Key_Down);
+            key(Qt.Key_Down);
+            if (!expectText("```sh\nls\n```\n", "↓ out of the last code block made a line after it")) return false;
+            if (ed.cur !== 1) { fail("↓ did not leave the last code block (" + ed.cur + ")"); return false; }
+
+            ed.show("```\nabc\n```\nend", false);
+            t.wait(30);
+            ed.place(0, 7);
+            t.wait(20);
+            key(Qt.Key_Return);
+            type("```");
+            if (ed.rows.length !== 3 || ed.cur !== 0) { fail("a closing fence typed inside did not close the block where the file would (" + ed.rows.length + " rows, caret in " + ed.cur + ")"); return false; }
+            if (!expectText("```\nabc\n```\n```\n```\nend", "the old closing fence became its own closed block")) return false;
+
+            ed.show("a\nb", false);
+            t.wait(30);
+            ed.place(0, 1);
+            t.wait(20);
+            key(Qt.Key_Return);
+            type("```js");
+            ed.place(2, 0);
+            t.wait(20);
+            if (!expectText("a\n```js\n```\nb", "an open fence was closed when the caret left it")) return false;
+
+            ed.show("x\n\ny", false);
+            t.wait(30);
+            ed.place(1, 0);
+            t.wait(20);
+            type("/code");
+            key(Qt.Key_Return);
+            if (ed.cur !== 1 || !ed.live || ed.live.cursorPosition !== 4) { fail("/ Code did not drop the caret inside (" + ed.cur + ", " + (ed.live && ed.live.cursorPosition) + ")"); return false; }
+            type("z");
+            if (!expectText("x\n```\nz\n```\ny", "/ Code asked nothing and made a block")) return false;
+
+            const note = "intro\n```python\ndef f():\n    return \"<b>\" & 1\n```\n```sh\necho \"$HOME\" | grep x\n```\n```mermaid\ngraph TD\n  A --> B\n```\nend";
+            ed.show(note, false);
+            let t0 = Date.now();
+            if (!until(() => lit(1) && lit(2) && lit(3), 5000)) { fail("the code blocks were never highlighted (" + shades.runs + " runs; " + [1, 2, 3].map(i => { const r = row(i); return !r ? "no row" : r.kind + "/" + r.editing + "/" + r.litKey + "/" + (r.lit ? r.lit.name + ":" + r.lit.html.length : "none"); }).join(", ") + ")"); return false; }
+            const firstMs = Date.now() - t0;
+            const runsFirst = shades.runs;
+            if (row(1).codeLabel !== "Python" || row(2).codeLabel !== "Shell" || row(3).codeLabel !== "Mermaid") { fail("labels: " + row(1).codeLabel + ", " + row(2).codeLabel + ", " + row(3).codeLabel); return false; }
+            if (row(1).shown.html.indexOf("<span style=\"color:#") < 0) { fail("the Python block is not coloured: " + row(1).shown.html); return false; }
+            if (row(1).shown.html.indexOf("&lt;b&gt;") < 0 || row(1).shown.html.indexOf("<b>") >= 0) { fail("the code's text was not escaped"); return false; }
+            if (row(3).drawn || row(3).lit.image !== "") { fail("a Mermaid diagram was drawn without mermaid-cli"); return false; }
+            if (ed.text() !== note) { fail("highlighting changed the note"); return false; }
+            ed.place(1, 12);
+            t.wait(30);
+            if (!row(1).editing || row(1).lit !== null || ed.live.text !== "```python\ndef f():\n    return \"<b>\" & 1\n```") { fail("the caret's code block did not show its raw text"); return false; }
+            const before = shades.runs;
+            for (let i = 0; i < 10; i++) t.keyClick("q");
+            t.wait(300);
+            if (shades.runs !== before) { fail("the helper ran while typing inside a code block"); return false; }
+            ed.place(4, 0);
+            if (!until(() => lit(1), 3000)) { fail("the block was not highlighted again after the caret left it"); return false; }
+            if (row(1).shown.html.indexOf("qqqqqqqqqq") < 0 || ed.text() !== note.replace("def f", "deqqqqqqqqqqf f")) { fail("the edited block's highlight is stale: " + JSON.stringify(ed.text())); return false; }
+            ed.show(note, false);
+            t.wait(30);
+            ed.show("x", false);
+            t.wait(30);
+            t0 = Date.now();
+            ed.show(note, false);
+            t.wait(1);
+            const cachedOk = lit(1) && lit(2) && lit(3);
+            const cachedMs = Date.now() - t0;
+            if (!cachedOk) { fail("a highlighted block was not served from the cache"); return false; }
+
+            const parts = ["# Twenty"];
+            for (let i = 0; i < 20; i++) parts.push(i % 2 ? "```sh\nfor f in *.txt; do echo \"$f " + i + "\"; done\n```" : "```python\ndef step_" + i + "(x):\n    return [y * " + i + " for y in x if y]\n```", "Some words between blocks " + i + ".");
+            const twenty = parts.join("\n");
+            const runs0 = shades.runs;
+            t0 = Date.now();
+            ed.show(twenty, false);
+            const built = () => { const out = []; for (let i = 0; i < ed.rows.length; i++) { const r = row(i); if (r && r.coded) out.push(i); } return out; };
+            if (!until(() => built().length > 0 && built().every(i => lit(i)), 5000)) { fail("the built blocks of a 20-block note were never all highlighted"); return false; }
+            const twentyShownMs = Date.now() - t0;
+            const shownBlocks = built().length;
+            t0 = Date.now();
+            for (let k = 0; k < 40 && ed.view.contentY < ed.view.contentHeight - ed.view.height; k++) { ed.view.contentY += 200; t.wait(16); }
+            if (!until(() => built().every(i => lit(i)), 5000)) { fail("blocks scrolled to were never highlighted"); return false; }
+            const twentyAllMs = Date.now() - t0;
+            if (ed.text() !== twenty) { fail("the 20-block note changed"); return false; }
+
+            const lines = [];
+            for (let i = 0; i < 200; i++) lines.push("line " + i);
+            ed.show(lines.join("\n"), false);
+            t.wait(50);
+            const r2 = row(2);
+            t.mousePress(r2, 4, r2.height / 2);
+            t.mouseMove(r2, 8, r2.height / 2 + 4);
+            const far = ed.mapToItem(r2, 8, ed.height + 30);
+            t.mouseMove(r2, far.x, far.y);
+            t.wait(400);
+            const scrolled = ed.view.contentY;
+            t.mouseRelease(r2, far.x, far.y);
+            if (scrolled <= 0 || !ed.blockSel || ed.selHigh <= 10) { fail("dragging past the bottom edge did not scroll and extend the selection (contentY " + scrolled + ", rows " + ed.selLow + "–" + ed.selHigh + ")"); return false; }
+            ed.place(0, 0);
+
+            console.log("NOTES_CODE_PERF " + JSON.stringify({ firstHighlightMs: firstMs, firstRuns: runsFirst, cachedMs: cachedMs, twentyBlocksBuilt: shownBlocks, twentyBuiltLitMs: twentyShownMs, twentyScrolledLitMs: twentyAllMs, twentyRuns: shades.runs - runs0, lastRunMs: shades.lastRunMs, dragScrolledPx: scrolled }));
+            return true;
+        }
         Timer {
             interval: 400; running: true
             onTriggered: scene.run()
@@ -153,6 +291,8 @@ ShellRoot {
             if (ed.cur !== 1 || !ed.live || ed.live.text !== "see [docs](https://example.com/a) now") { fail("a click did not open the block's Markdown (" + ed.cur + ")"); return; }
             if (ed.live.cursorPosition > 2) { fail("the click landed far from where it was (" + ed.live.cursorPosition + ")"); return; }
             if (ed.text() !== "x\nsee [docs](https://example.com/a) now" || scene.saved !== "a\nb\nc\nd") { fail("clicking into a block wrote something"); return; }
+
+            if (!scene.codeChecks()) return;
 
             ed.show("small\nnote\nhere", false);
             t.wait(30);

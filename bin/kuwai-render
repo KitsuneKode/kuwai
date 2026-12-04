@@ -2,6 +2,12 @@
 """Render clipboard text for kuwai's preview: what it is, and HTML that Qt's
 rich text can show.
 
+    kuwai-render --code            Notes' code blocks: one JSON request per line on
+        stdin ({"id", "lang", "text"}) until it closes, one {"id", "name",
+        "html"} per line on stdout (escaped text in coloured spans, <br>
+        between lines), then {"id", "image"} for each Mermaid block that
+        mermaid-cli could draw. Then it exits.
+
     kuwai-render < text            prints one JSON object:
         { "kind": "markdown" | "code" | "mermaid" | "text",
           "lang": "Python",           (code, and what the code in it is)
@@ -24,6 +30,7 @@ import sys
 
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
+from pygments.lexer import RegexLexer, bygroups
 from pygments.lexers import get_lexer_by_name, guess_lexer
 from pygments.style import Style
 from pygments.token import (Comment, Error, Generic, Keyword, Name, Number, Operator, Punctuation, String, Text,
@@ -74,6 +81,30 @@ CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cac
 MERMAID_START = re.compile(r"^\s*(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram(-v2)?|erDiagram|gantt|pie|mindmap|journey|gitGraph|timeline|quadrantChart|xychart-beta|block-beta)\b")
 
 
+class MermaidLexer(RegexLexer):
+    name = "Mermaid"
+    aliases = ["mermaid", "mmd"]
+    tokens = {
+        "root": [
+            (r"%%.*?$", Comment.Single),
+            (r"^(\s*)(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|gantt|pie|mindmap|journey"
+             r"|gitGraph|timeline|quadrantChart|xychart-beta|block-beta)\b", bygroups(Text, Keyword)),
+            (r"\b(TD|TB|BT|RL|LR)\b", Keyword.Constant),
+            (r"\b(subgraph|end|participant|actor|loop|alt|else|opt|par|and|note|over|of|left|right|class|state|section"
+             r"|title|dateFormat|axisFormat|click|style|classDef|linkStyle|direction|activate|deactivate|autonumber)\b",
+             Keyword),
+            (r'"[^"\n]*"', String),
+            (r"\|[^|\n]*\|", String),
+            (r"[-=.ox<>]*(-->|---|==>|-\.->|--x|--o|->>|-->>|-x|-\)|<<|>>|::|:::|\|\|--)[-=.ox<>]*", Name.Builtin),
+            (r"[\[\](){}]+", Punctuation),
+            (r"\d+(\.\d+)?", Number),
+            (r"[A-Za-z_][\w-]*", Name),
+            (r"\s+", Text),
+            (r".", Text),
+        ],
+    }
+
+
 def code_html(src, lexer, size=13):
     fmt = HtmlFormatter(style=STYLE, noclasses=True, nowrap=True)
     body = highlight(src.rstrip("\n"), lexer, fmt)
@@ -84,6 +115,8 @@ def code_html(src, lexer, size=13):
 
 def lexer_for(src, name=""):
     if name:
+        if name.lower() in MermaidLexer.aliases:
+            return MermaidLexer()
         try:
             return get_lexer_by_name(name)
         except ClassNotFound:
@@ -147,9 +180,12 @@ def mermaid(src):
         with open(src_file, "w") as f:
             f.write(src)
         try:
-            subprocess.run([mmdc, "-i", src_file, "-o", out, "-t", "dark", "-b", "transparent", "-w", "1400", "-s", "2"],
-                           capture_output=True, timeout=30, check=True)
+            guard = ["setpriv", "--pdeathsig", "TERM", "--"] if shutil.which("setpriv") else []
+            subprocess.run(guard + [mmdc, "-i", src_file, "-o", out, "-t", "dark", "-b", "transparent", "-w", "1400", "-s", "2"],
+                           capture_output=True, timeout=30, check=True, stdin=subprocess.DEVNULL)
         except (subprocess.SubprocessError, OSError):
+            return None
+        if not os.path.isfile(out):
             return None
     return out
 
@@ -255,6 +291,92 @@ def render_block(req):
     return BLOCK_STYLE + kuwai_md.render(text)
 
 
+CODE_LIMIT = 100000
+INK = {}
+
+
+def ink(ttype):
+    if ttype not in INK:
+        colour = STYLE.style_for_token(ttype).get("color") or ""
+        INK[ttype] = "" if colour.lower() in ("", STYLE.default_style.lstrip("#").lower()) else colour.lower()
+    return INK[ttype]
+
+
+def spans(tokens):
+    out = []
+    for ttype, value in tokens:
+        if not value:
+            continue
+        colour = ink(ttype)
+        text = "<br>".join(html.escape(part, quote=True) for part in value.split("\n"))
+        out.append(f'<span style="color:#{colour}">{text}</span>' if colour else text)
+    return "".join(out)
+
+
+def code_lexer(text, lang):
+    lexer = lexer_for(text, lang)
+    if lexer is None and not lang and MERMAID_START.match(text):
+        lexer = MermaidLexer()
+    if lexer is None and not lang and "\n" in text and len(text) > 40:
+        try:
+            g = guess_lexer(text)
+            if g.name not in ("Text only", "markdown", "Text output") and re.search(r"[{};()=<>]", text):
+                lexer = g
+        except ClassNotFound:
+            pass
+    return lexer
+
+
+def highlight_code(text, lang=""):
+    """One fenced block's inner text as Qt rich text: the same characters, escaped, coloured by kuwai's palette."""
+    text = str(text).replace("\r", "")
+    lang = str(lang or "").strip()
+    plain = "<br>".join(html.escape(part, quote=True) for part in text.split("\n"))
+    if len(text) > CODE_LIMIT:
+        return {"name": "", "html": plain}
+    lexer = code_lexer(text, lang)
+    if lexer is None:
+        return {"name": "", "html": plain}
+    lexer.stripnl = False
+    lexer.stripall = False
+    lexer.ensurenl = False
+    lexer.tabsize = 0
+    tokens = list(lexer.get_tokens(text))
+    if "".join(v for _, v in tokens) != text:
+        return {"name": lexer.name, "html": plain}
+    return {"name": lexer.name, "html": spans(tokens)}
+
+
+def is_mermaid(text, lang):
+    lang = str(lang or "").strip().lower()
+    return lang in MermaidLexer.aliases or (not lang and bool(MERMAID_START.match(str(text))))
+
+
+def code():
+    diagrams = []
+    for line in sys.stdin:
+        try:
+            req = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(req, dict):
+            continue
+        text, lang = str(req.get("text") or ""), str(req.get("lang") or "")
+        try:
+            out = {"id": req.get("id"), **highlight_code(text, lang)}
+        except Exception as e:
+            out = {"id": req.get("id"), "name": "", "html": "", "error": str(e)}
+        sys.stdout.write(json.dumps(out) + "\n")
+        sys.stdout.flush()
+        if is_mermaid(text, lang) and text.strip():
+            diagrams.append((req.get("id"), text.replace("\r", "")))
+    for ident, text in diagrams:
+        img = mermaid(text)
+        if img:
+            sys.stdout.write(json.dumps({"id": ident, "image": img}) + "\n")
+            sys.stdout.flush()
+
+
 def serve():
     """`kuwai-render --serve`: one JSON request per line on stdin
     ({"id", "kind", "text", "lang"}), one {"id", "html"} per line on stdout.
@@ -276,6 +398,9 @@ def serve():
 if __name__ == "__main__":
     if sys.argv[1:] == ["--serve"]:
         serve()
+        sys.exit(0)
+    if sys.argv[1:] == ["--code"]:
+        code()
         sys.exit(0)
     data = sys.stdin.buffer.read(262144).decode("utf-8", "replace")
     print(json.dumps(render(data)))

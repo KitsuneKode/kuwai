@@ -1,7 +1,6 @@
 import QtQuick
 import qs.config
 import qs.components
-import qs.components.ui as Ui
 
 Item {
     id: menu
@@ -32,9 +31,12 @@ Item {
     opacity: open ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
-    Ui.MenuSurface {
+    Elevation { target: menu; radius: Theme.r2; strength: 0.5 }
+    GlassCard {
         anchors.fill: parent
+        level: "solid"
         radius: Theme.r2
+        edgeColor: Theme.menuEdge
     }
     ListView {
         id: rows
