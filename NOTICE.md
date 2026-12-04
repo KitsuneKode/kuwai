@@ -12,6 +12,8 @@ Not covered by that license, and kept under their own terms:
 | Geist and Geist Mono | `shell/assets/fonts/` | SIL Open Font License 1.1 (its own `OFL.txt` there) |
 | Agent and tool logos (Anthropic, OpenAI, Gemini, …) | `shell/assets/brands/` | Trademarks of their owners, used only to identify each agent; no endorsement implied |
 | Kiro's mark | `shell/assets/brands/kiro.svg` | Drawn from T3 Code's `apps/web/src/components/Icons.tsx` (MIT, © 2026 T3 Tools Inc.); the mark is Kiro's |
+| Pi's mark | `shell/assets/brands/pi.svg` | Pi's badge from its press kit (pi.dev/press-kit, pi.dev/favicon.svg; the site and project are MIT, © Earendil Inc. & contributors), drawn in white; the mark is Pi's |
+| fx's mark | `shell/assets/brands/fx.svg` | fx's logo as Vercel Labs publishes it (fx.sh/brand/fx-logo-black.svg), drawn in white; fx's code is Apache-2.0, which grants no trademark rights: the mark is Vercel's, used only to identify fx |
 | Emoji names and keywords | `lib/lists/emoji.db` | Built from Unicode's emoji-test.txt and CLDR annotations: Unicode License v3 (unicode.org/license.txt) |
 | Nerd Font glyph names | `lib/lists/glyph.db` | Names from the Symbols Nerd Font (Nerd Fonts, MIT) |
 | System tuning drop-ins | `system/tune/etc/`, `system/tune/usr/lib/systemd/system-sleep/kuwai-sleep-stats` | Adapted from Omarchy (github.com/basecamp/omarchy, MIT, Copyright (c) David Heinemeier Hansson); each file names its source. See docs/OMARCHY-PORT.md |
