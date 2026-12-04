@@ -19,7 +19,6 @@ Singleton {
     property real micLevel: -1
     property real callLevel: -1
     property string asked: ""
-    property string noticeText: ""
 
     readonly property string status: feed.status
     readonly property bool active: Logic.active(status)
@@ -33,7 +32,9 @@ Singleton {
     readonly property var latest: Logic.latest(segments)
     readonly property var speakers: Logic.speakers(segments)
     readonly property bool sharing: !Notifs.shareKnown || Notifs.dndMute
-    readonly property bool notice: feed.notice && active
+    property string noticeDoneFor: ""
+    readonly property bool notice: feed.notice && active && noticeDoneFor !== feed.id
+    readonly property var noticeWords: Logic.noticeWords(feed.announces)
     readonly property string trouble: Logic.trackWords(feed.problemCode, feed.problem)
     readonly property bool summarizing: feed.summarizing !== ""
     readonly property var summary: feed.summary && feed.summaryFor === (feed.lastId || feed.id) ? feed.summary : null
@@ -112,7 +113,6 @@ Singleton {
         if (Logic.active(next.status) && !seenAt) seenAt = Date.now();
         if (!Logic.active(next.status)) { seenAt = 0; micLevel = -1; callLevel = -1; }
         if (Logic.active(was.status) && !Logic.active(next.status)) listSoon.restart();
-        if (next.notice && !noticeText) readNotice();
         if (ev.event === "summary_ready") listSoon.restart();
         if (Logic.feedDone(next, Date.now())) letGo.restart(); else letGo.stop();
     }
@@ -164,7 +164,7 @@ Singleton {
         if (Activities.voxBusy) { say("Finish dictating first", Theme.orange); return; }
         run(["systemctl", "--user", "try-restart", "voxtype.service"], code => {
             if (code === 0) root.enabledState = "on";
-            else root.say("Couldn't restart voxtype", Theme.red);
+            else root.say("Couldn't restart dictation", Theme.red);
         });
     }
 
@@ -183,7 +183,7 @@ Singleton {
         voxtype(args, code => {
             root.asked = "";
             if (code === 0) { if (!follow.running) follow.running = true; return; }
-            root.checkEnabled(() => root.say(root.enabledState === "off" ? "Meetings are off in voxtype" : "Couldn't start recording", Theme.red));
+            root.checkEnabled(() => root.say(root.enabledState === "off" ? "Meetings are off" : "Couldn't start recording", Theme.red));
         });
     }
     function control(what) {
@@ -191,7 +191,7 @@ Singleton {
         if (["pause", "resume", "stop"].indexOf(what) < 0 || !active) return;
         asked = what;
         askedFor.restart();
-        voxtype(["meeting", what], code => { if (code !== 0) { root.asked = ""; root.say("Voxtype didn't answer", Theme.red); } });
+        voxtype(["meeting", what], code => { if (code !== 0) { root.asked = ""; root.say("Couldn't " + what + " the recording", Theme.red); } });
     }
     function togglePause() { control(paused || status === "paused" ? "resume" : "pause"); }
     function stagedControl(what) {
@@ -199,12 +199,8 @@ Singleton {
         s.status = what === "pause" ? "paused" : what === "resume" ? "recording" : "idle";
         feed = s;
     }
-    function readNotice() {
-        voxtype(["meeting", "notice", "--json"], (code, out) => {
-            try { const n = JSON.parse(out); if (n && typeof n.notice === "string") root.noticeText = n.notice; } catch (e) {}
-        });
-    }
     function ackNotice() {
+        noticeDoneFor = feed.id;
         if (staged) { const s = Object.assign({}, feed); s.notice = false; feed = s; return; }
         voxtype(["meeting", "notice", "--ack"]);
         const s = Object.assign({}, feed);

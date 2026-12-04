@@ -216,3 +216,12 @@ test("the calendar keeps each event's call link, from its location, description 
   expect(events.find(e => e.title === "Dentist").call).toBe("");
   expect(events.find(e => e.title === "Teams").call).toBe("https://teams.microsoft.com/l/meetup-join/19%3ameeting");
 });
+
+test("the consent notice is short and never names a helper", () => {
+  for (const announces of [false, true]) {
+    const w = M.noticeWords(announces);
+    expect(w.title.length).toBeLessThan(40);
+    expect(w.detail.length).toBeLessThan(48);
+    expect(w.title + w.detail).not.toMatch(/voxtype|shuush/i);
+  }
+});

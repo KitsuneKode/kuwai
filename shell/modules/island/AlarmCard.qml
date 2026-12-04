@@ -26,11 +26,13 @@ Item {
     required property var item
     required property var bar
     implicitWidth: Theme.cardW
-    implicitHeight: Math.max(84, words.implicitHeight + Theme.s5)
+    implicitHeight: stacked ? Theme.s4 * 2 + words.implicitHeight + Theme.s3 + acts.implicitHeight : Math.max(84, words.implicitHeight + Theme.s5)
+    readonly property bool stacked: asks && width - mark.x - mark.width - 14 - 12 - acts.implicitWidth - 16 < Theme.sp(120)
 
     readonly property string kind: item ? item.kind || "" : ""
     readonly property color tone: kind === "timer" ? Theme.green : Theme.orange
     readonly property bool ringing: kind === "alarm"
+    readonly property bool asks: kind === "meeting"
     readonly property bool calm: Theme.reduceMotion
 
     property real enter: 1
@@ -113,7 +115,7 @@ Item {
     // ── The mark ─────────────────────────────────────────────────────────
     Item {
         id: mark
-        x: 16; anchors.verticalCenter: parent.verticalCenter
+        x: 16; anchors.verticalCenter: card.stacked ? words.verticalCenter : parent.verticalCenter
         width: 52; height: 52
         opacity: card.enter
         scale: 0.9 + 0.1 * card.enter
@@ -153,7 +155,8 @@ Item {
     // ── What and when ────────────────────────────────────────────────────
     Column {
         id: words
-        anchors { left: mark.right; leftMargin: 14; right: acts.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+        y: Theme.s4
+        anchors { left: mark.right; leftMargin: 14; right: card.stacked ? parent.right : acts.left; rightMargin: card.stacked ? 16 : 12; verticalCenter: card.stacked ? undefined : parent.verticalCenter }
         spacing: 3
         Label {
             width: parent.width; elide: Text.ElideRight
@@ -168,7 +171,7 @@ Item {
             wrapMode: Text.Wrap; maximumLineCount: 2
             text: card.item ? card.item.sub || "" : ""
             size: Theme.tBody; weight: Theme.wMedium; rounded: true
-            color: card.tone
+            color: card.asks ? Theme.textSecondary : card.tone
             tabular: true
             opacity: card.line2
             transform: Translate { y: 4 * (1 - card.line2) }
@@ -176,11 +179,12 @@ Item {
     }
 
     // ── The answers ──────────────────────────────────────────────────────
-    // Secondary: a tinted capsule (Snooze, Later). Primary: a round button
-    // (Stop ✕, Done ✓), grey like iOS's stop, so the colour stays on the bell.
+    // Secondary: a tinted capsule (Snooze, Later; plain text for a meeting's Not now). Primary: a round
+    // button (Stop ✕, Done ✓), grey like iOS's stop, or a meeting's labelled ● Record capsule.
     Row {
         id: acts
-        anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+        y: words.y + words.height + Theme.s3
+        anchors { right: parent.right; rightMargin: 16; verticalCenter: card.stacked ? undefined : parent.verticalCenter }
         spacing: 10
         opacity: card.actsIn
         transform: Translate { x: 6 * (1 - card.actsIn) }
@@ -199,11 +203,11 @@ Item {
             visible: !!acts.a.secondary
             anchors.verticalCenter: parent.verticalCenter
             width: secLabel.implicitWidth + 28; height: 40; radius: 20
-            color: Qt.alpha(card.tone, secArea.containsMouse ? 0.34 : 0.24)
+            color: card.asks ? (secArea.containsMouse ? Theme.wash(2) : "transparent") : Qt.alpha(card.tone, secArea.containsMouse ? 0.34 : 0.24)
             scale: secArea.pressed ? Theme.pressScaleSmall : 1
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             Behavior on scale { NumberAnimation { duration: secArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            Label { id: secLabel; anchors.centerIn: parent; text: acts.a.secondary ? acts.a.secondary[0] : ""; size: Theme.tCallout; weight: Theme.wSemibold; color: card.tone }
+            Label { id: secLabel; anchors.centerIn: parent; text: acts.a.secondary ? acts.a.secondary[0] : ""; size: Theme.tCallout; weight: card.asks ? Theme.wMedium : Theme.wSemibold; color: card.asks ? Theme.textSecondary : card.tone }
             MouseArea { id: secArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: acts.answer("secondary") }
             id: secBtn
             activeFocusOnTab: visible && Island.cardKeys
@@ -216,16 +220,25 @@ Item {
         Rectangle {
             visible: !!acts.a.primary
             anchors.verticalCenter: parent.verticalCenter
-            width: 40; height: 40; radius: 20
+            width: card.asks ? record.implicitWidth + Theme.s5 : 40; height: 40; radius: 20
             color: priArea.containsMouse ? Theme.knobHover : Theme.knob
             scale: priArea.pressed ? Theme.pressScaleSmall : 1
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             Behavior on scale { NumberAnimation { duration: priArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             Icon {
+                visible: !card.asks
                 anchors.centerIn: parent
-                color: card.kind === "meeting" ? Theme.red : Theme.textPrimary
-                nerd: acts.a.primary && acts.a.primary[0] === "Done" ? "check" : card.kind === "meeting" ? "phone-x" : "x"
+                color: Theme.textPrimary
+                nerd: acts.a.primary && acts.a.primary[0] === "Done" ? "check" : "x"
                 size: Theme.sp(20)
+            }
+            Row {
+                id: record
+                visible: card.asks
+                anchors.centerIn: parent
+                spacing: Theme.s2
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: Theme.sp(Theme.s2 + 2); height: width; radius: width / 2; color: Theme.red }
+                Label { anchors.verticalCenter: parent.verticalCenter; text: acts.a.primary ? acts.a.primary[0] : ""; size: Theme.tCallout; weight: Theme.wSemibold }
             }
             MouseArea { id: priArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: acts.answer("primary") }
             id: priBtn

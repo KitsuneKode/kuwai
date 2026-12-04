@@ -440,9 +440,9 @@ export function trackWords(code, message) {
     return "One side has sound, but none of it is in the transcript yet.";
 }
 
-/** @param {boolean} announces @returns {string} */
+/** @param {boolean} announces @returns {{ title: string, detail: string }} */
 export function noticeWords(announces) {
     return announces
-        ? "Voxtype announces the recording to the call. You're still responsible for getting consent where the law requires it."
-        : "Some places require everyone on a call to agree to a recording. Voxtype doesn't tell them for you, so let them know.";
+        ? { title: "The call is told you're recording", detail: "Some places also need everyone's consent." }
+        : { title: "Let the others know you're recording", detail: "Some places need everyone's consent." };
 }

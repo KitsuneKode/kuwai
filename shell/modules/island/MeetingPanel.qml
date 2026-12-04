@@ -14,10 +14,12 @@ FocusScope {
     property real now: Date.now()
     readonly property bool deep: Meeting.detailId !== "" && view === "past"
     readonly property real inset: Theme.s4
+    readonly property real gutter: Theme.s2
+    readonly property bool hasStatus: view === "now" && (Meeting.active || Meeting.lastId !== "")
     readonly property real ceiling: Math.min(Theme.panelMaxH, Theme.screenSize(Screen, "height", 1080) - 64)
 
     implicitWidth: Theme.panelS
-    implicitHeight: Math.round(Math.min(ceiling, header.height + inset * 2 + Theme.s3 + body.implicitHeight))
+    implicitHeight: Math.round(Math.min(ceiling, header.height + inset * 2 + Theme.s3 + (hasStatus ? status.height + Theme.s3 : 0) + body.implicitHeight))
 
     Timer { running: panel.visible && Meeting.active; interval: 1000; repeat: true; triggeredOnStart: true; onTriggered: panel.now = Date.now() }
 
@@ -61,24 +63,129 @@ FocusScope {
         x: panel.inset; y: panel.inset
         width: panel.width - 2 * panel.inset
         readonly property real line: Math.max(Theme.sp(26), title.implicitHeight)
-        readonly property bool stack: title.implicitWidth + Theme.s3 + tabs.width > width
+        readonly property bool stack: width - tabs.width - Theme.s3 < Theme.sp(160)
+        readonly property real firstMid: title.y + title.implicitHeight / Math.max(1, title.lineCount) / 2
         height: stack ? line + Theme.s2 + tabs.height : Math.max(line, tabs.height)
         Label {
             id: title
             y: (header.line - implicitHeight) / 2
-            width: Math.min(implicitWidth, header.width - (header.stack ? 0 : tabs.width + Theme.s3))
+            width: header.width - (header.stack ? 0 : tabs.width + Theme.s3)
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
             elide: Text.ElideRight
             text: panel.heading
             size: Theme.tTitle3; weight: Theme.wSemibold
             Accessible.role: Accessible.Heading
+            Accessible.name: panel.heading
         }
         SectionChips {
             id: tabs
             x: header.width - width
-            y: header.stack ? header.line + Theme.s2 : (header.height - height) / 2
+            y: header.stack ? header.line + Theme.s2 : Math.max(0, header.firstMid - height / 2)
             model: panel.sections
             current: panel.view
             onPicked: id => panel.pick(id)
+        }
+    }
+
+    Column {
+        id: status
+        visible: panel.hasStatus
+        x: panel.inset
+        y: header.y + header.height + Theme.s3
+        width: panel.width - 2 * panel.inset
+        spacing: Theme.s2
+
+        Item {
+            id: statusRow
+            width: parent.width
+            readonly property bool stack: statusLine.implicitWidth + Theme.s3 + controls.implicitWidth > width
+            height: stack ? statusLine.implicitHeight + Theme.s2 + controls.implicitHeight : Math.max(statusLine.implicitHeight, controls.implicitHeight)
+            Row {
+                id: statusLine
+                y: statusRow.stack ? 0 : (statusRow.height - implicitHeight) / 2
+                spacing: Theme.s2
+                MeetingMark {
+                    visible: Meeting.active
+                    anchors.verticalCenter: parent.verticalCenter
+                    line: true
+                    moving: panel.visible
+                    now: panel.now
+                    timeTone: Theme.textPrimary
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: (Meeting.paused ? "Paused at " : "Recording, ") + Meeting.clock(panel.now) + (Meeting.paused ? "" : " so far")
+                }
+                Label {
+                    visible: !Meeting.active
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Meeting.summarizing ? "Saved · summarizing…" : "Saved"
+                    size: Theme.tBody; weight: Theme.wSemibold
+                    color: Theme.green
+                }
+            }
+            Row {
+                id: controls
+                x: statusRow.stack ? 0 : statusRow.width - implicitWidth
+                y: statusRow.stack ? statusLine.implicitHeight + Theme.s2 : (statusRow.height - implicitHeight) / 2
+                spacing: Theme.s2
+                Ui.Button {
+                    visible: Meeting.active
+                    height: Theme.sp(28)
+                    size: Theme.tFootnote
+                    kind: "quiet"
+                    enabled: Meeting.phase === "live" || Meeting.phase === "paused"
+                    icon: Meeting.paused ? "play" : "pause"
+                    text: Meeting.paused ? "Resume" : "Pause"
+                    onClicked: Meeting.togglePause()
+                }
+                Ui.Button {
+                    visible: Meeting.active
+                    height: Theme.sp(28)
+                    size: Theme.tFootnote
+                    enabled: Meeting.phase !== "ending"
+                    icon: "stop"
+                    text: "Stop"
+                    onClicked: Meeting.control("stop")
+                }
+                Ui.Button {
+                    visible: !Meeting.active
+                    height: Theme.sp(28)
+                    size: Theme.tFootnote
+                    kind: "quiet"
+                    text: "Record another"
+                    onClicked: Meeting.start({})
+                }
+                Ui.Button {
+                    visible: !Meeting.active
+                    height: Theme.sp(28)
+                    size: Theme.tFootnote
+                    text: "Open in Meetings"
+                    onClicked: { panel.pick("past"); Meeting.show(Meeting.lastId); }
+                }
+            }
+        }
+
+        Row {
+            visible: Meeting.active && Meeting.live
+            width: parent.width
+            spacing: Theme.s3
+            Repeater {
+                model: ["You", "Call"]
+                Row {
+                    required property string modelData
+                    required property int index
+                    readonly property real level: index === 0 ? Meeting.micLevel : Meeting.callLevel
+                    visible: level >= 0 || index === 0
+                    spacing: Theme.s2
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData; size: Theme.tFootnote; color: Theme.textTertiary }
+                    Ui.LevelBar {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Theme.sp(72); height: Theme.s1
+                        value: Math.max(0, parent.level)
+                        glide: false
+                    }
+                }
+            }
         }
     }
 
@@ -86,9 +193,9 @@ FocusScope {
     ScrollHint { flickable: sheet; inside: true }
     Flickable {
         id: sheet
-        x: panel.inset
-        y: header.y + header.height + Theme.s3
-        width: panel.width - 2 * panel.inset
+        x: panel.inset - panel.gutter
+        y: (panel.hasStatus ? status.y + status.height : header.y + header.height) + Theme.s3
+        width: panel.width - 2 * (panel.inset - panel.gutter)
         height: panel.height - y - panel.inset
         contentWidth: width
         contentHeight: body.implicitHeight
@@ -102,7 +209,8 @@ FocusScope {
 
         Column {
             id: body
-            width: sheet.width
+            x: panel.gutter
+            width: sheet.width - 2 * panel.gutter
             spacing: Theme.s3
 
             Loader {
@@ -134,83 +242,15 @@ FocusScope {
 
             Loader { width: parent.width; active: !Meeting.active && Meeting.lastId === ""; visible: active; sourceComponent: idleState }
 
-            Item {
-                visible: Meeting.active || Meeting.lastId !== ""
-                width: parent.width
-                height: Math.max(statusLine.implicitHeight, controls.height)
-                Row {
-                    id: statusLine
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.s2
-                    MeetingMark {
-                        visible: Meeting.active
-                        anchors.verticalCenter: parent.verticalCenter
-                        moving: panel.visible
-                        now: panel.now
-                    }
-                    Label {
-                        visible: !Meeting.active
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Meeting.summarizing ? "Saved · writing the summary…" : "Saved"
-                        size: Theme.tBody; weight: Theme.wSemibold
-                        color: Theme.green
-                    }
-                }
-                Row {
-                    id: controls
-                    visible: Meeting.active
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    spacing: Theme.s2
-                    Ui.Button {
-                        height: Theme.sp(28)
-                        size: Theme.tFootnote
-                        enabled: Meeting.phase === "live" || Meeting.phase === "paused"
-                        icon: Meeting.paused ? "play" : "pause"
-                        text: Meeting.paused ? "Resume" : "Pause"
-                        onClicked: Meeting.togglePause()
-                    }
-                    Ui.Button {
-                        height: Theme.sp(28)
-                        size: Theme.tFootnote
-                        enabled: Meeting.phase !== "ending"
-                        icon: "stop"
-                        text: "Stop"
-                        onClicked: Meeting.control("stop")
-                    }
-                }
-            }
-
-            Row {
-                visible: Meeting.active && Meeting.live
-                width: parent.width
-                spacing: Theme.s3
-                Repeater {
-                    model: ["You", "Call"]
-                    Row {
-                        required property string modelData
-                        required property int index
-                        readonly property real level: index === 0 ? Meeting.micLevel : Meeting.callLevel
-                        visible: level >= 0 || index === 0
-                        spacing: Theme.s2
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData; size: Theme.tFootnote; color: Theme.textTertiary }
-                        Ui.LevelBar {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Theme.sp(72); height: Theme.s1
-                            value: Math.max(0, parent.level)
-                            glide: false
-                        }
-                    }
-                }
-            }
-
             Ui.Notice {
                 visible: Meeting.notice
                 width: parent.width
-                icon: "warning"
-                title: "Tell the others"
-                detail: Meeting.noticeText || "Some places require everyone on a call to agree to a recording. Voxtype doesn't tell them for you, so let them know."
-                detailLines: 8
+                tone: Theme.textPrimary
+                icon: "info"
+                title: Meeting.noticeWords.title
+                detail: Meeting.noticeWords.detail
                 action: "OK"
+                actionKind: "quiet"
                 onActed: Meeting.ackNotice()
             }
             Ui.Notice {
@@ -225,9 +265,9 @@ FocusScope {
                 visible: Meeting.active && Meeting.dictating
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: "Dictation active — meeting mic also captures this."
+                text: "Your dictation is in this recording too."
                 size: Theme.tFootnote
-                color: Theme.orange
+                color: Theme.textSecondary
             }
 
             Flow {
@@ -238,6 +278,7 @@ FocusScope {
                     model: Meeting.speakers
                     Ui.Chip {
                         required property var modelData
+                        maxWidth: parent.width
                         text: modelData.name + " · " + modelData.lines
                         tone: modelData.you ? Theme.textPrimary : Theme.textSecondary
                     }
@@ -259,23 +300,6 @@ FocusScope {
                 listening: Meeting.live
             }
 
-            Row {
-                visible: !Meeting.active && Meeting.lastId !== ""
-                spacing: Theme.s2
-                Ui.Button {
-                    height: Theme.sp(28)
-                    size: Theme.tFootnote
-                    text: "Open in Meetings"
-                    onClicked: { panel.pick("past"); Meeting.show(Meeting.lastId); }
-                }
-                Ui.Button {
-                    height: Theme.sp(28)
-                    size: Theme.tFootnote
-                    kind: "quiet"
-                    text: "Record another"
-                    onClicked: Meeting.start({})
-                }
-            }
         }
     }
 
@@ -313,8 +337,8 @@ FocusScope {
                 visible: Meeting.enabledState === "on" || Meeting.enabledState === "unknown"
                 width: parent.width
                 icon: "microphone"
-                title: "No meeting is recording"
-                body: "Start one here. Calls and calendar invites offer it too; nothing records on its own."
+                title: "Not recording"
+                body: "Calls and calendar invites offer to record. Nothing records until you say so."
                 actionLabel: "Start recording"
                 onActionTriggered: Meeting.start({})
             }
@@ -339,8 +363,8 @@ FocusScope {
                 width: parent.width
                 tone: Theme.red
                 icon: "warning"
-                title: "Couldn't read your meetings"
-                detail: "The meeting service didn't answer. Try again in a moment."
+                title: "Couldn't load your meetings"
+                detail: "Try again in a moment."
                 detailLines: 3
                 action: "Try again"
                 onActed: Meeting.loadList()
@@ -357,7 +381,7 @@ FocusScope {
                 width: parent.width
                 icon: "clock-counter-clockwise"
                 title: "No meetings yet"
-                body: "Meetings you record appear here, with their transcript, summary and action items."
+                body: "Meetings you record appear here with their transcript and summary."
             }
             Repeater {
                 model: Meeting.meetings
@@ -441,7 +465,7 @@ FocusScope {
                 tone: Theme.red
                 icon: "warning"
                 title: "Couldn't open this meeting"
-                detail: "Voxtype didn't answer. It may be busy finishing another meeting."
+                detail: "It may still be saving another meeting. Try again in a moment."
                 action: "Try again"
                 onActed: Meeting.show(Meeting.detailId)
             }
@@ -540,35 +564,53 @@ FocusScope {
         }
         Repeater {
             model: tr.hidden ? [] : tr.segments
-            Column {
+            Item {
+                id: seg
                 required property var modelData
+                readonly property bool marked: !!modelData.note && !!modelData.note.highlight
                 width: tr.width
-                spacing: 2
-                Row {
-                    spacing: Theme.s2
-                    Label {
-                        text: parent.parent.modelData.who
-                        size: Theme.tFootnote; weight: Theme.wSemibold
-                        color: parent.parent.modelData.you ? Theme.textPrimary : Theme.textSecondary
-                    }
-                    Label {
-                        text: Meeting.stamp(parent.parent.modelData.start)
-                        size: Theme.tFootnote; color: Theme.textTertiary
-                        tabular: true
-                    }
+                height: said.implicitHeight
+                Rectangle {
+                    visible: seg.marked
+                    x: -Theme.s2; y: -Theme.s1
+                    width: parent.width + 2 * Theme.s2; height: parent.height + 2 * Theme.s1
+                    radius: Theme.r1
+                    color: Qt.alpha(Theme.yellow, Theme.tintNotice)
                 }
-                Label {
+                Column {
+                    id: said
                     width: parent.width
-                    wrapMode: Text.Wrap
-                    text: parent.modelData.text
-                    size: Theme.tSub
-                    color: parent.modelData.note && parent.modelData.note.highlight ? Theme.yellow : Theme.textPrimary
+                    spacing: Theme.s1
+                    Row {
+                        spacing: Theme.s2
+                        Label {
+                            width: Math.min(implicitWidth, tr.width - when.implicitWidth - Theme.s2)
+                            elide: Text.ElideRight
+                            text: seg.modelData.who
+                            size: Theme.tFootnote; weight: Theme.wSemibold
+                            color: seg.modelData.you ? Theme.textPrimary : Theme.textSecondary
+                        }
+                        Label {
+                            id: when
+                            text: Meeting.stamp(seg.modelData.start)
+                            size: Theme.tFootnote; color: Theme.textTertiary
+                            tabular: true
+                        }
+                    }
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: seg.modelData.text
+                        size: Theme.tSub
+                    }
                 }
+                Accessible.role: Accessible.StaticText
+                Accessible.name: seg.modelData.who + ", " + Meeting.stamp(seg.modelData.start) + (seg.marked ? ", highlighted" : "") + ": " + seg.modelData.text
             }
         }
         Label {
             visible: tr.listening && !tr.hidden
-            text: tr.segments.length ? "Listening… new lines arrive every half minute or so" : "Listening… the first lines arrive in about half a minute"
+            text: tr.segments.length ? "Listening…" : "The first lines take about half a minute."
             width: parent.width
             wrapMode: Text.Wrap
             size: Theme.tFootnote; color: Theme.textTertiary

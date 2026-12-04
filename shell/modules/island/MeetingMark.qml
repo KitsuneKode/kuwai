@@ -12,11 +12,10 @@ Row {
     property bool bars: false
     property bool moving: true
     property real now: Date.now()
-    property real lineRoom: Theme.sp(260)
+    property color timeTone: tone
 
     readonly property string phase: Meeting.phase
     readonly property color tone: phase === "paused" || phase === "pausing" ? Theme.orange : phase === "live" ? Theme.red : Theme.textSecondary
-    readonly property string said: Meeting.lineOf(Meeting.latest, 160)
     readonly property string words: phase === "paused" ? "Paused" : phase === "pausing" ? "Pausing" : phase === "resuming" ? "Resuming" : phase === "ending" ? "Saving" : phase === "starting" ? "Starting" : ""
 
     spacing: Theme.s2
@@ -63,7 +62,7 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         text: mark.words !== "" && !mark.line ? mark.words : Meeting.clock(mark.now)
         size: Theme.tBody; weight: Theme.wSemibold; rounded: true
-        color: mark.tone
+        color: mark.timeTone
         tabular: true
     }
     Row {
@@ -86,11 +85,9 @@ Row {
         }
     }
     Label {
-        visible: mark.line
+        visible: mark.line && mark.words !== ""
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(implicitWidth, mark.lineRoom)
-        elide: Text.ElideRight
-        text: mark.words !== "" ? mark.words + (mark.said ? " · " + mark.said : "") : mark.said !== "" ? mark.said : Meeting.sharing ? "Listening · hidden while you share" : "Listening…"
+        text: mark.words
         size: Theme.tSub; weight: Theme.wMedium
         color: Theme.textSecondary
     }

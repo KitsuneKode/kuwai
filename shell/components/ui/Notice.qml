@@ -16,6 +16,7 @@ Rectangle {
     property color tone: Theme.orange
     property string action: ""
     property int detailLines: 2
+    property string actionKind: "secondary"
     signal acted()
     readonly property bool stacked: act.visible && n.width - Theme.sp(42) - act.implicitWidth - 24 < Theme.sp(180)
 
@@ -37,7 +38,7 @@ Rectangle {
     Button {
         id: act
         visible: n.action !== ""
-        text: n.action; kind: "secondary"
+        text: n.action; kind: n.actionKind
         x: n.stacked ? col.x : n.width - width - 10
         y: n.stacked ? col.y + col.implicitHeight + 10 : (n.height - height) / 2
         height: Theme.sp(28)
