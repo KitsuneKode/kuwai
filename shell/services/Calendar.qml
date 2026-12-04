@@ -1,10 +1,10 @@
 pragma Singleton
 
-// Your calendars' events, for the calendar panel and the island's "in 10
-// min" moment. Sources: ~/.config/kuwai/calendars.txt, one per line, each an
-// iCal link over HTTPS (Google Calendar's "Secret address in iCal format",
-// Outlook, iCloud, Fastmail…) or a local .ics path; # starts a comment. Links are
-// fetched every 30 minutes into ~/.cache/kuwai/calendars/ (only the link
+// Your calendars' events, for the calendar panel and the island's "in 10 min"
+// moment. ~/.config/kuwai/calendars.txt, one per line: an iCal link over HTTPS
+// (Google's "Secret address in iCal format", Outlook, iCloud…), keyring:NAME
+// (secret-tool service kuwai-calendar name NAME), or a .ics path; # comments.
+// Fetched every 30 minutes into ~/.cache/kuwai/calendars/ (only the link
 // itself is requested; nothing else leaves the machine).
 //
 // Parsing is the small useful part of iCalendar: VEVENTs with DTSTART/DTEND
@@ -53,11 +53,16 @@ Singleton {
         id: fetch
         // The list is read here, never passed: a secret link stays out of argv.
         command: ["sh", "-c", `
-            dir=$1; list=$2; mkdir -p "$dir"; chmod 700 "$dir"; i=0
+            umask 077; dir=$1; list=$2; mkdir -p "$dir"; chmod 700 "$dir"; chmod 600 "$dir"/*.ics 2>/dev/null; i=0
             while IFS= read -r src || [ -n "$src" ]; do
                 src=$(printf %s "$src" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
                 case $src in ""|"#"*) continue ;; esac
                 i=$((i + 1))
+                case $src in keyring:*)
+                    name=\${src#keyring:}
+                    case $name in ""|*[!A-Za-z0-9_-]*) continue ;; esac
+                    src=$(secret-tool lookup service kuwai-calendar name "$name" 2>/dev/null) || continue ;;
+                esac
                 f=
                 case $src in
                     https://*|webcal://*)
