@@ -37811,6 +37811,135 @@
    }
   },
   {
+   "id": "meeting/consent-more",
+   "name": "meeting",
+   "panel": "MeetingPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Meeting",
+     "staged",
+     true
+    ],
+    [
+     "Meeting",
+     "enabledState",
+     "on"
+    ],
+    [
+     "Meeting",
+     "noticeText",
+     "Laws on recording and transcribing conversations differ by place, and some require everyone on the call to agree. Voxtype doesn't tell the other people for you, so let them know you're using a meeting assistant."
+    ],
+    [
+     "Meeting",
+     "micLevel",
+     0.62
+    ],
+    [
+     "Meeting",
+     "callLevel",
+     0.35
+    ],
+    [
+     "Meeting",
+     "feed",
+     {
+      "status": "recording",
+      "id": "a32baa9b-b9df-4051-8830-b422d21495ed",
+      "title": "Release sync",
+      "startedAt": "@now-724000ms",
+      "segments": [
+       {
+        "id": 0,
+        "start": 1410,
+        "end": 4410,
+        "text": "Okay, let's start the release sync.",
+        "source": "microphone",
+        "speakerId": "You",
+        "label": "",
+        "who": "You",
+        "you": true
+       },
+       {
+        "id": 1,
+        "start": 10320,
+        "end": 13320,
+        "text": "Great! I tested the Omarchy package this morning.",
+        "source": "loopback",
+        "speakerId": "Remote 1",
+        "label": "Dana",
+        "who": "Dana",
+        "you": false
+       },
+       {
+        "id": 2,
+        "start": 18150,
+        "end": 21150,
+        "text": "Good. Are there any blockers left before we tag it?",
+        "source": "microphone",
+        "speakerId": "You",
+        "label": "",
+        "who": "You",
+        "you": true
+       },
+       {
+        "id": 3,
+        "start": 23040,
+        "end": 26040,
+        "text": "Only one. The restart banner stays visible after the daemon restarts.",
+        "source": "loopback",
+        "speakerId": "Remote 1",
+        "label": "Dana",
+        "who": "Dana",
+        "you": false,
+        "note": {
+         "text": "",
+         "highlight": true
+        }
+       },
+       {
+        "id": 4,
+        "start": 31000,
+        "end": 34000,
+        "text": "I can write that up for the notes.",
+        "source": "loopback",
+        "speakerId": "Remote 2",
+        "label": "Priya",
+        "who": "Priya",
+        "you": false
+       }
+      ],
+      "notice": true,
+      "announces": false,
+      "announcement": null,
+      "echoCancel": "webrtc",
+      "mic": -1,
+      "loopback": -1,
+      "levelAt": 0,
+      "summary": null,
+      "summaryFor": "",
+      "summarizing": "",
+      "problem": "",
+      "problemCode": "",
+      "lastId": "",
+      "lastTitle": "",
+      "lastStartedAt": 0,
+      "endedAt": 0
+     }
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ]
+   ],
+   "props": {
+    "view": "now",
+    "noticeMore": true
+   }
+  },
+  {
    "id": "meeting/starting",
    "name": "meeting",
    "panel": "MeetingPanel",

@@ -1545,6 +1545,11 @@ def _inner_main(sid, worktree_str):
             seat_pointer.plug()
         except (OSError, vinput.VirtualPointerError):
             pass
+        seat_keyboard = vinput.SeatKeyboard(f"/run/k/{wd}", timeout=3.0)
+        try:
+            seat_keyboard.plug()
+        except (OSError, subprocess.SubprocessError, vinput.VirtualPointerError):
+            pass
 
         shell_proc = None
         shell_loaded = False
@@ -1715,6 +1720,11 @@ def _inner_main(sid, worktree_str):
                 t0 = time.monotonic()
                 kind = req.get("kind")
                 min_x, min_y, bbox_w, bbox_h = _monitor_bbox(mons)
+                if kind in ("text", "key"):
+                    try:
+                        seat_keyboard.plug()
+                    except (OSError, subprocess.SubprocessError, vinput.VirtualPointerError):
+                        pass
                 if kind == "text":
                     txt = str(req.get("text", ""))
                     try:

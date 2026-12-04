@@ -12,6 +12,7 @@ FocusScope {
 
     property string view: Meeting.startView !== "" ? Meeting.startView : (Meeting.active || Meeting.lastId !== "" ? "now" : "past")
     property real now: Date.now()
+    property bool noticeMore: false
     readonly property bool deep: Meeting.detailId !== "" && view === "past"
     readonly property real inset: Theme.s4
     readonly property real gutter: Theme.s2
@@ -203,6 +204,15 @@ FocusScope {
         clip: true
         property bool follow: true
         onMovementEnded: follow = atYEnd
+        function reveal(item) {
+            follow = false;
+            const top = item.mapToItem(body, 0, 0).y;
+            contentY = Math.max(0, Math.min(top, contentHeight - height));
+        }
+        function rest() {
+            follow = true;
+            toEnd();
+        }
         function toEnd() { contentY = follow && panel.view === "now" && Meeting.active ? Math.max(0, contentHeight - height) : Math.min(contentY, Math.max(0, contentHeight - height)); }
         onContentHeightChanged: toEnd()
         onHeightChanged: toEnd()
@@ -243,15 +253,19 @@ FocusScope {
             Loader { width: parent.width; active: !Meeting.active && Meeting.lastId === ""; visible: active; sourceComponent: idleState }
 
             Ui.Notice {
+                id: consent
                 visible: Meeting.notice
                 width: parent.width
                 tone: Theme.textPrimary
                 icon: "info"
                 title: Meeting.noticeWords.title
                 detail: Meeting.noticeWords.detail
+                more: Meeting.noticeText
+                moreShown: panel.noticeMore
                 action: "OK"
                 actionKind: "quiet"
                 onActed: Meeting.ackNotice()
+                onMoreShownChanged: { panel.noticeMore = moreShown; Qt.callLater(() => moreShown ? sheet.reveal(consent) : sheet.rest()); }
             }
             Ui.Notice {
                 visible: Meeting.active && Meeting.trouble !== ""

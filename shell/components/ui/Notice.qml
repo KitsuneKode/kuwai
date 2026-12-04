@@ -17,32 +17,62 @@ Rectangle {
     property string action: ""
     property int detailLines: 2
     property string actionKind: "secondary"
+    property string more: ""
+    property bool moreShown: false
     signal acted()
-    readonly property bool stacked: act.visible && n.width - Theme.sp(42) - act.implicitWidth - 24 < Theme.sp(180)
+    readonly property bool hasMore: more !== ""
+    readonly property bool stacked: acts.visible && n.width - Theme.sp(42) - acts.implicitWidth - 24 < Theme.sp(180)
+    readonly property real headH: stacked ? col.implicitHeight + acts.height + 30 : Math.max(Theme.sp(48), col.implicitHeight + 20, acts.visible ? acts.height + 16 : 0)
 
     width: parent ? parent.width : 0
-    implicitHeight: stacked ? col.implicitHeight + act.height + 30 : Math.max(Theme.sp(48), col.implicitHeight + 20, act.visible ? act.height + 16 : 0)
+    implicitHeight: headH + (moreText.visible ? moreText.implicitHeight + Theme.s3 : 0)
     height: implicitHeight
     radius: Theme.r3 - 2
     color: Qt.alpha(tone, Theme.tintNotice)
 
-    Icon { x: 14; y: n.stacked ? 10 : (n.height - height) / 2; name: n.icon; nerd: n.glyph; style: n.iconStyle; size: Theme.sp(Theme.glyphM); color: n.tone }
+    Icon { x: 14; y: n.stacked ? 10 : (n.headH - height) / 2; name: n.icon; nerd: n.glyph; style: n.iconStyle; size: Theme.sp(Theme.glyphM); color: n.tone }
     Column {
         id: col
-        x: Theme.sp(42); y: n.stacked ? 10 : (n.height - implicitHeight) / 2
-        width: n.width - x - (act.visible && !n.stacked ? act.width + 24 : 14)
+        x: Theme.sp(42); y: n.stacked ? 10 : (n.headH - implicitHeight) / 2
+        width: n.width - x - (acts.visible && !n.stacked ? acts.width + 24 : 14)
         spacing: 2
         Label { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; text: n.title; size: Theme.tBody; weight: Theme.wSemibold }
         Label { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: n.detailLines; elide: Text.ElideRight; text: n.detail; size: Theme.tFootnote; color: Theme.textSecondary; visible: text !== "" }
     }
-    Button {
-        id: act
-        visible: n.action !== ""
-        text: n.action; kind: n.actionKind
-        x: n.stacked ? col.x : n.width - width - 10
-        y: n.stacked ? col.y + col.implicitHeight + 10 : (n.height - height) / 2
-        height: Theme.sp(28)
-        onClicked: n.acted()
+    Row {
+        id: acts
+        visible: act.visible || moreBtn.visible
+        spacing: Theme.s1
+        x: n.stacked ? col.x - Theme.s3 * (moreBtn.visible ? 1 : 0) : n.width - width - 10
+        y: n.stacked ? col.y + col.implicitHeight + 10 : (n.headH - height) / 2
+        Button {
+            id: moreBtn
+            visible: n.hasMore
+            text: n.moreShown ? "Less" : "More"
+            kind: "quiet"
+            height: Theme.sp(28)
+            onClicked: n.moreShown = !n.moreShown
+        }
+        Button {
+            id: act
+            visible: n.action !== ""
+            text: n.action; kind: n.actionKind
+            height: Theme.sp(28)
+            onClicked: n.acted()
+        }
+    }
+    Label {
+        id: moreText
+        visible: n.hasMore && n.moreShown
+        x: col.x
+        y: n.headH
+        width: n.width - x - 14
+        wrapMode: Text.Wrap
+        text: n.more
+        size: Theme.tFootnote
+        color: Theme.textSecondary
+        Accessible.role: Accessible.StaticText
+        Accessible.name: n.more
     }
     Accessible.role: Accessible.AlertMessage
     Accessible.name: n.title + (n.detail ? ". " + n.detail : "")

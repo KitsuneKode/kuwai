@@ -11,11 +11,17 @@ and when the last one goes the seat loses it and every client drops its
 wl_pointer. A session that is driven over many commands keeps one SeatPointer
 for its whole life, so clients see one mouse that stays plugged in instead of
 a new one per command (whose first motion reaches a client before it has a
-wl_pointer again, and Hyprland then enters it at -1,-1).
+wl_pointer again, and Hyprland then enters it at -1,-1). The keyboard is the
+same (zwp_virtual_keyboard_v1, SeatKeyboard): Hyprland 0.57 moves keyboard
+focus only while the seat has a keyboard, so a panel that asked for it then
+never got it and typing went to the window under it.
 """
 import argparse
 import json
+import os
+import shutil
 import socket
+import subprocess
 import struct
 import sys
 import threading
@@ -67,7 +73,9 @@ def abs_units(value, extent):
     return max(0, min(pos, span)), span
 
 
-class VirtualPointer:
+class _WaylandClient:
+    destroy_opcode = 0
+
     def __init__(self, socket_path, timeout=3.0):
         self.socket_path = str(socket_path)
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -77,12 +85,16 @@ class VirtualPointer:
         self.next_id = 3
         self.globals = {}
         self.vp_id = None
-        self._init_protocol()
+        try:
+            self._init_protocol()
+        except BaseException:
+            self.sock.close()
+            raise
 
     def close(self):
         try:
             if self.vp_id is not None:
-                self.sock.sendall(_wl_msg(self.vp_id, 8, b""))
+                self.sock.sendall(_wl_msg(self.vp_id, self.destroy_opcode, b""))
         except OSError:
             pass
         try:
@@ -129,6 +141,18 @@ class VirtualPointer:
             if not chunk:
                 raise VirtualPointerError("Wayland socket closed during roundtrip")
             self.buf += chunk
+
+    def _bind(self, iface, version):
+        if iface not in self.globals:
+            raise VirtualPointerError(f"compositor does not advertise {iface}")
+        name, ver = self.globals[iface]
+        oid = self._alloc_id()
+        self.sock.sendall(_wl_msg(2, 0, struct.pack("<I", name) + _wl_str(iface) + struct.pack("<II", min(ver, version), oid)))
+        return oid
+
+
+class VirtualPointer(_WaylandClient):
+    destroy_opcode = 8
 
     def _init_protocol(self):
         self.sock.sendall(_wl_msg(1, 1, struct.pack("<I", 2)))
@@ -211,6 +235,63 @@ class VirtualPointer:
         out += _wl_msg(self.vp_id, 4, b"")
         self.sock.sendall(out)
         self._roundtrip()
+
+
+KEYMAP_FORMAT_XKB_V1 = 1
+
+
+def us_keymap():
+    return subprocess.run([shutil.which("xkbcli") or "/usr/bin/xkbcli", "compile-keymap", "--layout", "us"], capture_output=True, text=True, timeout=5.0, check=True).stdout
+
+
+class VirtualKeyboard(_WaylandClient):
+    destroy_opcode = 3
+
+    def __init__(self, socket_path, timeout=3.0, keymap=None):
+        self.keymap = keymap
+        super().__init__(socket_path, timeout=timeout)
+
+    def _init_protocol(self):
+        self.sock.sendall(_wl_msg(1, 1, struct.pack("<I", 2)))
+        self._roundtrip()
+        seat = self._bind("wl_seat", 1)
+        mgr = self._bind("zwp_virtual_keyboard_manager_v1", 1)
+        self.vp_id = self._alloc_id()
+        self.sock.sendall(_wl_msg(mgr, 0, struct.pack("<II", seat, self.vp_id)))
+        raw = (self.keymap if self.keymap is not None else us_keymap()).encode("utf-8") + b"\x00"
+        fd = os.memfd_create("kuwai-keymap", os.MFD_CLOEXEC)
+        try:
+            os.write(fd, raw)
+            socket.send_fds(self.sock, [_wl_msg(self.vp_id, 0, struct.pack("<II", KEYMAP_FORMAT_XKB_V1, len(raw)))], [fd])
+        finally:
+            os.close(fd)
+        self._roundtrip()
+
+
+class SeatKeyboard:
+    def __init__(self, socket_path, timeout=3.0):
+        self.socket_path = str(socket_path)
+        self.timeout = timeout
+        self.lock = threading.Lock()
+        self.kb = None
+
+    def plug(self):
+        with self.lock:
+            if self.kb is not None:
+                try:
+                    self.kb._roundtrip()
+                    return self.kb
+                except (OSError, VirtualPointerError):
+                    self.kb.close()
+                    self.kb = None
+            self.kb = VirtualKeyboard(self.socket_path, timeout=self.timeout)
+            return self.kb
+
+    def close(self):
+        with self.lock:
+            if self.kb is not None:
+                self.kb.close()
+                self.kb = None
 
 
 class SeatPointer:

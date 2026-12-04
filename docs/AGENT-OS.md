@@ -87,6 +87,24 @@ over 2 px or never arrives. With the old per-command device it fails
 (the moves are never seen, and click-in-place gets no press). It passes with
 0.0 px at 1×, 1.25×, 1.5× and on the second output of `dual`.
 
+### The keyboard: one seat device too
+
+The daemon also plugs in one virtual keyboard (`zwp_virtual_keyboard_v1`,
+`kuwai_vinput.SeatKeyboard`, the `us` keymap from `xkbcli`) before Quickshell
+starts. `input text` and plain keys still go through `wtype`, and chords
+through their Hyprland bind, but the seat never goes without a keyboard
+between commands. Until 2026-12-04 it did: Hyprland 0.57 moves keyboard focus
+only while the seat has a keyboard, so a panel opened by a bind (no keyboard
+then) asked for the keyboard and never got it. Typing went to the window
+under it, and only a click put the caret back. That was the "launcher
+doesn't take the keyboard when reopened" and "the clipboard shelf doesn't
+take it from kitty" reports. The desktop always has a keyboard, so it never
+saw either.
+
+Which item has the keyboard: `islandbar-<OUTPUT> dump` → `keys` and `clipshelf
+keys` (`active`, the focused item's type, `editing`, and `chars`, its text's
+length, never the text).
+
 ### Scenarios: real-pointer checks in one command
 
 `scenario NAME [--id ID | --monitors SPEC] [--output NAME] [--out DIR] [--keep]`
@@ -129,6 +147,12 @@ scenario must reach.
   panel open, a notification peeking and one arriving, `kuwai-islandbar` must
   stack above `voxtype-osd` and `kuwai.voxtarget`, and the pill's `under` must
   reach below the open panel. After the take the island must return to Top.
+- `keyboard-panels`: a kitty window holds the keyboard; the launcher, Settings,
+  Themes and the clipboard shelf each open from their shortcut, are closed
+  with the shortcut, with Esc and (the launcher) with a click away, and are
+  opened again at once. Every opening must take the keyboard and typing must
+  reach the field; the launcher and the shelf must replace their last search,
+  not add to it.
 
 Before driving, a scenario calls `test quiet on`. The sandbox reads the host's
 memory, temperature and disks, and those warnings, the greeting and the
@@ -137,7 +161,8 @@ alert banners and those startup moments (`test clear` ends it).
 New scenarios go in `lib/kuwai_sandbox_scenarios.py` (`SCENARIOS`).
 
 Tests: `tests/sandbox/test_pointer.py` (the mapping, the one seat device, the
-probe's seat handling and how a miss is judged; ordinary gate). The real
+probe's seat handling and how a miss is judged; ordinary gate) and
+`tests/sandbox/test_keyboard.py` (the keyboard's wire messages and keymap). The real
 compositor runs in `tests/sandbox/test_e2e.py`, which needs a user manager the
 repo's conftest deliberately cuts off:
 `KUWAI_SBX_E2E=1 python -m pytest -q -p no:cacheprovider --noconftest tests/sandbox/test_e2e.py`.

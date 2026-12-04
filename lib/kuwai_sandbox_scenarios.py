@@ -12,6 +12,7 @@ so a miss is the shell's, not the driver's.
     kuwai-sandbox-session scenario hover-cards [...]
     kuwai-sandbox-session scenario memory [...]
     kuwai-sandbox-session scenario dictation-stack [...]
+    kuwai-sandbox-session scenario keyboard-panels [...]
 """
 import json
 import os
@@ -632,12 +633,85 @@ def scenario_dictation_stack(sb):
         sb.call("ipc", sb.sid, "test", "clear")
 
 
+KEYBOARD_PANELS = (
+    {"name": "launcher", "chord": "SUPER+A", "types": True, "fresh": True, "closes": ("toggle", "esc", "click")},
+    {"name": "settings", "chord": "SUPER+CTRL+I", "types": True, "fresh": False, "closes": ("toggle", "esc")},
+    {"name": "theme", "chord": "SUPER+SHIFT+T", "types": False, "fresh": False, "closes": ("toggle", "esc")},
+    {"name": "clipboard", "chord": "SUPER+V", "types": True, "fresh": True, "closes": ("toggle", "esc")},
+)
+
+
+def _panel_keys(sb, panel):
+    if panel["name"] == "clipboard":
+        return json.loads(sb.ipc("clipshelf", "keys"))
+    keys = sb.dump().get("keys") or {}
+    return keys if keys.get("inside") else {}
+
+
+def _panel_open(sb, panel):
+    if panel["name"] == "clipboard":
+        return bool(_panel_keys(sb, panel).get("active"))
+    return sb.ipc("island", "state").split(" ")[0] == panel["name"]
+
+
+def _takes_keyboard(sb, panel, how):
+    keys = sb.wait(f"the {panel['name']} to take the keyboard ({how})", lambda: (lambda k: k if k.get("active") else None)(_panel_keys(sb, panel)), timeout=3.0)
+    if not panel["types"]:
+        return {"focus": keys.get("item")}
+    sb.input("text", "kb")
+    typed = sb.wait(f"typing to reach the {panel['name']}'s field ({how})", lambda: (lambda k: k if k.get("editing") and k.get("chars", 0) >= 2 else None)(_panel_keys(sb, panel)), timeout=2.0)
+    if panel["fresh"] and typed.get("chars") != 2:
+        raise ScenarioFailed(f"the {panel['name']} kept its last search under the caret ({how}): typing added to it instead of replacing it")
+    return {"focus": typed.get("item"), "chars": typed.get("chars")}
+
+
+def _close_panel(sb, panel, how):
+    if how == "toggle":
+        sb.input("key", panel["chord"])
+    elif how == "click":
+        ox, oy, w, _h = sb.bar_origin()
+        sb.click(ox + w + 40, oy + 700)
+    else:
+        for _ in range(3):
+            sb.input("key", "Escape")
+            time.sleep(0.25)
+            if not _panel_open(sb, panel):
+                break
+    sb.wait(f"the {panel['name']} to close ({how})", lambda: not _panel_open(sb, panel), timeout=3.0)
+
+
+def scenario_keyboard_panels(sb):
+    sb.park()
+    sb.call("launch", sb.sid, "--class", "kitty", "--", "kitty", "--title", "focus-under", "sh", "-c", "sleep 600")
+    sb.park()
+    try:
+        for panel in KEYBOARD_PANELS:
+            for how in panel["closes"]:
+                def open_first(panel=panel, how=how):
+                    sb.input("key", panel["chord"])
+                    return _takes_keyboard(sb, panel, "opened")
+
+                def reopen(panel=panel, how=how):
+                    _close_panel(sb, panel, how)
+                    sb.input("key", panel["chord"])
+                    return _takes_keyboard(sb, panel, f"reopened after {how}")
+
+                sb.step(f"{panel['name']}-open", open_first)
+                sb.step(f"{panel['name']}-reopen-after-{how}", reopen)
+                _close_panel(sb, panel, "toggle")
+                sb.park()
+    finally:
+        sb.call("ipc", sb.sid, "island", "close")
+        sb.park()
+
+
 SCENARIOS = {
     "notch": scenario_notch,
     "bluetooth-forget": scenario_bluetooth_forget,
     "hover-cards": scenario_hover_cards,
     "memory": scenario_memory,
     "dictation-stack": scenario_dictation_stack,
+    "keyboard-panels": scenario_keyboard_panels,
 }
 
 

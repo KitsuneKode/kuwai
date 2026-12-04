@@ -33,6 +33,7 @@ Singleton {
     readonly property var speakers: Logic.speakers(segments)
     readonly property bool sharing: !Notifs.shareKnown || Notifs.dndMute
     property string noticeDoneFor: ""
+    property string noticeText: ""
     readonly property bool notice: feed.notice && active && noticeDoneFor !== feed.id
     readonly property var noticeWords: Logic.noticeWords(feed.announces)
     readonly property string trouble: Logic.trackWords(feed.problemCode, feed.problem)
@@ -113,6 +114,7 @@ Singleton {
         if (Logic.active(next.status) && !seenAt) seenAt = Date.now();
         if (!Logic.active(next.status)) { seenAt = 0; micLevel = -1; callLevel = -1; }
         if (Logic.active(was.status) && !Logic.active(next.status)) listSoon.restart();
+        if (next.notice && (!was.notice || next.announces !== was.announces)) readNotice();
         if (ev.event === "summary_ready") listSoon.restart();
         if (Logic.feedDone(next, Date.now())) letGo.restart(); else letGo.stop();
     }
@@ -198,6 +200,10 @@ Singleton {
         const s = Object.assign({}, feed);
         s.status = what === "pause" ? "paused" : what === "resume" ? "recording" : "idle";
         feed = s;
+    }
+    function readNotice() {
+        noticeText = "";
+        voxtype(["meeting", "notice", "--json"], (code, out) => { if (code === 0) root.noticeText = Logic.noticeText(out); });
     }
     function ackNotice() {
         noticeDoneFor = feed.id;

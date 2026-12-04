@@ -585,6 +585,17 @@ FocusScope {
         selPid = procMode && r && r.kind === "proc" ? r.proc.pid : 0;
     }
 
+    function arrive() {
+        if (Island.prefill) { field.text = Island.prefill; field.cursorPosition = field.text.length; Island.prefill = ""; }
+        else { field.text = Island.lastQuery; field.selectAll(); }
+    }
+    function reopened() {
+        arrive();
+        current = results.findIndex(r => launcher.isRow(r));
+        list.positionViewAtBeginning();
+        field.forceActiveFocus();
+    }
+
     function run(r) {
         if (!r) return;
         if (r.kind === "ext") {
@@ -685,10 +696,7 @@ FocusScope {
             cursorDelegate: SpringCaret { color: Theme.accent }
             onTextChanged: { launcher.query = text; Island.lastQuery = text; }
             // The last search comes back, selected: typing replaces it, ↵ repeats it.
-            Component.onCompleted: {
-                if (Island.prefill) { text = Island.prefill; cursorPosition = text.length; Island.prefill = ""; }
-                else { text = Island.lastQuery; selectAll(); }
-            }
+            Component.onCompleted: launcher.arrive()
             Keys.onPressed: event => {
                 Island.noteKey();
                 const k = event.key, ctrl = event.modifiers & Qt.ControlModifier;

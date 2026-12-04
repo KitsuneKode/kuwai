@@ -446,3 +446,13 @@ export function noticeWords(announces) {
         ? { title: "The call is told you're recording", detail: "Some places also need everyone's consent." }
         : { title: "Let the others know you're recording", detail: "Some places need everyone's consent." };
 }
+
+/** @param {string} out @returns {string} */
+export function noticeText(out) {
+    try {
+        const n = JSON.parse(String(out || ""));
+        return n && typeof n.notice === "string" ? n.notice : "";
+    } catch (e) {
+        return "";
+    }
+}

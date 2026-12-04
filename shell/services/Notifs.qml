@@ -23,6 +23,7 @@ import "notifTriage.mjs" as Triage
 import "notifMarkup.mjs" as Markup
 import "notifPrivacy.mjs" as Privacy
 import "links.mjs" as Links
+import "panelToggle.mjs" as PanelToggle
 
 Singleton {
     property real copyAskedAt: 0
@@ -801,7 +802,7 @@ Singleton {
             const t = ["sound", "controls"].includes(tab) ? tab : "notifications";
             if (Island.hostsCenter) {
                 const name = t === "notifications" ? "notifications" : "controls";
-                const here = Island.isCenter(Island.panel) && Island.screen === s;
+                const here = Island.isCenter(Island.panel) && PanelToggle.heldFrom(Island.shown, s);
                 if (here && Island.panel === name && centerTab !== t) { centerTab = t; return; }
                 if (here && Island.panel === name) { Island.close(); return; }
                 if (via === "pointer" && Date.now() - closedAt < 350) return;

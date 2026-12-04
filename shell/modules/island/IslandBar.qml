@@ -37,6 +37,7 @@ import "wheelFlick.mjs" as Flick
 import "../../services/dictationLive.mjs" as DL
 import "../../services/recordSeat.mjs" as RecordSeat
 import "../../services/stacking.mjs" as Stacking
+import "../../services/keyProbe.mjs" as KeyProbe
 
 Scope {
     id: root
@@ -96,7 +97,9 @@ Scope {
                 if (panelHere) {
                     glanceSeq++;
                     resetGlanceWheel();
+                    const reused = shownPanel === Island.panel && !!panelLoader.item;
                     shownPanel = Island.panel;
+                    if (reused && typeof panelLoader.item.reopened === "function") panelLoader.item.reopened();
                     grown = false;
                     pushed = false;
                     pull = 0;
@@ -480,7 +483,8 @@ Scope {
                         vox: { stage: win.voxStage, seat: win.voxSeat, out: voxSat.out, screen: DictationLive.screen, phase: DictationLive.phase } ,
                         rec: { show: win.recShow, here: win.recHere, reach: win.recReach, hover: recSat.hovered, seat: win.recSeat, out: recSat.out, box: recSat.out ? [Math.round(recSat.x), Math.round(recSat.y), Math.round(recSat.width), Math.round(recSat.height)] : null, on: Clipboard.recordedOn, paused: Clipboard.recPaused, clock: Clipboard.recClock(Clipboard.recElapsed) }, pills: split.pills.map(p => ({ name: p.name, out: p.out, reveal: p.reveal, layered: p.layered, box: p.out ? win.boxOf(p) : null })),
                         card: split.activeHoverKind, cardBox: win.boxOf(split.hoverCardItem), hidden: [split.hiddenLeft, split.hiddenRight],
-                        buds: [win.boxOf(split.leftBudTarget), win.boxOf(split.rightBudTarget)], frameBox: win.boxOf(frame) });
+                        buds: [win.boxOf(split.leftBudTarget), win.boxOf(split.rightBudTarget)], frameBox: win.boxOf(frame),
+                        keys: KeyProbe.describe(keyUse.Window.active, keyUse.item, win.inPanel(keyUse.item)) });
                 }
             }
             readonly property bool hoverFull: Settings.hoverView === "full" || full || peeked

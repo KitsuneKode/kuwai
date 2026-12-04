@@ -225,3 +225,12 @@ test("the consent notice is short and never names a helper", () => {
     expect(w.title + w.detail).not.toMatch(/voxtype|shuush/i);
   }
 });
+
+test("voxtype's own consent notice is read word for word, or not at all", () => {
+  const words = "Laws on recording and transcribing conversations differ by place, and some require everyone on the call to agree. Voxtype doesn't tell the other people for you, so let them know you're using a meeting assistant.";
+  expect(M.noticeText(JSON.stringify({ notice: words, announce_recording: false, acknowledged: false }))).toBe(words);
+  expect(M.noticeText("")).toBe("");
+  expect(M.noticeText("not json")).toBe("");
+  expect(M.noticeText(JSON.stringify({ notice: 7 }))).toBe("");
+  expect(M.noticeText("null")).toBe("");
+});

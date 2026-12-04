@@ -50,6 +50,7 @@ import qs.services
 import "../../services/clipstate.mjs" as ClipState
 import "../../services/surfaceState.mjs" as Surface
 import "../island/panelSwipe.mjs" as PanelSwipe
+import "../../services/keyProbe.mjs" as KeyProbe
 
 Scope {
     id: root
@@ -778,13 +779,26 @@ Scope {
     }
 
     // ── Surface: one per monitor, mapped for good (1×1 while idle) ────────
+    IpcHandler {
+        target: "clipshelf"
+        function keys(): string {
+            const w = surfaces.instances.find(x => x.hosts);
+            return JSON.stringify(w ? w.keyProbe.report() : KeyProbe.describe(false, null, false));
+        }
+    }
     Variants {
+        id: surfaces
         model: Quickshell.screens
         PanelWindow {
             id: win
             required property ShellScreen modelData
             screen: modelData
             readonly property bool hosts: root.hostScreen === modelData
+            readonly property Item keyProbe: keyProbeItem
+            Item {
+                id: keyProbeItem
+                function report() { return KeyProbe.describe(Window.active, Window.activeFocusItem, !!Window.activeFocusItem); }
+            }
             readonly property bool up: hosts && root.shownAtAll
             onUpChanged: Island.setShelf(modelData.name, up)
             Component.onDestruction: Island.setShelf(modelData.name, false)

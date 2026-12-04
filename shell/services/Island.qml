@@ -19,6 +19,7 @@ import Quickshell.Wayland
 import qs.config
 import "authWords.mjs" as AuthWords
 import "newWindow.mjs" as NewWindow
+import "panelToggle.mjs" as PanelToggle
 import "stacking.mjs" as Stacking
 
 Singleton {
@@ -349,6 +350,7 @@ Singleton {
     // pointer leaves the island, unless you click to keep it (open()).
     property bool previewing: false
     readonly property bool keyless: previewing || panel === "dictation"
+    readonly property var shown: ({ panel: panel, screen: screen, keyless: keyless })
     function preview(name, screenName) { openOn(name, screenName, "pointer", "island"); previewing = true; }
     // The launcher's last search, kept between openings (selected, so typing replaces it).
     property string lastQuery: ""
@@ -379,7 +381,7 @@ Singleton {
         // Used now and then (not a hundred times a day), so it grows open
         // even from the keyboard: the motion shows where it came from.
         Screens.refresh(n => {
-            if (root.panel === "theme" && root.screen === n) root.close();
+            if (PanelToggle.closes(root.shown, "theme", n)) root.close();
             else root.openOn("theme", n, "pointer");
         });
     }
@@ -389,7 +391,7 @@ Singleton {
         name = canon(name);
         if (panels.indexOf(name) < 0) return;
         const go = s => {
-            if (root.panel === name && root.screen === s) root.close();
+            if (PanelToggle.closes(root.shown, name, s)) root.close();
             else root.openOn(name, s, how);
         };
         if (screenName) go(screenName); else Screens.refresh(go);
