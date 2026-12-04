@@ -1,5 +1,6 @@
 """Hardware video decode routing, flag-file migration, doctor line, package hints, and adapter."""
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -438,3 +439,245 @@ def test_kuwai_doctor_prints_video_line(tmp_path):
     env = dict(m["env"], KUWAI_IN_DOCTOR="1", KUWAI_ROOT=str(ROOT))
     r = subprocess.run(["bash", str(ROOT / "bin/kuwai"), "doctor"], env=env, capture_output=True, text=True, timeout=15)
     assert "Video: GPU decode" in r.stdout, r.stdout + r.stderr
+    assert "Video profile: Balanced (intel)" in r.stdout, r.stdout + r.stderr
+
+
+def test_profile_selection_follows_situation_route_override_and_sysfs(tmp_path):
+    m = make_machine(
+        tmp_path / "docked",
+        cards={"renderD128": "0x8086", "renderD129": "0x10de"},
+        drivers=("iHD", "nvidia"),
+        primary="nvidia",
+    )
+    sit = m["state"] / "kuwai" / "power-situation"
+    sit.parent.mkdir(parents=True, exist_ok=True)
+    sit.write_text("docked\n")
+    r = run_video(m["env"], "profile", "--json")
+    assert r.returncode == 0, r.stderr
+    data = json.loads(r.stdout)
+    assert data["profile"] == "quality"
+    assert data["label"] == "Quality"
+    assert data["mpv_profile"] == "kuwai-quality"
+    assert data["route"] == "nvidia"
+    assert data["mpv_hwdec"] == "nvdec,auto-safe"
+    assert run_video(m["env"], "profile", "--doctor").stdout.strip() == "Video profile: Quality (nvidia)"
+
+    sit.write_text("battery\n")
+    r_bat = run_video(m["env"], "profile", "--json")
+    d_bat = json.loads(r_bat.stdout)
+    assert d_bat["profile"] == "battery"
+    assert d_bat["mpv_hwdec"] == "vaapi"
+    assert run_video(m["env"], "profile", "--doctor").stdout.strip() == "Video profile: Battery (nvidia)"
+
+    gpu_file = Path(m["env"]["XDG_RUNTIME_DIR"]) / "kuwai-gpu"
+    gpu_file.write_text("instance=test\nprimary=intel\nprofile=balanced\n")
+    os.utime(sit, (1000, 1000))
+    os.utime(gpu_file, (2000, 2000))
+    d_fresh = json.loads(run_video(m["env"], "profile", "--json").stdout)
+    assert d_fresh["profile"] == "balanced" and d_fresh["source"] == "kuwai-gpu"
+
+    env_ovr = dict(m["env"], KUWAI_VIDEO_PROFILE="quality")
+    d_ovr = json.loads(run_video(env_ovr, "profile", "--json").stdout)
+    assert d_ovr["profile"] == "quality" and d_ovr["source"] == "env" and d_ovr["mpv_hwdec"] == "vaapi"
+
+    m_sysfs = make_machine(tmp_path / "sysfs", cards={"renderD128": "0x8086"}, drivers=("iHD",))
+    ps = tmp_path / "sysfs" / "power_supply" / "ACAD"
+    ps.mkdir(parents=True)
+    (ps / "online").write_text("0\n")
+    env_sys = dict(m_sysfs["env"], KUWAI_POWER_SUPPLY_DIR=str(ps.parent))
+    d_sys = json.loads(run_video(env_sys, "profile", "--json").stdout)
+    assert d_sys["profile"] == "battery" and d_sys["source"] == "sysfs-battery"
+
+    (ps / "online").write_text("1\n")
+    d_ac = json.loads(run_video(env_sys, "profile", "--json").stdout)
+    assert d_ac["profile"] == "balanced" and d_ac["source"] == "sysfs-ac"
+
+
+def test_mpv_migration_preserves_owner_lines_is_idempotent_and_undoes(tmp_path):
+    m = make_machine(tmp_path, cards={"renderD128": "0x8086", "renderD129": "0x10de"}, drivers=("iHD", "nvidia"), primary="nvidia")
+    mpv_dir = m["cfg"] / "mpv"
+    mpv_dir.mkdir(parents=True)
+    conf = mpv_dir / "mpv.conf"
+    orig = (
+        "# --- Core Video & GPU (Wayland) ---\n"
+        "vo=gpu-next\n"
+        "profile=high-quality\n"
+        "gpu-api=vulkan\n"
+        "gpu-context=waylandvk\n"
+        "\n"
+        "hwdec=nvdec\n"
+        "\n"
+        "# hwdec=auto-safe\n"
+        "vulkan-async-compute=no\n"
+        "scale=ewa_lanczos\n"
+        "deband=yes\n"
+        "deband-iterations=2\n"
+        "slang=en,eng\n"
+        "keep-open=yes\n"
+        "\n"
+        "[smooth-motion]\n"
+        "video-sync=display-resample\n"
+        "interpolation=yes\n"
+        "\n"
+        "[nvidia]\n"
+        "profile-desc=Force NVDEC\n"
+        "hwdec=nvdec\n"
+        "\n"
+        "[low-latency]\n"
+        "profile=fast\n"
+    )
+    conf.write_text(orig)
+
+    r_dry = run_video(m["env"], "mpv", "--dry-run")
+    assert r_dry.returncode == 0, r_dry.stderr
+    assert "mpv.conf" in r_dry.stdout
+    assert conf.read_text() == orig
+    assert not (mpv_dir / "kuwai-profiles.conf").exists()
+
+    r1 = run_video(m["env"], "mpv")
+    assert r1.returncode == 0, r1.stderr
+    assert "mpv.conf" in r1.stdout
+    after = conf.read_text()
+    assert "hwdec=auto-safe\ninclude=~~/kuwai-profiles.conf\n" in after
+    assert "# hwdec=auto-safe\n" in after
+    assert "slang=en,eng\n" in after
+    assert "deband-iterations=2\n" in after
+    assert "[nvidia]\nprofile-desc=Force NVDEC\nhwdec=nvdec\n" in after
+    assert (mpv_dir / "kuwai-profiles.conf").is_file()
+    assert (mpv_dir / "scripts" / "kuwai-profile.lua").is_file()
+
+    backup = m["state"] / "kuwai/backups/video-mpv/mpv.conf"
+    assert backup.is_file() and backup.read_text() == orig
+
+    r2 = run_video(m["env"], "mpv")
+    assert r2.returncode == 0 and r2.stdout == ""
+    assert conf.read_text() == after
+
+    r_undo = run_video(m["env"], "mpv", "--undo")
+    assert r_undo.returncode == 0, r_undo.stderr
+    assert conf.read_text() == orig
+    assert not (mpv_dir / "kuwai-profiles.conf").exists()
+    assert not (mpv_dir / "scripts" / "kuwai-profile.lua").exists()
+
+    r_undo2 = run_video(m["env"], "mpv", "--undo")
+    assert r_undo2.returncode == 0 and r_undo2.stdout == ""
+
+
+def test_mpv_migration_handles_no_nvdec_and_missing_file(tmp_path):
+    m = make_machine(tmp_path, cards={"renderD128": "0x8086"}, drivers=("iHD",), primary="intel")
+    r_absent = run_video(m["env"], "mpv")
+    assert r_absent.returncode == 0 and r_absent.stdout == ""
+    assert not (m["cfg"] / "mpv").exists()
+
+    mpv_dir = m["cfg"] / "mpv"
+    mpv_dir.mkdir(parents=True)
+    conf = mpv_dir / "mpv.conf"
+    conf.write_text("vo=gpu-next\nhwdec=vaapi\n\n[custom]\nvolume=80\n")
+    r = run_video(m["env"], "mpv")
+    assert r.returncode == 0 and "mpv.conf" in r.stdout
+    after = conf.read_text()
+    assert after == "vo=gpu-next\nhwdec=vaapi\ninclude=~~/kuwai-profiles.conf\n\n[custom]\nvolume=80\n"
+
+
+@pytest.mark.skipif(not has_landlock(), reason="no Landlock here")
+def test_migration_0011_runs_under_landlock_and_undoes_cleanly(tmp_path):
+    m = make_machine(tmp_path, cards={"renderD128": "0x8086", "renderD129": "0x10de"}, drivers=("iHD", "nvidia"), primary="nvidia")
+    fake_root = tmp_path / "root"
+    (fake_root / "bin").mkdir(parents=True)
+    (fake_root / "migrations").mkdir(parents=True)
+    shutil.copytree(ROOT / "home/.config/mpv", fake_root / "home/.config/mpv")
+    shutil.copy2(MIGRATIONS, fake_root / "bin/kuwai-migrations")
+    shutil.copy2(ROOT / "migrations/0011-mpv-quality-profiles.sh", fake_root / "migrations/0011-mpv-quality-profiles.sh")
+    shim = fake_root / "bin/kuwai-video"
+    shim.write_text(
+        "#!/usr/bin/env python3\n"
+        "import os, sys\n"
+        f"os.environ['KUWAI_DEV_DRI'] = {m['env']['KUWAI_DEV_DRI']!r}\n"
+        f"os.environ['KUWAI_SYS_DRM'] = {m['env']['KUWAI_SYS_DRM']!r}\n"
+        f"os.environ['KUWAI_DRI_LIBS'] = {m['env']['KUWAI_DRI_LIBS']!r}\n"
+        f"os.environ['XDG_RUNTIME_DIR'] = {m['env']['XDG_RUNTIME_DIR']!r}\n"
+        f"os.execv(sys.executable, [sys.executable, {str(VIDEO)!r}, *sys.argv[1:]])\n"
+    )
+    shim.chmod(0o755)
+
+    mpv_dir = m["cfg"] / "mpv"
+    mpv_dir.mkdir(parents=True)
+    conf = mpv_dir / "mpv.conf"
+    orig = "vo=gpu-next\nhwdec=nvdec\n\n[nvidia]\nhwdec=nvdec\n"
+    conf.write_text(orig)
+
+    r = subprocess.run([str(fake_root / "bin/kuwai-migrations")], env=m["env"], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    after = conf.read_text()
+    assert "hwdec=auto-safe\ninclude=~~/kuwai-profiles.conf\n" in after
+    assert "[nvidia]\nhwdec=nvdec\n" in after
+    assert (mpv_dir / "kuwai-profiles.conf").is_file()
+    assert (mpv_dir / "scripts/kuwai-profile.lua").is_file()
+
+    undo = subprocess.run(
+        [str(fake_root / "bin/kuwai-migrations"), "--undo", "0011-mpv-quality-profiles.sh"],
+        env=m["env"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert undo.returncode == 0, undo.stderr
+    assert conf.read_text() == orig
+    assert not (mpv_dir / "kuwai-profiles.conf").exists()
+    assert not (mpv_dir / "scripts/kuwai-profile.lua").exists()
+
+
+@pytest.mark.skipif(not shutil.which("mpv"), reason="mpv not installed")
+def test_mpv_runtime_selects_profile_and_respects_cli_overrides(tmp_path):
+    m = make_machine(tmp_path, cards={"renderD128": "0x8086", "renderD129": "0x10de"}, drivers=("iHD", "nvidia"), primary="nvidia")
+    mpv_dir = m["cfg"] / "mpv"
+    shutil.copytree(ROOT / "home/.config/mpv", mpv_dir)
+    sit = m["state"] / "kuwai" / "power-situation"
+    sit.parent.mkdir(parents=True, exist_ok=True)
+    gpu_file = Path(m["env"]["XDG_RUNTIME_DIR"]) / "kuwai-gpu"
+
+    def run_mpv(extra_args=()):
+        env = dict(m["env"], PATH=os.environ.get("PATH", "/usr/bin:/bin"), MPV_HOME=str(mpv_dir))
+        return subprocess.run(
+            [
+                shutil.which("mpv"),
+                "--vo=null",
+                "--ao=null",
+                "--keep-open=no",
+                "--msg-level=kuwai_profile=info,cplayer=v",
+                "--length=0.05",
+                *extra_args,
+                "av://lavfi:color=c=black:s=64x64:d=0.1",
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+
+    sit.write_text("docked\n")
+    gpu_file.write_text("primary=nvidia\nprofile=docked\n")
+    os.utime(gpu_file, (1000, 1000))
+    os.utime(sit, (2000, 2000))
+    r_q = run_mpv()
+    assert r_q.returncode == 0, r_q.stderr
+    assert "kuwai-profile: quality (nvidia via power-situation -> kuwai-nvidia, kuwai-quality)" in r_q.stdout
+
+    sit.write_text("balanced\n")
+    gpu_file.write_text("primary=intel\nprofile=balanced\n")
+    os.utime(gpu_file, (1000, 1000))
+    os.utime(sit, (2000, 2000))
+    r_b = run_mpv()
+    assert r_b.returncode == 0, r_b.stderr
+    assert "kuwai-profile: balanced (intel via power-situation -> kuwai-igpu, kuwai-balanced)" in r_b.stdout
+
+    sit.write_text("battery\n")
+    os.utime(sit, (3000, 3000))
+    r_bat = run_mpv()
+    assert r_bat.returncode == 0, r_bat.stderr
+    assert "kuwai-profile: battery (intel via power-situation -> kuwai-battery)" in r_bat.stdout
+
+    r_cli = run_mpv(("--profile=fast",))
+    assert r_cli.returncode == 0, r_cli.stderr
+    assert "kuwai-profile:" not in r_cli.stdout
+

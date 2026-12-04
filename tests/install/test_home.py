@@ -64,12 +64,18 @@ def test_seeds_video_defaults_without_overwriting_existing_user_files(tmp_path):
     mpv.write_text("hwdec=custom\n")
     out = run(tmp_path)
     assert "seeded .config/brave-flags.conf" in out
+    assert "seeded .config/mpv/kuwai-profiles.conf" in out
+    assert "seeded .config/mpv/scripts/kuwai-profile.lua" in out
     assert not chrome.is_symlink() and chrome.read_text() == "--ozone-platform=wayland\n--my-flag\n"
     assert not mpv.is_symlink() and mpv.read_text() == "hwdec=custom\n"
+    assert (cfg / "mpv/kuwai-profiles.conf").is_file() and not (cfg / "mpv/kuwai-profiles.conf").is_symlink()
+    assert (cfg / "mpv/scripts/kuwai-profile.lua").is_file() and not (cfg / "mpv/scripts/kuwai-profile.lua").is_symlink()
     brave = cfg / "brave-flags.conf"
     assert brave.is_file() and not brave.is_symlink() and "AcceleratedVideoDecodeLinuxGL" in brave.read_text()
     state = tmp_path / ".local/state/kuwai"
     subprocess.run(["python3", str(ROOT / "bin/kuwai_install.py"), "--state", str(state), "restore"], check=True, capture_output=True)
     assert not brave.exists()
+    assert not (cfg / "mpv/kuwai-profiles.conf").exists()
+    assert not (cfg / "mpv/scripts/kuwai-profile.lua").exists()
     assert chrome.read_text() == "--ozone-platform=wayland\n--my-flag\n"
     assert mpv.read_text() == "hwdec=custom\n"

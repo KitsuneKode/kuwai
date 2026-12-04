@@ -15,7 +15,7 @@ while IFS= read -r -d '' f; do
     dst=$HOME/$rel
     case $rel in .config/*) dst=${XDG_CONFIG_HOME:-$HOME/.config}/${rel#.config/} ;; esac
     seed=0
-    case $rel in .config/*-flags.conf|.config/mpv/mpv.conf) seed=1 ;; esac
+    case $rel in .config/*-flags.conf|.config/mpv/*) seed=1 ;; esac
     if [ $seed = 1 ]; then
         if [ -e "$dst" ] || [ -L "$dst" ]; then continue; fi
         if [ $DRY = 1 ]; then printf 'would seed %s ← %s\n' "$dst" "$f"; n=$((n + 1)); continue; fi
