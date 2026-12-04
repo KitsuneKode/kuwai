@@ -46,7 +46,7 @@ Item {
 
     // Asking for the password, or just showing the time.
     property bool asking: false
-    function ask() { asking = true; settle.restart(); entry.focusField(); stir(); }
+    function ask() { Idle.restTouched(); asking = true; settle.restart(); entry.focusField(); stir(); }
     Timer { id: settle; interval: 12000; onTriggered: if (view.lock.password === "" && !view.lock.checking && view.lock.error === "") view.asking = false }
     Connections {
         target: view.lock
@@ -304,7 +304,7 @@ Item {
     // Any click wakes the password pill too.
     TapHandler { onTapped: view.ask() }
     // Keys a control Tab reached doesn't use: Esc or typing goes back to the field.
-    Keys.onPressed: e => { if (entry.routeKey(e)) e.accepted = true; }
+    Keys.onPressed: e => { Idle.restTouched(); if (entry.routeKey(e)) e.accepted = true; }
     Accessible.role: Accessible.Pane
     Accessible.name: "Locked"
     Accessible.onPressAction: view.ask()

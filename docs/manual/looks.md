@@ -126,6 +126,20 @@ After an hour on the screensaver (`Settings → Screensaver → Then go dark`: 3
 
 The **Photos** look shows one picture at a time, fading slowly into the next every few minutes (`Settings → Screensaver → Change photo`: 1, 5, 15 or 30 min). By default the pictures are your current theme's wallpapers; to use a folder instead, `kuwai set screensaverFolder "~/Pictures/favourites"` (one level of the folder, `jpg`, `png` and `webp`; `kuwai set screensaverFolder ""` goes back). Each screen follows its own shuffle. Only the picture on screen and the next one are held in memory, decoded at screen size; between changes nothing moves. A folder with no pictures shows the still wallpaper.
 
+### Next event
+
+Under the clock, the screensaver shows your next calendar event in the coming 24 hours (calendars come from `~/.config/kuwai/calendars.txt`, as for the Calendar panel): "Design review · in 12 min", "Stand-up · 9:30", "Dentist · Tomorrow 9:30". A camera instead of the calendar mark means the event has a call link. All-day events are left out, and with no calendar or nothing in the next day the line isn't there. It reads what the Calendar already fetched and changes on the clock's own minute; it costs nothing more.
+
+**Settings → Screensaver → Next event** (`screensaverEvent`): *Name* (the default), *Time only* ("Next event in 12 min"), or *Off*.
+
+- On the screensaver before the lock the name follows the desktop's rule: shown, unless **Settings → Notifications → Message privacy** is *Always*. Your session is unlocked there; one touch shows the Calendar panel anyway, so hiding the name would cost the glance across the room and protect nothing. Choose *Time only* if the screen faces a room.
+- Over the lock it follows the lock's rule: the time only, unless Message privacy is *Never* (messages in full everywhere). The lock is the barrier; what it shows should not say more than a notification would.
+- An event marked private in its calendar, one whose name looks like a code or a password, a sender you keep private, and anything while you share your screen never show their name.
+
+### Media keys
+
+Play/pause, next, previous, volume up and down and mute work while the screensaver shows, and it stays: the volume card shows over it. Any other key, a click or moving the pointer still wakes it. On the lock screen the same keys work, and the saver over the lock stays too. The microphone key there only mutes: nobody at your locked machine can turn your microphone on in a call you left running. See [Idle](../IDLE.md#media-keys-on-the-saver) for how it is told apart.
+
 ### Music pulse
 
 With **Settings → Screensaver → Music pulse** on (`screensaverPulse`, off by default), the track line becomes a small ring that breathes slowly beside the title and artist while music plays. It never shows cover art and never flashes; it is drawn at the same 15 frames a second as Flow, goes with the clock when the clock moves, and is a still ring with Reduce Motion on. It goes away when the screensaver goes dark after its long wait.

@@ -11,10 +11,13 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import "mediaHold.mjs" as Hold
 
 Singleton {
     id: root
     property bool showing: false
+    property real mediaKeyAt: 0
+    signal mediaKey()
     property bool locked: false
     property bool screensOff: false
     property var outputOff: ({})
@@ -46,6 +49,11 @@ Singleton {
         return true;
     }
     function handleHyprEvent(name, data) {
+        if (Hold.isMediaKey(name, data)) {
+            root.mediaKeyAt = Date.now();
+            root.mediaKey();
+            return;
+        }
         if (name === "dpms" || name === "dpmsv2") {
             const parts = String(data || "").split(",");
             if (parts.length >= 2) {

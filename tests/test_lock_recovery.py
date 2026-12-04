@@ -150,7 +150,7 @@ def test_lock_greeter_screensaver_and_osd_hardening_invariants():
     assert "kuwai-brightness" not in lock_osd
 
     saver_qml = (ROOT / "shell/modules/screensaver/Screensaver.qml").read_text()
-    assert "if (Saver.locked) { root.forced = false; root.wakeGrace = false; }" in saver_qml
+    assert "if (Saver.locked) { root.forced = false; mediaHold.release(); }" in saver_qml
 
     osd_qml = (ROOT / "shell/modules/osd/Osd.qml").read_text()
     assert "if (Saver.locked || quietFor(\"controls\")) return;" in osd_qml

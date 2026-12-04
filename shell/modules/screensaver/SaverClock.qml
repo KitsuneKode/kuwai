@@ -2,7 +2,6 @@ import QtQuick
 import qs.config
 import qs.components
 import qs.services
-import "../../services/notifPrivacy.mjs" as Privacy
 
 ClockFace {
     id: face
@@ -12,11 +11,10 @@ ClockFace {
     property bool showing: true
     property bool dark: false
     property real level: 0
+    property bool locked: false
 
     readonly property real dim: 1 - level
     readonly property real margin: 0.06
-    readonly property var next: Calendar.nextAfter(face.now.getTime(), 12 * 3600000)
-    readonly property string named: next ? Privacy.eventTitle(next, Notifs.privacyFor("saver")) : ""
     readonly property real lineWidth: Math.min(areaW * (1 - 2 * margin), Theme.sp(areaW * 0.4))
     readonly property color soft: Qt.alpha(ink, 0.72)
     property bool drifting: false
@@ -59,12 +57,13 @@ ClockFace {
         text: Weather.temp + "°" + (Weather.desc ? " · " + Weather.desc : "")
         size: face.lineSize; color: face.soft
     }
-    ClockChip {
-        visible: !!face.next && !face.dark
+    SaverEvent {
+        id: nextEvent
+        visible: !!nextEvent.event && !face.dark
         anchors.horizontalCenter: parent.horizontalCenter
         opacity: face.dim
-        glyph: "\u{f00f0}"
-        text: face.next ? (face.named ? Dates.time(face.next.start) + " · " + face.named : "Next event at " + Dates.time(face.next.start)) : ""
+        now: face.now.getTime()
+        locked: face.locked
         size: face.lineSize; color: face.soft; maxWidth: face.lineWidth
     }
     ClockChip {

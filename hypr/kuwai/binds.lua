@@ -369,24 +369,35 @@ do
 	end
 end
 
+local function media(cmd)
+	return function()
+		pcall(hl.dispatch, dsp.event(K.media_event))
+		hl.exec_cmd(cmd)
+	end
+end
+
+local function mic_key()
+	hl.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ " .. (K.locked() and "1" or "toggle"))
+end
+
 group("Hardware|Audio")
 local VOL = "wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ "
 local lr = { locked = true, repeating = true }
 local l = { locked = true }
-bind("XF86AudioRaiseVolume", "Volume up", VOL .. "5%+", lr)
-bind("XF86AudioLowerVolume", "Volume down", VOL .. "5%-", lr)
-bind("XF86AudioMute", "Mute", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle", l)
-bind("XF86AudioMicMute", "Microphone on/off", "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle", l)
-bind("CTRL + ALT + M", "Microphone on/off", "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle", l)
+bind("XF86AudioRaiseVolume", "Volume up", media(VOL .. "5%+"), lr)
+bind("XF86AudioLowerVolume", "Volume down", media(VOL .. "5%-"), lr)
+bind("XF86AudioMute", "Mute", media("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), l)
+bind("XF86AudioMicMute", "Microphone on/off", mic_key, l)
+bind("CTRL + ALT + M", "Microphone on/off", mic_key, l)
 
 group("Hardware|Media")
-bind("XF86AudioPlay", "Play / pause", "playerctl play-pause", l)
-bind("XF86AudioPause", "Play / pause", "playerctl play-pause", l)
-bind("XF86AudioNext", "Next track", "playerctl next", l)
-bind("XF86AudioPrev", "Previous track", "playerctl previous", l)
-bind(S .. " + F6", "Previous track", "playerctl previous", l)
-bind(S .. " + F7", "Play / pause", "playerctl play-pause", l)
-bind(S .. " + F8", "Next track", "playerctl next", l)
+bind("XF86AudioPlay", "Play / pause", media("playerctl play-pause"), l)
+bind("XF86AudioPause", "Play / pause", media("playerctl play-pause"), l)
+bind("XF86AudioNext", "Next track", media("playerctl next"), l)
+bind("XF86AudioPrev", "Previous track", media("playerctl previous"), l)
+bind(S .. " + F6", "Previous track", media("playerctl previous"), l)
+bind(S .. " + F7", "Play / pause", media("playerctl play-pause"), l)
+bind(S .. " + F8", "Next track", media("playerctl next"), l)
 
 group("Hardware|Brightness")
 local BR = K.exists(K.bin .. "/kuwai-brightness") and (K.bin .. "/kuwai-brightness ") or nil

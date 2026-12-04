@@ -10,6 +10,7 @@ Item {
     property bool showing: true
     property real longLevel: 0
     property bool longDark: false
+    property bool locked: false
 
     Image {
         visible: face.still !== ""
@@ -53,5 +54,6 @@ Item {
         showing: face.showing
         dark: face.longDark
         level: face.longLevel
+        locked: face.locked
     }
 }

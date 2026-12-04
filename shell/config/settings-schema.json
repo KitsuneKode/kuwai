@@ -442,6 +442,24 @@
       "restartScope": "live"
     },
     {
+      "key": "screensaverEvent",
+      "type": "string",
+      "default": "title",
+      "enum": [
+        "title",
+        "time",
+        "off"
+      ],
+      "maxLength": 512,
+      "section": "saver",
+      "label": "Next event",
+      "detail": "Your next event in the coming day, under the clock. Over the lock its name follows Message privacy",
+      "group": "",
+      "searchTerms": "next event calendar meeting title name time only privacy screensaver",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "lockSaverMins",
       "type": "integer",
       "default": 5,
