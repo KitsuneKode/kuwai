@@ -11,9 +11,11 @@ so a miss is the shell's, not the driver's.
     kuwai-sandbox-session scenario bluetooth-forget [...]
     kuwai-sandbox-session scenario hover-cards [...]
     kuwai-sandbox-session scenario memory [...]
+    kuwai-sandbox-session scenario dictation-stack [...]
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -509,11 +511,133 @@ def scenario_memory(sb):
         sb.call("ipc", sb.sid, "test", "clear")
 
 
+VOX_QML = Path(os.environ.get("KUWAI_VOXTYPE_QML") or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "voxtype/quickshell")
+VOX_STYLE = Path(os.environ.get("KUWAI_VOXTYPE_STYLE") or Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "voxtype/osd/kitsune-hud")
+VOX_SURFACES = ("voxtype-osd", "kuwai.voxtarget")
+
+
+def _levels(sb):
+    reply = sb.call("hypr", sb.sid, "layers")
+    out = {}
+    for mon, info in (reply.get("data") or {}).items():
+        if mon != sb.output:
+            continue
+        for level, layers in info.get("levels", {}).items():
+            for i, layer in enumerate(layers):
+                out[layer.get("namespace")] = (int(level), i)
+    return out
+
+
+def _island_over_vox(sb, what):
+    def probe():
+        lv = _levels(sb)
+        bar = lv.get("kuwai-islandbar")
+        drawn = {ns: lv[ns] for ns in VOX_SURFACES if ns in lv}
+        if not bar or "voxtype-osd" not in drawn:
+            return None
+        return {"levels": lv} if all(bar > at for at in drawn.values()) else None
+    try:
+        return sb.wait(what, probe, timeout=4.0, every=0.2)
+    except ScenarioFailed:
+        raise ScenarioFailed(f"{what}: the island is not above the dictation surfaces ({_levels(sb)})")
+
+
+def _stage_voxtype(sb):
+    if not (VOX_QML / "OsdSurface.qml").is_file():
+        raise ScenarioFailed(f"voxtype's Quickshell UI isn't installed ({VOX_QML}); set KUWAI_VOXTYPE_QML to its folder")
+    from kuwai_sandbox_session import sandbox_base_dir
+    base = sandbox_base_dir(os.environ)
+    home, rt = base / f"{sb.sid}.d" / "home", base / sb.sid
+    shutil.copytree(VOX_QML, home / ".local/share/voxtype/quickshell", dirs_exist_ok=True)
+    style = {"style": "kitsune-hud", "layout": "custom", "position": "bottom-center"}
+    if (VOX_STYLE / "KitsuneHud.qml").is_file():
+        shutil.copytree(VOX_STYLE, home / ".config/voxtype/osd/kitsune-hud", dirs_exist_ok=True)
+        style["custom_qml"] = "/home/sbx/.config/voxtype/osd/kitsune-hud/KitsuneHud.qml"
+        style["package_dir"] = "/home/sbx/.config/voxtype/osd/kitsune-hud"
+    (rt / "voxtype").mkdir(parents=True, exist_ok=True)
+    (rt / "voxtype/quickshell-style.json").write_text(json.dumps(style) + "\n", encoding="utf-8")
+    (rt / "voxtype/state").write_text("idle", encoding="utf-8")
+    poke = rt / "quickshell/by-pid/0"
+    poke.mkdir(parents=True, exist_ok=True)
+    time.sleep(1.5)
+    poke.rmdir()
+    reply = sb.call("wait", sb.sid, "--log", "voxtype host: drawing", "--timeout", "10")
+    if not reply.get("ok"):
+        raise ScenarioFailed(f"the shell didn't host voxtype's UI: {reply.get('error', reply)}")
+    return rt
+
+
+def _write(path, text):
+    tmp = path.with_suffix(".t")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(path)
+
+
+def scenario_dictation_stack(sb):
+    rt = _stage_voxtype(sb)
+    win = sb.call("launch", sb.sid, "--", "kitty", "--title", "take", "sh", "-c", "sleep 600")
+    if not win.get("ok"):
+        raise ScenarioFailed(f"no window to dictate into: {win.get('error', win)}")
+    S = sb.output
+
+    def take():
+        _write(rt / "voxtype/target_window", json.dumps({"address": win["address"], "class": win.get("class", "kitty")}) + "\n")
+        time.sleep(0.3)
+        _write(rt / "voxtype/state", "recording")
+        return _island_over_vox(sb, "a take on a window")
+
+    def panel():
+        sb.ipc("test", "preview", "controls", S)
+        found = _island_over_vox(sb, "a take with a panel open")
+        frame = _stable_box(sb, lambda: sb.dump().get("frameBox"), "the panel to settle")
+        bottom = frame[1] + frame[3]
+
+        def seated():
+            wish = json.loads((rt / "kuwai/voxtype-pill.json").read_text(encoding="utf-8") or "{}")
+            return (wish.get("under") or {}).get(S, -1) >= bottom
+        sb.wait(f"the pill's seat to be under the open panel (bottom {bottom})", seated, timeout=3.0)
+        sb.ipc("island", "close")
+        return found
+
+    def peek():
+        sb.ipc("test", "peek", S, "short")
+        found = _island_over_vox(sb, "a take with a notification peeking")
+        sb.ipc("test", "clear")
+        sb.ipc("test", "quiet", "on")
+        return found
+
+    def toast():
+        _send_notes(sb.sid, 1, 16, "dictation")
+        time.sleep(1.0)
+        return _island_over_vox(sb, "a take with a notification arriving")
+
+    def rest():
+        _write(rt / "voxtype/state", "idle")
+
+        def back():
+            lv = _levels(sb)
+            return {"levels": lv} if lv.get("kuwai-islandbar", (9, 0))[0] == 2 else None
+        return sb.wait("the island back on the Top layer once the take is gone", back, timeout=20.0, every=0.5)
+
+    try:
+        sb.step("take", take)
+        sb.step("take-panel", panel)
+        sb.step("take-peek", peek)
+        sb.step("take-toast", toast)
+        sb.step("rest", rest)
+    finally:
+        _write(rt / "voxtype/state", "idle")
+        sb.call("ipc", sb.sid, "notifs", "clear")
+        sb.call("ipc", sb.sid, "island", "close")
+        sb.call("ipc", sb.sid, "test", "clear")
+
+
 SCENARIOS = {
     "notch": scenario_notch,
     "bluetooth-forget": scenario_bluetooth_forget,
     "hover-cards": scenario_hover_cards,
     "memory": scenario_memory,
+    "dictation-stack": scenario_dictation_stack,
 }
 
 

@@ -2656,7 +2656,7 @@ def build_parser():
     p_scroll.add_argument("--x", type=float, default=None)
     p_scroll.add_argument("--y", type=float, default=None)
 
-    p_scn = sub.add_parser("scenario", help="run a real-pointer scenario (notch, bluetooth-forget, hover-cards, memory) and keep a capture per step")
+    p_scn = sub.add_parser("scenario", help="run a real-pointer scenario (notch, bluetooth-forget, hover-cards, memory, dictation-stack) and keep a capture per step")
     p_scn.add_argument("name")
     p_scn.add_argument("--id", default=None, help="use this running sandbox (default: start one and stop it after)")
     p_scn.add_argument("--worktree", default=".")

@@ -22,6 +22,7 @@ Item {
     required property bool light
     required property color tint
     required property color tint2
+    required property var hole
 
     readonly property bool framed: !!box && !!frame
     readonly property real fx: framed ? gx + frame.x - box.x : 0
@@ -61,6 +62,7 @@ Item {
         property vector4d room: edge.framed ? Qt.vector4d(edge.frame.room.l, edge.frame.room.t, edge.frame.room.r, edge.frame.room.b) : Qt.vector4d(0, 0, 0, 0)
         property vector4d hist0: edge.paint.wave ? edge.hist0 : Qt.vector4d(0, 0, 0, 0)
         property vector4d hist1: edge.paint.wave ? edge.hist1 : Qt.vector4d(0, 0, 0, 0)
+        property vector4d hole: edge.hole ? Qt.vector4d(edge.hole.x - edge.x - edge.outer - edge.fw / 2, edge.hole.y - edge.y - edge.outer - edge.fh / 2, edge.hole.w, edge.hole.h) : Qt.vector4d(-1, -1, 0, 0)
         property color tint: edge.tint
         Behavior on tint { ColorAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         property color tint2: edge.tint2

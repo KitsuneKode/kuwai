@@ -23,6 +23,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 hist1;
     vec4 tint;
     vec4 tint2;
+    vec4 hole;
 };
 
 float sdBox(vec2 p, vec2 b, float r) {
@@ -115,6 +116,7 @@ void main() {
     a = clamp(a * fade * mix(1.0, 0.85, inward * (1.0 - outside)), 0.0, 1.0);
     vec3 rgb = mix(tint.rgb, tint2.rgb, clamp(shade, 0.0, 1.0));
     rgb = mix(rgb, vec3(1.0), lit * mix(0.55, 0.25, light));
-    float alpha = a * side * qt_Opacity;
+    vec2 inHole = step(hole.xy, p) * step(p, hole.xy + hole.zw);
+    float alpha = a * side * (1.0 - inHole.x * inHole.y) * qt_Opacity;
     fragColor = vec4(rgb * alpha, alpha);
 }

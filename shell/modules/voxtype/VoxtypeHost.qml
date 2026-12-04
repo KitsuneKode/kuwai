@@ -15,6 +15,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.config
 import qs.services
@@ -179,6 +180,11 @@ Scope {
         const sh = shared;
         const osd = make("OsdSurface.qml", { audio: sh.audio, style: sh.style, screen: scr });
         if (!osd) return null;
+        if ("osdLayer" in osd) osd.osdLayer = Qt.binding(() => Island.voxLayer(scr));
+        else osd.WlrLayershell.layer = Qt.binding(() => Island.voxLayer(scr));
+        const name0 = scr.name;
+        osd.visibleChanged.connect(() => Island.setVoxDrawn("osd:" + name0, name0, osd.visible));
+        Island.setVoxDrawn("osd:" + name0, name0, osd.visible);
         osd.daemonState = Qt.binding(() => sh.state.state);
         osd.osdSuppressed = Qt.binding(() => sh.state.osdSuppressed || Settings.dictationPill === "island");
         if ("session" in osd && "session" in sh.state) osd.session = Qt.binding(() => sh.state.session);
@@ -192,6 +198,10 @@ Scope {
         }
         return osd;
     }
+    function dropOsd(n) {
+        Island.setVoxDrawn("osd:" + n, n, false);
+        if (osds[n]) osds[n].destroy();
+    }
     // One surface per output, shown on the focused one, as voxtype's own
     // shell.qml does since 1.2 (the HUD follows you between monitors; hidden
     // surfaces skip their per-frame work). Older files have one surface and
@@ -204,7 +214,7 @@ Scope {
         const p = VoxScreens.plan(had, now);
         const next = {};
         for (const n of p.keep) next[n] = osds[n];
-        for (const n of p.drop) if (osds[n]) osds[n].destroy();
+        for (const n of p.drop) dropOsd(n);
         for (const n of p.add) {
             const osd = makeOsd(now.find(x => x.name === n));
             if (osd) next[n] = osd;
@@ -276,7 +286,7 @@ Scope {
     function teardown() {
         screensSettle.stop();
         if (meetingView) { meetingView.destroy(); meetingView = null; }
-        for (const n in osds) osds[n].destroy();
+        for (const n in osds) dropOsd(n);
         osds = ({});
         for (const p of parts) p.destroy();
         parts = [];

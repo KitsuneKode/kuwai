@@ -1,0 +1,16 @@
+--- a/quickshell/OsdSurface.qml
++++ b/quickshell/OsdSurface.qml
+@@ -197,8 +197,12 @@
+     }
+     color: "transparent"
+ 
++    /// The layer this surface draws on. Overlay on its own; a host shell
++    /// that draws its own top bar or island may set Top while no fullscreen
++    /// window covers the output, so its bar stays above the OSD.
++    property int osdLayer: WlrLayer.Overlay
+     WlrLayershell.namespace: "voxtype-osd"
+-    WlrLayershell.layer: WlrLayer.Overlay
++    WlrLayershell.layer: osdLayer
+     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+     exclusionMode: ExclusionMode.Ignore
+ 

@@ -36,6 +36,7 @@ import "islandGestures.mjs" as IslandGestures
 import "wheelFlick.mjs" as Flick
 import "../../services/dictationLive.mjs" as DL
 import "../../services/recordSeat.mjs" as RecordSeat
+import "../../services/stacking.mjs" as Stacking
 
 Scope {
     id: root
@@ -281,7 +282,8 @@ Scope {
             WlrLayershell.namespace: "kuwai-islandbar"
             // The resting notch stays under a fullscreen window. A peek, a
             // warning or a moment lifts this window for that card only.
-            WlrLayershell.layer: overFilm ? WlrLayer.Overlay : WlrLayer.Top
+            readonly property bool voxBelow: Stacking.drawnOn(Island.voxDrawn, screenName)
+            WlrLayershell.layer: Stacking.islandLayer({ film: screenFullscreen, overFilm: overFilm, vox: voxBelow, shelf: Stacking.drawnOn(Island.shelves, screenName) }) === "overlay" ? WlrLayer.Overlay : WlrLayer.Top
             // The keyboard only for a panel you opened: a hover preview (the
             // music's art, the usage marks) took it exclusively, so just
             // resting the pointer on the notch stole typing from the window,

@@ -786,6 +786,8 @@ Scope {
             screen: modelData
             readonly property bool hosts: root.hostScreen === modelData
             readonly property bool up: hosts && root.shownAtAll
+            onUpChanged: Island.setShelf(modelData.name, up)
+            Component.onDestruction: Island.setShelf(modelData.name, false)
 
             // The shelf, and the pill it melts out of.
             readonly property real scrW: Theme.screenSize(modelData, "width", 1920)
