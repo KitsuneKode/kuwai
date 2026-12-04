@@ -15,6 +15,7 @@ Singleton {
     property bool failed: false
     property bool staged: false
     property bool hold: false
+    property int polls: 0
     property string sortKey: "port"
     property int sortDir: 1
     property string armedKey: ""
@@ -42,6 +43,7 @@ Singleton {
         failed = false;
         staged = false;
         hold = false;
+        polls = 0;
         armedKey = "";
         armedAction = "";
         snap = P.empty();
@@ -166,7 +168,7 @@ Singleton {
     Timer { id: disarm; interval: Theme.undoMs; onTriggered: { root.armedKey = ""; root.armedAction = ""; } }
 
     Timer {
-        interval: Theme.panelPollMs
+        interval: root.polls < 2 ? Theme.panelFirstPollMs : Theme.panelPollMs
         repeat: true
         triggeredOnStart: true
         running: root.watchers > 0 && !root.failed && !root.staged
@@ -180,7 +182,7 @@ Singleton {
         onExited: (code, status) => {
             if (root.watchers === 0 || root.staged) return;
             if (code !== 0) root.failed = true;
-            else root.feedText(collected.text);
+            else { root.polls++; root.feedText(collected.text); }
         }
     }
 

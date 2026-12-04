@@ -16,6 +16,7 @@ import Quickshell.Io
 import qs.config
 import "sizes.mjs" as Sizes
 import "diskHealth.mjs" as DiskHealth
+import "systemstats.mjs" as Stats
 
 Singleton {
     id: root
@@ -204,10 +205,10 @@ Singleton {
     }
     property int cpuTemp: 0
     property int tempLimit: 95
-    property string tempPath: ""         // the Legion's CPU sensor, if there is one
+    property string tempPath: ""         // the CPU's own package sensor, as the System panel reads it
     Process {
         running: true
-        command: ["sh", "-c", 'for name in legion_hwmon k10temp coretemp zenpower; do for h in /sys/class/hwmon/*; do [ "$(cat "$h/name" 2>/dev/null)" = "$name" ] && [ -r "$h/temp1_input" ] && { lim=; for f in "$h/temp1_crit" "$h/temp1_max"; do [ -r "$f" ] && { lim=$(cat "$f" 2>/dev/null); break; }; done; echo "$h/temp1_input $lim"; exit 0; }; done; done']
+        command: ["sh", "-c", Stats.SENSORS_SH + 'echo "$cpu_in $cpu_crit"']
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = text.trim().split(/\s+/);

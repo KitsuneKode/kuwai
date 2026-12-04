@@ -85,9 +85,9 @@ Singleton {
     function rowOf(key) {
         const r = snap.rows[key];
         return {
-            key: key, unit: r.unit, appId: r.id, launcher: r.launcher, label: r.label, main: r.main,
+            key: key, kind: r.kind, unit: r.unit, appId: r.id, launcher: r.launcher, label: r.label, main: r.main,
             pid: r.pid, procs: r.procs, cpu: r.cpu, mem: r.mem, locked: r.protected,
-            tone: A.cpuTone(r.cpu, snap.cpus), cpuText: A.cpuText(r.cpu, snap.cpus), memText: A.memText(r.mem),
+            tone: A.cpuTone(r.cpu, snap.cpus), cpuText: A.cpuText(r.cpu, snap.cpus), memText: A.memText(r.mem), swapText: A.swapText(r.swap),
             detail: A.detail(r), note: notes[key] || ""
         };
     }
@@ -120,13 +120,14 @@ Singleton {
 
     function end(key, force, name) {
         const r = snap.rows[key];
-        if (!r || r.protected || ender.running) return;
+        const command = A.endCommand(Paths.bin, r, force);
+        if (!command.length || ender.running) return;
         const next = Object.assign({}, notes);
         next[key] = force ? "Quitting…" : "Stopping…";
         notes = next;
         ender.key = key;
         ender.name = name || r.label;
-        ender.command = [Paths.bin + "/kuwai-procs", "--end-unit", r.unit].concat(force ? ["--force"] : []);
+        ender.command = command;
         ender.running = true;
         render();
     }

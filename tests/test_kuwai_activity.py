@@ -48,15 +48,26 @@ class World:
         (d / "cgroup.procs").write_text("".join("%d\n" % p for p in pids))
         return d
 
-    def process(self, pid, comm, ppid=1, start=100, pss_kb=None, rss_pages=0, cmd=None):
+    def process(self, pid, comm, ppid=1, start=100, pss_kb=None, rss_pages=0, cmd=None, ticks=0, anon_kb=None, shmem_kb=0, swap_kb=0):
         d = self.proc / str(pid)
         d.mkdir(exist_ok=True)
         (d / "comm").write_text(comm + "\n")
         (d / "cmdline").write_bytes((cmd or comm).replace(" ", "\0").encode() + b"\0")
         fields = ["S", str(ppid)] + ["0"] * 17 + [str(start), "0", str(rss_pages)]
+        fields[11] = str(ticks)
         (d / "stat").write_text("%d (%s) %s\n" % (pid, comm, " ".join(fields)))
         if pss_kb is not None:
-            (d / "smaps_rollup").write_text("Rss: 1 kB\nPss:   %d kB\n" % pss_kb)
+            rollup = "Rss: 1 kB\nPss:   %d kB\n" % pss_kb
+            if anon_kb is not None:
+                rollup += "Pss_Anon: %d kB\nPss_File: %d kB\nPss_Shmem: %d kB\nSwapPss: %d kB\n" % (
+                    anon_kb, pss_kb - anon_kb - shmem_kb, shmem_kb, swap_kb)
+            (d / "smaps_rollup").write_text(rollup)
+
+    def session(self, pids, name="session-4.scope"):
+        d = self.cg.parent / name
+        d.mkdir(exist_ok=True)
+        (d / "cgroup.procs").write_text("".join("%d\n" % p for p in pids))
+        return d
 
     def sampler(self, activity, mem_every=5.0):
         return activity.Sampler(str(self.cg), str(self.proc), 8, mem_every)
@@ -262,7 +273,8 @@ def test_the_stream_is_json_lines_and_ends_with_its_frames(world):
     assert out.returncode == 0 and len(lines) == 3
     frame = json.loads(lines[0])
     assert frame["cpus"] == 4 and frame["units"][0]["unit"] == "app-kitty-1.scope"
-    assert set(frame["units"][0]) == {"unit", "id", "launcher", "label", "main", "pid", "start", "protected", "mem", "procs", "cpu"}
+    assert set(frame["units"][0]) == {"key", "kind", "unit", "id", "launcher", "label", "main", "pid", "start", "protected",
+                                      "mem", "swap", "procs", "agents", "cpu"}
 
 
 def test_the_stream_stops_when_the_reader_goes_away(world):
@@ -396,3 +408,149 @@ def test_what_is_not_an_app_unit_is_never_touched(world):
 
 def test_a_unit_that_is_already_gone_is_not_an_error(world):
     assert end_unit(world, "app-nothing-9.scope") == {"ok": True, "why": "already gone"}
+
+
+def by_key(frame):
+    return {u["key"]: u for u in frame["units"]}
+
+
+def test_memory_is_what_cannot_be_dropped_and_swap_is_counted_apart(activity, world):
+    world.process(10, "zen-bin", pss_kb=3000, anon_kb=1800, shmem_kb=200, swap_kb=5000)
+    world.unit("app-zen-1.scope", 0, [10])
+    row = by_unit(world.sampler(activity).sample(now=0.0))["app-zen-1.scope"]
+    assert row["mem"] == 2000 * 1024, "mapped files are the kernel's cache, not used memory"
+    assert row["swap"] == 5000 * 1024
+
+
+def test_what_the_compositor_started_is_an_app_and_the_compositor_is_the_session(activity, world):
+    world.process(2530, "Hyprland", start=50, pss_kb=300)
+    world.process(2832, "Xwayland", ppid=2530, start=60, pss_kb=10)
+    world.process(3000, "zen-bin", ppid=2530, start=900, pss_kb=700)
+    world.process(3001, "Web Content", ppid=3000, start=901, pss_kb=50)
+    world.process(4000, "zapzap", ppid=1, start=950, pss_kb=70)
+    world.process(4001, "QtWebEngineProcess", ppid=4000, start=951, pss_kb=130)
+    world.process(4002, "QtWebEngineProcess", ppid=4001, start=952, pss_kb=8)
+    world.session([2530, 2832, 3000, 3001, 4000, 4001, 4002])
+    rows = by_key(world.sampler(activity).sample(now=0.0))
+    assert set(rows) == {"session:session-4.scope", "tree:3000:900", "tree:4000:950"}
+    hypr = rows["session:session-4.scope"]
+    assert (hypr["label"], hypr["kind"], hypr["protected"], hypr["procs"], hypr["mem"]) == ("Hyprland", "session", True, 2, 310 * 1024)
+    zen = rows["tree:3000:900"]
+    assert (zen["label"], zen["kind"], zen["unit"], zen["pid"], zen["start"], zen["procs"], zen["protected"]) == ("Zen", "tree", "", 3000, 900, 2, False)
+    assert rows["tree:4000:950"]["label"] == "ZapZap" and rows["tree:4000:950"]["procs"] == 3, "a web view belongs to the app that opened it"
+
+
+def test_a_programs_cpu_is_its_processes_clock_between_readings(activity, world):
+    world.process(2530, "Hyprland", start=50)
+    world.process(3000, "zen-bin", ppid=2530, start=900, ticks=100)
+    world.process(3001, "Web Content", ppid=3000, start=901, ticks=0)
+    world.session([2530, 3000, 3001])
+    s = world.sampler(activity)
+    assert by_key(s.sample(now=0.0))["tree:3000:900"]["cpu"] == 0.0
+    tick = activity.P.TICK
+    world.process(3000, "zen-bin", ppid=2530, start=900, ticks=100 + tick // 2)
+    world.process(3001, "Web Content", ppid=3000, start=901, ticks=tick)
+    assert by_key(s.sample(now=1.0))["tree:3000:900"]["cpu"] == 150.0
+    world.process(3001, "Web Content", ppid=3000, start=999, ticks=0)
+    assert by_key(s.sample(now=2.0))["tree:3000:900"]["cpu"] == 0.0, "a reused number starts from nothing"
+
+
+def test_a_scope_an_app_made_for_its_children_counts_with_the_app(activity, world):
+    world.process(10, "kitty", start=100, pss_kb=200)
+    world.process(20, "zsh", ppid=10, start=110, pss_kb=5)
+    world.process(21, "nvim", ppid=20, start=120, pss_kb=40)
+    world.unit("run-p10-i11.scope", 1_000_000, [10])
+    world.unit("kitty-10-0.scope", 2_000_000, [20, 21])
+    s = world.sampler(activity)
+    s.sample(now=0.0)
+    world.unit("run-p10-i11.scope", 1_100_000, [10])
+    world.unit("kitty-10-0.scope", 2_400_000, [20, 21])
+    rows = by_key(s.sample(now=1.0))
+    assert list(rows) == ["run-p10-i11.scope"]
+    kitty = rows["run-p10-i11.scope"]
+    assert (kitty["label"], kitty["procs"], kitty["mem"], kitty["cpu"], kitty["agents"]) == ("Kitty", 3, 245 * 1024, 50.0, 0)
+
+
+def test_an_editors_agents_count_with_the_editor_and_are_counted(activity, world):
+    world.process(100, "t3code", start=10, pss_kb=600)
+    world.process(200, "claude", ppid=100, start=20, pss_kb=300)
+    world.process(201, "python3", ppid=200, start=21, pss_kb=100)
+    world.process(202, "python3", ppid=1, start=22, pss_kb=10)
+    world.process(300, "claude", ppid=100, start=30, pss_kb=250)
+    world.unit("app-com.t3tools.T3Code-100.scope", 0, [100])
+    world.unit("t3code-claude-1a2b.scope", 0, [200, 201, 202], slice="app.slice/app-t3code.slice/app-t3code-agents.slice")
+    world.unit("t3code-claude-3c4d.scope", 0, [300], slice="app.slice/app-t3code.slice/app-t3code-agents.slice")
+    rows = by_key(world.sampler(activity).sample(now=0.0))
+    assert list(rows) == ["app-com.t3tools.T3Code-100.scope"]
+    t3 = rows["app-com.t3tools.T3Code-100.scope"]
+    assert (t3["label"], t3["agents"], t3["procs"], t3["mem"]) == ("T3 Code", 2, 5, 1260 * 1024)
+
+
+def test_an_agent_whose_parent_is_gone_is_its_own_app(activity, world):
+    world.process(400, "codex", ppid=1, start=10, pss_kb=40)
+    world.unit("kitty-999-11.scope", 0, [400])
+    row = by_key(world.sampler(activity).sample(now=0.0))["kitty-999-11.scope"]
+    assert (row["label"], row["kind"], row["unit"]) == ("Codex", "unit", "kitty-999-11.scope")
+
+
+def test_the_managers_own_scope_is_never_an_app(activity, world):
+    world.process(10, "systemd")
+    world.unit("init.scope", 0, [10], slice="")
+    assert world.sampler(activity).sample(now=0.0)["units"] == []
+
+
+def test_memory_by_app_counts_services_and_merges_one_name(activity, world):
+    world.process(10, "qs", pss_kb=400, anon_kb=300, swap_kb=100)
+    world.process(11, "python3", ppid=10, start=101, pss_kb=20, anon_kb=20)
+    world.process(12, "python3", start=102, pss_kb=30, anon_kb=30)
+    world.process(13, "ollama", start=103, pss_kb=800, anon_kb=780)
+    world.process(14, "kitty", start=104, pss_kb=60, anon_kb=60)
+    world.process(15, "zsh", start=105, pss_kb=6, anon_kb=6)
+    world.unit("kuwai-shell.service", 0, [10, 11], slice="session.slice")
+    world.unit("kuwai-screentime.service", 0, [12], slice="background.slice")
+    world.unit("ollama.service", 0, [13])
+    world.unit("app-kitty-1.scope", 0, [14])
+    world.unit("kitty-3509781-129.scope", 0, [15])
+    frame = activity.Sampler(str(world.cg), str(world.proc), 8, 5.0, services=True).sample(now=0.0)
+    apps = activity.by_app(frame)
+    assert apps == [
+        {"app": "Ollama", "mb": round(780 / 1024), "swapMb": 0, "count": 1},
+        {"app": "kuwai", "mb": round(350 / 1024), "swapMb": 0, "count": 3},
+        {"app": "Kitty", "mb": round(66 / 1024), "swapMb": 0, "count": 2},
+    ]
+    assert world.sampler(activity).sample(now=0.0)["units"][0]["unit"] == "app-kitty-1.scope", "the Activity tab still lists apps, not services"
+
+
+def test_names_people_use(activity):
+    assert activity.label_of("com.t3tools.T3Code", "t3code") == "T3 Code"
+    assert activity.label_of("chatgpt", "ChatGPT") == "ChatGPT"
+    assert activity.label_of("", "zen-bin") == "Zen"
+    assert activity.label_of("org.gnome.TextEditor", "gnome-text-editor") == "Text Editor"
+    assert activity.label_of("", "start-hyprland") == "Hyprland"
+    assert activity.label_of("kuwai-shell", "qs") == "kuwai"
+    assert activity.label_of("mpv", "mpv") == "Mpv"
+
+
+def test_stop_ends_a_scope_an_app_made_but_never_the_managers_own(world):
+    inside = [subprocess.Popen(["sleep", "30"])]
+    try:
+        world.unit("kitty-1-0.scope", 0, [p.pid for p in inside])
+        assert end_unit_with_reaping(world, "kitty-1-0.scope", inside) == {"ok": True, "gone": True}
+    finally:
+        reap(inside)
+    p = subprocess.Popen(["sleep", "30"])
+    try:
+        world.unit("init.scope", 0, [p.pid])
+        assert end_unit(world, "init.scope")["ok"] is False
+        assert p.poll() is None
+    finally:
+        reap([p])
+
+
+def test_by_app_prints_the_overview_list(world):
+    world.process(10, "ollama", pss_kb=2048, anon_kb=2048, swap_kb=1024)
+    world.unit("ollama.service", 0, [10])
+    out = subprocess.run([sys.executable, str(ACTIVITY), "--by-app", "--cgroup-root", str(world.cg), "--proc-root", str(world.proc)],
+                         capture_output=True, text=True, timeout=10)
+    assert out.returncode == 0
+    assert json.loads(out.stdout) == [{"app": "Ollama", "mb": 2, "swapMb": 1, "count": 1}]

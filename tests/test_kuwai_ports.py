@@ -80,7 +80,7 @@ def test_proc_socket_inodes_name_the_owner_without_ss(tmp_path, monkeypatch):
         locked.chmod(0o700)
     assert rows == [
         {"port": 3000, "proc": "node", "what": "next dev", "project": "shop", "pid": 101, "start": 5000,
-         "age": 100, "agent": "Codex", "parentApp": "", "memBytes": 0, "host": "127.0.0.1", "local": True, "cpu": 0.0}
+         "age": 100, "agent": "Codex", "parentApp": "", "memBytes": 0, "host": "127.0.0.1", "local": True, "cpu": None}
     ]
     assert m.ipv6("00000000000000000000000001000000") == "::1"
 
@@ -155,7 +155,7 @@ def test_parent_app_falls_back_to_the_gui_scope_without_its_instance_number(tmp_
     net(proc, "tcp", [tcp_line("0100007F", 3000, 111)])
     net(proc, "tcp6", [])
     rows = m.scan(str(proc))
-    assert rows[0]["parentApp"] == "T3Code"
+    assert rows[0]["parentApp"] == "T3 Code"
 
 
 def test_cpu_comes_from_proc_samples_without_a_blocking_sleep(tmp_path):
@@ -292,3 +292,39 @@ def test_cpu_snapshot_pruning_is_scoped_to_stale_managed_names(tmp_path, monkeyp
     ports.cpu_percents({}, proc=tmp_path / "proc", up=2)
     assert not old.exists()
     assert recent.exists() and other.exists()
+
+
+def test_cpu_is_the_machines_share_since_the_last_run_and_unknown_before(tmp_path, monkeypatch):
+    m = module()
+    monkeypatch.setenv("KUWAI_PORTS_STATE", str(tmp_path / "state.json"))
+    proc = tmp_path / "proc"
+    proc.mkdir()
+    (proc / "uptime").write_text("100 0\n")
+    assert m.cpu_percents({7: {"start": 50, "ticks": 9000}}, proc=str(proc), up=100.0, cpus=16) == {7: None}
+    later = {7: {"start": 50, "ticks": 9000 + 2 * m.TICK}}
+    assert m.cpu_percents(later, proc=str(proc), up=101.0, cpus=16) == {7: round(200 / 16, 1)}
+    reused = {7: {"start": 60, "ticks": 5}}
+    assert m.cpu_percents(reused, proc=str(proc), up=102.0, cpus=16) == {7: None}
+
+
+def test_a_server_started_in_home_is_named_by_what_it_is_not_by_your_name(tmp_path, monkeypatch):
+    m = module()
+    monkeypatch.setattr(m, "HOME", str(tmp_path))
+    proc = tmp_path / "proc"
+    proc.mkdir()
+    (proc / "uptime").write_text("100 0\n")
+    process(proc, 101, "Cider", 1, 1000, ["/usr/lib/cider/Cider"], tmp_path)
+    (proc / "101" / "cgroup").write_text("0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-cider-1.scope\n")
+    sock(proc, 101, 3, 111)
+    net(proc, "tcp", [tcp_line("0100007F", 10767, 111)])
+    net(proc, "tcp6", [])
+    rows = m.scan(str(proc))
+    assert rows[0]["project"] == "" and rows[0]["what"] == "Cider" and rows[0]["parentApp"] == "Cider"
+
+
+def test_memory_is_what_the_server_cannot_drop(tmp_path, monkeypatch):
+    m = module()
+    proc = tmp_path / "proc"
+    process(proc, 101, "node", 1, 1000, ["node"], tmp_path, rss_pages=512)
+    (proc / "101" / "smaps_rollup").write_text("Rss: 4096 kB\nPss: 3000 kB\nPss_Anon: 1800 kB\nPss_File: 1000 kB\nPss_Shmem: 200 kB\n")
+    assert m.memory_bytes(101, str(proc)) == 2000 * 1024

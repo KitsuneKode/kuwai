@@ -3,15 +3,20 @@
 
   kuwai-activity               stream frames until the reader goes away
   kuwai-activity --once        one frame (two readings a moment apart), then exit
+  kuwai-activity --by-app      memory by app for the Overview, services included, then exit
 
-Each frame: {"t", "cpus", "units": [{unit, id, launcher, label, main, pid, start,
-procs, cpu, mem, protected}]}, one entry per systemd app unit (app-*.scope, app-*.service and
-the run-*.service the shell opens apps in, under the user manager's slices). `cpu` is the share of one
-logical CPU since the last frame (100 = one whole thread busy), from the unit's
-cpu.stat usage_usec; `mem` is the unit's proportional memory (PSS summed over its
-processes), read every few seconds, not every frame. `protected` marks what the
-session lives on: it is shown, never offered to stop (bin/kuwai-procs --end-unit).
-A unit that goes away between two readings is simply not in the frame.
+Each frame: {"t", "cpus", "units": [{key, kind, unit, id, launcher, label, main, pid, start, procs, agents, cpu,
+mem, swap, protected}]}, one entry per app. An app is a systemd unit (app-*.scope, app-*.service, the run-*.service
+the shell opens apps in, a scope an app made for its children, under the user manager's slices), or a program the
+compositor started straight into the login session with what it started (`kind` "tree", stopped by its main
+process), or the session itself (`kind` "session", always protected). A unit or program that another app's
+process started is counted in that app: a terminal's shells, an editor's agents (`agents` counts those).
+`cpu` is the share of one logical CPU since the last frame (100 = one whole thread busy): a unit's cpu.stat
+usage_usec, a program's own clock ticks. `mem` is what it holds in memory that can't be dropped (Pss_Anon +
+Pss_Shmem summed over the processes; its mapped files are the kernel's cache) and `swap` the part swapped out
+(SwapPss), shared pages split between their users, read every few seconds, not every frame. `protected` marks what the
+session lives on: shown, never offered to stop (bin/kuwai-procs --end-unit, --end). A group that goes away
+between two readings is simply not in the frame.
 """
 import argparse
 import importlib.machinery
@@ -67,34 +72,145 @@ def proc_comm(proc, pid):
     return P.full_name(comm, cmd) if comm else ""
 
 
-def pss(proc, pid):
-    """Proportional memory in bytes; a process that won't show its map (a protected one) counts its resident pages."""
+def memory(proc, pid):
+    """(bytes it holds in memory, bytes of it swapped out), each shared page split between its users. In memory is
+    what can't be dropped (Pss_Anon + Pss_Shmem): the file pages it maps are the kernel's cache, counted as
+    available, not as used. A process that won't show its map (another user's) counts its resident pages and no
+    swap; one that is gone counts nothing."""
     try:
+        f = {}
         for line in read("%s/%d/smaps_rollup" % (proc, pid)).splitlines():
-            if line.startswith("Pss:"):
-                return int(line.split()[1]) * 1024
+            k, _, rest = line.partition(":")
+            if k in ("Pss", "Pss_Anon", "Pss_Shmem", "SwapPss"):
+                f[k] = int(rest.split()[0]) * 1024
+        if "Pss" in f:
+            held = f["Pss_Anon"] + f.get("Pss_Shmem", 0) if "Pss_Anon" in f else f["Pss"]
+            return held, f.get("SwapPss", 0)
     except (OSError, ValueError, IndexError):
         pass
     try:
         st = read("%s/%d/stat" % (proc, pid))
-        return int(st[st.rindex(")") + 2:].split()[21]) * P.PAGE
+        return int(st[st.rindex(")") + 2:].split()[21]) * P.PAGE, 0
     except (OSError, ValueError, IndexError):
         return None
+
+
+def pss(proc, pid):
+    m = memory(proc, pid)
+    return None if m is None else m[0]
+
+
+NAMES = {"zen": "Zen", "zen-bin": "Zen", "zen-browser": "Zen", "firefox": "Firefox", "chromium": "Chromium",
+         "chrome": "Chrome", "google-chrome": "Chrome", "t3code": "T3 Code", "code": "VS Code", "cursor": "Cursor",
+         "chatgpt": "ChatGPT", "zapzap": "ZapZap", "cider": "Cider", "discord": "Discord", "vesktop": "Discord",
+         "kitty": "Kitty", "ghostty": "Ghostty", "hyprland": "Hyprland", "start-hyprland": "Hyprland",
+         "qs": "kuwai", "quickshell": "kuwai", "claude": "Claude", "codex": "Codex", "opencode": "OpenCode",
+         "ollama": "Ollama", "obs": "OBS", "easyeffects": "EasyEffects", "spotify": "Spotify", "steam": "Steam"}
+AGENT = re.compile(r"claude|codex|opencode|gemini|cursor-agent|aider|goose|kiro|devin", re.I)
+SCOPE = re.compile(r"[^/\x00]+\.scope")
+SERVICE = re.compile(r"[^/\x00]+\.service")
+KEPT_SCOPES = ("init.scope",)
 
 
 def pretty(app):
     parts = [x for x in app.split(".") if x]
     word = parts[-1] if len(parts) >= 3 else app
+    for key in (app.lower(), word.lower()):
+        if key in NAMES:
+            return NAMES[key]
+    if word.lower().startswith("kuwai"):
+        return "kuwai"
+    word = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", word)
     return word[:1].upper() + word[1:]
 
 
+def label_of(app, main):
+    """What a person calls it: a known program by its name, else the unit's application, else its main process."""
+    for key in (main.lower(), re.sub(r"-bin$", "", main.lower())):
+        if key in NAMES:
+            return NAMES[key]
+    return pretty(app) if app else pretty(main) if main else ""
+
+
+def unit_id(unit):
+    """(launcher, application) of a unit: app-*/run-* as systemd names them, a service by its name, a scope an app
+    made for its children (kitty-123-4.scope, t3code-claude-1a2b.scope) by its first word."""
+    if P.UNIT.fullmatch(unit):
+        return P.unit_app(unit)
+    base = re.sub(r"\.(scope|service)$", "", unit)
+    base = re.sub(r"@[^@]*$", "", base)
+    if unit.endswith(".scope"):
+        base = base.split("-")[0]
+    return "", re.sub(r"\\x([0-9a-fA-F]{2})", lambda m: chr(int(m.group(1), 16)), base)
+
+
+def find_groups(root, services):
+    """{unit: cgroup directory}: every app unit and every scope an app made, under the user manager's slices but
+    never the session's or the background's; with `services`, every service in any slice as well (memory by app
+    counts the session's own services too)."""
+    out = {}
+    top = root or P.USER_CGROUP
+
+    def walk(d, depth):
+        try:
+            entries = list(os.scandir(d))
+        except OSError:
+            return
+        for e in entries:
+            if not e.is_dir(follow_symlinks=False):
+                continue
+            name = e.name
+            if P.UNIT.fullmatch(name) or (SCOPE.fullmatch(name) and name not in KEPT_SCOPES):
+                out.setdefault(name, e.path)
+            elif services and SERVICE.fullmatch(name):
+                out.setdefault(name, e.path)
+            elif name.endswith(".slice") and depth < 4 and (services or not name.startswith(P.SKIP_SLICES)):
+                walk(e.path, depth + 1)
+
+    walk(top, 0)
+    return out
+
+
+def session_dirs(root):
+    """The login session's scopes (where the compositor and what it started live): beside the user manager."""
+    top = os.path.dirname(os.path.normpath(root or P.USER_CGROUP))
+    try:
+        found = [e.path for e in os.scandir(top) if e.is_dir(follow_symlinks=False) and re.fullmatch(r"session-[^/]+\.scope", e.name)]
+    except OSError:
+        return []
+    return sorted(found)
+
+
+def owned(proc, pid):
+    try:
+        return os.stat("%s/%d" % (proc, pid)).st_uid == P.ME
+    except OSError:
+        return False
+
+
+def ticks_of(proc, pid):
+    st = read("%s/%d/stat" % (proc, pid))
+    rest = st[st.rindex(")") + 2:].split()
+    return int(rest[11]) + int(rest[12])
+
+
 class Sampler:
-    def __init__(self, cgroup_root, proc_root, cpus, mem_every):
+    """Apps as a person sees them, from the units systemd keeps and the processes the session started.
+
+    A unit (an app-*.scope, the run-*.service the shell opens apps in, a scope an app made for its children) is a
+    group; so is each program the compositor started straight into the login session (a browser opened by a key),
+    with everything it started. A group whose main process another group's process started is part of that one:
+    a terminal's shells, an editor's agents. The compositor and what the session lives on are one group, shown
+    and never offered to stop."""
+
+    def __init__(self, cgroup_root, proc_root, cpus, mem_every, services=False):
         self.cg = cgroup_root
         self.proc = proc_root
         self.cpus = cpus
         self.mem_every = mem_every
+        self.services = services
         self.last = {}
+        self.ticks = {}
         self.facts = {}
         self.mem_at = {}
         self.own = P.own_unit()
@@ -111,23 +227,98 @@ class Sampler:
                 continue
             comms.append(proc_comm(self.proc, pid))
             if (ppid not in listed or ppid == pid) and (best is None or (start, pid) < best[:2]):
-                best = (start, pid)
+                best = (start, pid, ppid)
         if best is None:
             return None
-        start, main = best
-        launcher, app = P.unit_app(unit)
+        start, main, parent = best
+        launcher, app = unit_id(unit)
         name = proc_comm(self.proc, main)
         app = app or name
         kept = P.unit_kept(unit, [c for c in comms if c], unit == self.own)
-        return {"unit": unit, "id": app, "launcher": launcher, "label": pretty(app) if app else name, "main": name,
-                "pid": main, "start": start, "protected": kept}
+        return {"key": unit, "kind": "unit", "unit": unit, "id": app, "launcher": launcher,
+                "label": label_of(app, name) or name, "main": name, "pid": main, "start": start, "parent": parent,
+                "protected": kept}
+
+    def session_groups(self):
+        """The session's own processes as one group, and each program it started (with its children) as another."""
+        out = []
+        for d in session_dirs(self.cg):
+            info = {}
+            for pid in P.unit_pids(d):
+                if not owned(self.proc, pid):
+                    continue
+                try:
+                    ppid, start = proc_stat(self.proc, pid)
+                except (OSError, ValueError, IndexError):
+                    continue
+                info[pid] = (ppid, start, proc_comm(self.proc, pid))
+            if not info:
+                continue
+            core = {pid for pid, (_, _, comm) in info.items() if P.SESSION.fullmatch(comm)}
+
+            def head(pid):
+                for _ in range(64):
+                    parent = info[pid][0]
+                    if parent not in info or parent in core:
+                        return pid
+                    pid = parent
+                return pid
+
+            trees = {}
+            for pid in info:
+                if pid not in core:
+                    trees.setdefault(head(pid), []).append(pid)
+            scope = os.path.basename(d)
+            if core:
+                main = min(core, key=lambda p: (info[p][1], p))
+                comm = info[main][2]
+                out.append({"key": "session:" + scope, "kind": "session", "unit": "", "id": comm, "launcher": "",
+                            "label": label_of("", comm) or "Session", "main": comm, "pid": main, "start": info[main][1],
+                            "parent": info[main][0], "protected": True, "pids": sorted(core)})
+            for root, pids in trees.items():
+                ppid, start, comm = info[root]
+                out.append({"key": "tree:%d:%d" % (root, start), "kind": "tree", "unit": "", "id": comm, "launcher": "",
+                            "label": label_of("", comm) or comm, "main": comm, "pid": root, "start": start,
+                            "parent": ppid, "protected": root in P.LAUNCHER,
+                            "pids": sorted(pids)})
+        return out
+
+    def tree_cpu(self, pids, now):
+        """Share of one logical CPU the processes took since the last reading, from their own clocks."""
+        used = 0.0
+        for pid in pids:
+            try:
+                _, start = proc_stat(self.proc, pid)
+                t = ticks_of(self.proc, pid)
+            except (OSError, ValueError, IndexError):
+                continue
+            before = self.ticks.get((pid, start))
+            self.ticks[(pid, start)] = (now, t)
+            if before and now > before[0]:
+                used += max(0, t - before[1]) / P.TICK / (now - before[0]) * 100
+        return used
+
+    def read_memory(self, key, pids, now):
+        """(memory, swap) of a group: read on the slow beat, carried between."""
+        kept = self.facts.get(key)
+        if kept is not None and "mem" in kept and now - self.mem_at.get(key, -1e9) < self.mem_every:
+            return kept["mem"], kept["swap"]
+        total = swap = 0
+        got = False
+        for pid in pids:
+            m = memory(self.proc, pid)
+            if m is not None:
+                total += m[0]
+                swap += m[1]
+                got = True
+        self.mem_at[key] = now
+        return (total if got else None), swap
 
     def sample(self, now=None):
         now = time.monotonic() if now is None else now
-        units = P.find_units(self.cg)
-        rows = []
+        groups = []
         seen = set()
-        for unit, path in units.items():
+        for unit, path in find_groups(self.cg, self.services).items():
             try:
                 usec = usage_usec(path)
                 pids = P.unit_pids(path)
@@ -137,38 +328,92 @@ class Sampler:
             if not pids:
                 self.last.pop(unit, None)
                 continue
-            seen.add(unit)
             before = self.last.get(unit)
             self.last[unit] = (now, usec)
             cpu = 0.0
             if before and now > before[0]:
                 cpu = max(0.0, (usec - before[1]) / ((now - before[0]) * 1e6) * 100)
-            due = unit not in self.facts or now - self.mem_at.get(unit, -1e9) >= self.mem_every
-            if due:
-                facts = self.facts_of(unit, pids)
-                if facts is None:
-                    self.last.pop(unit, None)
-                    continue
-                total, got = 0, False
-                for pid in pids:
-                    v = pss(self.proc, pid)
-                    if v is not None:
-                        total += v
-                        got = True
-                facts["mem"] = total if got else None
-                self.facts[unit] = facts
-                self.mem_at[unit] = now
-            row = dict(self.facts[unit])
-            row["procs"] = len(pids)
-            row["cpu"] = round(cpu, 1)
-            rows.append(row)
+            fresh = unit not in self.facts or now - self.mem_at.get(unit, -1e9) >= self.mem_every
+            facts = self.facts_of(unit, pids) if fresh else dict(self.facts[unit])
+            if facts is None:
+                self.last.pop(unit, None)
+                continue
+            facts["mem"], facts["swap"] = self.read_memory(unit, pids, now)
+            self.facts[unit] = facts
+            seen.add(unit)
+            groups.append(dict(facts, pids=pids, procs=len(pids), cpu=cpu))
+        live = set()
+        for g in self.session_groups():
+            key = g["key"]
+            seen.add(key)
+            live.update(g["pids"])
+            g["cpu"] = self.tree_cpu(g["pids"], now)
+            g["mem"], g["swap"] = self.read_memory(key, g["pids"], now)
+            self.facts[key] = {"mem": g["mem"], "swap": g["swap"]}
+            g["procs"] = len(g["pids"])
+            groups.append(g)
+        for k in [k for k in self.ticks if k[0] not in live]:
+            del self.ticks[k]
         for gone in set(self.last) - seen:
             del self.last[gone]
         for gone in set(self.facts) - seen:
             del self.facts[gone]
             self.mem_at.pop(gone, None)
-        rows.sort(key=lambda r: r["unit"])
+        rows = fold(groups)
+        rows.sort(key=lambda r: r["key"])
         return {"t": round(time.time(), 1), "cpus": self.cpus, "units": rows}
+
+
+def fold(groups):
+    """Each group whose main process another group started becomes part of that one, never of the session's own
+    group (what the compositor starts is an app of its own). Rows with the parts summed; `agents` counts the
+    coding agents folded in."""
+    by_key = {g["key"]: g for g in groups}
+    owner = {}
+    for g in groups:
+        for pid in g["pids"]:
+            owner.setdefault(pid, g["key"])
+
+    def host(key):
+        path = [key]
+        while True:
+            g = by_key[path[-1]]
+            up = owner.get(g["parent"]) if g["parent"] > 1 else None
+            if g["kind"] == "session" or up is None or up in path or by_key[up]["kind"] == "session":
+                return path[-1]
+            path.append(up)
+
+    rows = {}
+    for g in groups:
+        h = host(g["key"])
+        r = rows.get(h)
+        if r is None:
+            r = rows[h] = {k: v for k, v in by_key[h].items() if k not in ("pids", "parent")}
+            r.update(cpu=0.0, mem=None, swap=0, procs=0, agents=0)
+        r["cpu"] += g["cpu"]
+        r["procs"] += g["procs"]
+        r["swap"] += g.get("swap") or 0
+        if g.get("mem") is not None:
+            r["mem"] = (r["mem"] or 0) + g["mem"]
+        if g["key"] != h and AGENT.search(g["main"]):
+            r["agents"] += 1
+    for r in rows.values():
+        r["cpu"] = round(r["cpu"], 1)
+    return list(rows.values())
+
+
+def by_app(frame, limit=7):
+    """Memory by app for the Overview: the same groups, one per name, the most held in memory first."""
+    apps = {}
+    for r in frame["units"]:
+        name = r["label"] or r["main"]
+        a = apps.setdefault(name, {"app": name, "bytes": 0, "swap": 0, "count": 0})
+        a["bytes"] += r["mem"] or 0
+        a["swap"] += r["swap"] or 0
+        a["count"] += r["procs"]
+    top = sorted(apps.values(), key=lambda a: (-a["bytes"], a["app"]))[:limit]
+    return [{"app": a["app"], "mb": round(a["bytes"] / 1048576), "swapMb": round(a["swap"] / 1048576), "count": a["count"]}
+            for a in top]
 
 
 def cpu_count():
@@ -188,7 +433,12 @@ def main(argv):
     ap.add_argument("--cpus", type=int, default=0)
     ap.add_argument("--cgroup-root", default=None)
     ap.add_argument("--proc-root", default="/proc")
+    ap.add_argument("--by-app", action="store_true")
     a = ap.parse_args(argv)
+    if a.by_app:
+        frame = Sampler(a.cgroup_root, a.proc_root, a.cpus or cpu_count(), a.mem_every, services=True).sample()
+        print(json.dumps(by_app(frame)))
+        return 0
     s = Sampler(a.cgroup_root, a.proc_root, a.cpus or cpu_count(), a.mem_every)
     s.sample()
     sent = 0

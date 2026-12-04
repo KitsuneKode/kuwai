@@ -86,11 +86,21 @@ solve concrete desktop failure modes:
    - `bin/kuwai-activity` streams one JSON line a second while the System
      panel's Activity tab is open (`setpriv --pdeathsig KILL`, nothing runs
      when it is closed): app units (`app-*.scope`, `app-*.service`, the
-     shell's `run-*.service`) with CPU from the cgroup's `cpu.stat`
-     `usage_usec` deltas and PSS summed over the unit's processes every 5 s.
+     shell's `run-*.service`, scopes an app made for its children such as
+     `kitty-PID-N.scope` and T3 Code's agent scopes) and the programs the
+     compositor started into the login session, each with what it started.
+     A group whose main process another group started is counted in that
+     one (a terminal's shells, an editor's agents); the compositor and its
+     session processes are one protected row. CPU comes from the cgroup's
+     `cpu.stat` `usage_usec` deltas (a session program: its processes' clock
+     ticks), memory every 5 s as Pss_Anon + Pss_Shmem summed (what can't be
+     dropped: mapped files are page cache, counted as available) with
+     SwapPss beside it. `kuwai-activity --by-app` is the Overview's memory
+     by app from the same groups, services included, one per name.
      `kuwai-procs --end-unit UNIT [--force]` signals every process of one
      unit through pidfds and refuses a unit holding the session, a portal,
-     a key or login agent, kuwai itself or the launcher that asked.
+     a key or login agent, kuwai itself or the launcher that asked; a
+     session program is stopped by its main process (`--end PID --start`).
    - `bin/kuwai-rehearse` + `lib/rehearse/` enforce WCAG 2.2 minimum target
      size (24 px) and contrast (4.5:1 normal, 3:1 large); `bin/kuwai-ui-test`
      runs offscreen scenes in isolated net/home namespaces with real
