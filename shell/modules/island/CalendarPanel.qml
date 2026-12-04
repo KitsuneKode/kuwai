@@ -58,6 +58,17 @@ FocusScope {
         swap.replay(0);
         Qt.callLater(focusTab);
     }
+    function takeIslandTab() {
+        if (Island.calendarTab === "") return;
+        const t = Island.calendarTab;
+        Island.calendarTab = "";
+        pick(t);
+    }
+    Connections {
+        target: Island
+        function onCalendarTabChanged() { cal.takeIslandTab(); }
+    }
+    Component.onCompleted: takeIslandTab()
     function focusTab() {
         const f = ({ timers: timerField, alarms: alarmField, reminders: remindField })[tab];
         if (f) f.take();

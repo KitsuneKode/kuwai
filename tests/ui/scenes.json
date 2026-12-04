@@ -620,6 +620,23 @@
    ]
   },
   {
+   "id": "calendar/alarms-from-launcher",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-11-18T10:10:00",
+    "now": "@date:2026-11-18T10:10:00"
+   },
+   "set": [
+    [
+     "Island",
+     "calendarTab",
+     "alarms"
+    ]
+   ]
+  },
+  {
    "id": "power/new-machine",
    "name": "power",
    "panel": "PowerPanel"
@@ -3106,6 +3123,48 @@
    "props": {
     "menuAt": -2
    }
+  },
+  {
+   "id": "launcher/time",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "alar"
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "alar"
+    ]
+   ]
+  },
+  {
+   "id": "launcher/notes",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "notes"
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "notes"
+    ]
+   ]
   },
   {
    "id": "launcher/packages",

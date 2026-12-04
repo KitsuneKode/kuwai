@@ -367,6 +367,12 @@ Singleton {
         if (panel && screen) openOn("settings", screen, "key");
         else open("settings", "", "key");
     }
+    property string calendarTab: ""
+    function openCalendar(tab) {
+        calendarTab = tab || "";
+        if (panel !== "calendar") open("calendar", screen, "key");
+    }
+    signal overviewRequested()
     property string systemTab: ""
     function openSystem(tab) {
         systemTab = tab || "";

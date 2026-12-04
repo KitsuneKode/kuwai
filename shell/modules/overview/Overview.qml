@@ -108,6 +108,10 @@ Scope {
             else root.toggle();
         }
     }
+    Connections {
+        target: Island
+        function onOverviewRequested() { if (!root.open) root.toggle(); }
+    }
     // Set by a second Super+Tab: letting go of Super then goes to the pick.
     property bool cycled: false
     signal next(int d)
