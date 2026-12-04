@@ -619,6 +619,8 @@ cmd_greeter() {
             [ -f "$dest/code-revision" ] && rev=$(head -n 1 "$dest/code-revision" 2>/dev/null || true)
             head_rev=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)
             echo "greeter: $dest"
+            local upd="kuwai greeter update"
+            [ -x "$LIB/current/greeter/install" ] || upd="kuwai greeter update --stable"
             if [ -n "$rev" ]; then
                 local clean_rev=${rev%+dirty}
                 if [ -n "$head_rev" ] && [ "$rev" = "$head_rev" ]; then
@@ -626,7 +628,7 @@ cmd_greeter() {
                 elif [ -n "$head_rev" ] && git -C "$ROOT" cat-file -e "$clean_rev^{commit}" 2>/dev/null; then
                     ahead=$(git -C "$ROOT" rev-list --count "$clean_rev..HEAD" 2>/dev/null || true)
                     if [ "${ahead:-0}" -gt 0 ]; then
-                        echo "  code: ${rev:0:8} ($ahead commits behind this checkout: kuwai greeter update)"
+                        echo "  code: ${rev:0:8} ($ahead commits behind this checkout: $upd)"
                     else
                         echo "  code: $rev"
                     fi
@@ -637,7 +639,7 @@ cmd_greeter() {
                 echo "  code: unknown (no code-revision)"
             fi
             if [ "$(id -u)" -ne 0 ] && [ -O "$dest" ] && [ -w "$dest" ]; then
-                echo "  trust: writable by your account (run kuwai greeter update to lock down)"
+                echo "  trust: writable by your account (run $upd to lock down)"
             else
                 echo "  trust: root-owned"
             fi
