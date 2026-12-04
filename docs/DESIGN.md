@@ -394,6 +394,20 @@ Island moves takes back into the notch (the section below).
   `kuwai/voxtype-pill-seat.json` (`{monitor, x, y, w, h}`, atomically; where
   it is and where it is going, so it holds through a glide), which the ring
   cuts a gap for and keeps its app tag clear of; the file goes with the pill.
+- **What is above what:** the island, its panels, toasts and every other
+  kuwai panel are above the pill, the ring and the edge glow. Those three are
+  above windows. While their screen shows no fullscreen window, the pill
+  (hosted by VoxtypeHost) and the ring are on the Top layer, and the island is
+  lifted to Overlay while one of them is mapped on its screen. Over a
+  fullscreen window they are on Overlay, and the island keeps its film rules.
+  The clipboard shelf, which grows out of the island, stays above the island.
+  The decision is in `services/stacking.mjs`. Because they sit on different
+  layers, it doesn't matter which surface maps first (Hyprland stacks the
+  surfaces on one layer in the order they appeared). The ring and the edge glow
+  both cut a gap where the pill sits. `voxtype-pill.json` is written in order
+  (`blockWrites`), so `under` is always the island's current edge.
+  `kuwai-sandbox-session scenario dictation-stack` checks the layers during a
+  take, with a panel open, with a peek and with a notification.
 - **Switching windows mid-take:** the words go to the window that had focus at
   the key-down, and only while it has focus when they are written; otherwise
   the take is kept ("Kept · the window changed", **Bring it back**). While the

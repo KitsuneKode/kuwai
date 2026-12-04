@@ -122,6 +122,13 @@ scenario must reach.
   newest notifications keep their sender (and its image) alive; older rows let
   it go, as rows restored after a restart already are. On main it grew 32.7 MB
   for those 120 (2026-12-04); with the cap, 6.0.
+- `dictation-stack`: copies the installed voxtype UI into the sandbox
+  (`~/.local/share/voxtype/quickshell` and the kitsune-hud package;
+  `KUWAI_VOXTYPE_QML` / `KUWAI_VOXTYPE_STYLE` point elsewhere), opens a window
+  and fakes a take through voxtype's state files. While the take runs, with a
+  panel open, a notification peeking and one arriving, `kuwai-islandbar` must
+  stack above `voxtype-osd` and `kuwai.voxtarget`, and the pill's `under` must
+  reach below the open panel. After the take the island must return to Top.
 
 Before driving, a scenario calls `test quiet on`. The sandbox reads the host's
 memory, temperature and disks, and those warnings, the greeting and the

@@ -15,9 +15,11 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Wayland
 import qs.config
 import "authWords.mjs" as AuthWords
 import "newWindow.mjs" as NewWindow
+import "stacking.mjs" as Stacking
 
 Singleton {
     id: root
@@ -56,6 +58,15 @@ Singleton {
         m[screenName] = y;
         reaches = m;
     }
+    property var voxDrawn: ({})
+    function setVoxDrawn(who, screenName, on) { voxDrawn = Stacking.drawnWith(voxDrawn, who, screenName, on); }
+    property var shelves: ({})
+    function setShelf(screenName, up) { shelves = Stacking.drawnWith(shelves, screenName, screenName, up); }
+    function filmOn(screen) {
+        const m = screen ? Hyprland.monitorFor(screen) : null;
+        return !!m && !!m.activeWorkspace && m.activeWorkspace.hasFullscreen;
+    }
+    function voxLayer(screen) { return Stacking.voxLayer(filmOn(screen)) === "overlay" ? WlrLayer.Overlay : WlrLayer.Top; }
     function setRestShape(screenName, w, h, top, notch) {
         if (!screenName) return;
         const cur = restShapes[screenName];

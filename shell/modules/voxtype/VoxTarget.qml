@@ -101,6 +101,7 @@ Scope {
     property size tagSize: Qt.size(0, 0)
     readonly property var notch: box ? VoxRing.notchRect(island, box.monitor, box.screen) : null
     readonly property var pillAt: box ? VoxRing.pillRect(seat, box.monitor, notch, box.screen) : null
+    readonly property var pillHole: pillAt && pillAt.seated ? { x: pillAt.x - Theme.s2, y: pillAt.y - Theme.s2, w: pillAt.w + Theme.s2 * 2, h: pillAt.h + Theme.s2 * 2 } : null
     readonly property bool tagWanted: on && targetVisible && !edgeGlow && !!box && !DictationLive.hidden && DictationLive.app !== "" && shownKind !== "private"
     readonly property var tagAt: tagWanted ? VoxRing.tagSpot(box, stroke, { w: tagSize.width, h: tagSize.height }, obstacles.concat([notch, pillAt]), Theme.s2) : null
 
@@ -149,7 +150,7 @@ Scope {
     readonly property string seatKind: seatHeldAt === seatAt && seatHeld !== "" ? seatHeld : seatNow
     readonly property bool waiting: on && ((seeking.running && !fresh) || (fieldWait.running && VoxRing.fieldWait(box, fieldRead, cls, 0)))
 
-    FileView { id: wishFile; path: root.runtime + "/kuwai/voxtype-pill.json"; printErrors: false }
+    FileView { id: wishFile; path: root.runtime + "/kuwai/voxtype-pill.json"; blockWrites: true; atomicWrites: true; printErrors: false }
     readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictation, { hide: Notifs.sharing, contrast: Theme.contrast, tag: tagAt ? Object.assign({ monitor: box.monitor }, tagAt) : null }, { under: VoxRing.under(Island.reaches, Theme.s2), away: on && address !== "", at: takeAt, kind: seatKind, field: seatKind === "field" ? field : null, wait: waiting }))
     onWishChanged: wishFile.setText(wish + "\n")
     Timer { interval: 1500; running: true; onTriggered: wishFile.setText(root.wish + "\n") }
@@ -269,9 +270,12 @@ Scope {
                 id: ringWindow
                 screen: slot.modelData
                 visible: slot.wanted
+                onVisibleChanged: Island.setVoxDrawn("ring", slot.modelData.name, visible)
+                Component.onCompleted: Island.setVoxDrawn("ring", slot.modelData.name, visible)
+                Component.onDestruction: Island.setVoxDrawn("ring", slot.modelData.name, false)
                 anchors { top: true; bottom: true; left: true; right: true }
                 exclusionMode: ExclusionMode.Ignore
-                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.layer: Island.voxLayer(slot.modelData)
                 WlrLayershell.namespace: "kuwai.voxtarget"
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
                 mask: Region {}
@@ -313,8 +317,7 @@ Scope {
                         property vector4d ribbonAt: Qt.vector4d(root.ribbonAt.dx, root.ribbonAt.top ? 1 : 0, 0, 0)
                         property real pulse: root.ringPaint.pulse
                         property real sweep: root.ringPaint.sweep ? root.sweep : 1
-                        readonly property var seated: root.pillAt && root.pillAt.seated ? root.pillAt : null
-                        property vector4d hole: seated ? Qt.vector4d(seated.x - ring.x - Theme.s2, seated.y - ring.y - Theme.s2, seated.w + Theme.s2 * 2, seated.h + Theme.s2 * 2) : Qt.vector4d(-1, -1, 0, 0)
+                        property vector4d hole: root.pillHole ? Qt.vector4d(root.pillHole.x - ring.x, root.pillHole.y - ring.y, root.pillHole.w, root.pillHole.h) : Qt.vector4d(-1, -1, 0, 0)
                         property vector4d hist0: root.hist0
                         property vector4d hist1: root.hist1
                         property color tint: root.tint
@@ -342,6 +345,7 @@ Scope {
                     light: root.light
                     tint: root.tint
                     tint2: root.tint2
+                    hole: root.pillHole
                 }
                 Rectangle {
                     id: tag
