@@ -53396,6 +53396,280 @@
    ]
   },
   {
+   "id": "island/music-hover",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "restMedia",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "trackArtUrl": "file:///home/test/cover-sample.png",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "lengthSupported": true,
+       "length": 243,
+       "positionSupported": true,
+       "position": 81,
+       "canSeek": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true,
+       "canControl": true,
+       "canRaise": true,
+       "loopSupported": true,
+       "loopState": 0,
+       "shuffleSupported": true,
+       "shuffle": false
+      }
+     ]
+    ],
+    [
+     "Clipboard",
+     "recTarget",
+     "the screen"
+    ],
+    [
+     "Clipboard",
+     "recSince",
+     "@now-42000ms"
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "music"
+    ]
+   ]
+  },
+  {
+   "id": "island/music-hover-paused",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "restMedia",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "trackArtUrl": "file:///home/test/cover-sample.png",
+       "metadata": {},
+       "playbackState": 2,
+       "isPlaying": false,
+       "lengthSupported": true,
+       "length": 243,
+       "positionSupported": true,
+       "position": 81,
+       "canSeek": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true,
+       "canControl": true,
+       "canRaise": true,
+       "loopSupported": true,
+       "loopState": 0,
+       "shuffleSupported": true,
+       "shuffle": false
+      }
+     ]
+    ],
+    [
+     "Clipboard",
+     "recTarget",
+     "the screen"
+    ],
+    [
+     "Clipboard",
+     "recSince",
+     "@now-42000ms"
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     "music"
+    ]
+   ]
+  },
+  {
    "id": "island/media-pill-paused",
    "name": "island",
    "wordless": true,

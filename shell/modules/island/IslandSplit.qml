@@ -392,6 +392,7 @@ Item {
     }
     readonly property string activeHoverKind: (Island.rehearseHover === "agents" || Island.rehearseHover === "ask") && agentsPill.shown && agentsSummary.total > 0 ? "agents"
         : Island.rehearseHover === "limits" && limitsPill.shown && limitActive ? "limits"
+        : Island.rehearseHover === "music" && musicPill.shown && player ? "music"
         : pinnedHoverKind !== "" && hoverKindValid(pinnedHoverKind) ? pinnedHoverKind
         : keptHoverKind !== "" && hoverKindValid(keptHoverKind) ? keptHoverKind
         : ""
@@ -1593,7 +1594,6 @@ Item {
                         return crits > 0 ? (crits === 1 ? "Critical" : crits + " critical") : Alerts.active.length + (Alerts.active.length === 1 ? " warning" : " warnings");
                     }
                     if (isCaffeine) return Caffeine.endsText || "On";
-                    if (isMusic) return Media.playing ? "Playing" : "Paused";
                     if (isMin) return String(split.minimized.length);
                     if (isHidden) return String(isHiddenL ? split.hiddenLeft : split.hiddenRight);
                     return "";
@@ -1684,9 +1684,9 @@ Item {
                             source: split.player.trackArtUrl || "", glyph: "", icon: "music-notes",
                             title: Media.title(split.player) || split.player.identity || "Now Playing",
                             detail: split.player.trackArtist || split.player.identity || "",
-                            state: Media.playing ? "Playing" : "Paused",
-                            loud: Media.playing,
-                            tone: Media.playing ? Theme.accent : Theme.textSecondary,
+                            state: Media.playing ? "" : "Paused",
+                            loud: false,
+                            tone: Theme.textSecondary,
                             panelTarget: "media"
                         }];
                     }
@@ -1808,22 +1808,19 @@ Item {
                 readonly property int more: isStack ? 0 : isMin ? Math.max(0, split.minimized.length - 6) : isAgents ? fanData.more : isSys ? Math.max(0, Alerts.active.length - 6) : (isUpdates || isMusic || isCaffeine || isCustom || isHidden) ? 0 : Limits.usageGlance.more
                 readonly property string footerLabel: isSys ? "Open System"
                     : isUpdates ? (Sweep.fresh && !Updates.fresh && !Updates.running ? "Open Cleanup" : "Open Updates")
-                    : isMusic ? "Now Playing"
                     : isCaffeine ? "Turn off"
                     : isHidden && (isHiddenL ? split.hiddenLeft : split.hiddenRight) > 1 ? "Show all (" + (isHiddenL ? split.hiddenLeft : split.hiddenRight) + ")"
                     : isMin && split.minimized.length > 1 ? "Restore all (" + split.minimized.length + ")"
                     : more > 0 ? ("+" + more + " more · Open " + (isAgents ? "Agents" : "Usage"))
                     : isLimits ? "Open Usage"
                     : ""
-                readonly property string footerAltLabel: isMusic ? (Media.playing ? "Pause" : "Play")
-                    : isCaffeine ? "Display"
+                readonly property string footerAltLabel: isCaffeine ? "Display"
                     : isMin ? "Pick"
                     : ""
                 function runFooter() {
                     split.closeHoverCard();
                     if (isSys) Island.open("system", split.bar.screenName, "pointer");
                     else if (isUpdates) Island.open(Sweep.fresh && !Updates.fresh && !Updates.running ? "sweep" : "updates", split.bar.screenName, "pointer");
-                    else if (isMusic) Island.open("media", split.bar.screenName, "pointer");
                     else if (isCaffeine) Caffeine.stop();
                     else if (isHidden) split.restoreSide(isHiddenL ? -1 : 1);
                     else if (isMin) split.bringBackAll();
@@ -1832,8 +1829,7 @@ Item {
                 }
                 function runFooterAlt() {
                     split.closeHoverCard();
-                    if (isMusic && split.player) split.player.togglePlaying();
-                    else if (isCaffeine) Notifs.openControls("", "pointer", split.bar.screenName);
+                    if (isCaffeine) Notifs.openControls("", "pointer", split.bar.screenName);
                     else if (isMin) Switcher.beginMinimized();
                 }
                 function choose(row) {
@@ -2078,7 +2074,7 @@ Item {
                         ScrollHint { flickable: rowsFlick; inside: true }
                     }
                     Item {
-                        visible: hoverCard.footerLabel !== "" || hoverCard.footerAltLabel !== ""
+                        visible: hoverCard.footerLabel !== "" || hoverCard.footerAltLabel !== "" || (hoverCard.isMusic && !!split.player)
                         width: parent.width
                         height: visible ? Theme.sp(30) : 0
                         Rectangle {
@@ -2103,6 +2099,31 @@ Item {
                                 size: Theme.tFootnote
                                 text: hoverCard.footerAltLabel
                                 onClicked: hoverCard.runFooterAlt()
+                            }
+                        }
+                        Row {
+                            visible: hoverCard.isMusic && !!split.player
+                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
+                            spacing: Theme.s2
+                            Repeater {
+                                model: split.player ? [
+                                    { icon: "skip-back", label: "Previous track", ok: split.player.canGoPrevious, run: () => split.player.previous() },
+                                    { icon: Media.playing ? "pause" : "play", label: Media.playing ? "Pause" : "Play", ok: split.player.canTogglePlaying, big: true, run: () => split.player.togglePlaying() },
+                                    { icon: "skip-forward", label: "Next track", ok: split.player.canGoNext, run: () => split.player.next() }
+                                ] : []
+                                Button {
+                                    required property var modelData
+                                    kind: "quiet"
+                                    height: Theme.sp(26)
+                                    width: height
+                                    size: modelData.big ? Theme.tTitle3 : Theme.tCallout
+                                    icon: modelData.icon
+                                    iconStyle: "fill"
+                                    tone: Theme.textPrimary
+                                    label: modelData.label
+                                    enabled: modelData.ok
+                                    onClicked: modelData.run()
+                                }
                             }
                         }
                         KeyCap {
