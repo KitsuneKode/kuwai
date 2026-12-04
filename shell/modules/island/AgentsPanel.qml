@@ -28,6 +28,7 @@ import qs.services
 import "../../services/t3.mjs" as T3
 import "../../services/agents.mjs" as Ag
 import "../../services/approvals.mjs" as Ap
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: ap
@@ -255,7 +256,7 @@ FocusScope {
     Keys.onPressed: e => {
         Island.noteKey();
         if (askKey(e, false)) { e.accepted = true; return; }
-        if ([Qt.Key_Down, Qt.Key_Up, Qt.Key_Return, Qt.Key_Enter].indexOf(e.key) >= 0) keyboard = true;
+        if ([Qt.Key_Down, Qt.Key_Up, Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp, Qt.Key_PageDown, Qt.Key_Return, Qt.Key_Enter].indexOf(e.key) >= 0) keyboard = true;
         // Menu / Shift+F10: the chosen row's menu (what a right-click shows).
         if (e.key === Qt.Key_Menu || (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier))) {
             const it = list.itemAtIndex(sel);
@@ -263,8 +264,7 @@ FocusScope {
             e.accepted = true;
             return;
         }
-        if (e.key === Qt.Key_Down) sel = Math.min(rows.length - 1, sel + 1);
-        else if (e.key === Qt.Key_Up) sel = Math.max(0, sel - 1);
+        if (Nav.navigates(e.key) && !Nav.chorded(e.modifiers) && rows.length) sel = Math.max(0, Nav.move(e.key, sel, rows.length, { page: 6 }));
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) go(rows[sel]);
         else if (e.key === Qt.Key_U) { Island.open("usage", Island.screen, "key"); }
         else if (e.key === Qt.Key_A) ap.markAllRead();
@@ -619,8 +619,8 @@ FocusScope {
             kind: "quiet"; icon: "warning-circle"; tone: Theme.orange
             height: Theme.sp(30); size: Theme.tFootnote
             text: Providers.troubleLine + " ›"
-            onClicked: Island.open("usage", Island.screen, "pointer")
-            Accessible.name: Providers.troubleLine + ". Open Usage"
+            onClicked: Island.open("usage", Island.screen, health.activeFocus ? "key" : "pointer")
+            label: Providers.troubleLine + ". Open Usage"
         }
         Row {
             id: footRow

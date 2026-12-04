@@ -25,6 +25,9 @@ import qs.services
 FocusScope {
     id: power
     focus: true
+    Accessible.role: Accessible.List
+    Accessible.name: "Power"
+    Accessible.description: power.actions[power.current] ? power.actions[power.current].label : ""
 
     readonly property var actions: [
         { id: "lock", label: Tr.t("Lock"), hint: Tr.t("Click or press ↵ to lock"), glyph: "lock", hold: false, cmd: [Paths.bin + "/kuwai", "lock"] },
@@ -88,6 +91,12 @@ FocusScope {
         else if (k === Qt.Key_Right || k === Qt.Key_Tab) current = (current + 1) % actions.length;
         else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) press(current);
         else if (k >= Qt.Key_1 && k <= Qt.Key_6) current = k - Qt.Key_1;
+        else if (k === Qt.Key_Home) current = 0;
+        else if (k === Qt.Key_End) current = actions.length - 1;
+        else if ((k === Qt.Key_Down || k === Qt.Key_Up) && row.columns < actions.length) {
+            const to = current + (k === Qt.Key_Down ? row.columns : -row.columns);
+            if (to >= 0 && to < actions.length) current = to;
+        }
         else return;
         event.accepted = true;
     }
@@ -199,6 +208,7 @@ FocusScope {
                     onCanceled: power.letGo()
                 }
                 // A screen reader's press is one deliberate act: it does what a completed hold does.
+                FocusRing { focusOf: power; visible: shown && tile.on; cornerRadius: Theme.r4 }
                 Accessible.role: Accessible.Button
                 Accessible.name: tile.modelData.label
                 Accessible.description: tile.modelData.hold ? "Hold to confirm" : ""

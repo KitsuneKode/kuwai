@@ -2,6 +2,7 @@ import QtQuick
 import qs.config
 import qs.components
 import "../../services/panelSchema.mjs" as Schema
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: dp
@@ -28,6 +29,10 @@ FocusScope {
     implicitWidth: Theme.panelS
     implicitHeight: Math.min(col.implicitHeight + pad * 2, maxHeight)
     focus: true
+    activeFocusOnTab: true
+    Accessible.role: Accessible.List
+    Accessible.name: p.title || "List"
+    FocusRing { cornerRadius: Theme.r2 }
 
     function toneColour(t) {
         switch (t) {
@@ -67,8 +72,9 @@ FocusScope {
     onSelChanged: Qt.callLater(showSel)
     Keys.onPressed: e => {
         const n = vis ? vis.buckets.length : 0;
-        if (e.key === Qt.Key_Down && rows.length) { keyboard = true; sel = Math.min(rows.length - 1, sel + 1); }
-        else if (e.key === Qt.Key_Up && rows.length) { keyboard = true; sel = Math.max(-1, sel - 1); }
+        const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
+        if (e.key === Qt.Key_Up && rows.length && sel === 0) { keyboard = true; sel = -1; }
+        else if (plain && Nav.navigates(e.key) && rows.length) { keyboard = true; sel = Nav.move(e.key, sel, rows.length, { page: 8 }); }
         else if (e.key === Qt.Key_Right && n) { barKeys = true; focused = Math.min(n - 1, focused + 1); }
         else if (e.key === Qt.Key_Left && n) { barKeys = true; focused = Math.max(-1, focused - 1); }
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) activate();
@@ -261,6 +267,7 @@ FocusScope {
                         height: Math.max(Theme.sp(34), (stack ? rowTitle.implicitHeight + rowMeta.implicitHeight + 2 : Math.max(rowTitle.implicitHeight, rowMeta.implicitHeight))
                             + (rowDetail.visible ? rowDetail.implicitHeight + 2 : 0) + Theme.s2 + (stack ? Theme.s1 : 0))
                         Accessible.role: acts ? Accessible.Button : Accessible.StaticText
+                        Accessible.selected: dp.keyboard && dp.sel === row.index
                         Accessible.name: [modelData.title, modelData.detail, side].filter(x => x).join(", ")
                         Accessible.onPressAction: if (row.acts) dp.fire(row.modelData.actionId, row.modelData.id, "")
                         Label {

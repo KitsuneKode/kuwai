@@ -36,6 +36,11 @@ FocusScope {
         if (Island.innerBackLabel === "Meetings") { Island.innerBack = null; Island.innerBackLabel = ""; }
         Meeting.closeDetail();
     }
+    property string returnTo: ""
+    function openMeeting(id, byKeys) {
+        panel.returnTo = byKeys ? id : "";
+        Meeting.show(id);
+    }
     function pick(id) {
         if (id === view) return;
         view = id;
@@ -398,10 +403,25 @@ FocusScope {
                 body: "Meetings you record appear here with their transcript and summary."
             }
             Repeater {
+                id: meetRows
                 model: Meeting.meetings
                 delegate: Item {
                     id: rowItem
                     required property var modelData
+                    required property int index
+                    activeFocusOnTab: true
+                    Component.onCompleted: if (panel.returnTo !== "" && panel.returnTo === modelData.id) { panel.returnTo = ""; Qt.callLater(() => rowItem.forceActiveFocus(Qt.TabFocusReason)); }
+                    Keys.onPressed: e => {
+                        const k = e.key;
+                        if (k === Qt.Key_Space || k === Qt.Key_Return || k === Qt.Key_Enter) panel.openMeeting(rowItem.modelData.id, true);
+                        else if (k === Qt.Key_Down || k === Qt.Key_Up || k === Qt.Key_Home || k === Qt.Key_End) {
+                            const to = k === Qt.Key_Home ? 0 : k === Qt.Key_End ? meetRows.count - 1 : rowItem.index + (k === Qt.Key_Down ? 1 : -1);
+                            const it = meetRows.itemAt(Math.max(0, Math.min(meetRows.count - 1, to)));
+                            if (it) it.forceActiveFocus(Qt.TabFocusReason);
+                        } else return;
+                        e.accepted = true;
+                    }
+                    FocusRing { cornerRadius: Theme.r2 }
                     width: parent.width
                     height: row.height
                     Rectangle { anchors.fill: parent; radius: Theme.r2; color: Theme.wash(1); opacity: rowArea.containsMouse ? 1 : 0 }
@@ -423,11 +443,11 @@ FocusScope {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: Meeting.show(rowItem.modelData.id)
+                        onClicked: panel.openMeeting(rowItem.modelData.id, false)
                     }
                     Accessible.role: Accessible.Button
                     Accessible.name: row.title + ", " + row.sub
-                    Accessible.onPressAction: Meeting.show(rowItem.modelData.id)
+                    Accessible.onPressAction: panel.openMeeting(rowItem.modelData.id, false)
                 }
             }
         }
@@ -455,6 +475,8 @@ FocusScope {
                 width: parent.width
                 spacing: Theme.s2
                 Ui.Button {
+                    id: copyBtn
+                    Component.onCompleted: if (panel.returnTo !== "") Qt.callLater(() => copyBtn.forceActiveFocus(Qt.TabFocusReason))
                     height: Theme.sp(28); size: Theme.tFootnote
                     icon: "copy"; text: Meeting.done === "copied" && Meeting.doneFor === Meeting.detailId ? "Copied" : "Copy"
                     onClicked: Meeting.copy(Meeting.detailId)

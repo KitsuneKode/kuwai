@@ -8,9 +8,19 @@ import qs.services
 import "../../services/links.mjs" as Links
 import "../../services/sizes.mjs" as Sizes
 
-Item {
+FocusScope {
     id: pv
     property var list: null
+    property int sel: -1
+    property bool keyboard: false
+    property ListKeys keys: ListKeys {
+        count: pv.shown.length
+        current: pv.sel
+        page: Math.max(1, Math.floor(rows.height / Theme.sp(46)) - 1)
+        onMoved: i => { pv.keyboard = true; pv.sel = i; rows.positionViewAtIndex(i, ListView.Contain); }
+        onActivated: i => { const n = pv.shown[i].name; pv.open = pv.open === n ? "" : n; rows.positionViewAtIndex(i, ListView.Contain); }
+    }
+    onShownChanged: sel = Math.min(sel, shown.length - 1)
     property bool pinned: false
     property string filter: ""
     property string kind: "all"
@@ -50,6 +60,15 @@ Item {
             border.width: 1; border.color: field.activeFocus ? Theme.accent : Theme.cardEdge
             TextInput {
                 id: field
+                focus: true
+                activeFocusOnTab: true
+                Accessible.role: Accessible.EditableText
+                Accessible.name: "Filter packages"
+                Accessible.description: pv.sel >= 0 && pv.shown[pv.sel] ? pv.shown[pv.sel].name : ""
+                Keys.onPressed: e => {
+                    if (e.key === Qt.Key_Home || e.key === Qt.Key_End || e.key === Qt.Key_Space) return;
+                    if (pv.keys.handle(e)) e.accepted = true;
+                }
                 anchors { fill: parent; leftMargin: Theme.s3; rightMargin: Theme.s3 }
                 verticalAlignment: TextInput.AlignVCenter
                 clip: true
@@ -65,8 +84,6 @@ Item {
                 text: "Filter by name or description"
                 size: Theme.tBody; color: Theme.textTertiary
             }
-            Accessible.role: Accessible.EditableText
-            Accessible.name: "Filter packages"
         }
         Segmented {
             width: parent.width
@@ -95,10 +112,11 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         model: ScriptModel { values: pv.shown; objectProp: "name" }
         property Item hoverRow: null
-        FluidHighlight { parent: rows.contentItem; target: rows.hoverRow; radius: Theme.r2 }
+        FluidHighlight { parent: rows.contentItem; target: pv.keyboard ? rows.itemAtIndex(pv.sel) : rows.hoverRow; ring: pv.keyboard; radius: Theme.r2 }
         delegate: Rectangle {
             id: row
             required property var modelData
+            required property int index
             readonly property bool expanded: pv.open === modelData.name
             readonly property bool held: Updates.isHeld(modelData.name)
             width: rows.width
@@ -109,13 +127,16 @@ Item {
             HoverHandler {
                 id: rowHover
                 onHoveredChanged: {
-                    if (hovered && !row.expanded) rows.hoverRow = row;
+                    if (hovered && !row.expanded) { pv.keyboard = false; rows.hoverRow = row; }
                     else if (rows.hoverRow === row) rows.hoverRow = null;
                 }
             }
             onExpandedChanged: if (expanded && rows.hoverRow === row) rows.hoverRow = null
-            TapHandler { onTapped: pv.open = row.expanded ? "" : row.modelData.name }
-            Accessible.role: Accessible.Button
+            TapHandler { onTapped: { pv.sel = row.index; pv.open = row.expanded ? "" : row.modelData.name; } }
+            Accessible.role: Accessible.ListItem
+            Accessible.selected: pv.sel === row.index
+            Accessible.expandable: true
+            Accessible.expanded: row.expanded
             Accessible.name: row.modelData.name + " " + row.modelData.version + (row.held ? ", held" : "")
             Accessible.onPressAction: pv.open = row.expanded ? "" : row.modelData.name
             Column {
@@ -149,7 +170,11 @@ Item {
                 }
                 HoverHandler { id: lockHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: Updates.setHeld(row.modelData.name, !row.held) }
+                activeFocusOnTab: row.expanded
+                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Updates.setHeld(row.modelData.name, !row.held); e.accepted = true; } }
+                FocusRing { cornerRadius: lock.radius }
                 Accessible.role: Accessible.CheckBox
+                Accessible.checkable: true
                 Accessible.checked: row.held
                 Accessible.name: (row.held ? "Let go of " : "Hold ") + row.modelData.name
                 Accessible.onPressAction: Updates.setHeld(row.modelData.name, !row.held)

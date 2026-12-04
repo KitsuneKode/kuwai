@@ -181,7 +181,6 @@ FocusScope {
             width: parent.width
             active: sys.tab === "activity"
             visible: active
-            focus: active
             sourceComponent: ActivityView { maxHeight: sys.activityRoom }
         }
 
@@ -190,7 +189,6 @@ FocusScope {
             width: parent.width
             active: sys.tab === "ports"
             visible: active
-            focus: active
             sourceComponent: PortsView { maxHeight: sys.activityRoom }
         }
 
@@ -199,7 +197,6 @@ FocusScope {
             width: parent.width
             active: sys.tab === "screentime"
             visible: active
-            focus: active
             sourceComponent: ScreenTimeView { maxHeight: sys.activityRoom }
         }
 
@@ -499,7 +496,13 @@ FocusScope {
             columns: 2
             readonly property real cellW: (width - columnSpacing) / 2
             Tile { id: game; width: tiles.cellW; glyph: "\u{f0eb5}"; label: "Game mode"; on: sys.gameMode; onClicked: sys.toggleGame() }
-            Tile { id: ctl; width: tiles.cellW; glyph: "\u{f0493}"; label: "Controls"; on: false; onClicked: Notifs.openControls("", "pointer", Island.screen) }
+            Tile {
+                id: ctl
+                width: tiles.cellW; glyph: "\u{f0493}"; label: "Controls"; on: false
+                Accessible.role: Accessible.Button
+                Accessible.checkable: false
+                onClicked: Notifs.openControls("", ctl.activeFocus ? "key" : "pointer", Island.screen)
+            }
         }
         Item {
             id: upd

@@ -329,6 +329,12 @@ Column {
                         Island.noteKey();
                         if (hot >= 0) { hot = -1; e.accepted = true; }
                     }
+                    Keys.onPressed: e => {
+                        if (!slots.length || (e.key !== Qt.Key_Home && e.key !== Qt.Key_End)) return;
+                        Island.noteKey();
+                        hot = e.key === Qt.Key_Home ? 0 : slots.length - 1;
+                        e.accepted = true;
+                    }
                     Rectangle {
                         visible: !!sv.rep && sv.rep.peak > 0
                         y: chart.headroom
@@ -422,6 +428,7 @@ Column {
                     FocusRing { cornerRadius: Theme.r1 }
                     Accessible.role: Accessible.Chart
                     Accessible.name: (sv.tokens ? "Tokens" : "Spend") + " by " + (sv.period === "24h" ? "hour" : "day")
+                    Accessible.description: chart.hot >= 0 && chart.slots[chart.hot] ? (sv.period === "24h" ? chart.slots[chart.hot].label + ":00" : chart.slots[chart.hot].key) + ", " + (sv.tokens ? SR.compact(chart.slots[chart.hot].total) : SR.money(chart.slots[chart.hot].total)) : ""
                 }
                 Row {
                     width: parent.width
