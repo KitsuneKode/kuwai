@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/clips/island-opens.webp" alt="The pointer rests on the island at the top of the screen and it grows to show the app, workspaces, time and machine" width="760">
+  <img src="docs/media/clips/island-opens.webp" alt="The pointer rests on the island at the top of the screen and it grows into the glance: the app, workspaces, time, date, CPU, memory, GPU and temperature" width="760">
 </p>
 
 kuwai is two parts: a Hyprland 0.57 session configured in Lua (`hypr/`) and a Quickshell shell (`shell/`) for the island, its panels, notifications, the lock screen and the login screen. One design system covers all of them ([docs/DESIGN.md](docs/DESIGN.md)).
@@ -24,27 +24,27 @@ kuwai is two parts: a Hyprland 0.57 session configured in Lua (`hypr/`) and a Qu
 
 **Agents ask in the notch.** When an agent wants to run a command, its capsule turns orange. Hold to allow, and the pane carries on.
 
-<img src="docs/media/clips/agent-ask-allow.webp" alt="An agent asks to run a build command; its orange capsule opens the Agents panel, Hold to allow is held, and the pane prints the build" width="800">
+<img src="docs/media/clips/agent-ask-allow.webp" alt="An agent asks to run a build command; its orange capsule opens the Agents panel, Hold to allow is held, and the pane prints the build" width="760">
 
 **One key to the agent that's waiting.** `Super+Ctrl+A` takes you to the pane that needs you, from any workspace.
 
-<img src="docs/media/clips/agent-jump.webp" alt="From a notes window, Super+Ctrl+A slides the screen to the agent pane that is waiting for an answer" width="800">
+<img src="docs/media/clips/agent-jump.webp" alt="An agent's capsule turns orange while a notes window is open; Super+Ctrl+A slides the screen to the agent's pane and its question" width="780">
 
 **Dictation.** Hold `F9` and speak. The pill shows your words as you say them, and the text lands where you were typing. Needs `voxtype`.
 
-<img src="docs/media/clips/dictation.webp" alt="The dictation pill transcribes a spoken sentence and it is typed into an agent's prompt" width="800">
+<img src="docs/media/clips/dictation.webp" alt="The dictation pill transcribes a spoken sentence and it is typed into an agent's prompt" width="810">
 
 **Notifications.** Important ones peek out of the notch. Pull one down to read it, push it up to dismiss it.
 
-<img src="docs/media/clips/notification-pull.webp" alt="A message peeks out of the notch and is pulled down to open with Open and Reply buttons" width="800">
+<img src="docs/media/clips/notification-pull.webp" alt="A message peeks out of the notch and is pulled down to open with Open and Reply buttons" width="620">
 
 **The launcher.** `Super+A` finds apps, windows, files and settings. Start with `=` and it does the maths as you type.
 
-<img src="docs/media/clips/launcher-math.webp" alt="The launcher's calculator answering 1440 times 1.25 as it is typed" width="700">
+<img src="docs/media/clips/launcher-math.webp" alt="The launcher's calculator answering 1440 times 1.25 as it is typed: 1,800" width="722">
 
 **Wallpapers and themes.** `Super+Shift+W` picks a wallpaper, and it arrives through a ring behind the panel.
 
-<img src="docs/media/clips/wallpaper-change.webp" alt="A wallpaper is clicked in the picker and the new one spreads from a ring behind the panel" width="800">
+<img src="docs/media/clips/wallpaper-change.webp" alt="A night-sky wallpaper changes to an aurora: it is clicked in the picker and spreads from a ring behind the panel" width="800">
 
 More clips, and how each was made: [docs/media/clips/MANIFEST.md](docs/media/clips/MANIFEST.md).
 

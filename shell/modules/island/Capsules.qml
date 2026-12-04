@@ -137,9 +137,9 @@ Item {
     }
     function setHot(k) {
         if (hotCap === k) return;
-        if (hotCap) hover(hotCap.ws, "", false);
+        if (hotCap) caps.hover(hotCap.ws, "", false);
         hotCap = k;
-        if (k) hover(k.ws, "", true);
+        if (k) caps.hover(k.ws, "", true);
     }
     function go(k) {
         if (!k) return;

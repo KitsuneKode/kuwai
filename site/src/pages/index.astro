@@ -54,13 +54,13 @@ const homeSchema = {
         <figure class="stack" aria-label="The kuwai desktop taken apart: the island on top, Notification Centre under it, the desktop at the bottom">
           <div class="floor" aria-hidden="true"></div>
           <div class="layer layer-desk">
-            <div class="pane"><img src="/media/hero/desktop.webp" alt="A kuwai desktop under a night dune wallpaper" width="840" height="462" fetchpriority="high"></div>
+            <div class="pane"><img src="/media/hero/desktop-1600.webp" srcset="/media/hero/desktop-800.webp 800w, /media/hero/desktop-1600.webp 1600w, /media/hero/desktop.webp 2560w" sizes="(max-width: 60rem) min(72vw, 560px), min(50vw, 780px)" alt="A kuwai desktop under a night sky with an aurora: an agent waiting to run a build, a release checklist and passing tests" width="1600" height="900" fetchpriority="high"></div>
           </div>
           <div class="layer layer-centre">
-            <div class="pane"><img src="/media/hero/centre.webp" alt="Notification Centre with mail, Slack and calendar alerts grouped by app" width="460" height="600"></div>
+            <div class="pane"><img src="/media/hero/centre-460.webp" srcset="/media/hero/centre-460.webp 460w, /media/hero/centre.webp 920w" sizes="(max-width: 60rem) min(29vw, 224px), min(20vw, 312px)" alt="Notification Centre with Slack, mail and calendar alerts grouped by app" width="460" height="600"></div>
           </div>
           <div class="layer layer-island">
-            <div class="pane"><img src="/media/hero/island.webp" alt="The island opened as a glance: the desktop, the time, CPU and memory, and six agents at work" width="1036" height="156"></div>
+            <div class="pane"><img src="/media/hero/island-721.webp" srcset="/media/hero/island-721.webp 721w, /media/hero/island.webp 1442w" sizes="(max-width: 60rem) min(66vw, 515px), min(46vw, 718px)" alt="The island opened as a glance: the desktop, the time and date, CPU, memory, GPU and temperature" width="721" height="150"></div>
           </div>
         </figure>
       </div>
@@ -127,8 +127,8 @@ const homeSchema = {
               <p>Rest the pointer on the top edge for the time, your machine and every agent. Approvals wait in the Agents panel.</p>
             </div>
             <figure class="card-media pair">
-              <img class="shot" src="/media/clips/island-hover-still.webp" data-clip="/media/clips/island-hover.webp" data-still="/media/clips/island-hover-still.webp" alt="The island's glance row: the desktop, the time, CPU, memory, Claude, Codex and Cursor" width="960" height="252" loading="lazy">
-              <img class="pair-panel" src="/media/surfaces/agents.webp" alt="The Agents panel under the island: work in progress, and one approval waiting with Allow and Deny in the row" width="460" height="600" loading="lazy">
+              <img class="shot" src="/media/clips/island-hover-still.webp" alt="The island's glance row: the desktop, the time, CPU, memory, Claude, Codex and Cursor" width="960" height="252" loading="lazy">
+              <video class="pair-panel" poster="/media/clips/agent-ask-allow-poster.webp" data-clip="/media/clips/agent-ask-allow.mp4" width="760" height="525" muted loop playsinline preload="none" aria-label="An agent asks to run a build. A click on its orange capsule opens the Agents panel, Hold to allow is held, and the pane prints the build"></video>
             </figure>
           </li>
           <li class="card" style="--i: 1">
@@ -137,7 +137,7 @@ const homeSchema = {
               <p>Pull the island down for everything that arrived, grouped by app and searchable.</p>
             </div>
             <figure class="card-media">
-              <img class="tall" src="/media/surfaces/notifications.webp" alt="Notification Centre: a search field, filters for All, Unread and Important, and alerts from Mail, Slack and Calendar" width="460" height="600" loading="lazy">
+              <img class="tall" src="/media/surfaces/notifications.webp" alt="Notification Centre: a search field, filters for All, Unread and Important, and alerts from Slack, Mail and Calendar" width="460" height="600" loading="lazy">
             </figure>
           </li>
           <li class="card" style="--i: 2">
@@ -146,7 +146,7 @@ const homeSchema = {
               <p>The same glass greets you at login and keeps watch while you are away.</p>
             </div>
             <figure class="card-media">
-              <img class="shot" src="/media/surfaces/login.webp" alt="The kuwai login screen: a large clock over the wallpaper and a password pill" width="1280" height="720" loading="lazy">
+              <img class="shot" src="/media/surfaces/lock.webp" alt="The kuwai lock screen over a blurred aurora: the date and a large clock, a Messages notification that says Unlock to read, and Press any key to unlock" width="1280" height="720" loading="lazy">
             </figure>
           </li>
           <li class="card" style="--i: 3">
@@ -166,7 +166,7 @@ const homeSchema = {
                   </div>
                   <p class="dict-words" aria-hidden="true">{words.map((w, n) => <span style={`--n: ${n}`}>{w} </span>)}</p>
                 </div>
-                <img class="dict-meeting" src="/media/surfaces/meeting.webp" alt="A meeting in progress: Release sync at 18:07, a live transcript with three speakers" width="460" height="483" loading="lazy">
+                <video class="dict-meeting shot" poster="/media/clips/meeting-mark-poster.webp" data-clip="/media/clips/meeting-mark.mp4" width="680" height="400" muted loop playsinline preload="none" aria-label="A meeting is recording: the red mark and its clock rest in the notch, and a click opens the meeting with its live transcript"></video>
               </div>
             </figure>
           </li>
@@ -185,7 +185,7 @@ const homeSchema = {
               <p>Super+A finds apps, files, sums and ports. Super+V, then Enter, pastes your last copy.</p>
             </div>
             <figure class="card-media">
-              <img class="shot" src="/media/surfaces/launcher-still.webp" data-clip="/media/clips/launcher.webp" data-still="/media/surfaces/launcher-still.webp" alt="The launcher working out 1450 times 1.18 as you type" width="840" height="492" loading="lazy">
+              <video class="shot" poster="/media/clips/launcher-math-poster.webp" data-clip="/media/clips/launcher-math.mp4" width="722" height="480" muted loop playsinline preload="none" aria-label="The launcher's calculator answering 1440 times 1.25 as it is typed"></video>
               <img class="over" src="/media/surfaces/clipboard.webp" alt="The clipboard shelf: recent copies as cards, newest first" width="1028" height="388" loading="lazy">
             </figure>
           </li>

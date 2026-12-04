@@ -223,12 +223,14 @@ main, footer { position: relative; z-index: var(--z-base); }
 .card-text { display: grid; gap: var(--space-md); align-content: center; }
 .card-text p { max-width: 30ch; color: var(--color-ink-2); font-size: var(--text-lg); line-height: 1.45; }
 .card-media { margin: 0; display: grid; place-items: center; min-width: 0; position: relative; }
-.card-media img { border-radius: var(--radius-r2); }
+.card-media img, .card-media video { border-radius: var(--radius-r2); }
 .shot { box-shadow: 0 0 0 1px var(--color-rule-strong), 0 30px 60px -20px var(--color-shadow); }
 .card-media .over { position: absolute; right: 0; bottom: 0; width: 58%; translate: 6% 18%; filter: drop-shadow(0 20px 30px var(--color-shadow)); }
 .pair { gap: var(--space-lg); align-content: center; }
 .pair .pair-panel { max-height: 300px; width: auto; justify-self: end; margin-inline-end: 8%; box-shadow: 0 0 0 1px var(--color-rule-strong), 0 30px 60px -20px var(--color-shadow); }
 .card-media .tall { max-height: 420px; width: auto; }
+.card-media video { width: 100%; height: auto; }
+.pair video.pair-panel { width: min(88%, 460px); max-height: none; }
 @media (min-width: 60rem) and (min-height: 700px) {
   .card { position: sticky; top: calc(56px + var(--i) * 14px); }
 }
@@ -249,7 +251,7 @@ main, footer { position: relative; z-index: var(--z-base); }
 .js .dict.play .dict-words span { animation: word var(--dur-gentle) linear both; animation-delay: calc(var(--n) * 190ms); }
 @keyframes bar { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
 @keyframes word { 0% { color: transparent; } 20% { color: var(--color-pending); } 70% { color: var(--color-pending); } 100% { color: var(--color-ink); } }
-.dict-meeting { width: min(380px, 80%); }
+.dict-meeting, .card-media video.dict-meeting { width: min(420px, 86%); }
 
 /* install */
 .install { padding: var(--section-gap) 0 0; position: relative; isolation: isolate; }
@@ -363,6 +365,7 @@ details.more ul + p, details.more p + ul { margin-top: var(--space-md); }
   .cmd { white-space: pre-wrap; overflow-wrap: anywhere; }
   .cmd code { white-space: inherit; }
   .pair .pair-panel { max-height: 240px; margin-inline-end: 0; justify-self: center; }
+  .pair video.pair-panel { width: 100%; max-height: none; }
   .figures, .trust-grid { grid-template-columns: minmax(0, 1fr); }
   .split { grid-template-columns: minmax(0, 1fr); }
   .foot-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }

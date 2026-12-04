@@ -269,7 +269,7 @@ const navLinks = [
       }));
       syncToggles();
 
-      const clips = [...document.querySelectorAll("img[data-clip]")];
+      const clips = [...document.querySelectorAll("img[data-clip], video[data-clip]")];
       const plays = [...document.querySelectorAll("[data-play]")];
       const seen = new Set();
       const apply = (el) => {
@@ -277,6 +277,10 @@ const navLinks = [
         if (el.matches("img[data-clip]")) {
           const want = on ? el.dataset.clip : el.dataset.still;
           if (el.getAttribute("src") !== want) el.setAttribute("src", want);
+        } else if (el.matches("video[data-clip]")) {
+          if (on && !el.getAttribute("src")) el.setAttribute("src", el.dataset.clip);
+          if (on) el.play().catch(() => {});
+          else { el.pause(); if (still() && el.getAttribute("src")) { el.removeAttribute("src"); el.load(); } }
         } else {
           el.classList.toggle("play", on);
         }
