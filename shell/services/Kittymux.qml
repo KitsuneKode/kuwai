@@ -132,7 +132,7 @@ Singleton {
     }
     function agentLabel(a) {
         const n = String(a || "").replace(/-agent$/, "");
-        return ({ claude: "Claude", codex: "Codex", cursor: "Cursor", agy: "Antigravity", antigravity: "Antigravity", gemini: "Gemini", opencode: "OpenCode", devin: "Devin", grok: "Grok" })[n] || (n ? n.charAt(0).toUpperCase() + n.slice(1) : "Agent");
+        return ({ claude: "Claude", codex: "Codex", cursor: "Cursor", agy: "Antigravity", antigravity: "Antigravity", gemini: "Gemini", opencode: "OpenCode", devin: "Devin", grok: "Grok", pi: "Pi", fx: "fx" })[n] || (n ? n.charAt(0).toUpperCase() + n.slice(1) : "Agent");
     }
 
     // OSC 9;4: a fraction from agents.json, or {state, pct} from tabs.json (pct is 0–100).
@@ -312,7 +312,7 @@ Singleton {
         "cursor-agent": "cursor", gemini: "googlegemini", agy: "antigravity", antigravity: "antigravity",
         grok: "grok", devin: "devin", opencode: "opencode", amp: "amp", goose: "goose", kimi: "kimi",
         qwen: "qwen", vibe: "mistralvibe", junie: "junie", kilo: "kilo", auggie: "auggie", droid: "factorydroid",
-        kiro: "kiro", "kiro-cli": "kiro", kittymux: "kittymux"
+        kiro: "kiro", "kiro-cli": "kiro", pi: "pi", fx: "fx", kittymux: "kittymux"
     })
     readonly property string brandDir: Qt.resolvedUrl("../assets/brands")
     function brand(agent) {

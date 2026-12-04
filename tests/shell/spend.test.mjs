@@ -4,7 +4,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync } f
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { claudeLine, codexLine, opencodeMessage, priceOf, costOf, add, summary, dayOf, tokensText, completeLines } from '../../lib/spend.mjs';
+import { claudeLine, codexLine, opencodeMessage, priceOf, ratesOf, costOf, add, summary, dayOf, tokensText, completeLines } from '../../lib/spend.mjs';
+import { turnCost, costs } from '../../lib/t3usage.mjs';
 
 const prices = JSON.parse(readFileSync(new URL('../../lib/spend-prices.json', import.meta.url), 'utf8'));
 const at = '2026-11-20T10:00:00.000Z';
@@ -61,6 +62,83 @@ describe('pricing', () => {
     const { lines, used } = completeLines(Buffer.from('é1\né2\npart'));
     expect(lines).toEqual(['é1', 'é2']);
     expect(used).toBe(Buffer.byteLength('é1\né2\n'));
+  });
+});
+
+describe('dated prices and long prompts', () => {
+  const rec = (model, day, u) => ({ provider: 'x', model, day, in: 0, out: 0, cacheWrite: 0, cacheWrite1h: 0, cacheRead: 0, ...u });
+  test('Gemini 3.8 Flash doubles on 2027-01-01, not the day before', () => {
+    expect(priceOf(prices, 'gemini-3.8-flash', '2026-12-31')).toMatchObject({ in: 0.75, out: 3.75, cacheRead: 0.075 });
+    expect(priceOf(prices, 'gemini-3.8-flash-high', '2027-01-01')).toMatchObject({ in: 1.5, out: 7.5, cacheRead: 0.15 });
+    expect(costOf(prices, rec('gemini-3.8-flash', '2026-12-31', { in: 1e6, out: 1e6 }))).toBeCloseTo(4.5, 9);
+    expect(costOf(prices, rec('gemini-3.8-flash', '2027-01-01', { in: 1e6, out: 1e6 }))).toBeCloseTo(9, 9);
+  });
+  test('Gemini 4 Carbon and Argon: introductory to 2026-11-30, standard from 2026-12-01', () => {
+    expect(priceOf(prices, 'gemini-4-carbon', '2026-11-30')).toMatchObject({ in: 2, out: 10 });
+    expect(priceOf(prices, 'gemini-4-argon', '2026-12-01')).toMatchObject({ in: 4, out: 20, cacheRead: 0.2 });
+  });
+  test('a change replaces every price: one it leaves out falls back to the defaults, not the old price', () => {
+    const t = { defaults: { cacheRead: 0.1 }, models: [{ match: '^m$', in: 1, out: 2, cacheRead: 0.5, changes: [{ from: '2027-01-01', in: 3, out: 6 }] }] };
+    expect(ratesOf(t, /** @type {any} */ (priceOf(t, 'm', '2027-02-01'))).read).toBeCloseTo(0.3, 9);
+    expect(priceOf(t, 'm', '2026-12-31')).toMatchObject({ in: 1, cacheRead: 0.5 });
+  });
+  test('the latest change on or before the day wins, whatever order they are written in', () => {
+    const t = { models: [{ match: '^m$', in: 1, out: 1, changes: [{ from: '2027-06-01', in: 9, out: 9 }, { from: '2027-01-01', in: 5, out: 5 }] }] };
+    expect(priceOf(t, 'm', '2027-03-01')).toMatchObject({ in: 5 });
+    expect(priceOf(t, 'm', '2027-06-01')).toMatchObject({ in: 9 });
+  });
+  test('without a day, today\'s price', () => {
+    const t = { models: [{ match: '^m$', in: 1, out: 1, changes: [{ from: '2000-01-01', in: 2, out: 2 }, { from: '9999-01-01', in: 3, out: 3 }] }] };
+    expect(priceOf(t, 'm')).toMatchObject({ in: 2 });
+  });
+  test('an unknown model has no price on any day', () => {
+    expect(priceOf(prices, 'gemini-9-ultra', '2027-01-01')).toBeNull();
+    expect(costOf(prices, rec('gemini-9-ultra', '2027-01-01', { in: 1 }))).toBeNull();
+  });
+  test('Haiku 5.5 over 100,000 prompt tokens, cache reads counted in the prompt', () => {
+    expect(costOf(prices, rec('claude-haiku-5-5', '2026-12-05', { in: 100000, out: 1e6 }))).toBeCloseTo(0.01 + 0.5, 9);
+    expect(costOf(prices, rec('claude-haiku-5-5', '2026-12-05', { in: 1, cacheRead: 100000, out: 1e6 }))).toBeCloseTo((1 * 0.5 + 100000 * 0.05) / 1e6 + 2.5, 9);
+  });
+  test('GPT-6.2 Sol: cache writes at 1.25x, past 272K the long prices', () => {
+    expect(costOf(prices, rec('gpt-6.2-sol', '2026-12-05', { in: 1e5, cacheWrite: 1e5, cacheRead: 7e4, out: 1e4 })))
+      .toBeCloseTo((1e5 * 2 + 1e5 * 2.5 + 7e4 * 0.1 + 1e4 * 10) / 1e6, 9);
+    expect(costOf(prices, rec('gpt-6.2-sol', '2026-12-05', { in: 272001, out: 1e6 }))).toBeCloseTo(272001 * 4 / 1e6 + 15, 9);
+  });
+  test('T3 turn totals are priced on their own day', () => {
+    const t = { model: 'gemini-3.8-flash', input: 1e6, cached: 0, creation: 0, output: 0 };
+    expect(turnCost({ ...t, day: '2026-12-31' }, prices).cost).toBeCloseTo(0.75, 9);
+    expect(turnCost({ ...t, day: '2027-01-01' }, prices).cost).toBeCloseTo(1.5, 9);
+    const r = costs([{ kind: 'thread', id: 'a', model: 'gemini-3.8-flash', day: '2026-12-31', input: 1e6, cached: 0, creation: 0, output: 0, gaps: 0 },
+      { kind: 'thread', id: 'a', model: 'gemini-3.8-flash', day: '2027-01-01', input: 1e6, cached: 0, creation: 0, output: 0, gaps: 0 }], prices);
+    expect(r.threads.a.cost).toBeCloseTo(2.25, 9);
+  });
+});
+
+describe('the price list itself', () => {
+  const rows = prices.models;
+  test('every row and dated change names two sources, the provider\'s own first, and the day they were checked', () => {
+    for (const r of [...rows, ...rows.flatMap(x => x.changes || [])]) {
+      expect(r.sources.length).toBeGreaterThanOrEqual(2);
+      for (const u of r.sources) expect(u).toMatch(/^https:\/\//);
+      expect(r.checked).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+  test('changes are dated days, every price a positive number, each match a valid expression', () => {
+    for (const r of rows) {
+      expect(() => new RegExp(r.match)).not.toThrow();
+      for (const x of [r, r.long, ...(r.changes || [])].filter(Boolean)) {
+        expect(x.in).toBeGreaterThan(0);
+        expect(x.out).toBeGreaterThan(0);
+      }
+      for (const c of r.changes || []) expect(c.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+  test('the models T3 lists here are priced, each by the row meant for it', () => {
+    const want = { 'claude-fable-5-1': 10, 'claude-opus-4-5': 5, 'claude-opus-5': 5, 'claude-sonnet-4-6': 3, 'gpt-6-sol': 2, 'gpt-5.6-terra': 2,
+      'gpt-5.4-mini': 0.75, 'gemini-3.6-flash-low': 0.75, 'gemini-3.7-flash-high': 0.75, 'gemini-3.1-pro-low': 2, 'grok-4.7': 2, 'grok-4.20': 1.25 };
+    for (const [m, i] of Object.entries(want)) expect(priceOf(prices, m, '2026-12-05')?.in).toBe(i);
+    expect(priceOf(prices, 'claude-fable-5-1')).toMatchObject({ cacheRead: 0.25 });
+    expect(priceOf(prices, 'gemini-3.8-flash-lite-tts')).toBeNull();
   });
 });
 

@@ -67,8 +67,9 @@ from today, so none of it is a guess about what exists.
   token) is no longer needed.
 - **Model names**: `userdata/model-manifest.json` (slug → name per provider).
 - **Provider marks**: T3 Code's own `apps/web/src/components/Icons.tsx` (MIT,
-  `refs/pingdotgg_t3code`): Cursor, Kiro, Antigravity, ACP Registry, … — the
-  ones `shell/assets/brands/` lacks (kiro, fx, pi, muse).
+  `refs/pingdotgg_t3code`): Cursor, Kiro, Antigravity, ACP Registry, …. Kiro,
+  Pi and fx have marks now (NOTICE.md); Muse Code has none of its own and
+  Meta's logo needs Meta's approval, so it keeps its letters (MC).
 
 Measured this week: 650 turns; ~45 % ran on Antigravity, Codex, Devin, Grok
 and Cursor, which Usage doesn't show, and `lib/spend-prices.json` prices only
