@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { repeats, t3Settled, expired, sameMessage, olderTwins } from '../../shell/services/notifTidy.mjs';
+import { repeats, t3Settled, expired, sameMessage, olderTwins, pastLive } from '../../shell/services/notifTidy.mjs';
 
 const now = Date.parse('2026-11-21T12:00:00Z');
 const min = 60000;
@@ -70,3 +70,18 @@ test('repeats already in the history collapse to the newest', () => {
   const other = n({ app: 'voxtype', body: 'moved files', time: now });
   expect(olderTwins([rows[2], other, rows[0], rows[3], rows[1]])).toEqual([rows[1], rows[2], rows[3]]);
 });
+
+describe('only the newest notifications keep their sender, and its image, in memory', () => {
+  const live = (o) => n(Object.assign({ notification: {} }, o));
+  test('past the newest ones, rows let their sender go', () => {
+    const rows = [live(), live(), live(), live()];
+    expect(pastLive(rows, 2)).toEqual(rows.slice(2));
+  });
+  test('a toast on screen, one leaving, or a row already let go: kept as it is', () => {
+    const rows = [live(), live({ popup: true }), live({ discard: true }), n({}), live()];
+    expect(pastLive(rows, 1)).toEqual([rows[4]]);
+    expect(pastLive(rows, 10)).toEqual([]);
+    expect(pastLive(null, 0)).toEqual([]);
+  });
+});
+

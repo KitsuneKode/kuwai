@@ -140,6 +140,27 @@ def test_bwrap_argv_isolation_profile(tmp_path):
     assert "--share-net" in argv_net
 
 
+def test_shell_env_mirrors_the_unit_and_takes_only_shell_variables():
+    import re
+    unit = (ROOT / "bin/kuwai-shell").read_text(encoding="utf-8")
+    assert re.search(r'MALLOC_CONF:-' + re.escape(sbx.SHELL_MALLOC_CONF) + r'\}', unit)
+    assert sbx.parse_shell_env(["MALLOC_CONF=prof:true", "QSG_INFO=1", "QV4_MM_STATS=1"]) == {
+        "MALLOC_CONF": "prof:true", "QSG_INFO": "1", "QV4_MM_STATS": "1"}
+    for bad in ("LD_PRELOAD=/tmp/x.so", "PATH=/tmp", "QT_PLUGIN_PATH=/tmp", "QML_IMPORT_PATH=/tmp", "QT_X Y=1", "MALLOC_CONF"):
+        with pytest.raises(sbx.SandboxError) as e:
+            sbx.parse_shell_env([bad])
+        assert e.value.code == "bad_shell_env" and e.value.exit_code == 64
+    assert not sbx.shell_env_key("LD_LIBRARY_PATH") and sbx.shell_env_key("QML_DISABLE_DISK_CACHE")
+
+
+def test_memory_scenario_reads_the_sandbox_shell_only():
+    import kuwai_sandbox_scenarios as scn
+    assert "memory" in scn.SCENARIOS
+    assert scn.shell_memory_mb(os.getpid()) > 0
+    with pytest.raises(scn.ScenarioFailed):
+        scn.shell_pid("zz9q")
+
+
 def test_sun_path_length_guard(tmp_path):
     long_base = tmp_path / ("a" * 40)
     with pytest.raises(sbx.SandboxError) as exc:

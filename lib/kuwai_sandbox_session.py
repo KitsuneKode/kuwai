@@ -38,6 +38,8 @@ HYPR_SIG_MAX = 62
 HYPR_SOCK_SUFFIX = len("/hypr/") + HYPR_SIG_MAX + len("/.socket2.sock")
 DEFAULT_MAX_SANDBOXES = 3
 DEFAULT_IDLE_TTL_S = 10 * 60
+SHELL_MALLOC_CONF = "narenas:2,tcache_max:4096,background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0,thp:never"
+SHELL_ENV_PREFIXES = ("QSG_", "QT_", "QML_", "QV4_")
 DEFAULT_HARD_TTL_S = 2 * 3600
 UNTRUSTED_CAP = 120
 CAPTURE_NAME_RE = re.compile(r"\.cap-[0-9a-f]{12}\.png")
@@ -181,6 +183,20 @@ DEFAULT_SETTINGS = {
     "idleSleepBattery": 0,
     "updatesCheckHours": 0,
 }
+
+
+def shell_env_key(key):
+    return key == "MALLOC_CONF" or (key.startswith(SHELL_ENV_PREFIXES) and key.replace("_", "").isalnum() and not key.endswith("PATH"))
+
+
+def parse_shell_env(items):
+    out = {}
+    for item in items or ():
+        key, sep, value = str(item).partition("=")
+        if not sep or not shell_env_key(key):
+            raise SandboxError("bad_shell_env", f"--shell-env takes MALLOC_CONF=… or a QSG_/QT_/QML_/QV4_ variable, not {key!r}", "", exit_code=64)
+        out[key] = value
+    return out
 
 
 class SandboxError(Exception):
@@ -1338,6 +1354,7 @@ def _inner_main(sid, worktree_str):
     cfg = json.loads((rt / "boot.json").read_text(encoding="utf-8"))
     monitors = cfg["monitors"]
     with_shell = bool(cfg.get("with_shell", True))
+    shell_env = {k: str(v) for k, v in (cfg.get("shell_env") or {}).items() if shell_env_key(k)}
     idle_ttl_s = int(cfg.get("idle_ttl_s", DEFAULT_IDLE_TTL_S))
     hard_deadline = float(cfg.get("hard_deadline", time.time() + DEFAULT_HARD_TTL_S))
     hypr_log = rt / "hypr-stdout.log"
@@ -1536,7 +1553,8 @@ def _inner_main(sid, worktree_str):
         if with_shell:
             qs_env = dict(c_env)
             qs_env["QSG_RENDER_LOOP"] = "basic"
-            qs_env["GLIBC_TUNABLES"] = "glibc.malloc.arena_max=2:glibc.malloc.trim_threshold=8388608"
+            qs_env["MALLOC_CONF"] = SHELL_MALLOC_CONF
+            qs_env.update(shell_env)
             shell_proc = spawn(["/usr/bin/qs", "-p", str(worktree / "shell")], qs_env, shell_log)
             qs_deadline = time.monotonic() + 20.0
             while time.monotonic() < qs_deadline and not stop_flag[0]:
@@ -2139,6 +2157,7 @@ def _has_systemd_user():
 def cmd_start(args, env=None):
     t0 = time.monotonic()
     env = os.environ if env is None else env
+    shell_env = parse_shell_env(getattr(args, "shell_env", None))
     base = sandbox_base_dir(env)
     reap_dead_sandboxes(base)
     prune_caches(env)
@@ -2193,6 +2212,7 @@ def cmd_start(args, env=None):
                 "worktree": str(worktree),
                 "monitors": monitors,
                 "with_shell": not args.no_shell,
+                "shell_env": shell_env,
                 "idle_ttl_s": idle_ttl_s,
                 "hard_deadline": hard_deadline,
             }),
@@ -2596,6 +2616,7 @@ def build_parser():
     p_start.add_argument("--seed", default=None, help="seed fake home from tests/ui/scenes.json")
     p_start.add_argument("--xwayland", action="store_true", help="enable Xwayland inside the sandbox")
     p_start.add_argument("--no-shell", action="store_true", help="boot Hyprland only without Quickshell")
+    p_start.add_argument("--shell-env", action="append", default=[], metavar="KEY=VALUE", help="set MALLOC_CONF or a QSG_/QT_/QML_/QV4_ variable for the shell (repeatable)")
 
     sub.add_parser("list", help="list active sandboxes (reaps dead folders first)")
 
@@ -2635,7 +2656,7 @@ def build_parser():
     p_scroll.add_argument("--x", type=float, default=None)
     p_scroll.add_argument("--y", type=float, default=None)
 
-    p_scn = sub.add_parser("scenario", help="run a real-pointer scenario (notch, bluetooth-forget, hover-cards) and keep a capture per step")
+    p_scn = sub.add_parser("scenario", help="run a real-pointer scenario (notch, bluetooth-forget, hover-cards, memory) and keep a capture per step")
     p_scn.add_argument("name")
     p_scn.add_argument("--id", default=None, help="use this running sandbox (default: start one and stop it after)")
     p_scn.add_argument("--worktree", default=".")

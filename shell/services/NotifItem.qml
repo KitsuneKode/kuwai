@@ -120,6 +120,14 @@ QtObject {
         remaining = expireMs;
     }
 
+    function letGo() {
+        const n = notification;
+        if (!n) return;
+        icon = savedIcon;
+        notification = null;
+        n.expire();
+    }
+
     function refresh() {
         if (notification) apply(notification, NotifAdapters.adapt(notification));
     }

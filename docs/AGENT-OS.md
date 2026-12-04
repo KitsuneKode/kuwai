@@ -17,6 +17,7 @@ kuwai separates **static visual regression gates** from **interactive compositor
 ```sh
 kuwai-sandbox-session doctor
 kuwai-sandbox-session start --worktree .worktrees/my-fix --monitors dual
+kuwai-sandbox-session start --worktree .worktrees/my-fix --shell-env "MALLOC_CONF=…,prof:true,prof_prefix:/run/k/jeprof"
 kuwai-sandbox-session wait  k7q2 --layer kuwai-islandbar --timeout 5
 kuwai-sandbox-session ipc   k7q2 test preview agents HEADLESS-1
 kuwai-sandbox-session wait  k7q2 --layer kuwai-islandbar --settled
@@ -45,6 +46,8 @@ kuwai-sandbox-session scenario bluetooth-forget --id k7q2
 Monitor specifications (`--monitors`) accept presets `single` (`1920x1080@60:1`) and `dual` (`1920x1200@60:1.25,2560x1440@60:1`), or comma-separated `WxH[@HZ][:SCALE][+X+Y]` (shorthand `WxH@SCALE` such as `2560x1440@1,1920x1080@1.25` is also accepted).
 
 `hypr` allows only read-only queries (`monitors [all]`, `workspaces`, `activeworkspace`, `clients`, `activewindow`, `layers`, `binds`, `configerrors`, `devices`, `getoption <name>`, `cursorpos`, `version`, `rollinglog`, `globalshortcuts`, `layouts`, `workspacerules`, `animations`). Mutating requests (`eval`, `repl`, `dispatch`, `keyword`, `kill`, `output`, `plugin`, `setprop`, `reload`) are rejected with `hypr_query_not_allowed`.
+
+The shell runs with the unit's allocator settings (`MALLOC_CONF` as `bin/kuwai-shell` sets it, jemalloc). `--shell-env KEY=VALUE` (repeatable) replaces `MALLOC_CONF` or sets a `QSG_`/`QT_`/`QML_`/`QV4_` variable (never a `…PATH`) for the shell only, to measure memory: jemalloc's heap profile lands in the sandbox's runtime folder (`/run/user/$UID/ksb/<id>/jeprof.*.heap`, read with `jeprof --text /usr/bin/qs`).
 
 `record` films a region as fast as grim goes (about 40 frames a second at 1000 × 140): frames land as `NNN-<ms>.png`, the time since filming began. Start it, then drive the change from another call (`ipc`, `input`) while it runs: requests are served side by side, so a transition can be caught from its first frame. Apps started with `launch` stay up after the request returns.
 
@@ -112,6 +115,13 @@ scenario must reach.
   card arriving (it gives way, then comes back on the next hover). A capsule
   that moves from under the pointer, or a card that closes under it, fails.
   The chart it checks is `shell/modules/island/hoverCard.mjs`.
+- `memory`: the shell's memory (resident + swapped anonymous, after `gc()`)
+  while every panel opens and closes, two rounds to warm its caches, then three
+  more that may grow it at most 8 MB; then 120 notifications with 256 × 256
+  image data (30 MB of pixels), which may grow it at most 16 MB. Only the 24
+  newest notifications keep their sender (and its image) alive; older rows let
+  it go, as rows restored after a restart already are. On main it grew 32.7 MB
+  for those 120 (2026-12-04); with the cap, 6.0.
 
 Before driving, a scenario calls `test quiet on`. The sandbox reads the host's
 memory, temperature and disks, and those warnings, the greeting and the
@@ -135,7 +145,7 @@ Every subcommand prints **exactly one JSON object** on stdout (human progress go
 ```
 
 - Exit codes: `0` ok, `1` action failed, `2` host unqualified (missing `bwrap`, user namespaces, render node, `grim`, `wtype`, etc.), `64` usage error.
-- Stable `error.code` values: `no_such_sandbox`, `sandbox_dead`, `too_many_sandboxes`, `not_ready`, `timeout`, `not_a_sandbox_socket`, `hypr_query_not_allowed`, `unqualified`, `bad_monitor_spec`, `worktree_invalid`, `shell_failed_to_load`, `pointer_off_target`, `no_such_scenario`, `scenario_failed`.
+- Stable `error.code` values: `no_such_sandbox`, `sandbox_dead`, `too_many_sandboxes`, `not_ready`, `timeout`, `not_a_sandbox_socket`, `hypr_query_not_allowed`, `unqualified`, `bad_monitor_spec`, `worktree_invalid`, `shell_failed_to_load`, `pointer_off_target`, `no_such_scenario`, `scenario_failed`, `bad_shell_env`.
 
 ### Isolation and what is deliberately empty
 

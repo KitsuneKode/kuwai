@@ -10,8 +10,10 @@ so a miss is the shell's, not the driver's.
     kuwai-sandbox-session scenario notch [--monitors SPEC | --id ID] [--output NAME] [--out DIR]
     kuwai-sandbox-session scenario bluetooth-forget [...]
     kuwai-sandbox-session scenario hover-cards [...]
+    kuwai-sandbox-session scenario memory [...]
 """
 import json
+import os
 import subprocess
 import sys
 import time
@@ -384,10 +386,134 @@ def scenario_hover_cards(sb):
         sb.park()
 
 
+MEMORY_PANELS = ("calendar", "power", "launcher", "settings", "system", "theme", "keys", "switcher", "updates", "media",
+                 "cleanup", "agents", "usage", "notifications", "controls", "welcome", "read", "meeting", "dictation", "commands")
+MEMORY_WARM_ROUNDS = 2
+MEMORY_ROUNDS = 3
+MEMORY_PANEL_GROWTH_MB = 8.0
+MEMORY_NOTES = 120
+MEMORY_NOTE_SIDE = 256
+MEMORY_NOTE_GROWTH_MB = 16.0
+
+
+def shell_pid(sid):
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit():
+            continue
+        try:
+            if (d / "comm").read_text().strip() != "qs":
+                continue
+            env = (d / "environ").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        if f"KUWAI_SANDBOX_SESSION={sid}".encode() in env:
+            return int(d.name)
+    raise ScenarioFailed(f"no shell process in sandbox {sid}")
+
+
+def shell_memory_mb(pid):
+    total = 0
+    with open(f"/proc/{pid}/smaps_rollup", encoding="utf-8") as f:
+        for line in f:
+            key, _, rest = line.partition(":")
+            if key in ("Anonymous", "Swap"):
+                total += int(rest.split()[0])
+    return round(total / 1024.0, 1)
+
+
+def _settled_memory(sb, pid):
+    for _ in range(2):
+        sb.ipc("test", "collect")
+        time.sleep(1.0)
+    return shell_memory_mb(pid)
+
+
+def _send_notes(sid, count, side, tag):
+    try:
+        import gi
+        gi.require_version("Gio", "2.0")
+        from gi.repository import Gio, GLib
+    except (ImportError, ValueError) as exc:
+        raise ScenarioFailed(f"sending notifications needs PyGObject (python-gobject): {exc}")
+    from kuwai_sandbox_session import sandbox_base_dir
+    rt = sandbox_base_dir(os.environ) / sid
+    bus = Gio.DBusConnection.new_for_address_sync(f"unix:path={rt / 'bus'}",
+        Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
+    for k in range(count):
+        row = bytes((x * 7 + k) & 255 for x in range(side * 4))
+        image = GLib.Variant("(iiibiiay)", (side, side, side * 4, True, 8, 4, row * side))
+        bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
+                      GLib.Variant("(susssasa{sv}i)", (f"Chat {k % 5}", 0, "", f"{tag} {k}", f"Message {k}", [], {"image-data": image}, 4000)),
+                      None, Gio.DBusCallFlags.NONE, 5000, None)
+    bus.close_sync(None)
+
+
+def scenario_memory(sb):
+    pid = shell_pid(sb.sid)
+    S = sb.output
+    seen = {}
+
+    def cycle():
+        for panel in MEMORY_PANELS:
+            sb.ipc("test", "preview", panel, S)
+            time.sleep(0.5)
+            sb.ipc("island", "close")
+            time.sleep(0.2)
+        sb.ipc(f"islandbar-{S}", "hover", "glance")
+        time.sleep(0.5)
+        sb.ipc(f"islandbar-{S}", "hover", "full")
+        time.sleep(0.5)
+        sb.ipc(f"islandbar-{S}", "hover", "off")
+        sb.ipc("test", "peek", S, "long", "expanded")
+        time.sleep(0.5)
+        sb.ipc("test", "card", "alarm", "Wake")
+        time.sleep(0.5)
+        sb.ipc("test", "clear")
+        sb.ipc("test", "quiet", "on")
+
+    def warm():
+        for _ in range(MEMORY_WARM_ROUNDS):
+            cycle()
+        seen["warm"] = _settled_memory(sb, pid)
+        return {"mb": seen["warm"]}
+
+    def panels():
+        for _ in range(MEMORY_ROUNDS):
+            cycle()
+        mb = _settled_memory(sb, pid)
+        grew = round(mb - seen["warm"], 1)
+        if grew > MEMORY_PANEL_GROWTH_MB:
+            raise ScenarioFailed(f"{MEMORY_ROUNDS} more rounds of every panel grew the shell {grew} MB ({seen['warm']} → {mb}; want ≤ {MEMORY_PANEL_GROWTH_MB})")
+        seen["panels"] = mb
+        return {"mb": mb, "grew_mb": grew}
+
+    def notes():
+        sb.ipc("notifs", "clear")
+        before = _settled_memory(sb, pid)
+        _send_notes(sb.sid, MEMORY_NOTES, MEMORY_NOTE_SIDE, "memory")
+        time.sleep(8.0)
+        mb = _settled_memory(sb, pid)
+        grew = round(mb - before, 1)
+        raw = round(MEMORY_NOTES * MEMORY_NOTE_SIDE * MEMORY_NOTE_SIDE * 4 / 1048576.0, 1)
+        if grew > MEMORY_NOTE_GROWTH_MB:
+            raise ScenarioFailed(f"{MEMORY_NOTES} notifications with {MEMORY_NOTE_SIDE}² images grew the shell {grew} MB ({before} → {mb}; their images are {raw} MB; want ≤ {MEMORY_NOTE_GROWTH_MB})")
+        return {"mb": mb, "grew_mb": grew, "images_mb": raw}
+
+    try:
+        sb.step("warm", warm)
+        sb.step("panels", panels)
+        sb.step("notifications", notes)
+    finally:
+        sb.call("ipc", sb.sid, "notifs", "clear")
+        sb.call("ipc", sb.sid, "island", "close")
+        sb.call("ipc", sb.sid, "test", "clear")
+
+
 SCENARIOS = {
     "notch": scenario_notch,
     "bluetooth-forget": scenario_bluetooth_forget,
     "hover-cards": scenario_hover_cards,
+    "memory": scenario_memory,
 }
 
 

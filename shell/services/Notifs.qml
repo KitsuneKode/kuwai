@@ -904,17 +904,18 @@ Singleton {
     // History: at most maxItems, and at most perApp from any one app, so a
     // noisy app can't push everyone else's out.
     readonly property int perApp: 50
+    readonly property int liveMax: 24
     function trim() {
         const seen = {};
         const over = items.filter(i => !i.popup && (seen[i.app] = (seen[i.app] || 0) + 1) > perApp);
         const rest = items.filter(i => !over.includes(i));
         const extra = over.concat(rest.slice(maxItems).filter(i => !i.popup));
-        if (!extra.length) return;
-        items = items.filter(i => !extra.includes(i));
+        if (extra.length) items = items.filter(i => !extra.includes(i));
         for (const i of extra) {
             if (i.notification) i.notification.dismiss();
             i.destroy();
         }
+        for (const i of Tidy.pastLive(items, liveMax)) if (i !== peek && peekQueue.indexOf(i) < 0) i.letGo();
     }
 
     Process {
