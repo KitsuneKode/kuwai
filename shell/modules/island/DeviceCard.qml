@@ -109,15 +109,25 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: card.item ? [card.item.title, card.item.state].filter(x => x).join(", ") : ""
     Accessible.description: card.item ? card.item.detail || "" : ""
-    Accessible.onPressAction: { const open = card.item ? card.item.open : null; Moments.dropCard(); if (open) open(); else Notifs.toggleCenter("sound", "pointer", card.bar.screenName); }
-    TapHandler {
-        onTapped: {
-            const open = card.item ? card.item.open : null;
-            Moments.dropCard();
-            if (open) open();
-            else Notifs.toggleCenter("sound", "pointer", card.bar.screenName);
-        }
+    function openIt(how) {
+        const open = card.item ? card.item.open : null;
+        Moments.dropCard();
+        if (open) open();
+        else Notifs.toggleCenter("sound", how, card.bar.screenName);
     }
+    Accessible.onPressAction: card.openIt("pointer")
+    TapHandler { onTapped: card.openIt("pointer") }
+    function focusFirst() { if (Island.cardKeys && visible) card.forceActiveFocus(Qt.TabFocusReason); }
+    Connections { target: Island; function onCardKeysChanged() { if (Island.cardKeys) Qt.callLater(card.focusFirst); } }
+    activeFocusOnTab: Island.cardKeys
+    Keys.onPressed: e => {
+        if (e.key === Qt.Key_Escape) Island.cardKeys = false;
+        else if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.cardKeys = false; card.openIt("key"); }
+        else return;
+        e.accepted = true;
+    }
+    FocusRing { cornerRadius: Theme.r4 }
+    Component.onCompleted: if (Island.cardKeys) Qt.callLater(card.focusFirst)
 
     Item {
         id: mark

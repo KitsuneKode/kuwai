@@ -322,6 +322,9 @@ Item {
                 activeFocusOnTab: strip.routable
                 Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Down) { routeChip.openRoute(true); e.accepted = true; } }
                 FocusRing {}
+                Accessible.role: strip.routable ? Accessible.ButtonMenu : Accessible.StaticText
+                Accessible.name: strip.routable ? strip.title + " plays on " + view.deviceName(strip.target || view.sink) : strip.caption
+                Accessible.onPressAction: if (strip.routable) routeChip.openRoute(true)
                 MouseArea {
                     id: routeArea
                     anchors.fill: parent
@@ -329,9 +332,6 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: routeChip.openRoute(false)
-                    Accessible.role: strip.routable ? Accessible.ButtonMenu : Accessible.StaticText
-                    Accessible.name: strip.routable ? strip.title + " plays on " + view.deviceName(strip.target || view.sink) : strip.caption
-                    Accessible.onPressAction: if (strip.routable) routeChip.openRoute(false)
                 }
             }
 

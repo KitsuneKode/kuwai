@@ -20,6 +20,7 @@ import Quickshell.Hyprland
 import Quickshell.Widgets
 import qs.config
 import qs.components.ui
+import "../services/keynav.mjs" as Nav
 
 Item {
     id: tm
@@ -39,21 +40,25 @@ Item {
     property var stack: []              // submenus drilled into: [{ entry, title }]
     readonly property var current: stack.length ? stack[stack.length - 1].entry : handle
     signal closed()
+    property bool byKeys: false
+    function openByKeys() { byKeys = true; open = true; Qt.callLater(() => { card.forceActiveFocus(Qt.TabFocusReason); tm.lightFirst(); }); }
+    function rowAt(i) { return list.itemAtIndex(i); }
+    function lightFirst() { const i = keys.move(Qt.Key_Home); list.hoverRow = i >= 0 ? rowAt(i) : null; }
 
     width: 0; height: 0
     onOpenChanged: {
         count(open);
         if (open) { stack = []; k.target = 1; }
-        else { k.target = 0; closed(); }
+        else { k.target = 0; byKeys = false; closed(); }
     }
     function close() { open = false; }
     function trigger(entry) {
         if (!entry || !entry.enabled || entry.isSeparator) return;
-        if (entry.hasChildren) { stack = [...stack, { entry: entry, title: entry.text }]; slide.restart(); return; }
+        if (entry.hasChildren) { stack = [...stack, { entry: entry, title: entry.text }]; slide.restart(); if (byKeys) Qt.callLater(lightFirst); return; }
         entry.triggered();
         if (!entry.keepOpen) close();
     }
-    function back() { if (stack.length) { stack = stack.slice(0, -1); slide.restart(); } }
+    function back() { if (stack.length) { stack = stack.slice(0, -1); slide.restart(); if (byKeys) Qt.callLater(lightFirst); } }
 
     // 0 hidden → 1 shown: 160 ms ease-out in, 110 ms out.
     QtObject {
@@ -82,12 +87,12 @@ Item {
         // few seconds of nothing while it isn't being pointed at.
         Timer {
             interval: 650
-            running: tm.open && !cardHover.hovered && !tm.anchorHovered
+            running: tm.open && !tm.byKeys && !cardHover.hovered && !tm.anchorHovered
             onTriggered: tm.close()
         }
         Timer {
             interval: 6000
-            running: tm.open && !cardHover.hovered
+            running: tm.open && !tm.byKeys && !cardHover.hovered
             onTriggered: tm.close()
         }
         HyprlandFocusGrab {
@@ -106,6 +111,26 @@ Item {
             scale: 0.96 + 0.04 * k.value
             transformOrigin: Item.Top
             HoverHandler { id: cardHover }
+            Accessible.role: Accessible.PopupMenu
+            Accessible.name: tm.stack.length ? (tm.stack[tm.stack.length - 1].title || "Menu").replace(/_/g, "") : "Menu"
+            ListKeys {
+                id: keys
+                count: list.count
+                current: list.hoverRow ? list.indexOf(list.hoverRow) : -1
+                page: 6
+                skip: i => { const r = tm.rowAt(i); return !r || !r.can || r.sep || r.heading; }
+                labels: i => { const r = tm.rowAt(i); return r ? r.text : ""; }
+                onMoved: i => { list.hoverRow = tm.rowAt(i); list.positionViewAtIndex(i, ListView.Contain); }
+                onActivated: i => { const r = tm.rowAt(i); if (r) tm.trigger(r.e); }
+                function move(key) { return Nav.move(key, keys.current, keys.count, keys.options()); }
+            }
+            Keys.onPressed: e => {
+                if (e.key === Qt.Key_Escape) tm.close();
+                else if ((e.key === Qt.Key_Left || e.key === Qt.Key_Backspace) && tm.stack.length) tm.back();
+                else if (e.key === Qt.Key_Right && list.hoverRow && list.hoverRow.submenu) tm.trigger(list.hoverRow.e);
+                else if (!keys.handle(e)) return;
+                e.accepted = true;
+            }
 
             MenuSurface { anchors.fill: parent }
 
@@ -123,6 +148,9 @@ Item {
                     Label { anchors.verticalCenter: parent.verticalCenter; text: tm.stack.length ? (tm.stack[tm.stack.length - 1].title || "Back").replace(/_/g, "") : ""; size: Theme.tBody; weight: Theme.wSemibold }
                 }
                 MouseArea { id: backArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tm.back() }
+                activeFocusOnTab: tm.byKeys && visible
+                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { tm.back(); card.forceActiveFocus(Qt.TabFocusReason); e.accepted = true; } }
+                FocusRing { cornerRadius: Theme.r1 }
                 Accessible.role: Accessible.Button
                 Accessible.name: "Back"
                 Accessible.description: tm.stack.length ? (tm.stack[tm.stack.length - 1].title || "").replace(/_/g, "") : ""
@@ -149,6 +177,7 @@ Item {
                 // row under the pointer, neutral like ActionMenu's (no accent
                 // flood on every row passed over); disabled rows don't light.
                 property Item hoverRow: null
+                function indexOf(row) { for (let i = 0; i < count; i++) if (itemAtIndex(i) === row) return i; return -1; }
                 FluidHighlight { parent: list.contentItem; radius: Theme.r1; target: list.hoverRow }
 
                 delegate: MenuRow {

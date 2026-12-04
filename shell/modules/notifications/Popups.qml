@@ -44,6 +44,7 @@ Scope {
 
     property bool hovered: false
     property bool interacting: false
+    property int typing: 0
     property bool pinnedOpen: false
     // One toast engaged (tap to preview actions); pauses auto-dismiss like hover.
     property var engaged: null
@@ -171,7 +172,7 @@ Scope {
 
             WlrLayershell.namespace: "kuwai-notifs"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: root.typing > 0 && win.here ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             mask: Region { item: hitArea }
 

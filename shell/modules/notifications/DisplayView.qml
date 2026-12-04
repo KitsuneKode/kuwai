@@ -63,7 +63,7 @@ Item {
     }
     readonly property Item focusedItem: Window.activeFocusItem
     onFocusedItemChanged: if (focusedItem && keys.owns(focusedItem)) keys.reveal(focusedItem)
-    function reset() { flick.contentY = 0; module = validModule(Notifs.centerModule); Notifs.centerModule = ""; }
+    function reset() { opener = null; flick.contentY = 0; module = validModule(Notifs.centerModule); Notifs.centerModule = ""; }
     Connections {
         target: Notifs
         function onCenterModuleChanged() { if (Notifs.centerModule && view.shown) { view.module = view.validModule(Notifs.centerModule); Notifs.centerModule = ""; } }
@@ -86,7 +86,17 @@ Item {
     property bool quietSwap: false
     readonly property real swap: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, swapSpring.value))
     Spring { id: swapSpring; tier: Theme.springModerate; target: 1; epsilon: 0.005; Component.onCompleted: settle() }
+    property Item opener: null
     onModuleChanged: {
+        const held = view.focusedItem && keys.owns(view.focusedItem) ? view.focusedItem : null;
+        if (module !== "" && held) {
+            if (!opener) opener = held;
+            Qt.callLater(() => { if (moduleBack.visible) moduleBack.forceActiveFocus(Qt.TabFocusReason); });
+        } else if (module === "" && opener) {
+            const to = opener;
+            opener = null;
+            if (held) Qt.callLater(() => { if (to && to.visible) to.forceActiveFocus(Qt.TabFocusReason); });
+        }
         flick.contentY = 0;
         if (Theme.reduceMotion || quietSwap) { swapSpring.settle(); return; }
         swapSpring.value = Math.min(swapSpring.value, 0.4);

@@ -15,13 +15,14 @@ Scope {
     onFKeysChanged: if (fKeys) Hyprland.dispatch(fKeys === "plain" ? "kuwai.fkeys(true)" : "kuwai.fkeys(false)")
     // The island's card from the keyboard (Island.cardKeys): only while one
     // shows; held (its timer paused) while the keyboard is on it.
-    readonly property bool cardUp: Notifs.peek !== null || Moments.card !== null
+    readonly property bool cardUp: Notifs.peek !== null || Moments.card !== null || Alerts.banner !== null
     onCardUpChanged: if (!cardUp) Island.cardKeys = false
     Connections {
         target: Island
         function onCardKeysChanged() {
             Notifs.peekHeld = Island.cardKeys && Notifs.peek !== null;
             Moments.cardHeld = Island.cardKeys && Moments.card !== null;
+            Alerts.held = Island.cardKeys && Alerts.banner !== null;
         }
     }
     GlobalShortcut {
@@ -35,7 +36,7 @@ Scope {
                 m.go();
                 return;
             }
-            Island.cardKeys = !Island.cardKeys && (Notifs.peek !== null || Moments.card !== null);
+            Island.cardKeys = !Island.cardKeys && (Notifs.peek !== null || Moments.card !== null || Alerts.banner !== null);
         }
     }
     GlobalShortcut {
