@@ -95,6 +95,22 @@ Singleton {
     readonly property int glyphL: 22
     readonly property int glyphXL: 28
     readonly property int glyphPlay: 32
+    readonly property int batteryH: 14
+    readonly property int batteryMomentH: 16
+    readonly property int batteryCardH: 16
+    readonly property real batteryAspect: 2.15
+    readonly property real batteryRound: 0.3
+    readonly property real batteryNubW: 0.15
+    readonly property real batteryNubH: 0.36
+    readonly property real batteryNubGap: 0.08
+    readonly property real batteryTrack: 0.3
+    readonly property real batteryTrackOverPicture: 0.4
+    readonly property real batteryNub: 0.45
+    readonly property real batteryNumeral: 0.8
+    readonly property real batteryBolt: 0.86
+    readonly property real batteryBoltIn: 0.72
+    readonly property real batteryBoltGap: 0.2
+    readonly property real batteryPlug: 0.82
     readonly property int recordDot: 10
     readonly property real recordDim: 0.5
     readonly property int rowInset: 10

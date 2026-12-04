@@ -36,24 +36,13 @@ Row {
         onFinished: pm.settled()
     }
 
-    Label {
+    BatteryIcon {
         anchors.verticalCenter: parent.verticalCenter
-        text: (Number(pm.m.pct) || 0) + "%"
-        size: Theme.tBody; weight: Theme.wSemibold; rounded: true
-        tabular: true
-        color: pm.tone
+        bodyH: Theme.sp(Theme.batteryMomentH)
+        pct: Number(pm.m.pct) || 0
+        tone: pm.tone
+        glides: false
         opacity: pm.enter
-    }
-    Item {
-        anchors.verticalCenter: parent.verticalCenter
-        width: Theme.sp(Theme.glyphM); height: width
-        Icon {
-            anchors.centerIn: parent
-            name: pm.m.mark || ""
-            size: parent.width
-            color: pm.tone
-            opacity: pm.enter
-            scale: Theme.reduceMotion ? 1 : Theme.pressScale + (1 - Theme.pressScale) * pm.enter
-        }
+        scale: Theme.reduceMotion ? 1 : Theme.pressScale + (1 - Theme.pressScale) * pm.enter
     }
 }

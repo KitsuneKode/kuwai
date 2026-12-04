@@ -220,6 +220,10 @@ what the frame says about itself, never from a list of panel names. A surface
 that floats over its panel (a `ContextMenu`'s card) says `floats: true`; the
 frame records the box it covers, and what lies under it is judged in the
 scenes where nothing floats (its own texts and targets are judged as usual).
+A text drawn a second time in another ink under a clip, so each part reads
+over what it sits on (the number inside `BatteryIcon`, split across the fill
+and the track), says `inkTwin: true` on the second copy: it is the same text,
+and the first copy, whole and unclipped, is the one judged.
 A click target on the screen's top edge (the notch's close strip) says
 `screenEdge: true`: the pointer stops at the edge, so only its width is judged.
 A light with no words by design (the dictation ring) says `wordless: true`, and

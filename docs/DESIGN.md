@@ -459,18 +459,40 @@ Each place says one kind of thing, and says it in one way:
 The charge is one state, read once and drawn one way everywhere.
 `services/Battery.qml` reads UPower (its D-Bus signals; nothing polls) and
 `services/power.mjs` (`battery`, `settle`) decides what it means; every surface
-draws it with `modules/island/PowerGlyph.qml`: a Phosphor glyph and the
-percentage in a `Label` (tabular, `Theme.sp`-sized), colours from Theme only.
+draws it with `components/BatteryIcon.qml` (placed by
+`modules/island/PowerGlyph.qml`, which adds the plug): a drawn battery, iOS 16's
+"number inside the battery", not a Phosphor glyph (the owner, 2026-12-04: "how
+can we get the Apple look, or the previous one, the one that looked good?").
+
+- **Shape.** A rounded body (`batteryAspect` wide for its height, corners
+  `batteryRound` of it), a translucent track (`batteryTrack`), a fill whose
+  right edge is cut straight from the body's own rounded shape (so a 5 % fill
+  follows the left corners, as on iOS), and a nub a hair away
+  (`batteryNubGap`, `batteryNubW`, `batteryNubH`). Every length comes from
+  the body's height in whole pixels: `batteryH` (14) in the status row and
+  the Power panel, `batteryMomentH` (16) in the notch's moments,
+  `batteryCardH` (16) in the plug-in card's tile, each through `Theme.sp`, so
+  it grows with Text size and stays on the pixel grid at 1×, 1.2× and 2×.
+- **The number inside**, bold, rounded, tabular, centred on the digits' own
+  height (not the line's). It is drawn twice, as iOS does: in the ink over the
+  track, and in the fill's contrast ink (`Theme.contrastInk`) inside the fill's
+  clip, so each digit reads over whichever part it sits on, at any charge.
+- **The bolt** sits beside the battery, after the nub, when the number is
+  inside: knocking it out of the fill would cut through the digits, and iOS 16
+  puts it outside for the same reason. Where the number lives elsewhere (the
+  plug-in card, whose ring carries it) the body holds the bolt instead, split
+  across fill and track the same way as the digits.
+
 The battery is always the battery; being plugged in adds a small plug before
 it, never replaces it (the owner, 2026-12-04: "What became of the battery?").
 
 | State | Glyph | Ink | Number |
 |---|---|---|---|
-| Charging | `battery-charging` (the bolt inside the battery) | green (`positive`) | always |
-| Plugged in, not charging (full, or held at a charge limit) | the level glyph, and `plug` turned upright (`PLUG_TURN`) before it | white | where the battery is shown anyway |
-| On battery | `battery-full` / `-high` / `-medium` by charge | white | where the battery is shown anyway |
-| Low (20 %, on battery) | `battery-low` | amber (`caution`) | where the battery is shown anyway |
-| Very low (10 %, on battery) | `battery-warning` | red (`critical`) | where the battery is shown anyway |
+| Charging | green fill, the bolt beside it | green (`positive`) | always |
+| Plugged in, not charging (full, or held at a charge limit) | the white fill, and `plug` turned upright (`PLUG_TURN`) before it | white | where the battery is shown anyway |
+| On battery | the white fill at the charge | white | where the battery is shown anyway |
+| Low (20 %, on battery) | amber fill | amber (`caution`) | where the battery is shown anyway |
+| Very low (10 %, on battery) | red fill | red (`critical`) | where the battery is shown anyway |
 | No battery (a desktop) | nothing at all | | |
 
 Low and very low are about running out: plugged in at 5 % is plugged in, not
@@ -486,12 +508,12 @@ battery, Battery low, Battery very low.
   are for the time and the day; power is status, and status lives in the corner
   with Wi-Fi and Bluetooth. The login screen draws the same corner: it reads
   UPower over the system bus as its own unprivileged user, so nothing runs as
-  root and no user-writable file is read. Over a picture only the glyph takes
-  the colour; the number stays white (a green or amber number fell under 2:1
-  on a bright wallpaper). Plugging in while locked counts the
-  number up from empty beside the new glyph and pings twice, green while
-  charging, white when it only holds.
-- **The island at rest, full:** glyph and number beside the signal, always (it
+  root and no user-writable file is read. Only the fill takes the colour; a
+  digit over the track stays white and one over the fill takes its contrast
+  ink (a green or amber number fell under 2:1 on a bright wallpaper). Plugging
+  in while locked fills the battery and counts its number up from empty, and
+  pings twice, green while charging, white when it only holds.
+- **The island at rest, full:** the battery, its number inside, beside the signal, always (it
   is where the battery has always been).
 - **The minimal notch:** no power mark at rest, plugged in, charging or low
   (the owner, 2026-12-04: "Why is the plug shown on the minimal notch?"). Low
@@ -503,20 +525,23 @@ battery, Battery low, Battery very low.
 - **Plugging in** grows a card out of the island (`Moments.plugMoment`,
   `Moments.powerCard`, `modules/island/PowerCard.qml`; the owner, 2026-12-04:
   "Why not the previous one, or something more like Apple?"): a round tile
-  with the charging battery (or the upright plug when it only holds), the
+  with the drawn battery at `batteryCardH`, green with its bolt inside while
+  charging (or the upright plug when it only holds), the
   title ("Charging", "Plugged in", "Charged"), "● Connected" in green and
   "Full in …" beside it only when UPower gives a time, and a green ring with
   the charge in tabular figures. It rides the device card's path, so the
   shape grows and shrinks as one body (`Morph`) and the content arrives once
-  it fits; then the glyph lands once (`springLand`) and the ring fills from
-  empty to the charge (`springFill`), its number counting with it. 2.5 s
+  it fits; then the battery lands once (`springLand`) and the ring and the
+  battery's fill rise together from empty to the charge (`springFill`), the
+  ring's number counting with them. 2.5 s
   (`PLUG_CARD_MS`), held under the pointer, a click opens Power; unloaded
   after, nothing ticks at rest. A charge you watched finish is the same card,
   "Charged" or "Charge limit reached", once per plug. Text size widens the
   card instead of cutting its words. Reduced motion: the ring is already at
   the charge and the glyph in place; the island's fade alone.
 - **Unplugging** stays a quiet island moment (`PowerMoment.qml`, 1.4 s): "On
-  battery" or the time left, the number and the battery, fading in; the
+  battery" or the time left, and the battery with its number inside, fading
+  in; the
   status row's battery steps aside while it shows. `Battery.plugNews` fires
   only on a change the adapter keeps for `SETTLE_MS`: never the first reading
   (startup, a shell reload, UPower arriving late), never a flap inside the
@@ -528,8 +553,8 @@ battery, Battery low, Battery very low.
   to rest on; the OSD answers keys; Controls already opens from the status
   that holds the battery. Each would only repeat it.
 
-**Motion.** A state change cross-fades the glyph (`microMs`) and eases its ink
-(`colorMs`): one timing family, nothing at rest. Adapters report "on power" a
+**Motion.** The fill glides to a new charge (`glideMs`, not under Reduce
+Motion) and its ink eases (`colorMs`): nothing at rest. Adapters report "on power" a
 moment before "charging"; a change of kind waits up to `SETTLE_MS` (700 ms) for
 the next reading, so plugging in goes straight to the green battery instead of
 flashing the plug, and a loose plug flapping inside that wait never moves the

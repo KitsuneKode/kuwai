@@ -910,7 +910,7 @@ Item {
         readonly property var m: Moments.now || rest.lastMoment
         Label {
             visible: (parent.m.ring === undefined || parent.m.ring < 0 || parent.m.kind !== "device")
-                     && parent.m.kind !== "hello" && parent.m.kind !== "focus" && parent.m.kind !== "caffeine" && parent.m.kind !== "power"
+                     && parent.m.kind !== "hello" && parent.m.kind !== "focus" && parent.m.kind !== "caffeine" && parent.m.kind !== "power" && parent.m.kind !== "battery"
             anchors.verticalCenter: parent.verticalCenter
             text: parent.m.value || ""
             size: Theme.tBody; weight: Theme.wSemibold; rounded: true
@@ -934,13 +934,14 @@ Item {
             m: parent.m
             onSettled: rest.placeMomentGhosts()
         }
-        // Low battery: the battery glyph the rest of the shell shows, in its tone.
-        Icon {
+        // Low battery: the battery the rest of the shell shows, in its tone.
+        BatteryIcon {
             visible: parent.m.kind === "battery"
             anchors.verticalCenter: parent.verticalCenter
-            name: Battery.low ? Battery.glyph : "battery-low"
-            size: Theme.sp(Theme.glyphM)
-            color: parent.m.tone || Theme.caution
+            bodyH: Theme.sp(Theme.batteryMomentH)
+            pct: Battery.present ? Battery.pct : 0
+            tone: parent.m.tone || Theme.caution
+            glides: false
         }
     }
     Item {

@@ -155,7 +155,7 @@ ShellRoot {
             } else if (item.clip || name === "ClippingRectangle") {
                 here.clip = meet(here.clip, box(item, 0, 0, item.width, item.height));
             }
-            if (item instanceof Text && item.text !== "") {
+            if (item instanceof Text && item.text !== "" && item.inkTwin !== true) {
                 const cw = item.contentWidth, ch = item.contentHeight;
                 const freeW = item.width - item.leftPadding - item.rightPadding - cw;
                 const freeH = item.height - item.topPadding - item.bottomPadding - ch;
