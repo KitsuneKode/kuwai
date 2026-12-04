@@ -102,12 +102,25 @@ test("the scratchpad saves on a debounce, flushes on close and hands off to Neov
     expect(src).toMatch(/onOpenChanged:[\s\S]*?\} else \{\s*flush\(\);/);
     expect(src).toMatch(/function load\(path, again\) \{[\s\S]*?flush\(\);/);
     expect(src).toMatch(/e\.key === Qt\.Key_E\) handoff\(\)/);
-    expect(src).toMatch(/e\.key === Qt\.Key_R\) setPreview/);
     expect(src).toMatch(/e\.key === Qt\.Key_L\) checklist\(\)/);
-    expect(src).toMatch(/Paths\.bin \+ "\/kuwai-render"/);
     expect(src).toMatch(/WlrLayershell\.namespace: "kuwai-notes"/);
     expect(src).toMatch(/HyprlandFocusGrab \{[\s\S]*?onCleared: Notes\.hide\(\)/);
-    expect(src).toMatch(/Links\.safeLink\(link\)/);
+    expect(src).toMatch(/function flush\(\) \{[\s\S]*?collect\(\);/);
+    expect(src).toMatch(/NoteEditor \{[\s\S]*?keys: e => root\.key\(e\)/);
+});
+
+test("the editor is the preview: no source/preview toggle and no helper while typing", () => {
+    const panel = read("shell/modules/notes/NotesPanel.qml");
+    const editor = read("shell/modules/notes/NoteEditor.qml");
+    const block = read("shell/modules/notes/NoteBlock.qml");
+    for (const src of [panel, editor, block]) {
+        expect(src).not.toMatch(/kuwai-render|Process \{|previewMode|MarkdownText/);
+    }
+    expect(panel).not.toMatch(/Key_R/);
+    expect(editor).toMatch(/function followLink\(link\) \{\s*if \(Links\.safeLink\(link\)\) Apps\.open/);
+    expect(block).toMatch(/onReleased: m => \{\s*if \(link !== "" && block\.linkAt\(m\.x, m\.y\) === link\) block\.host\.followLink\(link\)/);
+    expect(block).toMatch(/textFormat: TextEdit\.PlainText/);
+    expect(block).toMatch(/B\.render\(info\.body, inks\)/);
 });
 
 test("the notes shortcut is registered without taking a bound key", () => {

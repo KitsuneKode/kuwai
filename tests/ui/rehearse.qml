@@ -19,6 +19,7 @@ import qs.modules.clipboard
 import qs.modules.assistant
 import qs.modules.osd
 import qs.modules.notifications
+import qs.modules.notes
 import qs.modules.voxtype
 import "stagepace.mjs" as Pace
 

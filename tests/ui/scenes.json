@@ -74097,6 +74097,562 @@
     ]
    ],
    "lateSettle": 70
+  },
+  {
+   "id": "notes/mixed",
+   "name": "notes",
+   "panel": "../notes/NotesPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notes",
+     "notes",
+     [
+      {
+       "name": "inbox.md",
+       "path": "/home/test/Notes/inbox.md",
+       "title": "Inbox",
+       "mtime": "@now-3600000ms",
+       "exists": true,
+       "isInbox": true,
+       "isToday": false
+      },
+      {
+       "name": "2026-12-05.md",
+       "path": "/home/test/Notes/2026-12-05.md",
+       "title": "Today",
+       "mtime": 0,
+       "exists": false,
+       "isInbox": false,
+       "isToday": true
+      },
+      {
+       "name": "week-plan.md",
+       "path": "/home/test/Notes/week-plan.md",
+       "title": "Week plan",
+       "mtime": "@now-300000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "groceries.md",
+       "path": "/home/test/Notes/groceries.md",
+       "title": "Groceries",
+       "mtime": "@now-86400000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "reading.md",
+       "path": "/home/test/Notes/reading.md",
+       "title": "Reading",
+       "mtime": "@now-259200000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      }
+     ]
+    ],
+    [
+     "Notes",
+     "shown",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "after": {
+      "activePath": "/home/test/Notes/week-plan.md"
+     },
+     "calls": [
+      [
+       "adopt",
+       [
+        "# Week plan\n\nShip the **notes editor** this week. The plan is in [the doc](https://kuwai.dev/plan), and `bun test` has to pass first.\n\n## Today\n- [x] Review the block model\n- [ ] Write the rehearsal scenes\n- [ ] Measure a big note\n1. Parse the file\n2. Render each block\n   - the caret's block shows its Markdown\n> Keep the files plain Markdown, so Neovim still reads them.\n---\n```js\nconst rows = parse(text);\n```\n",
+        false
+       ]
+      ]
+     ]
+    },
+    {
+     "calls": [
+      [
+       "editor.place",
+       [
+        1,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notes/heading-raw",
+   "name": "notes",
+   "panel": "../notes/NotesPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notes",
+     "notes",
+     [
+      {
+       "name": "inbox.md",
+       "path": "/home/test/Notes/inbox.md",
+       "title": "Inbox",
+       "mtime": "@now-3600000ms",
+       "exists": true,
+       "isInbox": true,
+       "isToday": false
+      },
+      {
+       "name": "2026-12-05.md",
+       "path": "/home/test/Notes/2026-12-05.md",
+       "title": "Today",
+       "mtime": 0,
+       "exists": false,
+       "isInbox": false,
+       "isToday": true
+      },
+      {
+       "name": "week-plan.md",
+       "path": "/home/test/Notes/week-plan.md",
+       "title": "Week plan",
+       "mtime": "@now-300000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "groceries.md",
+       "path": "/home/test/Notes/groceries.md",
+       "title": "Groceries",
+       "mtime": "@now-86400000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "reading.md",
+       "path": "/home/test/Notes/reading.md",
+       "title": "Reading",
+       "mtime": "@now-259200000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      }
+     ]
+    ],
+    [
+     "Notes",
+     "shown",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "after": {
+      "activePath": "/home/test/Notes/week-plan.md"
+     },
+     "calls": [
+      [
+       "adopt",
+       [
+        "# Week plan\n\nShip the **notes editor** this week. The plan is in [the doc](https://kuwai.dev/plan), and `bun test` has to pass first.\n\n## Today\n- [x] Review the block model\n- [ ] Write the rehearsal scenes\n- [ ] Measure a big note\n1. Parse the file\n2. Render each block\n   - the caret's block shows its Markdown\n> Keep the files plain Markdown, so Neovim still reads them.\n---\n```js\nconst rows = parse(text);\n```\n",
+        false
+       ]
+      ]
+     ]
+    },
+    {
+     "calls": [
+      [
+       "editor.place",
+       [
+        0,
+        6
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notes/slash-menu",
+   "name": "notes",
+   "panel": "../notes/NotesPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notes",
+     "notes",
+     [
+      {
+       "name": "inbox.md",
+       "path": "/home/test/Notes/inbox.md",
+       "title": "Inbox",
+       "mtime": "@now-3600000ms",
+       "exists": true,
+       "isInbox": true,
+       "isToday": false
+      },
+      {
+       "name": "2026-12-05.md",
+       "path": "/home/test/Notes/2026-12-05.md",
+       "title": "Today",
+       "mtime": 0,
+       "exists": false,
+       "isInbox": false,
+       "isToday": true
+      },
+      {
+       "name": "week-plan.md",
+       "path": "/home/test/Notes/week-plan.md",
+       "title": "Week plan",
+       "mtime": "@now-300000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "groceries.md",
+       "path": "/home/test/Notes/groceries.md",
+       "title": "Groceries",
+       "mtime": "@now-86400000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "reading.md",
+       "path": "/home/test/Notes/reading.md",
+       "title": "Reading",
+       "mtime": "@now-259200000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      }
+     ]
+    ],
+    [
+     "Notes",
+     "shown",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "after": {
+      "activePath": "/home/test/Notes/week-plan.md"
+     },
+     "calls": [
+      [
+       "adopt",
+       [
+        "# Week plan\n\nShip the editor.\n/hea\n- [ ] Write the scenes",
+        false
+       ]
+      ]
+     ]
+    },
+    {
+     "calls": [
+      [
+       "editor.place",
+       [
+        3,
+        4
+       ]
+      ],
+      [
+       "editor.openSlash",
+       []
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notes/checklist",
+   "name": "notes",
+   "panel": "../notes/NotesPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notes",
+     "notes",
+     [
+      {
+       "name": "inbox.md",
+       "path": "/home/test/Notes/inbox.md",
+       "title": "Inbox",
+       "mtime": "@now-3600000ms",
+       "exists": true,
+       "isInbox": true,
+       "isToday": false
+      },
+      {
+       "name": "2026-12-05.md",
+       "path": "/home/test/Notes/2026-12-05.md",
+       "title": "Today",
+       "mtime": 0,
+       "exists": false,
+       "isInbox": false,
+       "isToday": true
+      },
+      {
+       "name": "week-plan.md",
+       "path": "/home/test/Notes/week-plan.md",
+       "title": "Week plan",
+       "mtime": "@now-300000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "groceries.md",
+       "path": "/home/test/Notes/groceries.md",
+       "title": "Groceries",
+       "mtime": "@now-86400000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "reading.md",
+       "path": "/home/test/Notes/reading.md",
+       "title": "Reading",
+       "mtime": "@now-259200000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      }
+     ]
+    ],
+    [
+     "Notes",
+     "shown",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "after": {
+      "activePath": "/home/test/Notes/groceries.md"
+     },
+     "calls": [
+      [
+       "adopt",
+       [
+        "# Groceries\n\n- [x] Oat milk\n- [x] Eggs\n- [ ] Sourdough\n- [ ] Tomatoes\n  - [ ] Basil\n- [ ] Coffee beans\n- [ ] Olive oil\n\nAsk about the *cheese* at the market.",
+        false
+       ]
+      ]
+     ]
+    },
+    {
+     "calls": [
+      [
+       "editor.place",
+       [
+        5,
+        4
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notes/long",
+   "name": "notes",
+   "panel": "../notes/NotesPanel",
+   "window": true,
+   "kind": "worst",
+   "set": [
+    [
+     "Notes",
+     "notes",
+     [
+      {
+       "name": "inbox.md",
+       "path": "/home/test/Notes/inbox.md",
+       "title": "Inbox",
+       "mtime": "@now-3600000ms",
+       "exists": true,
+       "isInbox": true,
+       "isToday": false
+      },
+      {
+       "name": "2026-12-05.md",
+       "path": "/home/test/Notes/2026-12-05.md",
+       "title": "Today",
+       "mtime": 0,
+       "exists": false,
+       "isInbox": false,
+       "isToday": true
+      },
+      {
+       "name": "week-plan.md",
+       "path": "/home/test/Notes/week-plan.md",
+       "title": "Week plan",
+       "mtime": "@now-300000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "groceries.md",
+       "path": "/home/test/Notes/groceries.md",
+       "title": "Groceries",
+       "mtime": "@now-86400000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "reading.md",
+       "path": "/home/test/Notes/reading.md",
+       "title": "Reading",
+       "mtime": "@now-259200000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      }
+     ]
+    ],
+    [
+     "Notes",
+     "shown",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "after": {
+      "activePath": "/home/test/Notes/week-plan.md"
+     },
+     "calls": [
+      [
+       "adopt",
+       [
+        "# A heading that keeps going long enough to wrap onto a second line at twice the text size\n\nThis paragraph is long on purpose: it runs on and on with **bold words**, *slanted words*, `inline code`, ~~struck words~~ and a link to https://example.com/a/very/long/path/that/does/not/stop/until/it/wraps/somewhere so the wrap is tested.\n日本語のメモもここにあります。改行なしで長く続く文章が正しく折り返されるかを確かめます。\n- one\n  - two\n    - three\n      - four, nested deep with a long line that must still wrap inside the panel\n| Name | Count | Note |\n|---|--:|---|\n| apples | 12 | **fresh** |\n| a much longer name | 3 | `kg` |\n```sh\nfind ~/Notes -maxdepth 1 -type f -name '*.md' -printf '%T@\\t%f\\n' | sort -rn | head -n 40\n```\n> A quote that is long enough to wrap, so its bar has to grow with it down the side of the block.",
+        false
+       ]
+      ]
+     ]
+    },
+    {
+     "calls": [
+      [
+       "editor.place",
+       [
+        12,
+        3
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notes/empty",
+   "name": "notes",
+   "panel": "../notes/NotesPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notes",
+     "notes",
+     [
+      {
+       "name": "inbox.md",
+       "path": "/home/test/Notes/inbox.md",
+       "title": "Inbox",
+       "mtime": "@now-3600000ms",
+       "exists": true,
+       "isInbox": true,
+       "isToday": false
+      },
+      {
+       "name": "2026-12-05.md",
+       "path": "/home/test/Notes/2026-12-05.md",
+       "title": "Today",
+       "mtime": 0,
+       "exists": false,
+       "isInbox": false,
+       "isToday": true
+      },
+      {
+       "name": "week-plan.md",
+       "path": "/home/test/Notes/week-plan.md",
+       "title": "Week plan",
+       "mtime": "@now-300000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "groceries.md",
+       "path": "/home/test/Notes/groceries.md",
+       "title": "Groceries",
+       "mtime": "@now-86400000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      },
+      {
+       "name": "reading.md",
+       "path": "/home/test/Notes/reading.md",
+       "title": "Reading",
+       "mtime": "@now-259200000ms",
+       "exists": true,
+       "isInbox": false,
+       "isToday": false
+      }
+     ]
+    ],
+    [
+     "Notes",
+     "shown",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "after": {
+      "activePath": "/home/test/Notes/inbox.md"
+     },
+     "calls": [
+      [
+       "adopt",
+       [
+        "",
+        false
+       ]
+      ]
+     ]
+    },
+    {
+     "calls": [
+      [
+       "editor.place",
+       [
+        0,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
   }
  ]
 }
