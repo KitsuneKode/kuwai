@@ -3,7 +3,8 @@
 /**
  * @typedef {{
  *   app?: string, title?: string, body?: string, status?: string,
- *   popup?: boolean, discard?: boolean, time: number, urgency?: number
+ *   popup?: boolean, discard?: boolean, time: number, urgency?: number,
+ *   notification?: unknown
  * }} TidyItem
  * @typedef {{
  *   alive?: boolean,
@@ -78,4 +79,9 @@ export function olderTwins(items) {
         else kept.push(i);
     }
     return out;
+}
+
+/** @param {TidyItem[] | null | undefined} items @param {number} keep @returns {TidyItem[]} */
+export function pastLive(items, keep) {
+    return (items || []).slice(Math.max(0, keep)).filter(i => !!i.notification && !i.popup && !i.discard);
 }
