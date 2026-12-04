@@ -218,7 +218,7 @@ Item {
     // Screen readers: the resting notch is one button. Its name is what it
     // shows; pressing it does what a click there does (the clock: open it all).
     Accessible.role: Accessible.Button
-    Accessible.name: activity === "moment" && Moments.now ? [Moments.now.label, Moments.now.value].filter(x => x).join(", ")
+    Accessible.name: activity === "moment" && Moments.now ? (Moments.now.spoken || [Moments.now.label, Moments.now.value].filter(x => x).join(", "))
         : activity === "auth" ? "A password is needed"
         : activity === "vox" ? (DictationLive.commanding || DictationLive.phase.startsWith("do-") || DictationLive.phase === "did" ? "Command, " : "Dictation, ") + (DictationLive.writing ? "writing" : DictationLive.said || "listening")
         : activity === "meet" ? (Meeting.paused ? "Meeting paused, " : "Recording a meeting, ") + Meeting.clock(rest.meetNow)
@@ -421,7 +421,8 @@ Item {
                     smooth: true; mipmap: true
                 }
             }
-            Icon { visible: !momentPic.visible; anchors.centerIn: parent; nerd: momentLead.m.glyph || ""; size: Theme.glyphM; color: momentLead.m.kind !== "device" && momentLead.m.kind !== "power" && momentLead.m.tone ? momentLead.m.tone : Theme.textPrimary }
+            Icon { visible: !momentPic.visible && momentLead.m.kind !== "command"; anchors.centerIn: parent; nerd: momentLead.m.glyph || ""; size: Theme.glyphM; color: momentLead.m.kind !== "device" && momentLead.m.kind !== "power" && momentLead.m.tone ? momentLead.m.tone : Theme.textPrimary }
+            CommandMark { visible: momentLead.m.kind === "command"; anchors.centerIn: parent; m: momentLead.m; onSettled: rest.placeMomentGhosts() }
         }
         Label {
             visible: !!parent.m.label && parent.m.kind !== "device"
@@ -914,7 +915,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: parent.m.value || ""
             size: Theme.tBody; weight: Theme.wSemibold; rounded: true
-            color: parent.m.tone || Theme.textPrimary
+            color: parent.m.valueTone || parent.m.tone || Theme.textPrimary
             tabular: true
         }
         // A device's battery, or an agent's usage window: the ring fills

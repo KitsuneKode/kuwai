@@ -107,6 +107,7 @@ Singleton {
     readonly property string sleepAt: value("sleepAt")
     readonly property int limitThreshold: value("limitThreshold")
     readonly property int agentBudget: value("agentBudget")
+    readonly property int commandDoneAfter: value("commandDoneAfter")
     readonly property bool islandProximity: value("islandProximity")
     readonly property string recordControls: value("recordControls")
     readonly property bool sweepMark: value("sweepMark")

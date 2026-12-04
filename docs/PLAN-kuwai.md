@@ -371,7 +371,8 @@ Agent work, best value first:
 2. Statecharts for login, idle and agent attention (PLAN-launch §4): the
    idle chain alone has caffeine, dictation, saver, share and app holds now.
 3. Screensaver: the next calendar event; media keys that act without waking it.
-4. kittymux: Live Activities (a build in a pane → ✓ in the notch), hooks first.
+4. kittymux: Live Activities, hooks first. A build in a pane → ✓ in the notch is done without kittymux
+   (kitty watcher → `bin/kuwai-command-done` → `command done`; Settings → Finished commands).
 5. Launch assets: README with clips (PLAN-launch §6).
 
 Outside kuwai, seen in the logs: kittymux's sidebar-kit test runs abort in

@@ -53,6 +53,10 @@ Singleton {
         // Answered while it waited in the queue: not shown again.
         if (m.sticky && m.event && Kittymux.answered(m.event)) return;
         if (m.sticky && m.t3 && t3Answered(m)) return;
+        if (MomentsLogic.waitsBehind(now, m)) {
+            queue = queue.filter(q => q.m.kind !== m.kind).concat([{ m: m, ms: ms }]).slice(-3);
+            return;
+        }
         // A sticky one (an agent waiting on you) steps aside for anything else
         // and comes back after it, instead of holding the rest in the queue.
         if (now && now.sticky && now !== m && !(m.sticky && m.event && m.event === now.event)) {
@@ -60,7 +64,7 @@ Singleton {
             queue = [{ m: was, ms: nowMs }].concat(queue.filter(q => q.m !== was && !(was.event && q.m.event === was.event) && !(was.t3 && q.m.t3 && q.m.sticky))).slice(0, 3);
             now = null;
         }
-        if (now && now.kind !== m.kind && (m.kind === "copied" || m.kind === "hello")) {
+        if (MomentsLogic.cutsIn(now, m)) {
             queue = [{ m: now, ms: nowMs }].concat(queue).slice(0, 3);
             now = null;
         } else if (now && now.kind !== m.kind) {

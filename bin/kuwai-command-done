@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""A long command ended in a kitty pane: tell the running shell, which may put
+a ✓ (or ✗) in the notch.
+
+kitty runs this from kuwai's watcher (home/.config/kitty/kuwai_commands.py):
+
+  kuwai-command-done done --window ID --pid PID [--socket unix:PATH]
+                          --status N --seconds S -- COMMAND LINE
+
+It checks what it was given, then hands it on as one JSON argument to the
+shell's `command done` IPC target. The shell decides whether it is worth a
+moment (Settings: Finished commands). It never waits more than a few seconds
+and never fails loudly: a shell that isn't running just misses it.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+COMMAND_MAX = 2000
+SOCKET = re.compile(r"^unix:[^\s\x00]{1,400}$")
+CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069]+")
+IPC_TIMEOUT_S = 3
+
+
+def clean_command(words: list[str]) -> str:
+    text = " ".join(words)
+    text = CONTROL.sub(" ", text)
+    return " ".join(text.split())[:COMMAND_MAX]
+
+
+def event(args: argparse.Namespace) -> dict:
+    if args.window <= 0 or args.pid <= 1:
+        raise ValueError("window and pid must be positive")
+    if not (0 <= args.seconds <= 1e7):
+        raise ValueError("seconds out of range")
+    if not (-1024 <= args.status <= 1024):
+        raise ValueError("status out of range")
+    socket = args.socket or ""
+    if socket and not SOCKET.match(socket):
+        raise ValueError("not a unix socket address")
+    return {"window": args.window, "pid": args.pid, "socket": socket, "status": args.status,
+            "seconds": round(args.seconds, 1), "command": clean_command(args.command)}
+
+
+def shell_dirs(env: dict | None = None) -> list[str]:
+    env = os.environ if env is None else env
+    data = Path(env.get("XDG_DATA_HOME") or Path(env.get("HOME") or Path.home()) / ".local/share")
+    out: list[str] = []
+    for d in (env.get("KUWAI_SHELL_DIR"), ROOT / "shell", data / "kuwai/shell"):
+        if d and (Path(d) / "shell.qml").is_file() and str(d) not in out:
+            out.append(str(d))
+    return out
+
+
+def running_dirs(qs: str) -> list[str]:
+    try:
+        r = subprocess.run([qs, "list", "--all", "--json"], stdin=subprocess.DEVNULL, capture_output=True,
+                           text=True, timeout=IPC_TIMEOUT_S)
+        rows = json.loads(r.stdout or "[]")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return []
+    out = []
+    for row in rows if isinstance(rows, list) else []:
+        path = str((row or {}).get("config_path") or "")
+        if path.endswith("/shell/shell.qml"):
+            out.append(str(Path(path).parent))
+    return out
+
+
+def deliver(payload: str, env: dict | None = None) -> bool:
+    qs = shutil.which("qs")
+    if not qs:
+        return False
+    tried: list[str] = []
+    for d in shell_dirs(env) + running_dirs(qs):
+        if d in tried:
+            continue
+        tried.append(d)
+        try:
+            r = subprocess.run([qs, "ipc", "-p", d, "call", "command", "done", payload], stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=IPC_TIMEOUT_S)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if r.returncode == 0:
+            return True
+    return False
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="kuwai-command-done", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("done", help="a command ended in a kitty pane")
+    d.add_argument("--window", type=int, required=True)
+    d.add_argument("--pid", type=int, required=True)
+    d.add_argument("--socket", default="")
+    d.add_argument("--status", type=int, required=True)
+    d.add_argument("--seconds", type=float, required=True)
+    d.add_argument("command", nargs=argparse.REMAINDER)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parser().parse_args(argv)
+    if args.command and args.command[0] == "--":
+        args.command = args.command[1:]
+    try:
+        payload = json.dumps(event(args), ensure_ascii=False)
+    except ValueError as err:
+        print(f"kuwai-command-done: {err}", file=sys.stderr)
+        return 2
+    return 0 if deliver(payload) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

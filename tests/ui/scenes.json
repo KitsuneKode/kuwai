@@ -72854,6 +72854,479 @@
      }
     ]
    ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/command-done",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "commandDoneAfter",
+     10
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "queue",
+     []
+    ],
+    [
+     "CommandDone",
+     "call",
+     "arrive",
+     [
+      "{\"window\": 3, \"pid\": 4242, \"socket\": \"\", \"status\": 0, \"seconds\": 72, \"command\": \"bun test ./tests\"}"
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/command-failed",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "commandDoneAfter",
+     10
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "queue",
+     []
+    ],
+    [
+     "CommandDone",
+     "call",
+     "arrive",
+     [
+      "{\"window\": 3, \"pid\": 4242, \"socket\": \"\", \"status\": 1, \"seconds\": 12.4, \"command\": \"cargo build --release\"}"
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/command-many",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "commandDoneAfter",
+     10
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "queue",
+     []
+    ],
+    [
+     "CommandDone",
+     "call",
+     "arrive",
+     [
+      "{\"window\": 1, \"pid\": 4242, \"socket\": \"\", \"status\": 0, \"seconds\": 40, \"command\": \"bun test\"}"
+     ]
+    ],
+    [
+     "CommandDone",
+     "call",
+     "arrive",
+     [
+      "{\"window\": 2, \"pid\": 4242, \"socket\": \"\", \"status\": 2, \"seconds\": 95, \"command\": \"make -j8 all\"}"
+     ]
+    ],
+    [
+     "CommandDone",
+     "call",
+     "arrive",
+     [
+      "{\"window\": 5, \"pid\": 4242, \"socket\": \"\", \"status\": 0, \"seconds\": 610, \"command\": \"python -m pytest -q tests\"}"
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "worst",
+   "settle": 1600,
+   "id": "island/command-long",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "commandDoneAfter",
+     10
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "queue",
+     []
+    ],
+    [
+     "CommandDone",
+     "call",
+     "arrive",
+     [
+      "{\"window\": 3, \"pid\": 4242, \"socket\": \"\", \"status\": 0, \"seconds\": 3725, \"command\": \"FOO=1 sudo -E ./scripts/an-unreasonably-long-release-build-script-name.sh --sign --notarise --upload\"}"
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/command-done-midway",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "commandDoneAfter",
+     10
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "queue",
+     []
+    ]
+   ],
+   "wordless": true,
+   "motion": true,
+   "late": [
+    [
+     "CommandDone",
+     "call",
+     "arrive",
+     [
+      "{\"window\": 3, \"pid\": 4242, \"socket\": \"\", \"status\": 0, \"seconds\": 12, \"command\": \"sleep 12; true\"}"
+     ]
+    ]
+   ],
+   "lateSettle": 120
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/fold-command",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "commandDoneAfter",
+     10
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "queue",
+     []
+    ],
+    [
+     "CommandDone",
+     "call",
+     "arrive",
+     [
+      "{\"window\": 3, \"pid\": 4242, \"socket\": \"\", \"status\": 0, \"seconds\": 72, \"command\": \"bun test ./tests\"}"
+     ]
+    ]
+   ],
+   "wordless": true,
+   "motion": true,
+   "late": [
+    [
+     "Moments",
+     "now",
+     null
+    ]
+   ],
+   "lateSettle": 70
   }
  ]
 }

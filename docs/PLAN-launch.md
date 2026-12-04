@@ -149,8 +149,9 @@ Next, in order:
    against Claude Code's docs before building; keep `answer --expect` as fallback
    for agents without hooks (agy, cursor-agent, opencode, gemini: unverified).
 2. **Live Activities from panes:** a long command / test run / build in any kitty
-   pane shows progress → ✓/✗ in the notch (kittymux already knows the pane and the
-   exit); CI and PR review state for the branch the agent is on (`gh`).
+   pane shows ✓/✗ in the notch when it ends: done (2026-12-05), through kitty's own
+   watcher, so it works without kittymux. Still to do: progress while it runs, and
+   CI and PR review state for the branch the agent is on (`gh`).
 3. **Overnight digest:** "while you were away: 4 agents finished, 1 waiting, 2 PRs
    green" as the welcome-back moment.
 4. Account + reset on the limit capsule (waiting on kittymux `account`).

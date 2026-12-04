@@ -41,6 +41,7 @@
     "shell/services/caches.mjs",
     "shell/services/capsules.mjs",
     "shell/services/clipstate.mjs",
+    "shell/services/commandDone.mjs",
     "shell/services/dictation.mjs",
     "shell/services/dictationLive.mjs",
     "shell/services/diskHealth.mjs",

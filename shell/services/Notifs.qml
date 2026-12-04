@@ -172,6 +172,7 @@ Singleton {
             n.dismiss();
             return;
         }
+        if (CommandDone.saysIt && Triage.kittyCommandDone({ app: n.appName, summary: n.summary, body: n.body })) { n.dismiss(); return; }
         const top = Hyprland.activeToplevel;
         const focused = top ? { appId: top.wayland ? String(top.wayland.appId || "") : "", class: top.lastIpcObject ? String(top.lastIpcObject["class"] || "") : "", title: String(top.title || "") } : null;
         const verdict = Triage.triage({ app: n.appName, summary: n.summary, body: n.body, urgency: n.urgency, transient: n.transient,

@@ -67,7 +67,7 @@ export function awaySummary(c) {
              opens: w || d || f || l ? "agents" : "center" };
 }
 
-export const AMBIENT = ["agent", "update", "break", "hello"];
+export const AMBIENT = ["agent", "update", "break", "hello", "command"];
 
 /** @param {string | undefined} kind @returns {boolean} */
 export function isAmbient(kind) {
@@ -81,6 +81,30 @@ export function allowedMoment(m, ctx) {
     if (ctx.muted) return !(m.kind === "agent" || isAmbient(m.kind));
     if (ctx.fullscreen && !asks && isAmbient(m.kind)) return false;
     return true;
+}
+
+/**
+ * Whether an arriving moment takes the notch from the one showing, which goes
+ * next: "Copied" and hello answer you; an agent outranks a finished command.
+ * @param {{ kind?: string } | null | undefined} now
+ * @param {{ kind?: string }} m
+ * @returns {boolean}
+ */
+export function cutsIn(now, m) {
+    if (!now || now.kind === m.kind) return false;
+    if (m.kind === "copied" || m.kind === "hello") return true;
+    return now.kind === "command" && m.kind === "agent";
+}
+
+/**
+ * Whether an arriving moment waits behind a sticky one (an agent waiting on
+ * you) instead of pushing it aside: a finished command does.
+ * @param {{ sticky?: boolean } | null | undefined} now
+ * @param {{ kind?: string }} m
+ * @returns {boolean}
+ */
+export function waitsBehind(now, m) {
+    return !!(now && now.sticky) && m.kind === "command";
 }
 
 /** @param {boolean} splitOwnsNeeds @returns {"capsule" | "notch"} */

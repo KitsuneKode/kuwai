@@ -1088,6 +1088,20 @@
       "restartScope": "live"
     },
     {
+      "key": "commandDoneAfter",
+      "type": "integer",
+      "default": 10,
+      "min": 0,
+      "max": 3600,
+      "section": "bar",
+      "label": "Finished commands",
+      "detail": "A \u2713 in the notch when a command in a kitty pane you're not looking at ends, once it has run this long",
+      "group": "",
+      "searchTerms": "finished commands a \u2713 in the notch when a command in a kitty pane you're not looking at ends, once it has run this long  terminal build test done check long running job exit",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "islandProximity",
       "type": "boolean",
       "default": true,

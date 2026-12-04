@@ -116,6 +116,7 @@ Only the password check was staged. It ran nowhere but the sandbox's own `/etc`.
 | `dictation` | A take is dictated: the words appear in the pill as they're spoken, then the take is transcribed and typed into the agent's prompt. | 810×346, 60 fps, 7.7 s, 108 KB | 2.5 s, 1.2 MB | the sentence in the prompt, 163 KB |
 | `launcher-math` | In the launcher, `=` starts the calculator and `1440*1.25` is answered as it's typed: 1,800. | 722×480, 60 fps, 6.0 s, 64 KB | 2.5 s, 758 KB | the answer, 136 KB |
 | `wallpaper-change` | In the wallpaper picker the glacier aurora is clicked. It arrives through a ring behind the panel, which stays still. | 1280×720 (from 1920×1080), 60 fps, 6.4 s, 654 KB | 800 wide, 2.5 s, 2.3 MB | the new wallpaper, 1.0 MB |
+| `command-done` | `sleep 12; true` runs in the kitty pane on the left while you work in the one on the right. It ends, and a ✓ with "sleep 12" and "12 s" comes up in the notch. `Super+Ctrl+Enter` goes back to that pane. | 1280×260, 60 fps, 5.6 s, 40 KB | 900 wide, 2.5 s, 127 KB | the ✓ in the notch, 11 KB |
 
 ## Website stills
 
@@ -141,18 +142,17 @@ The "Watch the island" pop-over plays `clips/island-opens.webp`.
 
 `surfaces/lock.webp` is from the second pass: the lock screen at 1920×1080 over `03-glacier-aurora`.
 
-## Not recorded
+## The fourth pass: a command finishing
 
-**A pane's command finishing shows ✓ in the notch.** kuwai has no live path for it, so there was nothing honest to record. Three pieces are missing:
+`command-done` was made on 5 December 2026 in `bin/kuwai-sandbox-session`, at 1280×720, scale 1, with nothing staged:
 
-- **A producer.** Nothing reports a plain command finishing in a kitty pane.
-  - Only agents report that they're done: `bin/kuwai-agent-hook` maps an agent's stop to `done` in the kittymux feed.
-  - A shell or kitty hook would need to write a `done` event for panes that aren't agents.
-- **A state.** The feed and `Kittymux` know agents only. A pane that isn't an agent has no row to finish.
-- **A visual.** When an agent finishes, the island shows a green "Done": the split island's dot (`IslandSplit.qml`), or a kitty note in the classic island (`Moments.kittyNote`).
-  - `shell/services/t3.mjs` defines a check glyph, and `agents.mjs` sets it as `Agents.head.glyph`. Nothing draws it.
-
-It is planned as kittymux live activities (`docs/PLAN-kuwai.md`).
+- **The panes.** Two real kitty windows with bash and kitty's own shell integration. The left one loads kuwai's watcher (`-o watcher=…/home/.config/kitty/kuwai_commands.py`) and remote control on a socket in the sandbox.
+- **The command.** `sleep 12; true` was typed into the left pane with the sandbox's virtual keyboard, then focus moved to the right one, which scrolled the left one away.
+- **The path.** kitty's watcher ran `bin/kuwai-command-done`. It called the sandbox shell's `command done`, and the shell put up the moment. `Super+Ctrl+Enter` was a real key press in the sandbox.
+- **Recorder.** This clip wasn't recorded with `gpu-screen-recorder`: it needs PipeWire, `xdg-desktop-portal-hyprland` and a share picker running inside the sandbox, and the sandbox doesn't start them. It was filmed with the sandbox's own `record` (grim in a loop). That gave 311 frames in 7.0 s, about 44 fps, each with its time.
+  - The MP4 is 60 fps at a constant rate, built from those frames at their real times, so about one frame in four is shown twice.
+  - H.264 High, yuv420p, limited range, tagged BT.709, CRF 18, `+faststart`.
+- **The look.** The sandbox's default: no wallpaper, kitty's own colours.
 
 ## Older clips
 

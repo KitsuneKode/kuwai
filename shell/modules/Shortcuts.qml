@@ -28,7 +28,15 @@ Scope {
         appid: "kuwai"
         name: "island-card"
         description: "Island: keyboard control for active card"
-        onPressed: Island.cardKeys = !Island.cardKeys && (Notifs.peek !== null || Moments.card !== null)
+        onPressed: {
+            const m = Moments.now;
+            if (Notifs.peek === null && Moments.card === null && m && m.kind === "command" && m.go) {
+                Moments.dismissNow();
+                m.go();
+                return;
+            }
+            Island.cardKeys = !Island.cardKeys && (Notifs.peek !== null || Moments.card !== null);
+        }
     }
     GlobalShortcut {
         appid: "kuwai"
