@@ -153,6 +153,16 @@ scenario must reach.
   opened again at once. Every opening must take the keyboard and typing must
   reach the field; the launcher and the shelf must replace their last search,
   not add to it.
+- `workspace-pills` (starts on `dual`): a window on each screen, then the
+  workspace pills clicked on both islands: another workspace, back to the one
+  with the window, the current pill while the keyboard is on the other screen
+  (the keys must come back), the current pill under an open scratchpad (it
+  closes), and the other screen's dot. Each step reads `hyprctl monitors` and
+  `activewindow`: the focused screen, what each shows, the open specials and
+  the keyboard's workspace. Until 2026-12-05 a press on any MouseArea under the
+  notch never arrived: IslandRest's swipe layer sat at `z: 41`, its
+  DragHandler accepted the press, and Qt then gave the items below it only
+  their handlers (TapHandlers worked, MouseAreas did not).
 
 Before driving, a scenario calls `test quiet on`. The sandbox reads the host's
 memory, temperature and disks, and those warnings, the greeting and the

@@ -1138,7 +1138,7 @@ Item {
     }
     Item {
         anchors.fill: parent
-        z: 41
+        z: -1
         DragHandler {
             target: null
             dragThreshold: 4
