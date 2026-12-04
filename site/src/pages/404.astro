@@ -2,22 +2,21 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 <BaseLayout
-  title="Page not found — kuwai"
-  description="The page you requested could not be found."
+  title="Page not found: kuwai"
+  description="The page you asked for isn’t here."
   canonicalPath=""
   noindex={true}
   skipSchema={true}
-  solidHeader={true}
 >
-  <main class="subpage-main">
-    <section class="subpage-head">
+  <main>
+    <header class="page-head">
       <div class="container">
-        <h1 class="subpage-title">Page not found</h1>
-        <p class="section-intro">The link you followed does not exist on this site.</p>
-        <div class="hero-actions">
-          <a href="/" class="btn-primary">Return home</a>
+        <h1>Page not found</h1>
+        <p class="lead">The link you followed doesn’t lead anywhere on this site.</p>
+        <div class="actions foot-note">
+          <a href="/" class="btn btn-primary">Back to kuwai</a>
         </div>
       </div>
-    </section>
+    </header>
   </main>
 </BaseLayout>

@@ -1,23 +1,23 @@
 ---
-const SWATCHES: [string, string][] = [
-  ["Desktop ground", "#0b0b0f"],
-  ["Glass tint base", "#111114"],
-  ["Solid surface", "#1c1c1f"],
-  ["Primary fill", "#0071e3"],
-  ["Accent (selection)", "#0a84ff"],
-  ["Attention / warning", "#ff9f0a"],
-  ["Positive / charging", "#30d158"],
-  ["Critical / error", "#ff453a"],
-  ["Search / Caffeine", "#ffd60a"],
-  ["Focus / screen share", "#bf5af2"]
+const SWATCHES: [string, string, string][] = [
+  ["Desktop ground", "#0b0b0f", "--swatch-desktop"],
+  ["Glass tint base", "#111114", "--swatch-glass"],
+  ["Solid surface", "#1c1c1f", "--swatch-solid"],
+  ["Primary fill", "#0071e3", "--swatch-blue-fill"],
+  ["Accent, selection", "#0a84ff", "--swatch-blue"],
+  ["Attention, warning", "#ff9f0a", "--swatch-orange"],
+  ["Positive, charging", "#30d158", "--swatch-green"],
+  ["Critical, error", "#ff453a", "--swatch-red"],
+  ["Search, Caffeine", "#ffd60a", "--swatch-yellow"],
+  ["Focus, screen share", "#bf5af2", "--swatch-purple"]
 ];
 ---
 <div class="swatch-grid">
-  {SWATCHES.map(([name, hex]) => (
+  {SWATCHES.map(([name, hex, token]) => (
     <button type="button" class="swatch-btn" data-swatch={hex}>
-      <span class="swatch-color" style={`background:${hex}`} />
+      <span class="swatch-color" style={`--swatch: var(${token})`} />
       <span class="swatch-name">{name}</span>
-      <span class="swatch-hex tabular" data-swatch-label>{hex}</span>
+      <span class="swatch-hex" data-swatch-label>{hex}</span>
     </button>
   ))}
 </div>

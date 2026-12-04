@@ -7,39 +7,37 @@ kuwai doctor`;
 
 const FINGERPRINT = "7C78 CB85 5D50 4BDF 3E9B 74AF F150 E88B 5072 0270";
 ---
-<div class="install-steps">
-  <div class="terminal-box">
-    <div class="terminal-bar">
-      <span class="terminal-label">Step 1 · Verify the latest signed release</span>
-      <button type="button" class="btn-quiet btn-compact" data-copy={VERIFY}>Copy</button>
+<ol class="steps">
+  <li class="step">
+    <div class="step-head">
+      <h3>Check the latest signed release</h3>
+      <button type="button" class="btn btn-ghost btn-compact" data-copy={VERIFY} hidden>Copy</button>
     </div>
-    <pre class="terminal-code"><code>{VERIFY}</code></pre>
-    <p class="terminal-foot">
-      Expected OpenPGP release-signer fingerprint: <code class="tabular">{FINGERPRINT}</code>. If the output differs, stop before installing.
+    <pre class="cmd"><code>{VERIFY}</code></pre>
+    <p>
+      The release signer’s fingerprint should read <code class="num">{FINGERPRINT}</code>. If it differs, stop here.
     </p>
-  </div>
-
-  <div class="terminal-box">
-    <div class="terminal-bar">
-      <span class="terminal-label">Step 2 · Install and verify session health</span>
-      <button type="button" class="btn-quiet btn-compact" data-copy={INSTALL}>Copy</button>
+  </li>
+  <li class="step">
+    <div class="step-head">
+      <h3>Install and check the session</h3>
+      <button type="button" class="btn btn-ghost btn-compact" data-copy={INSTALL} hidden>Copy</button>
     </div>
-    <pre class="terminal-code"><code>{INSTALL}</code></pre>
-    <p class="terminal-foot">
-      Choose <strong>kuwai</strong> at login. Run <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/install.md" class="inline-link" target="_blank" rel="noopener noreferrer">kuwai doctor</a> to verify the session, or <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/install.md#uninstall" class="inline-link" target="_blank" rel="noopener noreferrer">install.sh --uninstall</a> to restore your original files.
+    <pre class="cmd"><code>{INSTALL}</code></pre>
+    <p>
+      Choose <strong>kuwai</strong> at login. <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/install.md" class="link" target="_blank" rel="noopener noreferrer">kuwai doctor</a> checks the session, and <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/install.md#uninstall" class="link" target="_blank" rel="noopener noreferrer">install.sh --uninstall</a> puts your original files back.
     </p>
-  </div>
-</div>
+  </li>
+</ol>
 
 <script is:inline>
   (() => {
     document.querySelectorAll("[data-copy]").forEach((btn) => {
       let timer = 0;
+      btn.hidden = !navigator.clipboard?.writeText;
       btn.addEventListener("click", async () => {
-        const text = btn.getAttribute("data-copy") || "";
         try {
-          if (!navigator.clipboard?.writeText) throw new Error("unavailable");
-          await navigator.clipboard.writeText(text);
+          await navigator.clipboard.writeText(btn.getAttribute("data-copy") || "");
           btn.textContent = "Copied";
         } catch {
           btn.textContent = "Copy failed";

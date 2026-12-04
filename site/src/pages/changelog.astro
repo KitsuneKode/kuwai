@@ -33,37 +33,32 @@ const schema = {
 };
 ---
 <BaseLayout
-  title="Changelog — kuwai"
+  title="Changelog: kuwai"
   description="Release notes for kuwai v0.1.0, the first public release."
   canonicalPath="/changelog/"
   ogImage="/og-changelog.png"
   ogAlt="kuwai v0.1.0 release notes"
-  solidHeader={true}
   schemaJson={schema}
 >
-  <main class="subpage-main">
-    <section class="subpage-head">
+  <main>
+    <header class="page-head">
       <div class="container">
-        <h1 class="subpage-title">Changelog</h1>
-        <p class="section-intro">Tagged releases of kuwai. Subscribe via <a href="/feed.xml" class="inline-link">RSS 2.0</a> or <a href="/atom.xml" class="inline-link">Atom</a>, or read the full <a href="https://github.com/KitsuneKode/kuwai/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" class="inline-link">CHANGELOG.md</a> in the repository.</p>
+        <h1>Changelog</h1>
+        <p class="lead">Every tagged release. Follow it by <a href="/feed.xml" class="link">RSS</a> or <a href="/atom.xml" class="link">Atom</a>, or read <a href="https://github.com/KitsuneKode/kuwai/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" class="link">CHANGELOG.md</a>.</p>
       </div>
-    </section>
+    </header>
 
-    <section class="section">
+    <section class="block" aria-label="Releases">
       <div class="container">
-        <div class="changelog-stream">
-          {rendered.map(({ entry, rendered: { Content } }) => (
-            <article class="changelog-entry" id={entry.data.slugId}>
-              <div class="changelog-date tabular">
-                {entry.data.date.toISOString().slice(0, 10)}
-              </div>
-              <div class="changelog-body">
-                <h2>{entry.data.title}</h2>
-                <Content />
-              </div>
-            </article>
-          ))}
-        </div>
+        {rendered.map(({ entry, rendered: { Content } }) => (
+          <article class="changelog-entry" id={entry.data.slugId}>
+            <time datetime={entry.data.date.toISOString()}>{entry.data.date.toISOString().slice(0, 10)}</time>
+            <div class="changelog-body">
+              <h2>{entry.data.title}</h2>
+              <Content />
+            </div>
+          </article>
+        ))}
       </div>
     </section>
   </main>

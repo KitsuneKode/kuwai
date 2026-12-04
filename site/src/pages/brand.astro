@@ -23,92 +23,59 @@ const schema = {
 };
 ---
 <BaseLayout
-  title="Brand & Design Tokens — kuwai"
+  title="Brand and tokens: kuwai"
   description="Deterministic SVG marks, outlined Geist wordmarks, and semantic color tokens from Theme.qml."
   canonicalPath="/brand/"
   ogImage="/og-image.png"
-  solidHeader={true}
   schemaJson={schema}
 >
-  <main class="subpage-main">
-    <section class="subpage-head">
+  <main>
+    <header class="page-head">
       <div class="container">
-        <h1 class="subpage-title">Brand &amp; tokens</h1>
-        <p class="section-intro">Machined superellipse mark, semantic color tokens, and outlined Geist wordmarks from <code>bin/kuwai-brand</code>.</p>
+        <h1>Brand and tokens</h1>
+        <p class="lead">The machined mark, the colour tokens and the outlined Geist wordmarks, all made by <code>bin/kuwai-brand</code>.</p>
       </div>
-    </section>
+    </header>
 
-    <section class="section">
+    <section class="block" aria-labelledby="marks-title">
       <div class="container">
-        <div class="section-head">
-          <h2>Marks &amp; wordmarks</h2>
-          <p class="section-intro">Deterministic path-only SVGs in <code>docs/brandkit/assets/</code>.</p>
-        </div>
-
+        <h2 id="marks-title">Marks and wordmarks</h2>
+        <p>Path-only SVGs, the same every build, in <code>docs/brandkit/assets/</code>.</p>
         <div class="brand-grid">
-          <div class="brand-plate plate-dark">
-            <div class="plate-stage">
-              <img src="/assets/brand/kuwai-wordmark.svg" alt="kuwai wordmark on dark background" width="210" height="48">
-            </div>
-            <div class="plate-bar">
-              <span>Wordmark (dark)</span>
-              <a href="/assets/brand/kuwai-wordmark.svg" download class="inline-link">SVG</a>
-            </div>
+          <div class="plate">
+            <div class="plate-stage"><img src="/assets/brand/kuwai-wordmark.svg" alt="kuwai wordmark on a dark ground" width="210" height="48"></div>
+            <div class="plate-bar"><span>Wordmark, dark</span><a href="/assets/brand/kuwai-wordmark.svg" download class="link">SVG</a></div>
           </div>
-
-          <div class="brand-plate plate-light">
-            <div class="plate-stage">
-              <img src="/assets/brand/kuwai-wordmark-dark.svg" alt="kuwai wordmark on light background" width="210" height="48">
-            </div>
-            <div class="plate-bar">
-              <span>Wordmark (light)</span>
-              <a href="/assets/brand/kuwai-wordmark-dark.svg" download class="inline-link">SVG</a>
-            </div>
+          <div class="plate plate-light">
+            <div class="plate-stage"><img src="/assets/brand/kuwai-wordmark-dark.svg" alt="kuwai wordmark on a light ground" width="210" height="48"></div>
+            <div class="plate-bar"><span>Wordmark, light</span><a href="/assets/brand/kuwai-wordmark-dark.svg" download class="link">SVG</a></div>
           </div>
-
-          <div class="brand-plate plate-dark">
-            <div class="plate-stage">
-              <img src="/assets/brand/kuwai-mark-tile.svg" alt="kuwai app tile mark" width="84" height="84">
-            </div>
-            <div class="plate-bar">
-              <span>App tile</span>
-              <a href="/assets/brand/kuwai-mark-tile.svg" download class="inline-link">SVG</a>
-            </div>
+          <div class="plate">
+            <div class="plate-stage"><img src="/assets/brand/kuwai-mark-tile.svg" alt="kuwai app tile" width="84" height="84"></div>
+            <div class="plate-bar"><span>App tile</span><a href="/assets/brand/kuwai-mark-tile.svg" download class="link">SVG</a></div>
           </div>
-
-          <div class="brand-plate plate-dark">
-            <div class="plate-stage">
-              <img src="/assets/brand/kuwai-mark.svg" alt="kuwai notch mark" width="68" height="68">
-            </div>
-            <div class="plate-bar">
-              <span>Notch mark</span>
-              <a href="/assets/brand/kuwai-mark.svg" download class="inline-link">SVG</a>
-            </div>
+          <div class="plate">
+            <div class="plate-stage"><img src="/assets/brand/kuwai-mark.svg" alt="kuwai notch mark" width="68" height="68"></div>
+            <div class="plate-bar"><span>Notch mark</span><a href="/assets/brand/kuwai-mark.svg" download class="link">SVG</a></div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="section section-alt">
+    <section class="block" aria-labelledby="colours-title">
       <div class="container">
-        <div class="section-head">
-          <h2>Semantic colors</h2>
-          <p class="section-intro">From <code>shell/config/Theme.qml</code>. Click any swatch to copy hex.</p>
-        </div>
-
+        <h2 id="colours-title">Colours</h2>
+        <p>From <code>shell/config/Theme.qml</code>. Click a swatch to copy its hex.</p>
         <BrandSwatches />
       </div>
     </section>
 
-    <section class="section">
+    <section class="block" aria-labelledby="primitives-title">
       <div class="container">
-        <div class="section-head">
-          <h2>UI primitives</h2>
-          <p class="section-intro">Shared controls in <code>shell/components/ui/</code>.</p>
-        </div>
-
-        <figure class="media-frame">
-          <img src="/media/primitives.png" alt="kuwai UI primitives gallery rendered from the shell" loading="lazy">
+        <h2 id="primitives-title">UI pieces</h2>
+        <p>The shared controls in <code>shell/components/ui/</code>.</p>
+        <figure class="figure-wide figure-narrow">
+          <img src="/media/primitives.png" alt="kuwai's UI pieces, rendered from the shell" width="720" height="736" loading="lazy">
           <figcaption>Rendered from <code>shell/modules/Gallery.qml</code>.</figcaption>
         </figure>
       </div>

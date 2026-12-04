@@ -11,7 +11,6 @@ interface Props {
   ogImageWidth?: number;
   ogImageHeight?: number;
   ogAlt?: string;
-  solidHeader?: boolean;
   noindex?: boolean;
   skipSchema?: boolean;
   schemaJson?: Record<string, unknown>;
@@ -25,7 +24,6 @@ const {
   ogImageWidth = 1200,
   ogImageHeight = 630,
   ogAlt = "kuwai Hyprland desktop and Quickshell island",
-  solidHeader = false,
   noindex = false,
   skipSchema = false,
   schemaJson
@@ -40,7 +38,7 @@ const siteUrl = "https://kuwai.kitsunekode.in";
 const canonicalUrl = canonicalPath ? new URL(canonicalPath, siteUrl).toString() : "";
 const fullOgImage = new URL(ogImage, siteUrl).toString();
 const currentPath = Astro.url.pathname;
-const onHome = currentPath === "/" || currentPath === "/index.html";
+const repo = "https://github.com/KitsuneKode/kuwai";
 
 const defaultSchema = {
   "@context": "https://schema.org",
@@ -51,7 +49,7 @@ const defaultSchema = {
       url: `${siteUrl}/`,
       name: "kuwai",
       description: "An Arch Linux desktop built from a Lua Hyprland 0.57 session and a Quickshell shell.",
-      inLanguage: "en-US"
+      inLanguage: "en-GB"
     },
     {
       "@type": "SoftwareApplication",
@@ -62,35 +60,39 @@ const defaultSchema = {
       softwareVersion: kuwaiVersion,
       license: "https://www.gnu.org/licenses/gpl-3.0.en.html",
       url: `${siteUrl}/`,
-      downloadUrl: "https://github.com/KitsuneKode/kuwai",
-      codeRepository: "https://github.com/KitsuneKode/kuwai",
+      downloadUrl: repo,
+      codeRepository: repo,
       screenshot: `${siteUrl}/og-image.png`,
-      offers: {
-        "@type": "Offer",
-        price: "0",
-        priceCurrency: "USD"
-      }
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }
     }
   ]
 };
 
 const jsonLd = skipSchema ? "" : JSON.stringify(schemaJson ?? defaultSchema);
+const navLinks = [
+  { href: "/#scenes", label: "Surfaces" },
+  { href: "/island/", label: "Island" },
+  { href: "/extending/", label: "Extending" },
+  { href: "/changelog/", label: "Changelog" },
+  { href: "/brand/", label: "Brand" },
+  { href: repo, label: "GitHub", external: true }
+];
 ---
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{title}</title>
   <meta name="description" content={description}>
   <meta name="robots" content={noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large"}>
-  <meta name="theme-color" content="#0b0b0f">
+  <meta name="theme-color" content="#050507">
   <meta name="color-scheme" content="dark">
   {canonicalUrl && <link rel="canonical" href={canonicalUrl}>}
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="kuwai">
-  <meta property="og:locale" content="en_US">
+  <meta property="og:locale" content="en_GB">
   {canonicalUrl && <meta property="og:url" content={canonicalUrl}>}
   <meta property="og:title" content={title}>
   <meta property="og:description" content={description}>
@@ -114,88 +116,190 @@ const jsonLd = skipSchema ? "" : JSON.stringify(schemaJson ?? defaultSchema);
   <link rel="alternate" type="application/rss+xml" title="kuwai Releases (RSS 2.0)" href="/feed.xml">
   <link rel="alternate" type="application/atom+xml" title="kuwai Releases (Atom)" href="/atom.xml">
   <link rel="author" href="/humans.txt">
+  <link rel="preload" href="/fonts/Geist-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <script is:inline>
+    (() => {
+      const root = document.documentElement;
+      root.classList.add("js");
+      try { if (localStorage.getItem("kuwai-still") === "1") root.setAttribute("data-still", ""); } catch {}
+    })();
+  </script>
+  <style is:global>html, body { overflow-x: clip; }</style>
   {jsonLd && <script type="application/ld+json" set:html={jsonLd} />}
 </head>
 <body>
-  <header class:list={["site-header", { "is-scrolled": solidHeader }]} id="siteHeader">
-    <div class="header-inner">
-      <a href="/" class="brand-wordmark" aria-label="kuwai home">
-        <img src="/assets/brand/kuwai-mark.svg" alt="" width="28" height="28" class="brand-mark-img">
-        <span>kuwai</span>
-      </a>
-      <nav class="site-nav" aria-label="Primary">
-        <a href="/island/" aria-current={currentPath.startsWith("/island") ? "page" : undefined}>Island</a>
-        <a href="/#install">Install</a>
-        <a href="/extending/" aria-current={currentPath.startsWith("/extending") ? "page" : undefined}>Docs</a>
-        <a href="https://github.com/KitsuneKode/kuwai" target="_blank" rel="noopener noreferrer">GitHub</a>
-      </nav>
-    </div>
-  </header>
+  <a class="skip" href="#main">Skip to content</a>
 
-  <slot />
-
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-grid">
-        <div class="footer-about">
-          <a href="/" class="footer-logo" aria-label="kuwai home">
-            <img src="/assets/brand/kuwai-wordmark.svg" alt="kuwai" width="114" height="26">
-          </a>
-          <p class="footer-tagline">Lua Hyprland 0.57 session and Quickshell island for Arch Linux.</p>
+  <nav class="isl" id="isl" aria-label="Primary">
+    <span class="isl-ear isl-ear-l" aria-hidden="true"></span>
+    <span class="isl-ear isl-ear-r" aria-hidden="true"></span>
+    <div class="isl-rim" aria-hidden="true"></div>
+    <div class="isl-shape">
+      <button class="isl-rest" type="button" aria-expanded="false" aria-controls="isl-panel" aria-label="kuwai menu">
+        <img src="/assets/brand/kuwai-mark.svg" alt="" width="20" height="20">
+        <span aria-hidden="true">kuwai</span>
+      </button>
+      <div class="isl-panel" id="isl-panel">
+        <div class="isl-head">
+          <a href="/" class="isl-home" aria-current={currentPath === "/" ? "page" : undefined}>kuwai</a>
+          <span class="isl-ver">Version {kuwaiVersion}</span>
         </div>
-
-        <div class="footer-col">
-          <h3 class="footer-heading">{onHome ? "On this page" : "Home"}</h3>
-          <ul class="footer-list">
-            <li><a href="/#scenes">Overview</a></li>
-            <li><a href="/#requirements">Requirements</a></li>
-            <li><a href="/#install">Install</a></li>
-            <li><a href="/#security">Security</a></li>
-            <li><a href="/#credits">Credits &amp; license</a></li>
-          </ul>
-        </div>
-
-        <div class="footer-col">
-          <h3 class="footer-heading">Documentation</h3>
-          <ul class="footer-list">
-            <li><a href="/island/">Island &amp; capsules</a></li>
-            <li><a href="/extending/">Extending kuwai</a></li>
-            <li><a href="/changelog/">Changelog</a></li>
-            <li><a href="/brand/">Brand &amp; tokens</a></li>
-            <li><a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/README.md" target="_blank" rel="noopener noreferrer">User manual</a></li>
-            <li><a href="/.well-known/security.txt">Security policy</a></li>
-          </ul>
-        </div>
-
-        <div class="footer-col">
-          <h3 class="footer-heading">Repository</h3>
-          <ul class="footer-list">
-            <li><a href="https://github.com/KitsuneKode/kuwai" target="_blank" rel="noopener noreferrer">Source on GitHub</a></li>
-            <li><a href="/feed.xml">RSS 2.0 feed</a></li>
-            <li><a href="/atom.xml">Atom feed</a></li>
-            <li><a href="/llms.txt">llms.txt</a></li>
-          </ul>
+        <ul class="isl-links">
+          {navLinks.map((l) => (
+            <li>
+              <a
+                href={l.href}
+                aria-current={!l.external && l.href.length > 2 && currentPath.startsWith(l.href) ? "page" : undefined}
+                target={l.external ? "_blank" : undefined}
+                rel={l.external ? "noopener noreferrer" : undefined}
+              >{l.label}</a>
+            </li>
+          ))}
+        </ul>
+        <div class="isl-foot">
+          <button type="button" class="btn btn-ghost btn-compact" data-still-toggle aria-pressed="false" hidden>Still</button>
+          <a href="/#install" class="btn btn-primary btn-compact">Install</a>
         </div>
       </div>
+    </div>
+  </nav>
 
-      <div class="footer-bottom">
-        <span>kuwai · GPL-3.0-or-later</span>
-        <span>Arch Linux · Hyprland 0.57+ · Quickshell</span>
+  <div id="main">
+    <slot />
+  </div>
+
+  <footer class="site-footer" id="credits">
+    <div class="container foot-rows">
+      <div class="foot-about">
+        <p>
+          Free software under <a class="link" href="https://github.com/KitsuneKode/kuwai/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0-or-later</a>.
+          Geist (SIL OFL) and Phosphor icons (MIT) come bundled; wallpapers don’t, and each theme credits its own in <code>CREDITS.txt</code>.
+          Other marks belong to their owners (<a class="link" href="https://github.com/KitsuneKode/kuwai/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer">NOTICE.md</a>).
+        </p>
+        <button type="button" class="btn btn-ghost btn-compact foot-still" data-still-toggle aria-pressed="false" hidden>Still</button>
+      </div>
+      <div>
+        <h2>Home</h2>
+        <ul>
+          <li><a href="/#scenes">Overview</a></li>
+          <li><a href="/#install">Install</a></li>
+          <li><a href="/#requirements">Requirements</a></li>
+          <li><a href="/#security">Security</a></li>
+          <li><a href="/#credits">Credits and licence</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Read</h2>
+        <ul>
+          <li><a href="/island/">The island</a></li>
+          <li><a href="/extending/">Extending kuwai</a></li>
+          <li><a href="/changelog/">Changelog</a></li>
+          <li><a href="/brand/">Brand and tokens</a></li>
+          <li><a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/README.md" target="_blank" rel="noopener noreferrer">User manual</a></li>
+          <li><a href="/.well-known/security.txt">Security policy</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Follow</h2>
+        <ul>
+          <li><a href="https://github.com/KitsuneKode/kuwai" target="_blank" rel="noopener noreferrer">Source on GitHub</a></li>
+          <li><a href="/feed.xml">RSS feed</a></li>
+          <li><a href="/atom.xml">Atom feed</a></li>
+          <li><a href="/llms.txt">llms.txt</a></li>
+        </ul>
       </div>
     </div>
+    <a href="/" class="wordmark" aria-label="kuwai home">
+      <img src="/assets/brand/kuwai-wordmark.svg" alt="" width="144" height="48" loading="lazy">
+    </a>
   </footer>
 
-  {!solidHeader && (
-    <script is:inline>
-      (() => {
-        const h = document.getElementById("siteHeader");
-        if (!h) return;
-        const sync = () => h.classList.toggle("is-scrolled", window.scrollY > 24);
-        sync();
-        window.addEventListener("scroll", sync, { passive: true });
-      })();
-    </script>
-  )}
+  <script is:inline>
+    (() => {
+      const root = document.documentElement;
+      const isl = document.getElementById("isl");
+      const rest = isl?.querySelector(".isl-rest");
+      const setOpen = (open) => {
+        if (!isl || !rest) return;
+        if (open) { isl.removeAttribute("data-closing"); isl.setAttribute("data-open", ""); }
+        else if (isl.hasAttribute("data-open")) { isl.removeAttribute("data-open"); isl.setAttribute("data-closing", ""); }
+        rest.setAttribute("aria-expanded", String(open));
+      };
+      if (isl && rest) {
+        rest.addEventListener("click", () => {
+          const open = isl.hasAttribute("data-dismissed") || !isl.hasAttribute("data-open");
+          isl.removeAttribute("data-dismissed");
+          setOpen(open);
+        });
+        isl.addEventListener("focusin", () => {
+          if (isl.hasAttribute("data-dismissed")) return;
+          isl.removeAttribute("data-closing");
+          rest.setAttribute("aria-expanded", "true");
+        });
+        isl.addEventListener("focusout", (e) => {
+          if (isl.contains(e.relatedTarget)) return;
+          isl.removeAttribute("data-dismissed");
+          setOpen(false);
+          rest.setAttribute("aria-expanded", "false");
+        });
+        isl.addEventListener("pointerenter", () => { if (!isl.hasAttribute("data-dismissed")) isl.removeAttribute("data-closing"); });
+        isl.addEventListener("pointerleave", () => { if (!isl.contains(document.activeElement)) isl.removeAttribute("data-dismissed"); });
+        document.addEventListener("keydown", (e) => {
+          if (e.key !== "Escape" || isl.hasAttribute("data-dismissed") || !isl.matches(":focus-within, [data-open], :hover")) return;
+          setOpen(false);
+          isl.setAttribute("data-closing", "");
+          isl.setAttribute("data-dismissed", "");
+          rest.setAttribute("aria-expanded", "false");
+          if (isl.contains(document.activeElement)) rest.focus();
+        });
+        document.addEventListener("pointerdown", (e) => { if (!isl.contains(e.target)) setOpen(false); });
+      }
+
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+      const still = () => root.hasAttribute("data-still") || reduce.matches;
+      const toggles = document.querySelectorAll("[data-still-toggle]");
+      const syncToggles = () => toggles.forEach((b) => { b.hidden = false; b.setAttribute("aria-pressed", String(root.hasAttribute("data-still"))); });
+      toggles.forEach((b) => b.addEventListener("click", () => {
+        const on = !root.hasAttribute("data-still");
+        root.toggleAttribute("data-still", on);
+        try { localStorage.setItem("kuwai-still", on ? "1" : "0"); } catch {}
+        syncToggles();
+        refresh();
+      }));
+      syncToggles();
+
+      const clips = [...document.querySelectorAll("img[data-clip]")];
+      const plays = [...document.querySelectorAll("[data-play]")];
+      const seen = new Set();
+      const apply = (el) => {
+        const on = seen.has(el) && !still() && !document.hidden;
+        if (el.matches("img[data-clip]")) {
+          const want = on ? el.dataset.clip : el.dataset.still;
+          if (el.getAttribute("src") !== want) el.setAttribute("src", want);
+        } else {
+          el.classList.toggle("play", on);
+        }
+      };
+      const refresh = () => { clips.forEach(apply); plays.forEach(apply); };
+      if ("IntersectionObserver" in window) {
+        const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+          if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target);
+          apply(e.target);
+        }), { threshold: 0.4 });
+        clips.forEach((c) => io.observe(c));
+        plays.forEach((p) => io.observe(p));
+      }
+      document.addEventListener("visibilitychange", refresh);
+      reduce.addEventListener?.("change", refresh);
+
+      const pop = document.getElementById("island-clip");
+      const popImg = pop?.querySelector("img");
+      pop?.addEventListener("beforetoggle", (e) => {
+        if (!popImg) return;
+        popImg.setAttribute("src", e.newState === "open" && !still() ? popImg.dataset.clip : popImg.dataset.still);
+      });
+    })();
+  </script>
 </body>
 </html>

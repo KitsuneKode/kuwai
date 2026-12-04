@@ -8,7 +8,7 @@ const schema = {
       "@type": "WebPage",
       name: "Extending kuwai",
       url: "https://kuwai.kitsunekode.in/extending/",
-      description: "Custom launcher providers, island capsules, Omarchy theme import, and declarative JSON panels.",
+      description: "Custom launcher providers, island capsules, Omarchy theme import, declarative JSON panels, and where kuwai keeps your data.",
       isPartOf: { "@id": "https://kuwai.kitsunekode.in/#website" }
     },
     {
@@ -20,88 +20,123 @@ const schema = {
     }
   ]
 };
+
+const rootSurface = [
+  { component: "system/session", when: "Once at install (--undo)", why: "Installs /usr/local/bin/kuwai-session and /usr/share/wayland-sessions/kuwai.desktop as a separate login session." },
+  { component: "kuwai auth pin", when: "Once at install", why: "Pins the root-owned polkit prompt into /usr/local/share/kuwai/shell-auth." },
+  { component: "kuwai-update-root", when: "On demand, through pkexec", why: "Runs pacman, paccache, verified AUR installs and .pacnew merges." },
+  { component: "greeter/install", when: "Optional (--undo)", why: "Installs the root-owned greetd login screen from committed git files." },
+  { component: "system/install", when: "Optional (--undo)", why: "Installs kuwai-wake-root and its systemd path and service units for RTC alarm wake." },
+  { component: "system/tune/install", when: "Optional (--undo)", why: "Opt-in sysctl, zram, oomd, logind, resolved and early-KMS initramfs tuning." }
+];
+
+const dataLocations = [
+  { what: "Clipboard", defaultState: "Off by default", where: "Local cliphist and pins in ~/.local/share/kuwai. Secrets are skipped and masked." },
+  { what: "GitHub and Gmail feeds", defaultState: "Off by default", where: "gh CLI and a keyring app password. State in ~/.local/state/kuwai/feeds.json." },
+  { what: "Local assistant", defaultState: "Off by default", where: "Local Ollama chats in ~/.local/state/kuwai, with secrets redacted." },
+  { what: "Agents, Usage and Sweep", defaultState: "Local, read-only", where: "A localhost T3 token (0600), kittymux state and Sweep cache summaries." },
+  { what: "Shell config and state", defaultState: "No telemetry", where: "~/.config/kuwai, ~/.local/state/kuwai (0700), ~/.cache/kuwai (0700)." }
+];
 ---
 <BaseLayout
   title="Extending kuwai"
-  description="Custom launcher providers, island capsules, Omarchy theme import, and declarative JSON panels."
+  description="Custom launcher providers, island capsules, Omarchy theme import, declarative JSON panels, and where kuwai keeps your data."
   canonicalPath="/extending/"
   ogImage="/og-image.png"
-  solidHeader={true}
   schemaJson={schema}
 >
-  <main class="subpage-main">
-    <section class="subpage-head">
+  <main>
+    <header class="page-head">
       <div class="container">
-        <h1 class="subpage-title">Extending kuwai</h1>
-        <p class="section-intro">
-          Data-only extensions—providers, capsules, themes, and panels—without loading untrusted QML.
-        </p>
+        <h1>Extending kuwai</h1>
+        <p class="lead">Extensions are data: providers, capsules, themes and panels. kuwai never loads QML it did not ship.</p>
       </div>
-    </section>
+    </header>
 
-    <section class="section">
+    <section class="block" aria-labelledby="capsules-title">
       <div class="container">
-        <div class="section-head">
-          <h2>Capsules &amp; launcher providers</h2>
-        </div>
-
-        <div class="req-grid">
-          <div class="info-card">
-            <h3>Custom capsules</h3>
-            <p class="card-p">Publish plain-text TTL pills beside the notch from any script.</p>
-            <pre class="terminal-code inline-pre"><code>kuwai capsule set deploy "Building…" --tone info --ttl 120
+        <h2 id="capsules-title">Capsules and launcher providers</h2>
+        <div class="split">
+          <div>
+            <h3>Your own capsules</h3>
+            <p>Any script can put a plain-text pill beside the notch for a set time.</p>
+            <pre class="cmd"><code>kuwai capsule set deploy "Building..." --tone info --ttl 120
 kuwai capsule clear deploy</code></pre>
           </div>
-
-          <div class="info-card">
+          <div>
             <h3>Launcher providers</h3>
-            <p class="card-p">Add custom <code>Super+A</code> search prefixes via JSON manifests.</p>
-            <pre class="terminal-code inline-pre"><code>~/.config/kuwai/providers/bookmarks.json</code></pre>
+            <p>Add your own <code>Super+A</code> search prefixes with a JSON manifest.</p>
+            <pre class="cmd"><code>~/.config/kuwai/providers/bookmarks.json</code></pre>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="section section-alt">
+    <section class="block" aria-labelledby="omarchy-title">
       <div class="container">
-        <div class="section-head">
-          <h2>Omarchy theme import</h2>
-          <p class="section-intro">Parses <code>colors.toml</code> only (strict <code>#RRGGBB</code>). Hooks and scripts are ignored.</p>
-        </div>
-        <pre class="terminal-code"><code>kuwai-look import-omarchy ~/path/to/omarchy-theme --dry-run
+        <h2 id="omarchy-title">Omarchy theme import</h2>
+        <p>Reads <code>colors.toml</code> only, strict <code>#RRGGBB</code>. Hooks and scripts are ignored.</p>
+        <pre class="cmd"><code>kuwai-look import-omarchy ~/path/to/omarchy-theme --dry-run
 kuwai-look import-omarchy ~/path/to/omarchy-theme my-theme</code></pre>
       </div>
     </section>
 
-    <section class="section">
+    <section class="block" aria-labelledby="panels-title">
       <div class="container">
-        <div class="section-head">
-          <h2>Declarative panels</h2>
-          <p class="section-intro">Strict JSON schemas rendered with kuwai primitives (<code>DotBar</code>, meters, rows, notices).</p>
-        </div>
-
-        <div class="req-grid">
-          <div class="info-card">
+        <h2 id="panels-title">Declarative panels</h2>
+        <p>Strict JSON, drawn with kuwai’s own pieces: <code>DotBar</code>, meters, rows and notices.</p>
+        <div class="split">
+          <div>
             <h3>Allowed</h3>
-            <ul class="plain-list">
-              <li>Hero metric, subtitle, <code>dotBar</code>, <code>meter</code>, clickable rows.</li>
+            <ul class="plain">
+              <li>A hero figure, a subtitle, <code>dotBar</code>, <code>meter</code> and rows you can click.</li>
               <li>Allowlisted intents (<code>refresh</code>, <code>reviewProject</code>, <code>copyInstall</code>, <code>openUrl</code>).</li>
               <li><code>Text.PlainText</code> labels and <code>Links.safeLink</code> URLs.</li>
             </ul>
           </div>
-
-          <div class="info-card">
+          <div>
             <h3>Refused</h3>
-            <ul class="plain-list">
-              <li>Arbitrary QML, JavaScript, or shell hooks.</li>
+            <ul class="plain">
+              <li>Arbitrary QML, JavaScript or shell hooks.</li>
               <li>Raw markup or remote images in text fields.</li>
               <li>Free-form shell strings.</li>
             </ul>
           </div>
         </div>
+        <p class="foot-note">
+          More in <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/looks.md" class="link" target="_blank" rel="noopener noreferrer">looks.md</a>, <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/DESIGN.md" class="link" target="_blank" rel="noopener noreferrer">DESIGN.md</a> and <a href="/island/" class="link">the island</a>.
+        </p>
+      </div>
+    </section>
 
-        <p class="section-footnote">
-          Docs: <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/looks.md" class="inline-link" target="_blank" rel="noopener noreferrer">looks.md</a> · <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/DESIGN.md" class="inline-link" target="_blank" rel="noopener noreferrer">DESIGN.md</a> · <a href="/island/" class="inline-link">Island</a>.
+    <section class="block" id="security" aria-labelledby="security-title">
+      <div class="container">
+        <h2 id="security-title">Security and privacy</h2>
+        <p>No telemetry. Root only where it must, and features that read your data stay off until you turn them on.</p>
+        <h3 class="foot-note">What runs as root</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Component</th><th>When</th><th>What it does</th></tr></thead>
+            <tbody>
+              {rootSurface.map((row) => (
+                <tr><td><code>{row.component}</code></td><td>{row.when}</td><td>{row.why}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <h3 class="foot-note">Where your data stays</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Feature</th><th>Default</th><th>Storage</th></tr></thead>
+            <tbody>
+              {dataLocations.map((row) => (
+                <tr><td>{row.what}</td><td>{row.defaultState}</td><td>{row.where}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="foot-note">
+          Signed tags are checked against the keys pinned in <code>release-signers/</code>. See <a href="https://github.com/KitsuneKode/kuwai/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer" class="link">SECURITY.md</a>.
         </p>
       </div>
     </section>

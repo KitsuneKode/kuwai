@@ -5,98 +5,13 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const siteUrl = "https://kuwai.kitsunekode.in";
+const repo = "https://github.com/KitsuneKode/kuwai";
 const kuwaiVersion = readFileSync(
   fileURLToPath(new URL("../../../VERSION", import.meta.url)),
   "utf8"
 ).trim();
 
-const capabilities = [
-  {
-    title: "Top-edge island & gestures",
-    body: "Workspaces, clock, privacy dots, timers, and split media orb/waveform. Swipe left to hide capsules or detach media; swipe right on the notch to restore."
-  },
-  {
-    title: "Agents & usage limits",
-    body: "Kitty panes, T3 Code threads, approvals, failures, and quota timers in balanced capsules. Hide Agents with a swipe; jump to waiting work with Super+Ctrl+A."
-  },
-  {
-    title: "Notifications & Controls",
-    body: "Notification Center (Super+N) from the notch dot or pull-down. Controls (Super+Ctrl+Space) for Wi-Fi, Bluetooth, DND, HDR displays, and PipeWire sound."
-  },
-  {
-    title: "Launcher, Ports & Sweep",
-    body: "Super+A for apps, windows, files, math (=), ports (! :), Arch/AUR (+), emoji (:), and timers. Review PSS memory in Ports and idle build caches in Sweep."
-  },
-  {
-    title: "Dictation & meetings",
-    body: "Top-center dictation pill below the island (hold to dictate or run voice commands) and live meeting capture with transcripts and action items."
-  },
-  {
-    title: "Type, icons, themes & tune",
-    body: "Bundled Geist, 4-weight Phosphor icons, 4-step dark glass, 13 themes, Omarchy colors.toml import, desktop font sync, AUR diff updates, and optional system/tune."
-  }
-];
-
-const rootSurface = [
-  {
-    component: "system/session",
-    when: "Once at install (--undo)",
-    why: "Installs /usr/local/bin/kuwai-session and /usr/share/wayland-sessions/kuwai.desktop as a separate login session."
-  },
-  {
-    component: "kuwai auth pin",
-    when: "Once at install",
-    why: "Pins root-owned polkit prompt into /usr/local/share/kuwai/shell-auth."
-  },
-  {
-    component: "kuwai-update-root",
-    when: "On demand via pkexec",
-    why: "Runs pacman, paccache, verified AUR installs, and .pacnew merges."
-  },
-  {
-    component: "greeter/install",
-    when: "Optional (--undo)",
-    why: "Installs root-owned greetd login screen from committed git files."
-  },
-  {
-    component: "system/install",
-    when: "Optional (--undo)",
-    why: "Installs kuwai-wake-root and its systemd path/service units for RTC alarm wake."
-  },
-  {
-    component: "system/tune/install",
-    when: "Optional (--undo)",
-    why: "Opt-in sysctl, zram, oomd, logind, resolved, and early-KMS initramfs tuning."
-  }
-];
-
-const dataLocations = [
-  {
-    what: "Clipboard",
-    defaultState: "Off by default",
-    where: "Local cliphist + pins in ~/.local/share/kuwai. Secrets skipped and masked."
-  },
-  {
-    what: "GitHub & Gmail feeds",
-    defaultState: "Off by default",
-    where: "gh CLI + keyring app password. State in ~/.local/state/kuwai/feeds.json."
-  },
-  {
-    what: "Local assistant",
-    defaultState: "Off by default",
-    where: "Local Ollama chats in ~/.local/state/kuwai with secret redaction."
-  },
-  {
-    what: "Agents, Usage & Sweep",
-    defaultState: "Local read-only",
-    where: "Localhost T3 token (0600), kittymux state, and Sweep cache summaries."
-  },
-  {
-    what: "Shell config & state",
-    defaultState: "Zero telemetry",
-    where: "~/.config/kuwai, ~/.local/state/kuwai (0700), ~/.cache/kuwai (0700)."
-  }
-];
+const words = "so the idea is that we cache the tokens once, and every later take reads them from the cache".split(" ");
 
 const homeSchema = {
   "@context": "https://schema.org",
@@ -107,7 +22,7 @@ const homeSchema = {
       url: `${siteUrl}/`,
       name: "kuwai",
       description: "Lua Hyprland 0.57 session and Quickshell island for Arch Linux.",
-      inLanguage: "en-US"
+      inLanguage: "en-GB"
     },
     {
       "@type": "SoftwareApplication",
@@ -118,299 +33,249 @@ const homeSchema = {
       softwareVersion: kuwaiVersion,
       license: "https://www.gnu.org/licenses/gpl-3.0.en.html",
       url: `${siteUrl}/`,
-      downloadUrl: "https://github.com/KitsuneKode/kuwai",
-      codeRepository: "https://github.com/KitsuneKode/kuwai",
+      downloadUrl: repo,
+      codeRepository: repo,
       screenshot: `${siteUrl}/og-image.png`,
-      offers: {
-        "@type": "Offer",
-        price: "0",
-        priceCurrency: "USD"
-      }
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }
     }
   ]
 };
 ---
 <BaseLayout
-  title="kuwai: Hyprland 0.57 desktop and Quickshell island for Arch Linux"
-  description="Arch Linux desktop built from a Lua Hyprland 0.57 session and a Quickshell top-edge island."
+  title="kuwai: one calm island for Hyprland on Arch Linux"
+  description="A Hyprland 0.57 desktop for Arch Linux built around one island at the top of the screen: agents, notifications, music and dictation in one place."
   canonicalPath="/"
   ogImage="/og-image.png"
   schemaJson={homeSchema}
 >
-  <main id="top">
+  <main>
     <section class="hero" aria-labelledby="hero-title">
-      <div class="container hero-inner">
-        <div class="hero-copy">
-          <p class="hero-kicker tabular">Arch Linux · Hyprland 0.57+ · Quickshell · GPL-3.0</p>
-          <h1 id="hero-title" class="hero-title">One calm island for Hyprland</h1>
-          <p class="hero-lead">
-            A Lua Hyprland 0.57 session and Quickshell shell around one top-edge island. Installs beside your config and uninstalls cleanly.
-          </p>
-          <div class="hero-actions">
-            <a href="#install" class="btn-primary">Install kuwai</a>
-            <a href="/island/" class="btn-secondary">Explore the island</a>
-            <a href="https://github.com/KitsuneKode/kuwai" target="_blank" rel="noopener noreferrer" class="btn-quiet">GitHub</a>
+      <div class="stage">
+        <figure class="stack" aria-label="The kuwai desktop taken apart: the island on top, Notification Centre under it, the desktop at the bottom">
+          <div class="floor" aria-hidden="true"></div>
+          <div class="layer layer-desk">
+            <div class="pane"><img src="/media/hero/desktop.webp" alt="A kuwai desktop under a night dune wallpaper" width="840" height="462" fetchpriority="high"></div>
           </div>
-        </div>
-
-        <figure class="hero-media media-frame" data-hero-clip>
-          <div class="hero-stage">
-            <img
-              id="heroClipImg"
-              src="/media/clips/island-hover-still.webp"
-              data-still="/media/clips/island-hover-still.webp"
-              data-clip="/media/clips/island-hover.webp"
-              alt="kuwai top-edge island glance row with workspaces, clock, machine status, and live agents"
-              width="960"
-              height="252"
-              fetchpriority="high"
-            >
-            <button type="button" class="clip-toggle" id="heroClipBtn" aria-pressed="false">Play 60 fps clip</button>
+          <div class="layer layer-centre">
+            <div class="pane"><img src="/media/hero/centre.webp" alt="Notification Centre with mail, Slack and calendar alerts grouped by app" width="460" height="600"></div>
           </div>
-          <figcaption>Real Hyprland 0.57 shell output (2560×1440).</figcaption>
+          <div class="layer layer-island">
+            <div class="pane"><img src="/media/hero/island.webp" alt="The island opened as a glance: the desktop, the time, CPU and memory, and six agents at work" width="1036" height="156"></div>
+          </div>
         </figure>
       </div>
+      <div class="container hero-text">
+        <h1 id="hero-title" class="hero-title">One calm island<br> for Hyprland</h1>
+        <div class="hero-side">
+          <p class="hero-lead">Agents, notifications, music and dictation in one island at the top.</p>
+          <div class="actions">
+            <a href="#install" class="btn btn-primary">Install</a>
+            <button type="button" class="btn btn-ghost" popovertarget="island-clip">Watch the island</button>
+          </div>
+        </div>
+      </div>
+      <div id="island-clip" class="clip-pop" popover aria-label="The island in motion">
+        <figure>
+          <img
+            src="/media/clips/island-hover.webp"
+            data-clip="/media/clips/island-hover.webp"
+            data-still="/media/clips/island-hover-still.webp"
+            alt="The pointer rests on the top edge and the island opens: the desktop, the time, CPU and memory, Claude, Codex and Cursor at work"
+            width="960" height="252" loading="lazy"
+          >
+          <figcaption>Recorded on Hyprland 0.57 at 2560 by 1440, 60 frames a second.</figcaption>
+        </figure>
+        <button type="button" class="btn btn-ghost btn-compact" popovertarget="island-clip" popovertargetaction="hide">Close</button>
+      </div>
     </section>
 
-    <section class="section" id="scenes" aria-labelledby="scenes-title">
+    <section class="proof texture" aria-labelledby="proof-title">
+      <div class="container">
+        <h2 id="proof-title" class="visually-hidden">Measured on a working machine</h2>
+        <ul class="figures">
+          <li class="figure-item">
+            <p class="figure-num">691<sup><a href="#note-1" aria-label="Note 1, the source for 691">1</a></sup></p>
+            <p class="figure-label">panel states pictured and checked before a change lands</p>
+          </li>
+          <li class="figure-item">
+            <p class="figure-num">17<sup><a href="#note-2" aria-label="Note 2, the source for 17">2</a></sup></p>
+            <p class="figure-label">themes, each a wallpaper set and the shell’s colours</p>
+          </li>
+          <li class="figure-item">
+            <p class="figure-num">277<span class="unit">MB</span><sup><a href="#note-3" aria-label="Note 3, the source for 277 MB">3</a></sup></p>
+            <p class="figure-label">of memory for the whole shell, measured on the author’s laptop</p>
+          </li>
+        </ul>
+        <ol class="notes">
+          <li id="note-1">Scenes in <code>tests/ui/scenes.json</code> on 4 December 2026. <code>bin/kuwai-rehearse --gate</code> renders each one at two text sizes.</li>
+          <li id="note-2">Theme folders in <code>themes/</code> on 4 December 2026.</li>
+          <li id="note-3"><code>bin/kuwai-check</code> on 4 December 2026: the running shell’s anonymous memory (Pss_Anon), with music playing. Swap is not counted.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="surfaces" id="scenes" aria-labelledby="surfaces-title">
       <div class="container">
         <div class="section-head">
-          <h2 id="scenes-title">Inside the shell</h2>
-          <p class="section-intro">One token system, bundled Geist type, 4-weight Phosphor icons, full keyboard control.</p>
+          <h2 id="surfaces-title">From the top edge to the login screen</h2>
+          <p>Seven surfaces share one glass, one typeface and one set of springs.</p>
         </div>
-
-        <div class="scene-stack">
-          <article class="scene-block">
-            <div class="scene-head">
-              <h3>Island &amp; agent capsules</h3>
-              <p class="scene-summary">Balanced pills for working agents, approvals, failures, limits, and split media. Swipe left to hide, swipe right on the notch to restore.</p>
+        <ol class="cards">
+          <li class="card" style="--i: 0">
+            <div class="card-text">
+              <h3>The island</h3>
+              <p>Rest the pointer on the top edge for the time, your machine and every agent. Approvals wait in the Agents panel.</p>
             </div>
-            <div class="feature-media-grid">
-              <figure class="media-frame">
-                <img src="/media/island/capsule-states.png" alt="Island capsule states: Working, Needs you, Hit a limit, and Error" width="1460" height="584" loading="lazy">
-                <figcaption>Working, needs you, limit, and error states.</figcaption>
-              </figure>
-              <figure class="media-frame">
-                <img src="/media/tour/agents-typical.png" alt="Agents panel showing active work and a waiting approval" width="460" height="600" loading="lazy">
-                <figcaption>Agents (<code>Super+Shift+N</code>) with native Allow/Deny.</figcaption>
-              </figure>
-            </div>
-            <figure class="media-frame pill-strip">
-              <img src="/media/island/pill-failed-vs-working.png" alt="Working Kiro capsule beside a separate red Failed T3 capsule" width="900" height="70" loading="lazy">
-              <figcaption>Failed runs get their own red pill.</figcaption>
+            <figure class="card-media pair">
+              <img class="shot" src="/media/clips/island-hover-still.webp" data-clip="/media/clips/island-hover.webp" data-still="/media/clips/island-hover-still.webp" alt="The island's glance row: the desktop, the time, CPU, memory, Claude, Codex and Cursor" width="960" height="252" loading="lazy">
+              <img class="pair-panel" src="/media/surfaces/agents.webp" alt="The Agents panel under the island: work in progress, and one approval waiting with Allow and Deny in the row" width="460" height="600" loading="lazy">
             </figure>
-          </article>
-
-          <article class="scene-block">
-            <div class="scene-head">
-              <h3>Launcher, Ports &amp; Sweep</h3>
-              <p class="scene-summary">Isolated app launches, local dev server PSS memory (<code>! :</code>), AUR search (<code>+</code>), and idle build folders via <a href="https://github.com/KitsuneKode/sweep" class="inline-link" target="_blank" rel="noopener noreferrer">Sweep</a>.</p>
+          </li>
+          <li class="card" style="--i: 1">
+            <div class="card-text">
+              <h3>Notifications</h3>
+              <p>Pull the island down for everything that arrived, grouped by app and searchable.</p>
             </div>
-            <div class="feature-media-grid">
-              <figure class="media-frame">
-                <img src="/media/tour/system-ports.png" alt="System Ports tab showing listening servers, LAN badges, CPU, and memory" width="640" height="346" loading="lazy">
-                <figcaption>System → Ports with armed stop confirmation.</figcaption>
-              </figure>
-              <figure class="media-frame">
-                <img src="/media/tour/sweep-typical.png" alt="Sweep idle projects panel showing reclaimable build folders" width="460" height="526" loading="lazy">
-                <figcaption>Cleanup → Idle projects (read-only breakdown).</figcaption>
-              </figure>
+            <figure class="card-media">
+              <img class="tall" src="/media/surfaces/notifications.webp" alt="Notification Centre: a search field, filters for All, Unread and Important, and alerts from Mail, Slack and Calendar" width="460" height="600" loading="lazy">
+            </figure>
+          </li>
+          <li class="card" style="--i: 2">
+            <div class="card-text">
+              <h3>Lock and login</h3>
+              <p>The same glass greets you at login and keeps watch while you are away.</p>
             </div>
-          </article>
-
-          <article class="scene-block">
-            <div class="scene-head">
-              <h3>Typography, updates &amp; lock</h3>
-              <p class="scene-summary">Live font switching synced to GTK, Electron, and Kitty; AUR PKGBUILD diff review; shared 5-dot lock and login pill.</p>
+            <figure class="card-media">
+              <img class="shot" src="/media/surfaces/login.webp" alt="The kuwai login screen: a large clock over the wallpaper and a password pill" width="1280" height="720" loading="lazy">
+            </figure>
+          </li>
+          <li class="card" style="--i: 3">
+            <div class="card-text">
+              <h3>Dictation and meetings</h3>
+              <p>Talk, and the words are typed where you were working. Meetings get a transcript.</p>
             </div>
-            <div class="feature-media-grid">
-              <figure class="media-frame">
-                <img src="/media/tour/settings-appearance.png" alt="Settings Appearance page configuring Font, Clock, Monospace, and app sync" width="800" height="520" loading="lazy">
-                <figcaption>Settings → Appearance: Geist, SF Pro, and app sync.</figcaption>
-              </figure>
-              <figure class="media-frame">
-                <img src="/media/tour/updates-typical.png" alt="Software Update panel showing official Arch updates and AUR PKGBUILD review" width="800" height="560" loading="lazy">
-                <figcaption>Software Update (<code>Super+Ctrl+Shift+U</code>).</figcaption>
-              </figure>
+            <figure class="card-media">
+              <div class="dict" data-play>
+                <div class="dict-island" role="img" aria-label="The island while dictating into Kitty, writing: so the idea is that we cache the tokens once, and every later take reads them from the cache">
+                  <div class="dict-row" aria-hidden="true">
+                    <span class="dict-dot"></span>
+                    <span class="dict-bars">
+                      {[0.5, 0.9, 0.65, 1, 0.45].map((h, n) => <span style={`--h: ${h}; --n: ${n}`}></span>)}
+                    </span>
+                    <span class="dict-app">Writing into Kitty</span>
+                  </div>
+                  <p class="dict-words" aria-hidden="true">{words.map((w, n) => <span style={`--n: ${n}`}>{w} </span>)}</p>
+                </div>
+                <img class="dict-meeting" src="/media/surfaces/meeting.webp" alt="A meeting in progress: Release sync at 18:07, a live transcript with three speakers" width="460" height="483" loading="lazy">
+              </div>
+            </figure>
+          </li>
+          <li class="card" style="--i: 4">
+            <div class="card-text">
+              <h3>Updates</h3>
+              <p>Arch and AUR updates arrive together, and each AUR change is shown before it builds.</p>
             </div>
-          </article>
-        </div>
-
-        <div class="cap-grid">
-          {capabilities.map((c) => (
-            <div class="info-card">
-              <h3>{c.title}</h3>
-              <p class="card-p">{c.body}</p>
+            <figure class="card-media">
+              <img src="/media/surfaces/updates.webp" alt="Software Update: a new kernel, five Arch packages and two AUR packages to review" width="800" height="560" loading="lazy">
+            </figure>
+          </li>
+          <li class="card" style="--i: 5">
+            <div class="card-text">
+              <h3>Launcher and clipboard</h3>
+              <p>Super+A finds apps, files, sums and ports. Super+V, then Enter, pastes your last copy.</p>
             </div>
-          ))}
-        </div>
+            <figure class="card-media">
+              <img class="shot" src="/media/surfaces/launcher-still.webp" data-clip="/media/clips/launcher.webp" data-still="/media/surfaces/launcher-still.webp" alt="The launcher working out 1450 times 1.18 as you type" width="840" height="492" loading="lazy">
+              <img class="over" src="/media/surfaces/clipboard.webp" alt="The clipboard shelf: recent copies as cards, newest first" width="1028" height="388" loading="lazy">
+            </figure>
+          </li>
+          <li class="card" style="--i: 6">
+            <div class="card-text">
+              <h3>Themes</h3>
+              <p>A theme changes the wallpaper and the shell’s colours in one go.</p>
+            </div>
+            <figure class="card-media">
+              <img class="shot" src="/media/surfaces/themes-still.webp" data-clip="/media/clips/themes.webp" data-still="/media/surfaces/themes-still.webp" alt="The theme picker with Pixel Dusk chosen among twelve themes" width="780" height="395" loading="lazy">
+            </figure>
+          </li>
+        </ol>
       </div>
     </section>
 
-    <section class="section section-alt" id="requirements" aria-labelledby="requirements-title">
-      <div class="container">
-        <div class="section-head">
-          <h2 id="requirements-title">Requirements</h2>
-          <p class="section-intro">Arch Linux official repos. <code>kuwai-setup --deps</code> installs what is missing.</p>
-        </div>
-
-        <div class="req-grid">
-          <div class="info-card">
-            <h3>Core</h3>
-            <ul class="plain-list">
-              <li><strong>Arch Linux</strong> + systemd user session</li>
-              <li><strong>Hyprland 0.57+</strong> (Lua config)</li>
-              <li><strong>Quickshell</strong> + <code>qt6-multimedia</code></li>
-              <li><strong>PipeWire &amp; WirePlumber</strong></li>
-              <li><code>awww</code>, <code>cliphist</code>, <code>wl-clipboard</code>, <code>grim</code>, <code>slurp</code>, <code>brightnessctl</code>, <code>hyprsunset</code>, <code>playerctl</code>, <code>polkit</code>, <code>upower</code>, <code>pacman-contrib</code>, <code>jq</code>, <code>python</code>, <code>lua</code>, <code>nodejs</code></li>
-              <li><strong>Bundled</strong>: Geist, Geist Mono, Phosphor icons</li>
-            </ul>
-          </div>
-
-          <div class="info-card">
-            <h3>Optional</h3>
-            <ul class="plain-list">
-              <li><strong>Capture</strong>: <code>satty</code>, <code>tesseract</code>, <code>gpu-screen-recorder</code>, <code>ffmpeg</code></li>
-              <li><strong>Display</strong>: <code>ddcutil</code>, <code>matugen</code>, <code>mpvpaper</code></li>
-              <li><strong>Controls</strong>: <code>networkmanager</code>, <code>bluez-utils</code>, <code>easyeffects</code></li>
-              <li><strong>Workflow</strong>: <code>github-cli</code>, <code>libsecret</code>, <code>kitty</code>, <code>kittymux</code>, <code>voxtype</code>, <code>ollama</code>, <code>sweep</code></li>
-              <li><strong>Fallbacks</strong>: <code>waybar</code>, <code>hyprlock</code>, <code>hypridle</code></li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="install" aria-labelledby="install-title">
+    <section class="install texture" id="install" aria-labelledby="install-title">
       <div class="container">
         <div class="section-head">
           <h2 id="install-title">Install</h2>
-          <p class="section-intro">
-            Signed release tags (<code>v0.1.0</code>; <code>v{kuwaiVersion}</code> on <code>main</code>) into <code>~/.local/share/kuwai</code> and <code>~/.config/kuwai/hypr/</code>. Leaves <code>~/.config/hypr</code> untouched.
+          <p>
+            Signed releases (<code>v0.1.0</code>, and <code>v{kuwaiVersion}</code> on <code>main</code>) install into <code>~/.local/share/kuwai</code> and <code>~/.config/kuwai/hypr</code>. Your <code>~/.config/hypr</code> is left alone.
           </p>
         </div>
-
-        <InstallBlock />
-
-        <div class="install-notes">
-          <div class="info-card">
-            <h3>Optional system helpers</h3>
-            <ul class="plain-list">
-              <li><code>sudo /usr/local/lib/kuwai/current/greeter/install</code> — <code>greetd</code> login face (<code>--undo</code>).</li>
-              <li><code>sudo /usr/local/lib/kuwai/current/system/tune/install</code> — sysctl, zram, oomd, early-KMS trim (<code>--undo</code>).</li>
-              <li><code>sudo /usr/local/lib/kuwai/current/system/install</code> — RTC alarm wake (<code>--undo</code>).</li>
-              <li><code>kuwai update install-helper</code> — pkexec helper for Software Update.</li>
+        <div class="install-grid">
+          <InstallBlock />
+          <div class="needs" id="requirements">
+            <h3>What it needs</h3>
+            <ul>
+              <li><strong>Arch Linux</strong> with a systemd user session</li>
+              <li><strong>Hyprland 0.57+</strong> (Lua config)</li>
+              <li><strong>Quickshell</strong> and <code>qt6-multimedia</code></li>
+              <li><strong>PipeWire</strong> and WirePlumber</li>
+              <li><code>kuwai-setup --deps</code> installs the rest from the official repos.</li>
             </ul>
-          </div>
-
-          <div class="info-card">
-            <h3>Day-to-day commands</h3>
-            <ul class="plain-list">
-              <li><code>kuwai doctor</code> — verify config, services, and shell health.</li>
-              <li><code>kuwai update-self</code> — move <code>stable</code> to latest signed tag with auto-rollback.</li>
-              <li><code>./install.sh --uninstall</code> — restore original files and units.</li>
-            </ul>
+            <details class="more">
+              <summary>Every package, and the optional ones</summary>
+              <ul>
+                <li><strong>Core</strong>: <code>awww</code>, <code>cliphist</code>, <code>wl-clipboard</code>, <code>grim</code>, <code>slurp</code>, <code>brightnessctl</code>, <code>hyprsunset</code>, <code>playerctl</code>, <code>polkit</code>, <code>upower</code>, <code>pacman-contrib</code>, <code>jq</code>, <code>python</code>, <code>lua</code>, <code>nodejs</code></li>
+                <li><strong>Bundled</strong>: Geist, Geist Mono, Phosphor icons</li>
+                <li><strong>Capture</strong>: <code>satty</code>, <code>tesseract</code>, <code>gpu-screen-recorder</code>, <code>ffmpeg</code></li>
+                <li><strong>Display</strong>: <code>ddcutil</code>, <code>matugen</code>, <code>mpvpaper</code></li>
+                <li><strong>Controls</strong>: <code>networkmanager</code>, <code>bluez-utils</code>, <code>easyeffects</code></li>
+                <li><strong>Workflow</strong>: <code>github-cli</code>, <code>libsecret</code>, <code>kitty</code>, <code>kittymux</code>, <code>voxtype</code>, <code>ollama</code>, <a class="link" href="https://github.com/KitsuneKode/sweep" target="_blank" rel="noopener noreferrer">sweep</a></li>
+                <li><strong>Fallbacks</strong>: <code>waybar</code>, <code>hyprlock</code>, <code>hypridle</code></li>
+              </ul>
+            </details>
+            <details class="more">
+              <summary>System helpers and everyday commands</summary>
+              <ul>
+                <li><code>sudo /usr/local/lib/kuwai/current/greeter/install</code> adds the <code>greetd</code> login face (<code>--undo</code> removes it).</li>
+                <li><code>sudo /usr/local/lib/kuwai/current/system/tune/install</code> trims sysctl, zram, oomd and early KMS (<code>--undo</code>).</li>
+                <li><code>sudo /usr/local/lib/kuwai/current/system/install</code> lets alarms wake the machine (<code>--undo</code>).</li>
+                <li><code>kuwai update install-helper</code> adds the pkexec helper for Software Update.</li>
+              </ul>
+              <ul>
+                <li><code>kuwai doctor</code> checks the config, services and shell.</li>
+                <li><code>kuwai update-self</code> moves to the latest signed tag and rolls back if it fails.</li>
+                <li><code>./install.sh --uninstall</code> restores your original files and units.</li>
+              </ul>
+            </details>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="section section-alt" id="security" aria-labelledby="security-title">
+    <section class="trust" id="security" aria-labelledby="security-title">
       <div class="container">
         <div class="section-head">
-          <h2 id="security-title">Security &amp; privacy</h2>
-          <p class="section-intro">Zero telemetry. Narrow root boundaries. Data features stay off until enabled.</p>
+          <h2 id="security-title">Off until you turn it on</h2>
         </div>
-
-        <h3 class="subhead">Root surface</h3>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Component</th>
-                <th>When</th>
-                <th>Scope</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rootSurface.map((row) => (
-                <tr>
-                  <td><code>{row.component}</code></td>
-                  <td>{row.when}</td>
-                  <td>{row.why}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <h3 class="subhead">Local data</h3>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Feature</th>
-                <th>Default</th>
-                <th>Storage</th>
-              </tr>
-            </thead>
-            <tbody>
-              {dataLocations.map((row) => (
-                <tr>
-                  <td><strong>{row.what}</strong></td>
-                  <td>{row.defaultState}</td>
-                  <td>{row.where}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <p class="section-footnote">
-          Signed tags verified against pinned keys in <code>release-signers/</code>. See <a href="https://github.com/KitsuneKode/kuwai/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer" class="inline-link">SECURITY.md</a>.
-        </p>
-      </div>
-    </section>
-
-    <section class="section" id="credits" aria-labelledby="credits-title">
-      <div class="container">
-        <div class="section-head">
-          <h2 id="credits-title">Credits &amp; license</h2>
-          <p class="section-intro">Free software under <strong>GPL-3.0-or-later</strong> (<a href="https://github.com/KitsuneKode/kuwai/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="inline-link">LICENSE</a>).</p>
-        </div>
-
-        <div class="req-grid">
-          <div class="info-card">
-            <h3>Wallpapers &amp; themes</h3>
-            <p class="card-p">
-              No bundled third-party wallpapers. Each theme uses checksummed URLs in <code>wallpapers.tsv</code> and credits in <code>CREDITS.txt</code>.
-            </p>
-          </div>
-
-          <div class="info-card">
-            <h3>Fonts, icons &amp; marks</h3>
-            <ul class="plain-list">
-              <li><strong>Geist &amp; Geist Mono</strong> (SIL OFL) bundled; SF Pro used only if installed.</li>
-              <li><strong>Phosphor icons</strong> (MIT) and Nerd Font / Unicode emoji data.</li>
-              <li>Brand marks remain property of their owners (<a href="https://github.com/KitsuneKode/kuwai/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer" class="inline-link">NOTICE.md</a>).</li>
-            </ul>
-          </div>
+        <ul class="trust-grid">
+          <li>
+            <h3>No telemetry</h3>
+            <p>Settings and state live in your home folder, readable only by you.</p>
+          </li>
+          <li>
+            <h3>Opt in</h3>
+            <p>Clipboard history, mail and GitHub feeds and the local assistant start switched off.</p>
+          </li>
+          <li>
+            <h3>Root, narrowly</h3>
+            <p>Root is asked for at install and for updates. Every optional helper comes with <code>--undo</code>.</p>
+          </li>
+        </ul>
+        <div class="trust-links">
+          <a class="link" href="/extending/#security">Root steps and stored files</a>
+          <a class="link" href="https://github.com/KitsuneKode/kuwai/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
         </div>
       </div>
     </section>
   </main>
-
-  <script is:inline>
-    (() => {
-      const btn = document.getElementById("heroClipBtn");
-      const img = document.getElementById("heroClipImg");
-      if (!btn || !img) return;
-      btn.addEventListener("click", () => {
-        const playing = btn.getAttribute("aria-pressed") === "true";
-        img.src = playing ? img.dataset.still : img.dataset.clip;
-        btn.setAttribute("aria-pressed", String(!playing));
-        btn.textContent = playing ? "Play 60 fps clip" : "Pause clip";
-      });
-    })();
-  </script>
 </BaseLayout>

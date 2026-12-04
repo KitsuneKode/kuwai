@@ -20,123 +20,135 @@ const schema = {
     }
   ]
 };
+
+const capabilities = [
+  { title: "The top edge and its gestures", body: "Workspaces, the clock, privacy dots, timers and a split media orb and waveform. Swipe left on a capsule to hide it or to detach media; swipe right on the notch to bring it back." },
+  { title: "Agents and usage limits", body: "Kitty panes, T3 Code threads, approvals, failures and quota timers in balanced capsules. Hide Agents with a swipe; Super+Ctrl+A jumps to the work waiting on you." },
+  { title: "Notifications and Controls", body: "Notification Centre (Super+N) from the notch dot or a pull down. Controls (Super+Ctrl+Space) for Wi-Fi, Bluetooth, Do Not Disturb, HDR displays and PipeWire sound." },
+  { title: "Launcher, Ports and Sweep", body: "Super+A for apps, windows, files, sums (=), ports (! :), Arch and AUR (+), emoji (:) and timers. Ports shows each server’s memory; Sweep finds idle build folders." },
+  { title: "Dictation and meetings", body: "The dictation pill sits at the top centre under the island: hold to dictate or to give a voice command. Meetings are captured live with a transcript and action items." },
+  { title: "Type, icons, themes and tuning", body: "Bundled Geist, Phosphor icons in four weights, four steps of dark glass, 17 themes, Omarchy colors.toml import, desktop font sync, AUR diff updates and an optional system tune." }
+];
 ---
 <BaseLayout
-  title="Island & capsules: kuwai"
-  description="Swipe gestures, split media orb/waveform, hideable Agents, and balanced capsules on kuwai's top-edge island."
+  title="The island: kuwai"
+  description="Swipe gestures, a split media orb and waveform, hideable Agents and balanced capsules on kuwai's top-edge island."
   canonicalPath="/island/"
   ogImage="/media/island/capsule-states.png"
   ogImageWidth={1460}
   ogImageHeight={584}
   ogAlt="kuwai island capsule states"
-  solidHeader={true}
   schemaJson={schema}
 >
-  <main class="subpage-main">
-    <section class="subpage-head">
+  <main>
+    <header class="page-head">
       <div class="container">
-        <h1 class="subpage-title">The island</h1>
-        <p class="section-intro">
-          One top-edge surface per monitor. Compact at rest, glance on hover, full panels on click or pull-down.
-        </p>
+        <h1>The island</h1>
+        <p class="lead">One surface per monitor at the top edge. Small at rest, a glance on hover, a full panel on a click or a pull down.</p>
       </div>
-    </section>
+    </header>
 
-    <section class="section">
+    <section class="block" aria-labelledby="gestures-title">
       <div class="container">
-        <div class="section-head">
-          <h2>States &amp; gestures</h2>
-        </div>
-        <div class="req-grid">
-          <div class="info-card">
-            <h3>Rest &amp; dot clicks</h3>
-            <p class="card-p">Workspaces, clock, privacy dots, and live activities. Click the white/red notification dot for Notifications; right-click for Controls.</p>
+        <h2 id="gestures-title">States and gestures</h2>
+        <div class="split">
+          <div>
+            <h3>Rest, and the dots</h3>
+            <p>Workspaces, the clock, privacy dots and live activities. Click the notification dot for Notifications; right-click it for Controls.</p>
           </div>
-          <div class="info-card">
-            <h3>Swipe left &amp; right</h3>
-            <p class="card-p">Swipe left on any capsule (Limits, Agents, System, Media) to hide it. Swipe right on the main notch to bring hidden capsules back.</p>
+          <div>
+            <h3>Swipe left and right</h3>
+            <p>Swipe left on a capsule (Limits, Agents, System, Media) to hide it. Swipe right on the main notch to bring hidden capsules back.</p>
           </div>
-          <div class="info-card">
-            <h3>Split media pill</h3>
-            <p class="card-p">Swipe left on playing media—or start a timer—to detach media into a compact orb/waveform pill. Glowing bars when playing; calm pause scrim when paused.</p>
+          <div>
+            <h3>The split media pill</h3>
+            <p>Swipe left on playing media, or start a timer, and media moves into its own small orb and waveform pill. The bars glow while it plays and rest when it pauses.</p>
           </div>
-          <div class="info-card">
-            <h3>Dictation &amp; panels</h3>
-            <p class="card-p">The dictation pill sits top-center below the island during takes. Pull down or press hotkeys for Launcher, Agents, Usage, System, and Cleanup.</p>
+          <div>
+            <h3>Dictation and panels</h3>
+            <p>The dictation pill sits under the island during a take. Pull down or press a shortcut for Launcher, Agents, Usage, System and Cleanup.</p>
           </div>
         </div>
-
-        <figure class="media-frame">
-          <img
-            src="/media/clips/island-hover-still.webp"
-            alt="Island glance row with workspaces, clock, and status"
-            width="960"
-            height="252"
-            loading="lazy"
-          >
-          <figcaption>Glance row opened from the top-edge island.</figcaption>
+        <figure class="figure-wide">
+          <img src="/media/clips/island-hover-still.webp" alt="The island’s glance row with workspaces, the clock and status" width="960" height="252" loading="lazy">
+          <figcaption>The glance row, opened from the top edge.</figcaption>
         </figure>
       </div>
     </section>
 
-    <section class="section section-alt">
+    <section class="block" aria-labelledby="capsules-title">
       <div class="container">
-        <div class="section-head">
-          <h2>Capsules</h2>
-          <p class="section-intro">One main activity plus up to two balanced pills; overflow gathers behind <code>+N</code>.</p>
-        </div>
-
-        <figure class="media-frame">
-          <img
-            src="/media/island/capsule-states.png"
-            alt="Capsule states labeled Working, Needs you, Hit a limit, and Error"
-            width="1460"
-            height="584"
-            loading="lazy"
-          >
-          <figcaption>Working, needs you, hit a limit, and error states.</figcaption>
+        <h2 id="capsules-title">Capsules</h2>
+        <p>One main activity and up to two balanced pills; the rest gather behind <code>+N</code>.</p>
+        <figure class="figure-wide">
+          <img src="/media/island/capsule-states.png" alt="Capsule states: Working, Needs you, Hit a limit and Error" width="1460" height="584" loading="lazy">
+          <figcaption>Working, needs you, hit a limit and error.</figcaption>
         </figure>
-
-        <figure class="media-frame pill-strip">
-          <img
-            src="/media/island/pill-failed-vs-working.png"
-            alt="Working Kiro capsule beside a separate red Failed T3 capsule"
-            width="900"
-            height="70"
-            loading="lazy"
-          >
-          <figcaption>Failed runs stay separate with a T3 badge.</figcaption>
+        <figure class="figure-wide figure-pill">
+          <img src="/media/island/pill-failed.png" alt="A working Kiro capsule, a separate red Failed capsule with a T3 badge, and the notch beside them" width="297" height="50" loading="lazy">
+          <figcaption>A failed run keeps its own red pill beside the notch, with a T3 badge.</figcaption>
         </figure>
-
-        <ul class="plain-list">
-          <li><strong>Agents:</strong> Kitty panes, T3 threads, desktop agents. Orange on approval (<code>Super+Ctrl+A</code>), red on failure, hideable via swipe left.</li>
-          <li><strong>Usage:</strong> Account quota bars and reset countdowns.</li>
-          <li><strong>System news:</strong> Updates, thermal/CPU alerts, and Sweep space marks.</li>
-          <li><strong>Minimized windows:</strong> <code>Super+O</code> tucks windows into a recall pill.</li>
+        <ul class="plain foot-note">
+          <li><strong>Agents</strong>: Kitty panes, T3 threads and desktop agents. Orange when one asks for approval (<code>Super+Ctrl+A</code>), red on failure, hidden with a swipe left.</li>
+          <li><strong>Usage</strong>: account quota bars and when they reset.</li>
+          <li><strong>System news</strong>: updates, heat and CPU alerts, and Sweep’s space marks.</li>
+          <li><strong>Minimised windows</strong>: <code>Super+O</code> tucks a window into a pill you can call back.</li>
         </ul>
       </div>
     </section>
 
-    <section class="section">
+    <section class="block" aria-labelledby="panels-title">
       <div class="container">
-        <div class="section-head">
-          <h2>Idle projects (Sweep)</h2>
-          <p class="section-intro">Read-only breakdown of reclaimable build folders via <a href="https://github.com/KitsuneKode/sweep" class="inline-link" target="_blank" rel="noopener noreferrer">Sweep</a>. Clicking opens interactive review in a terminal.</p>
+        <h2 id="panels-title">Panels</h2>
+        <div class="split">
+          <figure class="figure-wide">
+            <img src="/media/tour/agents-typical.png" alt="The Agents panel with work in progress and an approval waiting" width="460" height="600" loading="lazy">
+            <figcaption>Agents (<code>Super+Shift+N</code>) with Allow and Deny right in the row.</figcaption>
+          </figure>
+          <figure class="figure-wide">
+            <img src="/media/tour/system-ports.png" alt="System, Ports: listening servers with LAN badges, CPU and memory" width="640" height="346" loading="lazy">
+            <figcaption>System, Ports: stopping a server asks once more first.</figcaption>
+          </figure>
+          <figure class="figure-wide">
+            <img src="/media/tour/settings-appearance.png" alt="Settings, Appearance: font, clock, monospace and app sync" width="800" height="520" loading="lazy">
+            <figcaption>Settings, Appearance: Geist, SF Pro and font sync to GTK, Electron and Kitty.</figcaption>
+          </figure>
+          <figure class="figure-wide">
+            <img src="/media/tour/updates-typical.png" alt="Software Update with official Arch updates and an AUR PKGBUILD to review" width="800" height="560" loading="lazy">
+            <figcaption>Software Update (<code>Super+Ctrl+Shift+U</code>).</figcaption>
+          </figure>
         </div>
+      </div>
+    </section>
 
-        <figure class="media-frame narrow-frame">
-          <img
-            src="/media/tour/sweep-typical.png"
-            alt="Sweep Idle projects panel showing dot bar breakdown and largest idle projects"
-            width="460"
-            height="526"
-            loading="lazy"
-          >
-          <figcaption>Cleanup → Idle projects.</figcaption>
-        </figure>
+    <section class="block" aria-labelledby="sweep-title">
+      <div class="container">
+        <div class="split split-media">
+          <div>
+            <h2 id="sweep-title">Idle projects</h2>
+            <p>A read-only look at build folders you could reclaim, from <a href="https://github.com/KitsuneKode/sweep" class="link" target="_blank" rel="noopener noreferrer">Sweep</a>. A click opens the full review in a terminal.</p>
+          </div>
+          <figure class="figure-wide figure-narrow">
+            <img src="/media/tour/sweep-typical.png" alt="Sweep’s Idle projects panel with a dot bar breakdown and the largest idle projects" width="460" height="526" loading="lazy">
+            <figcaption>Cleanup, Idle projects.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
 
-        <p class="section-footnote">
-          Manual: <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/island.md" class="inline-link" target="_blank" rel="noopener noreferrer">island.md</a> · <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/design/SWEEP.md" class="inline-link" target="_blank" rel="noopener noreferrer">SWEEP.md</a>.
+    <section class="block" aria-labelledby="all-title">
+      <div class="container">
+        <h2 id="all-title">Everything, in detail</h2>
+        <div class="split">
+          {capabilities.map((c) => (
+            <div>
+              <h3>{c.title}</h3>
+              <p>{c.body}</p>
+            </div>
+          ))}
+        </div>
+        <p class="foot-note">
+          The manual has more: <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/island.md" class="link" target="_blank" rel="noopener noreferrer">island.md</a> and <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/design/SWEEP.md" class="link" target="_blank" rel="noopener noreferrer">SWEEP.md</a>.
         </p>
       </div>
     </section>
