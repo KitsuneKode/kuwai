@@ -30,7 +30,7 @@ FocusScope {
 
     readonly property var p: Media.active
     readonly property color tint: Media.artColor
-    Component.onCompleted: Media.watch()
+    Component.onCompleted: { Media.watch(); readLove(); }
     Component.onDestruction: Media.unwatch()
 
     function button(id, p, playing, shuffle, loop) {
@@ -75,7 +75,7 @@ FocusScope {
     }
     readonly property string kind: !p ? "" : /cider/i.test(p.identity || "") ? "cider" : pageUrl ? "link" : ""
     readonly property bool youtube: /youtube\.com\/watch|youtu\.be\//.test(pageUrl)
-    property var loved: ({})                       // this session: track → loved
+    property var loved: ({})                       // track → loved, read from Cider and kept after a click
     readonly property string trackKey: p ? (p.trackTitle || "") + "|" + (p.trackArtist || "") : ""
     readonly property bool isLoved: !!loved[trackKey]
     property string note: ""                       // a short answer in the subtitle line
@@ -90,6 +90,25 @@ FocusScope {
             else np.say((actErr.text || "Didn't work").trim().split("\n").pop());
         }
     }
+    Process {
+        id: loveRead
+        stdout: StdioCollector { id: loveOut }
+        onExited: code => {
+            if (code !== 0 || !np.p) return;
+            let s = null;
+            try { s = JSON.parse(loveOut.text); } catch (e) { return; }
+            if (!s || s.title !== (np.p.trackTitle || "")) return;
+            const l = Object.assign({}, np.loved); l[np.trackKey] = !!s.loved; np.loved = l;
+        }
+    }
+    Timer { id: loveSettle; interval: 700; onTriggered: np.readLove() }
+    function readLove() {
+        if (kind !== "cider" || loveRead.running) return;
+        loveRead.command = [Paths.bin + "/kuwai-player", "cider", "state"];
+        loveRead.running = true;
+    }
+    onTrackKeyChanged: loveSettle.restart()
+    onKindChanged: loveSettle.restart()
     function run(args, ok) { if (act.running) return; act.onOk = ok; act.command = [Paths.bin + "/kuwai-player", ...args]; act.running = true; }
     function contextAct() {
         if (kind === "cider") {
@@ -97,6 +116,7 @@ FocusScope {
             run(["cider", was ? "unlove" : "love"], () => {
                 const l = Object.assign({}, np.loved); l[key] = !was; np.loved = l;
                 np.say(was ? "Removed love" : "Loved");
+                loveSettle.restart();
             });
         } else if (kind === "link") {
             const at = youtube ? Math.floor(Media.position) : 0;

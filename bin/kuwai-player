@@ -8,6 +8,7 @@ MPRIS covers play/seek/shuffle/repeat; this covers what MPRIS can't.
 
   kuwai player cider love | unlove      Apple Music "Love" via Cider's local API
   kuwai player cider library            add the playing track to your library
+  kuwai player cider state              the playing song's Love and library state, as JSON
   kuwai player cider alive              exit 0 if Cider's API answers
   kuwai player cider-token              store Cider's app token in the keyring
                                        (Cider → Settings → Connectivity →
@@ -37,6 +38,20 @@ cider() {
     esac
 }
 
+cider_state() {
+    local tok; tok=$(token)
+    local args=(-s -m 3 -f "$API/now-playing")
+    [ -n "$tok" ] && args+=(-H @<(printf 'apptoken: %s\n' "$tok"))
+    local body; body=$(curl "${args[@]}") || { echo "Cider isn't answering (is it running, with its API on?)" >&2; return 2; }
+    printf '%s' "$body" | python3 -I -c '
+import json, sys
+d = json.load(sys.stdin)
+i = d.get("info") if isinstance(d.get("info"), dict) else d
+print(json.dumps({"title": str(i.get("name") or ""), "artist": str(i.get("artistName") or ""),
+                  "loved": bool(i.get("inFavorites")), "library": bool(i.get("inLibrary"))}, ensure_ascii=False))
+' || { echo "Cider's answer wasn't readable" >&2; return 1; }
+}
+
 case "${1:-}" in
     cider)
         case "${2:-}" in
@@ -44,7 +59,8 @@ case "${1:-}" in
             unlove)  cider POST /set-rating '{"rating":0}' ;;
             library) cider POST /add-to-library ;;
             alive)   cider GET /active ;;
-            *) echo "usage: kuwai player cider love|unlove|library|alive" >&2; exit 64 ;;
+            state)   cider_state ;;
+            *) echo "usage: kuwai player cider love|unlove|library|alive|state" >&2; exit 64 ;;
         esac ;;
     cider-token)
         printf 'Cider app token: ' >&2
