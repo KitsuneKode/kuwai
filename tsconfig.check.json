@@ -21,6 +21,7 @@
     "shell/modules/island/panelSwipe.mjs",
     "shell/modules/island/state.mjs",
     "shell/modules/island/wheelFlick.mjs",
+    "shell/modules/notes/blocks.mjs",
     "shell/modules/notes/notes.mjs",
     "shell/modules/osd/state.mjs",
     "shell/modules/screensaver/saverPhotos.mjs",

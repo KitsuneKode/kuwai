@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.config
@@ -9,7 +8,6 @@ import qs.components.ui as Ui
 import qs.services
 import "notes.mjs" as N
 import "../island/panelSwipe.mjs" as PanelSwipe
-import "../../services/links.mjs" as Links
 
 Scope {
     id: root
@@ -32,17 +30,15 @@ Scope {
     property bool docReady: false
     property int loadSeq: 0
     property bool saveFailed: false
-    readonly property bool dirty: root.docReady && root.docText !== root.savedText
-    property bool previewMode: false
-    property var rendered: ({ kind: "text" })
-    property bool renderAgain: false
-    readonly property var taskList: N.tasks(root.docText)
-    readonly property int tasksDone: root.taskList.filter(t => t.done).length
+    property bool unsaved: false
+    readonly property bool dirty: root.docReady && (root.unsaved || root.docText !== root.savedText)
+    property int tasksAll: 0
+    property int tasksDone: 0
 
     property Item editor: null
     property Item filterField: null
     property Item newField: null
-    signal docReplaced()
+    signal docReplaced(bool keep)
 
     onOpenChanged: {
         if (open) {
@@ -60,28 +56,37 @@ Scope {
         if (!Notes.owns(path)) return;
         if (path === activePath && docReady && !again) return;
         flush();
+        const keep = path === activePath && docReady;
         activePath = path;
         docReady = false;
         saveFailed = false;
         const seq = ++loadSeq;
         Notes.readNote(path, text => {
             if (seq !== root.loadSeq) return;
-            root.docText = text;
-            root.savedText = text;
-            root.docReady = true;
-            root.docReplaced();
-            if (root.previewMode) root.render();
+            root.adopt(text, keep);
         });
     }
-    function edited(text) {
-        if (!docReady || text === docText) return;
+    function adopt(text, keep) {
+        ++loadSeq;
+        unsaved = false;
         docText = text;
+        savedText = text;
+        docReady = true;
+        docReplaced(!!keep);
+    }
+    function edited() {
+        if (!docReady) return;
+        unsaved = true;
         saveTimer.restart();
-        if (previewMode) renderTimer.restart();
+    }
+    function collect() {
+        if (unsaved && editor) docText = editor.text();
+        unsaved = false;
     }
     Timer { id: saveTimer; interval: 350; onTriggered: root.flush() }
     function flush() {
         saveTimer.stop();
+        collect();
         if (!dirty || !activePath) return;
         const path = activePath, body = docText;
         Notes.writeNote(path, body, ok => {
@@ -99,6 +104,7 @@ Scope {
         const path = activePath;
         if (!Notes.owns(path)) return;
         saveTimer.stop();
+        collect();
         if (dirty || Notes.writing[path]) {
             const body = docText;
             savedText = body;
@@ -109,52 +115,8 @@ Scope {
         Notes.hide();
     }
 
-    function setPreview(on) {
-        previewMode = on;
-        if (on) render();
-        else if (editor) editor.forceActiveFocus();
-    }
-    Timer { id: renderTimer; interval: 350; onTriggered: root.render() }
-    function render() {
-        if (!docText.trim()) { rendered = { kind: "text" }; return; }
-        if (renderer.running) { renderAgain = true; return; }
-        renderer.payload = docText;
-        renderer.stdinEnabled = true;
-        renderer.running = true;
-    }
-    Process {
-        id: renderer
-        property string payload: ""
-        command: [Paths.bin + "/kuwai-render"]
-        onStarted: {
-            write(payload);
-            payload = "";
-            stdinEnabled = false;
-        }
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let d = { kind: "text" };
-                try { d = JSON.parse(text); } catch (e) {}
-                root.rendered = d;
-            }
-        }
-        onExited: if (root.renderAgain) { root.renderAgain = false; root.render(); }
-    }
-
-    function flip(line) {
-        const next = N.flipTask(docText, line);
-        if (next === docText) return;
-        docText = next;
-        docReplaced();
-        flush();
-        if (previewMode) render();
-    }
     function checklist() {
-        if (!editor || previewMode || !docReady) return;
-        const r = N.toggleChecklist(editor.text, editor.cursorPosition);
-        editor.remove(r.start, r.end);
-        editor.insert(r.start, r.line);
-        editor.cursorPosition = r.cursor;
+        if (editor && docReady) editor.checklist();
     }
     function step(d) {
         const list = shownNotes;
@@ -171,8 +133,7 @@ Scope {
         focusEditor();
     }
     function focusEditor() {
-        if (previewMode) previewMode = false;
-        if (editor) editor.forceActiveFocus();
+        if (editor) editor.focusCaret();
     }
     function focusFilter() { if (filterField) filterField.take(); }
     function focusNew() { if (newField) newField.take(); }
@@ -195,7 +156,6 @@ Scope {
         if (alt && !ctrl && (e.key === Qt.Key_Up || e.key === Qt.Key_Down)) { step(e.key === Qt.Key_Up ? -1 : 1); return true; }
         if (!ctrl) return false;
         if (e.key === Qt.Key_E) handoff();
-        else if (e.key === Qt.Key_R) setPreview(!previewMode);
         else if (e.key === Qt.Key_L) checklist();
         else if (e.key === Qt.Key_N) focusNew();
         else if (e.key === Qt.Key_F || e.key === Qt.Key_K) focusFilter();
@@ -507,13 +467,6 @@ Scope {
                                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                                     spacing: Theme.s1
                                     Ui.Button {
-                                        kind: "quiet"
-                                        icon: root.previewMode ? "pencil-simple" : "eye"
-                                        text: root.previewMode ? "Edit" : "Preview"
-                                        size: Theme.tSub
-                                        onClicked: root.setPreview(!root.previewMode)
-                                    }
-                                    Ui.Button {
                                         kind: "secondary"
                                         icon: "terminal-window"
                                         text: "Open in Neovim"
@@ -539,7 +492,9 @@ Scope {
                                     Label {
                                         width: parent.width
                                         elide: Text.ElideRight
-                                        text: !root.docReady ? "Opening…" : root.saveFailed ? "Couldn’t save · Ctrl+S tries again" : root.dirty || Notes.writing[root.activePath] ? "Saving…" : "Saved"
+                                        text: (!root.docReady ? "Opening…" : root.saveFailed ? "Couldn’t save · Ctrl+S tries again" : root.dirty || Notes.writing[root.activePath] ? "Saving…" : "Saved")
+                                            + (root.docReady && root.tasksAll > 0 ? " · " + root.tasksDone + " of " + root.tasksAll + " done" : "")
+                                        tabular: true
                                         size: Theme.tCaption
                                         color: root.saveFailed ? Theme.orange : Theme.textTertiary
                                     }
@@ -551,180 +506,29 @@ Scope {
                                 anchors { top: head.bottom; topMargin: Theme.s3; bottom: parent.bottom }
                                 width: parent.width
 
-                                Flickable {
-                                    id: edFlick
-                                    visible: !root.previewMode
+                                NoteEditor {
+                                    id: editor
                                     anchors.fill: parent
-                                    clip: true
-                                    contentWidth: width
-                                    contentHeight: editor.implicitHeight + Theme.s4
-                                    boundsBehavior: Flickable.StopAtBounds
-                                    function ensureVisible(r) {
-                                        if (contentY >= r.y) contentY = r.y;
-                                        else if (contentY + height <= r.y + r.height) contentY = r.y + r.height - height;
+                                    focus: true
+                                    ready: root.docReady
+                                    name: "Note: " + root.activeTitle
+                                    keys: e => root.key(e)
+                                    onChanged: root.edited()
+                                    onTasksAllChanged: root.tasksAll = tasksAll
+                                    onTasksDoneChanged: root.tasksDone = tasksDone
+                                    Component.onCompleted: {
+                                        root.editor = editor;
+                                        if (root.docReady) show(root.docText, false);
+                                        Qt.callLater(() => { if (root.open) editor.focusCaret(); });
                                     }
-                                    TextEdit {
-                                        id: editor
-                                        width: edFlick.width - Theme.s3
-                                        focus: true
-                                        readOnly: !root.docReady
-                                        wrapMode: TextEdit.Wrap
-                                        textFormat: TextEdit.PlainText
-                                        selectByMouse: true
-                                        persistentSelection: true
-                                        color: Theme.textPrimary
-                                        selectionColor: Qt.alpha(Theme.accent, 0.45)
-                                        selectedTextColor: Theme.textPrimary
-                                        font.family: Theme.fontText
-                                        font.pixelSize: Theme.sp(Theme.tCallout)
-                                        renderType: Text.NativeRendering
-                                        cursorDelegate: SpringCaret {}
-                                        onTextChanged: root.edited(text)
-                                        onCursorRectangleChanged: edFlick.ensureVisible(cursorRectangle)
-                                        Keys.onPressed: e => { if (root.key(e)) e.accepted = true; }
-                                        Component.onCompleted: {
-                                            root.editor = editor;
-                                            if (root.docReady) text = root.docText;
-                                            Qt.callLater(() => { if (root.open) editor.forceActiveFocus(); });
-                                        }
-                                        Connections {
-                                            target: root
-                                            function onDocReplaced() {
-                                                if (editor.text === root.docText) return;
-                                                const at = editor.cursorPosition;
-                                                editor.text = root.docText;
-                                                editor.cursorPosition = Math.min(at, editor.length);
-                                            }
-                                        }
-                                        Accessible.role: Accessible.EditableText
-                                        Accessible.name: "Note: " + root.activeTitle
-                                        Accessible.multiLine: true
-                                        Accessible.description: "Control E opens it in Neovim, Control R previews it"
-                                    }
-                                    Label {
-                                        visible: root.docReady && editor.text === ""
-                                        width: editor.width
-                                        wrapMode: Text.Wrap
-                                        text: "Start typing. It saves as you go, as plain Markdown."
-                                        size: Theme.tCallout
-                                        color: Theme.textTertiary
-                                    }
-                                }
-                                ScrollFade { flickable: edFlick }
-                                ScrollHint { flickable: edFlick; anchors { right: parent.right; top: parent.top; bottom: parent.bottom } }
-
-                                Flickable {
-                                    id: viewFlick
-                                    visible: root.previewMode
-                                    anchors.fill: parent
-                                    clip: true
-                                    contentWidth: width
-                                    contentHeight: viewCol.implicitHeight + Theme.s4
-                                    boundsBehavior: Flickable.StopAtBounds
-                                    Column {
-                                        id: viewCol
-                                        width: viewFlick.width - Theme.s3
-                                        spacing: Theme.s3
-                                        Column {
-                                            visible: root.taskList.length > 0
-                                            width: parent.width
-                                            spacing: 2
-                                            Label {
-                                                text: "Checklist · " + root.tasksDone + " of " + root.taskList.length + " done"
-                                                size: Theme.tFootnote
-                                                weight: Theme.wMedium
-                                                color: Theme.textSecondary
-                                                tabular: true
-                                            }
-                                            Repeater {
-                                                model: root.taskList
-                                                Rectangle {
-                                                    id: task
-                                                    required property var modelData
-                                                    width: viewCol.width
-                                                    height: Math.max(Theme.sp(30), taskLabel.implicitHeight + Theme.s2)
-                                                    radius: Theme.r1
-                                                    color: taskArea.containsMouse ? Theme.rowHover : "transparent"
-                                                    Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                                                    Rectangle {
-                                                        id: box
-                                                        x: Theme.s2
-                                                        anchors.verticalCenter: parent.verticalCenter
-                                                        width: Theme.sp(16)
-                                                        height: width
-                                                        radius: 4
-                                                        color: task.modelData.done ? Theme.accent : "transparent"
-                                                        border.width: task.modelData.done ? 0 : 1.5
-                                                        border.color: Theme.edge(4)
-                                                        Behavior on color { ColorAnimation { duration: Theme.microMs } }
-                                                        Icon {
-                                                            anchors.centerIn: parent
-                                                            visible: task.modelData.done
-                                                            name: "check"
-                                                            style: "bold"
-                                                            size: Theme.sp(Theme.tCaption)
-                                                            color: Theme.contrastInk(Theme.accent)
-                                                        }
-                                                    }
-                                                    Label {
-                                                        id: taskLabel
-                                                        anchors { left: box.right; leftMargin: Theme.s2 + 2; right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                                                        wrapMode: Text.Wrap
-                                                        text: task.modelData.label
-                                                        size: Theme.tSub
-                                                        font.strikeout: task.modelData.done
-                                                        color: task.modelData.done ? Theme.textTertiary : Theme.textPrimary
-                                                    }
-                                                    MouseArea {
-                                                        id: taskArea
-                                                        anchors.fill: parent
-                                                        hoverEnabled: true
-                                                        cursorShape: Qt.PointingHandCursor
-                                                        onClicked: root.flip(task.modelData.line)
-                                                    }
-                                                    Accessible.role: Accessible.CheckBox
-                                                    Accessible.name: task.modelData.label
-                                                    Accessible.checkable: true
-                                                    Accessible.checked: task.modelData.done
-                                                    Accessible.onPressAction: root.flip(task.modelData.line)
-                                                    Accessible.onToggleAction: root.flip(task.modelData.line)
-                                                }
-                                            }
-                                        }
-                                        Rectangle {
-                                            visible: root.taskList.length > 0
-                                            width: parent.width
-                                            height: 1
-                                            color: Theme.edge(1)
-                                        }
-                                        TextEdit {
-                                            visible: !!root.rendered.html
-                                            width: parent.width
-                                            readOnly: true
-                                            selectByMouse: true
-                                            textFormat: TextEdit.RichText
-                                            wrapMode: TextEdit.Wrap
-                                            text: root.rendered.html || ""
-                                            color: Theme.textPrimary
-                                            selectionColor: Qt.alpha(Theme.accent, 0.45)
-                                            font.family: Theme.fontText
-                                            font.pixelSize: Theme.sp(Theme.tCallout)
-                                            onLinkActivated: link => { if (Links.safeLink(link)) Apps.open(link); }
-                                            Accessible.role: Accessible.StaticText
-                                            Accessible.name: "Preview of " + root.activeTitle
-                                        }
-                                        Label {
-                                            visible: !root.rendered.html
-                                            width: parent.width
-                                            wrapMode: Text.Wrap
-                                            text: root.docText.trim() === "" ? "Nothing to preview yet." : root.docText
-                                            size: Theme.tCallout
-                                            color: root.docText.trim() === "" ? Theme.textTertiary : Theme.textPrimary
+                                    Connections {
+                                        target: root
+                                        function onDocReplaced(keep) {
+                                            if (keep && editor.text() === root.docText) return;
+                                            editor.show(root.docText, keep);
                                         }
                                     }
                                 }
-                                ScrollFade { flickable: viewFlick }
-                                ScrollHint { flickable: viewFlick; anchors { right: parent.right; top: parent.top; bottom: parent.bottom } }
                             }
                         }
 
@@ -733,7 +537,7 @@ Scope {
                             x: body.pad
                             width: body.width - body.pad * 2
                             y: body.height - body.footH + Theme.s1
-                            hints: [["Ctrl E", "Neovim"], ["Ctrl R", root.previewMode ? "Edit" : "Preview"], ["Ctrl L", "Checklist"], ["Ctrl N", "New"], ["Esc", "Close"]]
+                            hints: [["Ctrl E", "Neovim"], ["/", "Blocks"], ["Ctrl L", "Checklist"], ["Ctrl N", "New"], ["Esc", "Close"]]
                         }
                     }
 
