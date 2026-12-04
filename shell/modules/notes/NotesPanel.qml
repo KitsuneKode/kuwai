@@ -36,6 +36,7 @@ Scope {
     property int tasksDone: 0
 
     property Item editor: null
+    property Highlighter highlighter: Highlighter {}
     property Item filterField: null
     property Item newField: null
     signal docReplaced(bool keep)
@@ -47,6 +48,7 @@ Scope {
             picking = false;
             load(Notes.owns(activePath) ? activePath : Notes.file, true);
         } else {
+            if (editor && docReady) editor.seal(editor.cur);
             flush();
         }
     }
@@ -513,6 +515,7 @@ Scope {
                                     ready: root.docReady
                                     name: "Note: " + root.activeTitle
                                     keys: e => root.key(e)
+                                    highlighter: root.highlighter
                                     onChanged: root.edited()
                                     onTasksAllChanged: root.tasksAll = tasksAll
                                     onTasksDoneChanged: root.tasksDone = tasksDone

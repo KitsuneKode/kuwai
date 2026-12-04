@@ -99,7 +99,7 @@ test("the notes service keeps its old API and passes paths as arguments", () => 
 test("the scratchpad saves on a debounce, flushes on close and hands off to Neovim", () => {
     const src = read("shell/modules/notes/NotesPanel.qml");
     expect(src).toMatch(/id: saveTimer; interval: 350/);
-    expect(src).toMatch(/onOpenChanged:[\s\S]*?\} else \{\s*flush\(\);/);
+    expect(src).toMatch(/onOpenChanged:[\s\S]*?\} else \{\s*if \(editor && docReady\) editor\.seal\(editor\.cur\);\s*flush\(\);/);
     expect(src).toMatch(/function load\(path, again\) \{[\s\S]*?flush\(\);/);
     expect(src).toMatch(/e\.key === Qt\.Key_E\) handoff\(\)/);
     expect(src).toMatch(/e\.key === Qt\.Key_L\) checklist\(\)/);
@@ -121,6 +121,24 @@ test("the editor is the preview: no source/preview toggle and no helper while ty
     expect(block).toMatch(/onReleased: m => \{\s*if \(link !== "" && block\.linkAt\(m\.x, m\.y\) === link\) block\.host\.followLink\(link\)/);
     expect(block).toMatch(/textFormat: TextEdit\.PlainText/);
     expect(block).toMatch(/B\.render\(info\.body, inks\)/);
+});
+
+test("code blocks are highlighted by one queued helper, never while the caret is in them", () => {
+    const panel = read("shell/modules/notes/NotesPanel.qml");
+    const block = read("shell/modules/notes/NoteBlock.qml");
+    const shades = read("shell/modules/notes/Highlighter.qml");
+    expect(panel).toMatch(/property Highlighter highlighter: Highlighter \{\}/);
+    expect(panel).toMatch(/NoteEditor \{[\s\S]*?highlighter: root\.highlighter/);
+    expect(shades.match(/Process \{/g)).toHaveLength(1);
+    expect(shades).toMatch(/command: \["setpriv", "--pdeathsig", "KILL", "--", Paths\.bin \+ "\/kuwai-render", "--code"\]/);
+    expect(shades).toMatch(/function flush\(\) \{\s*if \(proc\.running \|\| !queue\.length\) return;/);
+    expect(shades).toMatch(/onStarted: \{[\s\S]*?stdinEnabled = false;/);
+    expect(shades).toMatch(/C\.shownText\(r\.html\) === a\.text/);
+    expect(shades).not.toMatch(/running: true|repeat: true/);
+    expect(block).toMatch(/function shade\(\) \{[\s\S]*?if \(!coded \|\| editing \|\| !h\) \{/);
+    expect(block).toMatch(/onClicked: block\.copyCode\(\)/);
+    expect(block).toMatch(/Clipboard\.copyText\(C\.source\(info\.body\)\)/);
+    expect(block).toMatch(/coded \? \(lit && lit\.html \? \{ html: C\.wrap\(lit\.html\), map: plainCode\.map \} : plainCode\)/);
 });
 
 test("the notes shortcut is registered without taking a bound key", () => {

@@ -11,6 +11,7 @@ FocusScope {
     property bool ready: false
     property string name: ""
     property var keys: null
+    property var highlighter: null
     signal changed()
 
     property var rows: [{ raw: "", eol: "" }]
@@ -157,8 +158,22 @@ FocusScope {
         if (!live || cur >= rows.length) return 0;
         return leadOf(cur) + live.cursorPosition;
     }
+    function seal(row) {
+        if (row < 0 || row >= rows.length - 1) return;
+        const raw = rows[row].raw;
+        const out = B.sealed(raw);
+        if (out !== raw) setRow(row, out);
+    }
+    function leave(row) {
+        if (row >= rows.length - 1) {
+            remember(row, false);
+            splice(rows.length, 0, [""]);
+        }
+        place(row + 1, 0);
+    }
     function place(row, pos, extra) {
         const r = Math.max(0, Math.min(rows.length - 1, row));
+        if (r !== cur && ready) seal(cur);
         anchorRow = -1;
         focusRow = -1;
         closeSlash();
@@ -245,11 +260,15 @@ FocusScope {
         if (cut) { raw = cut.raw; at = cut.caret; }
         stickyX = -1;
         const next = B.classify(raw);
-        if (!B.multiline(next.kind) && raw.indexOf("\n") >= 0) {
+        const regroup = raw.indexOf("\n") >= 0 && (!B.multiline(next.kind) || next.kind === "code") ? B.parse(raw) : null;
+        if (regroup && (regroup.length > 1 || !B.multiline(next.kind))) {
             remember(row, false);
-            const parts = B.parse(raw).map(p => ({ raw: p.raw, eol: p.eol || old.eol }));
+            const parts = regroup.map(p => ({ raw: p.raw, eol: p.eol || old.eol }));
             let k = 0;
             while (k < parts.length - 1 && at > parts[k].raw.length) { at -= parts[k].raw.length + 1; k++; }
+            const lastOverall = row === rows.length - 1;
+            for (let q = 0; q < parts.length; q++)
+                if (q !== k && !(lastOverall && q === parts.length - 1)) parts[q] = { raw: B.sealed(parts[q].raw), eol: parts[q].eol };
             splice(row, 1, parts);
             place(row + k, at);
             return;
@@ -314,6 +333,7 @@ FocusScope {
         const shift = (e.modifiers & Qt.ShiftModifier) !== 0;
         const alt = (e.modifiers & Qt.AltModifier) !== 0;
         if (slash && slashKey(e)) return true;
+        if (e.key === Qt.Key_Escape && !ctrl && !alt && !shift && B.classify(rows[row].raw).kind === "code") { leave(row); return true; }
         if (keys && keys(e)) return true;
         const k = e.key;
         const picked = input.selectionStart !== input.selectionEnd;
@@ -336,6 +356,7 @@ FocusScope {
         if ((k === Qt.Key_Up || k === Qt.Key_Down) && !ctrl && !alt) return vertical(row, input, k === Qt.Key_Up ? -1 : 1, shift);
         if (k === Qt.Key_Left && !shift && !picked && input.cursorPosition === 0 && row > 0) { place(row - 1, rows[row - 1].raw.length); return true; }
         if (k === Qt.Key_Right && !shift && !picked && input.cursorPosition === input.length && row < rows.length - 1) { place(row + 1, 0); return true; }
+        if (k === Qt.Key_Right && !shift && !picked && input.cursorPosition === input.length && B.multiline(B.classify(rows[row].raw).kind)) { leave(row); return true; }
         if ((k === Qt.Key_PageUp || k === Qt.Key_PageDown) && !shift) return page(k === Qt.Key_PageUp ? -1 : 1);
         return false;
     }
@@ -415,7 +436,17 @@ FocusScope {
     function tab(row, input, back) {
         const raw = rows[row].raw;
         const info = B.classify(raw);
-        if (info.kind === "code") return back;
+        if (info.kind === "code") {
+            const lead = info.lead;
+            const a = lead + input.selectionStart, b = lead + input.selectionEnd;
+            if (!back && a === b) { input.insert(input.cursorPosition, B.tabUnit(raw)); return true; }
+            const out = B.codeTab(raw, a, b, back);
+            if (out.raw === raw) return true;
+            remember(row, false);
+            setRow(row, out.raw);
+            place(row, out.a, a === b ? {} : { to: out.b });
+            return true;
+        }
         if (!B.isList(info.kind)) return true;
         const out = back ? B.outdent(raw) : B.indent(raw);
         if (out === raw) return true;
@@ -437,6 +468,7 @@ FocusScope {
             return true;
         }
         if (to < 0) { input.cursorPosition = 0; return true; }
+        if (to >= rows.length && B.multiline(B.classify(rows[row].raw).kind)) { leave(row); return true; }
         if (to >= rows.length) { input.cursorPosition = input.length; return true; }
         if (stickyX < 0) stickyX = input.mapToItem(list.contentItem, r.x, 0).x;
         place(to, 0, { edge: dir, x: stickyX });
@@ -449,7 +481,7 @@ FocusScope {
     }
 
     function rowAt(y) {
-        const i = list.indexAt(Theme.s4, y);
+        const i = list.indexAt(Theme.s4, Math.max(list.contentY, Math.min(list.contentY + list.height - 1, y)));
         if (i >= 0) return i;
         return y < list.originY + Theme.s2 ? 0 : rows.length - 1;
     }
@@ -462,10 +494,10 @@ FocusScope {
     }
     function span(a, b) {
         closeSlash();
-        const lo = Math.max(0, Math.min(rows.length - 1, a));
-        const hi = Math.max(0, Math.min(rows.length - 1, b));
-        if (anchorRow !== lo || focusRow !== hi) { anchorRow = lo; focusRow = hi; }
-        list.positionViewAtIndex(hi, ListView.Contain);
+        const from = Math.max(0, Math.min(rows.length - 1, a));
+        const to = Math.max(0, Math.min(rows.length - 1, b));
+        if (anchorRow !== from || focusRow !== to) { anchorRow = from; focusRow = to; }
+        list.positionViewAtIndex(to, ListView.Contain);
         sink.forceActiveFocus();
     }
     function extend(row) {
@@ -495,7 +527,41 @@ FocusScope {
     }
     function tapEnd() {
         if (!ready) return;
-        place(rows.length - 1, rows[rows.length - 1].raw.length);
+        const last = rows.length - 1;
+        if (B.multiline(B.classify(rows[last].raw).kind)) { leave(last); return; }
+        place(last, rows[last].raw.length);
+    }
+
+    property Item dragFrom: null
+    property real dragY: 0
+    readonly property real edgeBand: Theme.s5
+    function dragged(block, y) {
+        dragFrom = block;
+        dragY = y;
+        edgeScroll.running = y < edgeBand || y > height - edgeBand;
+    }
+    function dropped() {
+        dragFrom = null;
+        edgeScroll.running = false;
+    }
+    function edgeStep() {
+        const over = dragY < edgeBand ? dragY - edgeBand : dragY > height - edgeBand ? dragY - height + edgeBand : 0;
+        if (!over || !dragFrom || !dragFrom.pressing) { dropped(); return; }
+        const top = list.originY, bottom = Math.max(top, list.originY + list.contentHeight - list.height);
+        const step = Math.max(-Theme.s5, Math.min(Theme.s5, over / 2));
+        const y = Math.max(top, Math.min(bottom, list.contentY + step));
+        if (y === list.contentY) return;
+        list.contentY = y;
+        const p = mapToItem(list.contentItem, 0, Math.max(0, Math.min(height - 1, dragY)));
+        const to = rowAt(p.y);
+        if (to < 0) return;
+        if (to !== dragFrom.index || blockSel) span(dragFrom.index, to);
+    }
+    Timer {
+        id: edgeScroll
+        interval: 16
+        repeat: true
+        onTriggered: ed.edgeStep()
     }
 
     function blockKey(e) {
