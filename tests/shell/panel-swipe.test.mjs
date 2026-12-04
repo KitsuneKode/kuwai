@@ -77,11 +77,23 @@ test('open panels do not hijack scroll events to close, leaving scrolling strict
 });
 
 test('a click on the notch closes the open panel, and the notch takes input while it shows', () => {
-  const band = bar.slice(bar.indexOf('id: notchBand'), bar.indexOf('id: frame'));
+  const band = bar.slice(bar.indexOf('id: notchBand'), bar.indexOf('id: notchMenuBand'));
   expect(band).toMatch(/visible: win\.panelHere/);
   expect(band).toMatch(/onClicked: Island\.close\(\)/);
   expect(band).toMatch(/Accessible\.role: Accessible\.Button/);
   expect(bar).toMatch(/Region \{ item: notchBand\.visible \? notchBand : null \}/);
+});
+
+test('the close bands over the notch are the island frame\'s own children, so resting on them never takes the hover from the open panel', () => {
+  const lineOf = id => bar.match(new RegExp(`\\n( *)id: ${id}\\n`));
+  const frame = lineOf('frame');
+  const hover = lineOf('frameHover');
+  expect(hover.index).toBeGreaterThan(frame.index);
+  for (const id of ['notchBand', 'notchMenuBand']) {
+    const band = lineOf(id);
+    expect(band.index).toBeGreaterThan(hover.index);
+    expect(band[1]).toBe(hover[1]);
+  }
 });
 
 test('wheelUpDelta respects Wayland natural scrolling and phased touchpad frames without double inversion', () => {

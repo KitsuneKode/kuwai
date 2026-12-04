@@ -13,6 +13,7 @@ so a miss is the shell's, not the driver's.
     kuwai-sandbox-session scenario memory [...]
     kuwai-sandbox-session scenario dictation-stack [...]
     kuwai-sandbox-session scenario keyboard-panels [...]
+    kuwai-sandbox-session scenario panel-notch [...]
 """
 import json
 import os
@@ -705,6 +706,67 @@ def scenario_keyboard_panels(sb):
         sb.park()
 
 
+NOTCH_PANELS = ("meeting", "agents", "notifications", "calendar")
+NOTCH_HOLD_S = 1.2
+
+
+def _island_state(sb):
+    return sb.ipc("island", "state").split(" ")[0]
+
+
+def scenario_panel_notch(sb):
+    sb.park()
+    sb.ipc("test", "agentStates", "working,waiting")
+    sb.ipc("test", "meeting", "recording", "Release sync")
+    try:
+        for panel in NOTCH_PANELS:
+            def open_and_enter(panel=panel):
+                sb.park()
+                sb.wait("the island to have no panel", lambda: _island_state(sb) == "none", timeout=4.0)
+                sb.ipc("test", "preview", panel, sb.output)
+                sb.wait(f"the {panel} panel to open", lambda: _island_state(sb) == panel, timeout=4.0)
+                frame = _stable_box(sb, lambda: sb.dump().get("frameBox"), f"the {panel} panel to settle")
+                ox, oy, _w, _h = sb.bar_origin()
+                sb.move(ox + frame[0] + frame[2] / 2.0, oy + frame[1] + frame[3] * 0.6)
+                sb.wait(f"the {panel} panel to report hover", lambda: sb.dump().get("hovered"))
+                return {"frame": frame}
+
+            def rest_on_notch(panel=panel):
+                band = sb.wait("the notch's close band", lambda: (sb.find("notchBand") or [None])[0])
+                x, y = sb.to_global(band)
+                _ox, oy, _w, _h = sb.bar_origin()
+                for where, at in (("its middle", y), ("the screen's edge", oy + band[1] + 1)):
+                    sb.move(x, at)
+                    time.sleep(NOTCH_HOLD_S)
+                    d = sb.dump()
+                    state = _island_state(sb)
+                    if state != panel:
+                        raise ScenarioFailed(f"the {panel} panel closed under a pointer resting on the notch at {where} (island: {state}, grown: {d.get('grown')})")
+                    if not d.get("hovered"):
+                        raise ScenarioFailed(f"the notch at {where} over the open {panel} panel took the hover from the island")
+                return {"band": band, "hovered": d.get("hovered")}
+
+            def close_from_notch(panel=panel):
+                band = (sb.find("notchBand") or [None])[0]
+                if not band:
+                    raise ScenarioFailed("no close band over the notch")
+                sb.click(*sb.to_global(band))
+                sb.wait(f"the {panel} panel to close", lambda: _island_state(sb) == "none", timeout=4.0)
+                time.sleep(NOTCH_HOLD_S)
+                d = sb.dump()
+                if d.get("grown") or d.get("near"):
+                    raise ScenarioFailed(f"closing the {panel} panel from the notch grew the island again under the pointer")
+                return {"grown": d.get("grown"), "near": d.get("near")}
+
+            sb.step(f"{panel}-open", open_and_enter)
+            sb.step(f"{panel}-pointer-on-notch-holds", rest_on_notch)
+            sb.step(f"{panel}-notch-click-closes-to-rest", close_from_notch)
+    finally:
+        sb.call("ipc", sb.sid, "island", "close")
+        sb.call("ipc", sb.sid, "test", "clear")
+        sb.park()
+
+
 SCENARIOS = {
     "notch": scenario_notch,
     "bluetooth-forget": scenario_bluetooth_forget,
@@ -712,6 +774,7 @@ SCENARIOS = {
     "memory": scenario_memory,
     "dictation-stack": scenario_dictation_stack,
     "keyboard-panels": scenario_keyboard_panels,
+    "panel-notch": scenario_panel_notch,
 }
 
 
