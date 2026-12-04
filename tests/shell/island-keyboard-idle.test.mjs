@@ -66,7 +66,8 @@ function dropper(chain, over = {}) {
   const scope = {
     keyUse,
     panelLoader: chain.panelLoader,
-    panelScope: { visible: true },
+    Qt: { TabFocusReason: 1 },
+    panelScope: { visible: true, keys: { path: { nearest: () => over.next || null } } },
     win: { panelHere: true },
     ...over,
   };
@@ -88,6 +89,16 @@ test('a hidden control that still holds the keyboard gives it back to its panel'
   s.dropHiddenFocus();
   expect(chain.row.focus).toBe(false);
   expect(keyUse.item).toBe(chain.panel);
+});
+
+test('a hidden control hands the keyboard to the nearest control still shown', () => {
+  const chain = focusChain();
+  let took = null;
+  const next = { name: 'next', forceActiveFocus: reason => { took = reason; } };
+  const { s, keyUse } = dropper(chain, { next });
+  s.dropHiddenFocus();
+  expect(took).toBe(1);
+  expect(keyUse.item).toBe(chain.row);
 });
 
 test('hidden focus is left alone while the panel closes or when it is not inside the panel', () => {

@@ -435,7 +435,8 @@ FocusScope {
                             placeholder: "12m tea, 1h30m or 1:30"
                             name: "Timer length and name"
                             onAccepted: cal.startTimer()
-                            onEscaped: { if (text !== "") clear(); else Island.close(); }
+                            takesEscape: true
+                            onEscaped: { if (text !== "") clear(); else Island.back(); }
                         }
                         Ui.Button {
                             id: timerGo
@@ -605,7 +606,8 @@ FocusScope {
                             placeholder: "7:30 gym or 6am"
                             name: "Alarm time and name"
                             onAccepted: cal.addAlarm()
-                            onEscaped: { if (text !== "") clear(); else Island.close(); }
+                            takesEscape: true
+                            onEscaped: { if (text !== "") clear(); else Island.back(); }
                         }
                         Ui.Button {
                             id: alarmGo
@@ -701,7 +703,8 @@ FocusScope {
                             placeholder: "in 20m stretch, tomorrow 9am dentist"
                             name: "Reminder, with when"
                             onAccepted: cal.addReminder()
-                            onEscaped: { if (text !== "") clear(); else Island.close(); }
+                            takesEscape: true
+                            onEscaped: { if (text !== "") clear(); else Island.back(); }
                         }
                         Ui.Button {
                             id: remindGo

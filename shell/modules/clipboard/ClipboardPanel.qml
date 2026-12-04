@@ -797,7 +797,7 @@ Scope {
             readonly property Item keyProbe: keyProbeItem
             Item {
                 id: keyProbeItem
-                function report() { return KeyProbe.describe(Window.active, Window.activeFocusItem, !!Window.activeFocusItem); }
+                function report() { const it = Window.activeFocusItem; return Object.assign(KeyProbe.describe(Window.active, it, !!it), { focus: KeyProbe.focusFacts(it, it ? it.Accessible.name : "") }); }
             }
             readonly property bool up: hosts && root.shownAtAll
             onUpChanged: Island.setShelf(modelData.name, up)

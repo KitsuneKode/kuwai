@@ -42,7 +42,7 @@ FocusScope {
         visible: b.kind !== "quiet"
         focus: b.kind !== "quiet"
         anchors.fill: parent
-        text: b.text; glyph: b.glyph; icon: b.icon; iconStyle: b.iconStyle; kind: b.kind; enabled: b.enabled; elideText: b.elideText; size: b.size
+        text: b.text; label: b.label; glyph: b.glyph; icon: b.icon; iconStyle: b.iconStyle; kind: b.kind; enabled: b.enabled; elideText: b.elideText; size: b.size
         onClicked: b.clicked()
     }
     Rectangle {
@@ -74,9 +74,9 @@ FocusScope {
             Label { visible: b.text !== ""; anchors.verticalCenter: parent.verticalCenter; text: b.text; size: b.size; weight: Theme.wMedium; color: b.enabled ? Theme.textSecondary : Theme.textTertiary }
         }
         MouseArea { id: qArea; anchors.fill: parent; hoverEnabled: true; enabled: b.enabled; cursorShape: Qt.PointingHandCursor; onClicked: b.clicked() }
-        activeFocusOnTab: b.kind === "quiet"
+        activeFocusOnTab: b.kind === "quiet" && b.enabled
         Accessible.role: Accessible.Button
-        Accessible.name: b.text || b.label
+        Accessible.name: b.label || b.text
         Accessible.description: b.busy ? "busy" : ""
         Accessible.onPressAction: if (b.enabled) b.clicked()
         Keys.onPressed: e => { if (b.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { b.clicked(); e.accepted = true; } }

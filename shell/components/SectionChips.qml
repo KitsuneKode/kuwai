@@ -9,6 +9,18 @@ Row {
     signal picked(string id)
 
     spacing: 2
+    activeFocusOnTab: true
+    Accessible.role: Accessible.PageTabList
+    Accessible.name: ((chips.model || []).find(o => o.id === chips.current) || {}).label || ""
+    readonly property int currentIndex: (chips.model || []).findIndex(o => o.id === chips.current)
+    property ListKeys keys: ListKeys {
+        axis: "horizontal"
+        activate: false
+        count: (chips.model || []).length
+        current: chips.currentIndex
+        onMoved: i => chips.picked(chips.model[i].id)
+    }
+    Keys.onPressed: e => { if (chips.keys.handle(e)) e.accepted = true; }
 
     Repeater {
         model: chips.model
@@ -38,6 +50,7 @@ Row {
                 color: Theme.blue
             }
             MouseArea { id: secArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: chips.picked(sec.modelData.id) }
+            FocusRing { focusOf: chips; visible: shown && sec.on; cornerRadius: sec.radius }
             Tip { text: sec.modelData.label + (sec.badge > 0 ? ", " + sec.badge + " unread" : "") + "  Alt+" + (sec.index + 1); shown: secArea.containsMouse; below: true }
         }
     }

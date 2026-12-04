@@ -123,6 +123,7 @@ Item {
             id: panelScope
             anchors.fill: parent
             focus: true
+            property QtObject keys: QtObject { property KeyPath path: KeyPath { scope: panelScope } }
             Item {
                 id: panelLoader
                 anchors.fill: parent
@@ -139,6 +140,7 @@ Item {
                         Item { id: row; width: 10; height: 10; activeFocusOnTab: true; property int got: 0; Keys.onPressed: e => { got++; e.accepted = true; } }
                         TextInput { id: field; y: 20; width: 80; height: 20 }
                     }
+                    Item { id: next; y: 60; width: 10; height: 10; visible: false; activeFocusOnTab: true }
                     FocusScope {
                         id: sub
                         visible: false
@@ -151,7 +153,14 @@ Item {
     TestCase {
         name: "IslandHiddenFocus"
         when: windowShown
-        function init() { win.panelHere = true; list.visible = true; sub.visible = false; field.text = ""; row.got = 0; panel.got = 0; }
+        function init() { win.panelHere = true; list.visible = true; sub.visible = false; next.visible = false; field.text = ""; row.got = 0; panel.got = 0; }
+        function test_a_hidden_control_hands_the_keys_to_the_next_one_shown() {
+            next.visible = true;
+            row.forceActiveFocus(Qt.TabFocusReason);
+            list.visible = false;
+            wait(10);
+            verify(next.activeFocus);
+        }
         function test_a_hidden_row_gives_its_keys_back() {
             row.forceActiveFocus();
             list.visible = false;
@@ -198,6 +207,7 @@ Item {
 def run_qml(tmp_path: Path, name: str, body: str) -> str:
     qml = tmp_path / f"tst_{name}.qml"
     qml.write_text(body)
+    shutil.copy2(ROOT / "shell/components/KeyPath.qml", tmp_path / "KeyPath.qml")
     env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "XDG_RUNTIME_DIR": str(tmp_path), "QT_QPA_PLATFORM": "offscreen"}
     r = subprocess.run([RUNNER, "-input", str(qml)], env=env, capture_output=True, text=True, timeout=60)
     out = r.stdout + r.stderr

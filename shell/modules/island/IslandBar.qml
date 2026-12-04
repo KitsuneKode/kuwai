@@ -217,6 +217,8 @@ Scope {
                 for (let n = 0; n < 8; n++) {
                     const it = keyUse.item;
                     if (!win.panelHere || !panelScope.visible || !it || it.visible || !win.inPanel(it)) return;
+                    const next = panelScope.keys.path.nearest(it);
+                    if (next) { next.forceActiveFocus(Qt.TabFocusReason); return; }
                     it.focus = false;
                 }
             }
@@ -484,7 +486,8 @@ Scope {
                         rec: { show: win.recShow, here: win.recHere, reach: win.recReach, hover: recSat.hovered, seat: win.recSeat, out: recSat.out, box: recSat.out ? [Math.round(recSat.x), Math.round(recSat.y), Math.round(recSat.width), Math.round(recSat.height)] : null, on: Clipboard.recordedOn, paused: Clipboard.recPaused, clock: Clipboard.recClock(Clipboard.recElapsed) }, pills: split.pills.map(p => ({ name: p.name, out: p.out, reveal: p.reveal, layered: p.layered, box: p.out ? win.boxOf(p) : null })),
                         card: split.activeHoverKind, cardBox: win.boxOf(split.hoverCardItem), hidden: [split.hiddenLeft, split.hiddenRight],
                         buds: [win.boxOf(split.leftBudTarget), win.boxOf(split.rightBudTarget)], frameBox: win.boxOf(frame),
-                        keys: KeyProbe.describe(keyUse.Window.active, keyUse.item, win.inPanel(keyUse.item)) });
+                        keys: KeyProbe.describe(keyUse.Window.active, keyUse.item, win.inPanel(keyUse.item)),
+                        focus: KeyProbe.focusFacts(keyUse.item, keyUse.item ? keyUse.item.Accessible.name : "") });
                 }
             }
             readonly property bool hoverFull: Settings.hoverView === "full" || full || peeked
@@ -1683,7 +1686,7 @@ Scope {
                             autoPaddingEnabled: false
                         }
                         Keys.onEscapePressed: { Island.noteKey(); Island.back(); }
-                        property PanelKeys keys: PanelKeys { scope: panelLoader }
+                        property PanelKeys keys: PanelKeys { scope: panelScope }
                         Connections {
                             target: panelScope.Window.window
                             enabled: win.panelHere
@@ -1760,17 +1763,21 @@ Scope {
                                 }
                             }
                             Rectangle {
+                                id: backBtn
                                 visible: win.shownCanBack
                                 x: 10; y: 10
-                                height: 24; radius: Theme.r2
+                                height: Theme.sp(24); radius: Theme.r2
                                 width: backRow.implicitWidth + 18
                                 color: backArea.containsMouse ? Theme.wash(2) : "transparent"
                                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                                activeFocusOnTab: true
+                                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.noteKey(); Island.back(); e.accepted = true; } }
+                                FocusRing {}
                                 Row {
                                     id: backRow
                                     anchors.centerIn: parent
                                     spacing: 4
-                                    Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f0141}"; font.family: Theme.fontGlyph; font.pixelSize: 14; color: Theme.textSecondary }
+                                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "caret-left"; size: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
                                     Label {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: win.shownBackLabel

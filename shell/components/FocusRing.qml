@@ -2,10 +2,11 @@
 // (never for the pointer — a click doesn't light it up). One look for every
 // control: 2px soft white, 3px out (just inside, where a clipping parent would cut it), following the parent's corners.
 import QtQuick
+import qs.config
 
 Rectangle {
     id: ring
-    property real gap: 3
+    property real gap: Theme.focusRingGap
     property real cornerRadius: parent && parent.radius !== undefined ? parent.radius : 8
     property Item focusOf: parent
     readonly property bool shown: !!focusOf && focusOf.activeFocus && focusOf.focusReason !== Qt.MouseFocusReason
@@ -22,8 +23,8 @@ Rectangle {
     anchors.margins: -at
     radius: Math.max(0, cornerRadius + at)
     color: "transparent"
-    border.width: 2
-    border.color: Qt.rgba(1, 1, 1, 0.6)
+    border.width: Theme.focusRingW
+    border.color: Theme.focusRing
     visible: shown
     z: 100
 }
