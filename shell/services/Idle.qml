@@ -240,8 +240,9 @@ Singleton {
         && ((offMonitor.isIdle && offMonitor.wanted) || (lockedOff.isIdle && lockedOff.wanted))
     property bool screensDone: false
     function syncScreens() {
-        if (screensWanted) { screensDone = true; screens(true); }
-        else if (screensDone || Saver.screensOff) { screensDone = false; screens(false); }
+        const step = Ladder.screensStep(screensWanted, screensDone);
+        if (step === "off") { screensDone = true; screens(true); }
+        else if (step === "on") { screensDone = false; screens(false); }
     }
     onScreensHeldChanged: syncScreens()
     IdleStep {
@@ -302,7 +303,8 @@ Singleton {
     }
     property real stQuietSince: 0
     property real stHeldUntil: 0
-    onInCallChanged: if (!inCall) stHeldUntil = Date.now()
+    readonly property bool stCounting: inCall || stWatching !== ""
+    onStCountingChanged: if (!stCounting) stHeldUntil = Date.now()
     readonly property var stWatchWindow: {
         const p = Media.active;
         if (!Media.playing || !p) return null;
@@ -338,7 +340,7 @@ Singleton {
             stIdleSent = wantIdle;
             stWatchSent = stWant.watching;
             if (wantIdle) {
-                const back = fresh ? ST.backdateSeconds(Date.now(), stQuietSince, stHeldUntil) : 0;
+                const back = fresh ? ST.backdateSeconds(Date.now(), stQuietSince, stHeldUntil, stCounting && stWant.watching === "") : 0;
                 const cmd = [st, "idle", "on", "--backdate", String(back)];
                 if (stWant.watching !== "") cmd.push("--watching", stWant.watching);
                 Quickshell.execDetached(cmd);
@@ -349,7 +351,7 @@ Singleton {
         if (wantLock !== stLockSent) {
             stLockSent = wantLock;
             Quickshell.execDetached(wantLock
-                ? [st, "lock", "on", "--backdate", String(ST.backdateSeconds(Date.now(), stQuietSince, stHeldUntil))]
+                ? [st, "lock", "on", "--backdate", String(ST.backdateSeconds(Date.now(), stQuietSince, stHeldUntil, stCounting))]
                 : [st, "lock", "off"]);
         }
     }

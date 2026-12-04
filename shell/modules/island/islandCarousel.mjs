@@ -110,10 +110,11 @@ export function distinctMarks(items, max) {
 /**
  * @param {any[]} sessions
  * @param {number} [doneCount]
+ * @param {boolean} [keepDone]
  */
-export function agentStackSummary(sessions, doneCount) {
+export function agentStackSummary(sessions, doneCount, keepDone = false) {
     const raw = Array.isArray(sessions) ? sessions : [];
-    const items = [];
+    let items = [];
     for (const s of raw) {
         const st = sessionState(s);
         if (!st) continue;
@@ -126,6 +127,10 @@ export function agentStackSummary(sessions, doneCount) {
             t: Number(s.t || 0),
             raw: s
         });
+    }
+    if (!keepDone) {
+        const recent = items.filter(x => x.state === "done").sort((a, b) => b.t - a.t).slice(0, Math.max(0, Math.trunc(doneCount || 0)));
+        items = items.filter(x => x.state !== "done" || recent.includes(x));
     }
     items.sort((a, b) => (STATE_RANK[a.state] - STATE_RANK[b.state]) || ((a.t || Infinity) - (b.t || Infinity)));
     const needs = items.filter(x => x.state === "needs").length;
@@ -151,7 +156,7 @@ export function agentStackSummary(sessions, doneCount) {
  */
 export function agentFanRows(sessions, nowMs, maxRows) {
     const cap = Math.max(1, maxRows || 6);
-    const sum = agentStackSummary(sessions, 0);
+    const sum = agentStackSummary(sessions, 0, true);
     const rows = sum.items.slice(0, cap).map(it => {
         const who = shortAgent(it.agent, "Agent");
         const rawTask = trimText(it.title, 26);
@@ -280,4 +285,14 @@ export function calmTone(r, g, b) {
     const top = Math.max(mixed[0], mixed[1], mixed[2]);
     const k = top > 0.8 ? 0.8 / top : 1;
     return { r: mixed[0] * k, g: mixed[1] * k, b: mixed[2] * k, a: 0.32 - 0.06 * bright };
+}
+
+/**
+ * @param {string[]} before
+ * @param {string[]} after
+ * @returns {boolean}
+ */
+export function asksGrew(before, after) {
+    const was = new Set(before || []);
+    return (after || []).some(k => !was.has(k));
 }

@@ -64,7 +64,8 @@ test('the screens stay on while work runs on power, and go off after', () => {
   expect(idle).toMatch(/screensHeld: Settings\.idleScreensWhileWork && Caffeine\.workNow\.length > 0/);
   expect(idle).toMatch(/screensWanted: !screensHeld\n\s*&& \(\(offMonitor\.isIdle && offMonitor\.wanted\) \|\| \(lockedOff\.isIdle && lockedOff\.wanted\)\)/);
   expect(idle).toMatch(/onScreensHeldChanged: syncScreens\(\)/);
-  expect(idle).toMatch(/else if \(screensDone \|\| Saver\.screensOff\) \{ screensDone = false; screens\(false\); \}/);
+  expect(idle).toMatch(/const step = Ladder\.screensStep\(screensWanted, screensDone\);/);
+  expect(idle).toMatch(/else if \(step === "on"\) \{ screensDone = false; screens\(false\); \}/);
   // workNow ignores Keep awake; Keep awake's "work" mode is still only that mode's.
   expect(caf).toMatch(/readonly property var workNow: \{\s*if \(UPower\.onBattery\) return \[\];/);
   expect(caf).toMatch(/readonly property var reasons: Settings\.caffeineMode === "work" \? workNow : \[\]/);

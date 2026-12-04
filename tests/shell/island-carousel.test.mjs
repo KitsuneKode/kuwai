@@ -7,7 +7,8 @@ import {
     shortAgent,
     formatWait,
     agentStackSummary,
-    agentFanRows
+    agentFanRows,
+    asksGrew
 } from "../../shell/modules/island/islandCarousel.mjs";
 import { carouselLimits } from "../../shell/services/limits.mjs";
 import { pillSwipeOutcome, notchSwipeOutcome } from "../../shell/modules/island/islandGestures.mjs";
@@ -144,5 +145,32 @@ describe("islandCarousel", () => {
             ["Claude", "Working"],
             ["Agy", "Done"]
         ]);
+    });
+
+    test("the capsule shows only what finished since you last looked; the fan still lists every finished one", () => {
+        const t3done = { key: "tT1", agent: "codex", state: "done", title: "Old run", t: 1000 };
+        const fresh = { key: "tT2", agent: "claude", state: "done", title: "New run", t: 9000 };
+        expect(agentStackSummary([t3done], 0)).toMatchObject({ status: "", total: 0, done: 0 });
+        expect(agentStackSummary([t3done, fresh], 1)).toMatchObject({ status: "done", total: 1, done: 1 });
+        expect(agentStackSummary([t3done, fresh], 1).items.map(i => i.key)).toEqual(["tT2"]);
+        expect(agentStackSummary([t3done, { key: "w", agent: "claude", state: "working" }], 0)).toMatchObject({ status: "working", total: 1 });
+        expect(agentFanRows([t3done, fresh], 0, 6).rows.map(r => r.key)).toEqual(["tT1", "tT2"]);
+    });
+
+    test("every new ask blooms the capsule, also after the last one was answered", () => {
+        const replay = lists => {
+            let keys = [];
+            const blooms = [];
+            for (const l of lists) {
+                const grew = asksGrew(keys, l);
+                keys = l;
+                blooms.push(grew);
+            }
+            return blooms;
+        };
+        expect(replay([["a"], [], ["b"]])).toEqual([true, false, true]);
+        expect(replay([["a"], ["a"], ["a", "b"], ["b"]])).toEqual([true, false, true, false]);
+        expect(replay([["a"], ["b"]])).toEqual([true, true]);
+        expect(replay([["a"], [], ["a"]])).toEqual([true, false, true]);
     });
 });

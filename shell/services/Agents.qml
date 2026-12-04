@@ -13,7 +13,8 @@ Singleton {
     property real now: Date.now()
     Timer {
         interval: 60000; repeat: true
-        running: root.tally.limited > 0 || root.desktopFeed.length > 0
+        running: root.tally.limited > 0 || root.tally.needs > 0 || root.desktopFeed.length > 0
+        onRunningChanged: if (running) root.now = Date.now()
         onTriggered: root.now = Date.now()
     }
 

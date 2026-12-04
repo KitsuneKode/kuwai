@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { ladder, afterText, fadeLead, longIdle, lockStill, caffeineUntil, caffeineRead, caffeineOver } from '../../shell/services/idleLadder.mjs';
+import { ladder, afterText, fadeLead, longIdle, lockStill, caffeineUntil, caffeineRead, caffeineOver, screensStep } from '../../shell/services/idleLadder.mjs';
 
 const read = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const schema = JSON.parse(read('shell/config/settings-schema.json'));
@@ -223,4 +223,26 @@ test('the saver goes dark without leaving anything running', () => {
   expect(saver).toMatch(/else longBlack = false/);
   const schema2 = schema.settings.find(k => k.key === 'screensaverLongMins');
   expect([schema2.default, schema2.min, schema2.type, schema2.section]).toEqual([60, 0, 'integer', 'saver']);
+});
+
+test('screens off: the shell wakes only the screens it turned off; a restart while they are off leaves them off', () => {
+  const replay = events => {
+    let done = false, wanted = false, off = false;
+    const sent = [];
+    for (const ev of events) {
+      if (ev === 'restart') { done = false; wanted = false; }
+      if (ev === 'locked off') wanted = true;
+      if (ev === 'input') wanted = false;
+      if (ev === 'work starts') wanted = false;
+      const step = screensStep(wanted, done);
+      if (step === 'off') { done = true; off = true; sent.push('off'); }
+      else if (step === 'on') { done = false; off = false; sent.push('on'); }
+      if (ev === 'input') off = false;
+    }
+    return { sent, off };
+  };
+  expect(replay(['lock', 'locked off', 'input'])).toEqual({ sent: ['off', 'on'], off: false });
+  expect(replay(['lock', 'locked off', 'restart', 'lock'])).toEqual({ sent: ['off'], off: true });
+  expect(replay(['lock', 'locked off', 'restart', 'lock', 'locked off', 'input'])).toEqual({ sent: ['off', 'off', 'on'], off: false });
+  expect(replay(['lock', 'locked off', 'work starts'])).toEqual({ sent: ['off', 'on'], off: false });
 });

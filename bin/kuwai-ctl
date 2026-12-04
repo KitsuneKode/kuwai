@@ -564,6 +564,9 @@ case ${1:-} in
     bar)           shift; bar "$@" ;;
     lock)
         flag="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/kuwai/locked-${HYPRLAND_INSTANCE_SIGNATURE:-session}"
+        # shellcheck source=lib/fallback-lock.sh
+        . "$KUWAI/lib/fallback-lock.sh"
+        fallback_lock_confirmed && exit 0
         if ipc lock lock 2>/dev/null; then
             :
         elif [ -e "$flag" ] && [ -n "$(qs list -p "$SHELL_DIR" --json 2>/dev/null | jq -r '.[].pid' 2>/dev/null)" ]; then
@@ -571,9 +574,6 @@ case ${1:-} in
             for _ in $(seq 60); do [ "$(ipc lock state)" = locked ] && exit 0; sleep 0.05; done
             exit 1
         else
-            # shellcheck source=lib/fallback-lock.sh
-            . "$KUWAI/lib/fallback-lock.sh"
-            fallback_lock_confirmed && exit 0
             fallback_lock_start || { echo "kuwai: the shell isn't answering and hyprlock isn't installed: not locked" >&2; exit 1; }
             for _ in $(seq 20); do pidof hyprlock >/dev/null && break; sleep 0.05; done
             pidof hyprlock >/dev/null || { echo "kuwai: hyprlock didn't start: not locked" >&2; exit 1; }

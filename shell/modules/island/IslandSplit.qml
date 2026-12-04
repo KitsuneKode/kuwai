@@ -112,9 +112,12 @@ Item {
     readonly property var agentsHead: Agents.head
     readonly property var askList: Agents.stack("needs")
     property var lastAskList: []
+    property var askKeys: []
     onAskListChanged: {
+        const keys = askList.map(a => String(a.key || ""));
+        const grew = IslandCarousel.asksGrew(askKeys, keys);
+        askKeys = keys;
         if (askList.length) {
-            const grew = askList.length > lastAskList.length;
             lastAskList = askList;
             if (grew) {
                 agentsHiddenKey = "";
