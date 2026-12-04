@@ -7,11 +7,72 @@ looked at before anyone sees it on a desktop, and how "it looks fine on my
 machine" stops being the test.
 
 ```sh
-bin/kuwai-rehearse                 # all scenes, text at 100 %, 120 % and 200 % (about a minute)
+bin/kuwai-rehearse                 # all scenes, text at 100 %, 120 % and 200 %
 bin/kuwai-rehearse usage calendar  # only those panels
+bin/kuwai-rehearse --changed       # only the scenes your branch can move (against the merge-base with main)
+bin/kuwai-rehearse --changed HEAD~3 --gate   # against another base, gated
 bin/kuwai-rehearse --scale 1.2     # one text size
 bin/kuwai-rehearse --gate          # exit 1 on a new fault (run before a promote)
 ```
+
+## One at a time
+
+A full run is minutes of software rendering on every core. On 2026-12-03 five
+agents ran it at once: eight minutes apiece, a load of 10 to 20, a slow
+desktop, agent providers failing their health probe and results made flaky by
+the contention. So:
+
+- **Jobs rehearse what they changed**, with `--changed` or scene prefixes;
+  the coordinator runs the full gate once per landing.
+- **A slot per run.** Before it stages, a run takes a slot from one of two
+  pools: `full` (every scene) or `targeted` (prefixes, `--changed` that picked
+  some scenes, `--pill`). Each holds one run unless the owner raises it
+  (`KUWAI_REHEARSE_FULL_SLOTS=2`, `KUWAI_REHEARSE_TARGETED_SLOTS=2`, or
+  `full = 2` / `targeted = 2` in `~/.config/kuwai/rehearse-slots`). A run that
+  finds its pool full waits, saying `waiting for a rehearsal slot (1 running:
+  <its out folder>)`; with `--no-wait` it says so and exits 75. Two runs never
+  write into one `--out`, whatever their pools. The holders are files in
+  `$XDG_RUNTIME_DIR/kuwai/rehearse-slots` (`~/.cache/kw/rehearse-slots`
+  without one) naming the pid, its start time and the out folder; a holder
+  whose process is gone, or whose pid now belongs to another process, is
+  reclaimed by the next run (`lib/rehearse/slot.py`).
+- **Low priority.** A run, and every sandbox it starts, runs at nice 10 in the
+  idle I/O class, so the desktop stays first.
+
+`--changed [BASE]` diffs the branch, its staged and unstaged changes and its
+new files against BASE (default: the merge-base with `main`) and picks the
+scenes whose panel depends on a changed file: the panel's file and every file
+it names, down the tree (a QML type by its name, a `.mjs` or an asset by its
+file name; comments don't count). Another `*Panel.qml` is reached only as a
+scene's own panel or through the `Island.panel` a scene sets, so a change to
+one panel picks that panel's scenes and the island scenes that open it (Usage:
+19 of 586). A changed scene in `scenes.json` picks itself. When a file reaches
+everything or the stage itself (`shell/config/`, Theme among it,
+`shell/components/ui/`, the strings, the fonts, `tests/ui/`, `lib/rehearse/`,
+`bin/kuwai-rehearse`, `bin/kuwai-ui-test`, or the seed every scene shares),
+it says which and rehearses every scene (`lib/rehearse/changed.py`).
+
+## A bad scene costs only itself
+
+A scene that can't be staged (a panel that doesn't load, a window that never
+opens, a script error, nothing settled in 20 s) is written down as that
+scene's fault, `not-staged` with the reason, and the stage goes on with the
+next one. A script error (`TypeError`, `ReferenceError`, …) is charged to the
+scene on the stage when it was logged (`runtime`). Three things get one more
+try in a fresh sandbox (`<pass>/retry/`): a frame never drawn (a 1×1
+picture), `scene … expected no window` (the last scene's window had not gone),
+and a scene the stage never reached because it stopped. One that comes right
+is not a fault: it is printed as `flaky  <scene> | <what went wrong first>
+(passed on retry)` and counted in the summary, so it stays in sight. One that
+fails again is a fault as usual (`lib/rehearse/runlog.py`).
+
+The stage also keeps the frame still while it is pictured: it never starts a
+scene the minute would turn in (the island's clock would roll its digits
+mid-picture; `tests/ui/stagepace.mjs`), waits for Settings to take a scene's
+values, and takes the picture again (three times at most) when what is on the
+frame changed between its facts and its picture. A scene caught mid-change on
+purpose (`lateSettle`) is taken once. A window scene's items are destroyed
+before the window that made them, so their springs never tick on after it.
 
 `--pixels 2` draws the pictures at twice the pixels (text at 100 %, nothing
 judged): it is how the README's tour (`docs/media/tour/`) is made, from the

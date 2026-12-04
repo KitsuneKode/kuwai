@@ -38,6 +38,17 @@ same way and can stop half-configured (2026-11-17: 74 of 270 binds until a clean
 module now). Change `hypr/` one file at a time and check `hyprctl binds -j | jq length` and `hyprctl configerrors`
 after; for `shell/`, `touch shell/shell.qml` once the write is done and read the log again.
 
+## Rehearsal: one at a time, only what changed
+`bin/kuwai-rehearse` pictures and judges panels in its own sandbox (`docs/design/REHEARSAL.md`).
+A job runs `bin/kuwai-rehearse --changed` (the scenes its branch can move) or prefix filters
+(`bin/kuwai-rehearse usage calendar`), never the full gate; the coordinator runs the full gate
+(`--gate`) once per landing. Before starting one, `pgrep -af kuwai-rehearse`; give it its own
+`TMPDIR` and `--out` (under `~/.cache/kw/<you>/`) and remove only those, by exact path. Never stop
+another agent's run. Runs take a slot: one full and one targeted run on the machine at a time; a
+run that finds its pool full waits and says `waiting for a rehearsal slot (N running: <out dirs>)`
+(`--no-wait` exits 75 instead). Everything it starts runs at nice 10, idle I/O. A summary line
+`flaky  <scene> | … (passed on retry)` is not a fault, but say so in your report.
+
 ## Doctor (before driving, and after anything surprising)
 - `bin/kuwai check` — load, orphans, idle owner, memory budget, CPU at rest (median of 5 s, want < 5 %),
   compile of every module and component, token ratchet.

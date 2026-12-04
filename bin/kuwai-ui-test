@@ -99,6 +99,8 @@ def main():
             fixture = fixture.replace('/*SERVICES*/', ' '.join('case "%s": return %s;' % (n, n) for n in names), 1)
             fixture = fixture.replace('/*SCENES*/[]', json.dumps(scenes), 1)
         (app/'shell/ui-smoke.qml').write_text(fixture)
+        for part in (root/'tests/ui').glob('*.mjs'):
+            shutil.copy2(part, app/'shell'/part.name)
         helpers = app/'bin'; helpers.mkdir()
         for original in (root/'bin').iterdir():
             if original.is_file():

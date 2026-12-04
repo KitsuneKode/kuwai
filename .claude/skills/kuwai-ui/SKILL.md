@@ -184,7 +184,7 @@ Before calling any surface done, verify it against worst-case inputs:
 
 ```sh
 TMPDIR=/var/tmp bin/kuwai-rehearse <panel> --scale 2   # inspect sheet.png yourself
-TMPDIR=/var/tmp bin/kuwai-rehearse --gate              # full gate across all scenes & scales
+TMPDIR=/var/tmp bin/kuwai-rehearse --changed --gate    # the scenes your change can move (a job never runs the full gate)
 bin/kuwai-tokens --check && bin/kuwai-comments --check && bin/kuwai-brand --check
 bun test ./tests ./shell && python -m pytest -q -p no:cacheprovider tests
 bin/kuwai-ui-test --compile-components

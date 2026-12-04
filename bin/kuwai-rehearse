@@ -6,6 +6,11 @@
   kuwai-rehearse --scale 2               one text scale
   kuwai-rehearse --gate                  also fail (exit 1) on a fault that
                                          is not in the list of known ones
+  kuwai-rehearse --changed [BASE]        only the scenes whose panels changed
+                                         against BASE (default: the merge-base
+                                         with main); every scene when Theme,
+                                         components/ui or the rehearsal changed
+  kuwai-rehearse --no-wait …             exit 75 instead of waiting for a slot
   kuwai-rehearse --accept                write today's faults as the known ones
   kuwai-rehearse --pixels 2 usage        pictures at twice the pixels, text 100 %,
                                          for documentation (not judged)
@@ -44,6 +49,16 @@ Hyprland Lua). For interactive and compositor-coupled checks (real layer-shell,
 multi-monitor, pointer/keyboard input, Lua reloads), use
 bin/kuwai-sandbox-session (docs/AGENT-OS.md).
 
+One rehearsal on the machine at a time: a whole run takes the one `full`
+slot, a run of some scenes (prefixes, --changed, --pill) the one `targeted`
+slot (lib/rehearse/slot.py; raise either with KUWAI_REHEARSE_FULL_SLOTS /
+KUWAI_REHEARSE_TARGETED_SLOTS or ~/.config/kuwai/rehearse-slots). A run
+that finds its pool full waits and says who holds it; everything it starts
+runs at nice 10 in the idle I/O class. A scene that cannot be staged is that
+scene's fault and the pass goes on; a frame never drawn, a window that would
+not close or a scene the stage never reached is staged once more, and one
+that comes right is listed as flaky, not as a fault.
+
 The known faults (tests/ui/rehearsal-known.txt) are a debt list, not an
 excuse: --gate fails on a new fault and also on a listed one that is gone,
 so the list only ever gets shorter. Exit 2: could not stage (no bwrap, qs,
@@ -61,12 +76,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
-from rehearse import gate  # noqa: E402
+from rehearse import changed, gate, runlog, slot  # noqa: E402
 import kuwai_leftovers as leftovers  # noqa: E402
 
 KNOWN = ROOT / "tests/ui/rehearsal-known.txt"
-PART = re.compile(r"REHEARSE_PART (\S+) (\d+) (.*)$")
 RUN = {"out": None, "passed": None}
+
+
+class Unstaged(Exception):
+    pass
 
 
 def at_now(value, now=None):
@@ -85,7 +103,7 @@ def at_now(value, now=None):
 
 
 def stage(scenes, scale, out, pixels=1, motion="reduced"):
-    """Run the scenes at one text scale; frames as {id: facts}, or a reason."""
+    """Run the scenes at one text scale: the sandbox's verdict and what its log says (runlog.Log)."""
     out.mkdir(parents=True, exist_ok=True)
     listing = out / "scenes.json"
     listing.write_text(json.dumps(scenes))
@@ -96,19 +114,66 @@ def stage(scenes, scale, out, pixels=1, motion="reduced"):
         verdict = json.loads(run.stdout.strip().splitlines()[-1])
     except (IndexError, ValueError):
         verdict = {"status": "UNQUALIFIED", "reason": run.stderr.strip()[-300:]}
-    parts = collections.defaultdict(dict)
     log = out / "runtime.log"
-    for line in (log.read_text(errors="replace").splitlines() if log.is_file() else []):
-        m = PART.search(line)
-        if m:
-            parts[m[1]][int(m[2])] = m[3]
-    frames = {}
-    for sid, pieces in parts.items():
-        try:
-            frames[sid] = json.loads("".join(pieces[i] for i in sorted(pieces)))
-        except ValueError:
-            pass
-    return verdict, frames
+    return verdict, runlog.parse(log.read_text(errors="replace") if log.is_file() else "")
+
+
+def binding_loops(where):
+    log = where / "runtime.log"
+    return sorted(set(re.findall(r"Binding loop detected for property \"[^\"]+\": (\S+)", log.read_text(errors="replace")))) if log.is_file() else []
+
+
+def rehearse_pass(scenes_now, scale, tag, motion, out, seed, running, staging=None):
+    """One pass: every scene staged once; a frame never drawn, a window that would not close or a
+    scene the stage never reached gets one more try in a fresh sandbox (out/<tag>/retry). A scene
+    that comes right there is flaky, not a fault. Unstaged when nothing could be staged at all."""
+    staging = staging or stage
+    where = out / tag
+    verdict, log = staging({"seed": at_now(seed), "running": running, "scenes": at_now(scenes_now)}, scale, where, motion=motion)
+    if verdict.get("status") == "UNQUALIFIED" and not log.begun:
+        raise Unstaged(verdict.get("reason") or "the sandbox did not start")
+    first = {}
+    for s in scenes_now:
+        img = picture(where, s["id"])
+        why = runlog.retry_reason(s["id"], log, img.size if img is not None else None)
+        if why:
+            first[s["id"]] = why
+    taken = {s["id"]: (log, where) for s in scenes_now}
+    logs = [(verdict, log, where)]
+    if first:
+        again = where / "retry"
+        v2, log2 = staging({"seed": at_now(seed), "running": running, "scenes": at_now([s for s in scenes_now if s["id"] in first])}, scale, again, motion=motion)
+        logs.append((v2, log2, again))
+        taken.update({sid: (log2, again) for sid in first})
+    faults, shots, flaky = [], [], []
+    for s in scenes_now:
+        sid, (said, here) = f"{s['id']} @{tag}", taken[s["id"]]
+        img = picture(here, s["id"])
+        if s["id"] in first and not runlog.retry_reason(s["id"], said, img.size if img is not None else None):
+            flaky.append((sid, first[s["id"]]))
+        for e in said.errors.get(s["id"], []):
+            faults.append(gate.Fault(sid, "runtime", "fail", f"a script error while it was on the stage: {e}", None))
+        frame = said.frames.get(s["id"])
+        if s["id"] in said.faults or frame is None:
+            why = said.faults.get(s["id"]) or "the scene did not load or did not settle"
+            faults.append(gate.Fault(sid, "not-staged", "fail", f"{why} ({(here / 'runtime.log').relative_to(out)})", None))
+            continue
+        frame["id"] = sid
+        found = gate.judge(frame, img)
+        faults.extend(found)
+        if img is not None:
+            shots.append((sid, img, found))
+    whole = {}
+    for v, said, here in logs:
+        for e in sorted(set(said.loose)):
+            whole.setdefault(("runtime", e), f"a script error before the first scene: {e} ({(where / 'runtime.log').relative_to(out)})")
+        for loop in binding_loops(here):
+            whole.setdefault(("binding-loop", loop), f"a binding loop: {loop} (a value that depends on itself redraws without end)")
+    faults.extend(gate.Fault(f"all @{tag}", rule, "fail", what, None) for (rule, _), what in whole.items())
+    explained = any(f.rule in ("not-staged", "runtime", "binding-loop") for f in faults) or flaky
+    if verdict.get("status") != "PASS" and not explained:
+        faults.append(gate.Fault(f"all @{tag}", "runtime", "fail", f"the stage reported: {verdict.get('reason')} ({(where / 'runtime.log').relative_to(out)})", None))
+    return faults, shots, flaky
 
 
 def picture(out, sid):
@@ -449,59 +514,107 @@ def main():
     ap.add_argument("--ticker", action="store_true", help="with --pill: only the ticker's sheets (its states, and where it sits in a maximised window)")
     ap.add_argument("--states", action="store_true", help="with --pill: every state of the pill, text 1x and 2x, one sheet")
     ap.add_argument("--seats", action="store_true", help="with --pill: where the pill sits for every kind of window, text 1x and 2x, judged (exit 1 on a fault)")
+    ap.add_argument("--changed", nargs="?", const="", metavar="BASE",
+                    help="only the scenes whose panels changed against BASE (default: the merge-base with main); every scene when a shared file changed")
+    ap.add_argument("--no-wait", action="store_true", help=f"when every rehearsal slot is taken, say so and exit {slot.NO_SLOT} instead of waiting")
     args = ap.parse_args()
 
+    if args.wall:
+        return wall_run(args)
+    slot.lower_priority()
     if args.pill:
         out = args.out or own_folder("kuwai-pill-")
         RUN["out"] = out
-        if args.states:
-            bad, sheets, press = pill_states(args.pill.resolve(), out)
-            if press:
-                print(f"the key to the pill's first frame: {min(press)}-{max(press)} ms (sandbox, Xvfb)")
-            for b in bad:
-                print(f"could not stage the pill's {b} ({out})", file=sys.stderr)
-            for path in sheets:
-                print(path)
-            return 2 if bad else 0
-        if args.seats:
-            bad, sheets, faults = seat_sheets(args.pill.resolve(), out)
-            for b in bad:
-                print(f"could not stage the pill in {b} ({out})", file=sys.stderr)
-            for f in faults:
-                print(f"WRONG  {f}")
-            for path in sheets:
-                print(path)
-            return 2 if bad else 1 if faults else 0
-        bad, sheets = ticker_sheets(args.pill.resolve(), out)
-        if not args.ticker:
-            more_bad, more = pill_sheets(args.pill.resolve(), out)
-            bad, sheets = bad + more_bad, sheets + more
+        return with_slot("targeted", out, args.no_wait, lambda: pill_run(args, out))
+    return scenes_main(args)
+
+
+def with_slot(pool, out, no_wait, work):
+    """Run work() holding a rehearsal slot of pool; a full machine waits (or, with --no-wait, says so)."""
+    try:
+        held = slot.take(pool, out, wait=not no_wait)
+    except slot.Busy as busy:
+        print(f"no rehearsal slot free ({slot.describe(busy)}): run it again when that one is done, or without --no-wait to wait for it", file=sys.stderr)
+        return slot.NO_SLOT
+    try:
+        return work()
+    finally:
+        slot.give_back(held)
+
+
+def pill_run(args, out):
+    if args.states:
+        bad, sheets, press = pill_states(args.pill.resolve(), out)
+        if press:
+            print(f"the key to the pill's first frame: {min(press)}-{max(press)} ms (sandbox, Xvfb)")
         for b in bad:
-            print(f"could not stage the pill in {b} ({out})", file=sys.stderr)
+            print(f"could not stage the pill's {b} ({out})", file=sys.stderr)
         for path in sheets:
             print(path)
         return 2 if bad else 0
+    if args.seats:
+        bad, sheets, faults = seat_sheets(args.pill.resolve(), out)
+        for b in bad:
+            print(f"could not stage the pill in {b} ({out})", file=sys.stderr)
+        for f in faults:
+            print(f"WRONG  {f}")
+        for path in sheets:
+            print(path)
+        return 2 if bad else 1 if faults else 0
+    bad, sheets = ticker_sheets(args.pill.resolve(), out)
+    if not args.ticker:
+        more_bad, more = pill_sheets(args.pill.resolve(), out)
+        bad, sheets = bad + more_bad, sheets + more
+    for b in bad:
+        print(f"could not stage the pill in {b} ({out})", file=sys.stderr)
+    for path in sheets:
+        print(path)
+    return 2 if bad else 0
 
-    if args.wall:
-        from rehearse import wall
-        bad = 0
-        for path in args.wall:
-            try:
-                r = wall.lock_clock(path, args.accent)
-            except OSError as ex:
-                print(f"unread  {path}: {ex}")
-                bad += 1
-                continue
-            bad += not r["ok"]
-            word = "WRONG " if not r["ok"] else "ok    " if r["calm"] else "bright"
-            print(f"{word} clock {r['clock']:.1f}:1 (alone {r['bare']:.1f}:1, shaded {round(r['shade'] * 100)} %)   {path}")
-        print(f"\n{len(args.wall)} wallpapers, {bad} where the lock screen's clock can't reach {wall.LINE:g}:1 even shaded; "
-              "'bright' ones pass but need the top of the picture darkened by over a third")
-        return 1 if bad else 0
 
+def wall_run(args):
+    from rehearse import wall
+    bad = 0
+    for path in args.wall:
+        try:
+            r = wall.lock_clock(path, args.accent)
+        except OSError as ex:
+            print(f"unread  {path}: {ex}")
+            bad += 1
+            continue
+        bad += not r["ok"]
+        word = "WRONG " if not r["ok"] else "ok    " if r["calm"] else "bright"
+        print(f"{word} clock {r['clock']:.1f}:1 (alone {r['bare']:.1f}:1, shaded {round(r['shade'] * 100)} %)   {path}")
+    print(f"\n{len(args.wall)} wallpapers, {bad} where the lock screen's clock can't reach {wall.LINE:g}:1 even shaded; "
+          "'bright' ones pass but need the top of the picture darkened by over a third")
+    return 1 if bad else 0
+
+
+def pick_changed(args, scenes):
+    """The scenes --changed asks for, whether that is all of them, and what to say about it."""
+    base = args.changed or changed.default_base(ROOT)
+    files = changed.changed_files(ROOT, base)
+    plan = changed.plan(ROOT, scenes, base, files)
+    if plan.everything:
+        return scenes, False, f"--changed: {plan.why}; rehearsing every scene"
+    ids = set(plan.ids)
+    return [s for s in scenes if s["id"] in ids], True, f"--changed against {base[:12]}: {len(files)} changed files, {len(ids)} of {len(scenes)} scenes"
+
+
+def scenes_main(args):
     doc = json.loads(args.scenes.read_text())
     seed, scenes = (doc.get("seed", {}), doc["scenes"]) if isinstance(doc, dict) else ({}, doc)
     running = doc.get("running", []) if isinstance(doc, dict) else []
+    targeted = bool(args.only)
+    if args.changed is not None:
+        if args.only:
+            print("--changed picks its own scenes: leave out the scene prefixes", file=sys.stderr)
+            return 2
+        scenes, targeted, said = pick_changed(args, scenes)
+        print(said)
+        if not scenes:
+            print("nothing the rehearsal stages changed")
+            return 0
     if args.only:
         scenes = [s for s in scenes if any(s["id"].startswith(p) for p in args.only)]
     if not scenes:
@@ -509,47 +622,37 @@ def main():
         return 2
     out = args.out or own_folder("kuwai-rehearsal-")
     RUN["out"] = out
+    return with_slot("targeted" if targeted else "full", out, args.no_wait, lambda: scenes_run(args, scenes, seed, running, out, targeted))
+
+
+def scenes_run(args, scenes, seed, running, out, targeted):
+    whole = not targeted and not args.scale
     scales = args.scale or [1, 1.2, 2]
 
     if args.pixels != 1:
-        verdict, frames = stage({"seed": at_now(seed), "running": running, "scenes": at_now(scenes)}, 1, out, args.pixels)
+        verdict, _ = stage({"seed": at_now(seed), "running": running, "scenes": at_now(scenes)}, 1, out, args.pixels)
         if verdict.get("status") != "PASS":
             print(f"could not stage: {verdict.get('reason')} ({out / 'runtime.log'})", file=sys.stderr)
             return 2
         print(f"{len(scenes)} pictures at {args.pixels:g}x in {out}")
         return 0
 
-    faults, shots = [], []
+    faults, shots, flaky = [], [], []
     passes = [(scale, f"x{scale:g}", "reduced", [s for s in scenes if scale in s.get("scales", scales)]) for scale in scales]
     moving = [s for s in scenes if s.get("motion")]
     if moving:
         passes.append((1, "x1-motion", "full", moving))
     for scale, tag, motion, scenes_now in passes:
-        verdict, frames = stage({"seed": at_now(seed), "running": running, "scenes": at_now(scenes_now)}, scale, out / tag, motion=motion)
-        if verdict.get("status") == "UNQUALIFIED":
-            print(f"could not stage at text {tag}: {verdict.get('reason')}", file=sys.stderr)
+        try:
+            done = rehearse_pass(scenes_now, scale, tag, motion, out, seed, running)
+        except Unstaged as why:
+            print(f"could not stage at text {tag}: {why} ({out / tag})", file=sys.stderr)
             return 2
-        staged_fail = verdict.get("status") != "PASS"
-        for s in scenes_now:
-            sid = f"{s['id']} @{tag}"
-            frame = frames.get(s["id"])
-            if frame is None:
-                faults.append(gate.Fault(sid, "not-staged", "fail", "the scene did not load or did not settle (runtime.log)", None))
-                continue
-            frame["id"] = sid
-            img = picture(out / tag, s["id"])
-            found = gate.judge(frame, img)
-            faults.extend(found)
-            if img is not None:
-                shots.append((sid, img, found))
-        if staged_fail and not any(f.rule == "not-staged" for f in faults):
-            faults.append(gate.Fault(f"all @{tag}", "runtime", "fail", f"the stage reported: {verdict.get('reason')} ({out / tag / 'runtime.log'})", None))
-        stage_log = out / tag / "runtime.log"
-        loops = sorted(set(re.findall(r"Binding loop detected for property \"[^\"]+\": (\S+)", stage_log.read_text(errors="replace")))) if stage_log.is_file() else []
-        for where in loops:
-            faults.append(gate.Fault(f"all @{tag}", "binding-loop", "fail", f"a binding loop: {where} (a value that depends on itself redraws without end)", None))
+        faults.extend(done[0])
+        shots.extend(done[1])
+        flaky.extend(done[2])
 
-    if not args.only and not args.scale:
+    if whole:
         for motion in ("full", "reduced"):
             run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "gestures", "--backend", "x11", "--motion", motion,
                                   "--output", str(out / f"gestures-{motion}")], capture_output=True, text=True)
@@ -559,7 +662,7 @@ def main():
                 faults.append(gate.Fault(f"gestures ({motion} motion)", "gesture", "fail",
                                          said[1].strip() if said else f"the gesture run did not finish ({log})", None))
 
-    if not args.only and not args.scale:
+    if whole:
         for case in ("center-keys", "center-clear", "center-controls", "card-keys", "pill"):
             run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", case, "--backend", "x11",
                                   "--output", str(out / case)], capture_output=True, text=True)
@@ -569,7 +672,7 @@ def main():
                 faults.append(gate.Fault(case.replace("-", " "), "keyboard", "fail",
                                          said[1].strip() if said else f"the {case} run did not finish ({log})", None))
 
-    if not args.only and not args.scale:
+    if whole:
         run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "dialog-scrim", "--backend", "x11", "--motion", "full",
                               "--output", str(out / "dialog-scrim")], capture_output=True, text=True)
         log = out / "dialog-scrim" / "runtime.log"
@@ -578,7 +681,7 @@ def main():
             faults.append(gate.Fault("island dialog", "scrim", "fail",
                                      said[1].strip() if said else f"the island dialog run did not finish ({log})", None))
 
-    if not args.only and not args.scale:
+    if whole:
         run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "idle", "--backend", "x11", "--motion", "full",
                               "--output", str(out / "idle")], capture_output=True, text=True)
         log = out / "idle" / "runtime.log"
@@ -589,7 +692,7 @@ def main():
             faults.append(gate.Fault("idle", "idle", "fail",
                                      (said[1].strip() + (": " + counted[1].strip() if counted else "")) if said else f"the idle run did not finish ({log})", None))
 
-    if not args.only and not args.scale:
+    if whole:
         run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "scroll", "--backend", "x11", "--motion", "full",
                               "--output", str(out / "scroll")], capture_output=True, text=True)
         log = out / "scroll" / "runtime.log"
@@ -602,7 +705,7 @@ def main():
             faults.append(gate.Fault("scroll", "scroll", "fail",
                                      said[1].strip() if said else f"the scroll run did not finish ({log})", None))
 
-    if not args.only and not args.scale:
+    if whole:
         from PIL import Image
         cg = out / "clock-ground"
         leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "clock-ground", "--backend", "x11", "--output", str(cg)], capture_output=True, text=True)
@@ -624,7 +727,7 @@ def main():
     known = {k for k in known if not k.startswith("#")}
     staged = {f"{s['id']} @x{scale:g}" for s in scenes for scale in scales if scale in s.get("scales", scales)}
     staged |= {f"{s['id']} @x1-motion" for s in moving}
-    if not args.only and not args.scale:
+    if whole:
         staged |= {"gestures (full motion)", "gestures (reduced motion)", "lock clock"}
     known_here = {k for k in known if k.split(" | ", 1)[0] in staged}
     fails = [f for f in faults if f.level == "fail"]
@@ -641,11 +744,13 @@ def main():
         print(f"look   {scene} | {rule} | {whats[0]}" + (f"   (and {len(whats) - 1} more)" if len(whats) > 1 else ""))
     for k in gone:
         print("fixed  " + k + "   (remove it from the known list: kuwai-rehearse --accept)")
-    print(f"\n{len(shots)} frames, {len(fails)} wrong ({len(new)} new), {len(looks)} to look at; sheet: {out / 'sheet.png'}")
+    for sid, why in flaky:
+        print(f"flaky  {sid} | {why} (passed on retry)")
+    print(f"\n{len(shots)} frames, {len(fails)} wrong ({len(new)} new), {len(looks)} to look at, {len(flaky)} flaky; sheet: {out / 'sheet.png'}")
 
     RUN["passed"] = not new and not gone
     if args.accept:
-        if args.only or args.scale:
+        if targeted or args.scale:
             print("--accept needs a whole run (no scene prefix, no --scale)", file=sys.stderr)
             return 2
         KNOWN.write_text("# Faults the rehearsal knows about and that are still to be fixed (bin/kuwai-rehearse).\n"
