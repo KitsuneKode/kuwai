@@ -13,7 +13,7 @@
 //   a ring of light closes around it              480 ms ease-out
 //   and, as it closes: the device lights up, the ring breathes out and
 //   fades (450 ms), the badge lands, the state's dot ripples once, the
-//   battery ring fills (StatRing's 400 ms glide) or the tick lands.
+//   battery fills (BatteryIcon's glide) or the tick lands.
 //   Sound gear then says how loud: "Connected" hands its line to the level,
 //   which fills from empty (220 ms crossfade, 600 ms fill).
 // Going, the same entrance, greyed, and the ring comes undone (420 ms
@@ -88,7 +88,7 @@ Item {
             NumberAnimation { target: card; property: "ping"; to: 1; duration: Theme.cardPingMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
             NumberAnimation { target: card; property: "settle"; to: 1; duration: Theme.cardSettleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
             NumberAnimation { target: card; property: "ripple"; to: 1; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
-            PropertyAction { target: card; property: "fill"; value: 1 }      // StatRing glides there itself
+            PropertyAction { target: card; property: "fill"; value: 1 }      // BatteryIcon glides there itself
         }
         ScriptAction { script: if (card.level >= 0) toLevel.restart() }
     }
@@ -276,22 +276,21 @@ Item {
         }
     }
 
-    // The battery as a ring with its number (greyed once it's on its own),
-    // or a tick for "it's here".
+    // The battery as the shell draws every battery (BatteryIcon, Battery's
+    // tones), greyed once it's on its own, or a tick for "it's here".
     Item {
         id: trail
         anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
         width: 44; height: 44
         visible: card.battery >= 0 || (!card.gone && !card.quiet)
         opacity: card.line2
-        StatRing {
+        BatteryIcon {
             anchors.centerIn: parent
             visible: card.battery >= 0
-            size: Theme.cardRingSize; stroke: 4
-            value: Math.max(0, card.battery) * card.fill
-            text: Math.round(Math.max(0, card.battery) * 100) + ""
-            color: card.gone ? Theme.textTertiary : card.battery >= 0 && card.battery <= 0.2 ? Theme.red : Theme.green
-            label: ""
+            bodyH: Theme.sp(Theme.batteryCardH)
+            pct: Math.round(Math.max(0, card.battery) * 100) * card.fill
+            tone: card.gone ? Theme.textTertiary : Battery.accessoryTone(card.battery)
+            glides: true
         }
         Rectangle {
             anchors.centerIn: parent

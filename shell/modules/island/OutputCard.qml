@@ -12,7 +12,6 @@ Item {
     property real reveal: 1
     readonly property real rise: Theme.reduceMotion ? 0 : Theme.s2 * (1 - reveal)
     readonly property real battery: item && typeof item.battery === "number" ? item.battery : -1
-    readonly property string batteryIcon: battery >= 0.9 ? "battery-full" : battery >= 0.6 ? "battery-high" : battery >= 0.3 ? "battery-medium" : battery >= 0.1 ? "battery-low" : "battery-empty"
 
     implicitWidth: Theme.cardW
     implicitHeight: Theme.s4 + Math.max(mark.height, words.implicitHeight) + Theme.s3 + acts.height + Theme.s4
@@ -91,21 +90,11 @@ Item {
             text: card.item ? card.item.title || "" : ""
             size: Theme.tHeadline; weight: Theme.wSemibold
         }
-        Row {
+        BatteryIcon {
             visible: card.battery >= 0
-            spacing: Theme.s1
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                name: card.batteryIcon
-                size: Theme.sp(Theme.tSub)
-                color: card.battery < 0.2 ? Theme.orange : Theme.textSecondary
-            }
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Math.round(card.battery * 100) + " %"
-                size: Theme.tSub; weight: Theme.wMedium; tabular: true
-                color: Theme.textSecondary
-            }
+            pct: Math.round(Math.max(0, card.battery) * 100)
+            tone: Battery.accessoryTone(card.battery)
+            glides: false
         }
     }
 

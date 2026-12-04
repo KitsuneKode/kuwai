@@ -86,5 +86,7 @@ Singleton {
     readonly property size plugInk: Qt.size(PowerLogic.PLUG_WIDTH, PowerLogic.PLUG_HEIGHT)
     readonly property real plugSag: PowerLogic.PLUG_SAG
     function shows(place) { return PowerLogic.shows(info, place); }
+    function accessory(fraction) { return PowerLogic.accessory(fraction); }
+    function accessoryTone(fraction) { return toneOf(PowerLogic.accessory(fraction)); }
     function number(place) { return PowerLogic.number(info, place); }
 }

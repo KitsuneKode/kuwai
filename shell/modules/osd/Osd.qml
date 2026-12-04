@@ -39,9 +39,8 @@ Scope {
     property string title: ""
     property string subtitle: ""          // shown instead of the track
     property string artImage: ""          // the device's photo (DeviceArt), in place of the glyph
-    property string accessoryGlyph: ""
+    property real accessoryLevel: -1
     property string linkGlyph: ""         // how it's attached: Bluetooth or USB
-    property string accessory: ""
     property real level: 0                // 0..1
     property string valueText: ""
     property bool muted: false
@@ -103,7 +102,7 @@ Scope {
         output = ev.output || "";
         glyph = brightnessGlyph(v);
         title = ev.label;
-        accessoryGlyph = ""; accessory = ""; linkGlyph = "";
+        accessoryLevel = -1; linkGlyph = "";
         muted = false;
         if (ev.error || v === null) {
             showTrack = false;
@@ -497,12 +496,6 @@ Scope {
         return props["device.description"] || (n ? n.nickname || n.description : "") || "Output";
     }
 
-    function batteryGlyph(b) {
-        if (b < 0.05) return "battery-medium";
-        if (b >= 0.95) return "battery-full";
-        return String.fromCodePoint(0xf007a + Math.max(0, Math.floor(b * 10) - 1));
-    }
-
     // At login the island asks what's playing sound (Moments).
     Connections {
         target: Moments
@@ -546,8 +539,7 @@ Scope {
         glyph = muted ? "speaker-none" : typeGlyph[shownType];
         artImage = art && !muted ? art.image : "";
         linkGlyph = bt ? "bluetooth" : wired ? "usb" : "";
-        accessoryGlyph = dev && dev.batteryAvailable ? batteryGlyph(dev.battery) : "";
-        accessory = dev && dev.batteryAvailable ? Math.round(dev.battery * 100) + "%" : "";
+        accessoryLevel = dev && dev.batteryAvailable ? dev.battery : -1;
         // Just connected (no island): say so, and through what.
         showTrack = !connected;
         subtitle = connected ? (art && art.via ? "Connected via " + art.via : "Connected") : "";
@@ -566,7 +558,7 @@ Scope {
         const ext = !!source && ((source.properties || {})["device.bus"] === "usb" || !!t.jack);
         glyph = ext ? (micMuted ? "microphone-slash" : externalMicGlyph) : (micMuted ? "microphone-slash" : micGlyph);
         muted = micMuted;
-        accessoryGlyph = ""; accessory = ""; linkGlyph = ext ? "usb" : "";
+        accessoryLevel = -1; linkGlyph = ext ? "usb" : "";
         // On: its input level, adjustable like volume. Off: say so.
         showTrack = !micMuted && !!source && !!source.audio;
         subtitle = micMuted ? "Click to turn on" : "";
@@ -592,7 +584,7 @@ Scope {
         title = Notifs.muted ? "Do Not Disturb" : "Notifications On";
         glyph = Notifs.muted ? "moon-stars" : "bell";
         muted = false;
-        accessoryGlyph = ""; accessory = ""; linkGlyph = "";
+        accessoryLevel = -1; linkGlyph = "";
         showTrack = false;
         subtitle = Notifs.muted
             ? (Notifs.dndMute && !Notifs.dnd ? "Sharing · critical only" : "Critical only")
@@ -925,17 +917,12 @@ Scope {
                             size: Theme.sp(14)
                             color: Theme.textSecondary
                         }
-                        Icon {
-                            visible: root.accessoryGlyph !== ""
-                            nerd: root.accessoryGlyph
-                            size: Theme.sp(14)
-                            color: Theme.textSecondary
-                        }
-                        Label {
-                            visible: root.accessory !== ""
-                            text: root.accessory
-                            size: Theme.tSub; weight: Theme.wMedium; rounded: true; tabular: true
-                            color: Theme.textSecondary
+                        BatteryIcon {
+                            visible: root.accessoryLevel >= 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            pct: Math.round(Math.max(0, root.accessoryLevel) * 100)
+                            tone: Battery.accessoryTone(root.accessoryLevel)
+                            glides: false
                         }
                     }
                 }

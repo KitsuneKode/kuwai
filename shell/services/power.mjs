@@ -220,6 +220,14 @@ export function battery(reading) {
     };
 }
 
+/** @param {unknown} fraction @returns {{ pct: number, level: string, tone: string }} */
+export function accessory(fraction) {
+    const pct = percent(fraction);
+    if (pct < 0) return { pct: -1, level: "none", tone: "ink" };
+    const level = pct <= CRITICAL ? "critical" : pct <= LOW ? "low" : "normal";
+    return { pct, level, tone: level === "critical" ? "critical" : level === "low" ? "caution" : "ink" };
+}
+
 /** @param {BatteryInfo | null | undefined} info @param {string} place */
 export function shows(info, place) {
     return !!info && info.kind !== "none" && place !== "minimal";

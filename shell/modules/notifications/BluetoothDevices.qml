@@ -224,7 +224,7 @@ Item {
             sub: bt.status(row.dev)
             subColor: bt.busy(row.dev) ? Theme.accent
                 : bt.errors[row.dev.address] ? Theme.orange
-                : row.dev.connected && row.dev.batteryAvailable && row.dev.battery < 0.2 ? Theme.red : Theme.textTertiary
+                : row.dev.connected && row.dev.batteryAvailable && Battery.accessory(row.dev.battery).level !== "normal" ? Battery.accessoryTone(row.dev.battery) : Theme.textTertiary
             trailOpacity: row.dev.paired && (rowArea.containsMouse || forget.hovered || row.activeFocus) ? 1 : 0
             trail: RestMark {
                 id: forget
