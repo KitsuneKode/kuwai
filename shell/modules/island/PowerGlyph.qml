@@ -11,16 +11,41 @@ Row {
     property int textSize: Theme.tFootnote
     property real shownPct: -1
     property bool tintNumber: true
+    property bool plugShown: true
     readonly property bool shows: Battery.shows(place)
     readonly property bool numbered: Battery.number(place)
     readonly property color tone: Battery.info.tone === "ink" ? ink : Battery.tone
     readonly property Item glyphItem: glyphBox
+    readonly property int plugSize: Math.round(glyphSize * Battery.plugScale)
+    readonly property int plugW: Math.ceil(plugSize * Battery.plugWidth)
+    readonly property int gap: Theme.sp(Theme.s1)
 
     visible: shows
-    spacing: Theme.s1
+    spacing: 0
     Accessible.role: Accessible.StaticText
     Accessible.name: Battery.detail
 
+    Item {
+        id: plugBox
+        property real k: Battery.plugged && power.plugShown ? 1 : 0
+        Behavior on k { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        visible: k > 0.001
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.round((power.plugW + power.gap) * k)
+        height: power.glyphSize
+        Icon {
+            x: Math.round((power.plugW - width) / 2)
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: -Math.round(power.plugSize * Battery.plugSag)
+            name: "plug"
+            turn: Battery.plugTurn
+            ink: Battery.plugInk
+            size: power.plugSize
+            color: power.tone
+            opacity: plugBox.k
+            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+        }
+    }
     Item {
         id: glyphBox
         anchors.verticalCenter: parent.verticalCenter
@@ -52,6 +77,7 @@ Row {
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         }
     }
+    Item { visible: power.numbered; width: power.gap; height: 1 }
     Label {
         visible: power.numbered
         anchors.verticalCenter: parent.verticalCenter

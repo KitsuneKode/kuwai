@@ -17,7 +17,6 @@ import Quickshell.Io
 import Quickshell.Bluetooth
 import Quickshell.Hyprland
 import Quickshell.Networking
-import Quickshell.Services.UPower
 import qs.config
 import "moments.mjs" as MomentsLogic
 import "outputs.mjs" as OutputsLogic
@@ -478,64 +477,50 @@ Singleton {
     }
 
     // ── Power: the charger in and out, and charged ───────────────────────
-    // A card like a device's: the plug, what it's doing, the charge as its
-    // ring. Plugged in but holding (a charge limit): it says so, not
-    // "Charging". The estimate comes a few seconds after, and fills in.
-    property bool wasOnBattery: UPower.onBattery
-    Connections {
-        target: UPower
-        function onOnBatteryChanged() {
-            if (UPower.onBattery === root.wasOnBattery) return;
-            root.wasOnBattery = UPower.onBattery;
-            if (!root.armed || !root.battery || !root.battery.isLaptopBattery) return;
-            powerSettle.restart();
-        }
-    }
-    function powerCard() {
-        const r = Battery.raw;
-        const on = r.kind === "charging" || r.kind === "plugged";
-        const left = PowerLogic.span(r.eta);
-        const est = !left ? "" : r.kind === "charging" ? "Full in " + left : left + " left";
-        return { key: "power", glyph: r.glyph || "plug", image: "", link: "", battery: root.pct / 100,
-                 title: r.kind === "charging" ? "Charging" : r.kind === "plugged" ? (r.word === "Charged" ? "Fully Charged" : "Plugged In") : "On Battery",
-                 state: on ? "Connected" : "Disconnected", tone: r.kind === "charging" ? Theme.positive : on ? Theme.textPrimary : Theme.textSecondary, gone: !on,
-                 detail: [r.kind === "plugged" ? "Running on power, battery at rest" : est, PowerMode.switchedLately() ? PowerMode.label : ""].filter(x => x).join(" · "),
-                 open: () => Island.open("power", Screens.focusedName, "pointer", "island") };
-    }
-    // A charger that flickers (a loose plug) says so once, not every time:
-    // a second change within 20 s only updates a card still showing.
+    // A moment, as on a phone: plugging in grows the island for two seconds,
+    // the green battery filling to its charge (PowerMoment); unplugging is
+    // quieter and shorter. Battery says when (plugNews: a change the adapter
+    // kept for SETTLE_MS, never the first reading or a reload). A loose plug
+    // says so once: a second change within 20 s only updates one still showing.
     property real powerToldAt: 0
-    Timer {
-        id: powerSettle; interval: 700
-        onTriggered: {
-            const showing = root.card && root.card.key === "power";
+    Connections {
+        target: Battery
+        function onPlugNews(plug) {
+            if (!root.armed) return;
+            const showing = !!root.now && root.now.kind === "power";
             if (!showing && Date.now() - root.powerToldAt < 20000) return;
             root.powerToldAt = Date.now();
-            root.toldDone = !UPower.onBattery && root.holding();
-            root.showPower(4000);
-            powerEstimate.restart();
+            root.toldDone = false;
+            root.sawCharging = Battery.raw.kind === "charging";
+            root.plugMoment(plug);
+        }
+        function onKindChanged() {
+            const k = Battery.kind;
+            if (root.now && root.now.kind === "power" && root.now.plug === "in" && PowerLogic.plugOf(k) === "in" && root.now.label !== PowerLogic.plugMoment(Battery.info, "in").label)
+                root.plugMoment("in");
+            root.chargeDone(k);
         }
     }
-    function showPower(ms) { return showCard(powerCard(), ms); }
-    Timer { id: powerEstimate; interval: 3500; onTriggered: if (root.card && root.card.key === "power") root.showPower(3000) }
+    function plugMoment(plug, ms) {
+        const r = plug === "in" && PowerLogic.plugOf(Battery.info.kind) !== "in" ? Battery.raw : Battery.info;
+        const same = !!now && now.kind === "power" && now.plug === plug;
+        const m = PowerLogic.plugMoment(r, plug);
+        show(Object.assign(m, { tone: Battery.toneOf(r), at: same && m.mark === now.mark ? now.at : Date.now() }), ms || (plug === "in" ? PowerLogic.PLUG_IN_MS : PowerLogic.PLUG_OUT_MS));
+    }
     // Done charging, once each time it's plugged in: to the full, or to the
-    // charge limit (it then runs on power, the battery left alone).
+    // charge limit. Only a charge you watched finish: a shell that started
+    // already holding, or a flicker at the limit (79 ↔ 80 %), isn't news.
     property bool toldDone: false
-    function holding() { return !!battery && (battery.state === UPowerDeviceState.PendingCharge || battery.state === UPowerDeviceState.FullyCharged); }
-    readonly property int powerState: battery ? battery.state : 0
-    // Only a charge you watched finish: it was charging this time on power,
-    // then it held. A shell that started (or restarted) already holding, or a
-    // flicker at the limit (79 ↔ 80 %), isn't news; it said "Charge Limit
-    // Reached" out of nowhere after restarts.
     property bool sawCharging: false
-    onPowerStateChanged: {
-        if (UPower.onBattery) { toldDone = false; sawCharging = false; return; }
-        if (powerState === UPowerDeviceState.Charging) { sawCharging = true; return; }
-        if (!armed || toldDone || !sawCharging || powerSettle.running || !holding() || !battery.isLaptopBattery) return;
+    function chargeDone(k) {
+        if (k === "battery" || k === "none") { toldDone = false; sawCharging = false; return; }
+        if (k === "charging") { sawCharging = true; return; }
+        if (!armed || toldDone || !sawCharging || k !== "plugged") return;
         toldDone = true;
-        const full = powerState === UPowerDeviceState.FullyCharged;
-        showCard(Object.assign(powerCard(), full ? { title: "Fully Charged", state: "Charged", detail: "Running on power" }
-                                                 : { title: "Charge Limit Reached", state: "Charged", detail: "Held at " + pct + "%, running on power" }), 4500);
+        show(Object.assign(PowerLogic.plugMoment(Battery.info, "in"), {
+            label: Battery.info.word === "Charged" ? "Charged" : "Charge limit reached",
+            tone: Battery.toneOf(Battery.info), at: Date.now()
+        }), PowerLogic.PLUG_IN_MS);
     }
 
     // ── Displays: one plugged in or out ──────────────────────────────────
@@ -788,7 +773,6 @@ Singleton {
     }
 
     // ── Low battery (20 %, on battery; 10 % is the Alerts banner) ────────
-    readonly property var battery: UPower.displayDevice
     readonly property int pct: Battery.present ? Battery.pct : 100
     property bool warned: false
     onPctChanged: {

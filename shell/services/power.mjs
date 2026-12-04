@@ -179,12 +179,12 @@ export const LOW = 20;
 
 export const CRITICAL = 10;
 
-/** @typedef {{ kind: string, level: string, pct: number, glyph: string, tone: string, eta: number, word: string }} BatteryInfo */
+/** @typedef {{ kind: string, level: string, pct: number, glyph: string, plug: boolean, tone: string, eta: number, word: string }} BatteryInfo */
 /** @typedef {{ present?: boolean, laptop?: boolean, percentage?: number, state?: string, onBattery?: boolean, timeToFull?: number, timeToEmpty?: number } | null | undefined} BatteryReading */
 /** @typedef {{ shown: BatteryInfo | null, pending: BatteryInfo | null, at: number } | null | undefined} BatteryHold */
 
 /** @type {BatteryInfo} */
-export const NO_BATTERY = Object.freeze({ kind: "none", level: "none", pct: 0, glyph: "", tone: "ink", eta: 0, word: "" });
+export const NO_BATTERY = Object.freeze({ kind: "none", level: "none", pct: 0, glyph: "", plug: false, tone: "ink", eta: 0, word: "" });
 
 /** @param {unknown} value */
 function percent(value) {
@@ -220,7 +220,8 @@ export function battery(reading) {
     const eta = kind === "charging" ? Math.max(0, Number(r.timeToFull) || 0) : kind === "battery" ? Math.max(0, Number(r.timeToEmpty) || 0) : 0;
     return {
         kind, level, pct, eta,
-        glyph: kind === "charging" ? "battery-charging" : kind === "plugged" ? "plug" : levelGlyph(pct, level),
+        glyph: kind === "charging" ? "battery-charging" : levelGlyph(pct, level),
+        plug: kind === "plugged",
         tone: kind === "charging" ? "positive" : level === "critical" ? "critical" : level === "low" ? "caution" : "ink",
         word: kind === "charging" ? "Charging" : kind === "plugged" ? (full ? "Charged" : "Plugged in")
             : level === "critical" ? "Battery very low" : level === "low" ? "Battery low" : "On battery",
@@ -229,15 +230,12 @@ export function battery(reading) {
 
 /** @param {BatteryInfo | null | undefined} info @param {string} place */
 export function shows(info, place) {
-    if (!info || info.kind === "none") return false;
-    if (place !== "minimal") return true;
-    return info.kind !== "battery" || info.level !== "normal";
+    return !!info && info.kind !== "none" && place !== "minimal";
 }
 
 /** @param {BatteryInfo | null | undefined} info @param {string} place */
 export function number(info, place) {
-    if (!info || !shows(info, place)) return false;
-    return place !== "minimal" || info.kind !== "plugged";
+    return shows(info, place);
 }
 
 /** @param {BatteryInfo | null | undefined} info */
@@ -271,4 +269,49 @@ export function settle(held, raw, now, ms = SETTLE_MS) {
         return { shown, pending: raw, at: held.at };
     }
     return { shown, pending: raw, at: now };
+}
+
+export const PLUG_TURN = -45;
+
+export const PLUG_IN_MS = 2000;
+
+export const PLUG_OUT_MS = 1400;
+
+export const PLUG_SCALE = 0.64;
+
+export const PLUG_WIDTH = 0.71;
+
+export const PLUG_HEIGHT = 1.07;
+
+export const PLUG_SAG = 0.044;
+
+/** @param {string | undefined} kind @returns {"in" | "out" | ""} */
+export function plugOf(kind) {
+    return kind === "charging" || kind === "plugged" ? "in" : kind === "battery" ? "out" : "";
+}
+
+/** @typedef {{ told: string, pending: string, at: number } | null | undefined} PlugWatch */
+
+/** @param {PlugWatch} watch @param {string} kind @param {number} now @returns {{ watch: NonNullable<PlugWatch>, fire: string }} */
+export function plugNews(watch, kind, now, ms = SETTLE_MS) {
+    const g = plugOf(kind);
+    if (!watch || !watch.told) return { watch: { told: g, pending: "", at: 0 }, fire: "" };
+    if (!g || g === watch.told) return { watch: { told: watch.told, pending: "", at: 0 }, fire: "" };
+    if (watch.pending === g && now - watch.at >= ms) return { watch: { told: g, pending: "", at: 0 }, fire: g };
+    if (watch.pending === g) return { watch, fire: "" };
+    return { watch: { told: watch.told, pending: g, at: now }, fire: "" };
+}
+
+/** @param {BatteryInfo} info @param {string} plug */
+export function plugMoment(info, plug) {
+    const into = plug === "in";
+    const left = !into ? span(info.eta) : "";
+    return {
+        kind: "power", plug, pct: info.pct, mark: info.glyph,
+        glyph: into ? "plug" : "", turn: into ? PLUG_TURN : 0,
+        label: info.kind === "charging" ? "Charging" : into ? info.word : left ? left + " left" : "On battery",
+        value: info.pct + "%",
+        ring: -1,
+        tone: info.tone,
+    };
 }
