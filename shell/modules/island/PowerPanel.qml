@@ -126,7 +126,7 @@ FocusScope {
             Row {
                 spacing: Theme.s2
                 Label { anchors.verticalCenter: parent.verticalCenter; text: power.uptime; size: Theme.tSub; color: Theme.textTertiary }
-                PowerGlyph { anchors.verticalCenter: parent.verticalCenter; place: "full"; ink: Theme.textSecondary; glyphSize: Theme.sp(Theme.glyphS); textSize: Theme.tSub }
+                PowerGlyph { anchors.verticalCenter: parent.verticalCenter; place: "full"; ink: Theme.textSecondary }
                 Label { visible: Battery.present; anchors.verticalCenter: parent.verticalCenter; text: Battery.status; size: Theme.tSub; color: Theme.textTertiary }
             }
         }

@@ -179,25 +179,18 @@ export const LOW = 20;
 
 export const CRITICAL = 10;
 
-/** @typedef {{ kind: string, level: string, pct: number, glyph: string, plug: boolean, tone: string, eta: number, word: string }} BatteryInfo */
+/** @typedef {{ kind: string, level: string, pct: number, plug: boolean, tone: string, eta: number, word: string }} BatteryInfo */
 /** @typedef {{ present?: boolean, laptop?: boolean, percentage?: number, state?: string, onBattery?: boolean, timeToFull?: number, timeToEmpty?: number } | null | undefined} BatteryReading */
 /** @typedef {{ shown: BatteryInfo | null, pending: BatteryInfo | null, at: number } | null | undefined} BatteryHold */
 
 /** @type {BatteryInfo} */
-export const NO_BATTERY = Object.freeze({ kind: "none", level: "none", pct: 0, glyph: "", plug: false, tone: "ink", eta: 0, word: "" });
+export const NO_BATTERY = Object.freeze({ kind: "none", level: "none", pct: 0, plug: false, tone: "ink", eta: 0, word: "" });
 
 /** @param {unknown} value */
 function percent(value) {
     const n = Number(value);
     if (!Number.isFinite(n) || n < 0) return -1;
     return Math.min(100, Math.round(n > 1 ? n : n * 100));
-}
-
-/** @param {number} pct @param {string} level */
-function levelGlyph(pct, level) {
-    if (level === "critical") return "battery-warning";
-    if (level === "low") return "battery-low";
-    return pct >= 85 ? "battery-full" : pct >= 55 ? "battery-high" : "battery-medium";
 }
 
 /** @param {unknown} secs */
@@ -220,7 +213,6 @@ export function battery(reading) {
     const eta = kind === "charging" ? Math.max(0, Number(r.timeToFull) || 0) : kind === "battery" ? Math.max(0, Number(r.timeToEmpty) || 0) : 0;
     return {
         kind, level, pct, eta,
-        glyph: kind === "charging" ? "battery-charging" : levelGlyph(pct, level),
         plug: kind === "plugged",
         tone: kind === "charging" ? "positive" : level === "critical" ? "critical" : level === "low" ? "caution" : "ink",
         word: kind === "charging" ? "Charging" : kind === "plugged" ? (full ? "Charged" : "Plugged in")
@@ -277,8 +269,6 @@ export const PLUG_CARD_MS = 2500;
 
 export const PLUG_OUT_MS = 1400;
 
-export const PLUG_SCALE = 0.64;
-
 export const PLUG_WIDTH = 0.71;
 
 export const PLUG_HEIGHT = 1.07;
@@ -306,7 +296,7 @@ export function plugNews(watch, kind, now, ms = SETTLE_MS) {
 export function unplugMoment(info) {
     const left = span(info.eta);
     return {
-        kind: "power", plug: "out", pct: info.pct, mark: info.glyph, glyph: "",
+        kind: "power", plug: "out", pct: info.pct, mark: "battery", glyph: "",
         label: left ? left + " left" : "On battery",
         value: info.pct + "%",
         ring: -1,
@@ -321,7 +311,8 @@ export function plugCard(info, how) {
     const left = charging ? span(info.eta) : "";
     return {
         key: "power", plug: "in", done,
-        mark: charging ? "battery-charging" : done ? info.glyph : "plug",
+        mark: charging || done ? "battery" : "plug",
+        charging,
         turn: charging || done ? 0 : PLUG_TURN,
         title: done ? (info.word === "Charged" ? "Charged" : "Charge limit reached") : charging ? "Charging" : info.word,
         state: "Connected",

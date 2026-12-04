@@ -5,7 +5,7 @@ const read = over => P.battery({ present: true, laptop: true, percentage: 0.62, 
 
 test('charging is the green battery with a bolt and its number; nothing in the minimal notch', () => {
   const b = read({ state: 'charging', onBattery: false, timeToFull: 2400 });
-  expect(b).toMatchObject({ kind: 'charging', glyph: 'battery-charging', plug: false, tone: 'positive', pct: 62, eta: 2400, word: 'Charging' });
+  expect(b).toMatchObject({ kind: 'charging', plug: false, tone: 'positive', pct: 62, eta: 2400, word: 'Charging' });
   expect(P.shows(b, 'full')).toBe(true);
   expect(P.number(b, 'full')).toBe(true);
   expect(P.shows(b, 'minimal')).toBe(false);
@@ -15,16 +15,15 @@ test('charging is the green battery with a bolt and its number; nothing in the m
 
 test('100 % plugged in is still the battery, with the plug beside it, white, "Charged"', () => {
   const b = read({ percentage: 1, state: 'full', onBattery: false });
-  expect(b).toMatchObject({ kind: 'plugged', glyph: 'battery-full', plug: true, tone: 'ink', pct: 100, word: 'Charged', eta: 0 });
+  expect(b).toMatchObject({ kind: 'plugged', plug: true, tone: 'ink', pct: 100, word: 'Charged', eta: 0 });
   expect(P.shows(b, 'minimal')).toBe(false);
   expect(P.number(b, 'minimal')).toBe(false);
   expect(P.number(b, 'full')).toBe(true);
 });
 
-test('held at a charge limit of 80 % is plugged in, not charging: its level glyph and the plug', () => {
+test('held at a charge limit of 80 % is plugged in, not charging: the battery at its level and the plug', () => {
   const b = read({ percentage: 0.8, state: 'pending-charge', onBattery: false });
-  expect(b).toMatchObject({ kind: 'plugged', glyph: 'battery-high', plug: true, tone: 'ink', pct: 80, word: 'Plugged in' });
-  expect(read({ percentage: 0.4, state: 'pending-charge', onBattery: false }).glyph).toBe('battery-medium');
+  expect(b).toMatchObject({ kind: 'plugged', plug: true, tone: 'ink', pct: 80, word: 'Plugged in' });
   expect(P.detail(b)).toBe('80% · Plugged in');
   expect(P.status(b)).toBe('Plugged in');
 });
@@ -35,22 +34,20 @@ test('a firmware discharging on power to its limit still reads plugged in', () =
 
 test('on battery and normal: shown where battery always is, nothing in the minimal notch', () => {
   const b = read({ timeToEmpty: 3 * 3600 + 20 * 60 });
-  expect(b).toMatchObject({ kind: 'battery', level: 'normal', glyph: 'battery-high', plug: false, tone: 'ink' });
+  expect(b).toMatchObject({ kind: 'battery', level: 'normal', plug: false, tone: 'ink' });
   expect(P.shows(b, 'full')).toBe(true);
   expect(P.shows(b, 'minimal')).toBe(false);
   expect(P.number(b, 'minimal')).toBe(false);
   expect(P.detail(b)).toBe('62% · On battery · 3 h 20 min left');
-  expect(read({ percentage: 0.9 }).glyph).toBe('battery-full');
-  expect(read({ percentage: 0.3 }).glyph).toBe('battery-medium');
 });
 
 test('low is amber at 20 %, critical is red at 10 %; the moment and the banner say so, not the minimal notch', () => {
   const low = read({ percentage: 0.2 });
-  expect(low).toMatchObject({ level: 'low', tone: 'caution', glyph: 'battery-low', word: 'Battery low' });
+  expect(low).toMatchObject({ level: 'low', tone: 'caution', word: 'Battery low' });
   expect(P.number(low, 'full')).toBe(true);
   expect(P.shows(low, 'minimal')).toBe(false);
   const crit = read({ percentage: 0.1 });
-  expect(crit).toMatchObject({ level: 'critical', tone: 'critical', glyph: 'battery-warning', word: 'Battery very low' });
+  expect(crit).toMatchObject({ level: 'critical', tone: 'critical', word: 'Battery very low' });
   expect(read({ percentage: 0.21 }).level).toBe('normal');
   expect(read({ percentage: 0.11 }).level).toBe('low');
 });
@@ -117,7 +114,7 @@ test('a plug held at its limit lands once the wait is over', () => {
   expect(h.pending).toBe(null);
 });
 
-test('flapping between power and battery inside the wait keeps the glyph still', () => {
+test('flapping between power and battery inside the wait keeps the battery still', () => {
   const chg = read({ state: 'charging', onBattery: false }), bat = read({});
   let h = { shown: chg, pending: null, at: 0 };
   for (let t = 0; t < 2000; t += 200) {
@@ -137,22 +134,22 @@ test('the charge moving inside one state updates at once', () => {
 
 test('plugging in is a card: the charging battery or the upright plug, "Connected", the ring at the charge, the time only when UPower gives one', () => {
   const chg = P.plugCard(read({ state: 'charging', onBattery: false, timeToFull: 2400 }), 'in');
-  expect(chg).toEqual({ key: 'power', plug: 'in', done: false, mark: 'battery-charging', turn: 0, title: 'Charging', state: 'Connected', detail: 'Full in 40 min', battery: 0.62 });
+  expect(chg).toEqual({ key: 'power', plug: 'in', done: false, mark: 'battery', charging: true, turn: 0, title: 'Charging', state: 'Connected', detail: 'Full in 40 min', battery: 0.62 });
   expect(P.plugCard(read({ state: 'charging', onBattery: false, timeToFull: 0 }), 'in').detail).toBe('');
-  expect(P.plugCard(read({ percentage: 0.8, state: 'pending-charge', onBattery: false }), 'in')).toMatchObject({ title: 'Plugged in', state: 'Connected', detail: '', mark: 'plug', turn: P.PLUG_TURN, battery: 0.8 });
+  expect(P.plugCard(read({ percentage: 0.8, state: 'pending-charge', onBattery: false }), 'in')).toMatchObject({ title: 'Plugged in', state: 'Connected', detail: '', mark: 'plug', charging: false, turn: P.PLUG_TURN, battery: 0.8 });
   expect(P.plugCard(read({ percentage: 1, state: 'full', onBattery: false }), 'in')).toMatchObject({ title: 'Charged', battery: 1 });
 });
 
 test('a charge you watched finish is the same card: "Charged" at the full, "Charge limit reached" held below it', () => {
-  expect(P.plugCard(read({ percentage: 1, state: 'full', onBattery: false }), 'done')).toMatchObject({ title: 'Charged', done: true, mark: 'battery-full', turn: 0, detail: '' });
-  expect(P.plugCard(read({ percentage: 0.8, state: 'pending-charge', onBattery: false }), 'done')).toMatchObject({ title: 'Charge limit reached', mark: 'battery-high', battery: 0.8 });
+  expect(P.plugCard(read({ percentage: 1, state: 'full', onBattery: false }), 'done')).toMatchObject({ title: 'Charged', done: true, mark: 'battery', charging: false, turn: 0, detail: '' });
+  expect(P.plugCard(read({ percentage: 0.8, state: 'pending-charge', onBattery: false }), 'done')).toMatchObject({ title: 'Charge limit reached', mark: 'battery', battery: 0.8 });
 });
 
-test('unplugging stays a quiet moment: the time left (or "On battery"), the level and its glyph, shorter than the card', () => {
+test('unplugging stays a quiet moment: the time left (or "On battery"), the level in the drawn battery, shorter than the card', () => {
   const out = P.unplugMoment(read({ timeToEmpty: 3 * 3600 + 20 * 60 }));
-  expect(out).toMatchObject({ kind: 'power', plug: 'out', glyph: '', label: '3 h 20 min left', value: '62%', mark: 'battery-high', ring: -1 });
+  expect(out).toMatchObject({ kind: 'power', plug: 'out', glyph: '', label: '3 h 20 min left', value: '62%', mark: 'battery', pct: 62, ring: -1 });
   expect(P.unplugMoment(read({})).label).toBe('On battery');
-  expect(P.unplugMoment(read({ percentage: 0.15 }))).toMatchObject({ mark: 'battery-low', tone: 'caution' });
+  expect(P.unplugMoment(read({ percentage: 0.15 }))).toMatchObject({ mark: 'battery', pct: 15, tone: 'caution' });
   expect(P.PLUG_OUT_MS).toBeLessThan(P.PLUG_CARD_MS);
 });
 

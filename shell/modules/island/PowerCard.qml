@@ -12,6 +12,7 @@ Item {
     readonly property real ringSize: Theme.sp(Theme.cardRingSize)
     readonly property real tileSize: ringSize + Theme.s2
     readonly property real dotSize: Theme.sp(6)
+    readonly property bool drawsPlug: !!item && item.mark === "plug"
     readonly property real stateW: dotSize + stateRow.spacing + stateLabel.implicitWidth
     readonly property real besideW: detailBeside.text === "" ? 0 : stateRow.spacing + detailBeside.implicitWidth
     readonly property real wordsNeed: Math.max(title.implicitWidth, stateW + besideW)
@@ -74,12 +75,26 @@ Item {
         radius: width / 2
         color: Theme.platter
         Icon {
+            visible: card.drawsPlug
             anchors.centerIn: parent
-            name: card.item ? card.item.mark || "" : ""
+            name: "plug"
             turn: card.item ? card.item.turn || 0 : 0
             ink: card.item && card.item.turn ? Battery.plugInk : Qt.size(1, 1)
             size: Theme.sp(Theme.glyphXL)
             color: Theme.textPrimary
+            opacity: Math.min(1, land.value * 2)
+            scale: 0.6 + 0.4 * land.value
+        }
+        BatteryIcon {
+            visible: !card.drawsPlug
+            x: Math.round((tile.width - bodyW) / 2)
+            anchors.verticalCenter: parent.verticalCenter
+            bodyH: Theme.sp(Theme.batteryCardH)
+            pct: Math.max(0, fill.value) * 100
+            numbered: false
+            charging: !!card.item && !!card.item.charging
+            tone: charging ? Theme.positive : Theme.textPrimary
+            glides: false
             opacity: Math.min(1, land.value * 2)
             scale: 0.6 + 0.4 * land.value
         }

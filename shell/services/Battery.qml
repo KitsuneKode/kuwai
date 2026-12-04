@@ -73,7 +73,6 @@ Singleton {
     readonly property bool onBattery: info.kind === "battery"
     readonly property bool low: info.level === "low" || info.level === "critical"
     readonly property bool critical: info.level === "critical"
-    readonly property string glyph: info.glyph
     readonly property string word: info.word
     readonly property string detail: PowerLogic.detail(info)
     readonly property string status: PowerLogic.status(info)
@@ -83,7 +82,6 @@ Singleton {
              : i.tone === "caution" ? Theme.caution : Theme.textPrimary;
     }
     readonly property real plugTurn: PowerLogic.PLUG_TURN
-    readonly property real plugScale: PowerLogic.PLUG_SCALE
     readonly property real plugWidth: PowerLogic.PLUG_WIDTH
     readonly property size plugInk: Qt.size(PowerLogic.PLUG_WIDTH, PowerLogic.PLUG_HEIGHT)
     readonly property real plugSag: PowerLogic.PLUG_SAG

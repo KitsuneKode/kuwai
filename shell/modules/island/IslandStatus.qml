@@ -116,14 +116,14 @@ Row {
         opacity: status.batteryAside ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         anchors.verticalCenter: parent.verticalCenter
-        width: batGlyph.implicitWidth; height: Math.max(14, batGlyph.implicitHeight)
+        width: batGlyph.implicitWidth; height: batGlyph.implicitHeight
         PowerGlyph {
             id: batGlyph
             anchors.verticalCenter: parent.verticalCenter
             place: "full"
             ink: status.tint
             shownPct: status.shownPct
-            tintNumber: !status.overPicture
+            overPicture: status.overPicture
         }
         HoverHandler { id: batHover; cursorShape: status.bar ? Qt.PointingHandCursor : Qt.ArrowCursor }
         TapHandler { enabled: !!status.bar; acceptedButtons: status.showBluetooth ? Qt.LeftButton | Qt.RightButton : Qt.RightButton; onTapped: (p, b) => { if (b === Qt.RightButton) batMenu.open = !batMenu.open; else Notifs.openControls("", "pointer", status.bar.screenName); } }

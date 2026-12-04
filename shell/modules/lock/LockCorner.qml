@@ -3,8 +3,8 @@
 // and the battery (IslandStatus, the island's own). It arrives from the
 // right a beat after the screen does; `shown` (0–1) drives it.
 //
-// Plugging in is a moment, as on an iPhone: the number counts from empty to
-// the charge beside the battery (green while charging), and a ring pings out of
+// Plugging in is a moment, as on an iPhone: the fill and the number in it count
+// from empty to the charge (green while charging), and a ring pings out of
 // it twice.
 import QtQuick
 import QtQuick.Effects
