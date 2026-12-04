@@ -107,6 +107,8 @@ FocusScope {
         { name: "Settings", sub: "Bar, clock, notifications, motion", glyph: "\u{f0493}", run: () => Qt.callLater(() => Island.open("settings", Island.screen, "key")), keep: true },
         { name: "Themes", sub: "Switch the theme or the wallpaper", glyph: "\u{f03d8}", run: () => Qt.callLater(() => { Island.themeMode = "themes"; Island.open("theme", Island.screen, "key"); }), keep: true },
         { name: "System", sub: "CPU, memory by app, GPU, ports, game mode", also: "vitals", glyph: "\u{f0ee0}", run: () => Qt.callLater(() => Island.open("system", Island.screen, "key")), keep: true },
+        { name: "Screen Time", sub: "Today and this week, by app", also: "usage time spent apps focus work", glyph: "\u{f0954}", run: () => Qt.callLater(() => Island.openSystem("screentime")), keep: true },
+        { name: "Activity", sub: "Memory and CPU by app · stop an app", also: "task manager processes monitor", glyph: "\u{f0ee0}", run: () => Qt.callLater(() => Island.openSystem("activity")), keep: true },
         { name: "Keyboard shortcuts", was: "Keyboard Shortcuts", sub: "Every Hyprland and kuwai shortcut", glyph: "\u{f030c}", run: () => Qt.callLater(() => Island.open("keys", Island.screen, "key")), keep: true },
         { name: "Calendar", sub: "This month", glyph: "\u{f00ed}", run: () => Qt.callLater(() => Island.open("calendar", Island.screen, "key")), keep: true },
         { name: "Timers", sub: "Running timers · or type 10 min tea", also: "countdown stopwatch", glyph: "\u{f13ab}", run: () => Qt.callLater(() => Island.openCalendar("timers")), keep: true },

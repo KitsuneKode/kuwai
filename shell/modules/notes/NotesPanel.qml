@@ -40,14 +40,18 @@ Scope {
     property Item newField: null
     signal docReplaced(bool keep)
 
+    property var carets: ({})
+    property bool resumeNext: false
     onOpenChanged: {
         if (open) {
             query = "";
             sel = 0;
             picking = false;
+            resumeNext = true;
             load(Notes.owns(activePath) ? activePath : Notes.file, true);
         } else {
             flush();
+            if (editor && docReady) carets[activePath] = { row: editor.cur, pos: editor.caret() };
         }
     }
     onShownNotesChanged: sel = Math.max(0, Math.min(sel, shownNotes.length - 1))
@@ -73,6 +77,9 @@ Scope {
         savedText = text;
         docReady = true;
         docReplaced(!!keep);
+        const at = resumeNext ? carets[activePath] : null;
+        resumeNext = false;
+        if (at && editor && open) Qt.callLater(() => { if (root.editor && root.open) root.editor.place(at.row, at.pos); });
     }
     function edited() {
         if (!docReady) return;

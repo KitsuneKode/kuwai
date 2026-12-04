@@ -3167,6 +3167,27 @@
    ]
   },
   {
+   "id": "launcher/screentime",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "screen ti"
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "screen ti"
+    ]
+   ]
+  },
+  {
    "id": "launcher/packages",
    "name": "launcher",
    "panel": "LauncherPanel",

@@ -222,7 +222,10 @@ FocusScope {
         goal = Object.assign({ row: cur, pos: 0 }, goal && goal.row === cur ? goal : {}, { focus: true });
         list.currentIndex = cur;
     }
-    onReadyChanged: if (!ready && live && !goal) goal = { row: cur, pos: caret() }
+    onReadyChanged: {
+        if (!ready) { if (live && !goal) goal = { row: cur, pos: caret() }; }
+        else if (live && goal) apply(live);
+    }
     function reveal(input) {
         if (input !== live || !input.activeFocus) return;
         const r = input.mapToItem(list.contentItem, input.cursorRectangle.x, input.cursorRectangle.y);
@@ -506,6 +509,10 @@ FocusScope {
         if (!blockSel) {
             if (keys && keys(e)) return true;
             focusCaret();
+            if (live && ready && !ctrl && !alt && e.text.length > 0 && e.text.charCodeAt(0) >= 32 && e.text !== "\u007f") {
+                live.insert(live.cursorPosition, e.text);
+                return true;
+            }
             return false;
         }
         if (k === Qt.Key_Escape) { place(focusRow, rows[focusRow].raw.length); return true; }
