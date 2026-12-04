@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   MODES, OVERLAYS, parentOf, toggle, leave, surfaces, overlayCount, holdsOpen, route, escapeStep,
-  empty, hold, held, visible, withoutPins, withPins, canUndo, undo, commit, markGone, prune, toState, fromState, keysOf, parseReaperRecording, reaperCmdlineAlive, pick, stepKey, shelfX, followScroll,
+  empty, hold, held, visible, withoutPins, withPins, canUndo, undo, commit, markGone, prune, toState, fromState, keysOf, parseReaperRecording, recordedSeconds, recordClock, reaperCmdlineAlive, pick, stepKey, shelfX, followScroll,
 } from "../../shell/services/clipstate.mjs";
 
 const UNDO = 5000;
@@ -269,17 +269,65 @@ describe("undo for delete", () => {
   });
 
   test("parseReaperRecording parses extended and legacy markers", () => {
-    const ext = parseReaperRecording("vid-123\t1796215000\tDP-3\t4242\n", 1796215010);
-    expect(ext).toEqual({ active: true, id: "vid-123", since: 1796215000, target: "DP-3", pid: "4242" });
+    const four = parseReaperRecording("vid-123\t1796215000\tDP-3\t4242\n", 1796215010);
+    expect(four).toEqual({ active: true, id: "vid-123", since: 1796215000, target: "DP-3", pid: "4242", paused: false,
+      pausedTotalMs: 0, pausedSince: 0, screens: [], mode: "display" });
 
     const legacy = parseReaperRecording("vid-old\n", 1796215010);
-    expect(legacy).toEqual({ active: true, id: "vid-old", since: 1796215010, target: "", pid: "" });
+    expect(legacy).toEqual({ active: true, id: "vid-old", since: 1796215010, target: "", pid: "", paused: false,
+      pausedTotalMs: 0, pausedSince: 0, screens: [], mode: "" });
 
     const badPid = parseReaperRecording("vid-1\t1796215000\tarea\t../evil\n", 1796215010);
     expect(badPid.pid).toBe("");
 
-    expect(parseReaperRecording("", 100)).toEqual({ active: false, id: "", since: 0, target: "", pid: "" });
+    expect(parseReaperRecording("", 100)).toEqual({ active: false, id: "", since: 0, target: "", pid: "", paused: false,
+      pausedTotalMs: 0, pausedSince: 0, screens: [], mode: "" });
+  });
 
+  test("parseReaperRecording reads the nine-field marker: pause, the monitor and the mode", () => {
+    const r = parseReaperRecording("v\t1796215000\tthe active screen\t4242\t1\t12500\teDP-1\tfollow\t1796215060\n", 1796215100);
+    expect(r).toEqual({ active: true, id: "v", since: 1796215000, target: "the active screen", pid: "4242", paused: true,
+      pausedTotalMs: 12500, pausedSince: 1796215060, screens: ["eDP-1"], mode: "follow" });
+    expect(recordedSeconds(r, 1796215100)).toBe(47.5);
+
+    const running = parseReaperRecording("v\t1796215000\tDP-3\t4242\t0\t2000\tDP-3\tdisplay\t0", 1796215100);
+    expect(running.paused).toBe(false);
+    expect(running.pausedSince).toBe(0);
+    expect(recordedSeconds(running, 1796215100)).toBe(98);
+
+    const fivePaused = parseReaperRecording("v\t1796215000\tDP-3\t4242\t1", 1796215030);
+    expect(fivePaused.paused).toBe(true);
+    expect(fivePaused.pausedSince).toBe(1796215030);
+    expect(recordedSeconds(fivePaused, 1796215090)).toBe(30);
+
+    const many = parseReaperRecording("v\t1\tx\t\t0\t\tDP-3, eDP-1,../x,\tregion\t", 5);
+    expect(many.screens).toEqual(["DP-3", "eDP-1"]);
+    expect(many.mode).toBe("region");
+
+    expect(parseReaperRecording("v\t1\tan area\t9", 5).mode).toBe("region");
+    expect(parseReaperRecording("v\t1\ta window\t9", 5).mode).toBe("window");
+    expect(parseReaperRecording("v\t1\tDP-3\t9\t0\t-4\t\tsideways", 5)).toMatchObject({ pausedTotalMs: 0, mode: "display" });
+  });
+
+  test("fractional seconds keep the clock from jumping on resume", () => {
+    const r = parseReaperRecording("v\t1796215000.25\tDP-3\t1\t1\t1500\tDP-3\tdisplay\t1796215010.75", 1796215100);
+    expect(r.since).toBe(1796215000.25);
+    expect(r.pausedSince).toBe(1796215010.75);
+    expect(recordedSeconds(r, 1796215100)).toBeCloseTo(9, 6);
+    const resumed = parseReaperRecording("v\t1796215000.25\tDP-3\t1\t0\t3500.5\tDP-3\tdisplay\t0", 1796215100);
+    expect(recordedSeconds(resumed, 1796215012.7505)).toBeCloseTo(9, 3);
+  });
+
+  test("recordClock counts minutes, then hours", () => {
+    expect(recordClock(0)).toBe("0:00");
+    expect(recordClock(59.9)).toBe("0:59");
+    expect(recordClock(754)).toBe("12:34");
+    expect(recordClock(3723)).toBe("1:02:03");
+    expect(recordClock(-5)).toBe("0:00");
+    expect(recordedSeconds({ since: 0 }, 10)).toBe(0);
+  });
+
+  test("reaperCmdlineAlive knows the recorder", () => {
     expect(reaperCmdlineAlive("/usr/bin/gpu-screen-recorder\0-w\0DP-3")).toBe(true);
     expect(reaperCmdlineAlive("")).toBe(false);
     expect(reaperCmdlineAlive("/usr/bin/bash\0-c\0sleep 10")).toBe(false);

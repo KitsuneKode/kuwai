@@ -306,19 +306,48 @@ export function keysOf(b) {
     return out;
 }
 
-/** @param {string} raw @param {number} nowSec @returns {{ active: boolean, id: string, since: number, target: string, pid: string }} */
+/** @typedef {{ active: boolean, id: string, since: number, target: string, pid: string, paused: boolean,
+ *   pausedTotalMs: number, pausedSince: number, screens: string[], mode: string }} ReaperRecording */
+
+const REAPER_MODES = ["display", "region", "window", "follow"];
+const REAPER_TARGET_MODES = /** @type {Record<string, string>} */ ({ "an area": "region", "a window": "window", "the active screen": "follow" });
+
+/** @param {string} raw @param {number} nowSec @returns {ReaperRecording} */
 export function parseReaperRecording(raw, nowSec) {
+    const none = { active: false, id: "", since: 0, target: "", pid: "", paused: false, pausedTotalMs: 0, pausedSince: 0, screens: [], mode: "" };
     const line = String(raw || "").trim().split("\n")[0] || "";
-    if (!line) return { active: false, id: "", since: 0, target: "", pid: "" };
-    const f = line.split("\t");
-    const id = (f[0] || "").trim();
-    if (!id) return { active: false, id: "", since: 0, target: "", pid: "" };
-    const parsedSince = f.length >= 2 ? Number(f[1]) : NaN;
-    const since = Number.isFinite(parsedSince) && parsedSince > 0 ? parsedSince : nowSec;
-    const target = f.length >= 3 ? f[2].trim() : "";
-    const rawPid = f.length >= 4 ? f[3].trim() : "";
-    const pid = /^[0-9]+$/.test(rawPid) ? rawPid : "";
-    return { active: true, id: id, since: since, target: target, pid: pid };
+    if (!line) return none;
+    const f = line.split("\t").map(x => x.trim());
+    const id = f[0] || "";
+    if (!id) return none;
+    const num = (/** @type {number} */ i) => { const v = Number(f[i]); return f.length > i && f[i] !== "" && Number.isFinite(v) ? v : NaN; };
+    const parsedSince = num(1);
+    const since = parsedSince > 0 ? parsedSince : nowSec;
+    const target = f[2] || "";
+    const pid = /^[0-9]+$/.test(f[3] || "") ? f[3] : "";
+    const paused = f[4] === "1";
+    const total = num(5);
+    const screens = (f[6] || "").split(",").map(x => x.trim()).filter(x => /^[A-Za-z0-9._-]{1,64}$/.test(x));
+    const mode = REAPER_MODES.indexOf(f[7] || "") >= 0 ? f[7] : (REAPER_TARGET_MODES[target] || (target ? "display" : ""));
+    const pausedAt = num(8);
+    return { active: true, id: id, since: since, target: target, pid: pid, paused: paused,
+        pausedTotalMs: total >= 0 ? total : 0,
+        pausedSince: paused ? (pausedAt > 0 ? pausedAt : nowSec) : 0,
+        screens: screens, mode: mode };
+}
+
+/** Seconds recorded so far: paused time left out, frozen while paused.
+ * @param {{ since: number, paused?: boolean, pausedSince?: number, pausedTotalMs?: number }} r @param {number} nowSec @returns {number} */
+export function recordedSeconds(r, nowSec) {
+    if (!r || !(r.since > 0)) return 0;
+    const end = r.paused && (r.pausedSince || 0) > 0 ? /** @type {number} */ (r.pausedSince) : nowSec;
+    return Math.max(0, end - r.since - (r.pausedTotalMs || 0) / 1000);
+}
+
+/** @param {number} secs @returns {string} */
+export function recordClock(secs) {
+    const s = Math.max(0, Math.floor(secs || 0)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, "0");
+    return h > 0 ? h + ":" + String(m).padStart(2, "0") + ":" + ss : m + ":" + ss;
 }
 
 /** @param {string} cmdline @returns {boolean} */

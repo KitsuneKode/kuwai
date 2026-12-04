@@ -382,6 +382,44 @@ that choice); `dictation/pill-listening` and `dictation/pill-card` show the
 notch staying quiet while the pill has the take, and `island/budget*` the
 resting notch's two marks and `+N`.
 
+## A screen recording
+
+A recording made with Reaper reaches the island through
+`$XDG_RUNTIME_DIR/reaper/recording.active`, one tab-separated line: id, since
+(epoch seconds, may be fractional), target, recorder pid, then paused (0/1),
+paused total (ms), the monitor(s) being recorded (connectors, commas between
+several; it changes when a take follows the active screen), mode
+(display, region, window, follow) and paused since (epoch seconds, 0 while
+running). The first four alone still work (`parseReaperRecording`,
+`shell/services/clipstate.mjs`). While the shell runs it owns
+`$XDG_RUNTIME_DIR/reaper/host-ui`: `kuwai <pid>`, `started <start time of that
+pid, in clock ticks, as /proc/<pid>/stat field 22>`, `controls 1|0` (whether
+some screen can show the controls now); Reaper hides its own pill while that
+names a live shell, and shows it again when `controls` is 0.
+
+The recorder films whole monitors, so a monitor being recorded shows only a
+red dot in the island; the time, pause and stop sit beside the island on the
+other monitors (`RecordSatellite`, seated by `IslandBar` on the right as
+dictation's is on the left; which screen shows what is `recordShow`,
+`shell/services/recordSeat.mjs`). With one monitor, or a take that follows the
+active screen, they come out while the pointer reaches for the island. Settings
+(Recording controls, under Screen recording) changes that. The scenes `record/*` stage each
+state: the dot, the satellite, paused, saving, a follow switch, one monitor at
+rest and reached for, and an hour-long take over two monitors.
+
+The dot is red and breathes while recording, orange and steady while paused,
+dim while the take is saved. Music on a recorded monitor keeps showing; with
+the island split it moves to its capsule, as it does for a timer. Locking the
+session pauses a running take (`lockStep`) and the satellite says "Paused while
+locked" in orange until a resume by hand (the satellite or Super+Shift+Alt+Space);
+unlocking doesn't resume, and a take paused before the lock keeps its plain
+label. Pause and resume call Reaper's `pause` and `resume`, and only when field
+five of `recording.active` isn't already the wanted state (`pauseArgs`); a
+Reaper without `resume` (it answers exit 2) gets its older `pause`, a toggle,
+which that check makes safe.
+Scenes: `record/locked-away`, `record/locked-here`, `record/locked-resumed`,
+`record/locked-resumed-paused`.
+
 ## The known list
 
 `tests/ui/rehearsal-known.txt` holds faults that exist and are not fixed yet.

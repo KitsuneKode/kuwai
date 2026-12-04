@@ -680,20 +680,15 @@ Scope {
     }
     Timer { id: toastTimer; interval: 1900; onTriggered: root.toasting = false }
 
-    // Recording (bin/kuwai-rec, state in the Clipboard service): the pill holds
-    // a red dot, the time and a stop button while it lasts; after a stop it
-    // shows "Recording saved" with a frame of it for a few seconds.
-    readonly property bool recording: Clipboard.recSince > 0
+    // Recording (state in the Clipboard service): the island's dot and
+    // RecordSatellite show it; after a stop the pill shows "Recording saved".
     readonly property bool saved: Clipboard.recSaved !== null
     readonly property bool setup: Clipboard.recordSetup
     // The island is open as the shelf (Super+V) or the recording setup.
     readonly property bool expanded: open || setup
-    property real nowSec: Date.now() / 1000
-    Timer { running: root.recording; interval: 250; repeat: true; triggeredOnStart: true; onTriggered: root.nowSec = Date.now() / 1000 }
     function elapsed(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
     // A copied image's pill: a click opens it in Satty to annotate.
     function pillClicked() {
-        if (recording) { Clipboard.stopRecording(); return; }
         if (saved) { Apps.open(Clipboard.recSaved.path); Clipboard.recSaved = null; return; }
         const e = toastEntry;
         if (e && e.kind === "image") {
@@ -708,10 +703,10 @@ Scope {
     }
 
     // pill: 0 gone → 1 there (it swells out of a dot). melt: 0 pill → 1 shelf.
-    Spring { id: pill; tier: Theme.springFast; epsilon: 0.002; target: root.expanded || root.toasting || root.recording || root.saved || melt.value > 0.02 ? 1 : 0 }
+    Spring { id: pill; tier: Theme.springFast; epsilon: 0.002; target: root.expanded || root.toasting || root.saved || melt.value > 0.02 ? 1 : 0 }
     Spring { id: melt; tier: root.expanded ? Theme.surfaceKeyIn : Theme.surfaceKeyOut; epsilon: 0.001; target: root.expanded ? 1 : 0 }
     Spring { id: read; tier: root.reading ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.001; target: root.open && root.reading ? 1 : 0 }
-    readonly property bool shownAtAll: expanded || toasting || recording || saved || pill.value > 0.003 || melt.value > 0.003
+    readonly property bool shownAtAll: expanded || toasting || saved || pill.value > 0.003 || melt.value > 0.003
     readonly property var hostScreen: expanded ? (Clipboard.screen || Quickshell.screens[0]) : (toastScreen || Clipboard.screen || Quickshell.screens[0])
 
     // The shelf, Quick Look and the recording setup are built when the
@@ -805,10 +800,9 @@ Scope {
             // The chip states (just copied, recording, saved) have their own
             // width; opening and closing the shelf go straight from and back to
             // the island's own shape, with no label pill in between.
-            readonly property bool chip: root.toasting || root.recording || root.saved
+            readonly property bool chip: root.toasting || root.saved
             readonly property real pillW: !chip ? (inIsland ? islandW : 180)
                 : root.saved && !root.toasting ? savedRow.implicitWidth + 30
-                : root.recording && !root.toasting ? recRow.implicitWidth + 30
                 : Math.max(170, Math.min(470, toastRow.implicitWidth + 36))
             // With the island bar, the clipboard *is* the island growing: it
             // starts from the island's own width, height and corners.
@@ -830,7 +824,7 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: up && root.expanded && !Island.authShowing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             mask: Region {
-                item: win.up && (root.expanded || root.toasting || root.recording || root.saved) ? frame : null
+                item: win.up && (root.expanded || root.toasting || root.saved) ? frame : null
                 Region { item: win.up && root.expanded && win.dragClosing ? dragMask : null }
             }
 
@@ -1014,45 +1008,6 @@ Scope {
                     }
                 }
 
-                // ── Pill: recording (Skiper's island: dot, time, label, stop) ──
-                Row {
-                    id: recRow
-                    anchors.centerIn: parent
-                    spacing: 10
-                    opacity: root.recording && !root.toasting && !root.saved ? Math.max(0, 1 - win.m * 4) : 0
-                    visible: opacity > 0.01
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 9; height: 9; radius: 4.5
-                        color: Theme.red
-                        SequentialAnimation on opacity {
-                            running: recRow.visible && root.recording && !Theme.reduceMotion
-                            loops: Animation.Infinite
-                            NumberAnimation { to: 0.35; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                            NumberAnimation { to: 1; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                        }
-                    }
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: root.elapsed(root.nowSec - Clipboard.recSince); size: Theme.tBody; rounded: true; weight: Theme.wSemibold; color: Theme.red; tabular: true }
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: "Screen Recording"; size: Theme.tBody; weight: Theme.wMedium }
-                    // Stop: a red square in a ring that sweeps once a second.
-                    Item {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 26; height: 26
-                        Rectangle { anchors.fill: parent; radius: 13; color: "transparent"; border.width: 2; border.color: Theme.edge(2) }
-                        Canvas {
-                            id: sweep
-                            anchors.fill: parent
-                            property real f: (root.nowSec - Clipboard.recSince) % 1
-                            onFChanged: if (recRow.visible) requestPaint()
-                            onPaint: {
-                                const c = getContext("2d"); c.reset();
-                                c.strokeStyle = Theme.red; c.lineWidth = 2; c.lineCap = "round";
-                                c.beginPath(); c.arc(13, 13, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, f)); c.stroke();
-                            }
-                        }
-                        Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 3; color: Theme.red }
-                    }
-                }
                 // ── Pill: recording saved ────────────────────────────────
                 Row {
                     id: savedRow
@@ -1081,7 +1036,6 @@ Scope {
                 // Screen readers: the shelf is the clipboard; the pill is the button it is.
                 Accessible.role: root.expanded ? Accessible.Pane : Accessible.Button
                 Accessible.name: root.expanded ? "Clipboard"
-                    : root.recording ? "Stop screen recording"
                     : root.saved ? "Recording saved, open it"
                     : root.toastEntry && root.toastEntry.kind === "image" ? "Copied image, annotate it"
                     : "Copied, open the clipboard"

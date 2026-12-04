@@ -35,6 +35,7 @@ import "islandMorph.mjs" as Morph
 import "islandGestures.mjs" as IslandGestures
 import "wheelFlick.mjs" as Flick
 import "../../services/dictationLive.mjs" as DL
+import "../../services/recordSeat.mjs" as RecordSeat
 
 Scope {
     id: root
@@ -255,7 +256,25 @@ Scope {
             readonly property bool voxSplit: voxStage.mode === "split"
             readonly property real voxNeedW: 2 * (targetW / 2 + 14 + Theme.s2 + voxSat.naturalW + Theme.s4)
             readonly property string voxSeat: !showBar ? "alone" : voxNeedW <= screenW ? "beside" : "below"
-            implicitWidth: Math.max(maxWinW, voxSplit || voxSat.out ? Math.min(screenW, voxNeedW) : 0)
+            readonly property bool recHere: Clipboard.recordedOn.indexOf(screenName) >= 0
+            readonly property var recSeatFacts: ({ here: recHere, anyFree: Clipboard.recAnyFree, follow: Clipboard.recMode === "follow",
+                controls: Settings.recordControls, bare: !showBar, away: Saver.showing || Saver.locked || Saver.screensOff })
+            readonly property string recShow: RecordSeat.recordShow(Object.assign({ recording: Clipboard.recSince > 0, reach: recReach }, recSeatFacts))
+            readonly property bool recCanControl: !screenFullscreen && RecordSeat.recordShow(Object.assign({ recording: true, reach: true }, recSeatFacts)) === "satellite"
+            onRecCanControlChanged: Clipboard.reportControls(screenName, recCanControl)
+            QtObject {
+                Component.onCompleted: Clipboard.reportControls(win.screenName, win.recCanControl)
+                Component.onDestruction: Clipboard.reportControls(win.screenName, false)
+            }
+            readonly property bool recReaching: near || hovered || recSat.hovered
+            property bool recReach: false
+            onRecReachingChanged: { if (recReaching) { recReachOff.stop(); recReach = true; } else recReachOff.restart(); }
+            Timer { id: recReachOff; interval: 450; onTriggered: if (!win.recReaching) win.recReach = false }
+            readonly property bool recHold: recSat.out && recReach
+            readonly property bool recOut: recShow === "satellite" && !screenFullscreen && !panelHere && !bannerHere && !peekHere && !deviceHere
+            readonly property real recNeedW: 2 * (targetW / 2 + 14 + Theme.s2 + recSat.naturalW + Theme.s4)
+            readonly property string recSeat: !showBar || !outNow ? "alone" : recNeedW <= screenW ? "beside" : "below"
+            implicitWidth: Math.max(maxWinW, voxSplit || voxSat.out ? Math.min(screenW, voxNeedW) : 0, recOut || recSat.out ? Math.min(screenW, recNeedW) : 0)
             implicitHeight: maxWinH
             exclusiveZone: showBar && !tucked && !screenFullscreen ? restH + top + (notch ? 2 : 6) : 0
             color: "transparent"
@@ -289,6 +308,7 @@ Scope {
                 Region { item: split.leftBudTarget }
                 Region { item: split.rightBudTarget }
                 Region { item: voxSat.visible && voxSat.enabled ? voxSat.inputTarget : null }
+                Region { item: recSat.visible ? recSat.inputTarget : null }
                 Region { item: notchBand.visible ? notchBand : null }
                 Region { item: notchMenuBand.visible ? notchMenuBand : null }
                 Region { item: (win.panelHere && win.panelTracking) || (win.grown && win.glanceDragging) ? panelWheelMask : null }
@@ -455,7 +475,8 @@ Scope {
                         pointer: [Pointer.x, Pointer.y, Math.round(Pointer.speed), Pointer.wanted], inZone: win.inZone(20),
                         peekGeom: peekLoader.item ? peekLoader.item.geom() : null, frameH: frame.height, bodyH: body.height,
                         springs: { m: m.value, fv: fv.value, pv: pv.value, mv: mv.value, sw: sw.value, sh: sh.value, need: win.needGlow }, reduceMotion: Theme.reduceMotion,
-                        vox: { stage: win.voxStage, seat: win.voxSeat, out: voxSat.out, screen: DictationLive.screen, phase: DictationLive.phase } , pills: split.pills.map(p => ({ name: p.name, out: p.out, reveal: p.reveal, layered: p.layered, box: p.out ? win.boxOf(p) : null })),
+                        vox: { stage: win.voxStage, seat: win.voxSeat, out: voxSat.out, screen: DictationLive.screen, phase: DictationLive.phase } ,
+                        rec: { show: win.recShow, here: win.recHere, reach: win.recReach, hover: recSat.hovered, seat: win.recSeat, out: recSat.out, box: recSat.out ? [Math.round(recSat.x), Math.round(recSat.y), Math.round(recSat.width), Math.round(recSat.height)] : null, on: Clipboard.recordedOn, paused: Clipboard.recPaused, clock: Clipboard.recClock(Clipboard.recElapsed) }, pills: split.pills.map(p => ({ name: p.name, out: p.out, reveal: p.reveal, layered: p.layered, box: p.out ? win.boxOf(p) : null })),
                         card: split.activeHoverKind, cardBox: win.boxOf(split.hoverCardItem), hidden: [split.hiddenLeft, split.hiddenRight],
                         buds: [win.boxOf(split.leftBudTarget), win.boxOf(split.rightBudTarget)], frameBox: win.boxOf(frame) });
                 }
@@ -1120,7 +1141,7 @@ Scope {
                 anchors.fill: parent
                 bar: win
                 leftEdge: frame.x + win.ear - voxSat.room
-                rightEdge: frame.x + frame.width - win.ear
+                rightEdge: frame.x + frame.width - win.ear + recSat.room
                 topY: win.top
                 h: win.restH
                 activity: restRow.activity
@@ -1139,6 +1160,18 @@ Scope {
                 topY: win.top
                 h: win.restH
                 under: frame.y + frame.height
+                moving: !Saver.showing && !Saver.locked && !Saver.screensOff
+            }
+            RecordSatellite {
+                id: recSat
+                objectName: "recordSatellite"
+                bar: win
+                shown: win.recOut
+                seat: win.recSeat
+                edge: frame.x + frame.width
+                topY: win.top
+                h: win.restH
+                under: frame.y + frame.height + (voxSat.out && win.voxSeat === "below" ? voxSat.ph + voxSat.gap : 0)
                 moving: !Saver.showing && !Saver.locked && !Saver.screensOff
             }
             Item {

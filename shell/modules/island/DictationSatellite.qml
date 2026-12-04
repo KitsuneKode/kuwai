@@ -92,7 +92,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: sat.ph / 2
-        color: Qt.rgba(0, 0, 0, 0.94)
+        color: Theme.satelliteFill
         border.width: sat.warn ? 1.5 : 1
         border.color: sat.warn ? Qt.alpha(Theme.dictation.warn, 0.9) : Theme.edge(Theme.contrast ? 3 : 0)
         Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }

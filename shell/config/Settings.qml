@@ -108,6 +108,7 @@ Singleton {
     readonly property int limitThreshold: value("limitThreshold")
     readonly property int agentBudget: value("agentBudget")
     readonly property bool islandProximity: value("islandProximity")
+    readonly property string recordControls: value("recordControls")
     readonly property bool sweepMark: value("sweepMark")
     readonly property int sweepMinGB: value("sweepMinGB")
     readonly property string quickPrimary: value("quickPrimary")
