@@ -496,7 +496,13 @@ Rectangle {
 
                 MessageAction { width: 30; height: 30; radius: 15; icon: "paperclip"; tip: "Attach files · or drop them here"; onClicked: OllamaService.pickFiles() }
                 Item {
+                    id: micBtn
                     width: 30; height: 30
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: root.toggleMic()
+                    Keys.onReturnPressed: root.toggleMic()
+                    Keys.onEnterPressed: root.toggleMic()
+                    FocusRing { cornerRadius: Theme.r3 }
                     anchors.verticalCenter: parent.verticalCenter
                     Rectangle {
                         anchors.centerIn: parent
@@ -551,6 +557,15 @@ Rectangle {
                     color: Theme.wash(1)
                     anchors.verticalCenter: parent.verticalCenter
                     readonly property bool agent: OllamaService.mode === "agent"
+                    function pick(m) { OllamaService.mode = m; OllamaService.syncCurrentSession(); }
+                    activeFocusOnTab: true
+                    Keys.onLeftPressed: modeSwitch.pick("chat")
+                    Keys.onRightPressed: modeSwitch.pick("agent")
+                    Keys.onSpacePressed: modeSwitch.pick(modeSwitch.agent ? "chat" : "agent")
+                    Accessible.role: Accessible.PageTabList
+                    Accessible.name: "Mode, " + (modeSwitch.agent ? "Agent" : "Chat")
+                    Accessible.description: "Left and right arrows, or Control period"
+                    FocusRing { cornerRadius: modeSwitch.radius }
                     Rectangle {
                         x: 3 + (modeSwitch.agent ? chatSeg.width : 0)
                         y: 3
@@ -611,6 +626,11 @@ Rectangle {
                 Rectangle {
                     id: modelPill
                     height: 30
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: root.modelPickerRequested()
+                    Keys.onReturnPressed: root.modelPickerRequested()
+                    Keys.onEnterPressed: root.modelPickerRequested()
+                    FocusRing { cornerRadius: modelPill.radius }
                     width: modelRow.implicitWidth + 22
                     radius: 15
                     anchors.verticalCenter: parent.verticalCenter
@@ -680,9 +700,16 @@ Rectangle {
                 width: 36; height: 36
 
                 Rectangle {
+                    id: sendBtn
                     anchors.fill: parent
                     radius: 18
                     readonly property bool stopping: OllamaService.busyHere && !root.canSend
+                    function press() { if (stopping) OllamaService.cancel(); else if (root.canSend) root.submit(); }
+                    activeFocusOnTab: stopping || root.canSend
+                    Keys.onSpacePressed: sendBtn.press()
+                    Keys.onReturnPressed: sendBtn.press()
+                    Keys.onEnterPressed: sendBtn.press()
+                    FocusRing { cornerRadius: sendBtn.radius }
                     color: stopping
                         ? (btnArea.containsMouse ? Theme.red : Qt.alpha(Theme.red, 0.90))
                         : (root.canSend ? (btnArea.containsMouse ? Theme.accent : Qt.alpha(Theme.accent, 0.92)) : Theme.wash(2))

@@ -231,6 +231,97 @@ def test_parser_finds_the_known_patterns():
     assert objs[0].text().count("Accessible.name") == 1   # a qualified type is its own object
 
 
+
+KEYBOARD_BASELINE = Path(__file__).with_name("keyboard-baseline.txt")
+LIST_KEYS = re.compile(r"\b(ListKeys\s*\{|Key_Down\b|Key_Up\b|Key_Right\b|Key_Left\b|onDownPressed|onUpPressed)")
+OFF = re.compile(r"\bactiveFocusOnTab\s*:\s*false\b")
+
+
+def keyboard_ready(item, file_text):
+    """Tab reaches it (activeFocusOnTab, or keys of its own), or it is a row the
+    list's arrows choose: it says so with Accessible.selected and the file
+    moves a selection with the arrows."""
+    t = item.text()
+    if re.search(r"\bactiveFocusOnTab\s*:", t) and not OFF.search(t):
+        return True
+    if re.search(r"\bKeys\.(on\w+|priority|forwardTo|enabled)\b", t):
+        return True
+    return bool(re.search(r"\bAccessible\.selected\s*:", t)) and bool(LIST_KEYS.search(file_text))
+
+
+def keyboard_inventory():
+    """[(key, path:line, ready)] for every named control a pointer acts on."""
+    rows = []
+    for d in ROOTS:
+        for f in sorted((REPO / d).rglob("*.qml")):
+            rel = f.relative_to(REPO).as_posix()
+            text = blank(f.read_text())
+            seen = {}
+            for h in parse(f.read_text()):
+                if h.type not in HANDLERS or not acts(h):
+                    continue
+                t = target(h)
+                item = t if declared(t) else h
+                own = item.text()
+                if re.search(r"\bAccessible\.ignored\s*:\s*true\b", own) or not declared(item):
+                    continue
+                role = re.search(r"\bAccessible\.role\s*:\s*Accessible\.(\w+)", own)
+                if role and role.group(1) in CONTAINERS:
+                    continue
+                stem = f"{rel}#{h.id or t.chain_id()}:{h.type}"
+                seen[stem] = seen.get(stem, 0) + 1
+                rows.append((f"{stem}:{seen[stem]}", f"{rel}:{h.line}", keyboard_ready(item, text)))
+    return rows
+
+
+def load_keyboard_baseline():
+    out = {}
+    for n, line in enumerate(KEYBOARD_BASELINE.read_text().splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        key, _, reason = line.partition(" # ")
+        out[key.strip()] = (reason.strip(), n)
+    return out
+
+
+def test_every_named_control_takes_the_keyboard():
+    base = load_keyboard_baseline()
+    new = [f"{where}  ({k})" for k, where, ready in keyboard_inventory() if not ready and k not in base]
+    assert not new, ("Controls a pointer can press but Tab can't reach (give it activeFocusOnTab, "
+                     "Space/Enter and a FocusRing, use a ui primitive, or make it a row of a list "
+                     "that moves a selection with the arrows and set Accessible.selected):\n" + "\n".join(new))
+
+
+def test_keyboard_baseline_only_shrinks():
+    base = load_keyboard_baseline()
+    left = {k for k, _, ready in keyboard_inventory() if not ready}
+    stale = [f"line {n}: {k}" for k, (_, n) in base.items() if k not in left]
+    assert not stale, "Keyboard-ready now (or gone): remove from keyboard-baseline.txt:\n" + "\n".join(stale)
+    reasonless = [f"line {n}: {k}" for k, (r, n) in base.items() if not r]
+    assert not reasonless, "Every keyboard-baseline line needs ' # <reason>':\n" + "\n".join(reasonless)
+
+
+def test_keyboard_rule_knows_its_patterns():
+    src = """Item {
+    Rectangle { id: a; activeFocusOnTab: true; Accessible.role: Accessible.Button; Accessible.name: "A"; Accessible.onPressAction: x()
+        MouseArea { anchors.fill: parent; onClicked: x() } }
+    Rectangle { id: b; Accessible.role: Accessible.Button; Accessible.name: "B"; Accessible.onPressAction: x()
+        MouseArea { anchors.fill: parent; onClicked: x() } }
+    Rectangle { id: c; activeFocusOnTab: false; Accessible.role: Accessible.Button; Accessible.name: "C"; Accessible.onPressAction: x()
+        MouseArea { anchors.fill: parent; onClicked: x() } }
+    Rectangle { id: d; Accessible.role: Accessible.ListItem; Accessible.name: "D"; Accessible.selected: on; Accessible.onPressAction: x()
+        MouseArea { anchors.fill: parent; onClicked: x() } }
+}
+"""
+    objs = parse(src)
+    items = {o.id: o for o in objs if o.id}
+    text = blank(src)
+    assert keyboard_ready(items["a"], text)
+    assert not keyboard_ready(items["b"], text)
+    assert not keyboard_ready(items["c"], text)
+    assert not keyboard_ready(items["d"], text)
+    assert keyboard_ready(items["d"], text + "\nKeys.onPressed: e => { if (e.key === Qt.Key_Down) {} }")
+
 # --- every Accessible.* the shell uses exists in this Qt --------------------
 
 QML = shutil.which("qml6") or next((p for p in ("/usr/lib/qt6/bin/qml",) if os.access(p, os.X_OK)), None)

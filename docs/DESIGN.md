@@ -228,6 +228,48 @@ the top. `! 3000` or `kill 3000` is what listens on a port.
   one, never a window behind it, and nothing while a window that was refused
   focus still shows.
 
+## Keyboard: one model for every surface
+
+kuwai is a Linux desktop: everything a pointer can do, the keyboard can do,
+the same way on every surface. The pure rules are `services/keynav.mjs`
+(`tests/shell/keynav.test.mjs`); lists and tab strips use `ListKeys`
+(`components/ListKeys.qml`), the rest of a panel `PanelKeys` + `KeyPath`.
+
+| Key | Does | Where it lives |
+| --- | --- | --- |
+| *(opening)* | The surface takes the keyboard on its first frame: its field, or its first control. The first key typed is never lost. | `focus: true` on the field; `FocusGrabber` only where a compositor grant lags |
+| Esc | Closes, or goes back one step first: clears a search, closes a menu, a sub-page, a confirmation. | the surface's `Keys.onEscapePressed`, else `Island.back()` (`Island.innerBack` for steps) |
+| Tab / Shift+Tab | Every control in reading order: the header (Back, sections, Close), then the content. Never a hidden, clipped or disabled one. | `activeFocusOnTab`; `PanelKeys` cycles what a control didn't take |
+| ↑ ↓ (← → across) | Move within a list, a grid, a tab strip or a segmented control. In a search-first surface (launcher, commands, clipboard) the caret stays in the field and ↑↓ (and Tab) move the choice. | `ListKeys` (`axis: "vertical" \| "horizontal" \| "grid"`) |
+| Enter, Space | Activate the focused control or chosen row. Space types in a field. | the control's `Keys.onPressed`, `ListKeys.activated` |
+| Home / End, PgUp / PgDn | The ends of a list, a page of it; on a panel with nothing chosen, they scroll it. | `ListKeys`, `PanelKeys.mainFlick` |
+| *(typing)* | A long list filters (its search field) or jumps to the next row starting with what you typed. | the field, or `ListKeys.labels` |
+| Menu, Shift+F10 | What a focused row offers (`ContextMenu`). | `ContextMenu.handleKey` |
+| Alt+1–4, Alt+← → | The island's sections. | `IslandBar` |
+
+- **Focus is always visible**: one ring, `FocusRing` (`Theme.focusRing`,
+  `focusRingW`, `focusRingGap`), drawn only for focus that came from the
+  keyboard. A field's ring is its caret and edge. The ring never sits on
+  something you can't see: a control that hides gives the keys back
+  (`IslandBar.dropHiddenFocus`).
+- **Closing gives the keyboard back** where it was: a sub-page to the row that
+  opened it, a dialog or menu to its opener, a panel to the window you were in
+  (the layer drops its keyboard grant).
+- **A shortcut shown is a shortcut that works**: a `KeyCap`, a hint or a menu
+  `shortcut` names a key that surface really answers to.
+- **Every control has a role and a name** (`Accessible.role`,
+  `Accessible.name`); a toggle says `checked`, a chosen row or tab `selected`.
+  `tests/ui/test_accessibility.py` holds both: every pointer handler is named,
+  and every named control is keyboard-ready (`keyboard-baseline.txt` lists
+  the ones Tab doesn't reach, each with the key that does the same, and only
+  shrinks).
+- **The notch at rest never takes the keyboard** (typing stays in your
+  window): its pills are pointer-first, and every one has a key that opens
+  the same thing (`docs/manual/keybindings.md`).
+- Proved offscreen by `bin/kuwai-ui-test --case panel-walk` (every panel
+  opened, Tab walked, Shift+Tab, Esc) and with the sandbox's real keyboard by
+  `kuwai-sandbox-session scenario keyboard-walk`.
+
 ## The nine rules (approved 2026-12-03)
 
 Every surface keeps these. Where a check holds one, it is named.

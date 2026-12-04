@@ -581,6 +581,11 @@ FocusScope {
                                 id: spendFoot
                                 width: parent.width
                                 height: Math.max(Theme.sp(24), spToday.implicitHeight)
+                                activeFocusOnTab: true
+                                Keys.onSpacePressed: usage.view = "spend"
+                                Keys.onReturnPressed: usage.view = "spend"
+                                Keys.onEnterPressed: usage.view = "spend"
+                                FocusRing { cornerRadius: Theme.r1 }
                                 Rectangle {
                                     anchors { fill: parent; leftMargin: -Theme.s2; rightMargin: -Theme.s2; topMargin: -Theme.s1; bottomMargin: -Theme.s1 }
                                     radius: Theme.r1
@@ -623,7 +628,7 @@ FocusScope {
                                 HoverHandler { id: spendFootHover; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: usage.view = "spend" }
                                 Tip {
-                                    shown: spendFootHover.hovered
+                                    shown: spendFootHover.hovered || spendFoot.activeFocus
                                     below: true
                                     text: "API list-price estimate · click for full Spend & Tokens"
                                 }
