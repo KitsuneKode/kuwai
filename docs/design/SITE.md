@@ -15,6 +15,11 @@ Hallmark stamp and the waivers on record.
 - **Ground.** `#050507` (`--color-paper`), stepping up through `#111114`,
   `#1c1c1f` and `#2a2d36`: the glass ladder, read as flat paper. One SVG
   grain layer (`--grain`) is fixed over the page at 7 %.
+- **Tint.** The hero and the cards carry a faint glow of the koi pond's teal,
+  read off the hero's wallpaper (`--color-pond`, at most 34 %). On the hero,
+  the grain is masked to the glow, so it is strongest where the glow is
+  brightest. It is the wallpaper's light, not a colour with a meaning:
+  buttons, ink and states stay as below.
 - **Ink.** `#f5f5f7` and `#b7b7bd`, with muted `#8e8e93`. Buttons are white
   ink pills; there is no blue call to action. Colour means a state, as it does
   in the shell: orange for needs you, red for an error or recording, green
