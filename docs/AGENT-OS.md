@@ -163,6 +163,16 @@ scenario must reach.
   notch never arrived: IslandRest's swipe layer sat at `z: 41`, its
   DragHandler accepted the press, and Qt then gave the items below it only
   their handlers (TapHandlers worked, MouseAreas did not).
+- `panel-notch`: Meeting (staged), Agents, Notifications and Calendar, each
+  opened as a preview (the strictest: it folds 300 ms after the island loses
+  the pointer). The pointer goes into the panel, then rests on the notch above
+  it: the panel must stay and the island must still report `hovered`. A click
+  there closes it, and the island must not grow again under the pointer. Until
+  2026-12-05 the close band over the notch was a sibling drawn above the
+  island's frame, so it took the hover from it: every panel opened as a
+  preview closed the moment you reached the notch (and the glance or the
+  near view took its place), and a panel you clicked open started its idle
+  fold while you rested there.
 
 Before driving, a scenario calls `test quiet on`. The sandbox reads the host's
 memory, temperature and disks, and those warnings, the greeting and the

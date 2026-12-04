@@ -511,7 +511,7 @@ Scope {
             // slop): grazing its edge doesn't flicker it. A press there lets
             // go at once, so the next click reaches what's beneath.
             function syncHover() {
-                const h = frameHover.hovered || (hovered && slopHover.hovered);
+                const h = frameHover.hovered || notchBandArea.containsMouse || notchMenuBandArea.containsMouse || (hovered && slopHover.hovered);
                 if (h && !hovered) holdCompact = restRow.compact;
                 if (!h) { holdCompact = false; pushed = false; }
                 hovered = h;
@@ -1194,46 +1194,6 @@ Scope {
                 width: win.shapeW
                 height: win.top + Math.max(frame.height, sh.value)
             }
-            Item {
-                id: notchBand
-                visible: win.panelHere && frame.visible
-                z: 800
-                width: Math.max(win.zoneW, Theme.sp(140))
-                height: win.backH > 0 ? win.top + Theme.s2 + 2 : Math.max(Theme.sp(18), win.top + Theme.s4)
-                x: Math.round((win.width - width) / 2)
-                MouseArea {
-                    id: notchBandArea
-                    readonly property bool screenEdge: true
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Island.close()
-                }
-                Tip { text: "Click to close"; shown: notchBandArea.containsMouse; below: true }
-                Accessible.role: Accessible.Button
-                Accessible.name: "Close " + Island.titleOf(win.shownPanel)
-                Accessible.onPressAction: Island.close()
-            }
-            Item {
-                id: notchMenuBand
-                visible: win.notchMenuOpen && !win.panelHere && frame.visible
-                z: 800
-                width: Math.max(win.zoneW, Theme.sp(140))
-                height: Math.max(Theme.sp(14), win.top + Theme.s3)
-                x: Math.round((win.width - width) / 2)
-                MouseArea {
-                    id: notchMenuBandArea
-                    readonly property bool screenEdge: true
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Island.closeNotchMenu()
-                }
-                Accessible.role: Accessible.Button
-                Accessible.name: "Close island menu"
-                Accessible.onPressAction: Island.closeNotchMenu()
-            }
             MouseArea {
                 id: foldTailCatch
                 anchors.fill: parent
@@ -1276,6 +1236,51 @@ Scope {
                     onPointChanged: if (hovered && !win.grown) aim.add(point.position.x, point.position.y)
                 }
                 Fling { id: aim }
+                Item {
+                    id: notchBand
+                    objectName: "notchBand"
+                    visible: win.panelHere
+                    z: 800
+                    width: Math.max(win.zoneW, Theme.sp(140))
+                    height: win.backH > 0 ? win.top + Theme.s2 + 2 : Math.max(Theme.sp(18), win.top + Theme.s4)
+                    x: Math.round((frame.width - width) / 2)
+                    y: -win.top
+                    MouseArea {
+                        id: notchBandArea
+                        readonly property bool screenEdge: true
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onContainsMouseChanged: win.syncHover()
+                        onClicked: Island.close()
+                    }
+                    Tip { text: "Click to close"; shown: notchBandArea.containsMouse; below: true }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Close " + Island.titleOf(win.shownPanel)
+                    Accessible.onPressAction: Island.close()
+                }
+                Item {
+                    id: notchMenuBand
+                    visible: win.notchMenuOpen && !win.panelHere
+                    z: 800
+                    width: Math.max(win.zoneW, Theme.sp(140))
+                    height: Math.max(Theme.sp(14), win.top + Theme.s3)
+                    x: Math.round((frame.width - width) / 2)
+                    y: -win.top
+                    MouseArea {
+                        id: notchMenuBandArea
+                        readonly property bool screenEdge: true
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        cursorShape: Qt.PointingHandCursor
+                        onContainsMouseChanged: win.syncHover()
+                        onClicked: Island.closeNotchMenu()
+                    }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Close island menu"
+                    Accessible.onPressAction: Island.closeNotchMenu()
+                }
                 // The island holds the notch, its cards and panels; each names itself
                 // (a card's right-click push-back is its own Dismiss there).
                 Accessible.role: Accessible.Grouping
