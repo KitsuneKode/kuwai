@@ -309,6 +309,18 @@ def test_a_read_through_a_missing_item_is_one_look_not_a_fail(tmp_path, monkeypa
     assert [(f.scene, f.rule, f.level) for f in every if f.level != "fail"][-1] == ("all @x1", "null-read", "look")
 
 
+def test_a_stage_that_failed_only_on_reads_through_missing_items_is_not_a_fault(tmp_path, monkeypatch):
+    class Failing(FakeStage):
+        def __call__(self, *a, **k):
+            verdict, log = super().__call__(*a, **k)
+            return {"status": "FAIL", "reason": "native fixture assertion failed"}, log
+    mod = rehearse_module()
+    monkeypatch.setattr(mod, "picture", FakeStage([], {}).picture)
+    every, _, _ = mod.rehearse_pass([{"id": i} for i in ("a/one", "b/one")], 1, "x1", "reduced", tmp_path, {}, [],
+                                    staging=Failing([staged("a/one", "b/one", error={"b/one": "Cannot read property 'x' of null"})], {}))
+    assert [f for f in every if f.level == "fail"] == []
+
+
 def test_the_stage_never_quits_for_one_scene():
     qml = (ROOT / "tests/ui/rehearse.qml").read_text()
     quits = [line.strip() for line in qml.splitlines() if "fail(" in line and "sceneFault" not in line and "function fail" not in line]
