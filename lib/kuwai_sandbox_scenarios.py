@@ -15,6 +15,7 @@ so a miss is the shell's, not the driver's.
     kuwai-sandbox-session scenario keyboard-panels [...]
     kuwai-sandbox-session scenario workspace-pills [...]
     kuwai-sandbox-session scenario panel-notch [...]
+    kuwai-sandbox-session scenario keyboard-walk [...]
 """
 import json
 import os
@@ -869,6 +870,128 @@ def scenario_panel_notch(sb):
         sb.park()
 
 
+WALK_PANELS = (
+    {"name": "launcher", "chord": "SUPER+A"},
+    {"name": "settings", "chord": "SUPER+CTRL+I", "act": ("Down", None)},
+    {"name": "theme", "chord": "SUPER+SHIFT+T", "act": ("Right", None)},
+    {"name": "keys", "chord": "SUPER+slash"},
+    {"name": "notifications", "chord": "SUPER+N"},
+    {"name": "controls", "chord": "SUPER+CTRL+space"},
+    {"name": "agents", "chord": "SUPER+SHIFT+N", "act": ("ALT+3", "system")},
+    {"name": "calendar", "chord": "SUPER+ALT+C", "act": ("CTRL+Tab", None)},
+    {"name": "power", "chord": "SUPER+BACKSPACE"},
+    {"name": "updates", "chord": "SUPER+CTRL+SHIFT+U"},
+    {"name": "clipboard", "chord": "SUPER+V"},
+)
+WALK_TABS = 10
+TYPED_TITLE = "keys-back:"
+
+
+def _focus_now(sb, panel):
+    if panel["name"] == "clipboard":
+        k = json.loads(sb.ipc("clipshelf", "keys"))
+        return k.get("focus") or {}, k
+    d = sb.dump()
+    return d.get("focus") or {}, d.get("keys") or {}
+
+
+def _good_stop(where, focus):
+    if not focus.get("name"):
+        raise ScenarioFailed(f"{where}: the focused control has no name")
+    if not focus.get("shown"):
+        raise ScenarioFailed(f"{where}: focus is on something not shown ({focus.get('name')})")
+    if not focus.get("ring"):
+        raise ScenarioFailed(f"{where}: no focus ring on {focus.get('name')}")
+
+
+def _window_title(sb):
+    for c in _hypr(sb, "clients") or []:
+        if c.get("class") == "kitty":
+            return c.get("title") or ""
+    return ""
+
+
+def _keys_back_to_window(sb, panel, n):
+    word = f"k{n}"
+    sb.input("text", word)
+    sb.input("key", "Return")
+    sb.wait(f"typing to reach the window under the {panel['name']} after it closed", lambda: _window_title(sb) == TYPED_TITLE + word, timeout=3.0)
+    return {"window": TYPED_TITLE + word}
+
+
+def _walk_panel(sb, panel, n):
+    def opened():
+        sb.input("key", panel["chord"])
+        sb.wait(f"the {panel['name']} to open", lambda: _panel_open(sb, panel), timeout=3.0)
+        _, keys = sb.wait(f"the {panel['name']} to take the keyboard", lambda: (lambda f, k: (f, k) if k.get("active") and f.get("name") else None)(*_focus_now(sb, panel)), timeout=3.0)
+        focus, _ = _focus_now(sb, panel)
+        _good_stop(f"{panel['name']} on opening", focus)
+        return {"first": focus.get("name"), "item": keys.get("item")}
+
+    def tabbed():
+        names = []
+        for i in range(WALK_TABS):
+            sb.input("key", "Tab")
+            time.sleep(0.12)
+            focus, keys = _focus_now(sb, panel)
+            if not keys.get("active"):
+                raise ScenarioFailed(f"{panel['name']}: Tab {i + 1} took the keyboard away from the panel")
+            _good_stop(f"{panel['name']} after Tab {i + 1}", focus)
+            names.append(focus.get("name"))
+        if len(names) >= 3 and len(set(names)) >= 3:
+            sb.input("key", "SHIFT+Tab")
+            time.sleep(0.12)
+            back, _ = _focus_now(sb, panel)
+            if back.get("name") != names[-2]:
+                raise ScenarioFailed(f"{panel['name']}: Shift+Tab from {names[-1]!r} went to {back.get('name')!r}, not {names[-2]!r}")
+        return {"stops": names}
+
+    def acted():
+        key, then = panel["act"]
+        sb.input("key", key)
+        if then:
+            sb.wait(f"{key} to switch the island to {then}", lambda: sb.ipc("island", "state").split(" ")[0] == then, timeout=3.0)
+        time.sleep(0.15)
+        focus, keys = _focus_now(sb, panel)
+        if not keys.get("active"):
+            raise ScenarioFailed(f"{panel['name']}: {key} lost the keyboard")
+        if focus.get("name"):
+            _good_stop(f"{panel['name']} after {key}", focus)
+        return {"key": key, "focus": focus.get("name")}
+
+    def closed():
+        presses = 0
+        for _ in range(5):
+            sb.input("key", "Escape")
+            presses += 1
+            time.sleep(0.25)
+            if not _panel_open(sb, panel):
+                break
+        sb.wait(f"Esc to close the {panel['name']}", lambda: not _panel_open(sb, panel), timeout=3.0)
+        return {"escapes": presses, **_keys_back_to_window(sb, panel, n)}
+
+    sb.step(f"{panel['name']}-open", opened)
+    sb.step(f"{panel['name']}-tab-walk", tabbed)
+    if panel.get("act"):
+        sb.step(f"{panel['name']}-act", acted)
+    sb.step(f"{panel['name']}-esc-gives-keys-back", closed)
+
+
+def scenario_keyboard_walk(sb):
+    sb.park()
+    script = f'while IFS= read -r l; do printf "\\033]2;{TYPED_TITLE}%s\\007" "$l"; done'
+    sb.call("launch", sb.sid, "--class", "kitty", "--", "kitty", "--title", "focus-under", "sh", "-c", script)
+    sb.wait("the window under the panels", lambda: _window_title(sb) != "", timeout=8.0)
+    sb.park()
+    try:
+        for n, panel in enumerate(WALK_PANELS):
+            _walk_panel(sb, panel, n)
+            sb.park()
+    finally:
+        sb.call("ipc", sb.sid, "island", "close")
+        sb.park()
+
+
 SCENARIOS = {
     "notch": scenario_notch,
     "bluetooth-forget": scenario_bluetooth_forget,
@@ -878,6 +1001,7 @@ SCENARIOS = {
     "keyboard-panels": scenario_keyboard_panels,
     "workspace-pills": scenario_workspace_pills,
     "panel-notch": scenario_panel_notch,
+    "keyboard-walk": scenario_keyboard_walk,
 }
 
 SCENARIO_MONITORS = {"workspace-pills": "dual"}

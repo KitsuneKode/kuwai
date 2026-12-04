@@ -26,7 +26,7 @@ def has_runtime_failure(log):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--case', choices=['primitives', 'settings-store', 'island', 'rehearse', 'gestures', 'clock-ground', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'notch-center', 'saver', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'scroll', 'notes-editor'], default='primitives')
+    parser.add_argument('--case', choices=['primitives', 'settings-store', 'island', 'rehearse', 'gestures', 'clock-ground', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'notch-center', 'saver', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'scroll', 'notes-editor'], default='primitives')
     parser.add_argument('--compile-components', action='store_true', help='requires a real PanelWindow backend; otherwise UNQUALIFIED')
     parser.add_argument('--self-test-isolation', action='store_true')
     parser.add_argument('--text-scale', type=float, choices=[1, 1.2, 2], default=1)
@@ -74,7 +74,7 @@ def main():
                 plain = re.sub(r'^([ \t]*)PanelWindow \{\n([ \t]*)id: (\w+)\n', r'\1PanelWindow {\n\2id: \3\n\2readonly property bool rehearsed: RehearsalWindows.add(\3)\n', plain, flags=re.M)
                 if plain != text: q.write_text(plain)
             (app/'shell/services/RehearsalWindows.qml').write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nSingleton {\n    readonly property var store: ({ list: [] })\n    function add(w) { store.list.push(w); return true; }\n}\n')
-        if args.case in ('island', 'gestures', 'idle', 'card-keys', 'pill', 'panel-keys', 'center-keys', 'center-clear', 'center-controls', 'notch-center', 'notes-editor') and args.backend == 'offscreen':
+        if args.case in ('island', 'gestures', 'idle', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'center-keys', 'center-clear', 'center-controls', 'notch-center', 'notes-editor') and args.backend == 'offscreen':
             for name in ('Caffeine.qml', 'WallFx.qml'):
                 shutil.copy2(root/'tests/ui/island-stubs'/name, app/'shell/services'/name)
         fixture=(root/'tests/ui'/(args.case + '.qml')).read_text()
@@ -139,7 +139,7 @@ def main():
              'XDG_CONFIG_HOME':'/home/test/config','XDG_STATE_HOME':'/home/test/state',
              'XDG_CACHE_HOME':'/home/test/cache','XDG_DATA_HOME':'/home/test/data',
              'QT_QPA_PLATFORM':'offscreen','QT_QUICK_BACKEND':'software','QSG_RENDER_LOOP':'basic',
-             'KUWAI_UI_COMPILE':json.dumps([str(p.relative_to(root/'shell')) for directory in ('components','modules') for p in (root/'shell'/directory).rglob('*.qml')] if args.compile_components else []),'KUWAI_UI_TEXT_SCALE':str(args.text_scale),'KUWAI_UI_PIXELS':f'{args.pixels:g}','KUWAI_ROOT':'/app','KUWAI_REDUCE_MOTION':'1' if args.motion == 'reduced' else '0','KUWAI_PILL_STYLE':args.pill_style,'KUWAI_PILL_SEAT':args.pill_seat,'KUWAI_PILL_FRAMES':args.pill_frames,'LANG':'C.UTF-8'}
+             'KUWAI_UI_COMPILE':json.dumps([str(p.relative_to(root/'shell')) for directory in ('components','modules') for p in (root/'shell'/directory).rglob('*.qml')] if args.compile_components else []),'KUWAI_UI_TEXT_SCALE':str(args.text_scale),'KUWAI_UI_PIXELS':f'{args.pixels:g}','KUWAI_ROOT':'/app','KUWAI_REDUCE_MOTION':'1' if args.motion == 'reduced' else '0','KUWAI_PILL_STYLE':args.pill_style,'KUWAI_PILL_SEAT':args.pill_seat,'KUWAI_PILL_FRAMES':args.pill_frames,'KUWAI_WALK_ONLY':os.environ.get('KUWAI_WALK_ONLY', ''),'LANG':'C.UTF-8'}
         if args.backend == 'x11':
             vendors = sorted(Path('/usr/share/glvnd/egl_vendor.d').glob('*mesa*.json'))
             if not vendors:
@@ -162,7 +162,7 @@ def main():
                            '[ -S /tmp/.X11-unix/X99 ] || exit 2; ')
             command += ['/usr/bin/sh','-c',launch + 'exec dbus-run-session -- qs -p /app/shell/ui-smoke.qml']
         try:
-            result=subprocess.run(command,env={'PATH':'/usr/bin:/bin'},capture_output=True,text=True,timeout=(90 if args.case == 'saver' else 150 if args.case in ('dictation', 'pillstates') else 60 if args.case in ('voxhost', 'voxpress', 'dialog-scrim') else 20) + 2 * len(scenes) + sum(1 + st.get('wait', 300) / 1000 for sc in scenes for st in sc.get('steps', [])))
+            result=subprocess.run(command,env={'PATH':'/usr/bin:/bin'},capture_output=True,text=True,timeout=(90 if args.case in ('saver', 'panel-walk') else 150 if args.case in ('dictation', 'pillstates') else 60 if args.case in ('voxhost', 'voxpress', 'dialog-scrim') else 20) + 2 * len(scenes) + sum(1 + st.get('wait', 300) / 1000 for sc in scenes for st in sc.get('steps', [])))
         except subprocess.TimeoutExpired as e:
             (output/'runtime.log').write_text(b'\n'.join(x if isinstance(x, bytes) else str(x or '').encode() for x in (e.stdout, e.stderr)).decode(errors='replace'))
             print(json.dumps({'status':'UNQUALIFIED','reason':'isolated runtime timed out','log':str(output/'runtime.log')}))
@@ -182,7 +182,7 @@ def main():
             print(json.dumps({'status':'FAIL','reason':'native fixture assertion failed','log':str(output/'runtime.log')}))
             return 1
         image = {'island': 'island.png', 'gestures': 'gestures.png', 'clock-ground': 'lock-sky.png', 'saver': 'flow-0.png'}.get(args.case, 'primitives.png')
-        ok='UI_SMOKE_CAPTURED' in result.stdout+result.stderr and (args.case in ('rehearse', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'notch-center', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'scroll', 'notes-editor') or (output/image).is_file())
+        ok='UI_SMOKE_CAPTURED' in result.stdout+result.stderr and (args.case in ('rehearse', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'notch-center', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'scroll', 'notes-editor') or (output/image).is_file())
         print(json.dumps({'status':'PASS' if ok else 'UNQUALIFIED','scope':args.backend + (' island layout/input' if args.case == 'island' else ' ' + args.case),
                           'compiledComponents':len(json.loads(env['KUWAI_UI_COMPILE'])), 'output':str(output)}))
         return 0 if ok else 2
