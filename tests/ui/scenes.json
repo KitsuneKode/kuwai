@@ -68381,6 +68381,11 @@
      []
     ],
     [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
      "Calendar",
      "events",
      []
@@ -68467,6 +68472,11 @@
      "Alerts",
      "active",
      []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
     ],
     [
      "Calendar",
@@ -68557,6 +68567,11 @@
      []
     ],
     [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
      "Calendar",
      "events",
      []
@@ -68643,6 +68658,11 @@
      "Alerts",
      "active",
      []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
     ],
     [
      "Calendar",
@@ -68733,6 +68753,11 @@
      []
     ],
     [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
      "Calendar",
      "events",
      []
@@ -68819,6 +68844,11 @@
      "Alerts",
      "active",
      []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
     ],
     [
      "Calendar",
@@ -68914,6 +68944,11 @@
      []
     ],
     [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
      "Calendar",
      "events",
      []
@@ -69005,6 +69040,11 @@
      "Alerts",
      "active",
      []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
     ],
     [
      "Calendar",
@@ -69100,6 +69140,11 @@
      []
     ],
     [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
      "Calendar",
      "events",
      []
@@ -69154,8 +69199,8 @@
    "panel": "IslandBar",
    "window": true,
    "kind": "typical",
-   "settle": 1800,
-   "id": "island/power-card-charging",
+   "settle": 1600,
+   "id": "island/power-full-charged",
    "set": [
     [
      "Notifs",
@@ -69166,6 +69211,164 @@
      "Moments",
      "now",
      null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "full"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 100,
+      "state": "full",
+      "onBattery": false,
+      "timeToFull": 0,
+      "timeToEmpty": 0
+     }
+    ],
+    [
+     "@setting",
+     "restWorkspaces",
+     false
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-moment-charging",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
     ],
     [
      "Battery",
@@ -69183,20 +69386,22 @@
     [
      "Moments",
      "call",
-     "showPower",
+     "plugMoment",
      [
+      "in",
       600000
      ]
     ]
-   ]
+   ],
+   "wordless": true
   },
   {
    "name": "island",
    "panel": "IslandBar",
    "window": true,
    "kind": "typical",
-   "settle": 1800,
-   "id": "island/power-card-plugged",
+   "settle": 1600,
+   "id": "island/power-moment-plugged",
    "set": [
     [
      "Notifs",
@@ -69207,6 +69412,66 @@
      "Moments",
      "now",
      null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
     ],
     [
      "Battery",
@@ -69224,20 +69489,22 @@
     [
      "Moments",
      "call",
-     "showPower",
+     "plugMoment",
      [
+      "in",
       600000
      ]
     ]
-   ]
+   ],
+   "wordless": true
   },
   {
    "name": "island",
    "panel": "IslandBar",
    "window": true,
    "kind": "typical",
-   "settle": 1800,
-   "id": "island/power-card-battery",
+   "settle": 1600,
+   "id": "island/power-moment-charged",
    "set": [
     [
      "Notifs",
@@ -69248,6 +69515,169 @@
      "Moments",
      "now",
      null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 100,
+      "state": "full",
+      "onBattery": false,
+      "timeToFull": 0,
+      "timeToEmpty": 0
+     }
+    ],
+    [
+     "Moments",
+     "call",
+     "plugMoment",
+     [
+      "in",
+      600000
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-moment-unplug",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
     ],
     [
      "Battery",
@@ -69265,12 +69695,439 @@
     [
      "Moments",
      "call",
-     "showPower",
+     "plugMoment",
      [
+      "out",
       600000
      ]
     ]
-   ]
+   ],
+   "wordless": true
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-moment-unplug-low",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 15,
+      "state": "discharging",
+      "onBattery": true,
+      "timeToFull": 0,
+      "timeToEmpty": 2700
+     }
+    ],
+    [
+     "Moments",
+     "call",
+     "plugMoment",
+     [
+      "out",
+      600000
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-moment-charging-full-rest",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "full"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "charging",
+      "onBattery": false,
+      "timeToFull": 2400,
+      "timeToEmpty": 0
+     }
+    ],
+    [
+     "Moments",
+     "call",
+     "plugMoment",
+     [
+      "in",
+      600000
+     ]
+    ],
+    [
+     "@setting",
+     "restWorkspaces",
+     false
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-moment-charging-midway",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "charging",
+      "onBattery": false,
+      "timeToFull": 2400,
+      "timeToEmpty": 0
+     }
+    ]
+   ],
+   "motion": true,
+   "late": [
+    [
+     "Moments",
+     "call",
+     "plugMoment",
+     [
+      "in",
+      600000
+     ]
+    ]
+   ],
+   "lateSettle": 420,
+   "wordless": true
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/power-moment-unplug-midway",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "discharging",
+      "onBattery": true,
+      "timeToFull": 0,
+      "timeToEmpty": 12000
+     }
+    ]
+   ],
+   "motion": true,
+   "late": [
+    [
+     "Moments",
+     "call",
+     "plugMoment",
+     [
+      "out",
+      600000
+     ]
+    ]
+   ],
+   "lateSettle": 120,
+   "wordless": true
   },
   {
    "id": "power/charging",
@@ -69369,6 +70226,11 @@
      "Alerts",
      "active",
      []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
     ],
     [
      "Calendar",

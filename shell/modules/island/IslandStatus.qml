@@ -37,6 +37,7 @@ Row {
     property bool bluetoothWhenOn: false
     // What the battery shows, if not the charge (LockCorner's plug-in sweep).
     property real shownPct: -1
+    property bool batteryAside: false
     property bool overPicture: false
     readonly property Item batteryItem: batItem
     readonly property var bt: Bluetooth.defaultAdapter
@@ -112,6 +113,8 @@ Row {
     Item {
         id: batItem
         visible: status.hasBattery
+        opacity: status.batteryAside ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         anchors.verticalCenter: parent.verticalCenter
         width: batGlyph.implicitWidth; height: Math.max(14, batGlyph.implicitHeight)
         PowerGlyph {

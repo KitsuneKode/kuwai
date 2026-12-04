@@ -17,6 +17,9 @@ Item {
     property int size: Theme.glyphS
     property color color: Theme.textPrimary
     property bool active: false
+    property real turn: 0
+    property size ink: Qt.size(1, 1)
+    readonly property bool turned: turn % 360 !== 0
 
     implicitWidth: size
     implicitHeight: size
@@ -49,7 +52,7 @@ Item {
         }
     }
     Loader {
-        active: icon.usePhosphor && !icon.duo
+        active: icon.usePhosphor && !icon.duo && !icon.turned
         anchors.fill: parent
         sourceComponent: IconGlyph {
             text: Icons.glyph(icon.resolvedName, "r")
@@ -59,7 +62,21 @@ Item {
         }
     }
     Loader {
-        active: icon.usePhosphor && !icon.duo && icon.effectiveStyle !== "fill" && (icon.active || icon.k > 0.001)
+        active: icon.usePhosphor && !icon.duo && icon.turned
+        anchors.fill: parent
+        readonly property real capH: icon.size
+        readonly property rect inkBox: Qt.rect((width - icon.size * icon.ink.width) / 2, (height - icon.size * icon.ink.height) / 2,
+                                               icon.size * icon.ink.width, icon.size * icon.ink.height)
+        sourceComponent: IconGlyph {
+            text: Icons.glyph(icon.resolvedName, "r")
+            font.family: icon.family; font.pixelSize: icon.size
+            renderType: Text.CurveRendering
+            rotation: icon.turn
+            color: icon.color
+        }
+    }
+    Loader {
+        active: icon.usePhosphor && !icon.duo && !icon.turned && icon.effectiveStyle !== "fill" && (icon.active || icon.k > 0.001)
         anchors.fill: parent
         sourceComponent: IconGlyph {
             text: Icons.glyph(icon.resolvedName, "r")

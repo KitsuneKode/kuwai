@@ -191,6 +191,9 @@ Scope {
             const state = { charging: "charging", plugged: "pending-charge", full: "full", battery: "discharging" }[kind] || "";
             Battery.stage = { present: state !== "", laptop: true, percentage: Math.max(0, Math.min(100, pct)) / 100, state: state, onBattery: kind === "battery", timeToFull: kind === "charging" ? 2400 : 0, timeToEmpty: kind === "battery" ? 12000 : 0 };
         }
+        function plug(plug: string): void {
+            Moments.plugMoment(plug === "out" ? "out" : "in");
+        }
         function clear(): void {
             hook.beatAgents = 0;
             Battery.stage = null;

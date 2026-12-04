@@ -440,21 +440,23 @@ Each place says one kind of thing, and says it in one way:
   the main thing (privacy dots lead; `IslandRest.markBudget`), and a quiet dot
   says more are held; hovering the island shows them all.
 
-## Power: one indicator (2026-12-03)
+## Power: one indicator (2026-12-03, plug and moments 2026-12-04)
 
 The charge is one state, read once and drawn one way everywhere.
 `services/Battery.qml` reads UPower (its D-Bus signals; nothing polls) and
 `services/power.mjs` (`battery`, `settle`) decides what it means; every surface
 draws it with `modules/island/PowerGlyph.qml`: a Phosphor glyph and the
 percentage in a `Label` (tabular, `Theme.sp`-sized), colours from Theme only.
+The battery is always the battery; being plugged in adds a small plug before
+it, never replaces it (the owner, 2026-12-04: "What became of the battery?").
 
 | State | Glyph | Ink | Number |
 |---|---|---|---|
 | Charging | `battery-charging` (the bolt inside the battery) | green (`positive`) | always |
-| Plugged in, not charging (full, or held at a charge limit) | `plug` | white | where the battery is shown anyway |
+| Plugged in, not charging (full, or held at a charge limit) | the level glyph, and `plug` turned upright (`PLUG_TURN`) before it | white | where the battery is shown anyway |
 | On battery | `battery-full` / `-high` / `-medium` by charge | white | where the battery is shown anyway |
-| Low (20 %, on battery) | `battery-low` | amber (`caution`) | always |
-| Very low (10 %, on battery) | `battery-warning` | red (`critical`) | always |
+| Low (20 %, on battery) | `battery-low` | amber (`caution`) | where the battery is shown anyway |
+| Very low (10 %, on battery) | `battery-warning` | red (`critical`) | where the battery is shown anyway |
 | No battery (a desktop) | nothing at all | | |
 
 Low and very low are about running out: plugged in at 5 % is plugged in, not
@@ -477,18 +479,28 @@ battery, Battery low, Battery very low.
   charging, white when it only holds.
 - **The island at rest, full:** glyph and number beside the signal, always (it
   is where the battery has always been).
-- **The minimal notch:** nothing while on battery and normal (the time is
-  enough). The plug alone when plugged in; the green battery and its number while
-  charging; the amber or red battery and its number when low. It is a mark
-  like the others (`IslandRest.miniMarks`), last in line: it takes a free place
-  of the two and never pushes another mark into the "more" dot. While a live
-  activity has the notch, the activity wins; nearing or hovering the island
-  brings the full status back.
+- **The minimal notch:** no power mark at rest, plugged in, charging or low
+  (the owner, 2026-12-04: "Why is the plug shown on the minimal notch?"). Low
+  says so as a moment at 20 % and the Alerts banner at 10 %; plugging in and
+  out are moments. Nearing or hovering the island brings the full status back.
 - **Hover and click (rule 6):** the glyph's tooltip and menu add the time
   ("62 % · Charging · full in 40 min"); the Power panel's header adds the glyph
   and the words.
-- **The plug-in card** (`Moments.powerCard`): the same glyph as the state it
-  lands in, green only while charging.
+- **Plugging in and out** are island moments (`Moments.plugMoment`,
+  `modules/island/PowerMoment.qml`), not cards: two seconds of the upright
+  plug and "Charging" (or "Plugged in", "Charged") on the left, the battery and
+  its number on the right. Charging, the number counts up from empty
+  (`chargeFillMs`, the lock's count) in green while the battery rises in and a
+  ring pings once out of it. Unplugging is quieter and shorter (1.4 s): "On
+  battery" or the time left, the number and the battery, fading in. A charge
+  you watched finish says "Charged" or "Charge limit reached" the same way,
+  once per plug. `Battery.plugNews` fires only on a change the adapter keeps
+  for `SETTLE_MS`: never the first reading (startup, a shell reload, UPower
+  arriving late), never a flap inside the wait, never a battery that goes
+  away; a second change within 20 s only updates one still showing. Reduced
+  motion: no count, rise or ring, only the fade. They are moments like
+  Caffeine's (what you just did): shown under Do Not Disturb, under a
+  fullscreen window with the resting notch.
 - **Not on the screensaver, the OSD or Controls.** The screensaver is a picture
   to rest on; the OSD answers keys; Controls already opens from the status
   that holds the battery. Each would only repeat it.
@@ -498,12 +510,16 @@ battery, Battery low, Battery very low.
 moment before "charging"; a change of kind waits up to `SETTLE_MS` (700 ms) for
 the next reading, so plugging in goes straight to the green battery instead of
 flashing the plug, and a loose plug flapping inside that wait never moves the
-glyph. Charging and a battery that disappears show at once.
+glyph. Charging and a battery that disappears show at once. The plug arrives
+and leaves on its own width (`glideMs`) and fade, so the number beside it
+slides over instead of jumping.
 
 **Rehearsal.** `qs ipc -p <shell> call test power charging|plugged|full|battery|none PCT`
-stages a state without touching the machine (`test clear` puts it back); the
-scenes `lock/power-*`, `greeter/power-*`, `island/power-minimal-*`,
-`island/power-full-*`, `island/power-card-*` and `power/*` picture each one.
+stages a state without touching the machine (`test clear` puts it back), and
+`test plug in|out` plays its moment; the scenes `lock/power-*`,
+`greeter/power-*`, `island/power-minimal-*`, `island/power-full-*`,
+`island/power-moment-*` (with `-midway` frames caught in motion) and `power/*`
+picture each one.
 
 ## Dictation in the island (opt in)
 

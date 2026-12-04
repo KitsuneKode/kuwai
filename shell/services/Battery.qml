@@ -10,6 +10,7 @@ Singleton {
     id: root
 
     property var stage: null
+    onStageChanged: plugWatch = null
 
     readonly property var device: UPower.displayDevice
     function stateName(s) {
@@ -40,14 +41,30 @@ Singleton {
             wait.stop();
         }
     }
-    onRawChanged: take(raw)
-    Component.onCompleted: take(raw)
+    onRawChanged: { take(raw); watchPlug(); }
+    Component.onCompleted: { take(raw); watchPlug(); }
     Timer {
         id: wait
         onTriggered: if (root.held.pending) root.take(root.held.pending)
     }
 
     readonly property var info: held.shown || raw
+
+    signal plugNews(string plug)
+    property var plugWatch: null
+    function watchPlug() {
+        if (stage) return;
+        const r = PowerLogic.plugNews(plugWatch, raw.kind, Date.now());
+        plugWatch = r.watch;
+        if (r.fire) root.plugNews(r.fire);
+        if (plugWatch.pending) {
+            plugWait.interval = Math.max(1, PowerLogic.SETTLE_MS - (Date.now() - plugWatch.at));
+            plugWait.restart();
+        } else {
+            plugWait.stop();
+        }
+    }
+    Timer { id: plugWait; onTriggered: root.watchPlug() }
     readonly property bool present: info.kind !== "none"
     readonly property int pct: info.pct
     readonly property string kind: info.kind
@@ -65,6 +82,11 @@ Singleton {
         return !i ? Theme.textPrimary : i.tone === "positive" ? Theme.positive : i.tone === "critical" ? Theme.critical
              : i.tone === "caution" ? Theme.caution : Theme.textPrimary;
     }
+    readonly property real plugTurn: PowerLogic.PLUG_TURN
+    readonly property real plugScale: PowerLogic.PLUG_SCALE
+    readonly property real plugWidth: PowerLogic.PLUG_WIDTH
+    readonly property size plugInk: Qt.size(PowerLogic.PLUG_WIDTH, PowerLogic.PLUG_HEIGHT)
+    readonly property real plugSag: PowerLogic.PLUG_SAG
     function shows(place) { return PowerLogic.shows(info, place); }
     function number(place) { return PowerLogic.number(info, place); }
 }

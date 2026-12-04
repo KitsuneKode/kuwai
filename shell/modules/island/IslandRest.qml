@@ -98,7 +98,6 @@ Item {
         if (Notifs.missed.length > 0) want.push("missed");
         if (!!Display.hdrOn[bar.screenName]) want.push("hdr");
         if (Caffeine.on && Caffeine.news && !Settings.islandSplit) want.push("caffeine");
-        if (Settings.restStatus && Battery.shows("minimal") && want.length < markBudget) want.push("power");
         return want;
     }
     readonly property var miniShown: miniMarks.slice(0, markBudget)
@@ -426,7 +425,7 @@ Item {
                     smooth: true; mipmap: true
                 }
             }
-            Icon { visible: !momentPic.visible; anchors.centerIn: parent; nerd: momentLead.m.glyph || ""; size: Theme.glyphM; color: momentLead.m.kind !== "device" && momentLead.m.tone ? momentLead.m.tone : Theme.textPrimary }
+            Icon { visible: !momentPic.visible; anchors.centerIn: parent; nerd: momentLead.m.glyph || ""; turn: momentLead.m.turn || 0; ink: momentLead.m.turn ? Battery.plugInk : Qt.size(1, 1); size: Theme.glyphM; color: momentLead.m.kind !== "device" && momentLead.m.kind !== "power" && momentLead.m.tone ? momentLead.m.tone : Theme.textPrimary }
         }
         Label {
             visible: !!parent.m.label && parent.m.kind !== "device"
@@ -797,7 +796,6 @@ Item {
         || (!!Display.hdrOn[rest.bar.screenName] && rest.shows("hdr"))
         || (Caffeine.on && !Settings.islandSplit && (rest.mini ? rest.shows("caffeine") : !rest.compact || Caffeine.news))
         || rest.miniHeld.length > 0
-        || (rest.mini && rest.miniShown.indexOf("power") >= 0)
         || !rest.compact
     )
     Row {
@@ -904,14 +902,7 @@ Item {
             Accessible.name: rest.miniHeld.length + " more"
             Accessible.onPressAction: { rest.bar.full = true; rest.bar.grown = true; }
         }
-        PowerGlyph {
-            visible: rest.mini && rest.miniShown.indexOf("power") >= 0
-            anchors.verticalCenter: parent.verticalCenter
-            place: "minimal"
-            glyphSize: Theme.sp(Theme.glyphS)
-            textSize: Theme.tCaption
-        }
-        IslandStatus { id: statusControl; visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; bar: rest.bar }
+        IslandStatus { id: statusControl; visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; bar: rest.bar; batteryAside: rest.activity === "moment" && !!Moments.now && (Moments.now.kind === "power" || Moments.now.kind === "battery") }
         HoverHandler { enabled: !rest.compact; cursorShape: Qt.PointingHandCursor }
         TapHandler { enabled: parent.width > 0 && !rest.compact; margin: Math.max(Theme.s1, Math.ceil((Theme.s5 - Math.min(parent.width, parent.height)) / 2)); onTapped: if (!agents.hovered && !moreHit.containsMouse && !missedHover.hovered && !t3mark.hovered && !trailSys.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
         Accessible.role: Accessible.Button
@@ -930,7 +921,7 @@ Item {
         readonly property var m: Moments.now || rest.lastMoment
         Label {
             visible: (parent.m.ring === undefined || parent.m.ring < 0 || parent.m.kind !== "device")
-                     && parent.m.kind !== "hello" && parent.m.kind !== "focus" && parent.m.kind !== "caffeine"
+                     && parent.m.kind !== "hello" && parent.m.kind !== "focus" && parent.m.kind !== "caffeine" && parent.m.kind !== "power"
             anchors.verticalCenter: parent.verticalCenter
             text: parent.m.value || ""
             size: Theme.tBody; weight: Theme.wSemibold; rounded: true
@@ -947,6 +938,12 @@ Item {
             value: rest.activity === "moment" && visible ? Math.max(0, parent.m.ring || 0) : 0
             color: parent.m.tone || Theme.green
             text: ""; label: ""
+        }
+        PowerMoment {
+            visible: parent.m.kind === "power"
+            anchors.verticalCenter: parent.verticalCenter
+            m: parent.m
+            onSettled: rest.placeMomentGhosts()
         }
         // Low battery: the battery glyph the rest of the shell shows, in its tone.
         Icon {
