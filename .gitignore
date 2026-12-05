@@ -6,3 +6,16 @@ site/dist/
 site/.astro/
 site/.vercel/
 .vercel/
+.claude/settings.local.json
+.devin/*.local.json
+.env
+.env.*
+!.env.example
+secrets.env
+*.pem
+*.p12
+*.pfx
+*.kdbx
+.netrc
+calendars.txt
+t3-token*

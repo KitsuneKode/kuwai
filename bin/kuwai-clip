@@ -17,8 +17,9 @@ and outlive cliphist's 750-item cap.
   kuwai-clip open ID|pin:N        open with the default app (URL, path, image, text)
   kuwai-clip delete ID            remove from history
   kuwai-clip wipe                 clear history (pins stay)
-  kuwai-clip copy-text TEXT       put this text on the clipboard (edits, transforms)
-  kuwai-clip paste-text TEXT      …and paste it into the focused window
+  kuwai-clip copy-text TEXT|-     put this text on the clipboard (edits, transforms;
+                                 - reads it from stdin, out of the process list)
+  kuwai-clip paste-text TEXT|-    …and paste it into the focused window
   kuwai-clip dictation ACTION     Shuush history actions
   kuwai-clip paste-last [clean|raw]
                                  paste the newest dictation into the focused window
@@ -119,7 +120,7 @@ case "${1:-}" in
     paste|paste-text|paste-dictation|paste-last)
         case "$1" in
             paste) copy "$2" ;;
-            paste-text) printf '%s' "$2" | wl-copy ;;
+            paste-text) if [ "$2" = - ]; then wl-copy; else printf '%s' "$2" | wl-copy; fi ;;
             paste-dictation) dictation copy "$2" "$3" || exit 4; shift ;;
             paste-last)
                 field=clean; [ "${2:-}" = raw ] && field=raw
@@ -167,7 +168,7 @@ case "${1:-}" in
         out="$cache/open/clip-$(date +%Y%m%d-%H%M%S).$ext"
         mv -- "$tmp" "$out"
         exec xdg-open "$out" ;;
-    copy-text) printf '%s' "$2" | wl-copy ;;
+    copy-text) if [ "${2:--}" = - ]; then wl-copy; else printf '%s' "$2" | wl-copy; fi ;;
     files)
         emit "$2" | head -c 65536 | THUMBS="$cache/thumbs" python3 -I -c '
 import json, mimetypes, os, subprocess, sys, hashlib, urllib.parse

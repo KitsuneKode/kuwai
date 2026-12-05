@@ -340,7 +340,7 @@ Singleton {
                 catch (e) { root.target = { cls: "", title: "" }; }
                 const p = root.pendingPaste;
                 root.pendingPaste = null;
-                if (p) root.pasteTo(p);
+                if (p) root.pasteTo(p.args, p.input);
             }
         }
     }
@@ -602,9 +602,9 @@ Singleton {
     // ── Actions ──────────────────────────────────────────────────────────
     function ref(e) { return e.pin !== "" ? "pin:" + e.pin : e.id; }
     property var pendingPaste: null
-    function pasteTo(args) {
-        if (targetProbe.running) { pendingPaste = args; return; }
-        run(args.concat([target.cls || "", target.address || ""]));
+    function pasteTo(args, input) {
+        if (targetProbe.running) { pendingPaste = { args: args, input: input }; return; }
+        run(args.concat([target.cls || "", target.address || ""]), input);
     }
     function paste(e) { open = false; pasteTo(["paste", ref(e)]); }
     function pasteDictation(e, field) { open = false; pasteTo(["paste-dictation", e.id, field]); }
@@ -716,8 +716,8 @@ Singleton {
     }
     function wipe() { commitHeld(); setRaw([]); run(["wipe"]); }
     // Edited or transformed text: copy it, or paste it where you were.
-    function copyText(t) { open = false; run(["copy-text", t]); }
-    function pasteText(t) { open = false; pasteTo(["paste-text", t]); }
+    function copyText(t) { open = false; run(["copy-text", "-"], t); }
+    function pasteText(t) { open = false; pasteTo(["paste-text", "-"], t); }
     // Copied files, checked each time they're shown (moved? deleted?):
     // cb([{ path, name, exists, dir, type, size, pages, preview }]).
     property var fileInfo: ({})
@@ -793,13 +793,16 @@ Singleton {
         for (const e of s) run(["delete", e.id]);
     }
 
-    function run(args) {
-        const p = runner.createObject(root, { command: [root.bin, ...args] });
+    function run(args, input) {
+        const piped = input !== undefined && input !== null;
+        const p = runner.createObject(root, { command: [root.bin, ...args], input: piped ? String(input) : "", stdinEnabled: piped });
         p.running = true;
     }
     Component {
         id: runner
         Process {
+            property string input
+            onStarted: if (stdinEnabled) { write(input); input = ""; stdinEnabled = false; }
             onExited: code => {
                 if (code === 3 && command[1] && command[1].startsWith("paste"))
                     Moments.show({ kind: "copied", glyph: "\u{f018f}", label: "Copied", value: "Its window has gone: paste it where you like", ring: -1, tone: Theme.textPrimary }, 2600);

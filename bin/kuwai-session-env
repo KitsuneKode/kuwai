@@ -27,6 +27,7 @@ while IFS= read -r -d '' kv; do
         NOTIFY_SOCKET|INVOCATION_ID|JOURNAL_STREAM|SYSTEMD_EXEC_PID|MANAGERPID|LISTEN_*|WATCHDOG_*|MEMORY_PRESSURE_*) continue ;;
         ELECTRON_RUN_AS_NODE|ELECTRON_NO_ASAR|ELECTRON_NO_ATTACH_CONSOLE|ELECTRON_ENABLE_LOGGING|ELECTRON_ENABLE_STACK_DUMPING|ELECTRON_LOG_FILE|NODE_OPTIONS|PYTEST_*) continue ;;
     esac
+    [[ ! ${n^^} =~ _(DIR|FILE|PATH|SOCK|SOCKET)$ ]] && [[ ${n^^} =~ (^|_)(API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|SECRET|TOKEN|PASSWORD|PASSWD|COOKIE|CREDENTIALS?)(_|$) || ${n^^} =~ _KEY$ ]] && continue
     [[ ${kv#*=} == *$'\n'* || ${kv#*=} == *kuwai-pytest* ]] && continue
     names+=("$n")
 done < <(env -0)
