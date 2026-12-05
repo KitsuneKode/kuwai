@@ -45,9 +45,9 @@ bind(S .. " + up", "Focus up", dsp.focus({ direction = "up" }))
 bind(S .. " + down", "Focus down", dsp.focus({ direction = "down" }))
 
 if K.feature("island_switcher") then
-	local function sw(which)
+	local function sw(which, held)
 		return function()
-			K.alt_switch = true
+			K.alt_switch = held or "alt"
 			hl.dispatch(dsp.global("kuwai:switch-" .. which))
 		end
 	end
@@ -55,7 +55,8 @@ if K.feature("island_switcher") then
 	bind("ALT + SHIFT + Tab", "Switch windows (back)", sw("prev"))
 	bind("ALT + grave", "Switch between this workspace's windows (hold Alt)", sw("ws"))
 	bind("ALT + SHIFT + grave", "Switch between this workspace's windows (back)", sw("ws-prev"))
-	bind(S .. " + ALT + Tab", "Switch between this workspace's windows", sw("ws"))
+	bind(S .. " + CTRL + Tab", "Switch between this workspace's windows (hold Super+Ctrl)", sw("ws", "ctrl"))
+	bind(S .. " + CTRL + SHIFT + Tab", "Switch between this workspace's windows (back)", sw("ws-prev", "ctrl"))
 	bind(S .. " + ALT + grave", "Switch between this app's windows", sw("app"))
 	bind(S .. " + ALT + SHIFT + grave", "Switch between this app's windows (back)", sw("app-prev"))
 elseif K.has("snappy-switcher") then
@@ -69,13 +70,14 @@ else
 end
 if K.feature("overview") then
 	bind(S .. " + Tab", "Mission Control: every workspace and window", kuwai("overview"))
+	bind(S .. " + SHIFT + Tab", "Previous workspace (in Mission Control: back)", kuwai("overview-back"))
 	bind(S .. " + ALT + I", "Show the island's details (minimal island)", kuwai("island-peek"))
 	bind(S .. " + ALT + H", "Show hidden island capsules", kuwai("island-unhide"))
 	bind(S .. " + SHIFT + C", "Caffeine: keep the screen on", kuwai("caffeine"))
 else
 	bind(S .. " + Tab", "Previous workspace", dsp.focus({ workspace = "previous_per_monitor" }))
+	bind(S .. " + SHIFT + Tab", "Previous workspace", dsp.focus({ workspace = "previous_per_monitor" }))
 end
-bind(S .. " + SHIFT + Tab", "Previous workspace", dsp.focus({ workspace = "previous_per_monitor" }))
 
 local rep = { repeating = true }
 group("Windows|Move")
@@ -97,8 +99,8 @@ bind(S .. " + Z", "Hold to move", dsp.window.drag(), { mouse = true })
 bind(S .. " + X", "Hold to resize", dsp.window.resize(), { mouse = true })
 
 group("Screens")
-bind("CTRL + ALT + Tab", "Next screen", A.focus_screen(1))
-bind("CTRL + ALT + SHIFT + Tab", "Previous screen", A.focus_screen(-1))
+bind(S .. " + ALT + Tab", "Next screen", A.focus_screen(1))
+bind(S .. " + ALT + SHIFT + Tab", "Previous screen", A.focus_screen(-1))
 bind(S .. " + CTRL + ALT + left", "Window to the screen on the left", dsp.window.move({ monitor = "left" }))
 bind(S .. " + CTRL + ALT + right", "Window to the screen on the right", dsp.window.move({ monitor = "right" }))
 bind(S .. " + CTRL + ALT + SHIFT + left", "This workspace's windows to the screen on the left", W.windows_to_screen(-1))
@@ -120,10 +122,10 @@ bind("CTRL + ALT + P", "Window to its own column", dsp.layout("promote"))
 bind("CTRL + ALT + S", "Swap column right", dsp.layout("swapcol r"))
 bind("CTRL + ALT + A", "Swap column left", dsp.layout("swapcol l"))
 bind("CTRL + ALT + F", "Fit column", dsp.layout("fit active"))
-bind("CTRL + ALT + E", "Fit all visible", dsp.layout("fit visible"))
+bind(S .. " + ALT + E", "Fit all visible columns", dsp.layout("fit visible"))
 bind("CTRL + ALT + SHIFT + F", "Scroll column fully into view", dsp.layout("fit_into_view"))
-bind("CTRL + ALT + SHIFT + E", "Grow column into free space", dsp.layout("fit expand"))
-bind("CTRL + ALT + G", "Hold the tape still on this workspace", dsp.layout("inhibit_scroll"))
+bind(S .. " + ALT + SHIFT + E", "Grow column into free space", dsp.layout("fit expand"))
+bind(S .. " + ALT + SHIFT + G", "Hold the tape still on this workspace", dsp.layout("inhibit_scroll"))
 bind("CTRL + ALT + Return", "Center column", dsp.layout("center"))
 if K.exists(K.bin .. "/kuwai-tile-two") then
 	bind(S .. " + ALT + F", "Tile two side by side", K.bin .. "/kuwai-tile-two r")
@@ -225,8 +227,8 @@ bind(S .. " + CTRL + ALT + bracketleft", "Previous screensaver", BIN .. "/kuwai-
 bind(S .. " + ALT + SHIFT + S", "Screensaver now", BIN .. "/kuwai screensaver start")
 bind(S .. " + comma", "Emoji", kuwai("emoji"))
 bind(S .. " + period", "Glyphs", kuwai("glyphs"))
-bind("CTRL + ALT + W", "Top bar: tuck the island (Minimal ⇄ Hidden) / Waybar on/off", kuwai("island-tuck"), { locked = true })
-bind("CTRL + ALT + SHIFT + W", "Island: minimal ⇄ everything (workspaces, time, status)", kuwai("island-style"), { locked = true })
+bind(S .. " + ALT + SHIFT + I", "Top bar: tuck the island (Minimal ⇄ Hidden) / Waybar on/off", kuwai("island-tuck"), { locked = true })
+bind(S .. " + CTRL + ALT + I", "Island: minimal ⇄ everything (workspaces, time, status)", kuwai("island-style"), { locked = true })
 bind(S .. " + slash", "Keyboard shortcuts", kuwai("keys"))
 bind(S .. " + CTRL + SHIFT + U", "Software Update", kuwai("updates"))
 bind(S .. " + SHIFT + slash", "Desktop mode (focus, glass, gaming…)", kuwai("modes"))

@@ -776,12 +776,16 @@ Singleton {
     // ── Timers (services/Timers) ending ─────────────────────────────────
     Connections {
         target: Timers
-        // Done: a card with Repeat and Done (AlarmCard); a pomodoro moves on by itself.
         function onFinished(t) {
-            if (t.pomo) { root.show({ kind: "timer", glyph: "timer", label: t.label, value: "Done", ring: -1, tone: Theme.green }, 4000); return; }
+            if (t.pomo) {
+                const n = t.pomo.phase === "work" ? (t.pomo.round === Timers.pomoRounds ? "Long break" : "Break") : "Focus";
+                root.showCard({ key: "timer", kind: "timer", id: t.id, title: t.label + " done", sub: "Pomodoro · " + n + " now",
+                                act: { secondary: ["Stop", () => { Sound.hush("phase"); Timers.stopPomo(); }], primary: ["Next phase", () => { Sound.hush("phase"); Timers.nextPhase(); }] } }, 8000);
+                return;
+            }
             const secs = Math.round((t.end - t.start) / 1000);
             root.showCard({ key: "timer", kind: "timer", id: t.id, title: t.label, sub: "Timer · " + Timers.label(secs) + " done",
-                            act: { secondary: ["Repeat", () => Timers.start(secs, t.label)], primary: ["Done", () => {}] } }, 8000);
+                            act: { secondary: ["Repeat", () => { Sound.hush("timer"); Timers.start(secs, t.label); }], primary: ["Done", () => Sound.hush("timer")] } }, 8000);
         }
     }
 

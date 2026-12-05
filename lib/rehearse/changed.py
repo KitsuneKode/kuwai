@@ -8,6 +8,7 @@ the rest of config/, the shared components/ui/, the strings, the fonts, the rehe
 then the answer is every scene, and the reason says why.
 """
 import json
+import os
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -60,7 +61,7 @@ def changed_files(root, base):
 
 def panel_file(scene):
     panel = scene["panel"]
-    return f"shell/modules/{panel[3:]}.qml" if panel.startswith("../") else f"shell/modules/island/{panel}.qml"
+    return os.path.normpath(f"shell/modules/{panel[3:]}.qml") if panel.startswith("../") else f"shell/modules/island/{panel}.qml"
 
 
 def code(text):
@@ -97,6 +98,7 @@ def index(root):
     root = Path(root)
     files = [p for p in (root / "shell").rglob("*") if p.is_file()]
     types, others = {}, {}
+    auth = [p for p in (root / "shell-auth/components").glob("*.qml") if p.is_file()]
     for p in files:
         rel = str(p.relative_to(root))
         if p.suffix == ".qml":
@@ -117,6 +119,8 @@ def index(root):
         rel = str(p.relative_to(root))
         named.discard(rel)
         names[rel] = named
+    for p in auth:
+        names[str(p.relative_to(root))] = set()
     return names
 
 
@@ -141,7 +145,10 @@ def scene_files(scene, names, cache):
         for f in names:
             if f.endswith(".qml"):
                 stems.setdefault(Path(f).stem, []).append(f)
-    files = set(reach(names, panel_file(scene), cache))
+    start = panel_file(scene)
+    if start.startswith("shell-auth/"):
+        return {f for f in names if f.startswith("shell-auth/components/")} | {start}
+    files = set(reach(names, start, cache))
     for one in scene.get("set", []) + scene.get("late", []):
         if not isinstance(one, list) or not one:
             continue
@@ -184,7 +191,7 @@ def plan(root, scenes, base, files):
             out.ids = [s["id"] for s in scenes]
             return out
         picked |= set(moved)
-    shell = {f for f in files if f.startswith("shell/")}
+    shell = {f for f in files if f.startswith(("shell/", "shell-auth/components/"))}
     if shell:
         names, cache = index(root), {}
         for s in scenes:

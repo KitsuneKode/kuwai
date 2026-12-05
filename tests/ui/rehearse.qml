@@ -233,7 +233,7 @@ ShellRoot {
             visible: stage.hosted !== null
             Item { id: holder }
         }
-        function panelUrl(s) { return Qt.resolvedUrl(s.panel.indexOf("../") === 0 ? "modules/" + s.panel.slice(3) + ".qml" : "modules/island/" + s.panel + ".qml"); }
+        function panelUrl(s) { return Qt.resolvedUrl(s.panel.indexOf("../../../shell-auth/") === 0 ? s.panel.slice(9) + ".qml" : s.panel.indexOf("../") === 0 ? "modules/" + s.panel.slice(3) + ".qml" : "modules/island/" + s.panel + ".qml"); }
         function wordsIn(item) {
             let n = item instanceof Text && item.text !== "" ? 1 : 0;
             const kids = item.visible ? item.children || [] : [];

@@ -85,8 +85,8 @@ Overrides that must apply before kuwai loads go in an optional
 
 Context keys: Super+[ / ] = previous/next (tab in a group, window in monocle,
 column on the tape, else window); Super+J = rearrange for the layout; Super+Esc
-= the window that needs you, or back. Screens: Ctrl+Alt+Tab next screen,
-Super+Ctrl+Alt+←/→ window to that screen, Super+Shift+Alt+←/→ workspace to it.
+= the window that needs you, or back. Screens: Super+Alt+Tab next screen,
+Super+Ctrl+Alt+←/→ window to that screen, Super+Ctrl+Alt+Shift+←/→ workspace to it.
 
 ## How it's built (and why)
 

@@ -130,6 +130,15 @@ Scope {
             else root.toggle();
         }
     }
+    GlobalShortcut {
+        appid: "kuwai"
+        name: "overview-back"
+        description: "Previous workspace (in Mission Control: back)"
+        onPressed: {
+            if (root.open) { root.cycled = true; root.next(-1); }
+            else Hyprland.dispatch("hl.dsp.focus({ workspace = \"previous_per_monitor\" })");
+        }
+    }
 
     IpcHandler {
         target: "overview"

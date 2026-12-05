@@ -1,0 +1,195 @@
+package.path = 'hypr/?.lua;hypr/?/init.lua;' .. package.path
+
+local function stub()
+	return setmetatable({}, {
+		__index = function(t, k)
+			local v = stub()
+			rawset(t, k, v)
+			return v
+		end,
+		__call = function()
+			return stub()
+		end,
+	})
+end
+
+local live, log = {}, {}
+_G.hl = stub()
+rawset(hl.dsp, 'global', function(name) return { global = name } end)
+rawset(hl.dsp, 'focus', function(spec) return { focus = spec } end)
+rawset(hl.dsp, 'layout', function(msg) return { layout = msg } end)
+rawset(hl, 'dispatch', function(d)
+	if d.global then
+		log[#log + 1] = 'global ' .. d.global
+	elseif d.layout then
+		log[#log + 1] = 'layout ' .. d.layout
+	elseif d.focus then
+		log[#log + 1] = 'focus ' .. (d.focus.monitor or d.focus.workspace or '?')
+	else
+		log[#log + 1] = 'other'
+	end
+end)
+rawset(hl, 'exec_cmd', function(cmd) log[#log + 1] = 'exec ' .. cmd end)
+rawset(hl, 'bind', function(keys, d, opts)
+	local b = { keys = keys, d = d, opts = opts, remove = function(self) live[self] = nil end }
+	live[b] = true
+	return b
+end)
+rawset(hl, 'get_config', function() return nil end)
+local monitors = {}
+rawset(hl, 'get_monitors', function() return monitors end)
+rawset(hl, 'get_active_monitor', function() return { name = 'DP-3' } end)
+rawset(hl, 'on', function() end)
+
+local dir = os.tmpname()
+os.remove(dir)
+assert(os.execute('mkdir -p ' .. dir .. '/kuwai'))
+
+local K = require('kuwai.core')
+K.config_home = dir
+K.state = {}
+K.load('kuwai.features')
+assert(K.feature('island_switcher') and K.feature('overview'), 'the switcher and Mission Control are on by default')
+assert(K.load('kuwai.binds'), 'binds.lua loads: ' .. table.concat(K.errors, '; '))
+assert(#K.conflicts == 0, 'no kuwai shortcut replaces another: ' .. table.concat(K.conflicts, '; '))
+
+local function count(keys)
+	local n, found = 0, nil
+	for b in pairs(live) do
+		if K.chord(b.keys) == K.chord(keys) and not (b.opts or {}).release then
+			n, found = n + 1, b
+		end
+	end
+	return n, found
+end
+local function find(keys)
+	local n, found = count(keys)
+	assert(n == 1, keys .. ' is bound once, not ' .. n .. ' times')
+	return found
+end
+local function press(keys)
+	local b = find(keys)
+	log = {}
+	K.alt_switch = false
+	if type(b.d) == 'function' then
+		b.d()
+	else
+		hl.dispatch(b.d)
+	end
+	return log, b
+end
+local function only(got, want, why)
+	assert(#got == 1 and got[1] == want, why .. ': ' .. table.concat(got, '; '))
+end
+
+local got = press('SUPER + CTRL + Tab')
+only(got, 'global kuwai:switch-ws', "Super+Ctrl+Tab opens the switcher on this workspace's windows")
+assert(K.alt_switch == 'ctrl', 'Super+Ctrl+Tab commits when Ctrl or Super comes up, not Alt')
+got = press('SUPER + CTRL + SHIFT + Tab')
+only(got, 'global kuwai:switch-ws-prev', 'Super+Ctrl+Shift+Tab steps back through them')
+assert(K.alt_switch == 'ctrl', 'Super+Ctrl+Shift+Tab commits on Ctrl or Super too')
+for _, keys in ipairs({ 'ALT + Tab', 'ALT + SHIFT + Tab', 'ALT + grave', 'ALT + SHIFT + grave', 'SUPER + ALT + grave', 'SUPER + ALT + SHIFT + grave' }) do
+	press(keys)
+	assert(K.alt_switch == 'alt', keys .. ' still commits when Alt comes up')
+end
+
+monitors = { { name = 'DP-3', x = 0, y = 0 }, { name = 'eDP-1', x = 2560, y = 0 } }
+got = press('SUPER + ALT + Tab')
+only(got, 'focus eDP-1', 'Super+Alt+Tab focuses the next screen')
+got = press('SUPER + ALT + SHIFT + Tab')
+only(got, 'focus eDP-1', 'Super+Alt+Shift+Tab focuses the previous screen')
+assert(K.alt_switch == false, 'the screen keys never arm the switcher')
+monitors = {}
+
+got = press('SUPER + Tab')
+only(got, 'global kuwai:overview', 'Super+Tab is Mission Control')
+got = press('SUPER + SHIFT + Tab')
+only(got, 'global kuwai:overview-back', 'Super+Shift+Tab asks Mission Control to step back (or goes to the previous workspace when it is closed)')
+
+local moved = {
+	['SUPER + ALT + E'] = 'fit visible',
+	['SUPER + ALT + SHIFT + E'] = 'fit expand',
+	['SUPER + ALT + SHIFT + G'] = 'inhibit_scroll',
+}
+for keys, msg in pairs(moved) do
+	only((press(keys)), 'layout ' .. msg, keys .. ' runs the layout message ' .. msg)
+end
+local island = {
+	['SUPER + ALT + SHIFT + I'] = 'kuwai:island-tuck',
+	['SUPER + CTRL + ALT + I'] = 'kuwai:island-style',
+}
+for keys, name in pairs(island) do
+	local got, b = press(keys)
+	only(got, 'global ' .. name, keys .. ' sends ' .. name)
+	assert((b.opts or {}).locked == true, keys .. ' still works on the lock screen')
+end
+
+for _, keys in ipairs({ 'CTRL + ALT + E', 'CTRL + ALT + SHIFT + E', 'CTRL + ALT + G', 'CTRL + ALT + W', 'CTRL + ALT + SHIFT + W', 'CTRL + ALT + Tab', 'CTRL + ALT + SHIFT + Tab' }) do
+	assert(count(keys) == 0, keys .. ' is left to the app in front (kittymux)')
+end
+
+local overview = assert(io.open('shell/modules/overview/Overview.qml')):read('a')
+assert(overview:find('name: "overview-back"', 1, true), 'the shell answers kuwai:overview-back')
+assert(overview:find('root.next(-1)', 1, true), 'in Mission Control it steps back')
+assert(overview:find('previous_per_monitor', 1, true), 'closed, it goes to the previous workspace')
+
+package.loaded['kuwai.automation'] = nil
+local handlers = {}
+local core = {
+	bin = '/fixture/bin', state = {}, set_state = function() end, read_line = function() return nil end,
+	notify = function() end, config = function() end, shell_alive = function() return true end,
+	feature = function(name) return name == 'island_switcher' end,
+}
+_G.kuwai = {}
+local saved_hl = _G.hl
+_G.hl = {
+	dsp = { global = function(name) return { global = name } end, no_op = function() return {} end },
+	dispatch = function(d) log[#log + 1] = 'global ' .. tostring(d.global) end,
+	exec_cmd = function() end,
+	on = function(event, fn)
+		handlers[event] = handlers[event] or {}
+		table.insert(handlers[event], fn)
+	end,
+	timer = function() end,
+	window_rule = function() return { set_enabled = function() end } end,
+	layer_rule = function() return { set_enabled = function() end } end,
+}
+package.loaded['kuwai.core'] = core
+dofile('hypr/kuwai/automation.lua')
+local function key(code, state)
+	for _, fn in ipairs(handlers['input.keyboard.key'] or {}) do
+		fn(code, nil, state)
+	end
+end
+local ALT, SHIFT, CTRL, SUPER = 64, 50, 37, 133
+
+log = {}
+core.alt_switch = 'ctrl'
+key(ALT, 0)
+key(SHIFT, 0)
+assert(#log == 0 and core.alt_switch == 'ctrl', 'armed from Super+Ctrl+Tab, Alt or Shift coming up does not switch')
+key(CTRL, 0)
+only(log, 'global kuwai:switch-commit', 'Ctrl coming up switches')
+assert(core.alt_switch == false, 'and disarms')
+
+log = {}
+core.alt_switch = 'ctrl'
+key(SUPER, 0)
+only(log, 'global kuwai:switch-commit', 'Super coming up switches too')
+
+log = {}
+core.alt_switch = 'alt'
+key(CTRL, 0)
+assert(#log == 0, 'armed from Alt+Tab, Ctrl coming up does not switch')
+key(ALT, 1)
+assert(#log == 0, 'a key going down never switches')
+key(ALT, 0)
+only(log, 'global kuwai:switch-commit', 'Alt coming up switches')
+
+log = {}
+key(ALT, 0)
+assert(#log == 0, 'nothing armed, nothing switches')
+
+_G.hl = saved_hl
+os.execute('rm -rf ' .. dir)
+print('ok: Super+Ctrl+Tab is this workspace, Super+Alt+Tab the next screen, Super+Shift+Tab steps Mission Control back, column and island keys off Ctrl+Alt')

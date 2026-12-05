@@ -1,7 +1,9 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.config
+import "ringing.mjs" as Ringing
 
 Singleton {
     id: root
@@ -27,5 +29,50 @@ Singleton {
             "sound", path
         ]);
         return true;
+    }
+
+    readonly property string soundDir: Quickshell.env("KUWAI_RING_SOUNDS") || Ringing.SOUNDS
+    property string ringing: ""
+    property var ringPlan: null
+    property int ringLeft: 0
+    property int rings: 0
+
+    function ring(kind) {
+        if (!Ringing.known(kind) || !Ringing.yields(ringing, kind)) return false;
+        ringGap.stop();
+        ringer.running = false;
+        ringPlan = Ringing.plan(kind, Notifs.muted, soundDir);
+        ringLeft = ringPlan.times;
+        ringing = kind;
+        Qt.callLater(ringOnce);
+        return true;
+    }
+    function hush(kind) {
+        if (kind && ringing !== kind) return;
+        ringing = "";
+        ringLeft = 0;
+        ringGap.stop();
+        ringer.running = false;
+    }
+    function ringOnce() {
+        if (!ringing || !ringPlan) return;
+        rings++;
+        ringer.command = Ringing.argv(ringPlan);
+        ringer.running = true;
+    }
+    Process {
+        id: ringer
+        onExited: {
+            if (!root.ringing) return;
+            const n = Ringing.after(root.ringLeft);
+            root.ringLeft = n.left;
+            if (n.again) ringGap.start();
+            else root.ringing = "";
+        }
+    }
+    Timer {
+        id: ringGap
+        interval: root.ringPlan ? Math.max(1, root.ringPlan.gapMs) : 1
+        onTriggered: root.ringOnce()
     }
 }

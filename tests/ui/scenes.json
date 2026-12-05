@@ -79143,6 +79143,1249 @@
    "after": {
     "targets": "@screens"
    }
+  },
+  {
+   "id": "auth/idle",
+   "name": "",
+   "panel": "../../../shell-auth/components/AuthFoot",
+   "kind": "typical",
+   "props": {
+    "actionId": "org.freedesktop.systemd1.manage-units",
+    "padding": 20,
+    "canSubmit": false,
+    "note": "3 tries left · cancelling counts as one"
+   }
+  },
+  {
+   "id": "auth/typed",
+   "name": "",
+   "panel": "../../../shell-auth/components/AuthFoot",
+   "kind": "typical",
+   "props": {
+    "actionId": "org.freedesktop.systemd1.manage-units",
+    "padding": 20,
+    "canSubmit": true,
+    "note": "3 tries left · cancelling counts as one"
+   }
+  },
+  {
+   "id": "auth/hover",
+   "name": "",
+   "panel": "../../../shell-auth/components/AuthFoot",
+   "kind": "typical",
+   "props": {
+    "actionId": "org.freedesktop.systemd1.manage-units",
+    "padding": 20,
+    "canSubmit": true,
+    "note": "3 tries left · cancelling counts as one",
+    "look": "hover"
+   }
+  },
+  {
+   "id": "auth/focus",
+   "name": "",
+   "panel": "../../../shell-auth/components/AuthFoot",
+   "kind": "typical",
+   "props": {
+    "actionId": "org.freedesktop.systemd1.manage-units",
+    "padding": 20,
+    "canSubmit": true,
+    "note": "3 tries left · cancelling counts as one",
+    "look": "focus"
+   }
+  },
+  {
+   "id": "auth/pressed",
+   "name": "",
+   "panel": "../../../shell-auth/components/AuthFoot",
+   "kind": "typical",
+   "props": {
+    "actionId": "org.freedesktop.systemd1.manage-units",
+    "padding": 20,
+    "canSubmit": true,
+    "note": "3 tries left · cancelling counts as one",
+    "look": "press"
+   }
+  },
+  {
+   "id": "auth/error",
+   "name": "",
+   "panel": "../../../shell-auth/components/AuthFoot",
+   "kind": "typical",
+   "props": {
+    "actionId": "org.freedesktop.systemd1.manage-units",
+    "padding": 20,
+    "canSubmit": false,
+    "note": "Wrong password · 2 tries left",
+    "tone": "error"
+   }
+  },
+  {
+   "id": "auth/checking",
+   "name": "",
+   "panel": "../../../shell-auth/components/AuthFoot",
+   "kind": "typical",
+   "props": {
+    "actionId": "org.freedesktop.systemd1.manage-units",
+    "padding": 20,
+    "canSubmit": false,
+    "note": "3 tries left · cancelling counts as one",
+    "busy": true
+   }
+  },
+  {
+   "id": "calendar/month-events",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-12-05T10:10:00",
+    "now": "@date:2026-12-05T10:10:00"
+   },
+   "set": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "read",
+     true
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": 1796117400000,
+       "end": 1796119200000,
+       "title": "Stand-up",
+       "location": "Meet",
+       "allDay": false
+      },
+      {
+       "start": 1796306400000,
+       "end": 1796310000000,
+       "title": "Dentist",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1796320800000,
+       "end": 1796324400000,
+       "title": "Climbing",
+       "location": "The wall",
+       "allDay": false
+      },
+      {
+       "start": 1796428800000,
+       "end": 1796515200000,
+       "title": "Mum's birthday",
+       "location": "",
+       "allDay": true
+      },
+      {
+       "start": 1796463000000,
+       "end": 1796466600000,
+       "title": "Design review: the clock panel",
+       "location": "Room 4",
+       "allDay": false
+      },
+      {
+       "start": 1796475600000,
+       "end": 1796479200000,
+       "title": "Lunch with Asha",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1796814000000,
+       "end": 1796817600000,
+       "title": "Planning",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1796979600000,
+       "end": 1796982300000,
+       "title": "Interview 1",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796983200000,
+       "end": 1796985900000,
+       "title": "Interview 2",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796986800000,
+       "end": 1796989500000,
+       "title": "Interview 3",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796990400000,
+       "end": 1796993100000,
+       "title": "Interview 4",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796994000000,
+       "end": 1796996700000,
+       "title": "Interview 5",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796997600000,
+       "end": 1797000300000,
+       "title": "Interview 6",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1798448400000,
+       "end": 1798477200000,
+       "title": "Offsite",
+       "location": "",
+       "allDay": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "calendar/month-empty",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-12-05T10:10:00",
+    "now": "@date:2026-12-05T10:10:00"
+   },
+   "late": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "read",
+     true
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "calendar/month-other-day",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-12-05T10:10:00",
+    "now": "@date:2026-12-05T10:10:00",
+    "selected": "@date:2026-12-11T10:10:00"
+   },
+   "set": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "read",
+     true
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": 1796117400000,
+       "end": 1796119200000,
+       "title": "Stand-up",
+       "location": "Meet",
+       "allDay": false
+      },
+      {
+       "start": 1796306400000,
+       "end": 1796310000000,
+       "title": "Dentist",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1796320800000,
+       "end": 1796324400000,
+       "title": "Climbing",
+       "location": "The wall",
+       "allDay": false
+      },
+      {
+       "start": 1796428800000,
+       "end": 1796515200000,
+       "title": "Mum's birthday",
+       "location": "",
+       "allDay": true
+      },
+      {
+       "start": 1796463000000,
+       "end": 1796466600000,
+       "title": "Design review: the clock panel",
+       "location": "Room 4",
+       "allDay": false
+      },
+      {
+       "start": 1796475600000,
+       "end": 1796479200000,
+       "title": "Lunch with Asha",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1796814000000,
+       "end": 1796817600000,
+       "title": "Planning",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1796979600000,
+       "end": 1796982300000,
+       "title": "Interview 1",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796983200000,
+       "end": 1796985900000,
+       "title": "Interview 2",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796986800000,
+       "end": 1796989500000,
+       "title": "Interview 3",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796990400000,
+       "end": 1796993100000,
+       "title": "Interview 4",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796994000000,
+       "end": 1796996700000,
+       "title": "Interview 5",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796997600000,
+       "end": 1797000300000,
+       "title": "Interview 6",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1798448400000,
+       "end": 1798477200000,
+       "title": "Offsite",
+       "location": "",
+       "allDay": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "calendar/day-peek",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-12-05T10:10:00",
+    "now": "@date:2026-12-05T10:10:00",
+    "pinPeek": 5
+   },
+   "set": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "read",
+     true
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": 1796117400000,
+       "end": 1796119200000,
+       "title": "Stand-up",
+       "location": "Meet",
+       "allDay": false
+      },
+      {
+       "start": 1796306400000,
+       "end": 1796310000000,
+       "title": "Dentist",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1796320800000,
+       "end": 1796324400000,
+       "title": "Climbing",
+       "location": "The wall",
+       "allDay": false
+      },
+      {
+       "start": 1796428800000,
+       "end": 1796515200000,
+       "title": "Mum's birthday",
+       "location": "",
+       "allDay": true
+      },
+      {
+       "start": 1796463000000,
+       "end": 1796466600000,
+       "title": "Design review: the clock panel",
+       "location": "Room 4",
+       "allDay": false
+      },
+      {
+       "start": 1796475600000,
+       "end": 1796479200000,
+       "title": "Lunch with Asha",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1796814000000,
+       "end": 1796817600000,
+       "title": "Planning",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1796979600000,
+       "end": 1796982300000,
+       "title": "Interview 1",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796983200000,
+       "end": 1796985900000,
+       "title": "Interview 2",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796986800000,
+       "end": 1796989500000,
+       "title": "Interview 3",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796990400000,
+       "end": 1796993100000,
+       "title": "Interview 4",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796994000000,
+       "end": 1796996700000,
+       "title": "Interview 5",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796997600000,
+       "end": 1797000300000,
+       "title": "Interview 6",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1798448400000,
+       "end": 1798477200000,
+       "title": "Offsite",
+       "location": "",
+       "allDay": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "calendar/day-peek-low",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-12-05T10:10:00",
+    "now": "@date:2026-12-05T10:10:00",
+    "pinPeek": 28
+   },
+   "set": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "read",
+     true
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": 1796117400000,
+       "end": 1796119200000,
+       "title": "Stand-up",
+       "location": "Meet",
+       "allDay": false
+      },
+      {
+       "start": 1796306400000,
+       "end": 1796310000000,
+       "title": "Dentist",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1796320800000,
+       "end": 1796324400000,
+       "title": "Climbing",
+       "location": "The wall",
+       "allDay": false
+      },
+      {
+       "start": 1796428800000,
+       "end": 1796515200000,
+       "title": "Mum's birthday",
+       "location": "",
+       "allDay": true
+      },
+      {
+       "start": 1796463000000,
+       "end": 1796466600000,
+       "title": "Design review: the clock panel",
+       "location": "Room 4",
+       "allDay": false
+      },
+      {
+       "start": 1796475600000,
+       "end": 1796479200000,
+       "title": "Lunch with Asha",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1796814000000,
+       "end": 1796817600000,
+       "title": "Planning",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1796979600000,
+       "end": 1796982300000,
+       "title": "Interview 1",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796983200000,
+       "end": 1796985900000,
+       "title": "Interview 2",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796986800000,
+       "end": 1796989500000,
+       "title": "Interview 3",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796990400000,
+       "end": 1796993100000,
+       "title": "Interview 4",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796994000000,
+       "end": 1796996700000,
+       "title": "Interview 5",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1796997600000,
+       "end": 1797000300000,
+       "title": "Interview 6",
+       "location": "Room 2",
+       "allDay": false
+      },
+      {
+       "start": 1798448400000,
+       "end": 1798477200000,
+       "title": "Offsite",
+       "location": "",
+       "allDay": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "calendar/day-worst",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "worst",
+   "props": {
+    "today": "@date:2026-12-05T10:10:00",
+    "now": "@date:2026-12-05T10:10:00",
+    "pinPeek": 5
+   },
+   "set": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "read",
+     true
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": 1796457600000,
+       "end": 1796460600000,
+       "title": "Quarterly planning with the whole extended design and engineering group, part 8",
+       "location": "The big room on the second floor, behind the lifts",
+       "allDay": false
+      },
+      {
+       "start": 1796461200000,
+       "end": 1796464200000,
+       "title": "Quarterly planning with the whole extended design and engineering group, part 9",
+       "location": "The big room on the second floor, behind the lifts",
+       "allDay": false
+      },
+      {
+       "start": 1796464800000,
+       "end": 1796467800000,
+       "title": "Quarterly planning with the whole extended design and engineering group, part 10",
+       "location": "The big room on the second floor, behind the lifts",
+       "allDay": false
+      },
+      {
+       "start": 1796468400000,
+       "end": 1796471400000,
+       "title": "Quarterly planning with the whole extended design and engineering group, part 11",
+       "location": "The big room on the second floor, behind the lifts",
+       "allDay": false
+      },
+      {
+       "start": 1796472000000,
+       "end": 1796475000000,
+       "title": "Quarterly planning with the whole extended design and engineering group, part 12",
+       "location": "The big room on the second floor, behind the lifts",
+       "allDay": false
+      },
+      {
+       "start": 1796475600000,
+       "end": 1796478600000,
+       "title": "Quarterly planning with the whole extended design and engineering group, part 13",
+       "location": "The big room on the second floor, behind the lifts",
+       "allDay": false
+      },
+      {
+       "start": 1796479200000,
+       "end": 1796482200000,
+       "title": "Quarterly planning with the whole extended design and engineering group, part 14",
+       "location": "The big room on the second floor, behind the lifts",
+       "allDay": false
+      },
+      {
+       "start": 1796482800000,
+       "end": 1796485800000,
+       "title": "Quarterly planning with the whole extended design and engineering group, part 15",
+       "location": "The big room on the second floor, behind the lifts",
+       "allDay": false
+      },
+      {
+       "start": 1796486400000,
+       "end": 1796489400000,
+       "title": "Quarterly planning with the whole extended design and engineering group, part 16",
+       "location": "The big room on the second floor, behind the lifts",
+       "allDay": false
+      },
+      {
+       "start": 1796490000000,
+       "end": 1796493000000,
+       "title": "Quarterly planning with the whole extended design and engineering group, part 17",
+       "location": "The big room on the second floor, behind the lifts",
+       "allDay": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "calendar/timers-wheel",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-12-05T10:10:00",
+    "now": "@date:2026-12-05T10:10:00"
+   },
+   "set": [
+    [
+     "Island",
+     "calendarTab",
+     "timers"
+    ],
+    [
+     "Timers",
+     "timers",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "calendar/timers-running",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-12-05T10:10:00",
+    "now": "@date:2026-12-05T10:10:00"
+   },
+   "set": [
+    [
+     "Island",
+     "calendarTab",
+     "timers"
+    ],
+    [
+     "Timers",
+     "timers",
+     [
+      {
+       "id": 101,
+       "label": "Tea",
+       "start": "@now-386000ms",
+       "end": "@now+1414000ms"
+      },
+      {
+       "id": 102,
+       "label": "Focus 2/4",
+       "start": "@now-114000ms",
+       "end": "@now+1386000ms",
+       "pomo": {
+        "round": 2,
+        "phase": "work"
+       }
+      },
+      {
+       "id": 103,
+       "label": "Bread proving",
+       "start": 1000,
+       "end": 3601000,
+       "pausedAt": 1201000
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "calendar/alarms-empty",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-12-05T10:10:00",
+    "now": "@date:2026-12-05T10:10:00"
+   },
+   "set": [
+    [
+     "Island",
+     "calendarTab",
+     "alarms"
+    ],
+    [
+     "Alarms",
+     "items",
+     []
+    ],
+    [
+     "Alarms",
+     "ringing",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "calendar/alarms-items",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-12-05T10:10:00",
+    "now": "@date:2026-12-05T10:10:00"
+   },
+   "set": [
+    [
+     "Island",
+     "calendarTab",
+     "alarms"
+    ],
+    [
+     "Alarms",
+     "items",
+     [
+      {
+       "id": 1,
+       "label": "Gym",
+       "hour": 6,
+       "minute": 30,
+       "at": 1796538600000,
+       "on": true
+      },
+      {
+       "id": 2,
+       "label": "Stand-up",
+       "hour": 9,
+       "minute": 25,
+       "at": 1796465940000,
+       "on": true,
+       "snoozed": true
+      },
+      {
+       "id": 3,
+       "label": "Weekend lie-in, but not too long",
+       "hour": 9,
+       "minute": 0,
+       "at": 1796547600000,
+       "on": false
+      }
+     ]
+    ],
+    [
+     "Alarms",
+     "ringing",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "calendar/alarms-ringing",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-12-05T10:10:00",
+    "now": "@date:2026-12-05T10:10:00"
+   },
+   "set": [
+    [
+     "Island",
+     "calendarTab",
+     "alarms"
+    ],
+    [
+     "Alarms",
+     "items",
+     [
+      {
+       "id": 1,
+       "label": "Gym",
+       "hour": 6,
+       "minute": 30,
+       "at": 1796538600000,
+       "on": true
+      },
+      {
+       "id": 2,
+       "label": "Stand-up",
+       "hour": 9,
+       "minute": 25,
+       "at": 1796465940000,
+       "on": true,
+       "snoozed": true
+      },
+      {
+       "id": 3,
+       "label": "Weekend lie-in, but not too long",
+       "hour": 9,
+       "minute": 0,
+       "at": 1796547600000,
+       "on": false
+      }
+     ]
+    ],
+    [
+     "Alarms",
+     "ringing",
+     {
+      "id": 1,
+      "label": "Gym",
+      "hour": 6,
+      "minute": 30,
+      "at": 1796538600000,
+      "on": true
+     }
+    ]
+   ]
+  },
+  {
+   "id": "timer/new-machine",
+   "name": "timer",
+   "panel": "TimerPanel",
+   "set": [
+    [
+     "Timers",
+     "timers",
+     []
+    ]
+   ]
+  },
+  {
+   "id": "timer/running",
+   "name": "timer",
+   "panel": "TimerPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Timers",
+     "timers",
+     [
+      {
+       "id": 101,
+       "label": "Tea",
+       "start": "@now-386000ms",
+       "end": "@now+1414000ms"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "timer/pomodoro",
+   "name": "timer",
+   "panel": "TimerPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Timers",
+     "timers",
+     [
+      {
+       "id": 102,
+       "label": "Focus 2/4",
+       "start": "@now-114000ms",
+       "end": "@now+1386000ms",
+       "pomo": {
+        "round": 2,
+        "phase": "work"
+       }
+      },
+      {
+       "id": 101,
+       "label": "Tea",
+       "start": "@now-386000ms",
+       "end": "@now+1414000ms"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "timer/paused",
+   "name": "timer",
+   "panel": "TimerPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Timers",
+     "timers",
+     [
+      {
+       "id": 103,
+       "label": "Bread proving",
+       "start": 1000,
+       "end": 3601000,
+       "pausedAt": 1201000
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "timer/worst",
+   "name": "timer",
+   "panel": "TimerPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Timers",
+     "timers",
+     [
+      {
+       "id": 101,
+       "label": "The sourdough's second rise before it goes in the oven at two hundred and thirty degrees",
+       "start": "@now-386000ms",
+       "end": "@now+35999000ms"
+      },
+      {
+       "id": 103,
+       "label": "Bread proving",
+       "start": 1000,
+       "end": 3601000,
+       "pausedAt": 1201000
+      },
+      {
+       "id": 102,
+       "label": "Focus 2/4",
+       "start": "@now-114000ms",
+       "end": "@now+1386000ms",
+       "pomo": {
+        "round": 2,
+        "phase": "work"
+       }
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "island/alarm-ringing",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "cardOn",
+     "@screen"
+    ],
+    [
+     "Moments",
+     "card",
+     {
+      "id": 1,
+      "key": "alarm",
+      "kind": "alarm",
+      "sticky": true,
+      "title": "Gym",
+      "sub": "6:30 · Alarm",
+      "act": {
+       "secondary": [
+        "Snooze",
+        null
+       ],
+       "primary": [
+        "Stop",
+        null
+       ]
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "id": "island/pomodoro-phase",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "cardOn",
+     "@screen"
+    ],
+    [
+     "Moments",
+     "card",
+     {
+      "id": 2,
+      "key": "timer",
+      "kind": "timer",
+      "title": "Focus 2/4 done",
+      "sub": "Pomodoro · Break now",
+      "act": {
+       "secondary": [
+        "Stop",
+        null
+       ],
+       "primary": [
+        "Next phase",
+        null
+       ]
+      }
+     }
+    ]
+   ]
   }
  ]
 }

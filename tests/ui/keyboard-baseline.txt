@@ -28,7 +28,8 @@ shell/modules/clipboard/RecordSetup.qml#closeArea:MouseArea:1 # Esc closes
 shell/modules/clipboard/RecordSetup.qml#recArea:MouseArea:1 # Return records, shown in its tip
 shell/modules/island/AccountRow.qml#area:MouseArea:1 # a tab of the Settings sidebar; its arrows choose it
 shell/modules/island/AgentsPanel.qml#row:TapHandler:2 # swipe to remove; Delete does the same
-shell/modules/island/CalendarPanel.qml#navArea:MouseArea:1 # PgUp and PgDn, or [ and ], turn the month
+shell/modules/island/CalendarMonth.qml#dayArea:MouseArea:1 # a day of the month; the arrows choose it (the calendar panel holds the keys), T goes to today
+shell/modules/island/CalendarMonth.qml#navArea:MouseArea:1 # PgUp and PgDn, or [ and ], turn the month
 shell/modules/island/Capsules.qml#dotArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/Capsules.qml#spArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/DictationSatellite.qml#sat:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels

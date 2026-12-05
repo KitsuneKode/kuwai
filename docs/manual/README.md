@@ -5,6 +5,7 @@ One page per area. Every keybinding, path, and command below reflects the curren
 | Page | What it covers |
 | --- | --- |
 | [install.md](install.md) | Requirements, install, AUR wrapper, channels, `update-self`, `promote`, `rollback`, uninstall |
+| [getting-around.md](getting-around.md) | Moving between windows, workspaces, columns, screens, the island and its panels: Alt+Tab, Alt+\`, Mission Control and the rest |
 | [keybindings.md](keybindings.md) | Full Hyprland, shell, and optional dictation keybindings, plus rebinding (`Settings → Shortcuts`) |
 | [settings.md](settings.md) | Settings panel sections, `settings.json`, `kuwai set`/`get`, desktop modes, `kuwai feature`, `kuwai collect` |
 | [island.md](island.md) | Bar modes, hover glance, sections (Agents, Usage, System, Cleanup), media, timers, demo |

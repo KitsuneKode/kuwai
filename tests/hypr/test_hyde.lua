@@ -76,8 +76,8 @@ package.loaded['kuwai.workspaces'] = setmetatable({}, { __index = function() ret
 dofile('hypr/kuwai/binds.lua')
 assert(native_binds['SUPER + comma'] == 'global:kuwai:emoji', 'no HyDE: emoji bind still exists')
 assert(native_binds['SUPER + period'] == 'global:kuwai:glyphs', 'no HyDE: glyphs bind still exists')
-assert(native_binds['CTRL + ALT + W'] == 'global:kuwai:island-tuck', 'no HyDE: island-tuck bind still exists')
-assert(native_binds['CTRL + ALT + SHIFT + W'] == 'global:kuwai:island-style', 'no HyDE: island-style bind still exists')
+assert(native_binds['SUPER + ALT + SHIFT + I'] == 'global:kuwai:island-tuck', 'no HyDE: island-tuck bind still exists')
+assert(native_binds['SUPER + CTRL + ALT + I'] == 'global:kuwai:island-style', 'no HyDE: island-style bind still exists')
 
 os.execute('rm -rf ' .. tmp)
 print('test_hyde: ok')

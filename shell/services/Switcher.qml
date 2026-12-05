@@ -4,13 +4,13 @@ pragma Singleton
 //
 //   Alt+Tab        hold Alt, tap Tab to step; let go of Alt to switch
 //   Alt+`          only this workspace's windows (Shift steps back; Tab widens)
-//   Super+Alt+`    only the focused app's windows (Super+Alt+Tab: as Alt+`)
+//   Super+Alt+`    only the focused app's windows (Super+Ctrl+Tab: as Alt+`)
 //   a quick flick  (Alt released within 140 ms) switches without any UI
 //   in the panel   ←→ step · ↵ switch · Esc cancel · Q close the selected
 //                  window · ` or W only this workspace · hover picks, click switches
 //
 // kuwai (hypr/kuwai/binds.lua) sends kuwai:switch-next / -ws / -app (and -prev) on the
-// keys and kuwai:switch-commit when Alt comes up; the global shortcuts live in
+// keys and kuwai:switch-commit when Alt (or Ctrl/Super for Super+Ctrl+Tab) comes up; the global shortcuts live in
 // modules/Shortcuts.qml. Most-recently-used order is kept here from Hyprland's
 // focus events as they happen, so opening needs no IPC round trip.
 //

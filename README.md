@@ -69,7 +69,7 @@ The login screen, alarm wake-up, the AUR package, channels and uninstalling are 
 
 ## Keybindings
 
-Press `Super+/`, or hold `Super`, to see every live binding. Rebind kuwai's actions in Settings → Shortcuts. Full list: [docs/manual/keybindings.md](docs/manual/keybindings.md).
+Press `Super+/`, or hold `Super`, to see every live binding. Rebind kuwai's actions in Settings → Shortcuts. Full list: [docs/manual/keybindings.md](docs/manual/keybindings.md). How to move between windows (`Alt+Tab`, `Alt+\``), Mission Control (`Super+Tab`), workspaces, columns, screens and the island's panels, on one page: [docs/manual/getting-around.md](docs/manual/getting-around.md).
 
 | Keys | Action |
 |---|---|

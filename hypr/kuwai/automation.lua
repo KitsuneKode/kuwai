@@ -411,9 +411,13 @@ if K.feature("hold_super") then
 end
 
 if K.feature("island_switcher") then
-	local ALT = { [64] = true, [108] = true }
+	local HELD = {
+		alt = { [64] = true, [108] = true },
+		ctrl = { [37] = true, [105] = true, [133] = true, [134] = true },
+	}
 	hl.on("input.keyboard.key", function(code, _, state)
-		if state == 0 and ALT[code] and K.alt_switch then
+		local held = K.alt_switch and HELD[K.alt_switch]
+		if state == 0 and held and held[code] then
 			K.alt_switch = false
 			hl.dispatch(dsp.global("kuwai:switch-commit"))
 		end
