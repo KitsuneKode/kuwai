@@ -281,7 +281,6 @@ do
 		[37] = "Ctrl",
 		[105] = "Ctrl",
 		[64] = "Alt",
-		[108] = "Alt",
 		[50] = "Shift",
 		[62] = "Shift",
 		[133] = "Super",
@@ -323,10 +322,42 @@ do
 		[55] = "V", [56] = "B", [57] = "N", [58] = "M", [59] = ",",
 		[60] = ".", [61] = "/",
 	}
+	local sensitive_classes = {
+		"pinentry", "polkit", "askpass", "1password", "bitwarden",
+		"keepass", "proton", "kwallet", "gcr-prompter", "gnome-keyring",
+		"hyprlock", "kuwai-auth",
+	}
+	local sensitive_titles = {
+		"password", "passphrase", "unlock", "sign in", "authenticate",
+	}
 	local held_codes = {}
-	local function mod_active(name)
-		for _, m in pairs(held_codes) do
-			if m == name then
+	local function mod_active(name, now)
+		for code, entry in pairs(held_codes) do
+			if now - entry.at > 8 then
+				held_codes[code] = nil
+			elseif entry.mod == name then
+				return true
+			end
+		end
+		return false
+	end
+	local function is_sensitive_window()
+		local w = hl.get_active_window and hl.get_active_window() or nil
+		if not w then
+			held_codes = {}
+			return true
+		end
+		local cls = tostring(w.class or ""):lower()
+		local title = tostring(w.title or ""):lower()
+		for _, pat in ipairs(sensitive_classes) do
+			if cls:find(pat, 1, true) then
+				held_codes = {}
+				return true
+			end
+		end
+		for _, pat in ipairs(sensitive_titles) do
+			if title:find(pat, 1, true) then
+				held_codes = {}
 				return true
 			end
 		end
@@ -337,19 +368,23 @@ do
 			held_codes = {}
 		end)
 		hl.on("input.keyboard.key", function(code, _, state)
+			local now = os.time()
 			local m = mod_keys[code]
 			if m then
 				if state == 0 then
 					held_codes[code] = nil
 				else
-					held_codes[code] = m
+					held_codes[code] = { mod = m, at = now }
 				end
 				return
 			end
 			if state ~= 1 or not reaper_is_recording() then
 				return
 			end
-			local has_cmd_mod = mod_active("Ctrl") or mod_active("Alt") or mod_active("Super")
+			if is_sensitive_window() then
+				return
+			end
+			local has_cmd_mod = mod_active("Ctrl", now) or mod_active("Alt", now) or mod_active("Super", now)
 			if not has_cmd_mod then
 				return
 			end
@@ -359,7 +394,7 @@ do
 			end
 			local parts = {}
 			for _, name in ipairs({ "Super", "Ctrl", "Alt", "Shift" }) do
-				if mod_active(name) then
+				if mod_active(name, now) then
 					parts[#parts + 1] = name
 				end
 			end
