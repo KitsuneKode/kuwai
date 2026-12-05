@@ -15,6 +15,7 @@ so a miss is the shell's, not the driver's.
     kuwai-sandbox-session scenario keyboard-panels [...]
     kuwai-sandbox-session scenario workspace-pills [...]
     kuwai-sandbox-session scenario panel-notch [...]
+    kuwai-sandbox-session scenario mission-control [...]
 """
 import json
 import os
@@ -51,6 +52,7 @@ class Sandbox:
         self.output = output
         self.out_dir = Path(out_dir)
         self.steps = []
+        self.whole = False
 
     def call(self, *args, timeout=60.0):
         r = subprocess.run([sys.executable, str(CLI), *[str(a) for a in args]], capture_output=True, text=True, timeout=timeout)
@@ -106,8 +108,11 @@ class Sandbox:
         self.move(ox + w / 2.0, oy + 700)
 
     def capture(self, name):
-        ox, oy, w, _h = self.bar_origin()
         path = self.out_dir / f"{len(self.steps) + 1:02d}-{name}.png"
+        if self.whole:
+            reply = self.call("capture", self.sid, "--output", self.output, "--out", path)
+            return str(path) if reply.get("ok") else None
+        ox, oy, w, _h = self.bar_origin()
         reply = self.call("capture", self.sid, "--crop", f"{int(w)}x480+{int(ox)}+{int(oy)}", "--out", path)
         return str(path) if reply.get("ok") else None
 
@@ -869,6 +874,210 @@ def scenario_panel_notch(sb):
         sb.park()
 
 
+def _overview(sb):
+    return json.loads(sb.ipc("overview", "state"))
+
+
+def _overview_settled(sb, what, want=lambda d: True, timeout=3.0):
+    def probe():
+        d = _overview(sb)
+        return d if d.get("open") and d.get("settled") and d.get("here") and want(d) else None
+    return sb.wait(what, probe, timeout=timeout)
+
+
+def _overview_closed(sb, what, timeout=3.0):
+    sb.wait(what, lambda: not _overview(sb).get("open"), timeout=timeout)
+
+
+def _active(sb):
+    return (_hypr(sb, "activewindow") or {}).get("address", "")
+
+
+def _client(sb, address):
+    return next((c for c in _hypr(sb, "clients") or [] if c.get("address") == address), None)
+
+
+def _active_becomes(sb, what, address, timeout=3.0):
+    seen = {}
+
+    def probe():
+        seen["active"] = _active(sb)
+        return seen["active"] == address
+    try:
+        sb.wait(what, probe, timeout=timeout, every=0.15)
+    except ScenarioFailed:
+        raise ScenarioFailed(f"{what}: the active window is {seen.get('active') or 'none'}, not {address}")
+    return {"active": address}
+
+
+def _box_point(sb, box, part=0.4):
+    mon = next(m for m in _hypr(sb, "monitors") or [] if m.get("name") == sb.output)
+    return mon["x"] + box[0] + box[2] / 2.0, mon["y"] + box[1] + box[3] * part
+
+
+def _card_box(d, address):
+    return next((s["box"] for s in d.get("shown", []) if s["address"] == address and s.get("box")), None)
+
+
+def scenario_mission_control(sb):
+    sb.whole = True
+    mon = next(m for m in _hypr(sb, "monitors") or [] if m.get("name") == sb.output)
+    sb.move(mon["x"] + mon["width"] / mon["scale"] / 2.0, mon["y"] + mon["height"] / mon["scale"] * 0.6)
+    made = {}
+    for name in ("mc-a", "mc-b", "mc-c", "mc-min"):
+        reply = sb.call("launch", sb.sid, "--class", "kitty", "--", "kitty", "-o", "confirm_os_window_close=0", "--title", name, "sh", "-c", "sleep 600")
+        if not reply.get("ok"):
+            raise ScenarioFailed(f"launch {name}: {reply.get('error', reply)}")
+        made[name] = reply["address"]
+    sb.input("key", "SUPER+O")
+    sb.wait("mc-min to be minimized", lambda: ((_client(sb, made["mc-min"]) or {}).get("workspace") or {}).get("name") == "special:minimized")
+    times = []
+
+    def open_overview(want=lambda d: True, what="Mission Control to open and settle"):
+        before = _active(sb)
+        sb.input("key", "SUPER+TAB")
+        d = _overview_settled(sb, what, want)
+        times.append(d.get("openMs"))
+        return before, d
+
+    def opens():
+        before, d = open_overview()
+        if d["picked"] != before:
+            raise ScenarioFailed(f"Mission Control opened with {d['picked']} picked, not the active window {before}")
+        names = [s.get("name") for s in d["spaces"]]
+        if "special:minimized" not in names:
+            raise ScenarioFailed(f"no Minimized space in the strip: {names}")
+        return {"openMs": d["openMs"], "shown": len(d["shown"]), "keys": d.get("keys")}
+
+    def arrows_and_enter():
+        d = _overview_settled(sb, "Mission Control to be open")
+        first = d["picked"]
+        sb.input("key", "Left")
+        d = sb.wait("Left to pick another window", lambda: (lambda o: o if o["picked"] and o["picked"] != first else None)(_overview(sb)))
+        sb.input("key", "Return")
+        _overview_closed(sb, "Enter to close Mission Control")
+        return {"picked": d["picked"], **_active_becomes(sb, "Enter to focus the picked window", d["picked"])}
+
+    def esc_keeps_focus():
+        before, _d = open_overview()
+        sb.input("key", "Right")
+        sb.input("key", "Escape")
+        _overview_closed(sb, "Esc to close Mission Control")
+        return _active_becomes(sb, "Esc to leave the focus where it was", before)
+
+    def super_cycles():
+        before, _d = open_overview()
+        sb.input("key", "SUPER+TAB")
+        d = sb.wait("a second Super+Tab to cycle", lambda: (lambda o: o if o.get("cycled") and o["picked"] != before else None)(_overview(sb)))
+        sb.input("key", "Super_L")
+        _overview_closed(sb, "letting go of Super to close Mission Control")
+        return {"picked": d["picked"], **_active_becomes(sb, "letting go of Super to focus the cycled pick", d["picked"])}
+
+    def typing_filters():
+        open_overview()
+        sb.input("text", "mc-b")
+        d = sb.wait("typing to filter to one window", lambda: (lambda o: o if o["filter"] == 4 and len(o["shown"]) == 1 else None)(_overview(sb)))
+        if d["shown"][0]["address"] != made["mc-b"]:
+            raise ScenarioFailed(f"typing mc-b kept {d['shown'][0]['address']}, not {made['mc-b']}")
+        sb.input("key", "Escape")
+        d = sb.wait("Esc to clear the filter and stay open", lambda: (lambda o: o if o["open"] and o["filter"] == 0 else None)(_overview(sb)))
+        sb.input("key", "Escape")
+        _overview_closed(sb, "a second Esc to close Mission Control")
+        return {"shown": len(d["shown"])}
+
+    def shift_moves():
+        _before, d = open_overview()
+        address, ws = d["picked"], next(s["ws"] for s in d["shown"] if s["address"] == d["picked"])
+        sb.input("key", "SHIFT+Right")
+        sb.wait("Shift+Right to move the window to the next space", lambda: (_client(sb, address) or {}).get("workspace", {}).get("id") not in (None, ws))
+        moved = _client(sb, address)["workspace"]["id"]
+        sb.input("key", "SHIFT+Left")
+        sb.wait("Shift+Left to bring it back", lambda: (_client(sb, address) or {}).get("workspace", {}).get("id") == ws)
+        if not _overview(sb).get("open"):
+            raise ScenarioFailed("moving a window closed Mission Control")
+        sb.input("key", "Escape")
+        _overview_closed(sb, "Esc to close Mission Control")
+        return {"from": ws, "to": moved}
+
+    def hover_and_click():
+        _before, d = open_overview()
+        target = next(s["address"] for s in d["shown"] if s["address"] != d["picked"] and s.get("box"))
+        x, y = _box_point(sb, _card_box(d, target))
+        sb.move(x - 40, y - 40)
+        sb.move(x, y)
+        sb.wait("hovering a card after moving to pick it", lambda: _overview(sb)["picked"] == target)
+        sb.click(x, y)
+        _overview_closed(sb, "a click on a card to close Mission Control")
+        return {"clicked": target, **_active_becomes(sb, "a click to focus the clicked card", target)}
+
+    def drag_to_new_space():
+        _before, d = open_overview()
+        address = made["mc-c"]
+        box, plus = _card_box(d, address), d.get("plus")
+        if not box or not plus:
+            raise ScenarioFailed(f"no card for mc-c ({box}) or no + tile ({plus}) to drag to")
+        x1, y1 = _box_point(sb, box)
+        x2, y2 = _box_point(sb, plus, 0.5)
+        ws = _client(sb, address)["workspace"]["id"]
+        sb.drag(x1, y1, x2, y2, 450)
+        sb.wait("dropping a card on + to move it to a new space", lambda: (_client(sb, address) or {}).get("workspace", {}).get("id") not in (None, ws))
+        moved = _client(sb, address)["workspace"]["id"]
+        sb.wait("the drop to keep Mission Control open", lambda: _overview(sb).get("open"))
+        return {"to": moved}
+
+    def middle_click_closes():
+        d = _overview_settled(sb, "Mission Control to be open", lambda o: _card_box(o, made["mc-a"]))
+        x, y = _box_point(sb, _card_box(d, made["mc-a"]))
+        sb.move(x - 40, y - 40)
+        sb.move(x, y)
+        sb.wait("the pointer to count as moved", lambda: _overview(sb).get("pointerMoved"))
+        sb.input("click", round(x, 3), round(y, 3), "--button", "middle")
+        sb.wait("a middle-click to close mc-a", lambda: _client(sb, made["mc-a"]) is None)
+        if not _overview(sb).get("open"):
+            raise ScenarioFailed("closing a window closed Mission Control")
+        sb.input("key", "Escape")
+        _overview_closed(sb, "Esc to close Mission Control")
+        return {}
+
+    def minimized_restores():
+        open_overview()
+        for _ in range(4):
+            if _overview(sb)["zone"] == "spaces":
+                break
+            sb.input("key", "Up")
+        for _ in range(8):
+            o = _overview(sb)
+            if next((s for s in o["spaces"] if s["id"] == o["view"] and s.get("name") == "special:minimized"), None):
+                break
+            sb.input("key", "Right")
+        sb.input("key", "Down")
+        sb.wait("Down to pick the minimized window", lambda: _overview(sb)["picked"] == made["mc-min"])
+        sb.input("key", "Return")
+        _overview_closed(sb, "Enter to close Mission Control")
+        done = _active_becomes(sb, "Enter on a minimized window to bring it back with focus", made["mc-min"])
+        where = (_client(sb, made["mc-min"]) or {}).get("workspace", {}).get("name")
+        if str(where).startswith("special:"):
+            raise ScenarioFailed(f"the restored window stayed on {where}")
+        return {"to": where, **done}
+
+    try:
+        sb.step("opens-on-the-active-window", opens)
+        sb.step("arrows-then-enter-focus", arrows_and_enter)
+        sb.step("esc-keeps-focus", esc_keeps_focus)
+        sb.step("super-tab-cycles-release-goes", super_cycles)
+        sb.step("typing-filters", typing_filters)
+        sb.step("shift-arrows-move", shift_moves)
+        sb.step("hover-then-click-goes", hover_and_click)
+        sb.step("drag-onto-plus", drag_to_new_space)
+        sb.step("middle-click-closes", middle_click_closes)
+        sb.step("minimized-restores", minimized_restores)
+        sb.steps.append({"step": "open-times", "ok": True, "png": sb.steps[0]["png"], "openMs": times})
+    finally:
+        if _overview(sb).get("open"):
+            sb.input("key", "Escape")
+            sb.input("key", "Escape")
+
+
 SCENARIOS = {
     "notch": scenario_notch,
     "bluetooth-forget": scenario_bluetooth_forget,
@@ -878,9 +1087,10 @@ SCENARIOS = {
     "keyboard-panels": scenario_keyboard_panels,
     "workspace-pills": scenario_workspace_pills,
     "panel-notch": scenario_panel_notch,
+    "mission-control": scenario_mission_control,
 }
 
-SCENARIO_MONITORS = {"workspace-pills": "dual"}
+SCENARIO_MONITORS = {"workspace-pills": "dual", "mission-control": "dual"}
 
 
 def cache_root():

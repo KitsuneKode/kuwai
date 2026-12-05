@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { functions } from '../helpers/qml.mjs';
+import * as Lay from '../../shell/modules/overview/overview.mjs';
 test('proximity follows visible monitor center rather than capped host center',()=>{
  const rules=new Function(readFileSync(new URL('../../shell/services/proximity.js',import.meta.url),'utf8').replace(/^\.pragma library\s*$/m,'')+'\nreturn { inZone };')();
  const s=functions('shell/modules/island/IslandBar.qml',['inZone'],{onThisScreen:true,localX:960,localY:25,width:1120,screen:{width:1920},zoneW:260,restW:900,restH:30,top:0,Proximity:rules});
@@ -28,9 +29,18 @@ test('the high-contrast setting cannot hide inkFor contrast arithmetic',()=>{
 });
 
 test('overview includes XWayland windows even when capture is unavailable',()=>{
- const t={workspace:{id:2},wayland:null,address:'abc'};
- const s=functions('shell/modules/overview/Overview.qml',['windowsOf'],{Hyprland:{toplevels:{values:[t]}}});
- expect(s.windowsOf(2)).toEqual([t]);
+ const t={workspace:{id:2,name:'2'},wayland:null,address:'abc',title:'xterm',monitor:{name:'DP-1'},lastIpcObject:{at:[0,0],size:[800,600]}};
+ const s=functions('shell/modules/overview/Overview.qml',['recordOf','addressOf'],{Lay,specialIds:{}});
+ const r=s.recordOf(t);
+ expect(r.t).toBe(t);expect(r.address).toBe('0xabc');expect(r.ws).toBe(2);expect(r.mapped).toBe(true);
+});
+
+test('overview keeps special workspaces apart though Hyprland gives them no id',()=>{
+ const ids=Lay.specialIds(['1','special:special','special:minimized','11']);
+ const s=functions('shell/modules/overview/Overview.qml',['recordOf','addressOf'],{Lay,specialIds:ids});
+ const a=s.recordOf({workspace:{id:-1,name:'special:special'},address:'0xa',lastIpcObject:{}});
+ const b=s.recordOf({workspace:{id:-1,name:'special:minimized'},address:'0xb',lastIpcObject:{}});
+ expect(a.ws).toBeLessThan(0);expect(b.ws).toBeLessThan(0);expect(a.ws).not.toBe(b.ws);
 });
 
 test('display preset request does not publish success before state-file acknowledgement',()=>{

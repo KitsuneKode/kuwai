@@ -18,6 +18,7 @@ import qs.modules.lock
 import qs.modules.clipboard
 import qs.modules.assistant
 import qs.modules.osd
+import qs.modules.overview
 import qs.modules.notifications
 import qs.modules.notes
 import qs.modules.voxtype

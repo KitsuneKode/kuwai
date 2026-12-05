@@ -173,6 +173,18 @@ scenario must reach.
   preview closed the moment you reached the notch (and the glance or the
   near view took its place), and a panel you clicked open started its idle
   fold while you rested there.
+- `mission-control` (starts on `dual`): four kitty windows, one minimized.
+  `Super+Tab` must open with the active window picked and a Minimized space in
+  the strip; `←` then `Enter` focuses the pick; `Esc` leaves focus where it
+  was; a second `Super+Tab` cycles and letting go of `Super` goes; typing
+  filters to one window and `Esc` clears it before closing; `Shift+→`/`←`
+  move the pick a workspace over and back; hovering a card after moving picks
+  it and a click goes; dragging a card onto `+` moves it there with the
+  overview still open; a middle-click closes a window; the minimized window,
+  reached from the strip with the keys, comes back with focus. Every step
+  reads `overview state` (open, settled, the pick, each card's and tile's
+  window-local `box`, `openMs`) and `hyprctl clients`/`activewindow`; the
+  last step lists every `openMs`, the GlobalShortcut-to-first-frame time.
 
 Before driving, a scenario calls `test quiet on`. The sandbox reads the host's
 memory, temperature and disks, and those warnings, the greeting and the

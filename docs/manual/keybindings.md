@@ -156,6 +156,7 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 
 ## Inside panels
 
+- **Mission Control (`Super+Tab`):** `←`/`→`/`↑`/`↓` or `Alt+h`/`j`/`k`/`l` pick a window (`↑` past the top row reaches the workspaces) · `Tab` / `Shift+Tab` or `Super+Tab` again next / previous (hold `Super` and let go to go) · `Enter` go · type to search every workspace by title or app · `1`–`0` show that workspace (twice: go) · `Page Up`/`Page Down` previous / next workspace · `Shift+←`/`→` move the window a workspace over (the empty one included) · `Shift+1`–`0` move it to that workspace · `Delete` / `Ctrl+W` close it · `Esc` clear search, then close where you were. Pointer: click goes · middle-click closes · drag a window onto a workspace (or `+`) to move it there.
 - **Island section strip:** `Alt+1` Agents · `Alt+2` Usage · `Alt+3` System · `Alt+4` Cleanup.
 - **Notification Centre:** type to search · `↑`/`↓` select · `Enter` open · `Delete` dismiss · `←`/`→` fold/expand group · `Tab` filter · `Ctrl+Tab` switch tab · `Ctrl+D` DND · `Ctrl+Z` undo clear · `Esc` clear search then close.
 - **Clipboard (`Super+V`):** `↑`/`↓`/`←`/`→` move · `Enter` paste into previous window · `Shift+Enter` copy · `Space` Quick Look · `Ctrl+E` edit · `Ctrl+P` pin · `Ctrl+O` OCR · `Ctrl+K` actions · `Ctrl+X` / `Shift+Delete` delete (`Ctrl+Z` undo) · `Ctrl+H` reveal masked secret · `Alt+1`–`9` paste nth item.

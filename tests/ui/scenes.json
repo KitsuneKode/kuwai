@@ -74674,6 +74674,1688 @@
      ]
     }
    ]
+  },
+  {
+   "id": "overview/typical",
+   "name": "overview",
+   "panel": "../overview/Overview",
+   "window": true,
+   "kind": "typical",
+   "calls": [
+    [
+     "stage",
+     [
+      {
+       "monitors": [
+        {
+         "name": "@screen",
+         "x": 0,
+         "y": 0,
+         "w": 2640,
+         "h": 1520,
+         "active": 1,
+         "special": "",
+         "make": ""
+        }
+       ],
+       "workspaces": [
+        {
+         "id": 1,
+         "name": "1",
+         "monitor": "@screen"
+        },
+        {
+         "id": 2,
+         "name": "2",
+         "monitor": "@screen"
+        },
+        {
+         "id": 4,
+         "name": "4",
+         "monitor": "@screen"
+        },
+        {
+         "id": -99,
+         "name": "special:minimized",
+         "monitor": "@screen"
+        }
+       ],
+       "windows": [
+        {
+         "address": "0xa1",
+         "title": "kuwai — Overview.qml — Code - OSS",
+         "cls": "code-oss",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          1300,
+          1464
+         ]
+        },
+        {
+         "address": "0xa2",
+         "title": "Mission Control — Wikipedia — Mozilla Firefox",
+         "cls": "firefox",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1328,
+          44
+         ],
+         "size": [
+          1300,
+          720
+         ]
+        },
+        {
+         "address": "0xa3",
+         "title": "~/Projects/rice — zsh",
+         "cls": "kitty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1328,
+          776
+         ],
+         "size": [
+          1300,
+          732
+         ]
+        },
+        {
+         "address": "0xa4",
+         "title": "Calculator",
+         "cls": "org.gnome.Calculator",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1900,
+          300
+         ],
+         "size": [
+          420,
+          560
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xb1",
+         "title": "Inbox (3) — Thunderbird",
+         "cls": "thunderbird",
+         "ws": 2,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          2616,
+          1464
+         ]
+        },
+        {
+         "address": "0xb2",
+         "title": "Files — Downloads",
+         "cls": "org.gnome.Nautilus",
+         "ws": 4,
+         "monitor": "@screen",
+         "at": [
+          400,
+          200
+         ],
+         "size": [
+          1200,
+          900
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xc1",
+         "title": "Release notes draft",
+         "cls": "org.gnome.TextEditor",
+         "ws": -99,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          1300,
+          1464
+         ],
+         "wsName": "special:minimized"
+        }
+       ],
+       "focused": "0xa2"
+      },
+      "@screen"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "overview/one-window",
+   "name": "overview",
+   "panel": "../overview/Overview",
+   "window": true,
+   "kind": "typical",
+   "calls": [
+    [
+     "stage",
+     [
+      {
+       "monitors": [
+        {
+         "name": "@screen",
+         "x": 0,
+         "y": 0,
+         "w": 2640,
+         "h": 1520,
+         "active": 1,
+         "special": "",
+         "make": ""
+        }
+       ],
+       "workspaces": [
+        {
+         "id": 1,
+         "name": "1",
+         "monitor": "@screen"
+        }
+       ],
+       "windows": [
+        {
+         "address": "0xa1",
+         "title": "Mission Control — Wikipedia — Mozilla Firefox",
+         "cls": "firefox",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          2616,
+          1464
+         ]
+        }
+       ],
+       "focused": "0xa1"
+      },
+      "@screen"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "overview/empty-space",
+   "name": "overview",
+   "panel": "../overview/Overview",
+   "window": true,
+   "kind": "typical",
+   "calls": [
+    [
+     "stage",
+     [
+      {
+       "monitors": [
+        {
+         "name": "@screen",
+         "x": 0,
+         "y": 0,
+         "w": 2640,
+         "h": 1520,
+         "active": 3,
+         "special": "",
+         "make": ""
+        }
+       ],
+       "workspaces": [
+        {
+         "id": 1,
+         "name": "1",
+         "monitor": "@screen"
+        },
+        {
+         "id": 2,
+         "name": "2",
+         "monitor": "@screen"
+        },
+        {
+         "id": 4,
+         "name": "4",
+         "monitor": "@screen"
+        },
+        {
+         "id": -99,
+         "name": "special:minimized",
+         "monitor": "@screen"
+        },
+        {
+         "id": 3,
+         "name": "3",
+         "monitor": "@screen"
+        }
+       ],
+       "windows": [
+        {
+         "address": "0xa1",
+         "title": "kuwai — Overview.qml — Code - OSS",
+         "cls": "code-oss",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          1300,
+          1464
+         ]
+        },
+        {
+         "address": "0xa2",
+         "title": "Mission Control — Wikipedia — Mozilla Firefox",
+         "cls": "firefox",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1328,
+          44
+         ],
+         "size": [
+          1300,
+          720
+         ]
+        },
+        {
+         "address": "0xa3",
+         "title": "~/Projects/rice — zsh",
+         "cls": "kitty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1328,
+          776
+         ],
+         "size": [
+          1300,
+          732
+         ]
+        },
+        {
+         "address": "0xa4",
+         "title": "Calculator",
+         "cls": "org.gnome.Calculator",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1900,
+          300
+         ],
+         "size": [
+          420,
+          560
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xb1",
+         "title": "Inbox (3) — Thunderbird",
+         "cls": "thunderbird",
+         "ws": 2,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          2616,
+          1464
+         ]
+        },
+        {
+         "address": "0xb2",
+         "title": "Files — Downloads",
+         "cls": "org.gnome.Nautilus",
+         "ws": 4,
+         "monitor": "@screen",
+         "at": [
+          400,
+          200
+         ],
+         "size": [
+          1200,
+          900
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xc1",
+         "title": "Release notes draft",
+         "cls": "org.gnome.TextEditor",
+         "ws": -99,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          1300,
+          1464
+         ],
+         "wsName": "special:minimized"
+        }
+       ],
+       "focused": "0xa2"
+      },
+      "@screen"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "overview/spaces",
+   "name": "overview",
+   "panel": "../overview/Overview",
+   "window": true,
+   "kind": "typical",
+   "calls": [
+    [
+     "stage",
+     [
+      {
+       "monitors": [
+        {
+         "name": "@screen",
+         "x": 0,
+         "y": 0,
+         "w": 2640,
+         "h": 1520,
+         "active": 1,
+         "special": "",
+         "make": ""
+        }
+       ],
+       "workspaces": [
+        {
+         "id": 1,
+         "name": "1",
+         "monitor": "@screen"
+        },
+        {
+         "id": 2,
+         "name": "2",
+         "monitor": "@screen"
+        },
+        {
+         "id": 4,
+         "name": "4",
+         "monitor": "@screen"
+        },
+        {
+         "id": -99,
+         "name": "special:minimized",
+         "monitor": "@screen"
+        }
+       ],
+       "windows": [
+        {
+         "address": "0xa1",
+         "title": "kuwai — Overview.qml — Code - OSS",
+         "cls": "code-oss",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          1300,
+          1464
+         ]
+        },
+        {
+         "address": "0xa2",
+         "title": "Mission Control — Wikipedia — Mozilla Firefox",
+         "cls": "firefox",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1328,
+          44
+         ],
+         "size": [
+          1300,
+          720
+         ]
+        },
+        {
+         "address": "0xa3",
+         "title": "~/Projects/rice — zsh",
+         "cls": "kitty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1328,
+          776
+         ],
+         "size": [
+          1300,
+          732
+         ]
+        },
+        {
+         "address": "0xa4",
+         "title": "Calculator",
+         "cls": "org.gnome.Calculator",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1900,
+          300
+         ],
+         "size": [
+          420,
+          560
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xb1",
+         "title": "Inbox (3) — Thunderbird",
+         "cls": "thunderbird",
+         "ws": 2,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          2616,
+          1464
+         ]
+        },
+        {
+         "address": "0xb2",
+         "title": "Files — Downloads",
+         "cls": "org.gnome.Nautilus",
+         "ws": 4,
+         "monitor": "@screen",
+         "at": [
+          400,
+          200
+         ],
+         "size": [
+          1200,
+          900
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xc1",
+         "title": "Release notes draft",
+         "cls": "org.gnome.TextEditor",
+         "ws": -99,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          1300,
+          1464
+         ],
+         "wsName": "special:minimized"
+        }
+       ],
+       "focused": "0xa2"
+      },
+      "@screen"
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "keys": [
+      "Up"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "overview/filter",
+   "name": "overview",
+   "panel": "../overview/Overview",
+   "window": true,
+   "kind": "typical",
+   "calls": [
+    [
+     "stage",
+     [
+      {
+       "monitors": [
+        {
+         "name": "@screen",
+         "x": 0,
+         "y": 0,
+         "w": 2640,
+         "h": 1520,
+         "active": 1,
+         "special": "",
+         "make": ""
+        }
+       ],
+       "workspaces": [
+        {
+         "id": 1,
+         "name": "1",
+         "monitor": "@screen"
+        },
+        {
+         "id": 2,
+         "name": "2",
+         "monitor": "@screen"
+        },
+        {
+         "id": 4,
+         "name": "4",
+         "monitor": "@screen"
+        },
+        {
+         "id": -99,
+         "name": "special:minimized",
+         "monitor": "@screen"
+        }
+       ],
+       "windows": [
+        {
+         "address": "0xa1",
+         "title": "kuwai — Overview.qml — Code - OSS",
+         "cls": "code-oss",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          1300,
+          1464
+         ]
+        },
+        {
+         "address": "0xa2",
+         "title": "Mission Control — Wikipedia — Mozilla Firefox",
+         "cls": "firefox",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1328,
+          44
+         ],
+         "size": [
+          1300,
+          720
+         ]
+        },
+        {
+         "address": "0xa3",
+         "title": "~/Projects/rice — zsh",
+         "cls": "kitty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1328,
+          776
+         ],
+         "size": [
+          1300,
+          732
+         ]
+        },
+        {
+         "address": "0xa4",
+         "title": "Calculator",
+         "cls": "org.gnome.Calculator",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1900,
+          300
+         ],
+         "size": [
+          420,
+          560
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xb1",
+         "title": "Inbox (3) — Thunderbird",
+         "cls": "thunderbird",
+         "ws": 2,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          2616,
+          1464
+         ]
+        },
+        {
+         "address": "0xb2",
+         "title": "Files — Downloads",
+         "cls": "org.gnome.Nautilus",
+         "ws": 4,
+         "monitor": "@screen",
+         "at": [
+          400,
+          200
+         ],
+         "size": [
+          1200,
+          900
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xc1",
+         "title": "Release notes draft",
+         "cls": "org.gnome.TextEditor",
+         "ws": -99,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          1300,
+          1464
+         ],
+         "wsName": "special:minimized"
+        }
+       ],
+       "focused": "0xa2"
+      },
+      "@screen"
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "calls": [
+      [
+       "typeText",
+       [
+        "fire"
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "overview/no-match",
+   "name": "overview",
+   "panel": "../overview/Overview",
+   "window": true,
+   "kind": "typical",
+   "calls": [
+    [
+     "stage",
+     [
+      {
+       "monitors": [
+        {
+         "name": "@screen",
+         "x": 0,
+         "y": 0,
+         "w": 2640,
+         "h": 1520,
+         "active": 1,
+         "special": "",
+         "make": ""
+        }
+       ],
+       "workspaces": [
+        {
+         "id": 1,
+         "name": "1",
+         "monitor": "@screen"
+        },
+        {
+         "id": 2,
+         "name": "2",
+         "monitor": "@screen"
+        },
+        {
+         "id": 4,
+         "name": "4",
+         "monitor": "@screen"
+        },
+        {
+         "id": -99,
+         "name": "special:minimized",
+         "monitor": "@screen"
+        }
+       ],
+       "windows": [
+        {
+         "address": "0xa1",
+         "title": "kuwai — Overview.qml — Code - OSS",
+         "cls": "code-oss",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          1300,
+          1464
+         ]
+        },
+        {
+         "address": "0xa2",
+         "title": "Mission Control — Wikipedia — Mozilla Firefox",
+         "cls": "firefox",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1328,
+          44
+         ],
+         "size": [
+          1300,
+          720
+         ]
+        },
+        {
+         "address": "0xa3",
+         "title": "~/Projects/rice — zsh",
+         "cls": "kitty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1328,
+          776
+         ],
+         "size": [
+          1300,
+          732
+         ]
+        },
+        {
+         "address": "0xa4",
+         "title": "Calculator",
+         "cls": "org.gnome.Calculator",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1900,
+          300
+         ],
+         "size": [
+          420,
+          560
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xb1",
+         "title": "Inbox (3) — Thunderbird",
+         "cls": "thunderbird",
+         "ws": 2,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          2616,
+          1464
+         ]
+        },
+        {
+         "address": "0xb2",
+         "title": "Files — Downloads",
+         "cls": "org.gnome.Nautilus",
+         "ws": 4,
+         "monitor": "@screen",
+         "at": [
+          400,
+          200
+         ],
+         "size": [
+          1200,
+          900
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xc1",
+         "title": "Release notes draft",
+         "cls": "org.gnome.TextEditor",
+         "ws": -99,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          1300,
+          1464
+         ],
+         "wsName": "special:minimized"
+        }
+       ],
+       "focused": "0xa2"
+      },
+      "@screen"
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "calls": [
+      [
+       "typeText",
+       [
+        "zzz"
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "overview/worst",
+   "name": "overview",
+   "panel": "../overview/Overview",
+   "window": true,
+   "kind": "worst",
+   "calls": [
+    [
+     "stage",
+     [
+      {
+       "monitors": [
+        {
+         "name": "@screen",
+         "x": 0,
+         "y": 0,
+         "w": 2640,
+         "h": 1520,
+         "active": 1,
+         "special": "",
+         "make": ""
+        },
+        {
+         "name": "DP-3",
+         "x": 2640,
+         "y": 0,
+         "w": 2560,
+         "h": 1440,
+         "active": 11,
+         "special": "",
+         "make": "Dell Inc."
+        }
+       ],
+       "workspaces": [
+        {
+         "id": 1,
+         "name": "1",
+         "monitor": "@screen"
+        },
+        {
+         "id": 2,
+         "name": "2",
+         "monitor": "@screen"
+        },
+        {
+         "id": 3,
+         "name": "3",
+         "monitor": "@screen"
+        },
+        {
+         "id": 4,
+         "name": "4",
+         "monitor": "@screen"
+        },
+        {
+         "id": 5,
+         "name": "5",
+         "monitor": "@screen"
+        },
+        {
+         "id": 6,
+         "name": "6",
+         "monitor": "@screen"
+        },
+        {
+         "id": 7,
+         "name": "7",
+         "monitor": "@screen"
+        },
+        {
+         "id": 8,
+         "name": "8",
+         "monitor": "@screen"
+        },
+        {
+         "id": 9,
+         "name": "9",
+         "monitor": "@screen"
+        },
+        {
+         "id": 10,
+         "name": "10",
+         "monitor": "@screen"
+        },
+        {
+         "id": 11,
+         "name": "11",
+         "monitor": "DP-3"
+        },
+        {
+         "id": 12,
+         "name": "12",
+         "monitor": "DP-3"
+        },
+        {
+         "id": -98,
+         "name": "special:special",
+         "monitor": "@screen"
+        },
+        {
+         "id": -99,
+         "name": "special:minimized",
+         "monitor": "@screen"
+        }
+       ],
+       "windows": [
+        {
+         "address": "0xd00",
+         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half · kuwai #1432",
+         "cls": "kitty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          500,
+          470
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd01",
+         "title": "日本語のウィンドウタイトル — 設定とキーボードショートカット",
+         "cls": "firefox",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          532,
+          44
+         ],
+         "size": [
+          800,
+          270
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd02",
+         "title": "🎵 Now playing · Lo-fi beats to refactor to 🎧",
+         "cls": "code-oss",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1052,
+          44
+         ],
+         "size": [
+          1100,
+          470
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd03",
+         "title": "~/Projects/rice/shell/modules/overview/a/very/deep/path/that/never/ends/OverviewCard.qml — nvim",
+         "cls": "com.mitchellh.ghostty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1572,
+          44
+         ],
+         "size": [
+          500,
+          270
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xd04",
+         "title": "x",
+         "cls": "org.gnome.Nautilus",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          2092,
+          44
+         ],
+         "size": [
+          800,
+          470
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd05",
+         "title": "",
+         "cls": "very.long.application.identifier.that.is.not.installed",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          12,
+          534
+         ],
+         "size": [
+          1100,
+          270
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd06",
+         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half · kuwai #1432",
+         "cls": "kitty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          532,
+          534
+         ],
+         "size": [
+          500,
+          470
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd07",
+         "title": "日本語のウィンドウタイトル — 設定とキーボードショートカット",
+         "cls": "firefox",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1052,
+          534
+         ],
+         "size": [
+          800,
+          270
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xd08",
+         "title": "🎵 Now playing · Lo-fi beats to refactor to 🎧",
+         "cls": "code-oss",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1572,
+          534
+         ],
+         "size": [
+          1100,
+          470
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd09",
+         "title": "~/Projects/rice/shell/modules/overview/a/very/deep/path/that/never/ends/OverviewCard.qml — nvim",
+         "cls": "com.mitchellh.ghostty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          2092,
+          534
+         ],
+         "size": [
+          500,
+          270
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd0a",
+         "title": "x",
+         "cls": "org.gnome.Nautilus",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          12,
+          1024
+         ],
+         "size": [
+          800,
+          470
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd0b",
+         "title": "",
+         "cls": "very.long.application.identifier.that.is.not.installed",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          532,
+          1024
+         ],
+         "size": [
+          1100,
+          270
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xd0c",
+         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half · kuwai #1432",
+         "cls": "kitty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1052,
+          1024
+         ],
+         "size": [
+          500,
+          470
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd0d",
+         "title": "日本語のウィンドウタイトル — 設定とキーボードショートカット",
+         "cls": "firefox",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1572,
+          1024
+         ],
+         "size": [
+          800,
+          270
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xe1",
+         "title": "Scratch notes",
+         "cls": "kitty",
+         "ws": -98,
+         "monitor": "@screen",
+         "at": [
+          400,
+          200
+         ],
+         "size": [
+          1800,
+          1100
+         ],
+         "wsName": "special:special"
+        },
+        {
+         "address": "0xe2",
+         "title": "Minimised and forgotten",
+         "cls": "firefox",
+         "ws": -99,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          1300,
+          1464
+         ],
+         "wsName": "special:minimized"
+        },
+        {
+         "address": "0xe3",
+         "title": "On the other screen",
+         "cls": "kitty",
+         "ws": 11,
+         "monitor": "DP-3",
+         "at": [
+          2652,
+          44
+         ],
+         "size": [
+          2536,
+          1384
+         ]
+        }
+       ],
+       "focused": "0xd06"
+      },
+      "@screen"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "overview/worst-filter",
+   "name": "overview",
+   "panel": "../overview/Overview",
+   "window": true,
+   "kind": "worst",
+   "calls": [
+    [
+     "stage",
+     [
+      {
+       "monitors": [
+        {
+         "name": "@screen",
+         "x": 0,
+         "y": 0,
+         "w": 2640,
+         "h": 1520,
+         "active": 1,
+         "special": "",
+         "make": ""
+        },
+        {
+         "name": "DP-3",
+         "x": 2640,
+         "y": 0,
+         "w": 2560,
+         "h": 1440,
+         "active": 11,
+         "special": "",
+         "make": "Dell Inc."
+        }
+       ],
+       "workspaces": [
+        {
+         "id": 1,
+         "name": "1",
+         "monitor": "@screen"
+        },
+        {
+         "id": 2,
+         "name": "2",
+         "monitor": "@screen"
+        },
+        {
+         "id": 3,
+         "name": "3",
+         "monitor": "@screen"
+        },
+        {
+         "id": 4,
+         "name": "4",
+         "monitor": "@screen"
+        },
+        {
+         "id": 5,
+         "name": "5",
+         "monitor": "@screen"
+        },
+        {
+         "id": 6,
+         "name": "6",
+         "monitor": "@screen"
+        },
+        {
+         "id": 7,
+         "name": "7",
+         "monitor": "@screen"
+        },
+        {
+         "id": 8,
+         "name": "8",
+         "monitor": "@screen"
+        },
+        {
+         "id": 9,
+         "name": "9",
+         "monitor": "@screen"
+        },
+        {
+         "id": 10,
+         "name": "10",
+         "monitor": "@screen"
+        },
+        {
+         "id": 11,
+         "name": "11",
+         "monitor": "DP-3"
+        },
+        {
+         "id": 12,
+         "name": "12",
+         "monitor": "DP-3"
+        },
+        {
+         "id": -98,
+         "name": "special:special",
+         "monitor": "@screen"
+        },
+        {
+         "id": -99,
+         "name": "special:minimized",
+         "monitor": "@screen"
+        }
+       ],
+       "windows": [
+        {
+         "address": "0xd00",
+         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half · kuwai #1432",
+         "cls": "kitty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          500,
+          470
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd01",
+         "title": "日本語のウィンドウタイトル — 設定とキーボードショートカット",
+         "cls": "firefox",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          532,
+          44
+         ],
+         "size": [
+          800,
+          270
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd02",
+         "title": "🎵 Now playing · Lo-fi beats to refactor to 🎧",
+         "cls": "code-oss",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1052,
+          44
+         ],
+         "size": [
+          1100,
+          470
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd03",
+         "title": "~/Projects/rice/shell/modules/overview/a/very/deep/path/that/never/ends/OverviewCard.qml — nvim",
+         "cls": "com.mitchellh.ghostty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1572,
+          44
+         ],
+         "size": [
+          500,
+          270
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xd04",
+         "title": "x",
+         "cls": "org.gnome.Nautilus",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          2092,
+          44
+         ],
+         "size": [
+          800,
+          470
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd05",
+         "title": "",
+         "cls": "very.long.application.identifier.that.is.not.installed",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          12,
+          534
+         ],
+         "size": [
+          1100,
+          270
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd06",
+         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half · kuwai #1432",
+         "cls": "kitty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          532,
+          534
+         ],
+         "size": [
+          500,
+          470
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd07",
+         "title": "日本語のウィンドウタイトル — 設定とキーボードショートカット",
+         "cls": "firefox",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1052,
+          534
+         ],
+         "size": [
+          800,
+          270
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xd08",
+         "title": "🎵 Now playing · Lo-fi beats to refactor to 🎧",
+         "cls": "code-oss",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1572,
+          534
+         ],
+         "size": [
+          1100,
+          470
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd09",
+         "title": "~/Projects/rice/shell/modules/overview/a/very/deep/path/that/never/ends/OverviewCard.qml — nvim",
+         "cls": "com.mitchellh.ghostty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          2092,
+          534
+         ],
+         "size": [
+          500,
+          270
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd0a",
+         "title": "x",
+         "cls": "org.gnome.Nautilus",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          12,
+          1024
+         ],
+         "size": [
+          800,
+          470
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd0b",
+         "title": "",
+         "cls": "very.long.application.identifier.that.is.not.installed",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          532,
+          1024
+         ],
+         "size": [
+          1100,
+          270
+         ],
+         "floating": true
+        },
+        {
+         "address": "0xd0c",
+         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half · kuwai #1432",
+         "cls": "kitty",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1052,
+          1024
+         ],
+         "size": [
+          500,
+          470
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xd0d",
+         "title": "日本語のウィンドウタイトル — 設定とキーボードショートカット",
+         "cls": "firefox",
+         "ws": 1,
+         "monitor": "@screen",
+         "at": [
+          1572,
+          1024
+         ],
+         "size": [
+          800,
+          270
+         ],
+         "floating": false
+        },
+        {
+         "address": "0xe1",
+         "title": "Scratch notes",
+         "cls": "kitty",
+         "ws": -98,
+         "monitor": "@screen",
+         "at": [
+          400,
+          200
+         ],
+         "size": [
+          1800,
+          1100
+         ],
+         "wsName": "special:special"
+        },
+        {
+         "address": "0xe2",
+         "title": "Minimised and forgotten",
+         "cls": "firefox",
+         "ws": -99,
+         "monitor": "@screen",
+         "at": [
+          12,
+          44
+         ],
+         "size": [
+          1300,
+          1464
+         ],
+         "wsName": "special:minimized"
+        },
+        {
+         "address": "0xe3",
+         "title": "On the other screen",
+         "cls": "kitty",
+         "ws": 11,
+         "monitor": "DP-3",
+         "at": [
+          2652,
+          44
+         ],
+         "size": [
+          2536,
+          1384
+         ]
+        }
+       ],
+       "focused": "0xd06"
+      },
+      "@screen"
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "calls": [
+      [
+       "typeText",
+       [
+        "kitty"
+       ]
+      ]
+     ]
+    }
+   ]
   }
  ]
 }
