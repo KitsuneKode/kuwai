@@ -61,6 +61,16 @@ Singleton {
     }
     property var voxDrawn: ({})
     function setVoxDrawn(who, screenName, on) { voxDrawn = Stacking.drawnWith(voxDrawn, who, screenName, on); }
+    property var filmHoles: ({})
+    function setFilmHole(screenName, r) {
+        if (!screenName) return;
+        const was = filmHoles[screenName] || null;
+        if (was === r || (was && r && was.x === r.x && was.y === r.y && was.w === r.w && was.h === r.h)) return;
+        const m = Object.assign({}, filmHoles);
+        if (r) m[screenName] = r;
+        else delete m[screenName];
+        filmHoles = m;
+    }
     property var shelves: ({})
     function setShelf(screenName, up) { shelves = Stacking.drawnWith(shelves, screenName, screenName, up); }
     function filmOn(screen) {

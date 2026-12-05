@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { drawnOn, drawnWith, islandLayer, voxLayer } from '../../shell/services/stacking.mjs';
+import { drawnOn, drawnWith, filmHole, islandLayer, padded, ringAside, voxLayer } from '../../shell/services/stacking.mjs';
 
 const read = (p) => readFileSync(new URL(`../../shell/${p}`, import.meta.url), 'utf8');
 
@@ -67,5 +67,38 @@ describe('wired in', () => {
   test('the edge glow cuts the same gap for the pill as the ring', () => {
     expect(read('modules/voxtype/VoxTarget.qml')).toContain('hole: root.pillHole');
     expect(read('shaders/voxedge.frag')).toContain('vec4 hole;');
+  });
+});
+
+describe('over a fullscreen window the ring and the island share Overlay: the ring cuts the island out', () => {
+  test('the hole is the island frame, centred, from the top of the screen to its bottom edge', () => {
+    expect(filmHole(true, 1920, 488, 84)).toEqual({ x: 716, y: 0, w: 488, h: 84 });
+  });
+  test('no hole when the island is under the film, or not drawn', () => {
+    expect(filmHole(false, 1920, 488, 84)).toBe(null);
+    expect(filmHole(true, 1920, 0, 84)).toBe(null);
+    expect(filmHole(true, 1920, 488, 0)).toBe(null);
+  });
+  test('the ring keeps the same clearance round the island as round the pill', () => {
+    expect(padded({ x: 716, y: 0, w: 488, h: 84 }, 8)).toEqual({ x: 708, y: -8, w: 504, h: 100 });
+    expect(padded(null, 8)).toBe(null);
+    expect(padded({ x: 0, y: 0, w: 0, h: 10 }, 8)).toBe(null);
+  });
+  test('the ring steps aside for a panel or the notification centre on its screen', () => {
+    expect(ringAside({ panel: true, center: false })).toBe(true);
+    expect(ringAside({ panel: false, center: true })).toBe(true);
+    expect(ringAside({ panel: false, center: false })).toBe(false);
+  });
+  test('wired in: the bar publishes its hole, the ring and the edge glow cut it', () => {
+    expect(read('modules/island/IslandBar.qml')).toContain('Stacking.filmHole(overFilm && voxBelow && frame.visible');
+    expect(read('modules/island/IslandBar.qml')).toContain('Island.setFilmHole(screenName, filmHole)');
+    const target = read('modules/voxtype/VoxTarget.qml');
+    expect(target).toContain('Stacking.padded(Island.filmHoles[box.monitor], Theme.s2)');
+    expect(target).toContain('property vector4d hole2: root.islandHole');
+    expect(target).toContain('hole2: root.islandHole');
+    expect(target).toContain('Notifs.centerOpen && !Island.hostsCenter && Notifs.centerScreen === modelData.name');
+    expect(read('modules/voxtype/VoxEdgeGlow.qml')).toContain('property vector4d hole2: edge.hole2');
+    expect(read('shaders/voxring.frag')).toContain('vec4 hole2;');
+    expect(read('shaders/voxedge.frag')).toContain('vec4 hole2;');
   });
 });

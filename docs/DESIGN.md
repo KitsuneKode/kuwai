@@ -447,10 +447,22 @@ Island moves takes back into the notch (the section below).
   The decision is in `services/stacking.mjs`. Because they sit on different
   layers, it doesn't matter which surface maps first (Hyprland stacks the
   surfaces on one layer in the order they appeared). The ring and the edge glow
-  both cut a gap where the pill sits. `voxtype-pill.json` is written in order
-  (`blockWrites`), so `under` is always the island's current edge.
+  both cut a gap where the pill sits. Over a fullscreen window the island and
+  the ring share Overlay, so the order there is the order they mapped: the
+  island lifted by a card, a peek or a take before the ring appeared would be
+  under it. There the island publishes its live frame (`Island.filmHoles`),
+  and the ring and the edge glow cut it out too, with the pill's clearance.
+  The ring steps aside for a panel or the notification centre on its screen
+  (the centre's scrim is on Top and was mapped long before the ring).
+  `voxtype-pill.json` is written in order (`blockWrites`), so `under` is
+  always the island's current edge. `bin/kuwai-shell` makes
+  `$XDG_RUNTIME_DIR/voxtype` before the shell starts: a FileView whose folder
+  doesn't exist yet never sees its file appear, so a shell that started before
+  voxtype saw no take (no ring, no notch) until it was restarted.
   `kuwai-sandbox-session scenario dictation-stack` checks the layers during a
-  take, with a panel open, with a peek and with a notification.
+  take (the ring must come), with a panel open, with a peek and with a
+  notification, and over a fullscreen window with a card up, where it reads
+  the pixels: no ring colour inside the island, and the ring drawn beside it.
 - **Switching windows mid-take:** the words go to the window that had focus at
   the key-down, and only while it has focus when they are written; otherwise
   the take is kept ("Kept · the window changed", **Bring it back**). While the

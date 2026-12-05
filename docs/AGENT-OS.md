@@ -146,7 +146,12 @@ scenario must reach.
   and fakes a take through voxtype's state files. While the take runs, with a
   panel open, a notification peeking and one arriving, `kuwai-islandbar` must
   stack above `voxtype-osd` and `kuwai.voxtarget`, and the pill's `under` must
-  reach below the open panel. After the take the island must return to Top.
+  reach below the open panel. The ring (`kuwai.voxtarget`) must come and be
+  under every kuwai surface. Then the window goes fullscreen, a card lifts the
+  island over it and a take starts: a full capture must show the ring along the
+  window's top edge and none of its colour inside the island's frame. After
+  the take the island must return to Top. The sandbox makes `voxtype/` in its
+  runtime folder before the shell starts, as `bin/kuwai-shell` does.
 - `keyboard-panels`: a kitty window holds the keyboard; the launcher, Settings,
   Themes and the clipboard shelf each open from their shortcut, are closed
   with the shortcut, with Esc and (the launcher) with a click away, and are

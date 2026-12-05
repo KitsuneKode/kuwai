@@ -523,6 +523,7 @@ def scenario_memory(sb):
 VOX_QML = Path(os.environ.get("KUWAI_VOXTYPE_QML") or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "voxtype/quickshell")
 VOX_STYLE = Path(os.environ.get("KUWAI_VOXTYPE_STYLE") or Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "voxtype/osd/kitsune-hud")
 VOX_SURFACES = ("voxtype-osd", "kuwai.voxtarget")
+UNDER_RING = ("kuwai.voxtarget", "kuwai.wallpaper", "kuwai.wallfx", "kuwai.scrim")
 
 
 def _levels(sb):
@@ -542,13 +543,39 @@ def _island_over_vox(sb, what):
         lv = _levels(sb)
         bar = lv.get("kuwai-islandbar")
         drawn = {ns: lv[ns] for ns in VOX_SURFACES if ns in lv}
-        if not bar or "voxtype-osd" not in drawn:
+        if not bar or any(ns not in drawn for ns in VOX_SURFACES):
             return None
-        return {"levels": lv} if all(bar > at for at in drawn.values()) else None
+        kuwai = [at for ns, at in lv.items() if ns.startswith("kuwai") and ns not in UNDER_RING]
+        return {"levels": lv} if all(bar > at for at in drawn.values()) and all(at > drawn["kuwai.voxtarget"] for at in kuwai) else None
     try:
         return sb.wait(what, probe, timeout=4.0, every=0.2)
     except ScenarioFailed:
-        raise ScenarioFailed(f"{what}: the island is not above the dictation surfaces ({_levels(sb)})")
+        raise ScenarioFailed(f"{what}: kuwai is not above the dictation surfaces, or the ring never came ({_levels(sb)})")
+
+
+RING_INK = 60
+
+
+def _ringed(px):
+    r, g, b = px[:3]
+    return max(r, g, b) > 90 and max(r, g, b) - min(r, g, b) > RING_INK
+
+
+def _ring_over_island(sb, png):
+    from PIL import Image
+    mon = next(m for m in (sb.call("hypr", sb.sid, "monitors").get("data") or []) if m.get("name") == sb.output)
+    scale = float(mon.get("scale") or 1)
+    ox, oy, _w, _h = sb.bar_origin()
+    fx, fy, fw, fh = sb.dump().get("frameBox") or [0, 0, 0, 0]
+    if fw <= 0 or fh <= 0:
+        raise ScenarioFailed("the island isn't showing over the fullscreen window")
+    img = Image.open(png).convert("RGB")
+    x0 = int((ox - mon["x"] + fx + 6) * scale)
+    x1 = int((ox - mon["x"] + fx + fw - 6) * scale)
+    rows = range(0, int(4 * scale))
+    over = sum(1 for y in rows for x in range(x0, x1) if _ringed(img.getpixel((x, y))))
+    beside = sum(1 for y in rows for x in range(int(8 * scale), max(int(8 * scale) + 1, x0 - int(40 * scale))) if _ringed(img.getpixel((x, y))))
+    return over, beside
 
 
 def _stage_voxtype(sb):
@@ -620,6 +647,29 @@ def scenario_dictation_stack(sb):
         time.sleep(1.0)
         return _island_over_vox(sb, "a take with a notification arriving")
 
+    def film():
+        _write(rt / "voxtype/state", "idle")
+        sb.wait("the ring to go after the take", lambda: "kuwai.voxtarget" not in _levels(sb), timeout=6.0, every=0.3)
+        sb.input("key", "SUPER+F")
+        sb.wait("the window to go fullscreen", lambda: any(c.get("address") == win["address"] and c.get("fullscreen") for c in (sb.call("hypr", sb.sid, "clients").get("data") or [])), timeout=3.0)
+        sb.ipc("test", "card", "alarm", "Wake")
+        sb.wait("the island to lift over the fullscreen window", lambda: _levels(sb).get("kuwai-islandbar", (0, 0))[0] == 3, timeout=3.0)
+        _write(rt / "voxtype/state", "recording")
+        sb.wait("the ring over the fullscreen window", lambda: _levels(sb).get("kuwai.voxtarget", (0, 0))[0] == 3, timeout=4.0)
+        time.sleep(1.2)
+        shot = sb.out_dir / "film-probe.png"
+        if not sb.call("capture", sb.sid, "--output", sb.output, "--out", shot).get("ok"):
+            raise ScenarioFailed("no capture of the fullscreen take")
+        over, beside = _ring_over_island(sb, shot)
+        if not beside:
+            raise ScenarioFailed("the ring isn't drawn along the fullscreen window's top edge, so the island check proves nothing")
+        if over:
+            raise ScenarioFailed(f"the ring draws over the island lifted over a fullscreen window ({over} pixels)")
+        sb.ipc("test", "clear")
+        sb.ipc("test", "quiet", "on")
+        sb.input("key", "SUPER+F")
+        return {"levels": _levels(sb), "ring_beside": beside}
+
     def rest():
         _write(rt / "voxtype/state", "idle")
 
@@ -633,6 +683,7 @@ def scenario_dictation_stack(sb):
         sb.step("take-panel", panel)
         sb.step("take-peek", peek)
         sb.step("take-toast", toast)
+        sb.step("take-film", film)
         sb.step("rest", rest)
     finally:
         _write(rt / "voxtype/state", "idle")

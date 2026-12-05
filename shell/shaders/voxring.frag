@@ -21,6 +21,7 @@ layout(std140, binding = 0) uniform buf {
     float pulse;
     float sweep;
     vec4 hole;
+    vec4 hole2;
     vec4 hist0;
     vec4 hist1;
     vec4 ribbonAt;
@@ -100,5 +101,7 @@ void main() {
     vec4 glow = vec4(pm * (aa / max(sum, 0.0001)), aa);
 
     vec2 inHole = step(hole.xy, px) * step(px, hole.xy + hole.zw);
-    fragColor = mix(plain, glow, aurora) * (1.0 - inHole.x * inHole.y) * qt_Opacity;
+    vec2 inHole2 = step(hole2.xy, px) * step(px, hole2.xy + hole2.zw);
+    float cut = max(inHole.x * inHole.y, inHole2.x * inHole2.y);
+    fragColor = mix(plain, glow, aurora) * (1.0 - cut) * qt_Opacity;
 }
