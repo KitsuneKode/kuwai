@@ -94,6 +94,133 @@ export function levelRank(level) {
     return level === "crit" ? 0 : level === "warn" ? 1 : 3;
 }
 
+const AGENT_NAMES = "claude|codex|devin|gemini|opencode|amp|droid|cursor|grok|qwen|kimi|kilo|auggie|junie|antigravity|agy";
+const AGENT_TITLE = new RegExp("^(?:agent turn complete|approval requested|question requested|plan mode prompt|(?:" + AGENT_NAMES + ")\\b)", "i");
+const AGENT_DONE_TITLE = /^agent turn complete\b/i;
+const SYSTEM_SENDER = /^(?:system|kuwai|power|battery|upower)$/i;
+export const ECHO_MS = 45000;
+
+/** @param {TriageNotif} n @returns {boolean} */
+export function fromKitty(n) {
+    const entry = String(n.desktopEntry || "").toLowerCase().replace(/\.desktop$/, "");
+    return entry === "kitty" || text(n.app || n.appName).toLowerCase() === "kitty";
+}
+
+/** @param {TriageNotif} n @returns {"" | "needs" | "done"} */
+export function agentEcho(n) {
+    if (!fromKitty(n) || kittyCommandDone(n)) return "";
+    const title = text(n.summary || n.title);
+    if (!AGENT_TITLE.test(title)) return "";
+    return AGENT_DONE_TITLE.test(title) ? "done" : "needs";
+}
+
+/** @param {string} echo @param {number} now @param {number} muxAt @returns {"drop" | "hold"} */
+export function echoVerdict(echo, now, muxAt) {
+    return echo === "done" || now - muxAt <= ECHO_MS ? "drop" : "hold";
+}
+
+/**
+ * @template {{ echo?: string, time: number, discard?: boolean }} T
+ * @param {T[] | null | undefined} items @param {number} now @returns {T[]}
+ */
+export function heldEchoes(items, now) {
+    return (items || []).filter(i => !!i.echo && !i.discard && now - i.time <= ECHO_MS);
+}
+
+/**
+ * @typedef {{
+ *   app?: string, title?: string, status?: string, statusTone?: string, severity?: string,
+ *   urgency?: number, category?: string, replyable?: boolean, island?: boolean, quiet?: boolean,
+ *   jump?: string, agentState?: string, agentTool?: boolean, echo?: string, body?: string
+ * }} RouteItem
+ * @typedef {{
+ *   bar?: string, fullscreen?: boolean, fullscreenMode?: string, muted?: boolean,
+ *   centerOpen?: boolean, covered?: boolean, agentsOpen?: boolean
+ * }} RouteCtx
+ * @typedef {"echo" | "auth" | "agent-needs" | "agent-limit" | "agent-error" | "agent-done" | "assistant"
+ *   | "critical" | "call" | "quiet" | "low" | "system" | "warning" | "message" | "news"} RouteKind
+ * @typedef {"notch" | "side" | "centre" | "none"} Place
+ */
+
+/** @type {Record<RouteKind, Place>} */
+export const PLACE = {
+    echo: "centre",
+    auth: "notch",
+    "agent-needs": "notch",
+    "agent-limit": "notch",
+    "agent-error": "notch",
+    "agent-done": "none",
+    assistant: "notch",
+    critical: "notch",
+    call: "notch",
+    system: "notch",
+    warning: "side",
+    message: "side",
+    news: "side",
+    low: "centre",
+    quiet: "centre"
+};
+
+/** @param {RouteItem} i @returns {boolean} */
+export function isAgent(i) {
+    return !!i.jump || i.app === "T3 Code" || (i.app === "Assistant" && /^Done: /.test(i.title || ""));
+}
+
+/** @param {RouteItem} i @returns {RouteKind} */
+function agentKind(i) {
+    if (i.app === "Assistant") return "assistant";
+    if (i.jump) {
+        if (i.agentTool) return "auth";
+        const said = text(i.status) + " " + text(i.title);
+        const st = i.agentState || (/needs you|asks|permission/i.test(said) ? "waiting" : /limit/i.test(said) ? "limited" : /error|fail/i.test(said) ? "error" : "done");
+        return st === "waiting" ? "agent-needs" : st === "limited" ? "agent-limit" : st === "error" ? "agent-error" : "agent-done";
+    }
+    if (i.statusTone === "critical") return "agent-error";
+    if (/limit/i.test(i.status || "")) return "agent-limit";
+    return i.statusTone === "caution" ? "agent-needs" : "agent-done";
+}
+
+/** @param {RouteItem} i @returns {RouteKind} */
+export function kindOf(i) {
+    if (i.echo) return "echo";
+    if (isAgent(i)) return agentKind(i);
+    if (Number(i.urgency) === 2 || i.severity === "critical") return "critical";
+    if (/^call(?:\.incoming)?$/i.test(i.category || "")) return "call";
+    if (authAsk(i)) return "auth";
+    if (i.quiet) return "quiet";
+    if (i.severity === "low" || Number(i.urgency) === 0) return "low";
+    if (i.island || (i.severity === "warning" && SYSTEM_SENDER.test(text(i.app)))) return "system";
+    if (i.severity === "warning") return "warning";
+    if (i.replyable || /^im(?:\.|$)/i.test(i.category || "")) return "message";
+    return "news";
+}
+
+/** @param {RouteItem} i @returns {0 | 1 | 2 | 3} */
+export function rankOf(i) {
+    const kind = kindOf(i);
+    if (kind === "critical") return 0;
+    if (kind === "call" || kind === "auth" || kind === "system" || kind === "warning") return 1;
+    return kind === "message" ? 2 : 3;
+}
+
+/** @param {RouteItem} i @param {RouteCtx | null | undefined} [ctx] @returns {Place} */
+export function placeFor(i, ctx) {
+    const c = ctx || {};
+    const kind = kindOf(i);
+    const place = PLACE[kind];
+    if (place === "none" || place === "centre") return place;
+    if (isAgent(i)) {
+        if (c.agentsOpen) return "centre";
+        if (c.bar === "island" && !c.covered) return "notch";
+        return c.centerOpen || c.muted || c.fullscreen ? "centre" : "side";
+    }
+    if (c.centerOpen) return "centre";
+    if (c.muted && kind !== "critical") return "centre";
+    if (c.fullscreen) return fullscreenAllows(c.fullscreenMode, rankOf(i), c.muted) ? "notch" : "centre";
+    if (place === "notch" && c.covered) return "side";
+    return place;
+}
+
 const TOLD_CARDS = ["alarm", "reminder", "timer"];
 const ASKING_CARDS = ["meeting", "output"];
 

@@ -59,7 +59,7 @@ Singleton {
                 app: "System",
                 title: n.summary,
                 body: n.body,
-                status: "Tap Diagnose to brief the assistant",
+                status: "Click to diagnose",
                 statusGlyph: "\u{f0028}",
                 statusTone: "caution",
                 icon: root.entryIcon("dialog-warning") || "",
@@ -248,6 +248,7 @@ Singleton {
         // inbox says when it was answered.
         const kev = String(h["x-kittymux-event"] || ""), kst = String(h["x-kittymux-state"] || "");
         out.event = out.jump && /^[\w.-]{1,80}$/.test(kev) ? kev : "";
+        if (out.event) out.groupKey = "kittymux:" + out.event;
         out.agentState = out.jump && kittymuxStates[kst] ? kst : "";
         out.agentTool = out.jump && h["x-kittymux-source"] === "tool";
         if (!out.icon) out.icon = imageOrIcon(n);

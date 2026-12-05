@@ -150,6 +150,59 @@ there does the same. The items leave the list and the history file at once
 and come back where they stood, a toast only as its row; one-time codes are
 never kept for it (`services/notifUndo.mjs`).
 
+## Where a notification goes (2026-12-05)
+
+The phone's model: the notch carries live activities and the few things that
+can't wait; everything else is a toast at the side and stays in the centre,
+grouped and quiet. Each event reaches you once, in one place
+(`Triage.placeFor` in `services/notifTriage.mjs`, tested row by row in
+`tests/shell/notif-route.test.mjs`).
+
+| Event | Kind | Goes to |
+|---|---|---|
+| Urgency critical (battery 4 %, a failing disk) | `critical` | notch |
+| An incoming call (category `call`, `call.incoming`) | `call` | notch |
+| A password or yes/no prompt (sudo, ssh, pacman in a pane) | `auth` | notch |
+| An agent needs a decision (kittymux "needs you", T3 Code "Input needed") | `agent-needs` | notch |
+| An agent hit a limit | `agent-limit` | notch |
+| An agent failed | `agent-error` | notch |
+| The assistant finished ("Done: …") | `assistant` | notch |
+| A system warning (kuwai, Power, Battery, a crash report) | `system` | notch |
+| An app's warning ("build failed") | `warning` | side |
+| A message from a person (Reply, or category `im`) | `message` | side |
+| App news (mail, GitHub, updates) | `news` | side |
+| Urgency low | `low` | centre |
+| A bot's or feed's quiet item | `quiet` | centre |
+| An agent's own echo of an event kittymux reports | `echo` | centre |
+| An agent finished | `agent-done` | nothing |
+
+- **Notch** is the peek, or for an agent its capsule (the split island) or
+  its moment; it never also toasts. "Both" (Settings) adds a toast to the
+  notch rows, never to an agent's.
+- **Side** is a toast (Reply on a message), then the centre.
+- **Centre only** lands in the list: no toast, no peek, no missed dot.
+- **Nothing**: an agent finishing flashes its capsule green and is listed
+  in the Agents panel; status and level notices (volume, a wallpaper) and the
+  window you are looking at telling you what you see are dropped before this
+  table (`triage`).
+- **What changes the place:** the centre open, or Do Not Disturb (anything
+  but critical), sends it to the centre. Fullscreen keeps a toast off the
+  film: the notch takes what `notifFullscreen` allows and the rest wait in
+  the centre. A panel covering the island turns a notch row into a toast;
+  the Agents panel open sends an agent's to the centre, where the panel
+  already shows it. Without the island as the bar an agent's is a toast.
+- **One event, one row.** kittymux is the host's source for agents in kitty:
+  a kitty notification carrying an agent's own words ("Approval requested",
+  "Agent turn complete", a title naming the agent) is that event's echo. Done
+  is dropped; any other waits, quiet, and goes when kittymux reports within
+  45 s (`ECHO_MS`), or is dropped at once if kittymux reported in the 45 s
+  before. A repeat of one kittymux event (`x-kittymux-event`) updates its row.
+  Agent rows never count as missed while the island shows agents.
+- **Hints** are one short line, a verb first, lower case after `·`: "Pull
+  down to read · push up to dismiss", "Message hidden · open to read",
+  "Hidden while sharing your screen". A kittymux row's Open goes to the pane;
+  its own "Jump to it" is not shown beside it.
+
 ## Clipboard (Super+V)
 
 The island grows into a shelf of cards, newest first. Its one job is two

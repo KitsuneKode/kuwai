@@ -232,6 +232,29 @@ def test_gmail_all_handled_moves_past_the_newest(rf, monkeypatch):
     assert g["last"] == 13 and len(n.sent) == 3
 
 
+def test_gmail_waits_for_the_keyring_instead_of_giving_up(rf, monkeypatch):
+    answers = iter(["", "", "app-password"])
+    slept = []
+    monkeypatch.setattr(rf, "gmail_secret", lambda address: next(answers))
+    monkeypatch.setattr(rf.time, "sleep", slept.append)
+
+    class Stop(BaseException):
+        pass
+
+    def login(address):
+        raise Stop()
+    monkeypatch.setattr(rf, "imap_login", login)
+    with pytest.raises(Stop):
+        rf.gmail(FakeNotify(), "me@example.com")
+    assert slept == [30, 60]
+
+
+def test_gmail_starts_whenever_an_address_is_set(rf):
+    src = (ROOT / "bin" / "kuwai-feeds").read_text()
+    assert "if address and gmail_secret(address):" not in src
+    assert 'threading.Thread(target=gmail, args=(notify, address), name="gmail", daemon=True).start()' in src
+
+
 def test_gmail_connections_verify_the_certificate_and_the_host(rf):
     import re
     import ssl

@@ -77725,6 +77725,1424 @@
     "forceActiveFocus",
     []
    ]
+  },
+  {
+   "id": "notifications/agent-deduped",
+   "name": "notifications",
+   "panel": "CenterPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "centerTab",
+     "notifications"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 301,
+        "time": "@now-1000ms",
+        "app": "kitty",
+        "title": "Approval requested: bun test tests/shell",
+        "body": "",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       },
+       {
+        "nid": 302,
+        "time": "@now-1000ms",
+        "app": "Codex",
+        "title": "api",
+        "body": "Waiting for your input",
+        "full": "",
+        "thread": "",
+        "status": "Needs you",
+        "statusGlyph": "󰀦",
+        "statusTone": "caution",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "kittymux:18f3a-4035-7",
+        "focusClass": "",
+        "jump": "4035:19",
+        "event": "18f3a-4035-7",
+        "agentState": "waiting",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "popups/agent-deduped",
+   "name": "popups",
+   "panel": "../notifications/Popups",
+   "window": true,
+   "kind": "typical",
+   "noWindow": true,
+   "wordless": true,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 301,
+        "time": "@now-1000ms",
+        "app": "kitty",
+        "title": "Approval requested: bun test tests/shell",
+        "body": "",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       },
+       {
+        "nid": 302,
+        "time": "@now-1000ms",
+        "app": "Codex",
+        "title": "api",
+        "body": "Waiting for your input",
+        "full": "",
+        "thread": "",
+        "status": "Needs you",
+        "statusGlyph": "󰀦",
+        "statusTone": "caution",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "kittymux:18f3a-4035-7",
+        "focusClass": "",
+        "jump": "4035:19",
+        "event": "18f3a-4035-7",
+        "agentState": "waiting",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ]
+   ],
+   "after": {
+    "targets": "@screens"
+   }
+  },
+  {
+   "id": "popups/agent-done-nothing",
+   "name": "popups",
+   "panel": "../notifications/Popups",
+   "window": true,
+   "kind": "typical",
+   "noWindow": true,
+   "wordless": true,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 304,
+        "time": "@now-1000ms",
+        "app": "kitty",
+        "title": "Agent turn complete",
+        "body": "",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       },
+       {
+        "nid": 303,
+        "time": "@now-1000ms",
+        "app": "Codex",
+        "title": "api",
+        "body": "Ready for your next prompt",
+        "full": "",
+        "thread": "",
+        "status": "Done",
+        "statusGlyph": "",
+        "statusTone": "positive",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "",
+        "focusClass": "",
+        "jump": "4035:19",
+        "event": "18f3a-4035-8",
+        "agentState": "done",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 0,
+        "severity": "low",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ]
+   ],
+   "after": {
+    "targets": "@screens"
+   }
+  },
+  {
+   "id": "notch/policy-critical",
+   "name": "notch",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "expectWindow": {
+    "peekHere": true
+   },
+   "settle": 1000,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 311,
+        "time": "@now-1000ms",
+        "app": "Battery",
+        "title": "Battery at 4 %",
+        "body": "Plug in now.",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "Battery",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 2,
+        "severity": "critical",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "popups/notch-critical-no-toast",
+   "name": "popups",
+   "panel": "../notifications/Popups",
+   "window": true,
+   "kind": "typical",
+   "noWindow": true,
+   "wordless": true,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 311,
+        "time": "@now-1000ms",
+        "app": "Battery",
+        "title": "Battery at 4 %",
+        "body": "Plug in now.",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "Battery",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 2,
+        "severity": "critical",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ]
+   ],
+   "after": {
+    "targets": "@screens"
+   }
+  },
+  {
+   "id": "notch/policy-call",
+   "name": "notch",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "expectWindow": {
+    "peekHere": true
+   },
+   "settle": 1000,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 312,
+        "time": "@now-1000ms",
+        "app": "ZapZap",
+        "title": "Ada Lovelace",
+        "body": "Incoming voice call",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "call.incoming",
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "popups/notch-call-no-toast",
+   "name": "popups",
+   "panel": "../notifications/Popups",
+   "window": true,
+   "kind": "typical",
+   "noWindow": true,
+   "wordless": true,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 312,
+        "time": "@now-1000ms",
+        "app": "ZapZap",
+        "title": "Ada Lovelace",
+        "body": "Incoming voice call",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "call.incoming",
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ]
+   ],
+   "after": {
+    "targets": "@screens"
+   }
+  },
+  {
+   "id": "notch/policy-auth",
+   "name": "notch",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "expectWindow": {
+    "peekHere": true
+   },
+   "settle": 1000,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 313,
+        "time": "@now-1000ms",
+        "app": "Sudo",
+        "title": "sudo",
+        "body": "sudo is asking for your password",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "notch/policy-system",
+   "name": "notch",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "expectWindow": {
+    "peekHere": true
+   },
+   "settle": 1000,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 314,
+        "time": "@now-1000ms",
+        "app": "Power",
+        "title": "Battery at 15 %",
+        "body": "About 40 min left.",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "Power",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 1,
+        "severity": "warning",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "popups/policy-message",
+   "name": "popups",
+   "panel": "../notifications/Popups",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 321,
+        "time": "@now-1000ms",
+        "app": "ZapZap",
+        "title": "Ada Lovelace",
+        "body": "Lunch on Thursday? I found the place with the long table.",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "im.received",
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ]
+   ],
+   "after": {
+    "targets": "@screens"
+   }
+  },
+  {
+   "id": "popups/policy-news",
+   "name": "popups",
+   "panel": "../notifications/Popups",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 322,
+        "time": "@now-1000ms",
+        "app": "Google Chrome",
+        "title": "Invoice 2041 is due Friday",
+        "body": "mail.google.com",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ]
+   ],
+   "after": {
+    "targets": "@screens"
+   }
+  },
+  {
+   "id": "popups/policy-warning",
+   "name": "popups",
+   "panel": "../notifications/Popups",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 323,
+        "time": "@now-1000ms",
+        "app": "GitHub",
+        "title": "CI failed on main",
+        "body": "kuwai · test (bun) failed in 2m 14s",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 1,
+        "severity": "warning",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ]
+   ],
+   "after": {
+    "targets": "@screens"
+   }
+  },
+  {
+   "id": "notch/policy-message-no-peek",
+   "name": "notch",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "expectWindow": {
+    "peekHere": false
+   },
+   "settle": 1000,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 321,
+        "time": "@now-1000ms",
+        "app": "ZapZap",
+        "title": "Ada Lovelace",
+        "body": "Lunch on Thursday? I found the place with the long table.",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "im.received",
+        "urgency": 1,
+        "severity": "normal",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "popups/policy-low-centre",
+   "name": "popups",
+   "panel": "../notifications/Popups",
+   "window": true,
+   "kind": "typical",
+   "noWindow": true,
+   "wordless": true,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 331,
+        "time": "@now-1000ms",
+        "app": "Updates",
+        "title": "3 updates",
+        "body": "Firefox, kitty, mesa",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 0,
+        "severity": "low",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ]
+   ],
+   "after": {
+    "targets": "@screens"
+   }
   }
  ]
 }

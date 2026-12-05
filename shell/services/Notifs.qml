@@ -27,6 +27,7 @@ import "panelToggle.mjs" as PanelToggle
 
 Singleton {
     property real copyAskedAt: 0
+    property real muxAt: 0
     Timer {
         id: copyFallback
         interval: 1200
@@ -109,7 +110,7 @@ Singleton {
     // urgent (critical / a warning) or carrying something to do (an action).
     // The island keeps a dot for them and lists them, with their buttons, when
     // you hover its bell. Newest first.
-    readonly property var missed: items.filter(i => !isRead(i) && !i.popup && !i.discard && !i.quiet
+    readonly property var missed: items.filter(i => !isRead(i) && !i.popup && !i.discard && !i.quiet && !(Settings.bar === "island" && Triage.isAgent(i))
         && (i.severity === "critical" || i.severity === "warning" || i.urgency === NotificationUrgency.Critical || i.hasDefault || (i.actions && i.actions.length)))
         .sort((a, b) => b.time - a.time)
     // Of those, the ones a hidden island stays out for (IslandBar.outNow).
@@ -120,7 +121,7 @@ Singleton {
         : missed.some(i => i.severity === "warning") ? Theme.orange : Theme.accent
     readonly property string bellTip: !shareKnown ? "Screen-sharing state unconfirmed · previews held"
         : dnd ? "Do Not Disturb · notifications held"
-        : dndMute ? "Held while sharing"
+        : dndMute ? "Sharing your screen · notifications held"
         : inbox === 0 ? "Notifications"
         : (inbox > 9 ? "9+ in center" : inbox === 1 ? "1 in center" : inbox + " in center")
 
@@ -178,8 +179,14 @@ Singleton {
         const verdict = Triage.triage({ app: n.appName, summary: n.summary, body: n.body, urgency: n.urgency, transient: n.transient,
                                         desktopEntry: n.desktopEntry, hints: n.hints, actions: (n.actions || []).map(x => ({ identifier: x.identifier })) }, focused);
         if (verdict === "drop") { n.dismiss(); return; }
+        const echo = Kittymux.available ? Triage.agentEcho({ app: n.appName, summary: n.summary, body: n.body, desktopEntry: n.desktopEntry }) : "";
+        if (echo && Triage.echoVerdict(echo, Date.now(), muxAt) === "drop") { n.dismiss(); return; }
+        if (a.jump) {
+            muxAt = Date.now();
+            for (const e of Triage.heldEchoes(items, muxAt)) remove(e);
+        }
         const fleeting = !!n.transient || verdict === "toast";
-        const near = a.groupKey ? items.find(i => i.groupKey === a.groupKey && i.popup && !i.leaving) : null;
+        const near = a.groupKey ? items.find(i => i.groupKey === a.groupKey && !i.leaving && (i.popup || (!!a.jump && !i.discard))) : null;
         const twin = near && !(fleeting && !near.fleeting) ? near : null;
         if (twin) {
             twin.fleeting = fleeting;
@@ -189,6 +196,7 @@ Singleton {
         }
         const item = itemComp.createObject(root, { notification: n });
         item.apply(n, a);
+        if (echo) { item.echo = echo; item.quiet = true; }
         if (agentDone(item)) {
             deliver(item, a.calm);
             n.dismiss();
@@ -228,57 +236,23 @@ Singleton {
         save();
     }
 
-    // ── Where a notification shows: one surface each ────────────────────
-    //   critical / a warning        the island (it's urgent; your eye is there)
-    //   someone you can reply to    the island, with Reply
-    //   everything else             a toast (GitHub, mail, updates, app news)
-    //   low                         the center only
-    // (Settings.notifSurface "both" puts island ones in a toast too.)
-    // In a fullscreen app the notch grows for what Settings.notifFullscreen
-    // allows; the rest wait in the center with the missed dot. Bursts from
-    // one app are one toast (+N).
-    //
-    // The island shows one at a time: most severe first, then newest; a
-    // more severe one takes over (the current one goes back in line); at
-    // most two wait, the rest become toasts. 5 s each, held under the pointer.
-    function important(i) {
-        return i.severity === "critical" || i.severity === "warning" || i.urgency === NotificationUrgency.Critical || canReply(i) || i.island;
-    }
-    function rank(i) { return i.severity === "critical" || i.urgency === NotificationUrgency.Critical ? 0 : i.severity === "warning" ? 1 : canReply(i) ? 2 : 3; }
-    // Live (hasFullscreen follows Hyprland's events; lastIpcObject was a stale snapshot).
+    function rank(i) { return Triage.rankOf(i); }
     readonly property bool fullscreenNow: !!Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.hasFullscreen
-    // Fullscreen keeps the resting notch under the window. An important
-    // message still grows it: IslandBar lifts onto the overlay for that
-    // peek only. Settings.notifFullscreen: important · critical · off.
     function fullscreenRankOk(i, fullscreen = fullscreenNow) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, rank(i), muted); }
     function fullscreenLevelOk(level, fullscreen) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, Triage.levelRank(level), muted); }
     function fullscreenCardOk(card, fullscreen) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, Triage.cardRank(card), muted); }
-    function interrupts(i) { return !i.quiet && !centerOpen && (!muted || i.severity === "critical") && fullscreenRankOk(i); }
-    // Something covers the island (the assistant, a panel open in it, the
-    // clipboard shelf): a peek there would play unseen behind it, so it's a
-    // toast instead. Nothing lost, nothing drawn where no one can see it.
     readonly property bool islandCovered: Assistant.open || Island.panel !== "" || Clipboard.open
-    // The peek is the surface in a window and over a film. Ordinary mail
-    // waits in the center; toasts stay off while something is fullscreen
-    // because a toast and the notch would say it twice.
-    function islandFor(i) { return !i.jump && i.app !== "T3 Code" && important(i) && interrupts(i) && !islandCovered; }
-    // Toast? Not for low ones, not for what the island shows (unless "both").
-    // Agents (T3 Code, a kittymux pane) are a moment in the island already
-    // (Moments.agentNote, kittymux's inbox): with the island as the bar, a
-    // toast as well said the same thing twice. They still land in the center.
-    // The assistant's "Done:" too: the notch's edge turns green and a pull
-    // down opens that chat (IslandBar). Failures and "needs you" still toast.
-    function agentDone(i) {
-        if (i.agentTool) return false;
-        if (i.jump) return i.agentState === "done" || (!i.agentState && !/needs you|asks|permission|limit|error|fail/i.test(i.status + " " + i.title));
-        return i.app === "T3 Code" && i.statusTone !== "critical" && i.statusTone !== "caution" && !/limit/i.test(i.status);
+    function placeOf(i) {
+        return Triage.placeFor(i, { bar: Settings.bar, fullscreen: fullscreenNow, fullscreenMode: Settings.notifFullscreen, muted: muted,
+                                    centerOpen: centerOpen, covered: islandCovered, agentsOpen: Island.panel === "agents" });
     }
-    function agentHere(i) { return Settings.bar === "island" && !islandCovered && (i.app === "T3 Code" || !!i.jump || (i.app === "Assistant" && /^Done: /.test(i.title || ""))); }
+    function interrupts(i) { const p = placeOf(i); return p === "notch" || p === "side"; }
+    function islandFor(i) { return !Triage.isAgent(i) && placeOf(i) === "notch"; }
+    function agentDone(i) { return Triage.kindOf(i) === "agent-done"; }
     function toastsFor(i) {
-        if (fullscreenNow) return false;           // the notch peek speaks for it, or it waits
-        if (!interrupts(i) || i.severity === "low") return false;
-        if (Settings.notifSurface === "both") return true;
-        return !islandFor(i) && !agentHere(i);
+        const p = placeOf(i);
+        if (p === "side") return true;
+        return p === "notch" && Settings.notifSurface === "both" && !fullscreenNow && !Triage.isAgent(i);
     }
     function deliver(item, calm) {
         // Agents finishing or waiting are a moment in the island (kittymux's
@@ -313,7 +287,7 @@ Singleton {
     function bodyForDisplay(item, reveal) {
         if (!item) return "";
         if (bodyHidden(item, reveal))
-            return sharing ? "Hidden while sharing your screen" : "Message hidden · Open to read";
+            return sharing ? "Hidden while sharing your screen" : "Message hidden · open to read";
         return String(item.body || "").replace(/\s+/g, " ");
     }
     // The reading view (expanded peek, a selected row): the whole message
@@ -1003,6 +977,22 @@ Singleton {
         NotifItem {}
     }
     function stageItems(list) { items = (list || []).map(h => itemComp.createObject(root, h)); }
+    function stageRoute(list) {
+        for (const h of list || []) {
+            const echo = Triage.agentEcho({ app: h.app, summary: h.title, body: h.body });
+            if (echo && Triage.echoVerdict(echo, Date.now(), muxAt) === "drop") continue;
+            if (h.jump) {
+                muxAt = Date.now();
+                for (const e of Triage.heldEchoes(items, muxAt)) remove(e);
+            }
+            const item = itemComp.createObject(root, h);
+            if (echo) { item.echo = echo; item.quiet = true; }
+            if (agentDone(item)) { item.destroy(); continue; }
+            item.popup = toastsFor(item);
+            items = [item, ...items];
+            if (islandFor(item)) showPeek(item);
+        }
+    }
 
     // ── IPC: `qs ipc -p <shell> call notifs <fn>` (wrapped by bin/kuwai) ──
     IpcHandler {

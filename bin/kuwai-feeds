@@ -727,6 +727,11 @@ def gmail(notify, address):
     while True:
         m = None
         try:
+            if not gmail_secret(address):
+                log("gmail: no app password in the keyring yet; trying again")
+                time.sleep(backoff)
+                backoff = min(backoff * 2, 900)
+                continue
             m = imap_login(address)
             typ, _ = m.select("INBOX", readonly=True)
             if typ != "OK":
@@ -881,8 +886,8 @@ def main():
     else:
         log("github: gh isn't signed in (gh auth login); skipping")
     address = load(CONFIG, {}).get("gmail")
-    if address and gmail_secret(address):
-        threading.Thread(target=gmail, args=(notify, address), daemon=True).start()
+    if address:
+        threading.Thread(target=gmail, args=(notify, address), name="gmail", daemon=True).start()
     else:
         log("gmail: not set up (kuwai-feeds gmail-setup)")
     notify.run()

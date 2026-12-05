@@ -32,6 +32,8 @@ QtObject {
     property string url                  // what a click opens once the sender is gone (bin/kuwai-feeds)
     property bool quiet: false           // straight to the center: no toast, no peek, not "missed"
     property bool island: false
+    property string category
+    property string echo
     property int urgency: NotificationUrgency.Normal
     property string severity: "normal"   // critical | warning | normal | low
     property var actions: []          // [{ id, text }] besides the default one
@@ -104,10 +106,11 @@ QtObject {
         thread = a.thread || "";
         quiet = !!a.quiet;
         island = !!a.island;
+        category = String((n.hints && n.hints.category) || "");
         urgency = n.urgency;
         severity = a.severity;
         hasDefault = n.actions.some(x => x.identifier === "default") || !!a.clickArgv;
-        actions = n.actions.filter(x => x.identifier !== "default" && x.text)
+        actions = n.actions.filter(x => x.identifier !== "default" && x.text && !(jump && x.identifier === "jump"))
                            .map(x => ({ id: x.identifier, text: x.text }))
                            .concat(a.extraActions || []);
         replyable = n.hasInlineReply || n.actions.some(x => x.identifier === "inline-reply");

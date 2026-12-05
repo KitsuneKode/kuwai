@@ -211,12 +211,12 @@ Item {
                 visible: peek.expanded && peek.hiddenOpen
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: "Hidden while you share your screen."
+                text: "Hidden while sharing your screen"
                 size: Theme.tSub; color: Theme.textTertiary
             }
             Label {
                 id: hint
-                readonly property string full: peek.hiddenOpen ? "Swipe up to put it away" : "Pull down to read · push up to dismiss"
+                readonly property string full: peek.hiddenOpen ? "Push up to dismiss" : "Pull down to read · push up to dismiss"
                 visible: !peek.expanded && !!peek.item
                 width: parent.width
                 elide: Text.ElideRight
