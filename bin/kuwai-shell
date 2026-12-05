@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 RT=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}; { [ -d "$RT" ] && [ -O "$RT" ]; } || RT="${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/run"
-mkdir -p -m 700 "$RT/kuwai"
+mkdir -p -m 700 "$RT/kuwai" "$RT/voxtype"
 
 KUWAI="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 # shellcheck source=lib/hyde.sh

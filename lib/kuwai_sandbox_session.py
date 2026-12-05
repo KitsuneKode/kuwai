@@ -2205,6 +2205,8 @@ def cmd_start(args, env=None):
 
     rt_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     meta_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    for sub in ("kuwai", "voxtype"):
+        (rt_dir / sub).mkdir(mode=0o700, exist_ok=True)
     leftovers.claim(rt_dir)
     leftovers.claim(meta_dir)
 

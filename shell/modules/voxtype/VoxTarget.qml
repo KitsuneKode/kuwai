@@ -22,6 +22,7 @@ import qs.services
 import "."
 import "voxRing.mjs" as VoxRing
 import "../../services/dictationLive.mjs" as D
+import "../../services/stacking.mjs" as Stacking
 
 Scope {
     id: root
@@ -101,7 +102,8 @@ Scope {
     property size tagSize: Qt.size(0, 0)
     readonly property var notch: box ? VoxRing.notchRect(island, box.monitor, box.screen) : null
     readonly property var pillAt: box ? VoxRing.pillRect(seat, box.monitor, notch, box.screen) : null
-    readonly property var pillHole: pillAt && pillAt.seated ? { x: pillAt.x - Theme.s2, y: pillAt.y - Theme.s2, w: pillAt.w + Theme.s2 * 2, h: pillAt.h + Theme.s2 * 2 } : null
+    readonly property var pillHole: pillAt && pillAt.seated ? Stacking.padded(pillAt, Theme.s2) : null
+    readonly property var islandHole: box ? Stacking.padded(Island.filmHoles[box.monitor], Theme.s2) : null
     readonly property bool tagWanted: on && targetVisible && !edgeGlow && !!box && !DictationLive.hidden && DictationLive.app !== "" && shownKind !== "private"
     readonly property var tagAt: tagWanted ? VoxRing.tagSpot(box, stroke, { w: tagSize.width, h: tagSize.height }, obstacles.concat([notch, pillAt]), Theme.s2) : null
 
@@ -261,7 +263,7 @@ Scope {
             id: slot
             required property ShellScreen modelData
             readonly property bool here: root.on && root.fresh && !!root.box && root.box.monitor === modelData.name
-                && !(Island.panel !== "" && Island.screen === modelData.name)
+                && !Stacking.ringAside({ panel: Island.panel !== "" && Island.screen === modelData.name, center: Notifs.centerOpen && !Island.hostsCenter && Notifs.centerScreen === modelData.name })
             readonly property bool wanted: root.shownOn === modelData.name
             property bool used: false
             onWantedChanged: if (wanted) used = true
@@ -318,6 +320,7 @@ Scope {
                         property real pulse: root.ringPaint.pulse
                         property real sweep: root.ringPaint.sweep ? root.sweep : 1
                         property vector4d hole: root.pillHole ? Qt.vector4d(root.pillHole.x - ring.x, root.pillHole.y - ring.y, root.pillHole.w, root.pillHole.h) : Qt.vector4d(-1, -1, 0, 0)
+                        property vector4d hole2: root.islandHole ? Qt.vector4d(root.islandHole.x - ring.x, root.islandHole.y - ring.y, root.islandHole.w, root.islandHole.h) : Qt.vector4d(-1, -1, 0, 0)
                         property vector4d hist0: root.hist0
                         property vector4d hist1: root.hist1
                         property color tint: root.tint
@@ -346,6 +349,7 @@ Scope {
                     tint: root.tint
                     tint2: root.tint2
                     hole: root.pillHole
+                    hole2: root.islandHole
                 }
                 Rectangle {
                     id: tag

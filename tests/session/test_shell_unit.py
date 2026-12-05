@@ -64,6 +64,13 @@ def test_install_and_migration_link_both_units():
     assert "kuwai-shell.service kuwai-shell-broken.service" in mig and "daemon-reload" in mig
 
 
+def test_voxtypes_folder_exists_before_the_shell_watches_it():
+    head = (REPO / "bin/kuwai-shell").read_text().split("\nKUWAI=", 1)[0]
+    assert 'mkdir -p -m 700 "$RT/kuwai" "$RT/voxtype"' in head
+    sandbox = (REPO / "lib/kuwai_sandbox_session.py").read_text()
+    assert 'for sub in ("kuwai", "voxtype"):\n        (rt_dir / sub).mkdir(mode=0o700, exist_ok=True)' in sandbox
+
+
 def test_the_shell_runs_in_the_foreground_under_the_unit():
     src = (REPO / "bin/kuwai-shell").read_text()
     run = re.search(r"^run\(\) \{(.*?)^\}", src, re.S | re.M).group(1)
