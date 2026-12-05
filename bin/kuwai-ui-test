@@ -55,6 +55,8 @@ def main():
         app, home = private/'app', private/'home'
         home.mkdir()
         shutil.copytree(root/'shell', app/'shell')
+        if args.case == 'rehearse':
+            shutil.copytree(root/'shell-auth/components', app/'shell/shell-auth/components')
         if args.case in ('dictation', 'pillstates'):
             if not args.pill or not args.pill.is_file():
                 print(json.dumps({'status':'UNQUALIFIED','reason':'--case ' + args.case + ' needs --pill FILE'}))

@@ -752,14 +752,11 @@ ShellRoot {
 
                     Item { width: 1; height: Theme.s2 + Theme.s1 / 2 }
 
-                    Label {
-                        id: note
+                    AuthFoot {
+                        id: foot
                         width: parent.width
-                        leftPadding: Theme.s4
-                        wrapMode: Text.Wrap
-                        size: Theme.tFootnote
                         readonly property string pam: root.flow && root.flow.supplementaryMessage ? root.flow.supplementaryMessage : ""
-                        text: {
+                        note: {
                             if (root.lockedPermanent) return "Too many tries. Account locked until reset by an administrator.";
                             if (root.lockLeft > 0) return `Too many tries. Locked for ${root.mmss(root.lockLeft)}.`;
                             if (pam && root.flow.supplementaryIsError) return pam;
@@ -769,35 +766,12 @@ ShellRoot {
                             if (n === 1) return `Last try before a ${Math.round(root.unlockTime / 60)}-minute lock · cancelling counts too`;
                             return pam || `${tries} · cancelling counts as one`;
                         }
-                        color: root.lockLeft > 0 || root.wrong ? Theme.red
-                             : root.left === 1 ? Theme.orange
-                             : Theme.textTertiary
-                        Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                    }
-
-                    Item { width: 1; height: Theme.s4 + Theme.s1 / 2 }
-
-                    Item {
-                        width: parent.width; height: Theme.sp(36)
-                        Label {
-                            anchors { left: parent.left; leftMargin: 2; verticalCenter: parent.verticalCenter; right: buttons.left; rightMargin: Theme.s3 }
-                            elide: Text.ElideMiddle
-                            text: root.actionId
-                            font.family: Theme.fontMono
-                            size: Theme.tCaption; color: Theme.textTertiary
-                        }
-                        Row {
-                            id: buttons
-                            anchors.right: parent.right
-                            spacing: Theme.s2
-                            RaisedButton { width: Theme.sp(96); height: Theme.sp(36); kind: "secondary"; text: "Cancel"; onClicked: root.cancel() }
-                            RaisedButton {
-                                width: Theme.sp(128); height: Theme.sp(36)
-                                enabled: !!field.text && !root.busy && root.lockLeft === 0 && !root.lockedPermanent
-                                text: root.busy ? "Checking…" : "Authenticate"
-                                onClicked: win.submit()
-                            }
-                        }
+                        tone: root.lockLeft > 0 || root.wrong ? "error" : root.left === 1 ? "warn" : ""
+                        actionId: root.actionId
+                        busy: root.busy
+                        canSubmit: !!field.text && !root.busy && root.lockLeft === 0 && !root.lockedPermanent
+                        onCancelled: root.cancel()
+                        onSubmitted: win.submit()
                     }
                 }
             }
