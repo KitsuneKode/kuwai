@@ -1,0 +1,9 @@
+[Unit]
+Description=kuwai: hold a notification until the shell is back
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%t/kuwai/shell.env
+ExecStart=/bin/sh -c 'exec "${KUWAI_SHELL_ROOT:-${KUWAI_ROOT:-%h/.local/share/kuwai}}/bin/kuwai-notify-wait"'
+TimeoutStartSec=20

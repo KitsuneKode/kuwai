@@ -51,7 +51,7 @@ DATA=${XDG_DATA_HOME:-$HOME/.local/share}
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/kuwai
 STABLE=$DATA/kuwai
 LIB=${KUWAI_SYSROOT:-}/usr/local/lib/kuwai
-UNITS=(kuwai-auth.service kuwai-shell.service kuwai-shell-broken.service kuwai-sleepguard.service kuwai-screentime.service kuwai-wallpaper.service kuwai-clipboard.service kuwai-feeds.service kuwai-backup.service kuwai-backup.timer kuwai-hotwatch.service kuwai-hotwatch.timer)
+UNITS=(kuwai-auth.service kuwai-shell.service kuwai-shell-broken.service kuwai-sleepguard.service kuwai-screentime.service kuwai-wallpaper.service kuwai-clipboard.service kuwai-feeds.service kuwai-backup.service kuwai-backup.timer kuwai-hotwatch.service kuwai-hotwatch.timer kuwai-notify-wait.service)
 
 FROM_RELEASE=0; DRY=0; DEPS=0; YES=0; PRINT_MISSING=0; NO_SERVICES=0; MODE=install; SEPARATE=0; WANT_CLIP=""; WANT_FEEDS=""
 for a in "$@"; do
@@ -440,6 +440,11 @@ install_all() {
             if [ "$(readlink -f "$dst" 2>/dev/null)" = "$(readlink -f "$src")" ]; then ok "$u linked"
             elif place -s "$src" "$dst"; then ok "$u → $src"; fi
         done
+        local nsvc=$DATA/dbus-1/services/org.freedesktop.Notifications.service nsrc=$STABLE/systemd/org.freedesktop.Notifications.service
+        [ -f "$nsrc" ] || nsrc=$REPO/systemd/org.freedesktop.Notifications.service
+        do_ mkdir -p "$DATA/dbus-1/services"
+        if [ "$(readlink -f "$nsvc" 2>/dev/null)" = "$(readlink -f "$nsrc")" ]; then ok "notifications wait for the shell"
+        elif place -s "$nsrc" "$nsvc"; then ok "notifications wait for the shell → $nsrc"; fi
         consent clipboard "$WANT_CLIP" "Keep clipboard history? Text and images you copy are kept by cliphist in your home folder until you clear them."
         consent feeds "$WANT_FEEDS" "Show GitHub and Gmail notifications? Uses your gh login to read your GitHub notifications (private repositories too); Gmail only after kuwai feeds gmail-setup."
         local enable=() off=()

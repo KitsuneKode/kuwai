@@ -1,0 +1,12 @@
+#!/bin/sh
+i=0
+while [ $i -lt 150 ]; do
+    busctl --user status org.freedesktop.Notifications >/dev/null 2>&1 && exit 0
+    case "$(systemctl --user is-active kuwai-shell.service 2>/dev/null)" in
+        active|activating|deactivating|reloading) ;;
+        *) exit 1 ;;
+    esac
+    sleep 0.1
+    i=$((i + 1))
+done
+exit 1
