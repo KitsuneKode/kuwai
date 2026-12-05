@@ -3300,6 +3300,253 @@
    "panel": "SwitcherPanel"
   },
   {
+   "id": "switcher/all-windows",
+   "name": "switcher",
+   "panel": "SwitcherPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Switcher",
+     "staged",
+     {
+      "windows": [
+       {
+        "address": "a1",
+        "title": "nvim shell/services/Switcher.qml",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "kitty"
+        },
+        "workspace": {
+         "id": 2,
+         "name": "2"
+        }
+       },
+       {
+        "address": "b2",
+        "title": "Hyprland Wiki — Binds",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "zen"
+        },
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        }
+       },
+       {
+        "address": "c3",
+        "title": "bun test tests/shell",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "kitty"
+        },
+        "workspace": {
+         "id": 2,
+         "name": "2"
+        }
+       },
+       {
+        "address": "d4",
+        "title": "kuwai — binds.lua",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "code"
+        },
+        "workspace": {
+         "id": 2,
+         "name": "2"
+        }
+       },
+       {
+        "address": "e5",
+        "title": "Downloads",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "org.gnome.Nautilus"
+        },
+        "workspace": {
+         "id": 3,
+         "name": "3"
+        }
+       }
+      ],
+      "workspace": 2
+     }
+    ],
+    [
+     "Switcher",
+     "active",
+     true
+    ],
+    [
+     "Switcher",
+     "index",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "switcher/this-workspace",
+   "name": "switcher",
+   "panel": "SwitcherPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Switcher",
+     "staged",
+     {
+      "windows": [
+       {
+        "address": "a1",
+        "title": "nvim shell/services/Switcher.qml",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "kitty"
+        },
+        "workspace": {
+         "id": 2,
+         "name": "2"
+        }
+       },
+       {
+        "address": "b2",
+        "title": "Hyprland Wiki — Binds",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "zen"
+        },
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        }
+       },
+       {
+        "address": "c3",
+        "title": "bun test tests/shell",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "kitty"
+        },
+        "workspace": {
+         "id": 2,
+         "name": "2"
+        }
+       },
+       {
+        "address": "d4",
+        "title": "kuwai — binds.lua",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "code"
+        },
+        "workspace": {
+         "id": 2,
+         "name": "2"
+        }
+       },
+       {
+        "address": "e5",
+        "title": "Downloads",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "org.gnome.Nautilus"
+        },
+        "workspace": {
+         "id": 3,
+         "name": "3"
+        }
+       }
+      ],
+      "workspace": 2
+     }
+    ],
+    [
+     "Switcher",
+     "workspaceOnly",
+     true
+    ],
+    [
+     "Switcher",
+     "active",
+     true
+    ],
+    [
+     "Switcher",
+     "index",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "switcher/this-workspace-one",
+   "name": "switcher",
+   "panel": "SwitcherPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Switcher",
+     "staged",
+     {
+      "windows": [
+       {
+        "address": "a1",
+        "title": "nvim shell/services/Switcher.qml",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "kitty"
+        },
+        "workspace": {
+         "id": 2,
+         "name": "2"
+        }
+       },
+       {
+        "address": "b2",
+        "title": "Hyprland Wiki — Binds",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "zen"
+        },
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        }
+       },
+       {
+        "address": "e5",
+        "title": "Downloads",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "org.gnome.Nautilus"
+        },
+        "workspace": {
+         "id": 3,
+         "name": "3"
+        }
+       }
+      ],
+      "workspace": 2
+     }
+    ],
+    [
+     "Switcher",
+     "workspaceOnly",
+     true
+    ],
+    [
+     "Switcher",
+     "active",
+     true
+    ],
+    [
+     "Switcher",
+     "index",
+     0
+    ]
+   ]
+  },
+  {
    "id": "settings/new-machine",
    "name": "settings",
    "panel": "SettingsPanel"

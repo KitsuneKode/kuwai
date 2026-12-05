@@ -206,16 +206,18 @@ Scope {
     // Hold Super (kuwai.automation): open — never toggle — and close only if
     // it was this hold that opened it and a real shortcut followed.
     // The switcher (services/Switcher): kuwai sends these from Alt+Tab,
-    // Alt+Shift+Tab, Alt+` and the moment Alt comes back up.
+    // Alt+`, Super+Alt+` (Shift: back) and the moment Alt comes back up.
     GlobalShortcut { appid: "kuwai"; name: "emoji"; description: "Emoji (the launcher's : mode)"; onPressed: Island.openWith(":") }
     GlobalShortcut { appid: "kuwai"; name: "glyphs"; description: "Nerd Font glyphs (the launcher's ; mode)"; onPressed: Island.openWith(";") }
     GlobalShortcut { appid: "kuwai"; name: "note"; description: "Quick note (a line in ~/Notes/inbox.md)"; onPressed: Island.openWith("note ") }
     GlobalShortcut { appid: "kuwai"; name: "notes"; description: "Notes: the scratchpad (~/Notes, Ctrl+E hands it to Neovim)"; onPressed: Notes.toggle("") }
     GlobalShortcut { appid: "kuwai"; name: "remind"; description: "Remind me (\"in 20m tea\", \"at 5 call mum\")"; onPressed: Island.openWith("remind me ") }
-    GlobalShortcut { appid: "kuwai"; name: "switch-next"; description: "Windows: next (hold Alt)"; onPressed: Switcher.begin(1, false) }
-    GlobalShortcut { appid: "kuwai"; name: "switch-prev"; description: "Windows: previous"; onPressed: Switcher.begin(-1, false) }
-    GlobalShortcut { appid: "kuwai"; name: "switch-app"; description: "Windows of this app"; onPressed: Switcher.begin(1, true) }
-    GlobalShortcut { appid: "kuwai"; name: "switch-ws"; description: "Windows on this workspace"; onPressed: Switcher.begin(1, false, true) }
+    GlobalShortcut { appid: "kuwai"; name: "switch-next"; description: "Windows: next (hold Alt)"; onPressed: Switcher.press("next") }
+    GlobalShortcut { appid: "kuwai"; name: "switch-prev"; description: "Windows: previous"; onPressed: Switcher.press("prev") }
+    GlobalShortcut { appid: "kuwai"; name: "switch-ws"; description: "Windows on this workspace (hold Alt)"; onPressed: Switcher.press("ws") }
+    GlobalShortcut { appid: "kuwai"; name: "switch-ws-prev"; description: "Windows on this workspace: previous"; onPressed: Switcher.press("ws-prev") }
+    GlobalShortcut { appid: "kuwai"; name: "switch-app"; description: "Windows of this app"; onPressed: Switcher.press("app") }
+    GlobalShortcut { appid: "kuwai"; name: "switch-app-prev"; description: "Windows of this app: previous"; onPressed: Switcher.press("app-prev") }
     GlobalShortcut { appid: "kuwai"; name: "switch-minimized"; description: "Pick a minimized window to restore"; onPressed: Switcher.beginMinimized() }
     GlobalShortcut { appid: "kuwai"; name: "switch-commit"; description: "Windows: switch (Alt released)"; onPressed: Switcher.commit() }
     GlobalShortcut { appid: "kuwai"; name: "switch-cancel"; description: "Windows: cancel"; onPressed: Switcher.cancel() }
@@ -236,5 +238,11 @@ Scope {
         name: "calendar"
         description: "Calendar"
         onPressed: Island.toggle("calendar", "", "key")
+    }
+    GlobalShortcut {
+        appid: "kuwai"
+        name: "meeting"
+        description: "Meeting: now and past meetings"
+        onPressed: Meeting.toggleByKey()
     }
 }

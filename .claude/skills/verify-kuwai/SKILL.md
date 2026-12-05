@@ -66,6 +66,7 @@ run that finds its pool full waits and says `waiting for a rehearsal slot (N run
 | A wallpaper change | `q wallfx play <path>` / `q wallfx stats` |
 | Compile one file in the live engine | `q test compile <path relative to shell/>` |
 | Peeks, moments, cards, settings pages | `q test peek DP-3 short`, `q test moment`, `q test card alarm x`, `q test settings N` |
+| The switcher's scope, choice and list (a capture shows it black: previews stay out of screen shares) | `q test switcher` |
 
 ## Evidence
 - Stills: `grim -o DP-3 file.png` (eDP-1 screencopy can return the previous frame on this hybrid GPU;

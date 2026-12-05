@@ -381,6 +381,10 @@ Singleton {
         if (!hosting) { voxtype(["meeting", "view"]); return; }
         Island.open("meeting", screenName, "pointer", "island");
     }
+    function toggleByKey() {
+        if (!hosting) { voxtype(["meeting", "view"]); return; }
+        Island.toggle("meeting", "", "key");
+    }
     function openView(id) {
         if (id && idPattern.test(id)) { startView = "past"; show(id); }
         else startView = active ? "now" : "";

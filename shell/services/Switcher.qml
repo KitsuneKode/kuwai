@@ -3,13 +3,13 @@ pragma Singleton
 // The window switcher's state (the panel is modules/island/SwitcherPanel).
 //
 //   Alt+Tab        hold Alt, tap Tab to step; let go of Alt to switch
-//   Alt+Shift+Tab  step back             Alt+`   only the focused app's windows
-//   Super+Alt+Tab  only this workspace's windows (snappy-switcher's --workspace)
+//   Alt+`          only this workspace's windows (Shift steps back; Tab widens)
+//   Super+Alt+`    only the focused app's windows (Super+Alt+Tab: as Alt+`)
 //   a quick flick  (Alt released within 140 ms) switches without any UI
 //   in the panel   ←→ step · ↵ switch · Esc cancel · Q close the selected
-//                  window · W only this workspace · hover picks, click switches
+//                  window · ` or W only this workspace · hover picks, click switches
 //
-// kuwai (hypr/kuwai/binds.lua) sends kuwai:switch-next / -prev / -app on the
+// kuwai (hypr/kuwai/binds.lua) sends kuwai:switch-next / -ws / -app (and -prev) on the
 // keys and kuwai:switch-commit when Alt comes up; the global shortcuts live in
 // modules/Shortcuts.qml. Most-recently-used order is kept here from Hyprland's
 // focus events as they happen, so opening needs no IPC round trip.
@@ -21,6 +21,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import "switcher.mjs" as Logic
 
 Singleton {
     id: root
@@ -32,6 +33,8 @@ Singleton {
     property bool minimizedOnly: false
     property string appClass: ""
     property int index: 0
+    readonly property string scope: Logic.scopeOf(appOnly, workspaceOnly)
+    property var staged: null
 
     // ── MRU, from focus events ───────────────────────────────────────────
     property var mru: []               // addresses, most recent first
@@ -71,15 +74,12 @@ Singleton {
     }
 
     readonly property var list: {
-        const all = Hyprland.toplevels.values.filter(usable);
-        const rank = a => { const i = mru.indexOf(a); return i < 0 ? 1e6 : i; };
-        let out = all.slice().sort((a, b) => rank(a.address) - rank(b.address));
-        if (appOnly && appClass) out = out.filter(t => classOf(t) === appClass);
-        if (workspaceOnly) {
-            const ws = Hyprland.focusedWorkspace;
-            out = out.filter(t => ws && t.workspace && t.workspace.id === ws.id);
-        }
-        return out;
+        const all = staged ? staged.windows : Hyprland.toplevels.values.filter(usable);
+        const ws = staged ? staged.workspace : (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : null);
+        return Logic.within(Logic.byRecent(all, mru, t => t.address), {
+            scope, appClass, workspaceId: ws,
+            classOf: t => root.classOf(t), workspaceOf: t => t.workspace ? t.workspace.id : null
+        });
     }
     readonly property var selected: list.length ? list[Math.max(0, Math.min(index, list.length - 1))] : null
 
@@ -98,25 +98,35 @@ Singleton {
             pinnedAddr = "";
         }
     }
-    onIndexChanged: if (active && selected) pinnedAddr = selected.address
+    onIndexChanged: if (active && list.length) pinnedAddr = list[Math.max(0, Math.min(index, list.length - 1))].address
 
     // ── Flow ─────────────────────────────────────────────────────────────
-    function begin(dir, app, ws) {
-        if (!active) {
-            if (Hyprland.activeToplevel) touch(Hyprland.activeToplevel.address);
-            Hyprland.refreshToplevels();
-            minimizedOnly = false;
-            appOnly = !!app;
-            appClass = app ? (classOf(Hyprland.activeToplevel) || (list.length ? classOf(list[0]) : "")) : "";
-            workspaceOnly = !!ws;
-            active = true;
-            // Start on the previous window (or the last, going back).
-            index = list.length > 1 ? (dir > 0 ? 1 : list.length - 1) : 0;
-            pinnedAddr = selected ? selected.address : "";
-            reveal.restart();
-            return;
-        }
-        step(dir);
+    function press(key) {
+        const m = Logic.move(active, scope, key);
+        if (!m) return;
+        if (minimizedOnly) { if (active) step(m.dir); return; }
+        if (m.kind === "step") { step(m.dir); return; }
+        if (m.kind === "rescope") { rescope(m.scope, m.dir); return; }
+        if (Hyprland.activeToplevel) touch(Hyprland.activeToplevel.address);
+        Hyprland.refreshToplevels();
+        minimizedOnly = false;
+        setScope(m.scope);
+        active = true;
+        index = Logic.openAt(list.length, m.dir, list.findIndex(t => t.address === mru[0]));
+        pinnedAddr = selected ? selected.address : "";
+        reveal.restart();
+    }
+    function setScope(s) {
+        appClass = s === "app" ? (classOf(Hyprland.activeToplevel) || (list.length ? classOf(list[0]) : "")) : "";
+        appOnly = s === "app";
+        workspaceOnly = s === "workspace";
+    }
+    function rescope(s, dir) {
+        const kept = selected ? selected.address : pinnedAddr;
+        setScope(s);
+        index = Logic.rescopedAt(list.map(t => t.address), kept, dir, mru[0] || "");
+        pinnedAddr = selected ? selected.address : "";
+        if (!shown && Logic.worthShowing(list.length) && !reveal.running) reveal.restart();
     }
     function beginMinimized() {
         Hyprland.refreshToplevels();
@@ -188,7 +198,7 @@ Singleton {
         const addr = t ? String(t.address || "").replace(/^0x/i, "") : "";
         if (addr && /^[0-9a-fA-F]+$/.test(addr)) Hyprland.dispatch(`hl.dsp.window.close({window = 'address:0x${addr}'})`);
     }
-    function toggleWorkspaceOnly() { workspaceOnly = !workspaceOnly; index = 0; }
+    function toggleWorkspaceOnly() { if (active && !minimizedOnly) rescope(workspaceOnly ? "all" : "workspace", 1); }
     function finish() {
         reveal.stop();
         active = false;
@@ -204,7 +214,7 @@ Singleton {
         id: reveal
         interval: 140
         onTriggered: {
-            if (!root.active || root.list.length < 2) return;
+            if (!root.active || !Logic.worthShowing(root.list.length)) return;
             root.shown = true;
             Hyprland.dispatch("kuwai.capture_hold(true, \"switcher\")");   // live previews aren't a screen share
             Island.open("switcher", "", "key");

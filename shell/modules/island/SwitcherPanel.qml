@@ -1,7 +1,7 @@
 // The switcher, grown out of the island (services/Switcher has the flow and
 // keys). One row of live window previews in most-recently-used order: the
 // selected one wears the accent ring; its app, title and workspace below.
-//   ←→ step · ↵ switch · Esc cancel · Q close it · W only this workspace
+//   ←→ step · ↵ switch · Esc cancel · Q close it · ` only this workspace, Tab all
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -16,12 +16,13 @@ FocusScope {
     Accessible.role: Accessible.List
     Accessible.name: Switcher.minimizedOnly ? "Minimized windows" : "Windows"
     Accessible.description: sw.count > 0 && Switcher.list[Switcher.index] ? sw.appName(Switcher.list[Switcher.index]) + ": " + (Switcher.list[Switcher.index].title || "") : "No windows"
-    readonly property int cardW: 216
-    readonly property int shotH: 128
+    readonly property int cardW: Theme.sp(216)
+    readonly property int shotH: Theme.sp(128)
+    readonly property int pad: Theme.s4
     readonly property int count: Switcher.list.length
-    implicitWidth: Math.min(1160, Math.max(3, count) * (cardW + 12) + 28)
+    implicitWidth: Math.min(Theme.panelXL, Math.max(3, count) * (cardW + Theme.s3) - Theme.s3 + 2 * pad)
     // No window: as tall as its empty state, not a row of missing shots.
-    implicitHeight: count > 0 ? shotH + 112 : Math.round(emptyState.implicitHeight) + 2 * Theme.s5 + 48
+    implicitHeight: Math.round((count > 0 ? pad + row.height : Theme.s5 + emptyState.implicitHeight + Theme.s5) + Theme.s3 + footer.height + Theme.s3)
 
     property point lastPointer: Qt.point(-1, -1)
     function pointerMoved(area, x, y) {
@@ -32,8 +33,12 @@ FocusScope {
     Keys.onPressed: event => {
         Island.noteKey();
         const k = event.key;
-        if (k === Qt.Key_Right || k === Qt.Key_Tab) Switcher.step(1);
-        else if (k === Qt.Key_Left || k === Qt.Key_Backtab) Switcher.step(-1);
+        if (k === Qt.Key_Right) Switcher.step(1);
+        else if (k === Qt.Key_Left) Switcher.step(-1);
+        else if (k === Qt.Key_Tab) Switcher.press("next");
+        else if (k === Qt.Key_Backtab) Switcher.press("prev");
+        else if (k === Qt.Key_QuoteLeft && !Switcher.minimizedOnly) Switcher.press((event.modifiers & Qt.ShiftModifier) ? "ws-prev" : "ws");
+        else if (k === Qt.Key_AsciiTilde && !Switcher.minimizedOnly) Switcher.press("ws-prev");
         else if ((k === Qt.Key_Home || k === Qt.Key_End) && sw.count > 0) Switcher.index = k === Qt.Key_Home ? 0 : sw.count - 1;
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
             if (Switcher.minimizedOnly && (event.modifiers & Qt.ShiftModifier)) Switcher.restoreAllMinimized();
@@ -56,13 +61,19 @@ FocusScope {
         return app ? app.name : cls;
     }
 
+    Column {
+        id: captionSizer
+        visible: false
+        Label { text: "Ag"; size: Theme.tBody; weight: Theme.wMedium }
+        Label { text: "Ag"; size: Theme.tFootnote }
+    }
     ListView {
         id: row
-        x: 14; y: 14
-        width: parent.width - 28
-        height: sw.shotH + 64
+        x: sw.pad; y: sw.pad
+        width: parent.width - 2 * sw.pad
+        height: sw.shotH + Theme.s2 + captionSizer.implicitHeight
         orientation: ListView.Horizontal
-        spacing: 12
+        spacing: Theme.s3
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: Switcher.list
@@ -102,8 +113,8 @@ FocusScope {
                 }
                 // App icon, or its initial when there is none.
                 Rectangle {
-                    x: 8; y: parent.height - height - 8
-                    width: 30; height: 30; radius: 9
+                    x: Theme.s2; y: parent.height - height - Theme.s2
+                    width: Theme.sp(30); height: width; radius: Theme.r1
                     color: Qt.rgba(0, 0, 0, 0.55)
                     IconImage {
                         id: ico
@@ -123,9 +134,9 @@ FocusScope {
                 Rectangle {
                     readonly property var ws: card.modelData.workspace
                     visible: !!ws
-                    anchors { right: parent.right; top: parent.top; margins: 8 }
-                    height: 20; radius: 10
-                    width: wsLabel.implicitWidth + 14
+                    anchors { right: parent.right; top: parent.top; margins: Theme.s2 }
+                    height: Math.max(Theme.sp(20), wsLabel.implicitHeight); radius: height / 2
+                    width: Math.max(height, wsLabel.implicitWidth + Theme.s3)
                     color: Qt.rgba(0, 0, 0, 0.55)
                     Label {
                         id: wsLabel
@@ -136,8 +147,7 @@ FocusScope {
                 }
             }
             Column {
-                anchors { top: frame.bottom; topMargin: 9; left: parent.left; right: parent.right }
-                spacing: 1
+                anchors { top: frame.bottom; topMargin: Theme.s2; left: parent.left; right: parent.right }
                 Label {
                     width: parent.width; elide: Text.ElideRight
                     text: sw.appName(card.modelData)
@@ -168,13 +178,15 @@ FocusScope {
     ScrollFade { flickable: row; horizontal: true }
 
     // ── Footer ───────────────────────────────────────────────────────────
-    Row {
-        anchors { left: parent.left; leftMargin: 20; bottom: parent.bottom; bottomMargin: 12 }
-        spacing: 14
+    Flow {
+        id: footer
+        anchors { left: parent.left; leftMargin: sw.pad; bottom: parent.bottom; bottomMargin: Theme.s3 }
+        width: parent.width - 2 * sw.pad - (countLabel.visible ? countLabel.implicitWidth + Theme.s4 : 0)
+        spacing: Theme.s3
         Repeater {
             model: Switcher.minimizedOnly
                 ? (sw.count > 0 ? [["←→", "Pick"], ["↵", "Restore"], ["⇧↵", "Restore all"], ["Q", "Close"]] : []).concat([["esc", "Cancel"]])
-                : (sw.count > 0 ? [["Tab", "Next"], ["↵", "Switch"], ["Q", "Close"]] : []).concat([["W", Switcher.workspaceOnly ? "All workspaces" : "This workspace"], ["esc", "Cancel"]])
+                : (sw.count > 0 ? [[Switcher.scope === "all" ? "Tab" : "`", "Next"], ["↵", "Switch"], ["Q", "Close"]] : []).concat([Switcher.scope === "all" ? ["`", "This workspace"] : ["Tab", Switcher.workspaceOnly ? "All workspaces" : "All windows"], ["esc", "Cancel"]])
             Row {
                 required property var modelData
                 spacing: 6
@@ -204,13 +216,14 @@ FocusScope {
         }
         Label {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Switcher.minimizedOnly ? "Minimize a window with Super+O" : Switcher.workspaceOnly ? "W shows every workspace's" : "Open an app from the launcher, Super+A"
+            text: Switcher.minimizedOnly ? "Minimize a window with Super+O" : Switcher.workspaceOnly ? "Tab shows every workspace's" : "Open an app from the launcher, Super+A"
             size: Theme.tSub; color: Theme.textSecondary
         }
     }
     Label {
+        id: countLabel
         visible: sw.count > 0 || Switcher.appOnly || Switcher.workspaceOnly || Switcher.minimizedOnly
-        anchors { right: parent.right; rightMargin: 20; bottom: parent.bottom; bottomMargin: 13 }
+        anchors { right: parent.right; rightMargin: sw.pad; bottom: parent.bottom; bottomMargin: Theme.s3 }
         text: Switcher.minimizedOnly ? (sw.count === 1 ? "1 minimized" : sw.count + " minimized") : Switcher.appOnly ? "This app" : Switcher.workspaceOnly ? "This workspace" : (sw.count === 1 ? "1 window" : sw.count + " windows")
         size: Theme.tSub; color: Theme.textTertiary
     }

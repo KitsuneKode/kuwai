@@ -76,6 +76,9 @@ Scope {
         // A panel as a preview (no keyboard focus, so typing stays where it
         // is): `test preview agents DP-3`. `island close` puts it away.
         function preview(panel: string, screen: string): void { Island.preview(panel, screen); }
+        function switcher(): string {
+            return JSON.stringify({ active: Switcher.active, shown: Switcher.shown, scope: Switcher.scope, index: Switcher.index, list: Switcher.list.map(t => t.title || ""), mru: Switcher.mru.slice(0, 6) });
+        }
         // The theme picker on one of its tabs (themes, wallpapers, live,
         // saver), as a preview: `test themes saver DP-3`.
         function themes(mode: string, screen: string): void { Island.themeMode = mode || "themes"; Island.preview("theme", screen); }

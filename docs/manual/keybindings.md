@@ -27,6 +27,7 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 | `Super+Ctrl+J` | Quick note (`~/Notes/inbox.md`) |
 | `Super+Ctrl+Shift+J` | Remind me |
 | `Super+Alt+C` | Calendar |
+| `Super+Alt+M` | Meeting (the one being recorded, and past meetings) |
 | `Super+Ctrl+I` | Settings |
 | `Super+Shift+T` | Themes |
 | `Super+Shift+W` | Wallpapers |
@@ -69,8 +70,9 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 | `Super+Tab` / `Super+Ctrl+Up` | Mission Control (workspace overview) |
 | `Super+Shift+Tab` | Previous workspace on this screen |
 | `Alt+Tab` / `Alt+Shift+Tab` | Window switcher (hold `Alt`) |
-| `Alt+\`` | Switch windows of the current app |
-| `Super+Alt+Tab` | Switch windows on this workspace |
+| `Alt+\`` / `Alt+Shift+\`` | Switch windows on this workspace (hold `Alt`; a quick tap goes back to the last one here). With the switcher up, `\`` narrows it to this workspace and `Tab` widens it again |
+| `Super+Alt+Tab` | Switch windows on this workspace (as `Alt+\``) |
+| `Super+Alt+\`` / `Super+Alt+Shift+\`` | Switch windows of the current app |
 | `Super+Arrows` | Focus left / right / up / down |
 | `Super+Shift+Arrows` | Move window |
 | `Super+Alt+Arrows` | Resize window |

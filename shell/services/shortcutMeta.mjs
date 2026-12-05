@@ -303,7 +303,7 @@ const ACTIONS = Object.freeze([
     [/\bclipboard\b/i, "clipboard-text"], [/\bnotifications?\b/i, "bell"], [/\bsettings\b/i, "gear"], [/\block\b/i, "lock"],
     [/\bpower\b/i, "power"], [/\bwi-?fi\b/i, "wifi-high"], [/\bbluetooth\b/i, "bluetooth"], [/\bcalendar\b/i, "calendar"],
     [/\bemoji\b/i, "smiley"], [/\bglyphs\b/i, "smiley"], [/\bwallpapers?\b/i, "image"], [/\bscreensaver\b/i, "image"], [/\bthemes?\b/i, "palette"],
-    [/\b(record|recording|recorder)\b/i, "record"], [/\bocr\b|copy the text/i, "text-t"], [/\bcolou?r\b/i, "eyedropper"], [/\bscreenshot\b/i, "camera"],
+    [/\bmeeting\b/i, "waveform"], [/\b(record|recording|recorder)\b/i, "record"], [/\bocr\b|copy the text/i, "text-t"], [/\bcolou?r\b/i, "eyedropper"], [/\bscreenshot\b/i, "camera"],
     [/\bclose\b|\bkill\b/i, "x"], [/\bfullscreen\b|\bmaximise\b/i, "arrows-out"], [/\bpicture-in-picture\b/i, "picture-in-picture"],
     [/\bmute\b/i, "speaker-slash"], [/\bvolume\b/i, "speaker-high"], [/\bmicrophone\b/i, "microphone"], [/\bplay\b/i, "play"],
     [/\bnext track\b/i, "skip-forward"], [/\bprevious track\b/i, "skip-back"], [/\bbright/i, "sun"], [/\bdimmer\b/i, "moon"],

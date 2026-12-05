@@ -87,6 +87,7 @@
     "shell/services/spendreport.mjs",
     "shell/services/surfaceState.mjs",
     "shell/services/sweepContract.mjs",
+    "shell/services/switcher.mjs",
     "shell/services/systemstats.mjs",
     "shell/services/t3.mjs",
     "shell/services/usage.mjs",
