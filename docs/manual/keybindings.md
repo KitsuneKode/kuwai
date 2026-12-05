@@ -42,8 +42,8 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 | `Super+Ctrl+G` | Focus session (25 min DND; press again to stop) |
 | `Super+,` / `Super+.` | Emoji (`:`) / Nerd Font glyphs (`;`) |
 | `Super+Alt+I` | Peek island details (in minimal mode) |
-| `Ctrl+Alt+W` | Tuck/untuck the island (or toggle Waybar when using Waybar) |
-| `Ctrl+Alt+Shift+W` | Toggle island rest style (minimal / everything) |
+| `Super+Alt+Shift+I` | Tuck/untuck the island (or toggle Waybar when using Waybar) |
+| `Super+Ctrl+Alt+I` | Toggle island rest style (minimal / everything) |
 
 ## Wallpapers and screensavers
 
@@ -68,10 +68,10 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 | `Super+J` | Rearrange layout |
 | `Super+Esc` | Jump to urgent window or previous window |
 | `Super+Tab` / `Super+Ctrl+Up` | Mission Control (workspace overview) |
-| `Super+Shift+Tab` | Previous workspace on this screen |
+| `Super+Shift+Tab` | Previous workspace on this screen; in Mission Control, step back (as `Shift+Tab`) |
 | `Alt+Tab` / `Alt+Shift+Tab` | Window switcher (hold `Alt`) |
 | `Alt+\`` / `Alt+Shift+\`` | Switch windows on this workspace (hold `Alt`; a quick tap goes back to the last one here). With the switcher up, `\`` narrows it to this workspace and `Tab` widens it again |
-| `Super+Alt+Tab` | Switch windows on this workspace (as `Alt+\``) |
+| `Super+Ctrl+Tab` / `Super+Ctrl+Shift+Tab` | Switch windows on this workspace (as `Alt+\``; hold `Super+Ctrl`, let go to switch) |
 | `Super+Alt+\`` / `Super+Alt+Shift+\`` | Switch windows of the current app |
 | `Super+Arrows` | Focus left / right / up / down |
 | `Super+Shift+Arrows` | Move window |
@@ -100,12 +100,14 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 | `Ctrl+Alt+C` / `X` | Next / previous preset column width |
 | `Ctrl+Alt+P` | Promote window to its own column |
 | `Ctrl+Alt+A` / `S` | Swap column left / right |
-| `Ctrl+Alt+F` / `E` | Fit active column / fit all visible |
-| `Ctrl+Alt+Shift+F` / `E` | Scroll column into view / grow into free space |
-| `Ctrl+Alt+G` | Inhibit scrolling on this workspace |
+| `Ctrl+Alt+F` | Fit active column |
+| `Super+Alt+E` | Fit all visible columns |
+| `Ctrl+Alt+Shift+F` | Scroll column into view |
+| `Super+Alt+Shift+E` | Grow column into free space |
+| `Super+Alt+Shift+G` | Hold the tape still on this workspace |
 | `Ctrl+Alt+Enter` | Centre active column |
 | `Super+Alt+F` / `Super+Alt+Shift+F` | Tile two windows side by side (right / left) |
-| `Ctrl+Alt+Tab` / `Shift+Tab` | Next / previous monitor |
+| `Super+Alt+Tab` / `Super+Alt+Shift+Tab` | Next / previous monitor |
 | `Super+Ctrl+Alt+Left` / `Right` | Move window to monitor (`Shift` moves workspace's windows) |
 
 ## Launching apps
@@ -158,7 +160,7 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 
 ## Inside panels
 
-- **Mission Control (`Super+Tab`):** `←`/`→`/`↑`/`↓` or `Alt+h`/`j`/`k`/`l` pick a window (`↑` past the top row reaches the workspaces) · `Tab` / `Shift+Tab` or `Super+Tab` again next / previous (hold `Super` and let go to go) · `Enter` go · type to search every workspace by title or app · `1`–`0` show that workspace (twice: go) · `Page Up`/`Page Down` previous / next workspace · `Shift+←`/`→` move the window a workspace over (the empty one included) · `Shift+1`–`0` move it to that workspace · `Delete` / `Ctrl+W` close it · `Esc` clear search, then close where you were. Pointer: click goes · middle-click closes · drag a window onto a workspace (or `+`) to move it there.
+- **Mission Control (`Super+Tab`):** `←`/`→`/`↑`/`↓` or `Alt+h`/`j`/`k`/`l` pick a window (`↑` past the top row reaches the workspaces) · `Tab` / `Shift+Tab`, or `Super+Tab` / `Super+Shift+Tab` again, next / previous (hold `Super` and let go to go) · `Enter` go · type to search every workspace by title or app · `1`–`0` show that workspace (twice: go) · `Page Up`/`Page Down` previous / next workspace · `Shift+←`/`→` move the window a workspace over (the empty one included) · `Shift+1`–`0` move it to that workspace · `Delete` / `Ctrl+W` close it · `Esc` clear search, then close where you were. Pointer: click goes · middle-click closes · drag a window onto a workspace (or `+`) to move it there.
 - **Island section strip:** `Alt+1` Agents · `Alt+2` Usage · `Alt+3` System · `Alt+4` Cleanup.
 - **Notification Centre:** type to search · `↑`/`↓` select · `Enter` open · `Delete` dismiss · `←`/`→` fold/expand group · `Tab` filter · `Ctrl+Tab` switch tab · `Ctrl+D` DND · `Ctrl+Z` undo clear · `Esc` clear search then close.
 - **Clipboard (`Super+V`):** `↑`/`↓`/`←`/`→` move · `Enter` paste into previous window · `Shift+Enter` copy · `Space` Quick Look · `Ctrl+E` edit · `Ctrl+P` pin · `Ctrl+O` OCR · `Ctrl+K` actions · `Ctrl+X` / `Shift+Delete` delete (`Ctrl+Z` undo) · `Ctrl+H` reveal masked secret · `Alt+1`–`9` paste nth item.

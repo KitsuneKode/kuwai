@@ -64,14 +64,15 @@ local switcher = {
 	['ALT + SHIFT + Tab'] = 'switch-prev',
 	['ALT + grave'] = 'switch-ws',
 	['ALT + SHIFT + grave'] = 'switch-ws-prev',
-	['SUPER + ALT + Tab'] = 'switch-ws',
+	['SUPER + CTRL + Tab'] = 'switch-ws',
+	['SUPER + CTRL + SHIFT + Tab'] = 'switch-ws-prev',
 	['SUPER + ALT + grave'] = 'switch-app',
 	['SUPER + ALT + SHIFT + grave'] = 'switch-app-prev',
 }
 for keys, name in pairs(switcher) do
 	local got = press(keys)
 	assert(#got == 1 and got[1] == 'global kuwai:' .. name, keys .. ' asks the switcher for ' .. name .. ': ' .. table.concat(got, '; '))
-	assert(K.alt_switch == true, keys .. ' arms the commit on Alt coming up')
+	assert(K.alt_switch == (keys:find('CTRL', 1, true) and 'ctrl' or 'alt'), keys .. ' arms the commit on its held modifier coming up')
 end
 
 local got = press('SUPER + ALT + M')

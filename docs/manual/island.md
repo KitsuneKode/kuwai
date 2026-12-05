@@ -5,8 +5,8 @@ The island is kuwai's top-edge status surface. At rest it shows workspaces, the 
 ## Bar modes and rest styles
 
 - Switch between **Island** (default) and **Waybar**: `Settings → Bar & Island`, or `kuwai bar island|waybar`.
-- Toggle rest density (`minimal` vs `full`): `Ctrl+Alt+Shift+W`.
-- Tuck or untuck the island: `Ctrl+Alt+W`.
+- Toggle rest density (`minimal` vs `full`): `Super+Ctrl+Alt+I`.
+- Tuck or untuck the island: `Super+Alt+Shift+I`.
 - Peek details while in minimal mode: `Super+Alt+I`.
 - Try every island state without real agents: `kuwai demo` (`--fast`, `--step`, or `--screen NAME`).
 
