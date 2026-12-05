@@ -21,10 +21,10 @@ Scope {
 
     readonly property bool allowed: Idle.saverAllowed
     property bool forced: false
-    onFullscreenAnywhereChanged: if (fullscreenAnywhere) { forced = false; wakeGrace = false; }
+    onFullscreenAnywhereChanged: if (fullscreenAnywhere) { forced = false; mediaHold.release(); }
     Connections {
         target: Saver
-        function onLockedChanged() { if (Saver.locked) { root.forced = false; root.wakeGrace = false; } }
+        function onLockedChanged() { if (Saver.locked) { root.forced = false; mediaHold.release(); } }
     }
     readonly property bool fullscreenAnywhere: Idle.fullscreen
     // Put away by hand (`kuwai screensaver stop`, a key or the pointer on it)
@@ -32,8 +32,8 @@ Scope {
     // Without this, stop only ended a saver that start had forced; one that
     // idleness brought up came straight back, because nothing had been typed.
     property bool dismissed: false
-    readonly property bool showing: (forced || wakeGrace || (allowed && idleShown && !dismissed))
-        && !fullscreenAnywhere && !Saver.locked && !Saver.screensOff && (forced || !Idle.appHeld)
+    readonly property bool showing: (forced || held || (allowed && idleShown && !dismissed))
+        && !fullscreenAnywhere && !Saver.locked && !Saver.screensOff && (forced || held || !Idle.appHeld)
 
     IdleStep {
         id: idle
@@ -42,15 +42,15 @@ Scope {
         respectInhibitors: true
         onIsIdleChanged: {
             if (isIdle) { root.idleShown = true; return; }
-            const up = (root.forced || (root.idleShown && !root.dismissed)) && !root.fullscreenAnywhere && !Saver.locked && !Saver.screensOff;
+            const up = (root.forced || root.held || (root.idleShown && !root.dismissed)) && !root.fullscreenAnywhere && !Saver.locked && !Saver.screensOff;
             root.forced = false; root.dismissed = false; root.idleShown = false;
-            if (up) { root.wakeGrace = true; graceEnd.restart(); }
+            if (up) mediaHold.woke(); else mediaHold.release();
         }
     }
     property bool idleShown: false
-    property bool wakeGrace: false
-    Timer { id: graceEnd; interval: 250; onTriggered: root.wakeGrace = false }
-    function mediaTouched() { if (!wakeGrace) return; graceEnd.stop(); wakeGrace = false; forced = true; }
+    MediaHold { id: mediaHold }
+    readonly property bool held: mediaHold.up
+    function mediaTouched() { mediaHold.touched(); }
     Connections { target: Media; function onPlayingChanged() { root.mediaTouched(); } function onActiveChanged() { root.mediaTouched(); } }
     Connections { target: Media.active; ignoreUnknownSignals: true; function onTrackTitleChanged() { root.mediaTouched(); } }
     PwObjectTracker { objects: root.showing && PwState.defaultSink ? [PwState.defaultSink] : [] }
@@ -273,7 +273,7 @@ Scope {
     // SIGKILL, never SIGTERM: Quickshell can crash on a polite exit and its
     // crash handler would relaunch the film (bin/kuwai-shell has the story).
     Component.onDestruction: if (filmProc.running) filmProc.signal(9)
-    function dismiss() { forced = false; wakeGrace = false; dismissed = true; }
+    function dismiss() { forced = false; mediaHold.release(); dismissed = idle.isIdle; }
     IpcHandler {
         target: "screensaver"
         // (Not show/hide: `qs ipc … show` is the CLI's own "list functions".)

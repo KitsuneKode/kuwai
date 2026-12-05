@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { functions } from '../helpers/qml.mjs';
+import * as Hold from '../../shell/services/mediaHold.mjs';
 
 const read = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 
@@ -9,6 +10,10 @@ function saver() {
     screensOff: false,
     outputOff: {},
     dpmsProbe: { running: false, again: false },
+    Hold,
+    mediaKeyAt: 0,
+    mediaKeys: 0,
+    mediaKey() { this.mediaKeys++; },
   };
   return functions('shell/services/Saver.qml', ['isOutputOff', 'applyMonitors', 'handleHyprEvent', 'probeDpms'], scope);
 }
@@ -51,6 +56,16 @@ test('Hyprland dpms and monitor events update output state and trigger composito
   s.handleHyprEvent('dpms', 'DP-3,1');
   expect(s.isOutputOff('DP-3')).toBe(false);
   expect(s.dpmsProbe.running).toBe(true);
+});
+
+test('the media binds\' event is noted and announced, and changes nothing else', () => {
+  const s = saver();
+  s.handleHyprEvent('custom', 'kuwai-media');
+  expect(s.mediaKeyAt).toBeGreaterThan(0);
+  expect(s.mediaKeys).toBe(1);
+  expect(s.dpmsProbe.running).toBe(false);
+  s.handleHyprEvent('custom', 'reaperkey:Super + Q');
+  expect(s.mediaKeys).toBe(1);
 });
 
 test('Idle dispatches DPMS and queries the compositor instead of guessing Saver.screensOff', () => {

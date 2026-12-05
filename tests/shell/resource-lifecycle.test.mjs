@@ -183,22 +183,29 @@ test('the saver scene and its timer are suppressed while locked or displays are 
   const qml = source('shell/modules/screensaver/Screensaver.qml');
   const expression = qml.match(/readonly property bool showing: ([\s\S]+?)\n\n/)[1];
   const isShowing = new Function('s', `with(s){return ${expression}}`);
-  const state = {forced:true, allowed:true, fullscreenAnywhere:false, idleShown:true, wakeGrace:false, dismissed:false};
+  const state = {forced:true, allowed:true, fullscreenAnywhere:false, idleShown:true, held:false, dismissed:false};
   expect(isShowing({...state, Saver:{locked:false, screensOff:false}})).toBe(true);
   expect(isShowing({...state, Saver:{locked:true, screensOff:false}})).toBe(false);
   expect(isShowing({...state, Saver:{locked:false, screensOff:true}})).toBe(false);
 });
 
-test('a media key keeps the saver up: the moment after waking holds it, then only a media change keeps it', () => {
+test('a media key keeps the saver up: held while the hold lasts, never over the lock, past an app that holds idle', () => {
   const qml = source('shell/modules/screensaver/Screensaver.qml');
   const expression = qml.match(/readonly property bool showing: ([\s\S]+?)\n\n/)[1];
   const isShowing = new Function('s', `with(s){return ${expression}}`);
   const woke = {forced:false, allowed:true, fullscreenAnywhere:false, idleShown:false, dismissed:false, Saver:{locked:false, screensOff:false}, Idle:{appHeld:false}};
-  expect(isShowing({...woke, wakeGrace:true})).toBe(true);
-  expect(isShowing({...woke, wakeGrace:false})).toBe(false);
-  expect(isShowing({...woke, wakeGrace:true, Saver:{locked:true, screensOff:false}})).toBe(false);
-  expect(qml).toMatch(/function mediaTouched\(\) \{ if \(!wakeGrace\) return; graceEnd\.stop\(\); wakeGrace = false; forced = true; \}/);
-  expect(qml).toMatch(/function dismiss\(\) \{ forced = false; wakeGrace = false; dismissed = true; \}/);
+  expect(isShowing({...woke, held:true})).toBe(true);
+  expect(isShowing({...woke, held:false})).toBe(false);
+  expect(isShowing({...woke, held:true, Saver:{locked:true, screensOff:false}})).toBe(false);
+  expect(isShowing({...woke, held:true, Idle:{appHeld:true}})).toBe(true);
+  expect(qml).toMatch(/readonly property bool held: mediaHold\.up/);
+  expect(qml).toMatch(/function mediaTouched\(\) \{ mediaHold\.touched\(\); \}/);
+  expect(qml).toMatch(/if \(up\) mediaHold\.woke\(\); else mediaHold\.release\(\);/);
+});
+
+test('putting the saver away only keeps it away while you are still away', () => {
+  const qml = source('shell/modules/screensaver/Screensaver.qml');
+  expect(qml).toMatch(/function dismiss\(\) \{ forced = false; mediaHold\.release\(\); dismissed = idle\.isIdle; \}/);
 });
 
 test('a film the GPU decoder refuses plays again decoded on the CPU, once', () => {

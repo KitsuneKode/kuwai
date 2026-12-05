@@ -114,6 +114,36 @@ a running one is checked every 15 s against the wall clock (a timer alone
 stops counting while the machine sleeps). For hypridle as a fallback it
 holds a `systemd-inhibit --what=idle` that dies with the shell.
 
+## Media keys on the saver
+
+A media key (play/pause, next, previous, volume, mute; the XF86 keys and
+Super+F6/F7/F8) acts without waking the screensaver or the saver over the
+lock. Hyprland runs the key's bind even while the saver holds the keyboard,
+so the saver never sees the key; it only sees idleness end. The binds say
+which key it was: each media bind sends Hyprland's custom event
+`kuwai-media` before its command (`hypr/kuwai/binds.lua`), and
+`services/Saver` notes when it arrived. When idleness ends with the saver
+up, `MediaHold` keeps it if that event came within 250 ms, either side
+(`shell/services/mediaHold.mjs`). A media key that changes nothing (volume
+already at the top, no player) still counts. A change in what plays or how
+loud, within the same 250 ms, counts too (a key bound outside kuwai).
+
+While held, a 0.6 s idle watch (running only then) waits for the next input:
+another media key keeps it, anything else lets it go. An unbound key, a
+click or moving the pointer on the saver ends it at once; on the lock, a key
+or a tap does. A bound shortcut within 0.6 s of a media key is the one gap:
+the saver stays until the next input.
+
+The ladder goes on underneath: a media key is input, so the dim, the fade
+and the lock count again from it, and screens that are off come back on.
+
+**Locked.** Play/pause, next, previous, volume and mute stay allowed: they
+change only what you hear, and the lock already shows the track and its
+controls. The microphone key (and Ctrl+Alt+M) only mutes while locked
+(`K.locked()`, the shell's lock flag): someone at your locked machine must
+not be able to open your microphone into a call you left running.
+Brightness keys are unchanged.
+
 ## Two traps in Quickshell's IdleMonitor
 
 Found driving the ladder in the session sandbox (4 Dec 2026), each proven

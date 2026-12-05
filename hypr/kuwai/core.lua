@@ -181,6 +181,12 @@ function K.set_state(key, value)
 	end
 end
 
+K.media_event = "kuwai-media"
+K.lock_flag = K.runtime .. "/kuwai/locked-" .. (env("HYPRLAND_INSTANCE_SIGNATURE") or "session")
+function K.locked()
+	return K.exists(K.lock_flag)
+end
+
 function K.run(d)
 	if type(d) == "string" then
 		hl.exec_cmd(d)

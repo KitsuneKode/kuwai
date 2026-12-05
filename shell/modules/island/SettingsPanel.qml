@@ -1440,6 +1440,20 @@ FocusScope {
                     }
                 }
                 SettingsRow {
+                    key: "screensaverEvent"
+                    label: "Next event"
+                    detail: Settings.screensaverEvent === "off" ? "Not shown"
+                        : Settings.screensaverEvent === "time" ? "When it starts, never its name"
+                        : Settings.notifPrivacy === "always" ? "When it starts: Message privacy hides names"
+                        : Settings.notifPrivacy === "never" ? "Its name, on the lock screen too"
+                        : "Its name; over the lock, only when it starts"
+                    Segmented {
+                        options: [{ id: "title", label: "Name" }, { id: "time", label: "Time only" }, { id: "off", label: "Off" }]
+                        current: Settings.screensaverEvent
+                        onPicked: id => Settings.set("screensaverEvent", id)
+                    }
+                }
+                SettingsRow {
                     key: "screensaverPulse"
                     label: "Music pulse"; detail: "A quiet ring while music plays"
                     Toggle { on: Settings.screensaverPulse; onToggled: Settings.set("screensaverPulse", !Settings.screensaverPulse) }

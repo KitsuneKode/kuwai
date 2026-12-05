@@ -31,6 +31,7 @@ Item {
     Binding { target: face.item; property: "still"; value: rest.still; when: face.item !== null }
     Binding { target: face.item; property: "showing"; value: rest.resting; when: face.item !== null }
     Binding { target: face.item; property: "zoom"; value: false; when: face.item !== null }
+    Binding { target: face.item; property: "locked"; value: true; when: face.item !== null }
 
     Accessible.role: Accessible.Pane
     Accessible.name: "Screen saver"

@@ -61688,6 +61688,365 @@
    ]
   },
   {
+   "id": "saver/event-call",
+   "name": "saver",
+   "panel": "../screensaver/SaverFace",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1500,
+   "props": {
+    "still": "file:///home/test/walls/bright.jpg",
+    "showing": true
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "dndMute",
+     false
+    ],
+    [
+     "Weather",
+     "ok",
+     true
+    ],
+    [
+     "Weather",
+     "temp",
+     14
+    ],
+    [
+     "Weather",
+     "desc",
+     "Light rain"
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+720000ms",
+       "end": "@now+2520000ms",
+       "title": "Design review with the platform team",
+       "location": "",
+       "allDay": false,
+       "private": false,
+       "call": "https://meet.example.com/abc-defg-hij"
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "saver/event-tomorrow",
+   "name": "saver",
+   "panel": "../screensaver/SaverFace",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1500,
+   "props": {
+    "still": "file:///home/test/walls/bright.jpg",
+    "showing": true
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "dndMute",
+     false
+    ],
+    [
+     "Weather",
+     "ok",
+     true
+    ],
+    [
+     "Weather",
+     "temp",
+     14
+    ],
+    [
+     "Weather",
+     "desc",
+     "Light rain"
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+82800000ms",
+       "end": "@now+84600000ms",
+       "title": "Dentist",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "saver/event-long",
+   "name": "saver",
+   "panel": "../screensaver/SaverFace",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "worst",
+   "screen": true,
+   "settle": 1500,
+   "props": {
+    "still": "file:///home/test/walls/bright.jpg",
+    "showing": true
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "dndMute",
+     false
+    ],
+    [
+     "Weather",
+     "ok",
+     true
+    ],
+    [
+     "Weather",
+     "temp",
+     14
+    ],
+    [
+     "Weather",
+     "desc",
+     "Light rain"
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+2700000ms",
+       "end": "@now+6300000ms",
+       "title": "Quarterly planning: roadmap, hiring, the budget for next year and everything else that did not fit into last week's meeting, again",
+       "location": "",
+       "allDay": false,
+       "private": false,
+       "call": "https://meet.example.com/abc-defg-hij"
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "saver/event-locked",
+   "name": "saver",
+   "panel": "../screensaver/SaverFace",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1500,
+   "props": {
+    "still": "file:///home/test/walls/bright.jpg",
+    "showing": true,
+    "locked": true
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "dndMute",
+     false
+    ],
+    [
+     "Weather",
+     "ok",
+     true
+    ],
+    [
+     "Weather",
+     "temp",
+     14
+    ],
+    [
+     "Weather",
+     "desc",
+     "Light rain"
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+720000ms",
+       "end": "@now+2520000ms",
+       "title": "1:1 with Sam about the offer",
+       "location": "",
+       "allDay": false,
+       "private": false,
+       "call": "https://meet.example.com/abc-defg-hij"
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "saver/event-time-only",
+   "name": "saver",
+   "panel": "../screensaver/SaverFace",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1500,
+   "props": {
+    "still": "file:///home/test/walls/bright.jpg",
+    "showing": true
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "dndMute",
+     false
+    ],
+    [
+     "@setting",
+     "screensaverEvent",
+     "time"
+    ],
+    [
+     "Weather",
+     "ok",
+     false
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": "@now+10800000ms",
+       "end": "@now+12600000ms",
+       "title": "Design review with the platform team",
+       "location": "",
+       "allDay": false,
+       "private": false
+      }
+     ]
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ]
+   ]
+  },
+  {
    "id": "approvals/asking",
    "name": "agents",
    "panel": "AgentsPanel",

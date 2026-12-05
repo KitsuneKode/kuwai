@@ -225,8 +225,12 @@ Singleton {
         wanted: root.enabled && Saver.locked && root.steps.lockSaver > 0
         after: root.steps.lockSaver
         respectInhibitors: false
+        onIsIdleChanged: if (!isIdle && wanted && !Saver.screensOff) restHold.woke(); else if (!isIdle) restHold.release()
+        onWantedChanged: if (!wanted) restHold.release()
     }
-    readonly property bool lockResting: lockRest.isIdle && lockRest.wanted && !Saver.screensOff
+    MediaHold { id: restHold }
+    function restTouched() { restHold.release(); }
+    readonly property bool lockResting: (lockRest.isIdle || restHold.up) && lockRest.wanted && !Saver.screensOff
     IdleStep {
         id: lockedOff
         wanted: root.enabled && Saver.locked && root.steps.lockedOff > 0
