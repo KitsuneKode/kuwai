@@ -19,6 +19,7 @@ reminders, alarms, clipboard pins, quick notes, screen profiles (icc), the
 kuwai state (mode, channel). Not: clipboard history, caches, the repo.
 Where: ~/.local/state/kuwai/backups/<time>.tar.gz, readable by you only
 (settings can hold keys); the newest 30 kept. (searxng: its container's, not ours.)
+`diff` hides links and anything shaped like a key or token.
 umask 077
 KUWAI_USAGE
 }
@@ -35,6 +36,7 @@ for base in "$CFG" "$DATA" "$STATE" "${KUWAI_NOTES:-$HOME/Notes}"; do
     case "$base" in "$HOME"|"$HOME/"*) ;; *) echo "kuwai-backup: configured paths must be under HOME" >&2; exit 2 ;; esac
 done
 mkdir -p "$DIR"
+chmod 700 "$DIR"
 exec 9>"$DIR/.lock"
 flock -x 9
 
@@ -113,6 +115,17 @@ snap() {
     printf '%s\n' "$out"
 }
 
+redacted() {
+    python3 -I -c '
+import re, sys
+sys.path.insert(0, sys.argv[1])
+from kuwai_redact import without_secrets
+link = re.compile(r"\b((?:https?|webcal)://[^/\s?#\x27\x22<>]+)[^\s\x27\x22<>]*")
+for line in sys.stdin:
+    sys.stdout.write(link.sub(lambda m: m.group(1) + ("/…" if len(m.group(0)) > len(m.group(1)) else ""), without_secrets(line)))
+' "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")"
+}
+
 newest() { local first; if IFS= read -r -d '' first < <(archives first); then printf '%s\n' "$first"; fi; }
 resolve() {
     local n=${1:-}
@@ -149,7 +162,7 @@ case ${1:-now} in
         (cd "$HOME" && paths all) | while IFS= read -r -d '' p; do
             if [ -e "$tmp/$p" ]; then diff -ru -x '*.bak*' -x searxng --label "$(basename "${f%.tar.gz}")/$p" --label "now/$p" "$tmp/$p" "$HOME/$p" || true
             elif [ -e "$HOME/$p" ]; then echo "new since then: ~/$p"; fi
-        done ;;
+        done | redacted ;;
     restore)
         f=$(resolve "${2:?which one? kuwai backup list}")
         tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

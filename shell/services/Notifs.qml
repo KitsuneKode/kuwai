@@ -465,7 +465,7 @@ Singleton {
         const c = otpOf(item);
         if (!c) return;
         Clipboard.pendingSecret = c;
-        Quickshell.execDetached(["wl-copy", "--", c]);
+        Clipboard.run(["copy-text", "-"], c);
         Moments.show({ kind: "copied", glyph: "\u{f018f}", label: "Code copied", value: spacedCode(c), ring: -1, tone: Theme.textPrimary }, 1600);
         const n = item.notification;
         const rd = n ? n.actions.find(x => x.identifier === "read") : null;

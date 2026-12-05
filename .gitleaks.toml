@@ -1,0 +1,19 @@
+title = "kuwai"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fixtures: made-up secrets that test masking and refusal"
+paths = [
+  '''^tests/ui/scenes\.json$''',
+  '''^tests/agent/test_secrets_out\.py$''',
+  '''^tests/test_kuwai_secrets\.py$''',
+]
+
+[[allowlists]]
+description = "A release signer's public key fingerprint"
+paths = ['''^packaging/aur/kuwai/\.SRCINFO$''']
+condition = "AND"
+regexTarget = "line"
+regexes = ['''^\s*validpgpkeys = [0-9A-F]{40}\s*$''']

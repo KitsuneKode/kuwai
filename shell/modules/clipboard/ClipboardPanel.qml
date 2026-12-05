@@ -338,7 +338,7 @@ Scope {
             anchorAround(rs.map(r => r.key));
             deleted(Clipboard.hold(rs.map(r => r.e)));
             break;
-        case "copy": joinedText(t => { if (t) { Clipboard.run(["copy-text", t]); say("Copied " + rs.length + " as one"); } }); break;
+        case "copy": joinedText(t => { if (t) { Clipboard.run(["copy-text", "-"], t); say("Copied " + rs.length + " as one"); } }); break;
         case "paste": joinedText(t => { if (t) Clipboard.pasteText(t); }); break;
         default: return false;
         }
@@ -432,7 +432,7 @@ Scope {
         if (!t) return;
         setMode("browse");
         landOnNewest = true;
-        Clipboard.run(["copy-text", t]);
+        Clipboard.run(["copy-text", "-"], t);
         say("Kept as a new copy");
         focusSearch();
     }
@@ -465,7 +465,7 @@ Scope {
             say("Reading text…", true);
             Clipboard.ocr(e, txt => {
                 if (!txt) { say("No text found in the image"); return; }
-                Clipboard.run(["copy-text", txt]);
+                Clipboard.run(["copy-text", "-"], txt);
                 say(`Copied ${txt.length.toLocaleString()} characters of text`);
             });
             break;
