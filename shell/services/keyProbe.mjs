@@ -32,17 +32,20 @@ export function ringShown(item) {
     if (!item) return false;
     if (item.cursorVisible !== undefined) return !!item.activeFocus;
     /** @param {any} it @param {number} depth @returns {boolean} */
-    const look = (it, depth) => {
+    /** @param {any} of @returns {boolean} */
+    const holds = of => { for (let p = item; p; p = p.parent) if (p === of) return true; return false; };
+    /** @param {any} it @param {number} depth @param {boolean} own @returns {boolean} */
+    const look = (it, depth, own) => {
         for (const c of it.children || []) {
-            if (c.focusOf === item && c.shown === true && c.visible) return true;
-            if (depth > 0 && look(c, depth - 1)) return true;
+            if (c.shown === true && c.visible && (c.focusOf === item || (own && !!c.focusOf && holds(c.focusOf)))) return true;
+            if (depth > 0 && look(c, depth - 1, own)) return true;
         }
         return false;
     };
-    return look(item, 3) || (!!item.parent && look(item.parent, 5));
+    return look(item, 8, true) || (!!item.parent && look(item.parent, 5, false));
 }
 
-/** @param {any} item @param {unknown} name @returns {{ name: string, shown: boolean, ring: boolean }} */
-export function focusFacts(item, name) {
-    return { name: item ? String(name || "") : "", shown: onScreen(item), ring: ringShown(item) };
+/** @param {any} item @param {unknown} name @param {boolean} [list] @returns {{ name: string, shown: boolean, ring: boolean }} */
+export function focusFacts(item, name, list) {
+    return { name: item ? String(name || "") : "", shown: onScreen(item), ring: !!item && (!!list || ringShown(item)) };
 }

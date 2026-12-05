@@ -29,6 +29,8 @@ import "../../services/memparts.mjs" as MemParts
 
 FocusScope {
     id: sys
+    Accessible.role: Accessible.Grouping
+    Accessible.name: Island.titleOf("system")
     property bool inStrip: false
     property string tab: "overview"
     readonly property bool overview: tab === "overview"
@@ -170,6 +172,7 @@ FocusScope {
 
         Segmented {
             id: tabs
+            focus: true
             width: Math.min(implicitWidth, parent.width)
             options: [{ id: "overview", label: "Overview" }, { id: "activity", label: "Activity" }, { id: "ports", label: "Ports" }, { id: "screentime", label: "Screen Time" }]
             current: sys.tab

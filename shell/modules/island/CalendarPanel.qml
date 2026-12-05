@@ -17,6 +17,9 @@ import qs.services
 FocusScope {
     id: cal
     focus: true
+    Accessible.role: Accessible.Table
+    Accessible.name: "Calendar"
+    Accessible.description: Qt.formatDate(cal.selected, "dddd d MMMM yyyy")
 
     property date today: new Date()
     // The island's clock lands here (IslandBar's flyer); IslandBar keeps it ticking.
@@ -272,6 +275,7 @@ FocusScope {
                                 border.width: day.isSel && !day.isToday ? 1.5 : 0
                                 border.color: Qt.rgba(1, 1, 1, 0.55)
                                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                                FocusRing { focusOf: cal; cursor: day.isSel && day.Window.activeFocusItem === cal }
                             }
                             Label {
                                 anchors.centerIn: parent

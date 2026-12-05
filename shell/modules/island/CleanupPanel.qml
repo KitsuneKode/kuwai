@@ -26,6 +26,8 @@ import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: cp
+    Accessible.role: Accessible.Grouping
+    Accessible.name: Island.titleOf("cleanup")
     property bool inStrip: false
     focus: true
     implicitWidth: Theme.panelM

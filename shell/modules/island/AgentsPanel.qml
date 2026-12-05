@@ -32,12 +32,15 @@ import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: ap
+    Accessible.role: Accessible.List
+    Accessible.name: Island.titleOf("agents")
+    Accessible.description: ap.rows[ap.sel] ? String(ap.rows[ap.sel].title || "") : "No agents running"
     focus: true
     implicitWidth: Theme.panelS
     implicitHeight: col.implicitHeight + (ap.inStrip ? Theme.s2 + Theme.s5 : Theme.s4 + Theme.s5)
 
     property int sel: 0
-    property bool keyboard: false
+    property bool keyboard: Island.via === "key"
     property Item hoverRow: null          // the row under the pointer (the highlight goes there)
 
     // ── What runs where, on what ────────────────────────────────────────
@@ -600,7 +603,7 @@ FocusScope {
         KeyHints {
             id: keyHints
             visible: Island.via === "key"
-            hints: ap.needN ? [["↑↓", "Choose"], ["↵", "Go"], ["⌃↵", "Allow"], ["⌃⌫", "Deny"], ["esc", "Leave it"]]
+            hints: !ap.rows.length ? (ap.inStrip ? [] : [["U", "Usage"]]).concat([["esc", "Back"]]) : ap.needN ? [["↑↓", "Choose"], ["↵", "Go"], ["⌃↵", "Allow"], ["⌃⌫", "Deny"], ["esc", "Leave it"]]
                 : [["↑↓", "Choose"], ["↵", "Go"], ["⌫", "Mark read / forget"]].concat(ap.unreadN ? [["A", "All read"]] : [], ap.inStrip ? [] : [["U", "Usage"]], [["esc", "Back"]])
         }
         // The way on: how much they've got left, or the full list with recent ones to resume.

@@ -7,6 +7,8 @@ import "../../services/welcomeNotes.mjs" as W
 
 FocusScope {
     id: wp
+    Accessible.role: Accessible.Grouping
+    Accessible.name: Island.titleOf("welcome")
     implicitWidth: Theme.panelS
     implicitHeight: Math.min(Theme.panelMaxH, col.implicitHeight + buttons.height + Theme.s5 + Theme.s5 + Theme.s3)
     focus: true

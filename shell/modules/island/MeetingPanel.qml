@@ -7,6 +7,8 @@ import qs.services
 
 FocusScope {
     id: panel
+    Accessible.role: Accessible.Grouping
+    Accessible.name: Island.titleOf("meeting")
     readonly property bool holdOpen: true
     focus: true
 

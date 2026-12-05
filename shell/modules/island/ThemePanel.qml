@@ -30,7 +30,7 @@ FocusScope {
     implicitHeight: showPacks && packLoader.item ? Math.max(galleryH, packLoader.y + packLoader.item.implicitHeight + Theme.s4) : galleryH
 
     property bool previewPlaying: false
-    onCurrentChanged: previewPlaying = false
+    onCurrentChanged: { previewPlaying = false; if (grid.currentIndex !== current) grid.currentIndex = current; }
     property string mode: Island.themeMode || "themes"      // themes | wallpapers | lock | live | saver
     property string lockSurface: "lock"                     // lock | login
     property string wallScope: "all"
@@ -1047,6 +1047,8 @@ FocusScope {
         model: picker.items
         cacheBuffer: 400
         focus: true
+        highlightFollowsCurrentItem: false
+        onCountChanged: if (currentIndex !== picker.current) currentIndex = picker.current
         Component.onCompleted: picker.cards = grid
         activeFocusOnTab: picker.items.length > 0
         keyNavigationEnabled: false
@@ -1061,6 +1063,9 @@ FocusScope {
             readonly property bool on: index === picker.current
             readonly property bool isCurrent: picker.isItemCurrent(modelData)
             width: grid.cellWidth; height: grid.cellHeight
+            Accessible.role: Accessible.ListItem
+            Accessible.name: String(card.modelData.label || card.modelData.name || "").replace(/-/g, " ")
+            Accessible.selected: card.on
             FocusRing { focusOf: grid; visible: shown && card.on; anchors.fill: shot; cornerRadius: shot.radius }
 
             ClippingRectangle {

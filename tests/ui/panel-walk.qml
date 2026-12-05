@@ -92,6 +92,7 @@ ShellRoot {
             t.wait(450);
             const first = scene.activeFocusItem;
             if (!first || !scene.inside(first)) faults.push("opening left the keyboard outside the panel (" + scene.label(first) + ")");
+            else if (!String(first.Accessible.name || "")) faults.push("opening focused something with no name (" + scene.label(first) + ")");
             if (panel.types && !(first && first.cursorPosition !== undefined)) faults.push("opening did not focus its field (" + scene.label(first) + ")");
             const stops = [];
             for (let i = 0; i < 160; i++) {
@@ -101,11 +102,11 @@ ShellRoot {
                 if (stops.length && it === stops[0]) break;
                 if (stops.indexOf(it) >= 0) { faults.push("Tab went round without coming back to the first stop (" + scene.label(it) + ")"); break; }
                 stops.push(it);
-                const f = KeyProbe.focusFacts(it, it.Accessible.name);
+                const f = KeyProbe.focusFacts(it, it.Accessible.name, it.Accessible.role === Accessible.List);
                 if (it === closeStop) continue;
                 if (!f.name) faults.push("a stop has no name: " + scene.label(it));
                 if (!f.shown) faults.push("Tab landed on something not shown: " + scene.label(it));
-                else if (!f.ring && it.Accessible.role !== Accessible.List) faults.push("no focus ring on " + scene.label(it));
+                else if (!f.ring) faults.push("no focus ring on " + scene.label(it));
             }
             if (stops.length > 2) {
                 const at = scene.activeFocusItem;

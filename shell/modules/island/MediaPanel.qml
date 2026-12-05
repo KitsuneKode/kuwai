@@ -24,6 +24,9 @@ import qs.services
 FocusScope {
     id: np
     focus: true
+    Accessible.role: Accessible.Grouping
+    Accessible.name: Island.titleOf("media")
+    Accessible.description: np.p ? (Media.title(np.p) || "Unknown") + ". Space plays or pauses, Left and Right seek, N and P skip" : "Nothing playing"
     implicitWidth: Theme.textScale > 1.4 ? Theme.panelM : Theme.panelS
     implicitHeight: 212 + titleSpill + Theme.sp(48) - 48 + (Island.via === "key" && np.p ? Theme.sp(30) : 0)
     readonly property real titleSpill: Math.max(0, titles.height - art.height)

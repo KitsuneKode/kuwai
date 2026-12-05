@@ -907,7 +907,7 @@ def _good_stop(where, focus):
 def _window_title(sb):
     for c in _hypr(sb, "clients") or []:
         if c.get("class") == "kitty":
-            return c.get("title") or ""
+            return c.get("title_untrusted") or c.get("title") or ""
     return ""
 
 
@@ -980,7 +980,7 @@ def _walk_panel(sb, panel, n):
 def scenario_keyboard_walk(sb):
     sb.park()
     script = f'while IFS= read -r l; do printf "\\033]2;{TYPED_TITLE}%s\\007" "$l"; done'
-    sb.call("launch", sb.sid, "--class", "kitty", "--", "kitty", "--title", "focus-under", "sh", "-c", script)
+    sb.call("launch", sb.sid, "--class", "kitty", "--", "kitty", "sh", "-c", script)
     sb.wait("the window under the panels", lambda: _window_title(sb) != "", timeout=8.0)
     sb.park()
     try:

@@ -19,6 +19,8 @@ import qs.components.ui as Ui
 
 FocusScope {
     id: usage
+    Accessible.role: Accessible.Grouping
+    Accessible.name: Island.titleOf("usage")
     property bool inStrip: false
     readonly property string headerMeta: !Limits.loaded || !limitsView ? "" : outCount
         ? outCount + " out" + (partCount ? " · " + partCount + " partly" : "") + (backIn(firstBack) ? " · first back in " + backIn(firstBack) : "")

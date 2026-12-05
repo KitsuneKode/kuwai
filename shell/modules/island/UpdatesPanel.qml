@@ -27,6 +27,8 @@ import "../../services/links.mjs" as Links
 
 FocusScope {
     id: up
+    Accessible.role: Accessible.Grouping
+    Accessible.name: Island.titleOf("updates")
     readonly property bool holdOpen: Updates.running || !!Updates.pendingStart || view !== "list" || phase === "content"
     focus: true
     implicitWidth: Theme.panelL
@@ -76,6 +78,11 @@ FocusScope {
         return false;
     }
     function bare() { const it = up.held(); return !it || it === up; }
+    function takeKeys() {
+        if (up.view !== "list" || !up.bare()) return;
+        const to = runBtn.enabled && runBtn.visible ? runBtn : refresh.visible ? refresh : null;
+        if (to) to.forceActiveFocus(Qt.TabFocusReason);
+    }
     function go(v) {
         if (v !== "review" && v !== "run") installing = false;
         const it = up.held(), keyed = up.holds(it) && it !== up;
@@ -97,6 +104,7 @@ FocusScope {
         // the list can say which ones are only version bumps.
         for (const p of Updates.aur) if (Updates.aurState(p.name) === "review") Updates.review(p.name);
         takeAsk();
+        Qt.callLater(up.takeKeys);
     }
     Connections {
         target: Updates
@@ -780,6 +788,7 @@ FocusScope {
             spacing: 8
             Button { icon: "terminal"; text: "Terminal"; onClicked: { Island.close(); Updates.terminal(); } }
             Button {
+                id: runBtn
                 primary: true
                 enabled: Updates.chosenCount > 0 && !Updates.lowSpace && !Updates.running
                 text: Updates.chosenCount > 0 ? "Update " + Updates.chosenCount : "Nothing chosen"

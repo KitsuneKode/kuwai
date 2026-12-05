@@ -19,6 +19,8 @@ import qs.components.ui as Ui
 
 FocusScope {
     id: rp
+    Accessible.role: Accessible.Grouping
+    Accessible.name: Island.titleOf("read")
     readonly property bool holdOpen: true
     focus: true
     implicitWidth: convo.length ? 540 : 500

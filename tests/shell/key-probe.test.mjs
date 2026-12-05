@@ -44,3 +44,19 @@ test("the ring is the control's own FocusRing, or the caret for a field", () => 
     expect(focusFacts(bare, "x").ring).toBe(false);
     expect(focusFacts(node({ cursorVisible: true, activeFocus: true }), "Search").ring).toBe(true);
 });
+
+test("a row a view gave focus counts the ring its view draws inside it", () => {
+    const grid = node();
+    const card = node({ parent: grid });
+    card.children = [{ focusOf: grid, shown: true, visible: true, children: [] }];
+    expect(focusFacts(card, "deep field").ring).toBe(true);
+    const sibling = node({ parent: grid });
+    grid.children = [card, sibling];
+    expect(focusFacts(sibling, "earthlight").ring).toBe(false);
+});
+
+test("a list that holds the keys is ringed by its chosen row", () => {
+    expect(focusFacts(node(), "Agents", true).ring).toBe(true);
+    expect(focusFacts(node(), "Agents", false).ring).toBe(false);
+    expect(focusFacts(null, "x", true).ring).toBe(false);
+});

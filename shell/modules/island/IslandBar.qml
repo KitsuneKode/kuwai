@@ -99,6 +99,7 @@ Scope {
                     resetGlanceWheel();
                     const reused = shownPanel === Island.panel && !!panelLoader.item;
                     shownPanel = Island.panel;
+                    panelLoader.focus = true;
                     if (reused && typeof panelLoader.item.reopened === "function") panelLoader.item.reopened();
                     grown = false;
                     pushed = false;
@@ -487,7 +488,7 @@ Scope {
                         card: split.activeHoverKind, cardBox: win.boxOf(split.hoverCardItem), hidden: [split.hiddenLeft, split.hiddenRight],
                         buds: [win.boxOf(split.leftBudTarget), win.boxOf(split.rightBudTarget)], frameBox: win.boxOf(frame),
                         keys: KeyProbe.describe(keyUse.Window.active, keyUse.item, win.inPanel(keyUse.item)),
-                        focus: KeyProbe.focusFacts(keyUse.item, keyUse.item ? keyUse.item.Accessible.name : "") });
+                        focus: KeyProbe.focusFacts(keyUse.item, keyUse.item ? keyUse.item.Accessible.name : "", !!keyUse.item && keyUse.item.Accessible.role === Accessible.List) });
                 }
             }
             readonly property bool hoverFull: Settings.hoverView === "full" || full || peeked
@@ -1817,7 +1818,10 @@ Scope {
                             focus: true
                             onStatusChanged: if (status === Loader.Error && win.panelHere) { console.warn("island: the " + win.shownPanel + " panel didn't build; closing it"); Island.close(); }
                             sourceComponent: ({ calendar: calendarPanel, power: powerPanel, launcher: launcherPanel, settings: settingsPanel, system: systemPanel, theme: themePanel, keys: keysPanel, switcher: switcherPanel, updates: updatesPanel, media: mediaPanel, agents: agentsPanel, usage: usagePanel, read: readPanel, cleanup: cleanupPanel, notifications: centerPanel, controls: centerPanel, welcome: welcomePanel, meeting: meetingPanel, dictation: dictationPanel, commands: commandsPanel })[win.shownPanel] || null
-                            onLoaded: if (item && item.inStrip !== undefined) item.inStrip = win.sectioned && !Island.canBack
+                            onLoaded: {
+                                panelLoader.focus = true;
+                                if (item && item.inStrip !== undefined) item.inStrip = win.sectioned && !Island.canBack;
+                            }
                         }
                         PanelEdgeSwipe {
                             z: -1
