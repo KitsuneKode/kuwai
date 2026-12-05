@@ -1,5 +1,5 @@
 {
- "about": "The rehearsal's scenes (bin/kuwai-rehearse, docs/design/REHEARSAL.md). Each scene is one panel in one state: `set` puts services in that state ([service, property, value] or [service, \"call\", function, arguments]) and is undone after the frame. `kind: worst` is data longer than ordinary, where shortening with an ellipsis is the right answer. `seed` are files written into the private home before the shell starts (paths under that home, e.g. \".local/state/kuwai/notifications.json\": Notifs keeps its store under HOME, not XDG_STATE_HOME). A string \"@now-300s\" or \"@now+5400000ms\" becomes that moment (epoch seconds or milliseconds); \"@now-300iso\" the same as ISO text. `running` are helpers a service keeps alive: their stand-in stays up silently (the others exit at once, as on a machine where they are missing). `props` are the panel's own properties; \"@date:2026-11-18T10:10:00\" is that moment. A seed value \"copy:tests/ui/fixtures/x.png\" copies that repository file instead of writing JSON. `late` are sets (same form as `set`) applied once the panel is up, for a reading a helper the panel starts would overwrite (SystemStats). `screen: true` stages a whole screen (1066 x 600, no island ground) for the lock screen; a prop \"@lock\" is a stand-in lock in its resting state; `hide` names item types left out of the picture once it settles (the lock's clock digits: their line boxes overlap the date by design and are measured by clock-ground). `[\"@setting\", key, value]` in `set` changes a setting for the scene and puts it back after.",
+ "about": "The rehearsal's scenes (bin/kuwai-rehearse, docs/design/REHEARSAL.md). Each scene is one panel in one state: `set` puts services in that state ([service, property, value] or [service, \"call\", function, arguments]) and is undone after the frame. `kind: worst` is data longer than ordinary, where shortening with an ellipsis is the right answer. `seed` are files written into the private home before the shell starts (paths under that home, e.g. \".local/state/kuwai/notifications.json\": Notifs keeps its store under HOME, not XDG_STATE_HOME). A string \"@now-300s\" or \"@now+5400000ms\" becomes that moment (epoch seconds or milliseconds); \"@now-300iso\" the same as ISO text. `running` are helpers a service keeps alive: their stand-in stays up silently (the others exit at once, as on a machine where they are missing). `props` are the panel's own properties; \"@date:2026-11-18T10:10:00\" is that moment. A seed value \"copy:tests/ui/fixtures/x.png\" copies that repository file instead of writing JSON. `late` are sets (same form as `set`) applied once the panel is up, for a reading a helper the panel starts would overwrite (SystemStats). `screen: true` stages a whole screen (1066 x 600, no island ground) for the lock screen; a prop \"@lock\" is a stand-in lock in its resting state; `hide` names item types left out of the picture once it settles (the lock's clock digits: their line boxes overlap the date by design and are measured by clock-ground). `[\"@setting\", key, value]` in `set` changes a setting for the scene and puts it back after. `focus` is a call on the panel ([function, arguments]) once it is up, to put the keyboard where a scene of its focus ring needs it.",
  "running": [
   "kuwai-usage",
   "kuwai-activity"
@@ -74673,6 +74673,313 @@
       ]
      ]
     }
+   ]
+  },
+  {
+   "id": "focus/theme-card",
+   "name": "theme",
+   "panel": "ThemePanel",
+   "kind": "typical",
+   "props": {
+    "loading": false,
+    "mode": "themes",
+    "current": 0,
+    "info": {
+     "schema": 1,
+     "current": "kuwai-night",
+     "mode": 0,
+     "modes": [
+      "theme",
+      "auto",
+      "dark",
+      "light"
+     ],
+     "themes": [
+      {
+       "name": "deep-field",
+       "path": "/home/test/themes/deep-field",
+       "thumb": "",
+       "downloadable": true,
+       "current": false,
+       "bg": "#0b0a12",
+       "fg": "#e8e6f4",
+       "accent": "#a48bff",
+       "palette": [
+        "#0b0a12",
+        "#ff6b8a",
+        "#ffd479",
+        "#6be6b0",
+        "#78dcff",
+        "#a48bff",
+        "#e09eff",
+        "#e8e6f4"
+       ]
+      },
+      {
+       "name": "earthlight",
+       "path": "/home/test/themes/earthlight",
+       "thumb": "",
+       "downloadable": true,
+       "current": false,
+       "bg": "#110d09",
+       "fg": "#f4ece2",
+       "accent": "#ffad4a",
+       "palette": [
+        "#110d09",
+        "#ff6e5a",
+        "#ffad4a",
+        "#8fd694",
+        "#6ec8e8",
+        "#ffad4a",
+        "#e598c8",
+        "#f4ece2"
+       ]
+      },
+      {
+       "name": "kuwai-night",
+       "path": "/home/test/themes/kuwai-night",
+       "thumb": "/home/test/cover-sample.png",
+       "downloadable": true,
+       "current": true,
+       "bg": "#0a0c12",
+       "fg": "#f4f4f6",
+       "accent": "#66c7ff",
+       "palette": [
+        "#0a0c12",
+        "#ff6961",
+        "#ffd60a",
+        "#86e0b4",
+        "#64d2ff",
+        "#66c7ff",
+        "#bf5af2",
+        "#f4f4f6"
+       ]
+      }
+     ],
+     "wallpapers": []
+    }
+   },
+   "focus": [
+    "toGrid",
+    []
+   ]
+  },
+  {
+   "id": "focus/calendar-day",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-11-18T10:10:00",
+    "now": "@date:2026-11-18T10:10:00",
+    "selected": "@date:2026-11-20T10:10:00"
+   },
+   "set": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": 1794994200000,
+       "end": 1794996000000,
+       "title": "Stand-up",
+       "location": "Meet",
+       "allDay": false
+      },
+      {
+       "start": 1794999600000,
+       "end": 1795005000000,
+       "title": "Design review: the island's panels at large text",
+       "location": "Room 4 · second floor",
+       "allDay": false
+      },
+      {
+       "start": 1795010400000,
+       "end": 1795014000000,
+       "title": "Dentist",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1795023000000,
+       "end": 1795024800000,
+       "title": "Product sync",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1795082400000,
+       "end": 1795086000000,
+       "title": "Release kuwai 0.9",
+       "location": "",
+       "allDay": false
+      },
+      {
+       "start": 1795132800000,
+       "end": 1795219200000,
+       "title": "Holiday",
+       "location": "",
+       "allDay": true
+      }
+     ]
+    ]
+   ],
+   "focus": [
+    "forceActiveFocus",
+    []
+   ]
+  },
+  {
+   "id": "focus/system-tabs",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "memApps": [
+     {
+      "app": "Firefox",
+      "mb": 4600,
+      "count": 14
+     },
+     {
+      "app": "Steam",
+      "mb": 2100,
+      "count": 9
+     },
+     {
+      "app": "Code",
+      "mb": 1700,
+      "count": 11
+     },
+     {
+      "app": "Spotify",
+      "mb": 780,
+      "count": 6
+     },
+     {
+      "app": "Quickshell",
+      "mb": 520,
+      "count": 1
+     },
+     {
+      "app": "Kitty",
+      "mb": 330,
+      "count": 3
+     }
+    ]
+   },
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ]
+   ],
+   "focus": [
+    "forceActiveFocus",
+    []
    ]
   }
  ]
