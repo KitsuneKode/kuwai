@@ -70,6 +70,8 @@ Singleton {
     readonly property int tTitle2: 22
     readonly property int tTitle1: 26
     readonly property int tClock: 26
+    readonly property int tTimer: 44
+    readonly property int timerRing: 92
     readonly property int tLockClock: 150
     readonly property int tLockDate: 26
     readonly property int tLockHeadline: 34

@@ -229,7 +229,7 @@ Item {
                 visible: !card.asks
                 anchors.centerIn: parent
                 color: Theme.textPrimary
-                nerd: acts.a.primary && acts.a.primary[0] === "Done" ? "check" : "x"
+                name: acts.a.primary ? ({ "Done": "check", "Next phase": "skip-forward" })[acts.a.primary[0]] || "x" : "x"
                 size: Theme.sp(20)
             }
             Row {

@@ -1102,6 +1102,7 @@ Scope {
             Component { id: switcherPanel; SwitcherPanel {} }
             Component { id: updatesPanel; UpdatesPanel {} }
             Component { id: mediaPanel; MediaPanel {} }
+            Component { id: timerPanel; TimerPanel {} }
             Component { id: cleanupPanel; CleanupPanel {} }
             Component { id: agentsPanel; AgentsPanel {} }
             Component { id: usagePanel; UsagePanel {} }
@@ -1817,7 +1818,7 @@ Scope {
                             active: win.panelHere || pv.value > 0.01
                             focus: true
                             onStatusChanged: if (status === Loader.Error && win.panelHere) { console.warn("island: the " + win.shownPanel + " panel didn't build; closing it"); Island.close(); }
-                            sourceComponent: ({ calendar: calendarPanel, power: powerPanel, launcher: launcherPanel, settings: settingsPanel, system: systemPanel, theme: themePanel, keys: keysPanel, switcher: switcherPanel, updates: updatesPanel, media: mediaPanel, agents: agentsPanel, usage: usagePanel, read: readPanel, cleanup: cleanupPanel, notifications: centerPanel, controls: centerPanel, welcome: welcomePanel, meeting: meetingPanel, dictation: dictationPanel, commands: commandsPanel })[win.shownPanel] || null
+                            sourceComponent: ({ calendar: calendarPanel, power: powerPanel, launcher: launcherPanel, settings: settingsPanel, system: systemPanel, theme: themePanel, keys: keysPanel, switcher: switcherPanel, updates: updatesPanel, media: mediaPanel, timer: timerPanel, agents: agentsPanel, usage: usagePanel, read: readPanel, cleanup: cleanupPanel, notifications: centerPanel, controls: centerPanel, welcome: welcomePanel, meeting: meetingPanel, dictation: dictationPanel, commands: commandsPanel })[win.shownPanel] || null
                             onLoaded: {
                                 panelLoader.focus = true;
                                 if (item && item.inStrip !== undefined) item.inStrip = win.sectioned && !Island.canBack;

@@ -1135,7 +1135,7 @@ FocusScope {
                 // Two looks for the same island. Minimal: a mini notch with the
                 // time, or whatever is alive (music, a moment, a password, a
                 // recording). Hidden: nothing at all until you near the top,
-                // press Ctrl+Alt+W, or something needs you; then the same
+                // press Super+Alt+Shift+I, or something needs you; then the same
                 // mini notch. Near the top, either shows the full row.
                 SettingsRow {
                     id: styleRow
@@ -1530,14 +1530,14 @@ FocusScope {
                 title: "Alarms"
                 SettingsRow {
                     visible: Alarms.items.length === 0
-                    label: "None"; detail: "Type \"alarm 7:30\" in the launcher"
+                    label: "None"; detail: "Set one in the clock's Alarms tab, or type \"alarm 7:30\" in the launcher"
                 }
                 Repeater {
                     model: Alarms.items
                     SettingsRow {
                         id: alRow
                         required property var modelData
-                        label: modelData.label; detail: Dates.weekdayTime(modelData.at)
+                        label: modelData.label; detail: modelData.on === false ? Alarms.timeOf(modelData) + " · Off" : Dates.weekdayTime(modelData.at)
                         Button { height: Theme.sp(30); size: Theme.tSub; text: "Remove"; label: "Remove " + alRow.modelData.label; onClicked: Alarms.cancel(alRow.modelData.id) }
                     }
                 }

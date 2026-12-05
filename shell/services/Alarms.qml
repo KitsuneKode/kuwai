@@ -1,62 +1,59 @@
 pragma Singleton
 
-// Alarms: a time of day that rings until you stop it, through the lock
-// screen too. "alarm 7:30", "alarm 6am gym" in the launcher, or
-// `kuwai alarm 7:30 gym`. Kept in ~/.local/share/kuwai-data/alarms.json.
-// Asleep: with system/install's kuwai-wake, the next alarm is written to
-// /var/lib/kuwai-wake/at and the RTC wakes the laptop for it (without it,
-// alarms ring when the laptop is next awake, and the island says so).
-// (No braces before the pragma: Quickshell's scanner stops at the first.)
-
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
+import "alarmLogic.mjs" as A
 
 Singleton {
     id: root
 
-    property var items: []                    // [{ id, label, at: ms }], soonest first
-    readonly property var next: items.length ? items[0] : null
-    property var ringing: null                // the alarm ringing now
+    property var items: []
+    readonly property var next: A.next(items)
+    readonly property var armed: items.filter(a => a.on)
+    property var ringing: null
     property real ringStartedAt: 0
-    property bool canWake: false              // kuwai-wake installed (the file is ours to write)
+    property bool canWake: false
+    readonly property int snoozeMinutes: A.SNOOZE_MIN
 
-    // "7:30", "6am", "18:05 tea" → { at, label } (the next time it comes round).
-    function parse(input) {
-        const m = /^(?:alarm\s+)?(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b\s*(.*)$/i.exec(String(input || "").trim());
-        if (!m) return null;
-        let h = +m[1], min = +(m[2] || 0);
-        const ap = (m[3] || "").toLowerCase();
-        if (h > 23 || min > 59 || (ap && (h < 1 || h > 12))) return null;
-        if (ap === "pm" && h < 12) h += 12;
-        if (ap === "am" && h === 12) h = 0;
-        const d = new Date();
-        d.setHours(h, min, 0, 0);
-        if (d <= new Date()) d.setDate(d.getDate() + 1);
-        return { at: d.getTime(), label: m[4].trim() || "Alarm" };
-    }
+    function parse(input) { return A.parse(input, Date.now()); }
     function add(input) {
         const a = parse(input);
         if (!a) return null;
-        items = [...items, { id: Date.now(), label: a.label, at: a.at }].sort((x, y) => x.at - y.at);
+        items = A.add(items, a.hour, a.minute, a.label === "Alarm" ? "" : a.label, Date.now());
         save();
         return a;
     }
-    function cancel(id) { items = items.filter(i => i.id !== id); save(); }
+    function addAt(hour, minute, name) {
+        items = A.add(items, hour, minute, name, Date.now());
+        save();
+        return items.find(a => a.hour === hour && a.minute === minute) || null;
+    }
+    function cancel(id) {
+        if (ringing && ringing.id === id) stop();
+        items = items.filter(i => i.id !== id);
+        save();
+    }
+    function setOn(id, on) {
+        if (!on && ringing && ringing.id === id) { stop(); return; }
+        items = A.setOn(items, id, on, Date.now());
+        save();
+    }
+    function rename(id, name) { items = A.rename(items, id, name); save(); }
+    function nextAt(hour, minute) { return A.nextAt(hour, minute, Date.now()); }
+    function to12(h) { return A.to12(h); }
+    function to24(h, pm) { return A.to24(h, pm); }
+    function timeOf(a) { const d = new Date(); d.setHours(a.hour, a.minute, 0, 0); return Dates.time(d); }
 
-    // ── Ringing ──────────────────────────────────────────────────────────
     function ring(a) {
         ringing = a;
         ringStartedAt = Date.now();
-        // The island grows the alarm (AlarmCard): Snooze and Stop, until answered.
-        // Locked, the lock island has the same two (LockIsland).
+        Sound.ring("alarm");
         Moments.showCard({ key: "alarm", kind: "alarm", sticky: true, id: a.id, title: a.label,
-                           sub: Dates.time(a.at) + " · Alarm",
-                           act: { secondary: ["Snooze", () => root.snooze(9)], primary: ["Stop", () => root.stop()] } }, 5 * 60000);
+                           sub: root.timeOf(a) + " · Alarm",
+                           act: { secondary: ["Snooze", () => root.snooze(root.snoozeMinutes)], primary: ["Stop", () => root.stop()] } }, 5 * 60000);
     }
-    // The card folded some other way (Escape, a click away): that's Stop too,
-    // so it never rings with nothing on screen to answer.
     Connections {
         target: Moments
         function onCardChanged() { if (root.ringing && !(Moments.card && Moments.card.key === "alarm")) root.stop(); }
@@ -64,57 +61,53 @@ Singleton {
     function stop() {
         const a = ringing;
         ringing = null;
-        if (a) { items = items.filter(i => i.id !== a.id); save(); }
+        Sound.hush("alarm");
+        if (a) { items = A.stop(items, a.id); save(); }
         if (Moments.card && Moments.card.key === "alarm") Moments.dropCard();
     }
     function snooze(mins) {
         if (!ringing) return;
         const a = ringing;
         ringing = null;
-        if (Moments.card && Moments.card.key === "alarm") Moments.dropCard();
-        items = [...items.filter(i => i.id !== a.id), { id: Date.now(), label: a.label, at: Date.now() + mins * 60000 }].sort((x, y) => x.at - y.at);
+        Sound.hush("alarm");
+        items = A.snooze(items, a.id, mins, Date.now());
         save();
+        if (Moments.card && Moments.card.key === "alarm") Moments.dropCard();
     }
-    // The sound, again and again while it rings (5 minutes at most).
     Timer {
-        interval: 2600; repeat: true; triggeredOnStart: true
+        interval: 5000; repeat: true
         running: root.ringing !== null
         onTriggered: {
-            if (Date.now() - root.ringStartedAt > 5 * 60000) {
-                // Unanswered for 5 minutes: quiet, and said in the center.
-                missed.createObject(root, { alarm: root.ringing });
-                root.stop();
-                return;
-            }
-            bell.running = true;
+            if (Date.now() - root.ringStartedAt <= 5 * 60000) return;
+            missed.createObject(root, { alarm: root.ringing });
+            root.stop();
         }
     }
-    Process { id: bell; command: ["pw-play", "--volume", "1.0", "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"] }
     Component {
         id: missed
         Process {
             property var alarm
             running: true
-            command: [Paths.bin + "/kuwai-notify", "-a", "Alarm", "-i", "alarm-symbolic", "Alarm went unanswered", alarm.label + " · " + Dates.time(alarm.at)]
+            command: [Paths.bin + "/kuwai-notify", "-a", "Alarm", "-i", "alarm-symbolic", "Alarm went unanswered", alarm.label + " · " + root.timeOf(alarm)]
             onExited: destroy()
         }
     }
     Timer {
         interval: 5000; repeat: true; triggeredOnStart: true
-        running: root.items.length > 0
+        running: root.armed.length > 0
         onTriggered: {
             const now = Date.now();
-            // Missed by more than an hour (the laptop was off): say so, don't ring.
-            const stale = root.items.filter(i => now - i.at >= 3600000 && !(root.ringing && root.ringing.id === i.id));
-            if (stale.length) {
-                for (const a of stale)
-                    Quickshell.execDetached([Paths.bin + "/kuwai-notify", "-a", "Alarm", "-i", "alarm-symbolic", "Missed alarm", a.label + " · " + Dates.time(a.at)]);
-                root.items = root.items.filter(i => stale.indexOf(i) < 0);
+            const r = A.check(root.items, now, root.ringing ? root.ringing.id : -1);
+            if (r.stale.length) {
+                for (const a of r.stale)
+                    Quickshell.execDetached([Paths.bin + "/kuwai-notify", "-a", "Alarm", "-i", "alarm-symbolic", "Missed alarm", a.label + " · " + root.timeOf(a)]);
+                let left = root.items;
+                for (const a of r.stale) left = A.stop(left, a.id);
+                root.items = left;
                 root.save();
             }
-            if (root.ringing) return;
-            const due = root.items.find(i => i.at <= now);
-            if (due) root.ring(due);
+            if (root.ringing || !r.due) return;
+            root.ring(r.due);
         }
     }
 
@@ -129,7 +122,7 @@ Singleton {
         atomicWrites: true
         path: root.file
         printErrors: false
-        onLoaded: { try { root.items = (JSON.parse(text()) || []).sort((a, b) => a.at - b.at); } catch (e) {} root.loaded = true; root.armWake(); }
+        onLoaded: { try { const now = Date.now(); root.items = A.order((JSON.parse(text()) || []).map(a => A.normalize(a, now))); } catch (e) {} root.loaded = true; root.armWake(); }
         onLoadFailed: { root.loaded = true; root.armWake(); }
     }
     function save() {
@@ -153,6 +146,6 @@ Singleton {
         function list(): string { return JSON.stringify(root.items); }
         function clear(): void { root.items = []; root.save(); }
         function stop(): void { root.stop(); }
-        function snooze(): void { root.snooze(9); }
+        function snooze(): void { root.snooze(root.snoozeMinutes); }
     }
 }
