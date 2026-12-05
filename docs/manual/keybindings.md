@@ -125,6 +125,8 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 
 ## Capture, hardware, and zoom
 
+With Reaper installed, Reaper takes these screenshots: a frozen picker across every monitor, window snapping, an editor that keeps the shot even on Esc, and a thumbnail with Open and Delete. Without it, or with `KUWAI_SHOT_ENGINE=grim`, grim, slurp and Satty do. Either way the shot is copied and saved to `~/Pictures/Screenshots`.
+
 | Keys | Action |
 | --- | --- |
 | `Super+P` | Screenshot region and annotate |

@@ -4,6 +4,8 @@ set -uo pipefail
 usage() {
 cat <<'KUWAI_USAGE'
 Screenshots for kuwai, in place of HyDE's script (hypr/kuwai/binds.lua).
+With Reaper installed, Reaper takes every one of these (KUWAI_SHOT_ENGINE=grim
+keeps the grim, slurp and Satty path below).
 
   kuwai-shot area      pick a region, then annotate it in Satty (Super+P)
   kuwai-shot quick     pick a region, done: copied and saved, no editor; the
@@ -32,6 +34,13 @@ locked=0
 [ -e "$lock_flag" ] && locked=1
 if [ "$locked" -eq 1 ]; then
     case "$mode" in area|quick|freeze|window|ocr) exit 0 ;; esac
+fi
+if [ "${KUWAI_SHOT_ENGINE:-reaper}" = reaper ] && rb=$("$(dirname "$(readlink -f "$0")")/kuwai-reaper" --which 2>/dev/null); then
+    case "$mode" in
+        area) exec "$rb" shot annotate ;;
+        delay) exec "$rb" shot delay 3 monitor ;;
+        *) exec "$rb" shot "$mode" ;;
+    esac
 fi
 dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
 mkdir -p "$dir" || exit 1

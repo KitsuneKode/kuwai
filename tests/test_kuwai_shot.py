@@ -93,3 +93,45 @@ def test_saved_shot_takes_the_session_file_mode(capture, mask, want):
     files = list(directory.glob('*.png'))
     assert len(files) == 1
     assert files[0].stat().st_mode & 0o777 == want
+
+
+@pytest.mark.parametrize('mode,expected', [
+    ('area', 'shot annotate'), ('quick', 'shot quick'), ('freeze', 'shot freeze'), ('window', 'shot window'),
+    ('ocr', 'shot ocr'), ('monitor', 'shot monitor'), ('all', 'shot all'), ('delay', 'shot delay 3 monitor'),
+])
+def test_reaper_takes_each_shot_when_installed(capture, tmp_path, mode, expected):
+    env, directory = capture
+    log = tmp_path / 'reaper.log'
+    fake = tmp_path / 'tools' / 'reaper-studio'
+    fake.write_text(f'#!/bin/sh\necho "$*" >> "{log}"\n'); fake.chmod(0o755)
+    env = {k: v for k, v in env.items() if k not in ('KUWAI_REAPER_DIR', 'KUWAI_SHOT_ENGINE')}
+    r = subprocess.run([str(ROOT / 'bin/kuwai-shot'), mode], env=env, capture_output=True, text=True, timeout=5)
+    assert r.returncode == 0
+    assert log.read_text().strip() == expected
+    assert not directory.exists() or not any(directory.iterdir())
+
+
+def test_reaper_is_not_started_for_interactive_shots_while_locked(capture, tmp_path):
+    env, _ = capture
+    log = tmp_path / 'reaper.log'
+    fake = tmp_path / 'tools' / 'reaper-studio'
+    fake.write_text(f'#!/bin/sh\necho "$*" >> "{log}"\n'); fake.chmod(0o755)
+    run = tmp_path / 'run'
+    (run / 'kuwai').mkdir(parents=True)
+    (run / 'kuwai' / 'locked-sig1').touch()
+    env = {k: v for k, v in env.items() if k not in ('KUWAI_REAPER_DIR', 'KUWAI_SHOT_ENGINE')}
+    env.update(XDG_RUNTIME_DIR=str(run), HYPRLAND_INSTANCE_SIGNATURE='sig1')
+    subprocess.run([str(ROOT / 'bin/kuwai-shot'), 'area'], env=env, capture_output=True, timeout=5)
+    assert not log.exists()
+    subprocess.run([str(ROOT / 'bin/kuwai-shot'), 'all'], env=env, capture_output=True, timeout=5)
+    assert log.read_text().strip() == 'shot all'
+
+
+def test_grim_engine_keeps_the_old_path(capture, tmp_path):
+    env, directory = capture
+    log = tmp_path / 'reaper.log'
+    fake = tmp_path / 'tools' / 'reaper-studio'
+    fake.write_text(f'#!/bin/sh\necho "$*" >> "{log}"\n'); fake.chmod(0o755)
+    r = subprocess.run([str(ROOT / 'bin/kuwai-shot'), 'quick'], env=dict(env, KUWAI_SHOT_ENGINE='grim', CAPTURE_TEXT='pixels'), capture_output=True, timeout=5)
+    assert r.returncode == 0 and not log.exists()
+    assert [p.read_text() for p in directory.iterdir()] == ['pixels']

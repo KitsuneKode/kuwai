@@ -26,4 +26,9 @@ if [ -z "$reaper_bin" ]; then
     exit 1
 fi
 
+if [ "${1:-}" = --which ]; then
+    printf '%s\n' "$reaper_bin"
+    exit 0
+fi
+
 exec "$reaper_bin" "$@"
