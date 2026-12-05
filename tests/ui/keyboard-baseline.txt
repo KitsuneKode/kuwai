@@ -5,69 +5,69 @@ shell/components/KeySheet.qml#sheet:MouseArea:1 # a scrim; Esc closes it
 shell/components/ui/MenuRow.qml#area:MouseArea:1 # a row of a menu; its arrows choose it and Enter runs it
 shell/modules/Blank.qml#slot:MouseArea:1 # the blanked screen takes no keys; the shortcut that blanked it brings it back
 shell/modules/assistant/AssistantOverlay.qml#tbArea:MouseArea:1 # PgDn from the prompt scrolls toward the newest
-shell/modules/assistant/ai/PromptInput.qml#chatSegArea:MouseArea:1 # a half of the mode switch, which is the Tab stop (arrows choose)
 shell/modules/assistant/ai/PromptInput.qml#agentSegArea:MouseArea:1 # a half of the mode switch, which is the Tab stop (arrows choose)
-shell/modules/assistant/ai/QuestionCard.qml#optArea:MouseArea:1 # number keys answer, shown on each option
+shell/modules/assistant/ai/PromptInput.qml#chatSegArea:MouseArea:1 # a half of the mode switch, which is the Tab stop (arrows choose)
 shell/modules/assistant/ai/QuestionCard.qml#col:MouseArea:1 # Esc skips, shown beside it
-shell/modules/clipboard/ClipCard.qml#tap:TapHandler:1 # a card of the shelf; arrows choose it, Shift and Ctrl arrows mark
+shell/modules/assistant/ai/QuestionCard.qml#optArea:MouseArea:1 # number keys answer, shown on each option
 shell/modules/clipboard/ClipCard.qml#body:TapHandler:1 # a card of the shelf; arrows choose it, Shift and Ctrl arrows mark
 shell/modules/clipboard/ClipCard.qml#body:TapHandler:2 # a card of the shelf; arrows choose it, Shift and Ctrl arrows mark
 shell/modules/clipboard/ClipCard.qml#qa:MouseArea:1 # every quick action is in the action menu (Ctrl+K)
-shell/modules/clipboard/ClipboardPanel.qml#frame:MouseArea:1 # the folded pill and its grab; Super+V opens the shelf
-shell/modules/clipboard/ClipboardPanel.qml#clipGrabArea:MouseArea:1 # the folded pill and its grab; Super+V opens the shelf
-shell/modules/clipboard/ClipboardPanel.qml#scope:MouseArea:1 # Backspace in an empty search clears the filter
-shell/modules/clipboard/ClipboardPanel.qml#whenTag:MouseArea:1 # Backspace in an empty search clears the filter
-shell/modules/clipboard/ClipboardPanel.qml#dateArea:MouseArea:1 # Ctrl+D, shown in its tip
-shell/modules/clipboard/ClipboardPanel.qml#closeArea:MouseArea:1 # Esc, shown in its tip
-shell/modules/clipboard/ClipboardPanel.qml#typeArea:MouseArea:1 # Tab turns the types, shown in its tip
+shell/modules/clipboard/ClipCard.qml#tap:TapHandler:1 # a card of the shelf; arrows choose it, Shift and Ctrl arrows mark
 shell/modules/clipboard/ClipboardPanel.qml#actArea:MouseArea:1 # Ctrl+K, shown in its tip
+shell/modules/clipboard/ClipboardPanel.qml#clipGrabArea:MouseArea:1 # the folded pill and its grab; Super+V opens the shelf
+shell/modules/clipboard/ClipboardPanel.qml#closeArea:MouseArea:1 # Esc, shown in its tip
+shell/modules/clipboard/ClipboardPanel.qml#dateArea:MouseArea:1 # Ctrl+D, shown in its tip
 shell/modules/clipboard/ClipboardPanel.qml#fhArea:MouseArea:1 # a footer hint; the key it shows does the same
+shell/modules/clipboard/ClipboardPanel.qml#frame:MouseArea:1 # the folded pill and its grab; Super+V opens the shelf
+shell/modules/clipboard/ClipboardPanel.qml#scope:MouseArea:1 # Backspace in an empty search clears the filter
+shell/modules/clipboard/ClipboardPanel.qml#typeArea:MouseArea:1 # Tab turns the types, shown in its tip
+shell/modules/clipboard/ClipboardPanel.qml#whenTag:MouseArea:1 # Backspace in an empty search clears the filter
 shell/modules/clipboard/QuickLook.qml#ql:MouseArea:1 # a scrim; Esc closes it
-shell/modules/clipboard/RecordSetup.qml#closeArea:MouseArea:1 # Esc closes
 shell/modules/clipboard/RecordSetup.qml#chipArea:MouseArea:1 # the key shown on each line picks its chip
+shell/modules/clipboard/RecordSetup.qml#closeArea:MouseArea:1 # Esc closes
 shell/modules/clipboard/RecordSetup.qml#recArea:MouseArea:1 # Return records, shown in its tip
 shell/modules/island/AccountRow.qml#area:MouseArea:1 # a tab of the Settings sidebar; its arrows choose it
 shell/modules/island/AgentsPanel.qml#row:TapHandler:2 # swipe to remove; Delete does the same
 shell/modules/island/CalendarPanel.qml#navArea:MouseArea:1 # PgUp and PgDn, or [ and ], turn the month
-shell/modules/island/Capsules.qml#spArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/Capsules.qml#dotArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/Capsules.qml#spArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/DictationSatellite.qml#sat:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/HiddenBud.qml#bud:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandBar.qml#notchBandArea:MouseArea:1 # a band or grab outside the panel; Esc closes
 shell/modules/island/IslandBar.qml#notchMenuBandArea:MouseArea:1 # a band or grab outside the panel; Esc closes
 shell/modules/island/IslandBar.qml#panelGrabArea:MouseArea:1 # a band or grab outside the panel; Esc closes
-shell/modules/island/IslandGlance.qml#hiddenArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandGlance.qml#glance:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandGlance.qml#glance:TapHandler:2 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandHover.qml#nowArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandHover.qml#workArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandHover.qml#leftCol:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandHover.qml#timeChip:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandHover.qml#card:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandHover.qml#tbArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandHover.qml#mediaRow:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandHover.qml#mag:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandHover.qml#machine:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandGlance.qml#hiddenArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandHover.qml#ag:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandHover.qml#card:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandHover.qml#leftCol:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandHover.qml#machine:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandHover.qml#mag:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandHover.qml#mediaRow:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandHover.qml#nowArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandHover.qml#tbArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandHover.qml#timeChip:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandHover.qml#updArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandHover.qml#workArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#actChip:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#clock:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#meetAside:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandRest.qml#privacyRow:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#missedDot:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandRest.qml#statusRow:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandRest.qml#privacyRow:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandRest.qml#rest:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#rest:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#rest:TapHandler:2 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#rest:TapHandler:3 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandRest.qml#rest:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandRest.qml#statusRow:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandSplit.qml#badge:TapHandler:1 # the notch at rest never takes the keyboard; Super+Tab and the switcher reach the same windows
-shell/modules/island/IslandSplit.qml#mw:TapHandler:1 # the notch at rest never takes the keyboard; Super+Tab and the switcher reach the same windows
-shell/modules/island/IslandSplit.qml#minPill:TapHandler:1 # the notch at rest never takes the keyboard; Super+Tab and the switcher reach the same windows
 shell/modules/island/IslandSplit.qml#fanRow:MouseArea:1 # a row of the pinned hover card; its arrows choose it, Enter opens, Delete closes
 shell/modules/island/IslandSplit.qml#minCloseArea:MouseArea:1 # a row of the pinned hover card; its arrows choose it, Enter opens, Delete closes
+shell/modules/island/IslandSplit.qml#minPill:TapHandler:1 # the notch at rest never takes the keyboard; Super+Tab and the switcher reach the same windows
+shell/modules/island/IslandSplit.qml#mw:TapHandler:1 # the notch at rest never takes the keyboard; Super+Tab and the switcher reach the same windows
+shell/modules/island/IslandStatus.qml#batItem:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandStatus.qml#btItem:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandStatus.qml#netItem:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandStatus.qml#batItem:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/KeysPanel.qml#editArea:MouseArea:1 # Ctrl+E edits the chosen shortcut
 shell/modules/island/MediaPanel.qml#artArea:MouseArea:1 # Enter or G goes to the player
 shell/modules/island/MediaPanel.qml#ctxArea:MouseArea:1 # L loves the song or copies the link
@@ -84,10 +84,10 @@ shell/modules/notes/NotesPanel.qml#grabArea:MouseArea:1 # Notes: owned by anothe
 shell/modules/notes/SlashMenu.qml#entry:MouseArea:1 # Notes: owned by another job, not audited here
 shell/modules/notifications/CenterContent.qml#clearQueryArea:MouseArea:1 # Esc clears the search
 shell/modules/notifications/CenterContent.qml#helpArea:MouseArea:1 # ? or F1 opens the shortcuts
-shell/modules/notifications/CenterGroup.qml#lessArea:MouseArea:1 # Left folds the group, Right opens it
 shell/modules/notifications/CenterGroup.qml#clearArea:MouseArea:1 # the row menu (Menu or Shift+F10) clears the app
-shell/modules/notifications/CenterRow.qml#snoozeArea:MouseArea:1 # S snoozes the chosen row
+shell/modules/notifications/CenterGroup.qml#lessArea:MouseArea:1 # Left folds the group, Right opens it
 shell/modules/notifications/CenterRow.qml#closeArea:MouseArea:1 # Backspace or Delete dismisses the chosen row
+shell/modules/notifications/CenterRow.qml#snoozeArea:MouseArea:1 # S snoozes the chosen row
 shell/modules/notifications/NotifCard.qml#card:TapHandler:1 # toasts never take the keyboard; Super+N opens the same in the centre
 shell/modules/notifications/NotifCard.qml#closeArea:MouseArea:1 # toasts never take the keyboard; Super+N opens the same in the centre
 shell/modules/notifications/ShortcutSheet.qml#sheet:MouseArea:1 # a scrim; Esc closes it
@@ -95,6 +95,7 @@ shell/modules/notifications/WifiList.qml#actArea:MouseArea:1 # Delete forgets or
 shell/modules/osd/Osd.qml#cardArea:MouseArea:1 # the OSD never takes the keyboard; every action has a hardware key or bind
 shell/modules/osd/Osd.qml#platterArea:MouseArea:1 # the OSD never takes the keyboard; every action has a hardware key or bind
 shell/modules/osd/Osd.qml#track:MouseArea:1 # the OSD never takes the keyboard; every action has a hardware key or bind
-shell/modules/overview/Overview.qml#win:MouseArea:1 # Mission Control: owned by another job, not audited here
-shell/modules/overview/Overview.qml#strip:MouseArea:1 # Mission Control: owned by another job, not audited here
-shell/modules/overview/Overview.qml#closeArea:MouseArea:1 # Mission Control: owned by another job, not audited here
+shell/modules/overview/Overview.qml#Lay:MouseArea:1 # Mission Control's + (a new space): Shift+→ past the last space moves the window to a new one; its digit twice goes there
+shell/modules/overview/Overview.qml#win:MouseArea:1 # Mission Control: arrows pick a window, Enter goes, Delete closes
+shell/modules/overview/OverviewCard.qml#grab:MouseArea:1 # Mission Control: arrows pick a window, Enter goes, Shift+arrows or Shift+digit move it to a space
+shell/modules/overview/OverviewSpace.qml#tile:MouseArea:1 # Mission Control: ↑ past the top row reaches the spaces, a digit shows one and twice goes there
