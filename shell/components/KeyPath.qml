@@ -48,6 +48,20 @@ QtObject {
         if (i < 0) { goHome(""); return true; }
         return i < s.length ? focusOn(s[i], forward) : true;
     }
+    function nearest(item) {
+        const all = [], shown = stops();
+        function visit(it) {
+            if (!it) return;
+            if (it === item || (it !== path.scope && it.activeFocusOnTab)) all.push(it);
+            for (const c of it.children) visit(c);
+        }
+        visit(scope);
+        const at = all.indexOf(item);
+        if (at < 0) return null;
+        for (let i = at + 1; i < all.length; i++) if (shown.indexOf(all[i]) >= 0) return all[i];
+        for (let i = at - 1; i >= 0; i--) if (shown.indexOf(all[i]) >= 0) return all[i];
+        return null;
+    }
     function goHome(text) {
         if (!home) return false;
         home.forceActiveFocus(Qt.OtherFocusReason);

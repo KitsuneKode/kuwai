@@ -20,6 +20,7 @@ Item {
     property bool loading: true
     property bool failed: false
     property string armed: ""
+    Keys.onEscapePressed: e => { if (cv.armed !== "") { cv.armed = ""; disarm.stop(); e.accepted = true; } else e.accepted = false; }
     Timer { id: disarm; interval: Theme.undoMs; onTriggered: cv.armed = "" }
     property string copied: ""
     Timer { id: copiedFor; interval: Theme.copiedMs; onTriggered: cv.copied = "" }
@@ -273,6 +274,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 height: Theme.sp(28); size: Theme.tSub
                                 text: cv.clearing === row.modelData.id ? "Clearing…" : cv.armed === row.modelData.id ? "Clear " + SystemStats.bytes(row.modelData.bytes) + "?" : "Clear"
+                                label: (cv.armed === row.modelData.id ? "Confirm clearing " : "Clear ") + row.modelData.label + ", " + SystemStats.bytes(row.modelData.bytes)
                                 enabled: !cv.clearing
                                 onClicked: cv.clear(row.modelData)
                             }
@@ -316,6 +318,7 @@ Item {
                                         visible: part.modelData.runnable
                                         height: Theme.sp(28); size: Theme.tSub
                                         text: cv.clearing === part.modelData.id ? "Pruning…" : cv.armed === part.modelData.id ? "Prune?" : "Prune"
+                                        label: (cv.armed === part.modelData.id ? "Confirm pruning " : "Prune ") + part.modelData.label
                                         enabled: !cv.clearing
                                         onClicked: cv.clear(part.modelData)
                                     }
@@ -324,6 +327,7 @@ Item {
                                         kind: "quiet"
                                         height: Theme.sp(28); size: Theme.tSub
                                         text: cv.copied === part.modelData.id ? "Copied" : "Copy command"
+                                        label: (cv.copied === part.modelData.id ? "Copied the command for " : "Copy the command for ") + part.modelData.label
                                         onClicked: cv.copy(part.modelData)
                                     }
                                 }
@@ -362,7 +366,7 @@ Item {
                     kind: "secondary"
                     text: "Review"
                     onClicked: if (Sweep.act("reviewProject", "reclaim", "")) Island.close()
-                    Accessible.name: "Review project build artefacts in Sweep"
+                    label: "Review project build artefacts in Sweep"
                 }
             }
         }

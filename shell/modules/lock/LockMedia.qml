@@ -107,7 +107,6 @@ Item {
             // Shown for the pointer, and for the keyboard while Tab is on one of them.
             property bool keyed: false
             opacity: over.hovered || keyed ? 1 : 0
-            visible: opacity > 0.01
             Behavior on opacity { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             Repeater {
                 model: ["previous", "toggle", "next"]

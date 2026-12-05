@@ -1520,8 +1520,18 @@ Item {
             Item {
                 id: hoverCard
                 focus: split.pinnedHoverKind !== ""
-                onFocusChanged: if (focus) forceActiveFocus()
+                onFocusChanged: if (focus) { forceActiveFocus(); if (hot < 0 && rows.length) hot = 0; }
                 Keys.onEscapePressed: e => { split.closeHoverCard(); e.accepted = true; }
+                Keys.onDeletePressed: e => {
+                    const r = hot >= 0 && hot < rows.length ? rows[hot] : null;
+                    if (isMin && r && r.minTarget) split.closeMinimized(r.minTarget);
+                    e.accepted = true;
+                }
+                Keys.onPressed: e => {
+                    if (!rows.length || (e.key !== Qt.Key_Home && e.key !== Qt.Key_End)) return;
+                    hot = e.key === Qt.Key_Home ? 0 : rows.length - 1;
+                    e.accepted = true;
+                }
                 Keys.onUpPressed: e => {
                     if (!rows.length) return;
                     hot = hot <= 0 ? rows.length - 1 : hot - 1;

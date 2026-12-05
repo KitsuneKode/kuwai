@@ -83,12 +83,33 @@ FocusScope {
         const to = Math.max(0, Math.min(pageFlick.contentHeight + pageFlick.bottomMargin - pageFlick.height, y - pageFlick.height * 0.3));
         if (Theme.reduceMotion) pageFlick.contentY = to;
         else { scrollTo.to = to; scrollTo.restart(); }
-        if (go) hit.pulse();
+        if (go) {
+            hit.pulse();
+            const stop = settings.firstStop(hit);
+            if (stop) stop.forceActiveFocus(Qt.TabFocusReason);
+        }
     }
+    function firstStop(it) {
+        if (!it || !it.visible || it.enabled === false) return null;
+        for (const c of it.children) {
+            if (!c.visible || c.enabled === false || c.opacity <= 0.01) continue;
+            if (c.activeFocusOnTab) return c;
+            const d = settings.firstStop(c);
+            if (d) return d;
+        }
+        return null;
+    }
+    function inPage(it) {
+        for (let p = it; p; p = p.parent) if (p === page) return true;
+        return false;
+    }
+    property KeyPath pagePath: KeyPath { scope: page; home: search }
     NumberAnimation { id: scrollTo; target: pageFlick; property: "contentY"; duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     function goTo(page) {
         const i = sections.findIndex(x => x.id === page);
+        const keyed = settings.inPage(settings.Window.window ? settings.Window.window.activeFocusItem : null);
         if (i >= 0) current = i;
+        if (keyed) Qt.callLater(() => settings.pagePath.enter(true));
         if (page) Island.settingsPage = "";
     }
     onInitialPageChanged: if (initialPage) { goTo(initialPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
@@ -106,9 +127,12 @@ FocusScope {
             search.forceActiveFocus(); search.selectAll(); event.accepted = true; return;
         }
         if (!search.activeFocus && !mods && event.text.length === 1 && event.text > " " && event.text !== "\u007f") {
-            search.forceActiveFocus(); search.insert(search.cursorPosition, event.text); event.accepted = true; return;
+            const into = page.item && page.item.typeTarget ? page.item.typeTarget : search;
+            into.forceActiveFocus(); into.insert(into.cursorPosition, event.text); event.accepted = true; return;
         }
-        if (event.key === Qt.Key_Down) current = (current + 1) % sections.length;
+        const held = settings.Window.window ? settings.Window.window.activeFocusItem : null;
+        if ((event.key === Qt.Key_Down || event.key === Qt.Key_Up) && settings.inPage(held)) settings.pagePath.step(held, event.key === Qt.Key_Down);
+        else if (event.key === Qt.Key_Down) current = (current + 1) % sections.length;
         else if (event.key === Qt.Key_Up) current = (current + sections.length - 1) % sections.length;
         else if (event.key === Qt.Key_PageDown) pageFlick.contentY = Math.min(Math.max(0, pageFlick.contentHeight + pageFlick.bottomMargin - pageFlick.height), pageFlick.contentY + pageFlick.height * 0.85);
         else if (event.key === Qt.Key_PageUp) pageFlick.contentY = Math.max(0, pageFlick.contentY - pageFlick.height * 0.85);
@@ -171,6 +195,8 @@ FocusScope {
             }
             TextInput {
                 id: search
+                focus: true
+                activeFocusOnTab: true
                 anchors { left: searchGlyph.right; right: clearSearch.visible ? clearSearch.left : parent.right; leftMargin: 7; rightMargin: 8; verticalCenter: parent.verticalCenter }
                 color: Theme.textPrimary
                 selectionColor: Qt.alpha(Theme.accent, 0.5)
@@ -269,12 +295,18 @@ FocusScope {
             spacing: 2
             Accessible.role: Accessible.PageTabList
             Accessible.name: "Settings"
+            activeFocusOnTab: !settings.query
+            Keys.onPressed: e => {
+                if (e.key === Qt.Key_Home || e.key === Qt.Key_End) { settings.current = e.key === Qt.Key_Home ? 0 : settings.sections.length - 1; e.accepted = true; }
+                else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { if (settings.pagePath.enter(true)) e.accepted = true; }
+            }
 
             AccountRow {
                 id: meRow
                 width: parent.width
                 on: settings.current === 0
                 onPicked: settings.current = 0
+                FocusRing { focusOf: sideCol; visible: shown && meRow.on }
             }
             Item { width: 1; height: Theme.s2 }
             Repeater {
@@ -303,6 +335,7 @@ FocusScope {
                     wrapMode: Text.Wrap; maximumLineCount: 2
                     text: item.modelData.label; size: Theme.tBody; weight: Theme.wMedium; color: item.on ? Theme.textPrimary : Theme.textSecondary }
                     MouseArea { id: itemArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: settings.current = item.at }
+                    FocusRing { focusOf: sideCol; visible: shown && item.on }
                     Accessible.role: Accessible.PageTab
                     Accessible.name: item.modelData.label
                     Accessible.selected: item.on
@@ -1158,7 +1191,7 @@ FocusScope {
                 }
                 SettingsRow {
                     label: "Past meetings"; detail: "Transcripts, summaries, and action items"
-                    Button { height: Theme.sp(30); size: Theme.tSub; text: "Open"; onClicked: { Meeting.startView = "past"; Island.open("meeting", Island.screen, "pointer", "island"); } }
+                    Button { height: Theme.sp(30); size: Theme.tSub; text: "Open"; onClicked: { Meeting.startView = "past"; Island.open("meeting", Island.screen, Island.via, "island"); } }
                 }
             }
             SettingsGroup {
@@ -1402,7 +1435,7 @@ FocusScope {
                         }
                         Button {
                             height: Theme.sp(30); size: Theme.tSub; text: "More…"
-                            onClicked: Island.open("theme", Island.screen, "pointer")
+                            onClicked: Island.open("theme", Island.screen, Island.via)
                         }
                     }
                 }
@@ -1475,7 +1508,7 @@ FocusScope {
                         id: remRow
                         required property var modelData
                         label: modelData.text; detail: Reminders.when(modelData.at)
-                        Button { height: Theme.sp(30); size: Theme.tSub; text: "Remove"; onClicked: Reminders.cancel(remRow.modelData.id) }
+                        Button { height: Theme.sp(30); size: Theme.tSub; text: "Remove"; label: "Remove " + remRow.modelData.text; onClicked: Reminders.cancel(remRow.modelData.id) }
                     }
                 }
             }
@@ -1491,7 +1524,7 @@ FocusScope {
                         id: alRow
                         required property var modelData
                         label: modelData.label; detail: Dates.weekdayTime(modelData.at)
-                        Button { height: Theme.sp(30); size: Theme.tSub; text: "Remove"; onClicked: Alarms.cancel(alRow.modelData.id) }
+                        Button { height: Theme.sp(30); size: Theme.tSub; text: "Remove"; label: "Remove " + alRow.modelData.label; onClicked: Alarms.cancel(alRow.modelData.id) }
                     }
                 }
                 SettingsRow {
@@ -1604,7 +1637,7 @@ FocusScope {
                 }
                 SettingsRow {
                     label: "Trusted packages"; detail: Updates.trusted.length ? Updates.trusted.join(", ") : "None yet"
-                    Button { height: Theme.sp(30); size: Theme.tSub; visible: Updates.trusted.length > 0; text: "Open Software Update"; onClicked: Island.open("updates", Island.screen, "pointer", "island") }
+                    Button { height: Theme.sp(30); size: Theme.tSub; visible: Updates.trusted.length > 0; text: "Open Software Update"; onClicked: Island.open("updates", Island.screen, Island.via, "island") }
                 }
             }
         }

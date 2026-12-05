@@ -338,6 +338,7 @@ Item {
                     inputMethodHints: pairingCard.prompt.kind === "passkey" ? Qt.ImhDigitsOnly : Qt.ImhNoAutoUppercase
                     validator: pairingCard.prompt.kind === "passkey" ? passkeyVal : null
                     onAccepted: if (pairingCard.inputValid) bt.replyPairing(true, text)
+                    takesEscape: true
                     onEscaped: bt.dismissPairing()
                     RegularExpressionValidator { id: passkeyVal; regularExpression: /^\d{0,6}$/ }
                 }

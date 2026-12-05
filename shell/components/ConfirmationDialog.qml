@@ -82,7 +82,12 @@ QC.Dialog {
         }
     }
     property Item prevFocus: null
-    onOpened: { prevFocus = sheet.Window.window ? sheet.Window.window.activeFocusItem : null; cancelBtn.forceActiveFocus(); }
-    onClosed: if (prevFocus && prevFocus.visible) prevFocus.forceActiveFocus()
+    property Item returnFocus: null
+    onAboutToShow: { const w = dialog.parent ? dialog.parent.Window.window : null; prevFocus = w ? w.activeFocusItem : null; }
+    onOpened: cancelBtn.forceActiveFocus(Qt.TabFocusReason)
+    onClosed: {
+        const to = prevFocus && prevFocus.visible ? prevFocus : returnFocus && returnFocus.visible ? returnFocus : null;
+        if (to) to.forceActiveFocus(Qt.TabFocusReason);
+    }
     onAccepted: confirmed()
 }

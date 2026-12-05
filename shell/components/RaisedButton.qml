@@ -18,6 +18,7 @@ Item {
     property string iconStyle: "bold"
     property string kind: "primary"      // primary · secondary · danger
     property bool enabled: true
+    property string label: ""
     property int size: Theme.tBody
     signal clicked()
 
@@ -109,7 +110,7 @@ Item {
     // Keyboard and screen readers: Tab reaches it, Space/Enter presses it.
     activeFocusOnTab: b.enabled
     Accessible.role: Accessible.Button
-    Accessible.name: b.text
+    Accessible.name: b.label || b.text
     Accessible.onPressAction: if (b.enabled) b.clicked()
     Keys.onPressed: e => { if (b.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { b.clicked(); e.accepted = true; } }
     FocusRing { cornerRadius: b.radius }

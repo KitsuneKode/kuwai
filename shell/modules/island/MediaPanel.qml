@@ -24,6 +24,9 @@ import qs.services
 FocusScope {
     id: np
     focus: true
+    Accessible.role: Accessible.Grouping
+    Accessible.name: Island.titleOf("media")
+    Accessible.description: np.p ? (Media.title(np.p) || "Unknown") + ". Space plays or pauses, Left and Right seek, N and P skip" : "Nothing playing"
     implicitWidth: Theme.textScale > 1.4 ? Theme.panelM : Theme.panelS
     implicitHeight: 212 + titleSpill + Theme.sp(48) - 48 + (Island.via === "key" && np.p ? Theme.sp(30) : 0)
     readonly property real titleSpill: Math.max(0, titles.height - art.height)
@@ -43,7 +46,7 @@ FocusScope {
         case "loop": return { g: loop === MprisLoopState.Track ? "repeat-once" : "repeat", tip: loop === MprisLoopState.Track ? "Repeat one" : "Repeat", show: !none && p.loopSupported,
                               on: !none && loop !== MprisLoopState.None, ok: !none && p.canControl, size: Theme.glyphM, act: () => np.cycleLoop() };
         default: return { g: "headphones", tip: "Plays on " + (PwState.defaultSink ? (PwState.defaultSink.nickname || PwState.defaultSink.description) : "…"), show: true, ok: true, size: Theme.glyphM,
-                          act: () => { Island.close(); Notifs.toggleCenter("sound", "pointer", Island.screen); } };
+                          act: how => { Island.close(); Notifs.toggleCenter("sound", how || "pointer", Island.screen); } };
         }
     }
     function nudge(s) { if (p && p.canSeek && Media.length > 0) Media.seekTo((Media.position + s) / Media.length); }
@@ -364,7 +367,7 @@ FocusScope {
         readonly property var b: np.button(kind, np.p, np.p ? np.p.isPlaying : false, np.p ? np.p.shuffle : false, np.p ? np.p.loopState : 0)
         visible: b.show || kind === "shuffle" || kind === "loop"
         enabled: b.show
-        Accessible.ignored: !b.show
+        Accessible.ignored: true
         width: Theme.sp(b.big ? 48 : 36); height: Theme.sp(48)
         opacity: !b.show ? 0 : b.ok ? 1 : 0.3
         Rectangle {
@@ -374,10 +377,15 @@ FocusScope {
             color: btnArea.containsMouse ? Theme.ghostHover : btn.b.on ? Qt.alpha(np.tint, 0.18) : "transparent"
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             activeFocusOnTab: btn.b.ok
-            Keys.onSpacePressed: btn.b.act()
-            Keys.onReturnPressed: btn.b.act()
-            Keys.onEnterPressed: btn.b.act()
+            Keys.onSpacePressed: btn.b.act("key")
+            Keys.onReturnPressed: btn.b.act("key")
+            Keys.onEnterPressed: btn.b.act("key")
             FocusRing {}
+            Accessible.ignored: !btn.b.show
+            Accessible.role: Accessible.Button
+            Accessible.name: btn.b.tip
+            Accessible.description: btn.b.on ? "On" : ""
+            Accessible.onPressAction: if (btn.b.ok) btn.b.act("key")
         }
         Icon {
             anchors.centerIn: parent
@@ -394,11 +402,7 @@ FocusScope {
             width: 4; height: 4; radius: 2
             color: np.tint
         }
-        MouseArea { id: btnArea; anchors.fill: parent; enabled: btn.b.ok; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: btn.b.act() }
-        Accessible.role: Accessible.Button
-        Accessible.name: btn.b.tip
-        Accessible.description: btn.b.on ? "On" : ""
-        Accessible.onPressAction: if (btn.b.ok) btn.b.act()
-        Tip { text: btn.b.tip; shown: btnArea.containsMouse; below: true }
+        MouseArea { id: btnArea; anchors.fill: parent; enabled: btn.b.ok; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: btn.b.act("pointer") }
+        Tip { text: btn.b.tip; shown: btnArea.containsMouse || face.activeFocus; below: true }
     }
 }

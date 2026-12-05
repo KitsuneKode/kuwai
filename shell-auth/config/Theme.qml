@@ -41,6 +41,9 @@ Singleton {
     readonly property int r2: 12
     readonly property int r3: 18
     readonly property int r4: 26
+    readonly property color focusRing: Qt.rgba(1, 1, 1, contrast ? 0.92 : 0.6)
+    readonly property int focusRingW: 2
+    readonly property int focusRingGap: 3
 
     readonly property int tCaption: 11
     readonly property int tFootnote: 12

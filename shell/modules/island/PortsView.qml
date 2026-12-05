@@ -6,6 +6,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/ports.mjs" as P
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: pv
@@ -36,6 +37,10 @@ FocusScope {
     implicitHeight: phase === "ready" ? topY + list.height : topY + stage.height
     height: implicitHeight
     focus: true
+    activeFocusOnTab: true
+    Accessible.role: Accessible.List
+    Accessible.name: "Open ports"
+    FocusRing { cornerRadius: Theme.r2 }
 
     Component.onCompleted: Ports.watch()
     Component.onDestruction: Ports.unwatch()
@@ -48,12 +53,16 @@ FocusScope {
         loops: Animation.Infinite
     }
 
-    function move(by) {
-        if (Ports.count === 0) return;
+    function moveTo(at) {
+        if (at < 0 || at >= Ports.count) return;
         keyboard = true;
-        const at = Math.max(0, Math.min(Ports.count - 1, (selIndex < 0 ? (by > 0 ? -1 : Ports.count) : selIndex) + by));
+        if (pv.Window.activeFocusItem !== pv) pv.forceActiveFocus(Qt.TabFocusReason);
         selKey = Ports.shown[at];
         list.positionViewAtIndex(at, ListView.Contain);
+    }
+    function move(by) {
+        if (Ports.count === 0) return;
+        moveTo(Math.max(0, Math.min(Ports.count - 1, (selIndex < 0 ? (by > 0 ? -1 : Ports.count) : selIndex) + by)));
     }
 
     function act(action) {
@@ -68,8 +77,9 @@ FocusScope {
 
     Keys.onPressed: e => {
         Island.noteKey();
-        if (e.key === Qt.Key_Down) move(1);
-        else if (e.key === Qt.Key_Up) move(-1);
+        const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
+        if (plain && Nav.navigates(e.key) && Ports.count > 0) moveTo(Nav.move(e.key, selIndex, Ports.count, { page: Math.max(1, Math.floor(list.height / pv.rowH) - 1) }));
+        else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && plain && pv.Window.activeFocusItem === pv && selIndex >= 0) openSel();
         else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && pv.phase === "ready" && selIndex >= 0) act((e.modifiers & Qt.ShiftModifier) ? "force" : "stop");
         else if (e.key === Qt.Key_O && (e.modifiers & Qt.ControlModifier)) openSel();
         else if (e.key === Qt.Key_Escape && Ports.armedKey !== "") { Ports.armedKey = ""; Ports.armedAction = ""; }
@@ -110,7 +120,11 @@ FocusScope {
                 }
                 Accessible.role: Accessible.Button
                 Accessible.name: "Sort by port"
+                Accessible.description: Ports.sortKey === "port" ? (Ports.sortDir < 0 ? "sorted descending" : "sorted ascending") : ""
                 Accessible.onPressAction: Ports.chooseSort("port")
+                activeFocusOnTab: true
+                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Ports.chooseSort("port"); e.accepted = true; } }
+                FocusRing { cornerRadius: Theme.r1 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Ports.chooseSort("port") }
             }
             Item { width: pv.scopeW; height: parent.height }
@@ -125,7 +139,11 @@ FocusScope {
                 Tip { text: "100% is the whole machine busy"; shown: portsCpuHover.hovered; below: true }
                 Accessible.role: Accessible.Button
                 Accessible.name: "Sort by CPU"
+                Accessible.description: Ports.sortKey === "cpu" ? (Ports.sortDir < 0 ? "sorted descending" : "sorted ascending") : ""
                 Accessible.onPressAction: Ports.chooseSort("cpu")
+                activeFocusOnTab: true
+                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Ports.chooseSort("cpu"); e.accepted = true; } }
+                FocusRing { cornerRadius: Theme.r1 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Ports.chooseSort("cpu") }
             }
             Item {
@@ -137,7 +155,11 @@ FocusScope {
                 }
                 Accessible.role: Accessible.Button
                 Accessible.name: "Sort by memory"
+                Accessible.description: Ports.sortKey === "memory" ? (Ports.sortDir < 0 ? "sorted descending" : "sorted ascending") : ""
                 Accessible.onPressAction: Ports.chooseSort("memory")
+                activeFocusOnTab: true
+                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Ports.chooseSort("memory"); e.accepted = true; } }
+                FocusRing { cornerRadius: Theme.r1 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Ports.chooseSort("memory") }
             }
         }
@@ -254,11 +276,16 @@ FocusScope {
             readonly property bool lit: pv.hoverRow === row || (pv.keyboard && pv.selKey === key)
             readonly property bool armed: Ports.armedKey === key
             readonly property bool stuck: P.noteWarns(note)
-            readonly property bool offered: !Ports.busy && (lit || armed || stuck)
+            readonly property bool holdsKeys: {
+                for (let p = row.Window.activeFocusItem; p; p = p.parent) if (p === row) return true;
+                return false;
+            }
+            readonly property bool offered: !Ports.busy && (lit || armed || stuck || holdsKeys)
             width: list.width
             height: pv.rowH
             clip: true
             Accessible.role: Accessible.ListItem
+            Accessible.selected: pv.keyboard && pv.selKey === key
             Accessible.name: title + ", port " + port + ", " + (cpu < 0 ? "" : Math.round(cpu) + "% CPU, ") + memText + (scope === "lan" ? ", on this network" : ", local")
 
             ListRow {
@@ -378,6 +405,7 @@ FocusScope {
                                 size: Theme.tFootnote
                                 kind: "quiet"
                                 text: "Open"
+                                label: "Open " + row.title + " on port " + row.port
                                 onClicked: Ports.openUrl(row.port, row.host)
                             }
                         }
@@ -388,7 +416,7 @@ FocusScope {
                             size: Theme.tFootnote
                             kind: row.armed ? "danger" : "secondary"
                             text: row.armed ? "Stop?" : "Stop"
-                            Accessible.name: row.armed ? "Confirm stopping " + row.title + " on port " + row.port : "Stop " + row.title + " on port " + row.port
+                            label: row.armed ? "Confirm stopping " + row.title + " on port " + row.port : "Stop " + row.title + " on port " + row.port
                             onClicked: Ports.press(row.key, "stop", row.title)
                         }
                     }

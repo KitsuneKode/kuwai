@@ -50,7 +50,7 @@ Item {
                 GradientStop { position: 1.0; color: b.enabled && b.solid ? Qt.darker(face.base, 1.10) : face.base }
             }
             border.width: 1
-            border.color: b.activeFocus ? Theme.accent : (b.solid ? Qt.darker(b.fill, 1.18) : Theme.edge(3))
+            border.color: b.solid ? Qt.darker(b.fill, 1.18) : Theme.edge(3)
             Rectangle {
                 visible: b.enabled
                 anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: Math.max(4, b.radius * 0.55); rightMargin: Math.max(4, b.radius * 0.55); topMargin: 1 }
@@ -91,5 +91,6 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: b.text
     Accessible.onPressAction: if (b.enabled) b.clicked()
+    FocusRing { cornerRadius: b.radius }
     Keys.onPressed: e => { if (b.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { b.clicked(); e.accepted = true; } }
 }

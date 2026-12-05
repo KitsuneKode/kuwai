@@ -179,6 +179,12 @@ FocusScope {
             font.pixelSize: Theme.sp(Theme.glyphM)
             color: Theme.textPrimary
             selectionColor: Qt.alpha(Theme.accent, 0.4)
+            Accessible.role: Accessible.EditableText
+            Accessible.name: "Search shortcuts, apps, features and modes"
+            Accessible.description: {
+                const r = pal.rows[pal.current];
+                return r && !r.header ? String(r.text || r.name || "") + (pal.chip !== "All" ? ", in " + pal.chip : "") : pal.chip !== "All" ? "In " + pal.chip : "";
+            }
             onTextChanged: pal.query = text
             Keys.onPressed: event => {
                 Island.noteKey();
@@ -188,8 +194,10 @@ FocusScope {
                 else if (k === Qt.Key_Up) pal.move(-1);
                 else if (k === Qt.Key_PageDown) pal.page(1);
                 else if (k === Qt.Key_PageUp) pal.page(-1);
+                else if ((k === Qt.Key_Tab || k === Qt.Key_Backtab) && pal.chips.length <= 1) return;
                 else if (k === Qt.Key_Tab) pal.stepChip(1);
                 else if (k === Qt.Key_Backtab) pal.stepChip(-1);
+                else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && pal.empty) pal.retry();
                 else if (ctrl && k === Qt.Key_E) pal.edit(pal.rows[pal.current]);
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter) pal.run(pal.rows[pal.current]);
                 else if (k === Qt.Key_Escape) { if (text) text = ""; else if (pal.chip !== "All") pal.chip = "All"; else Island.back(); }

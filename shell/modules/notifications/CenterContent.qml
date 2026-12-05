@@ -118,7 +118,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 model: content.order.map(id => content.sections[id])
                 current: content.center.tab
-                onPicked: id => { Notifs.centerTab = id; search.forceActiveFocus(); }
+                onPicked: id => { Notifs.centerTab = id; if (!tabs.activeFocus) search.forceActiveFocus(); }
             }
         }
     }
@@ -159,6 +159,11 @@ Item {
         TextInput {
             id: search
             anchors { left: searchGlyph.right; right: clearSearch.left; top: parent.top; bottom: parent.bottom; leftMargin: 9; rightMargin: 6 }
+            focus: true
+            activeFocusOnTab: !content.searchTucked
+            readonly property string hint: ({ notifications: "Search notifications", sound: "Search sound", controls: "Search controls" })[content.center.tab] || "Search"
+            Accessible.role: Accessible.EditableText
+            Accessible.name: hint
             verticalAlignment: TextInput.AlignVCenter
             onTextChanged: {
                 content.center.query = text;
@@ -181,7 +186,7 @@ Item {
                 width: parent.width
                 elide: Text.ElideRight
                 anchors.verticalCenter: parent.verticalCenter
-                text: ({ notifications: "Search notifications", sound: "Search sound", controls: "Search controls" })[content.center.tab] || "Search"
+                text: search.hint
                 size: Theme.tBody
                 color: Theme.textTertiary
             }
@@ -205,6 +210,8 @@ Item {
                     sheet.open = !sheet.open;
                 } else if (sheet.open && k === Qt.Key_Escape) {
                     sheet.open = false;
+                } else if (sheet.open) {
+                    sheet.scroll(k);
                 } else if (ctrl && k === Qt.Key_D) {
                     Notifs.toggleUserDnd();
                 } else if (ctrl && shift && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && content.center.tab === "notifications") {
@@ -388,35 +395,18 @@ Item {
                 color: helpArea.containsMouse ? Theme.textSecondary : Theme.textTertiary
             }
         }
-        Row {
-            id: settingsRow
+        Ui.Button {
+            id: settingsBtn
             anchors.right: helpRow.left
-            anchors.rightMargin: Theme.s4
+            anchors.rightMargin: Theme.s2
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 5
-            opacity: settingsArea.containsMouse ? 1 : 0.85
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                color: settingsArea.containsMouse ? Theme.textSecondary : Theme.textTertiary
-                name: "gear-six"
-                size: Theme.sp(Theme.tFootnote)
-            }
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "Settings"
-                size: Theme.tFootnote
-                color: settingsArea.containsMouse ? Theme.textSecondary : Theme.textTertiary
-            }
-        }
-        MouseArea {
-            id: settingsArea
-            anchors { fill: settingsRow; leftMargin: -Theme.s1; rightMargin: -Theme.s1; topMargin: -Theme.s2; bottomMargin: -Theme.s2 }
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
+            height: Theme.sp(26)
+            kind: "quiet"
+            icon: "gear-six"
+            size: Theme.tFootnote
+            text: "Settings"
+            label: "Open " + ((content.sections[content.center.tab] || content.sections.notifications).label) + " settings"
             onClicked: Island.openSettings(content.settingsPage)
-            Accessible.role: Accessible.Button
-            Accessible.name: "Settings"
-            Accessible.onPressAction: Island.openSettings(content.settingsPage)
         }
         MouseArea {
             id: helpArea

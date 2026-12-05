@@ -14,6 +14,15 @@ Item {
     property bool isLast: false
     property bool animateIn: false
     property bool editing: false
+    signal editDone()
+    function commitEdit(event) {
+        if (event.modifiers & Qt.ShiftModifier) { event.accepted = false; return; }
+        event.accepted = true;
+        const t = editor.text.trim();
+        root.editing = false;
+        root.editDone();
+        if (t !== "" && t !== root.msg.text) OllamaService.editAndResend(root.msgIndex, t);
+    }
 
     readonly property bool isUser: msg.role === "user"
     readonly property var parts: msg.parts || []
@@ -166,14 +175,11 @@ Item {
                 color: Theme.textPrimary
                 font.family: Theme.fontText
                 font.pixelSize: 15
-                Keys.onReturnPressed: event => {
-                    if (event.modifiers & Qt.ShiftModifier) { event.accepted = false; return; }
-                    event.accepted = true;
-                    const t = editor.text.trim();
-                    root.editing = false;
-                    if (t !== "" && t !== root.msg.text) OllamaService.editAndResend(root.msgIndex, t);
-                }
-                Keys.onEscapePressed: event => { event.accepted = true; root.editing = false; }
+                Accessible.role: Accessible.EditableText
+                Accessible.name: "Edit message"
+                Keys.onEnterPressed: event => root.commitEdit(event)
+                Keys.onReturnPressed: event => root.commitEdit(event)
+                Keys.onEscapePressed: event => { event.accepted = true; root.editing = false; root.editDone(); }
             }
         }
 
@@ -181,11 +187,12 @@ Item {
             visible: root.isUser && !root.editing
             anchors.right: parent.right
             spacing: 2
-            opacity: hover.hovered ? 1 : 0
+            opacity: hover.hovered || uCopy.activeFocus || uFork.activeFocus || uEdit.activeFocus ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
-            MessageAction { icon: root.copied ? "check" : "copy"; tip: root.copied ? "Copied" : "Copy"; onClicked: root.copyText() }
-            MessageAction { icon: "git-branch"; tip: "Fork from here"; visible: !OllamaService.busyHere; onClicked: OllamaService.forkAt(root.msgIndex) }
+            MessageAction { id: uCopy; icon: root.copied ? "check" : "copy"; tip: root.copied ? "Copied" : "Copy"; onClicked: root.copyText() }
+            MessageAction { id: uFork; icon: "git-branch"; tip: "Fork from here"; visible: !OllamaService.busyHere; onClicked: OllamaService.forkAt(root.msgIndex) }
             MessageAction {
+                id: uEdit
                 icon: "pencil-simple"
                 tip: "Edit"
                 visible: !OllamaService.busyHere
@@ -552,12 +559,12 @@ Item {
         Row {
             visible: !root.isUser && !root.isStreaming && (root.plainText !== "" || root.msg.status === "interrupted")
             spacing: 2
-            opacity: root.isLast || hover.hovered ? 1 : 0
+            opacity: root.isLast || hover.hovered || aCopy.activeFocus || aRetry.activeFocus || aFork.activeFocus ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
 
-            MessageAction { icon: root.copied ? "check" : "copy"; tip: root.copied ? "Copied" : "Copy"; visible: root.plainText !== ""; onClicked: root.copyText() }
-            MessageAction { icon: "arrow-clockwise"; tip: "Retry"; visible: !OllamaService.busyHere; onClicked: OllamaService.regenerate(root.msgIndex) }
-            MessageAction { icon: "git-branch"; tip: "Fork from here"; visible: !OllamaService.busyHere && root.msgIndex >= 0; onClicked: OllamaService.forkAt(root.msgIndex) }
+            MessageAction { id: aCopy; icon: root.copied ? "check" : "copy"; tip: root.copied ? "Copied" : "Copy"; visible: root.plainText !== ""; onClicked: root.copyText() }
+            MessageAction { id: aRetry; icon: "arrow-clockwise"; tip: "Retry"; visible: !OllamaService.busyHere; onClicked: OllamaService.regenerate(root.msgIndex) }
+            MessageAction { id: aFork; icon: "git-branch"; tip: "Fork from here"; visible: !OllamaService.busyHere && root.msgIndex >= 0; onClicked: OllamaService.forkAt(root.msgIndex) }
             Label {
                 text: [OllamaService.modelLabel(root.msg.model),
                        root.msg.startedAt && root.msg.endedAt > root.msg.startedAt

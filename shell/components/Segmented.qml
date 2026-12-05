@@ -15,6 +15,13 @@ Rectangle {
 
     property var options: []
     property string current: ""
+    property string label: ""
+    readonly property string rowLabel: {
+        if (seg.label) return seg.label;
+        for (let p = seg.parent, k = 0; p && k < 4; p = p.parent, k++)
+            if (typeof p.label === "string" && p.label) return p.label;
+        return "";
+    }
     signal picked(string id)
 
     readonly property int pad: 4
@@ -45,7 +52,7 @@ Rectangle {
         valueRole: "id"
         currentIndex: seg.options.findIndex(o => o.id === seg.current)
         font.pixelSize: Math.round(Theme.tBody * Theme.textScale)
-        Accessible.name: "Choose section"
+        Accessible.name: seg.rowLabel || "Choose section"
         onActivated: seg.picked(currentValue)
         background: Item {}
         contentItem: Label {
@@ -209,15 +216,17 @@ Rectangle {
     }
 
     // Keyboard and screen readers: a tab bar; ←→ move between its options.
-    activeFocusOnTab: true
+    activeFocusOnTab: !seg.compact
     Accessible.role: Accessible.PageTabList
-    Accessible.name: (seg.options.find(o => o.id === seg.current) || {}).label || ""
-    Keys.onPressed: e => {
-        const ids = seg.options.map(o => o.id), i = ids.indexOf(seg.current);
-        if (e.key === Qt.Key_Right && i < ids.length - 1) seg.picked(ids[i + 1]);
-        else if (e.key === Qt.Key_Left && i > 0) seg.picked(ids[i - 1]);
-        else return;
-        e.accepted = true;
+    Accessible.name: seg.rowLabel || (seg.options.find(o => o.id === seg.current) || {}).label || ""
+    Accessible.description: seg.rowLabel ? (seg.options.find(o => o.id === seg.current) || {}).label || "" : ""
+    property ListKeys keys: ListKeys {
+        axis: "horizontal"
+        activate: false
+        count: seg.options.length
+        current: seg.options.findIndex(o => o.id === seg.current)
+        onMoved: i => seg.picked(seg.options[i].id)
     }
+    Keys.onPressed: e => { if (seg.keys.handle(e) || e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) e.accepted = true; }
     FocusRing {}
 }

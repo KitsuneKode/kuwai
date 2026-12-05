@@ -17,6 +17,14 @@ FocusScope {
     property real sheen: 0
     property int hoverIndex: -1
     property int appHoverIndex: -1
+    property int appKeyIndex: -1
+    property string lastKey: ""
+    property bool openedByKeys: false
+    function openApp(key, byKeys) {
+        st.lastKey = key;
+        st.openedByKeys = byKeys;
+        ScreenTime.openApp(key);
+    }
 
     implicitWidth: parent ? parent.width : Theme.panelM
     implicitHeight: Math.min(bodyCol.implicitHeight, Math.max(Theme.sp(180), st.maxHeight))
@@ -32,7 +40,16 @@ FocusScope {
             Island.innerBackLabel = "";
         }
     }
-    onInAppDetailChanged: syncInnerBack()
+    onInAppDetailChanged: {
+        syncInnerBack();
+        if (inAppDetail && openedByKeys) Qt.callLater(() => backBtn.forceActiveFocus(Qt.TabFocusReason));
+        else if (!inAppDetail && openedByKeys) Qt.callLater(() => {
+            const at = ScreenTime.rows.slice(0, 12).findIndex(r => r.key === st.lastKey);
+            st.appKeyIndex = Math.max(0, at);
+            if (appListCol.visible) appListCol.forceActiveFocus(Qt.TabFocusReason);
+            st.openedByKeys = false;
+        });
+    }
     onVisibleChanged: syncInnerBack()
     Component.onCompleted: { ScreenTime.watch(); syncInnerBack(); }
     Component.onDestruction: {
@@ -299,14 +316,15 @@ FocusScope {
                                 enabled: kpiCell.modelData.interactive
                                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                 onClicked: ScreenTime.toggleAgents()
-                                Accessible.role: Accessible.CheckBox
-                                Accessible.name: kpiCell.modelData.label + " " + kpiCell.modelData.value
-                                Accessible.checked: kpiCell.activeToggle
-                                Accessible.onPressAction: if (enabled) ScreenTime.toggleAgents()
                             }
+                            activeFocusOnTab: kpiCell.modelData.interactive
+                            Keys.onPressed: e => { if (kpiCell.modelData.interactive && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { ScreenTime.toggleAgents(); e.accepted = true; } }
+                            FocusRing { cornerRadius: Theme.r1 }
                             Accessible.role: kpiCell.modelData.interactive ? Accessible.CheckBox : Accessible.StaticText
                             Accessible.name: kpiCell.modelData.label + " " + kpiCell.modelData.value
+                            Accessible.checkable: kpiCell.modelData.interactive
                             Accessible.checked: kpiCell.activeToggle
+                            Accessible.onPressAction: if (kpiCell.modelData.interactive) ScreenTime.toggleAgents()
                         }
                     }
                 }
@@ -444,6 +462,24 @@ FocusScope {
                             spacing: ScreenTime.mode === "week" ? Theme.s2 : Theme.s1 / 2
                             readonly property int count: Math.max(1, ScreenTime.chart.bars.length)
                             readonly property real cellW: Math.max(Theme.s1, (width - spacing * (count - 1)) / count)
+                            readonly property var bars: ScreenTime.chart.bars
+                            activeFocusOnTab: ScreenTime.mode === "week" && bars.length > 0
+                            Accessible.role: Accessible.List
+                            Accessible.name: "Days this week"
+                            Accessible.description: st.hoverIndex >= 0 && bars[st.hoverIndex] ? bars[st.hoverIndex].tip : ""
+                            onActiveFocusChanged: {
+                                if (activeFocus && st.hoverIndex < 0) st.hoverIndex = bars.length - 1;
+                                else if (!activeFocus) st.hoverIndex = -1;
+                            }
+                            property ListKeys keys: ListKeys {
+                                axis: "horizontal"
+                                count: barsRow.bars.length
+                                current: st.hoverIndex
+                                skip: i => !barsRow.bars[i] || barsRow.bars[i].date === ""
+                                onMoved: i => st.hoverIndex = i
+                                onActivated: i => ScreenTime.selectDate(barsRow.bars[i].date)
+                            }
+                            Keys.onPressed: e => { if (keys.handle(e)) e.accepted = true; }
 
                             Repeater {
                                 model: ScreenTime.chart.bars
@@ -471,11 +507,13 @@ FocusScope {
                                         enabled: ScreenTime.mode === "week" && barSlot.modelData.date !== ""
                                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                         onClicked: ScreenTime.selectDate(barSlot.modelData.date)
-                                        Accessible.role: Accessible.Button
-                                        Accessible.name: barSlot.modelData.tip
-                                        Accessible.onPressAction: if (enabled) ScreenTime.selectDate(barSlot.modelData.date)
                                     }
-                                    Tip { text: barSlot.modelData.tip; shown: barHover.hovered }
+                                    Accessible.role: Accessible.ListItem
+                                    Accessible.name: barSlot.modelData.tip
+                                    Accessible.selected: barsRow.activeFocus && st.hoverIndex === barSlot.index
+                                    Accessible.onPressAction: if (ScreenTime.mode === "week" && barSlot.modelData.date !== "") ScreenTime.selectDate(barSlot.modelData.date)
+                                    Tip { text: barSlot.modelData.tip; shown: barHover.hovered || (barsRow.activeFocus && st.hoverIndex === barSlot.index) }
+                                    FocusRing { focusOf: barsRow; visible: shown && st.hoverIndex === barSlot.index; cornerRadius: Theme.r1 / 2 }
 
                                     Rectangle {
                                         anchors.fill: parent
@@ -607,12 +645,26 @@ FocusScope {
                 visible: !st.inAppDetail && st.view === "ready" && ScreenTime.categories.length > 0
                 width: parent.width
                 spacing: Theme.s2
+                property int cursor: -1
+                activeFocusOnTab: true
+                Accessible.role: Accessible.List
+                Accessible.name: "Categories"
+                onActiveFocusChanged: if (activeFocus && cursor < 0) cursor = Math.max(0, ScreenTime.categories.findIndex(c => c.id === ScreenTime.categoryFilter))
+                property ListKeys keys: ListKeys {
+                    axis: "horizontal"
+                    count: ScreenTime.categories.length
+                    current: catFlow.cursor
+                    onMoved: i => catFlow.cursor = i
+                    onActivated: i => ScreenTime.toggleCategory(ScreenTime.categories[i].id)
+                }
+                Keys.onPressed: e => { if (keys.handle(e)) e.accepted = true; }
 
                 Repeater {
                     model: ScreenTime.categories
                     Rectangle {
                         id: chip
                         required property var modelData
+                        required property int index
                         readonly property bool selected: ScreenTime.categoryFilter === modelData.id
                         readonly property color tone: st.toneColor(modelData.tone)
                         height: Theme.sp(26)
@@ -637,8 +689,11 @@ FocusScope {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: ScreenTime.toggleCategory(chip.modelData.id)
                         }
+                        FocusRing { focusOf: catFlow; visible: shown && catFlow.cursor === chip.index }
                         Accessible.role: Accessible.CheckBox
                         Accessible.name: chip.modelData.text
+                        Accessible.checkable: true
+                        Accessible.selected: catFlow.activeFocus && catFlow.cursor === chip.index
                         Accessible.checked: chip.selected
                         Accessible.onPressAction: ScreenTime.toggleCategory(chip.modelData.id)
                     }
@@ -650,6 +705,19 @@ FocusScope {
                 visible: !st.inAppDetail && st.view === "ready" && ScreenTime.rows.length > 0
                 width: parent.width
                 spacing: 0
+                readonly property var shown: ScreenTime.rows.slice(0, 12)
+                activeFocusOnTab: true
+                Accessible.role: Accessible.List
+                Accessible.name: "Apps"
+                onActiveFocusChanged: if (activeFocus && st.appKeyIndex < 0) st.appKeyIndex = 0
+                property ListKeys keys: ListKeys {
+                    count: appListCol.shown.length
+                    current: st.appKeyIndex
+                    labels: i => appListCol.shown[i] ? appListCol.shown[i].label : ""
+                    onMoved: i => st.appKeyIndex = i
+                    onActivated: i => st.openApp(appListCol.shown[i].key, true)
+                }
+                Keys.onPressed: e => { if (keys.handle(e)) e.accepted = true; }
 
                 Repeater {
                     model: ScreenTime.rows.slice(0, 12)
@@ -664,9 +732,11 @@ FocusScope {
                         readonly property color barTone: st.toneColor(modelData.tone)
                         width: appListCol.width
                         height: st.rowH
-                        Accessible.role: Accessible.Button
+                        Accessible.role: Accessible.ListItem
                         Accessible.name: displayName + ", " + modelData.timeText + ", " + modelData.subText
-                        Accessible.onPressAction: ScreenTime.openApp(modelData.key)
+                        Accessible.selected: appListCol.activeFocus && st.appKeyIndex === index
+                        Accessible.onPressAction: st.openApp(modelData.key, false)
+                        FocusRing { focusOf: appListCol; visible: shown && st.appKeyIndex === appRow.index; cornerRadius: Theme.r1; gap: 0 }
 
                         Rectangle {
                             anchors.fill: parent
@@ -679,7 +749,7 @@ FocusScope {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: ScreenTime.openApp(appRow.modelData.key)
+                            onClicked: st.openApp(appRow.modelData.key, false)
                         }
 
                         ListRow {
@@ -973,13 +1043,30 @@ FocusScope {
                         size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary
                     }
                     Flow {
+                        id: limFlow
+                        onActiveFocusChanged: if (activeFocus && cursor < 0) cursor = Math.max(0, options.findIndex(o => ScreenTime.appLimitPreset === o.id))
                         width: parent.width
                         spacing: Theme.s1
+                        property int cursor: -1
+                        readonly property var options: ScreenTime.limitPresets
+                        activeFocusOnTab: ScreenTime.appReady || ScreenTime.staged
+                        Accessible.role: Accessible.List
+                        Accessible.name: "Daily limit"
+                        property ListKeys keys: ListKeys {
+                            axis: "horizontal"
+                            count: limFlow.options.length
+                            current: limFlow.cursor
+                            onMoved: i => limFlow.cursor = i
+                            onActivated: i => ScreenTime.setAppLimit(ScreenTime.selectedApp, limFlow.options[i].id)
+                        }
+                        Keys.onPressed: e => { if (keys.handle(e)) e.accepted = true; }
                         Repeater {
-                            model: ScreenTime.limitPresets
+                            model: limFlow.options
                             Rectangle {
                                 id: limChip
                                 required property var modelData
+                                required property int index
+                                FocusRing { focusOf: limFlow; visible: shown && limFlow.cursor === limChip.index }
                                 readonly property bool selected: ScreenTime.appLimitPreset === modelData.id
                                 height: Theme.sp(26)
                                 width: limLbl.implicitWidth + Theme.s3 * 2
@@ -999,11 +1086,12 @@ FocusScope {
                                     enabled: ScreenTime.appReady || ScreenTime.staged
                                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                     onClicked: ScreenTime.setAppLimit(ScreenTime.selectedApp, limChip.modelData.id)
-                                    Accessible.role: Accessible.RadioButton
-                                    Accessible.name: "Limit " + limChip.modelData.label
-                                    Accessible.checked: limChip.selected
-                                    Accessible.onPressAction: ScreenTime.setAppLimit(ScreenTime.selectedApp, limChip.modelData.id)
                                 }
+                                Accessible.role: Accessible.RadioButton
+                                Accessible.name: "Limit " + limChip.modelData.label
+                                Accessible.checked: limChip.selected
+                                Accessible.selected: limFlow.activeFocus && limFlow.cursor === limChip.index
+                                Accessible.onPressAction: ScreenTime.setAppLimit(ScreenTime.selectedApp, limChip.modelData.id)
                             }
                         }
                     }
@@ -1017,13 +1105,30 @@ FocusScope {
                         size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary
                     }
                     Flow {
+                        id: catPickFlow
+                        onActiveFocusChanged: if (activeFocus && cursor < 0) cursor = Math.max(0, options.findIndex(o => ScreenTime.appData.category === o.id))
                         width: parent.width
                         spacing: Theme.s1
+                        property int cursor: -1
+                        readonly property var options: ScreenTime.categoryOptions
+                        activeFocusOnTab: ScreenTime.appReady || ScreenTime.staged
+                        Accessible.role: Accessible.List
+                        Accessible.name: "Category"
+                        property ListKeys keys: ListKeys {
+                            axis: "horizontal"
+                            count: catPickFlow.options.length
+                            current: catPickFlow.cursor
+                            onMoved: i => catPickFlow.cursor = i
+                            onActivated: i => ScreenTime.setAppCategory(ScreenTime.selectedApp, catPickFlow.options[i].id)
+                        }
+                        Keys.onPressed: e => { if (keys.handle(e)) e.accepted = true; }
                         Repeater {
-                            model: ScreenTime.categoryOptions
+                            model: catPickFlow.options
                             Rectangle {
                                 id: catPick
                                 required property var modelData
+                                required property int index
+                                FocusRing { focusOf: catPickFlow; visible: shown && catPickFlow.cursor === catPick.index }
                                 readonly property bool selected: ScreenTime.appData.category === modelData.id
                                 readonly property color tone: st.toneColor(modelData.tone)
                                 height: Theme.sp(26)
@@ -1043,11 +1148,12 @@ FocusScope {
                                     enabled: ScreenTime.appReady || ScreenTime.staged
                                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                     onClicked: ScreenTime.setAppCategory(ScreenTime.selectedApp, catPick.modelData.id)
-                                    Accessible.role: Accessible.RadioButton
-                                    Accessible.name: "Category " + catPick.modelData.label
-                                    Accessible.checked: catPick.selected
-                                    Accessible.onPressAction: ScreenTime.setAppCategory(ScreenTime.selectedApp, catPick.modelData.id)
                                 }
+                                Accessible.role: Accessible.RadioButton
+                                Accessible.name: "Category " + catPick.modelData.label
+                                Accessible.checked: catPick.selected
+                                Accessible.selected: catPickFlow.activeFocus && catPickFlow.cursor === catPick.index
+                                Accessible.onPressAction: ScreenTime.setAppCategory(ScreenTime.selectedApp, catPick.modelData.id)
                             }
                         }
                     }

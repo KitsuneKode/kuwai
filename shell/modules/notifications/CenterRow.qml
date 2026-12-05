@@ -31,6 +31,7 @@ Item {
     property bool removing: false
     property bool replying: false
     property bool snoozing: false
+    readonly property alias menu: rowMenu
     // Live buttons: the app's actions (while it's still listening) and Reply.
     readonly property var liveActions: it.notification ? (it.actions || []).slice(0, 3) : []
     readonly property bool canReply: Notifs.canReply(item)
@@ -434,6 +435,7 @@ Item {
                 cursorDelegate: SpringCaret { color: Theme.accent }
                 font.family: Theme.fontText; font.pixelSize: Theme.sp(Theme.tSub)
                 clip: true
+                Accessible.role: Accessible.EditableText
                 Accessible.name: "Reply to " + (row.it.app || "the app")
                 Keys.onPressed: event => {
                     // Either way the keyboard goes back to the search (it was dropped).

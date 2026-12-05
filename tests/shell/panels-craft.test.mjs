@@ -116,7 +116,7 @@ describe('Usage, Spend and Agents craft', () => {
     expect(sv).toContain('bottomMargin: Theme.s2');
     expect(sv).toContain('tone: sv.showSourceNote ? Theme.accentText : Theme.textTertiary');
     expect(sv).toContain('color: chart.activeFocus ? Qt.alpha(Theme.accent, 0.16) : Theme.wash(1)');
-    expect(sv.match(/Island\.noteKey\(\);/g)).toHaveLength(3);
+    expect(sv.match(/Island\.noteKey\(\);/g)).toHaveLength(4);
   });
 
   test('Agents clears bottom grabber, rims hover/keyboard highlight and hover dismiss button', () => {

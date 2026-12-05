@@ -161,6 +161,24 @@ def test_memory_scenario_reads_the_sandbox_shell_only():
         scn.shell_pid("zz9q")
 
 
+def test_keyboard_walk_uses_real_binds_and_judges_each_stop():
+    import re
+    import kuwai_sandbox_scenarios as scn
+    assert "keyboard-walk" in scn.SCENARIOS
+    binds = (ROOT / "hypr/kuwai/binds.lua").read_text()
+    have = set()
+    for mods, key in re.findall(r'bind\(S \.\. "((?: \+ [A-Z]+)*) \+ ([^"]+)"', binds):
+        parts = ["SUPER"] + [m.strip() for m in mods.split("+") if m.strip()]
+        have.add("+".join(sorted(parts)) + "|" + key.strip().upper())
+    for panel in scn.WALK_PANELS:
+        *mods, key = panel["chord"].split("+")
+        assert "+".join(sorted(mods)) + "|" + key.upper() in have, panel
+    scn._good_stop("x", {"name": "Close", "shown": True, "ring": True})
+    for bad in ({"name": "", "shown": True, "ring": True}, {"name": "a", "shown": False, "ring": True}, {"name": "a", "shown": True, "ring": False}):
+        with pytest.raises(scn.ScenarioFailed):
+            scn._good_stop("x", bad)
+
+
 def test_sun_path_length_guard(tmp_path):
     long_base = tmp_path / ("a" * 40)
     with pytest.raises(sbx.SandboxError) as exc:

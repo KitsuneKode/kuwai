@@ -53,6 +53,6 @@ Item {
         kind: "secondary"
         text: Providers.action(row.provider)
         onClicked: { Providers.fix(row.provider); row.acted(); }
-        Accessible.name: text + ": " + row.name + ", " + row.word.toLowerCase()
+        label: text + ": " + row.name + ", " + row.word.toLowerCase()
     }
 }

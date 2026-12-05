@@ -522,6 +522,7 @@ ShellRoot {
 
                 Column {
                     id: content
+                    Keys.onEscapePressed: root.cancel()
                     x: Theme.s5; y: Theme.s5
                     width: card.fullW - Theme.s5 * 2
                     spacing: 0
@@ -608,7 +609,7 @@ ShellRoot {
                             visible: !root.succeeded && !root.busy
                             activeFocusOnTab: visible
                             color: tuckArea.containsMouse ? Theme.pillHover : Theme.wash(2)
-                            border.width: 1; border.color: tuckBtn.activeFocus ? Theme.accent : Theme.edge(1)
+                            border.width: 1; border.color: Theme.edge(1)
                             scale: tuckArea.pressed ? Theme.pressScaleSmall : 1
                             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                             Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
@@ -634,6 +635,7 @@ ShellRoot {
                             Accessible.name: "Hide to notch"
                             Accessible.description: "Keeps the password request waiting in the island so you can pull it back later"
                             Accessible.onPressAction: root.tuck()
+                            FocusRing {}
                         }
                     }
 
@@ -662,7 +664,7 @@ ShellRoot {
                             anchors { left: keyGlyph.right; leftMargin: Theme.s2 + Theme.s1 / 2; right: capsTag.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                             height: parent.height
                             verticalAlignment: TextInput.AlignVCenter
-                            enabled: !root.busy && !root.succeeded && root.lockLeft === 0 && !root.lockedPermanent
+                            readOnly: root.busy || root.succeeded || root.lockLeft > 0 || root.lockedPermanent
                             echoMode: root.echo ? TextInput.Normal : TextInput.NoEcho
                             Accessible.role: Accessible.EditableText
                             Accessible.passwordEdit: !root.echo

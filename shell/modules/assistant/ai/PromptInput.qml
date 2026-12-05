@@ -22,6 +22,7 @@ Rectangle {
     signal toggleStudioRequested()
     signal escapeRequested()
     signal searchRequested()
+    signal pageRequested(int dir)
 
     implicitHeight: mainCol.implicitHeight + 24
     radius: 18
@@ -78,6 +79,23 @@ Rectangle {
         OllamaService.pendingContext = c;
     }
 
+    function returnKey(event) {
+        if (root.routeToPopup(event)) return;
+        const pend = OllamaService.pendingHere;
+        if (pend && pend.kind === "question" && !(event.modifiers & Qt.ShiftModifier)) {
+            event.accepted = true;
+            const t = inputArea.text.trim();
+            if (t) { OllamaService.resolveRequest(pend.id, "accept", t); inputArea.text = ""; }
+        } else if ((event.modifiers & Qt.ControlModifier) && pend && pend.kind !== "question") {
+            event.accepted = true;
+            OllamaService.resolveRequest(OllamaService.pendingHere.id, "accept");
+        } else if (event.modifiers & Qt.ShiftModifier) {
+            event.accepted = false;
+        } else {
+            event.accepted = true;
+            root.submit();
+        }
+    }
     function focusInput() {
         inputArea.forceActiveFocus();
     }
@@ -221,15 +239,16 @@ Rectangle {
                         anchors.rightMargin: 2
                         anchors.verticalCenter: parent.verticalCenter
                         visible: !qrow.modelData.steering
-                        opacity: qArea.containsMouse ? 1 : 0
+                        opacity: qArea.containsMouse || qSend.activeFocus || qEdit.activeFocus || qDrop.activeFocus ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
                         spacing: 0
-                        MessageAction { width: 26; height: 26; icon: "arrow-up"; onClicked: OllamaService.sendQueuedNow(qrow.modelData.id) }
+                        MessageAction { id: qSend; width: 26; height: 26; icon: "arrow-up"; tip: "Send now"; onClicked: OllamaService.sendQueuedNow(qrow.modelData.id) }
                         MessageAction {
-                            width: 26; height: 26; icon: "pencil-simple"
+                            id: qEdit
+                            width: 26; height: 26; icon: "pencil-simple"; tip: "Edit"
                             onClicked: { inputArea.text = OllamaService.takeQueued(qrow.modelData.id); inputArea.cursorPosition = inputArea.text.length; root.focusInput(); }
                         }
-                        MessageAction { width: 26; height: 26; icon: "x"; onClicked: OllamaService.removeQueued(qrow.modelData.id) }
+                        MessageAction { id: qDrop; width: 26; height: 26; icon: "x"; tip: "Remove"; onClicked: { OllamaService.removeQueued(qrow.modelData.id); root.focusInput(); } }
                     }
                 }
             }
@@ -306,6 +325,9 @@ Rectangle {
                             Accessible.role: Accessible.Button
                             Accessible.name: "Remove " + chip.modelData.label
                             Accessible.onPressAction: root.removeChip(chip.modelData.key)
+                            activeFocusOnTab: true
+                            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) { root.removeChip(chip.modelData.key); root.focusInput(); e.accepted = true; } }
+                            FocusRing {}
                         }
                     }
                 }
@@ -346,23 +368,11 @@ Rectangle {
                     visible: !inputArea.text && !inputArea.inputMethodComposing
                 }
 
-                Keys.onReturnPressed: event => {
-                    if (root.routeToPopup(event)) return;
-                    const pend = OllamaService.pendingHere;
-                    if (pend && pend.kind === "question" && !(event.modifiers & Qt.ShiftModifier)) {
-                        event.accepted = true;
-                        const t = inputArea.text.trim();
-                        if (t) { OllamaService.resolveRequest(pend.id, "accept", t); inputArea.text = ""; }
-                    } else if ((event.modifiers & Qt.ControlModifier) && pend && pend.kind !== "question") {
-                        event.accepted = true;
-                        OllamaService.resolveRequest(OllamaService.pendingHere.id, "accept");
-                    } else if (event.modifiers & Qt.ShiftModifier) {
-                        event.accepted = false;
-                    } else {
-                        event.accepted = true;
-                        root.submit();
-                    }
-                }
+                activeFocusOnTab: true
+                Accessible.role: Accessible.EditableText
+                Accessible.name: "Ask the assistant"
+                Keys.onEnterPressed: event => root.returnKey(event)
+                Keys.onReturnPressed: event => root.returnKey(event)
 
                 Keys.onPressed: event => {
                     if (root.routeToPopup(event)) return;
@@ -373,10 +383,21 @@ Rectangle {
                         OllamaService.resolveRequest(pend.id, "accept", pend.options[event.key - Qt.Key_1]);
                         return;
                     }
-                    if (event.key === Qt.Key_Tab && OllamaService.busyHere && root.canSend) {
+                    if (event.key === Qt.Key_Tab && OllamaService.busyHere && root.canSend && !(event.modifiers & Qt.ShiftModifier)) {
                         event.accepted = true;
                         OllamaService.enqueue(inputArea.text);
                         inputArea.text = "";
+                        return;
+                    }
+                    if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
+                        event.accepted = true;
+                        const next = inputArea.nextItemInFocusChain(event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier));
+                        if (next && next !== inputArea) next.forceActiveFocus(event.key === Qt.Key_Tab ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+                        return;
+                    }
+                    if ((event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) && !(event.modifiers & Qt.ControlModifier)) {
+                        event.accepted = true;
+                        root.pageRequested(event.key === Qt.Key_PageDown ? 1 : -1);
                         return;
                     }
                     if (inputArea.text === "" && !(event.modifiers & Qt.ControlModifier)) {
@@ -434,6 +455,8 @@ Rectangle {
                         } else if (event.key === Qt.Key_B) {
                             event.accepted = true;
                             root.toggleSidebarRequested();
+                        } else if (event.key === Qt.Key_M && (event.modifiers & Qt.ShiftModifier)) {
+                            event.accepted = false;
                         } else if (event.key === Qt.Key_M || event.key === Qt.Key_E) {
                             event.accepted = true;
                             root.toggleStudioRequested();
@@ -473,7 +496,13 @@ Rectangle {
 
                 MessageAction { width: 30; height: 30; radius: 15; icon: "paperclip"; tip: "Attach files · or drop them here"; onClicked: OllamaService.pickFiles() }
                 Item {
+                    id: micBtn
                     width: 30; height: 30
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: root.toggleMic()
+                    Keys.onReturnPressed: root.toggleMic()
+                    Keys.onEnterPressed: root.toggleMic()
+                    FocusRing { cornerRadius: Theme.r3 }
                     anchors.verticalCenter: parent.verticalCenter
                     Rectangle {
                         anchors.centerIn: parent
@@ -528,6 +557,15 @@ Rectangle {
                     color: Theme.wash(1)
                     anchors.verticalCenter: parent.verticalCenter
                     readonly property bool agent: OllamaService.mode === "agent"
+                    function pick(m) { OllamaService.mode = m; OllamaService.syncCurrentSession(); }
+                    activeFocusOnTab: true
+                    Keys.onLeftPressed: modeSwitch.pick("chat")
+                    Keys.onRightPressed: modeSwitch.pick("agent")
+                    Keys.onSpacePressed: modeSwitch.pick(modeSwitch.agent ? "chat" : "agent")
+                    Accessible.role: Accessible.PageTabList
+                    Accessible.name: "Mode, " + (modeSwitch.agent ? "Agent" : "Chat")
+                    Accessible.description: "Left and right arrows, or Control period"
+                    FocusRing { cornerRadius: modeSwitch.radius }
                     Rectangle {
                         x: 3 + (modeSwitch.agent ? chatSeg.width : 0)
                         y: 3
@@ -588,6 +626,11 @@ Rectangle {
                 Rectangle {
                     id: modelPill
                     height: 30
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: root.modelPickerRequested()
+                    Keys.onReturnPressed: root.modelPickerRequested()
+                    Keys.onEnterPressed: root.modelPickerRequested()
+                    FocusRing { cornerRadius: modelPill.radius }
                     width: modelRow.implicitWidth + 22
                     radius: 15
                     anchors.verticalCenter: parent.verticalCenter
@@ -657,9 +700,16 @@ Rectangle {
                 width: 36; height: 36
 
                 Rectangle {
+                    id: sendBtn
                     anchors.fill: parent
                     radius: 18
                     readonly property bool stopping: OllamaService.busyHere && !root.canSend
+                    function press() { if (stopping) OllamaService.cancel(); else if (root.canSend) root.submit(); }
+                    activeFocusOnTab: stopping || root.canSend
+                    Keys.onSpacePressed: sendBtn.press()
+                    Keys.onReturnPressed: sendBtn.press()
+                    Keys.onEnterPressed: sendBtn.press()
+                    FocusRing { cornerRadius: sendBtn.radius }
                     color: stopping
                         ? (btnArea.containsMouse ? Theme.red : Qt.alpha(Theme.red, 0.90))
                         : (root.canSend ? (btnArea.containsMouse ? Theme.accent : Qt.alpha(Theme.accent, 0.92)) : Theme.wash(2))

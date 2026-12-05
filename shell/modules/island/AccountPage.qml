@@ -90,6 +90,8 @@ Column {
                 readOnly: Account.savingName
                 onEdited: page.nameDirty = typing
                 onAccepted: page.saveName()
+                takesEscape: page.nameDirty
+                onEscaped: if (page.nameDirty) { nameField.text = Account.info.realName || ""; page.nameDirty = false; }
             }
             Button {
                 height: Theme.sp(30); size: Theme.tSub; kind: "primary"

@@ -1,5 +1,5 @@
 // The clock's panel, grown out of the island's clock: Calendar · Timers ·
-// Alarms · Reminders (Tab, Shift+Tab or Alt+1–4). The calendar is a month at a
+// Alarms · Reminders (Ctrl+Tab, Ctrl+Shift+Tab or Alt+1–4). The calendar is a month at a
 // time, today a white disc; ←→ day, ↑↓ week, PgUp/PgDn (or [ ]) month, T today.
 //
 //   October 2026                          ‹  ›
@@ -17,6 +17,9 @@ import qs.services
 FocusScope {
     id: cal
     focus: true
+    Accessible.role: Accessible.Table
+    Accessible.name: "Calendar"
+    Accessible.description: Qt.formatDate(cal.selected, "dddd d MMMM yyyy")
 
     property date today: new Date()
     // The island's clock lands here (IslandBar's flyer); IslandBar keeps it ticking.
@@ -132,8 +135,10 @@ FocusScope {
     Keys.onPressed: event => {
         Island.noteKey();
         const k = event.key;
-        if (k === Qt.Key_Backtab || (k === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) pick(nextTab(tab, -1));
-        else if (k === Qt.Key_Tab) pick(nextTab(tab, 1));
+        const ctrl = !!(event.modifiers & Qt.ControlModifier);
+        if (ctrl && (k === Qt.Key_Backtab || (k === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier)))) pick(nextTab(tab, -1));
+        else if (ctrl && k === Qt.Key_Tab) pick(nextTab(tab, 1));
+        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) return;
         else if ((event.modifiers & Qt.AltModifier) && k >= Qt.Key_1 && k <= Qt.Key_4) pick(tabs[k - Qt.Key_1]);
         else if (tab !== "calendar") return;
         else if (k === Qt.Key_Left) select(addDays(selected, -1));
@@ -270,6 +275,7 @@ FocusScope {
                                 border.width: day.isSel && !day.isToday ? 1.5 : 0
                                 border.color: Qt.rgba(1, 1, 1, 0.55)
                                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                                FocusRing { focusOf: cal; cursor: day.isSel && day.Window.activeFocusItem === cal }
                             }
                             Label {
                                 anchors.centerIn: parent
@@ -417,6 +423,9 @@ FocusScope {
                                 tabular: true
                             }
                             MouseArea { id: presetArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Timers.start(preset.modelData.secs, "") }
+                            activeFocusOnTab: true
+                            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat) Timers.start(preset.modelData.secs, ""); e.accepted = true; } }
+                            FocusRing { cornerRadius: parent.radius }
                             Accessible.role: Accessible.Button
                             Accessible.name: "Start a " + preset.modelData.label + " timer"
                             Accessible.onPressAction: Timers.start(preset.modelData.secs, "")
@@ -435,7 +444,8 @@ FocusScope {
                             placeholder: "12m tea, 1h30m or 1:30"
                             name: "Timer length and name"
                             onAccepted: cal.startTimer()
-                            onEscaped: { if (text !== "") clear(); else Island.close(); }
+                            takesEscape: true
+                            onEscaped: { if (text !== "") clear(); else Island.back(); }
                         }
                         Ui.Button {
                             id: timerGo
@@ -590,7 +600,13 @@ FocusScope {
                         anchors { right: parent.right; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
                         spacing: Theme.s2
                         Ui.Button { kind: "quiet"; text: "Snooze"; onClicked: Alarms.snooze(9) }
-                        Ui.Button { primary: true; text: "Stop"; onClicked: Alarms.stop() }
+                        Ui.Button {
+                            id: ringStop
+                            primary: true; text: "Stop"; onClicked: Alarms.stop()
+                            readonly property bool ringingHere: Alarms.ringing !== null && cal.tab === "alarms"
+                            onRingingHereChanged: if (ringingHere) Qt.callLater(() => ringStop.forceActiveFocus(Qt.TabFocusReason))
+                            Component.onCompleted: if (ringingHere) Qt.callLater(() => ringStop.forceActiveFocus(Qt.TabFocusReason))
+                        }
                     }
                 }
 
@@ -605,7 +621,8 @@ FocusScope {
                             placeholder: "7:30 gym or 6am"
                             name: "Alarm time and name"
                             onAccepted: cal.addAlarm()
-                            onEscaped: { if (text !== "") clear(); else Island.close(); }
+                            takesEscape: true
+                            onEscaped: { if (text !== "") clear(); else Island.back(); }
                         }
                         Ui.Button {
                             id: alarmGo
@@ -701,7 +718,8 @@ FocusScope {
                             placeholder: "in 20m stretch, tomorrow 9am dentist"
                             name: "Reminder, with when"
                             onAccepted: cal.addReminder()
-                            onEscaped: { if (text !== "") clear(); else Island.close(); }
+                            takesEscape: true
+                            onEscaped: { if (text !== "") clear(); else Island.back(); }
                         }
                         Ui.Button {
                             id: remindGo

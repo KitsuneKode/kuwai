@@ -6,6 +6,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/activity.mjs" as A
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: av
@@ -30,6 +31,10 @@ FocusScope {
     implicitHeight: view === "list" ? topY + list.height : topY + stage.height
     height: implicitHeight
     focus: true
+    activeFocusOnTab: true
+    Accessible.role: Accessible.List
+    Accessible.name: "Apps by activity"
+    FocusRing { cornerRadius: Theme.r2 }
 
     Component.onCompleted: Activity.watch()
     Component.onDestruction: Activity.unwatch()
@@ -45,12 +50,16 @@ FocusScope {
 
     function nameOf(item) { return item ? item.name : ""; }
 
-    function move(by) {
-        if (Activity.count === 0) return;
+    function moveTo(at) {
+        if (at < 0 || at >= Activity.count) return;
         keyboard = true;
-        const at = Math.max(0, Math.min(Activity.count - 1, (selIndex < 0 ? (by > 0 ? -1 : Activity.count) : selIndex) + by));
+        if (av.Window.activeFocusItem !== av) av.forceActiveFocus(Qt.TabFocusReason);
         selKey = Activity.shown[at];
         list.positionViewAtIndex(at, ListView.Contain);
+    }
+    function move(by) {
+        if (Activity.count === 0) return;
+        moveTo(Math.max(0, Math.min(Activity.count - 1, (selIndex < 0 ? (by > 0 ? -1 : Activity.count) : selIndex) + by)));
     }
 
     function act(action) {
@@ -60,8 +69,8 @@ FocusScope {
 
     Keys.onPressed: e => {
         Island.noteKey();
-        if (e.key === Qt.Key_Down) move(1);
-        else if (e.key === Qt.Key_Up) move(-1);
+        const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
+        if (plain && Nav.navigates(e.key) && Activity.count > 0) moveTo(Nav.move(e.key, selIndex, Activity.count, { page: Math.max(1, Math.floor(list.height / av.rowH) - 1) }));
         else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && av.view === "list" && selIndex >= 0) act((e.modifiers & Qt.ShiftModifier) ? "force" : "stop");
         else if (e.key === Qt.Key_Escape && Activity.armedKey !== "") { Activity.armedKey = ""; Activity.armedAction = ""; }
         else return;
@@ -194,10 +203,11 @@ FocusScope {
             readonly property bool lit: av.hoverRow === row || (av.keyboard && av.selKey === key)
             readonly property bool armed: Activity.armedKey === key && Activity.armedAction === "force"
             readonly property bool stuck: A.noteWarns(note)
-            readonly property bool offered: !locked && !Activity.busy && (lit || armed || stuck)
+            readonly property bool offered: !locked && !Activity.busy && (lit || armed || stuck || stopBtn.activeFocus || forceBtn.activeFocus)
             width: list.width
             height: av.rowH
             Accessible.role: Accessible.ListItem
+            Accessible.selected: av.keyboard && av.selKey === key
             Accessible.name: name + ", " + cpuText + " CPU" + (memText !== "" ? ", " + memText : "") + (swapText !== "" ? ", " + swapText : "") + ", " + detail + (locked ? ", your session needs it" : "")
 
             ListRow {
@@ -255,9 +265,11 @@ FocusScope {
                         spacing: Theme.s1
                         visible: row.offered
                         Ui.Button {
+                            id: stopBtn
                             height: Theme.sp(28); size: Theme.tFootnote
                             kind: "secondary"
                             text: "Stop"
+                            label: "Stop " + row.name
                             onClicked: Activity.press(row.key, "stop", row.name)
                         }
                         Ui.Button {
@@ -265,6 +277,7 @@ FocusScope {
                             height: Theme.sp(28); size: Theme.tFootnote
                             kind: row.armed ? "danger" : "quiet"
                             text: row.armed ? "Press again to quit" : "Force quit"
+                            label: (row.armed ? "Press again to force quit " : "Force quit ") + row.name
                             onClicked: Activity.press(row.key, "force", row.name)
                             Tip { text: "Ends it at once; unsaved work is lost"; shown: forceBtn.hovered; below: true }
                         }

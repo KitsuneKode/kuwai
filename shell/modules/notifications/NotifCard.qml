@@ -75,6 +75,9 @@ Item {
     readonly property bool canOpen: item.hasDefault || !!item.focusClass || !!item.jump || /^https?:\/\//.test(item.url || "")
     readonly property bool canReply: Notifs.canReply(item)
     property bool replying: false
+    readonly property bool typingHere: card.engaged && card.canReply && card.replying
+    onTypingHereChanged: card.stack.typing = Math.max(0, card.stack.typing + (typingHere ? 1 : -1))
+    Component.onDestruction: if (typingHere) card.stack.typing = Math.max(0, card.stack.typing - 1)
 
     readonly property bool behind: !front && !stack.expanded && !removed
 
@@ -553,8 +556,11 @@ Item {
                     verticalAlignment: TextInput.AlignVCenter
                     color: Theme.textPrimary
                     font.family: Theme.fontText
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.sp(Theme.tSub)
                     clip: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.EditableText
+                    Accessible.name: "Reply to " + (card.item.app || "the app")
                     Component.onCompleted: if (card.replying) forceActiveFocus()
                     onVisibleChanged: if (visible) Qt.callLater(() => forceActiveFocus())
                     Keys.onPressed: event => {

@@ -253,6 +253,10 @@ Column {
                     id: psk
                     anchors { left: parent.left; right: joinBtn.left; leftMargin: 10; rightMargin: 8; verticalCenter: parent.verticalCenter }
                     echoMode: TextInput.Password
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.EditableText
+                    Accessible.passwordEdit: true
+                    Accessible.name: "Password for " + (row.net ? row.net.name : "the network")
                     color: Theme.textPrimary
                     font.family: Theme.fontText
                     font.pixelSize: Theme.sp(13)
@@ -278,6 +282,9 @@ Column {
                     }
                     Label { id: joinLabel; anchors.centerIn: parent; text: "Join"; size: Theme.tSub; weight: Theme.wSemibold }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: joinBtn.join() }
+                    activeFocusOnTab: true
+                    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { joinBtn.join(); e.accepted = true; } else if (e.key === Qt.Key_Escape) { wifi.asking = null; row.forceActiveFocus(); e.accepted = true; } }
+                    FocusRing { cornerRadius: joinBtn.radius }
                     Accessible.role: Accessible.Button
                     Accessible.name: "Join " + row.net.name
                     Accessible.description: psk.text.length >= 8 ? "" : "The password needs 8 characters or more"

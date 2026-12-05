@@ -77,7 +77,7 @@ Item {
     Connections { target: Island; function onCardKeysChanged() { if (Island.cardKeys) Qt.callLater(peek.focusFirst); } }
     onExpandedChanged: if (Island.cardKeys) Qt.callLater(peek.focusFirst)
     Component.onCompleted: if (Island.cardKeys) Qt.callLater(peek.focusFirst)
-    function buttons() { return [dismissBtn, go, openBtn, copyBtn, replyBtn].filter(b => b.visible); }
+    function buttons() { return [dismissBtn, go].concat(Array.from({ length: actRow.count }, (_, i) => actRow.itemAt(i))).concat([openBtn, copyBtn, replyBtn]).filter(b => b && b.visible); }
     Keys.onPressed: e => {
         const b = buttons(), at = b.indexOf(peek.Window.activeFocusItem);
         if (e.key === Qt.Key_Escape) Island.cardKeys = false;

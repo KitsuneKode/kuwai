@@ -16,16 +16,26 @@ Item {
     visible: p > 0.001
 
     Spring { id: rise; tier: Theme.springModerate; target: sheet.open ? 1 : 0; epsilon: 0.001 }
+    function scroll(key) {
+        const f = sheetFlick, page = f.height * 0.85, bottom = Math.max(0, f.contentHeight - f.height);
+        const by = key === Qt.Key_Down ? Theme.s5 : key === Qt.Key_Up ? -Theme.s5 : key === Qt.Key_PageDown ? page : key === Qt.Key_PageUp ? -page
+            : key === Qt.Key_Home ? -f.contentHeight : key === Qt.Key_End ? f.contentHeight : 0;
+        f.contentY = Math.max(0, Math.min(bottom, f.contentY + by));
+    }
 
     readonly property var groups: [
         { title: "Navigate", rows: [
             { keys: ["↑", "↓"], label: "Select" },
             { keys: ["→", "←"], label: "Expand or fold a group" },
-            { keys: ["Tab"], label: "Next filter" },
+            { keys: ["Home", "End"], label: "First, last" },
+            { keys: ["PgUp", "PgDn"], label: "A page up or down" },
+            { keys: ["Tab"], label: "To the filters, then ← → to change" },
             { keys: ["↓"], label: "Sound, Controls: into the controls (Esc back)" } ].concat(sheet.tabRows) },
         { title: "Act", rows: [
             { keys: ["↵"], label: "Open" },
             { keys: ["Space"], label: "The selected one's buttons" },
+            { keys: ["Menu"], label: "Everything the selected one offers" },
+            { keys: ["Ctrl", "T"], label: "Today" },
             { keys: ["S"], label: "Snooze" },
             { keys: ["R"], label: "Reply" },
             { keys: ["⌫"], label: "Dismiss (when search is empty)" },
@@ -36,7 +46,8 @@ Item {
             { keys: ["Esc"], label: "Clear search, then close" } ] },
         { title: "Anywhere", rows: [
             { keys: ["Super", "N"], label: "Notifications" },
-            { keys: ["Super", "Ctrl", "Alt", "W"], label: "Controls" },
+            { keys: ["Super", "Ctrl", "Space"], label: "Controls" },
+            { keys: ["Super", "Ctrl", "Alt", "W"], label: "Wi‑Fi networks" },
             { keys: ["Super", "Shift", "N"], label: "Agents" },
             { keys: ["Super", "Alt", "N"], label: "Do Not Disturb" },
             { keys: ["Super", "Shift", "Alt", "N"], label: "Open the newest notification" } ] }

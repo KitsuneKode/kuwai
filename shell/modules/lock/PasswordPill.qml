@@ -148,7 +148,7 @@ Column {
                 entry.dismissed();
                 event.accepted = true;
             }
-            Keys.onPressed: event => { entry.activity(); capsAsk.restart(); event.accepted = false; }
+            Keys.onPressed: event => { entry.activity(); capsAsk.restart(); event.accepted = event.key === Qt.Key_Space && !entry.asking && entry.lock.password === ""; }
             Label { visible: !field.text && !entry.lock.password; anchors.centerIn: parent; text: entry.placeholder; size: Theme.tCallout; color: Qt.rgba(1, 1, 1, 0.6) }
         }
         Rectangle {

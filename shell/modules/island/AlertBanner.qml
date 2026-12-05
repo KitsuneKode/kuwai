@@ -18,7 +18,22 @@ Item {
     readonly property bool calm: !!alert && alert.level === "info"
     readonly property color tone: !alert ? Theme.orange : alert.level === "crit" ? Theme.red : calm ? Theme.accent : Theme.orange
 
-    HoverHandler { onHoveredChanged: Alerts.held = hovered }
+    HoverHandler { onHoveredChanged: Alerts.held = hovered || Island.cardKeys }
+    readonly property bool canExpand: !!banner.alert && !!banner.alert.detail && (detailLine.truncated || banner.expanded)
+    function goIn(how) {
+        Alerts.dismiss();
+        Island.open(banner.alert && banner.alert.panel ? banner.alert.panel : "system", banner.bar.screenName, how, "island");
+    }
+    function focusFirst() { if (Island.cardKeys && visible) go.forceActiveFocus(Qt.TabFocusReason); }
+    Connections { target: Island; function onCardKeysChanged() { if (Island.cardKeys) Qt.callLater(banner.focusFirst); } }
+    Component.onCompleted: if (Island.cardKeys) Qt.callLater(banner.focusFirst)
+    Keys.onPressed: e => {
+        if (e.key === Qt.Key_Escape) Island.cardKeys = false;
+        else if (e.key === Qt.Key_Left && go.activeFocus && copy.activeFocusOnTab) copy.forceActiveFocus(Qt.TabFocusReason);
+        else if (e.key === Qt.Key_Right && copy.activeFocus) go.forceActiveFocus(Qt.TabFocusReason);
+        else return;
+        e.accepted = true;
+    }
 
     Rectangle {
         id: mark
@@ -49,12 +64,15 @@ Item {
                 banner.expanded = !banner.expanded;
             }
         }
+        activeFocusOnTab: Island.cardKeys && banner.canExpand
+        Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { banner.expanded = !banner.expanded; e.accepted = true; } }
+        FocusRing { cornerRadius: Theme.r1 }
         Accessible.role: Accessible.Button
         Accessible.name: banner.alert ? banner.alert.title : ""
         Accessible.description: banner.alert ? banner.alert.detail || "" : ""
-        Accessible.expandable: !!banner.alert && !!banner.alert.detail && (detailLine.truncated || banner.expanded)
+        Accessible.expandable: banner.canExpand
         Accessible.expanded: banner.expanded
-        Accessible.onPressAction: if (banner.alert && banner.alert.detail && (detailLine.truncated || banner.expanded)) banner.expanded = !banner.expanded
+        Accessible.onPressAction: if (banner.canExpand) banner.expanded = !banner.expanded
         Column {
             id: copyCol
             width: parent.width
@@ -109,13 +127,13 @@ Item {
         MouseArea {
             id: goArea
             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                Alerts.dismiss();
-                Island.open(banner.alert && banner.alert.panel ? banner.alert.panel : "system", banner.bar.screenName, "pointer", "island");
-            }
+            onClicked: banner.goIn("pointer")
         }
+        activeFocusOnTab: Island.cardKeys
+        Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.cardKeys = false; banner.goIn("key"); e.accepted = true; } }
+        FocusRing {}
         Accessible.role: Accessible.Button
         Accessible.name: banner.alert && banner.alert.action ? banner.alert.action : "Details"
-        Accessible.onPressAction: { Alerts.dismiss(); Island.open(banner.alert && banner.alert.panel ? banner.alert.panel : "system", banner.bar.screenName, "pointer", "island"); }
+        Accessible.onPressAction: banner.goIn("pointer")
     }
 }

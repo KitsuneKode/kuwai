@@ -51,6 +51,7 @@
     "shell/services/idleLadder.mjs",
     "shell/services/jobs.mjs",
     "shell/services/keychord.mjs",
+    "shell/services/keynav.mjs",
     "shell/services/kittyFeed.mjs",
     "shell/services/limits.mjs",
     "shell/services/links.mjs",

@@ -22,9 +22,12 @@ import qs.components.ui as Ui
 import qs.services
 import "../../services/jobs.mjs" as Jobs
 import "../../services/sizes.mjs" as Sizes
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: cp
+    Accessible.role: Accessible.Grouping
+    Accessible.name: Island.titleOf("cleanup")
     property bool inStrip: false
     focus: true
     implicitWidth: Theme.panelM
@@ -137,17 +140,17 @@ FocusScope {
     Keys.onPressed: e => {
         Island.noteKey();
         if (e.key === Qt.Key_Escape && confirm) { confirm = false; e.accepted = true; return; }
-        if (e.key === Qt.Key_Tab && (e.modifiers & Qt.ControlModifier)) {
+        if ((e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) && (e.modifiers & Qt.ControlModifier)) {
             const ids = viewSwitch.options.map(o => o.id);
-            view = ids[(ids.indexOf(view) + 1) % ids.length];
+            const back = e.key === Qt.Key_Backtab || (e.modifiers & Qt.ShiftModifier);
+            view = ids[(ids.indexOf(view) + (back ? ids.length - 1 : 1)) % ids.length];
             e.accepted = true;
             return;
         }
         if (view !== "skills" || !rows.length || !!error) return;
         if (e.key === Qt.Key_A && (e.modifiers & Qt.ControlModifier)) { markAll(); e.accepted = true; return; }
-        if ([Qt.Key_Down, Qt.Key_Up, Qt.Key_Space, Qt.Key_Delete, Qt.Key_Backspace].indexOf(e.key) >= 0) keyboard = true;
-        if (e.key === Qt.Key_Down) sel = Math.min(rows.length - 1, sel + 1);
-        else if (e.key === Qt.Key_Up) sel = Math.max(0, sel - 1);
+        if ([Qt.Key_Down, Qt.Key_Up, Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp, Qt.Key_PageDown, Qt.Key_Space, Qt.Key_Delete, Qt.Key_Backspace].indexOf(e.key) >= 0) keyboard = true;
+        if (Nav.navigates(e.key) && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier))) sel = Math.max(0, Nav.move(e.key, sel, rows.length, { page: 8 }));
         else if (e.key === Qt.Key_Space && rows[sel]) toggle(rows[sel].name);
         else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) trashMarked();
         else if (e.key === Qt.Key_U && canPutBack) act(["restore"], true, "");
@@ -188,7 +191,6 @@ FocusScope {
         width: cp.width
         active: cp.view === "projects"
         visible: active
-        focus: active
         sourceComponent: SweepPanel { embedded: true; maxH: Theme.panelMaxH - (cp.inStrip ? Theme.sp(34) : 0) - projects.y - Theme.s2 }
     }
     Loader {
@@ -290,6 +292,8 @@ FocusScope {
                 Accessible.role: Accessible.CheckBox
                 Accessible.name: modelData.name + ", " + modelData.tokens + " tokens a session" + (on ? ", marked" : "")
                 Accessible.checked: on
+                Accessible.checkable: true
+                Accessible.selected: cp.sel === row.index
                 // The mark: a box, filled when marked.
                 Rectangle {
                     id: box

@@ -153,6 +153,15 @@ scenario must reach.
   opened again at once. Every opening must take the keyboard and typing must
   reach the field; the launcher and the shelf must replace their last search,
   not add to it.
+- `keyboard-walk`: the keyboard model (`docs/DESIGN.md`, "Keyboard") with the
+  real virtual keyboard. A kitty window that turns each typed line into its
+  title holds the keyboard. Each panel (launcher, Settings, Themes, Keys,
+  Notifications, Controls, Agents, Calendar, Power, Updates, the clipboard
+  shelf) opens from its own bind and must take the keyboard on a named,
+  shown, ringed control; ten Tabs must each land on one (the dump's `focus`:
+  `name`, `shown`, `ring`), Shift+Tab must go back one, a panel's own key
+  acts (Alt+3 switches Agents to System, Ctrl+Tab turns Calendar's page),
+  Esc closes it, and a line typed afterwards must reach the window.
 - `workspace-pills` (starts on `dual`): a window on each screen, then the
   workspace pills clicked on both islands: another workspace, back to the one
   with the window, the current pill while the keyboard is on the other screen

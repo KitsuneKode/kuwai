@@ -4,7 +4,7 @@
 //
 // Search and filters narrow the list and fan every group out. Keyboard (sent
 // here by Center): ↑↓ select, ↵ open selected, ⌦ (or ⌫ on an empty query) dismiss,
-// →← expand or fold the selected group, ⇥ next filter, ⌃Z undo a clear while
+// →← expand or fold the selected group, ⇥ to the filters, ⌃Z undo a clear while
 // "Cleared N · Undo" shows (Notifs.undoClear).
 import QtQuick
 import Quickshell
@@ -135,8 +135,16 @@ Item {
         });
     }
 
+    function jump(to) {
+        if (!visibleItems.length) return;
+        keyboard = true;
+        selected = visibleItems[Math.max(0, Math.min(visibleItems.length - 1, to))];
+        const g = groups.findIndex(x => x.items.includes(selected));
+        if (g >= 0) list.positionViewAtIndex(g, ListView.Contain);
+    }
     function key(event, queryEmpty) {
         const k = event.key;
+        if (selected && selectedRow && selectedRow.menu.handleKey(event)) return true;
         if (k === Qt.Key_T && queryEmpty && todayRow.visible && (event.modifiers & Qt.ControlModifier)) todayRow.open();
         else if (k === Qt.Key_Down) move(1);
         else if (k === Qt.Key_Up) move(-1);
@@ -154,8 +162,10 @@ Item {
         else if (k === Qt.Key_Delete || (k === Qt.Key_Backspace && queryEmpty)) removeSelected();
         else if (k === Qt.Key_Right && queryEmpty && selected) setExpanded(selected.app, true);
         else if (k === Qt.Key_Left && queryEmpty && selected) setExpanded(selected.app, false);
-        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab)
-            filter = filters[(filters.indexOf(filter) + (k === Qt.Key_Backtab ? 2 : 1)) % 3];
+        else if (k === Qt.Key_PageDown) move(5);
+        else if (k === Qt.Key_PageUp) move(-5);
+        else if (k === Qt.Key_Home && queryEmpty) jump(0);
+        else if (k === Qt.Key_End && queryEmpty) jump(visibleItems.length - 1);
         else return false;
         return true;
     }
@@ -214,6 +224,30 @@ Item {
         id: filterRow
         y: todayRow.visible ? todayRow.y + todayRow.height + Theme.s3 : (shareNote.visible ? shareNote.height + Theme.s3 : 0)
         spacing: Theme.s1
+        activeFocusOnTab: true
+        Accessible.role: Accessible.PageTabList
+        Accessible.name: "Filter"
+        property ListKeys keys: ListKeys {
+            axis: "horizontal"
+            activate: false
+            count: view.filters.length
+            current: view.filters.indexOf(view.filter)
+            onMoved: i => view.filter = view.filters[i]
+        }
+        Keys.onPressed: e => {
+            const f = view.searchField;
+            if (filterRow.keys.handle(e) || e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { e.accepted = true; return; }
+            if (!f) return;
+            if (e.key === Qt.Key_Escape || e.key === Qt.Key_Down || e.key === Qt.Key_Up) {
+                f.forceActiveFocus(Qt.TabFocusReason);
+                if (e.key !== Qt.Key_Escape) view.move(e.key === Qt.Key_Down ? 1 : -1);
+                e.accepted = true;
+            } else if (e.text.length === 1 && e.text > " " && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                f.forceActiveFocus(Qt.TabFocusReason);
+                f.insert(f.cursorPosition, e.text);
+                e.accepted = true;
+            }
+        }
 
         Repeater {
             model: [
@@ -259,9 +293,10 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: view.filter = chip.modelData.id
                 }
+                FocusRing { focusOf: filterRow; visible: shown && chip.on; cornerRadius: chip.radius }
                 Accessible.role: Accessible.PageTab
                 Accessible.name: chip.modelData.label + (chip.modelData.n > 0 ? ", " + chip.modelData.n : "")
-                Accessible.description: "Tab cycles the filters"
+                Accessible.description: "Left and right arrows change the filter"
                 Accessible.selected: chip.on
                 Accessible.onPressAction: view.filter = chip.modelData.id
             }

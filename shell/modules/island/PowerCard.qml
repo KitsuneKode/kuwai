@@ -23,7 +23,7 @@ Item {
 
     property real playedAt: -1
     property bool waiting: false
-    Component.onCompleted: begin()
+    Component.onCompleted: { begin(); if (Island.cardKeys) Qt.callLater(card.focusFirst); }
     onItemChanged: begin()
     function begin() {
         if (!item || item.key !== "power") return;
@@ -62,6 +62,16 @@ Item {
         if (open) open();
     }
     TapHandler { onTapped: card.openIt() }
+    function focusFirst() { if (Island.cardKeys && visible) card.forceActiveFocus(Qt.TabFocusReason); }
+    Connections { target: Island; function onCardKeysChanged() { if (Island.cardKeys) Qt.callLater(card.focusFirst); } }
+    activeFocusOnTab: Island.cardKeys
+    Keys.onPressed: e => {
+        if (e.key === Qt.Key_Escape) Island.cardKeys = false;
+        else if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.cardKeys = false; card.openIt(); }
+        else return;
+        e.accepted = true;
+    }
+    FocusRing { cornerRadius: Theme.r4 }
     Accessible.role: Accessible.Button
     Accessible.name: card.item ? [card.item.title, card.item.state, Math.round(card.battery * 100) + " percent"].join(", ") : ""
     Accessible.description: card.item ? card.item.detail || "" : ""

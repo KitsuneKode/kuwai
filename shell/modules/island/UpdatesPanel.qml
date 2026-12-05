@@ -27,6 +27,8 @@ import "../../services/links.mjs" as Links
 
 FocusScope {
     id: up
+    Accessible.role: Accessible.Grouping
+    Accessible.name: Island.titleOf("updates")
     readonly property bool holdOpen: Updates.running || !!Updates.pendingStart || view !== "list" || phase === "content"
     focus: true
     implicitWidth: Theme.panelL
@@ -69,9 +71,26 @@ FocusScope {
     }
     onDeepChanged: syncBack()
     Component.onDestruction: if (Island.innerBackLabel === "Software Update") { Island.innerBack = null; Island.innerBackLabel = ""; }
+    property Item opener: null
+    function held() { return up.Window.window ? up.Window.window.activeFocusItem : null; }
+    function holds(it) {
+        for (let p = it; p; p = p.parent) if (p === up) return true;
+        return false;
+    }
+    function bare() { const it = up.held(); return !it || it === up; }
+    function takeKeys() {
+        if (up.view !== "list" || !up.bare()) return;
+        const to = runBtn.enabled && runBtn.visible ? runBtn : refresh.visible ? refresh : null;
+        if (to) to.forceActiveFocus(Qt.TabFocusReason);
+    }
     function go(v) {
         if (v !== "review" && v !== "run") installing = false;
+        const it = up.held(), keyed = up.holds(it) && it !== up;
+        if (view === "list" && v !== "list") up.opener = keyed ? it : null;
         view = v;
+        if (v === "list" && up.opener) { const o = up.opener; up.opener = null; Qt.callLater(() => { if (o && o.visible) o.forceActiveFocus(Qt.TabFocusReason); }); }
+        else if (v === "review" && keyed) Qt.callLater(() => { if (approveBtn.enabled) approveBtn.forceActiveFocus(Qt.TabFocusReason); else up.forceActiveFocus(); });
+        else if (v !== "list" && keyed) up.forceActiveFocus();
         if (Theme.reduceMotion) return;
         enterSpring.value = Math.min(enterSpring.value, 0.4);
         enterSpring.settled = false;
@@ -85,6 +104,7 @@ FocusScope {
         // the list can say which ones are only version bumps.
         for (const p of Updates.aur) if (Updates.aurState(p.name) === "review") Updates.review(p.name);
         takeAsk();
+        Qt.callLater(up.takeKeys);
     }
     Connections {
         target: Updates
@@ -97,8 +117,9 @@ FocusScope {
         Island.noteKey();
         if (event.key === Qt.Key_Escape && (view === "review" || view === "pkgs")) { go("list"); event.accepted = true; }
         else if (event.key === Qt.Key_Escape && view === "run" && !Updates.running && Updates.result) { Updates.result = null; go("list"); event.accepted = true; }
-        else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && view === "list") { Updates.run(); event.accepted = true; }
-        else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && view === "review") { approveHere(); event.accepted = true; }
+        else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && view === "list" && up.bare()) { Updates.run(); event.accepted = true; }
+        else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && view === "review" && up.bare()) { approveHere(); event.accepted = true; }
+        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) event.accepted = true;
         else if (event.key === Qt.Key_R && view === "list") { Updates.check(); event.accepted = true; }
     }
 
@@ -368,7 +389,23 @@ FocusScope {
                             required property var modelData
                             // Its own height: at a fixed 34 the version line sat on the name at 120 % text.
                             width: (listCol.width - 28 - 18) / 2; height: pkg.implicitHeight + 3
+                            activeFocusOnTab: true
+                            Keys.onPressed: e => {
+                                Island.noteKey();
+                                if (repoMenu.handleKey(e)) return;
+                                if (e.key === Qt.Key_Space) { Updates.setHeld(repoRow.modelData.name, !repoRow.held); e.accepted = true; }
+                                else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) e.accepted = true;
+                            }
+                            FocusRing { cornerRadius: Theme.r1 }
+                            Accessible.role: Accessible.CheckBox
+                            Accessible.checkable: true
+                            Accessible.checked: !repoRow.held
+                            Accessible.name: (repoRow.held ? "Held: " : "Update ") + repoRow.modelData.name
+                            Accessible.description: "Space holds it at " + repoRow.modelData.old + ". More in its menu."
+                            Accessible.onToggleAction: Updates.setHeld(repoRow.modelData.name, !repoRow.held)
+                            Accessible.onPressAction: Updates.setHeld(repoRow.modelData.name, !repoRow.held)
                             ContextMenu {
+                                id: repoMenu
                                 target: repoRow
                                 bounds: up
                                 title: repoRow.modelData.name
@@ -394,10 +431,7 @@ FocusScope {
                                 }
                                 TapHandler { margin: Theme.s1; onTapped: Updates.setHeld(repoRow.modelData.name, !repoRow.held) }
                                 HoverHandler { margin: Theme.s1; cursorShape: Qt.PointingHandCursor }
-                                Accessible.role: Accessible.CheckBox
-                                Accessible.checked: !repoRow.held
-                                Accessible.name: (repoRow.held ? "Held: " : "Update ") + repoRow.modelData.name
-                                Accessible.onPressAction: Updates.setHeld(repoRow.modelData.name, !repoRow.held)
+                                Accessible.ignored: true
                             }
                             Column {
                                 id: pkg
@@ -623,7 +657,7 @@ FocusScope {
                         Keys.onPressed: e => {
                             Island.noteKey();
                             if (fpMenu.handleKey(e)) return;
-                            if (e.key === Qt.Key_Space) { Updates.setFlatpakOff(fpRow.modelData.id, fpRow.chosen); e.accepted = true; }
+                            if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Updates.setFlatpakOff(fpRow.modelData.id, fpRow.chosen); e.accepted = true; }
                         }
                         FocusRing { cornerRadius: Theme.r1 }
                         Accessible.role: Accessible.ListItem
@@ -754,6 +788,7 @@ FocusScope {
             spacing: 8
             Button { icon: "terminal"; text: "Terminal"; onClicked: { Island.close(); Updates.terminal(); } }
             Button {
+                id: runBtn
                 primary: true
                 enabled: Updates.chosenCount > 0 && !Updates.lowSpace && !Updates.running
                 text: Updates.chosenCount > 0 ? "Update " + Updates.chosenCount : "Nothing chosen"
@@ -959,6 +994,7 @@ FocusScope {
                     onClicked: Updates.unapprove(up.pkg)
                 }
                 Button {
+                    id: approveBtn
                     primary: true
                     readonly property bool done: Updates.aurState(up.pkg) === "approved" || Updates.aurState(up.pkg) === "trusted"
                     enabled: !!reviewView.r && !reviewView.r.error && (up.installing ? !Updates.running && Updates.installPending === "" : !done)

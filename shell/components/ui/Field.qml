@@ -14,6 +14,7 @@ FocusScope {
     property bool bad: false
     property bool readOnly: false
     property int maximumLength: 512
+    property bool takesEscape: false
     readonly property bool typing: input.activeFocus
     signal accepted()
     signal edited()
@@ -59,7 +60,7 @@ FocusScope {
         Keys.onPressed: e => { e.accepted = e.key === Qt.Key_Up || e.key === Qt.Key_Down; }
         Keys.onReturnPressed: field.accepted()
         Keys.onEnterPressed: field.accepted()
-        Keys.onEscapePressed: field.escaped()
+        Keys.onEscapePressed: e => { field.escaped(); e.accepted = field.takesEscape; }
         Accessible.role: Accessible.EditableText
         Accessible.passwordEdit: field.secret
         Accessible.name: field.name

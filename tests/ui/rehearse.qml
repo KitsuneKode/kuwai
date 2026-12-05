@@ -304,6 +304,7 @@ ShellRoot {
         property bool hideDone: false
         property bool primed: false
         property bool openDone: false
+        property bool focusDone: false
         property int windowWaits: 0
         property int pendingWaits: 0
         property int steadyWaits: 0
@@ -320,6 +321,7 @@ ShellRoot {
             hideDone = false;
             primed = false;
             openDone = false;
+            focusDone = false;
             windowWaits = 0;
             pendingWaits = 0;
             steadyWaits = 0;
@@ -390,6 +392,13 @@ ShellRoot {
                 stage.lateDone = true;
                 if (!stage.applySets(s, s.late)) return;
                 settle.interval = s.lateSettle || 250;
+                settle.restart();
+                return;
+            }
+            if (s.focus && !stage.focusDone && panel.item) {
+                stage.focusDone = true;
+                panel.item[s.focus[0]].apply(panel.item, stage.resolve(s.focus[1] || []));
+                settle.interval = 400;
                 settle.restart();
                 return;
             }

@@ -3,7 +3,7 @@ import qs.config
 import qs.services
 import "../notifications"
 
-Item {
+FocusScope {
     id: panel
 
     property string query: ""
@@ -23,6 +23,8 @@ Item {
     Component.onCompleted: {
         if (Notifs.centerTab === "notifications") Qt.callLater(() => content.notifications.applyHandoff());
         if (panel.query !== "") content.search.text = panel.query;
-        if (!Notifs.centerFocusReply) Qt.callLater(() => content.search.forceActiveFocus());
+        if (Notifs.centerFocusReply) return;
+        content.search.forceActiveFocus();
+        if (content.searchTucked) Qt.callLater(() => { if (content.searchTucked && content.search.activeFocus) content.display.key({ key: Qt.Key_Down }, true); });
     }
 }

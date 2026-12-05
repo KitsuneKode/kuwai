@@ -2,7 +2,7 @@
 // right when Waybar is the bar. With the island (notch or floating) they are
 // the island's own panels instead (island/CenterPanel); this card then never opens.
 //
-// Open: Super+N, Super+Ctrl+Alt+W (Controls), `bin/kuwai center [tab]`. Esc
+// Open: Super+N, Super+Ctrl+Space (Controls), `bin/kuwai center [tab]`. Esc
 // clears the search, then closes; so does a click anywhere else.
 //
 // Motion: it scales up from its top-right corner, or morphs out of the front
