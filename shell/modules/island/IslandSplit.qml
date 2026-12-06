@@ -2051,7 +2051,7 @@ Item {
                                                 sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(width * 2))
                                                 source: fanRow.modelData.source || ""
                                                 visible: status === Image.Ready
-                                                smooth: true; mipmap: true
+                                                asynchronous: true; smooth: true; mipmap: true
                                             }
                                             Icon {
                                                 visible: !rowBrand.visible && !fanRow.modelData.glyph

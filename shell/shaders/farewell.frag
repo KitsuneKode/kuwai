@@ -46,15 +46,19 @@ void main() {
         rgb = lampCol * (pool + (core * 0.85 + halo * 0.35) * ext);
     } else if (mode < 1.5) {
         alpha = clamp(max(tIn * 0.86, max(tMark * 0.94, smoothstep(0.0, 0.30, tOut))), 0.0, 1.0);
-        float ringR = mix(46.0, 0.0, smoothstep(0.0, 0.85, tOut));
+        float sc = 1.0 - 0.14 * smoothstep(0.0, 1.0, tOut);
+        float ringR = 27.0 * sc;
         float dR = rPx - ringR;
         float ang = atan(dp.y, dp.x);
-        float cs = 0.5 + 0.5 * cos(ang - tMark * 3.0 * PI);
-        float sweep = 0.42 + 0.58 * cs * cs * cs;
-        float line = exp(-(dR * dR) / 3.2);
-        float glow = 0.22 * exp(-(dR * dR) / 144.0);
-        float env = tIn * max(1.0 - smoothstep(0.55, 0.98, tOut), 0.0);
-        rgb = mix(vec3(1.0), accent.rgb, 0.25) * (line * 0.55 * sweep + glow) * env;
+        float headAng = -0.5 * PI + ((60.0 + 240.0 * tIn) + tMark * 540.0) * (PI / 180.0);
+        float ahead = 0.5 + 0.5 * cos(ang - headAng);
+        float trail = 0.5 + 0.5 * cos(ang - (headAng - 0.55));
+        float a2 = ahead * ahead;
+        float sweep = 0.18 + 0.72 * a2 * a2 + 0.28 * trail * trail * trail;
+        float track = exp(-(dR * dR) / 14.0);
+        float glow = 0.24 * exp(-(dR * dR) / 110.0);
+        float env = smoothstep(0.0, 1.0, tIn) * (1.0 - smoothstep(0.0, 0.92, tOut));
+        rgb = mix(vec3(1.0), accent.rgb, 0.30) * (track * 0.50 * sweep + glow * (0.45 + 0.55 * sweep)) * env;
     } else if (mode < 2.5) {
         float ny = abs(uv.y - 0.5) * 2.0;
         float close = clamp(tIn * 0.55 + tMark * 0.20 + tOut * 0.25, 0.0, 1.0);
@@ -83,7 +87,7 @@ void main() {
         float lt = clamp((tMark - 0.65) / 0.35, 0.0, 1.0);
         float latch = sin(PI * lt) * (1.0 - tOut);
         float vy = abs(uv.y - 0.5) * 2.0;
-        float reach = smoothstep(0.25 + 0.75 * lt, 0.0, vy);
+        float reach = 1.0 - smoothstep(0.0, 0.25 + 0.75 * lt, vy);
         float seam = exp(-(ax / 1.5) * (ax / 1.5)) + 0.22 * exp(-(ax / 12.0) * (ax / 12.0));
         rgb = baseCol * doorA + vec3(0.32 * rim) + mix(vec3(1.0), accent.rgb, 0.18) * (seam * reach * latch * 0.65);
         alpha = clamp(doorA + shA * (1.0 - doorA) + rim * 0.2, 0.0, 1.0);

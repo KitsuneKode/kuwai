@@ -664,11 +664,26 @@ Singleton {
         // run vanished from the stage the turn it ended).
         if (result && ownedRun) {
             if (result.log) shownFile.setText(result.log + "\n");
-            const n = (result.installed || []).length;
-            const later = (result.restartWhy || []).length > 0 || !!result.restart;
-            Moments.show(result.unknown || !result.ok
-                ? { kind: "update", glyph: "\u{f0026}", label: result.partial && !result.unknown ? "Partly updated" : "Update stopped", value: later ? "restart later" : "", ring: -1, tone: Theme.orange }
-                : { kind: "update", glyph: "\u{f012c}", label: "Updated", value: later ? "restart when ready" : n ? n + (n === 1 ? " package" : " packages") : "", ring: -1, tone: Theme.green }, 4000);
+            if (Island.panel !== "updates") {
+                const aurN = (result.installed || []).length;
+                const later = (result.restartWhy || []).length > 0 || !!result.restart;
+                const ok = !!result.ok && !result.unknown;
+                const parts = [];
+                if (result.repo) parts.push("Arch packages");
+                if (aurN) parts.push(aurN + (aurN === 1 ? " AUR package" : " AUR packages"));
+                if (result.flatpak) parts.push("Flatpak");
+                const sub = ok ? (later ? "Restart when ready" : parts.length ? parts.join(" · ") : "Everything is up to date")
+                    : (later ? "Restart later" : result.reason || "Open Updates for details");
+                Moments.showCard({
+                    key: "update-done", kind: "update", id: Date.now(), ok: ok,
+                    title: ok ? "System updated" : (result.partial && !result.unknown ? "Partly updated" : "Update stopped"),
+                    sub: sub,
+                    act: {
+                        secondary: later ? ["Restart", () => root.restart()] : ["Details", () => Island.open("updates", Island.screen, "pointer", "island")],
+                        primary: ["Done", () => {}]
+                    }
+                }, 6000);
+            }
         }
         Qt.callLater(check);
     }

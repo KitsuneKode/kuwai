@@ -383,6 +383,7 @@ Scope {
                             source: root.tagWanted ? NotifAdapters.iconForApp(DictationLive.app) : ""
                             width: Theme.sp(Theme.glyphS); height: width
                             sourceSize: Qt.size(width * 2, height * 2)
+                            asynchronous: true
                             visible: status === Image.Ready
                         }
                         Label {

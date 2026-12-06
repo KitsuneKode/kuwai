@@ -25,7 +25,7 @@ Item {
         visible: am.tiled
         sourceSize: Qt.size(64, 64)
         source: am.tiled ? Kittymux.tile(am.agent) : ""
-        smooth: true; mipmap: true
+        asynchronous: true; smooth: true; mipmap: true
     }
     Rectangle {
         visible: !am.tiled || tileImg.status !== Image.Ready
@@ -38,7 +38,7 @@ Item {
             width: am.tiled ? parent.width * 0.6 : parent.width; height: width
             sourceSize: Qt.size(64, 64)
             source: Kittymux.brand(am.agent)
-            smooth: true; mipmap: true
+            asynchronous: true; smooth: true; mipmap: true
         }
         Label {
             visible: markImg.status !== Image.Ready
@@ -59,7 +59,7 @@ Item {
             width: parent.width - Theme.s1; height: width
             sourceSize: Qt.size(32, 32)
             source: am.vendor ? Kittymux.brandDir + "/" + am.vendor + ".svg" : ""
-            smooth: true; mipmap: true
+            asynchronous: true; smooth: true; mipmap: true
         }
     }
     Rectangle {
@@ -73,7 +73,7 @@ Item {
             width: parent.width - 3; height: width
             sourceSize: Qt.size(26, 26)
             source: am.t3 ? (NotifAdapters.entryIcon("t3code") || NotifAdapters.entryIcon("com.t3tools.T3Code") || (Kittymux.brandDir + "/t3.svg")) : ""
-            smooth: true; mipmap: true
+            asynchronous: true; smooth: true; mipmap: true
         }
     }
     Accessible.ignored: true

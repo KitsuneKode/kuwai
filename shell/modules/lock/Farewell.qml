@@ -64,7 +64,7 @@ Item {
         property color accent: Theme.accent
         property color coolTint: Theme.indigo
         property vector2d size: Qt.vector2d(width, height)
-        property vector2d center: Qt.vector2d(width / 2, height / 2 - Theme.sp(30))
+        property vector2d center: Qt.vector2d(col.x + mark.x + mark.width / 2, col.y + mark.y + mark.height / 2 + bye.shiftY)
         property real mode: ({ poweroff: 0, reboot: 1, suspend: 2, logout: 3 })[bye.kind] ?? 0
         property real tIn: bye.tIn
         property real tMark: bye.tMark
@@ -73,11 +73,13 @@ Item {
     }
     MouseArea { anchors.fill: parent; enabled: bye.kind !== ""; hoverEnabled: true }
 
+    readonly property real shiftY: (1 - bye.tIn) * 14 * bye.move - bye.tOut * 6 * bye.move
     Column {
+        id: col
         anchors.centerIn: parent
         spacing: 22
         opacity: bye.tIn * (1 - bye.tOut)
-        transform: Translate { y: (1 - bye.tIn) * 14 * bye.move - bye.tOut * 6 * bye.move }
+        transform: Translate { y: bye.shiftY }
 
         Item {
             id: mark
@@ -92,6 +94,7 @@ Item {
                 anchors.fill: parent
                 visible: bye.kind === "reboot"
                 rotation: bye.tMark * 540 * bye.move
+                scale: 1 - 0.14 * bye.tOut * bye.move
                 readonly property real sweep: 60 + 240 * bye.tIn
                 Shape {
                     anchors.fill: parent

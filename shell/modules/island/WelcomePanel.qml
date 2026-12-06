@@ -116,7 +116,7 @@ FocusScope {
                         source: Qt.resolvedUrl("../../assets/brand/kuwai-mark-on-dark.svg")
                         sourceSize: Qt.size(Theme.sp(52), Theme.sp(52))
                         fillMode: Image.PreserveAspectFit
-                        smooth: true; mipmap: true
+                        asynchronous: true; smooth: true; mipmap: true
                     }
                 }
 

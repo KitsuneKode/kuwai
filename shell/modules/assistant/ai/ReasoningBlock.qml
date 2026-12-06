@@ -70,7 +70,7 @@ Item {
                         id: sweepSource
                         anchors.fill: title
                         visible: false
-                        layer.enabled: true
+                        layer.enabled: sweep.visible
                         layer.smooth: true
                         Rectangle {
                             width: 44

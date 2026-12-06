@@ -1632,7 +1632,7 @@ Scope {
                         transformOrigin: Item.Top
                         visible: opacity > 0.01
                         property var keep: null
-                        readonly property bool alarmKind: { const c = Moments.card || keep; return !!c && ["alarm", "reminder", "timer", "meeting", "output"].indexOf(c.kind || "") >= 0; }
+                        readonly property bool alarmKind: { const c = Moments.card || keep; return !!c && ["alarm", "reminder", "timer", "meeting", "output", "update"].indexOf(c.kind || "") >= 0; }
                         readonly property bool outputKind: { const c = Moments.card || keep; return !!c && c.kind === "output"; }
                         readonly property bool powerKind: { const c = Moments.card || keep; return !!c && c.key === "power"; }
                         sourceComponent: outputKind ? outputComp : alarmKind ? alarmComp : powerKind ? powerComp : deviceComp

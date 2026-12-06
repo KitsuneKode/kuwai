@@ -83,7 +83,7 @@ Item {
     // island holds still over them. T3 in the middle (t3centre, while music
     // has the stage) and its mini wordmark were missing: resting on them
     // opened Now Playing.
-    readonly property bool marksHovered: agents.hovered || agents.open || leadSys.hovered || trailSys.hovered || t3mark.hovered || t3centre.hovered || t3word.hovered || missedHover.hovered || micHover.hovered || camHover.hovered || meetAsideHover.hovered || warmHover.hovered
+    readonly property bool marksHovered: agents.hovered || agents.open || leadSys.hovered || trailSys.hovered || t3mark.hovered || t3centre.hovered || t3word.hovered || missedHover.hovered || micHover.hovered || camHover.hovered || meetAsideHover.hovered || warmHover.hovered || (actHover.hovered && !rest.compact && rest.activity !== "" && rest.activity !== "media")
     // The mini notch: compact with nothing alive shows the time, and only
     // the time (plus a privacy dot when one is lit). Anything alive (music,
     // a moment, a password, dictation, a recording) takes its place.
@@ -141,6 +141,7 @@ Item {
     readonly property bool momentBare: activity === "moment" && !!Moments.now && !Moments.now.value
         && Moments.now.kind !== "battery" && Moments.now.kind !== "device" && String(Moments.now.kind || "").indexOf("limit:") !== 0
     readonly property bool momentUnified: activity === "moment" && Moments.now && (Moments.now.kind === "hello" || Moments.now.kind === "focus" || Moments.now.kind === "caffeine" || momentBare)
+    readonly property bool momentJoined: !compact && activity === "moment" && !helloFocus
     // Welcome / Good morning: only the hello row, then the rest of the notch eases back in.
     readonly property bool helloFocus: activity === "moment" && Moments.now && Moments.now.kind === "hello"
     property real chromeReveal: 1
@@ -376,7 +377,7 @@ Item {
       // kept stale edges: the right group stayed on the hidden clock and sat
       // on top of the middle mark). Mini notch: the marks hug the time
       // (12 px) and spare room goes outside; hello: centred; else the edge.
-      x: helloFocus || momentUnified || recSolo ? Math.round((rest.width - leftW) / 2)
+      x: helloFocus || (rest.compact && momentUnified) || recSolo ? Math.round((rest.width - leftW) / 2)
          : mini ? clock.x - 12 - leftW
          : 0
       spacing: 10
@@ -426,7 +427,7 @@ Item {
                     width: parent.width - 2; height: width
                     sourceSize: Qt.size(20, 20)
                     source: momentLead.m.t3Badge || ""
-                    smooth: true; mipmap: true
+                    asynchronous: true; smooth: true; mipmap: true
                 }
             }
             Icon { visible: !momentPic.visible && momentLead.m.kind !== "command"; anchors.centerIn: parent; nerd: momentLead.m.glyph || ""; size: Theme.glyphM; color: momentLead.m.kind !== "device" && momentLead.m.kind !== "power" && momentLead.m.tone ? momentLead.m.tone : Theme.textPrimary }
@@ -440,11 +441,12 @@ Item {
             color: Theme.textPrimary
         }
         Label {
-            visible: !!parent.m.value && (parent.m.kind === "hello" || parent.m.kind === "focus" || parent.m.kind === "caffeine")
+            visible: !!parent.m.value && (parent.m.kind === "hello" || parent.m.kind === "focus" || parent.m.kind === "caffeine"
+                     || (rest.momentJoined && parent.m.kind !== "device" && parent.m.kind !== "power" && parent.m.kind !== "battery"))
             anchors.verticalCenter: parent.verticalCenter
             text: parent.m.value ? " · " + parent.m.value : ""
             size: Theme.tBody; weight: Theme.wMedium; rounded: true
-            color: parent.m.tone || Theme.textSecondary
+            color: parent.m.valueTone || parent.m.tone || Theme.textSecondary
             tabular: true
         }
     }
@@ -581,7 +583,7 @@ Item {
             color: Theme.textPrimary
             tabular: true
         }
-        HoverHandler { id: actHover }
+        HoverHandler { id: actHover; cursorShape: rest.activity !== "" && rest.activity !== "media" ? Qt.PointingHandCursor : Qt.ArrowCursor }
         Tip { text: rest.activityDetail; shown: actHover.hovered; below: true }
     }
 
@@ -914,6 +916,7 @@ Item {
         id: momentTrail
         onXChanged: rest.placeMomentGhosts()
         visible: rest.activity === "moment" && !rest.momentUnified
+                 && !(rest.momentJoined && m.kind !== "device" && m.kind !== "power" && m.kind !== "battery")
         anchors.verticalCenter: parent.verticalCenter
         spacing: 6
         readonly property var m: Moments.now || rest.lastMoment
@@ -1139,10 +1142,19 @@ Item {
     Spring { id: nudgeX; tier: Theme.springFast; epsilon: 0.3 }
     Fling { id: pullFling }
     transform: Translate { x: nudgeX.value; y: pull.value }
-    HoverHandler { enabled: rest.agentMoment; cursorShape: Qt.PointingHandCursor }
+    HoverHandler { enabled: rest.agentMoment && rest.compact; cursorShape: Qt.PointingHandCursor }
     TapHandler {
         enabled: rest.agentMoment
-        onTapped: { const m = Moments.now; Moments.dismissNow(); if (m && m.go) m.go(); }
+        onTapped: point => {
+            if (!rest.compact) {
+                const l = momentLead.mapFromItem(rest, point.position.x, point.position.y);
+                const overLead = momentLead.visible && l.x >= -Theme.s1 && l.x <= momentLead.width + Theme.s1 && l.y >= -Theme.s1 && l.y <= momentLead.height + Theme.s1;
+                const t = momentTrail.mapFromItem(rest, point.position.x, point.position.y);
+                const overTrail = momentTrail.visible && t.x >= -Theme.s1 && t.x <= momentTrail.width + Theme.s1 && t.y >= -Theme.s1 && t.y <= momentTrail.height + Theme.s1;
+                if (!overLead && !overTrail) return;
+            }
+            const m = Moments.now; Moments.dismissNow(); if (m && m.go) m.go();
+        }
     }
     Item {
         anchors.fill: parent
@@ -1265,6 +1277,14 @@ Item {
         enabled: rest.activity === "auth" || rest.activity === "vox" || rest.activity === "meet" || rest.activity === "update" || rest.activity === "rec" || rest.activity === "timer" || (rest.activity === "shazam" && !!Activities.shazamFound)
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onTapped: (point, button) => {
+            if (!rest.compact) {
+                const a = actChip.mapFromItem(rest, point.position.x, point.position.y);
+                const overAct = actChip.visible && a.x >= -Theme.s1 && a.x <= actChip.width + Theme.s1 && a.y >= -Theme.s1 && a.y <= actChip.height + Theme.s1;
+                const t = trailingBox.mapFromItem(rest, point.position.x, point.position.y);
+                const overTrail = trailingBox.visible && t.x >= -Theme.s1 && t.x <= trailingBox.width + Theme.s1 && t.y >= -Theme.s1 && t.y <= trailingBox.height + Theme.s1;
+                if (!overAct && !overTrail) return;
+            }
+            if (button === Qt.RightButton && rest.activity !== "timer" && rest.activity !== "meet" && rest.activity !== "vox") return;
             if (rest.activity === "auth") { Island.summonAuth(rest.bar.screenName); return; }
             if (rest.activity === "update") { Island.open("updates", rest.bar.screenName, "pointer", "island"); return; }
             if (rest.activity === "rec") { Clipboard.recordKey(); return; }

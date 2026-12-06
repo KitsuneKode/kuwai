@@ -393,6 +393,7 @@ Item {
             anchors.fill: parent
             source: face.source
             sourceSize: Qt.size(176, 176)
+            asynchronous: true
             fillMode: Image.PreserveAspectCrop
         }
     }

@@ -274,7 +274,7 @@ Item {
                     radius: 6
                     color: "transparent"
                     visible: strip.icon !== "" && appImg.status === Image.Ready
-                    Image { id: appImg; anchors.fill: parent; source: strip.icon; sourceSize: Qt.size(48, 48); smooth: true; mipmap: true }
+                    Image { id: appImg; anchors.fill: parent; source: strip.icon; sourceSize: Qt.size(48, 48); asynchronous: true; smooth: true; mipmap: true }
                 }
                 Icon {
                     anchors.centerIn: parent

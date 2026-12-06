@@ -30,7 +30,7 @@ Item {
         id: band
         anchors.fill: base
         visible: false
-        layer.enabled: true
+        layer.enabled: sweep.visible
         layer.smooth: true
         Rectangle {
             width: Math.max(48, base.width * 0.45)

@@ -30,7 +30,7 @@ Item {
     readonly property bool stacked: asks && width - mark.x - mark.width - 14 - 12 - acts.implicitWidth - 16 < Theme.sp(120)
 
     readonly property string kind: item ? item.kind || "" : ""
-    readonly property color tone: kind === "timer" ? Theme.green : Theme.orange
+    readonly property color tone: kind === "timer" || (kind === "update" && (!item || item.ok !== false)) ? Theme.green : Theme.orange
     readonly property bool ringing: kind === "alarm"
     readonly property bool asks: kind === "meeting"
     readonly property bool calm: Theme.reduceMotion
@@ -144,7 +144,7 @@ Item {
         }
         Icon {
             anchors.centerIn: parent
-            name: card.kind === "timer" ? "check" : card.kind === "reminder" ? "bell" : card.kind === "meeting" ? "microphone" : "alarm"
+            name: card.kind === "timer" ? "check" : card.kind === "update" ? (card.item && card.item.ok === false ? "warning" : "check") : card.kind === "reminder" ? "bell" : card.kind === "meeting" ? "microphone" : "alarm"
             size: Theme.sp(24)
             color: card.tone
             // The bell swings from its top, where it would hang.

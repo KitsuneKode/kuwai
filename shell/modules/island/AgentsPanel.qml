@@ -393,7 +393,7 @@ FocusScope {
                         width: 14; height: 14
                         sourceSize: Qt.size(28, 28)
                         source: row.modelData.section === "T3 Code" && row.headH > 0 ? NotifAdapters.entryIcon("t3code") : ""
-                        smooth: true; mipmap: true
+                        asynchronous: true; smooth: true; mipmap: true
                     }
                     Icon {
                         visible: row.modelData.section === "Terminal" || row.modelData.section === "Desktop"
