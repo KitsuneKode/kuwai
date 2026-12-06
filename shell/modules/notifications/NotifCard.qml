@@ -295,10 +295,10 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: glass.radius
-        visible: card.engaged && !card.critical && !card.warning
+        visible: (card.engaged && !card.critical && !card.warning) || (card.stack.pinnedOpen && card.stack.typing === 0 && card.index === card.stack.focusedIdx)
         color: "transparent"
-        border.width: 1
-        border.color: Theme.edge(3)
+        border.width: card.stack.pinnedOpen && card.stack.typing === 0 && card.index === card.stack.focusedIdx ? 2 : 1
+        border.color: card.stack.pinnedOpen && card.stack.typing === 0 && card.index === card.stack.focusedIdx ? Theme.accent : Theme.edge(3)
     }
 
     // Critical arrival: one ring of light leaves the card. Once, not a loop.

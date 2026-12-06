@@ -208,6 +208,9 @@ class Controller:
         self.sync_lock = asyncio.Lock()
         self.focus_revision = 0
         self.initializing = None
+        self.ddc_retry_task = None
+        self.ddc_retry_attempt = 0
+        self.last_ddc_attempt = 0.0
         self.online = True
         self.notice = None
         self.notice_task = None
@@ -394,10 +397,35 @@ class Controller:
         except (RuntimeError, TimeoutError):
             pass
 
+    def _cancel_ddc_retry(self):
+        if self.ddc_retry_task and not self.ddc_retry_task.done():
+            self.ddc_retry_task.cancel()
+        self.ddc_retry_task = None
+
+    def _schedule_ddc_retry(self, delay=None):
+        if self.ddc_retry_task and not self.ddc_retry_task.done():
+            return
+        if delay is None:
+            if self.ddc_retry_attempt >= 5:
+                return
+            delay = min(24.0, 1.5 * (2 ** self.ddc_retry_attempt))
+            self.ddc_retry_attempt += 1
+        async def _retry():
+            try:
+                await asyncio.sleep(delay)
+                if not self.initializing or self.initializing.done():
+                    self.initializing = asyncio.create_task(self.initialize_ddc())
+            except asyncio.CancelledError:
+                pass
+        self.ddc_retry_task = asyncio.create_task(_retry())
+
     async def initialize_ddc(self):
+        self.last_ddc_attempt = asyncio.get_running_loop().time()
         async with self.topology_lock:
             external = [o for n, o in self.outputs.items() if not internal(n)]
             if not external:
+                self.ddc_retry_attempt = 0
+                self._cancel_ddc_retry()
                 return
             try:
                 buses = parse_detect(await self.run('ddcutil', 'detect', '--brief', timeout=12))
@@ -405,6 +433,7 @@ class Controller:
                 for o in external:
                     o.error = f'DDC discovery failed: {str(exc) or "timed out"}'
                 self.publish()
+                self._schedule_ddc_retry()
                 return
             async def bootstrap(o):
                 if self.outputs.get(o.name) is not o:
@@ -427,6 +456,11 @@ class Controller:
                             o.error = f'DDC read failed: {str(exc) or "timed out"}'
                 self.publish()
             await asyncio.gather(*(bootstrap(o) for o in external))
+            if any(o.bus is None or o.value is None for o in external):
+                self._schedule_ddc_retry()
+            else:
+                self.ddc_retry_attempt = 0
+                self._cancel_ddc_retry()
 
     async def sync_topology(self):
         async with self.sync_lock:
@@ -478,6 +512,8 @@ class Controller:
         self.ready.set()
         self.publish()
         if changed:
+            self.ddc_retry_attempt = 0
+            self._cancel_ddc_retry()
             if self.initializing and not self.initializing.done():
                 self.initializing.cancel()
             self.initializing = asyncio.create_task(self.initialize_ddc())
@@ -554,6 +590,14 @@ class Controller:
             self.publish()
             return {'ok': True, 'view': 'all' if self.show_all else 'focused'}
         if action == 'status':
+            now = asyncio.get_running_loop().time()
+            has_ddc_err = any(not internal(n) and (o.bus is None or o.value is None or bool(o.error))
+                              for n, o in self.outputs.items())
+            if (has_ddc_err and (not self.initializing or self.initializing.done())
+                    and (not self.ddc_retry_task or self.ddc_retry_task.done())
+                    and now - self.last_ddc_attempt >= 10.0):
+                self.ddc_retry_attempt = 0
+                self._schedule_ddc_retry(delay=0.2)
             return {'ok': True, 'focused': self.focus, 'view': 'all' if self.show_all else 'focused',
                     'outputs': {n: {'value': o.value, 'pending': o.desired, 'bus': o.bus, 'error': o.error}
                                 for n, o in self.outputs.items()}, 'subscribers': len(self.subscribers)}
@@ -669,6 +713,12 @@ class Controller:
                             self.publish()
                     elif event in ('monitoradded', 'monitorremoved', 'configreloaded'):
                         await self.sync_topology()
+                    elif event in ('dpms', 'dpmsv2'):
+                        parts = [p.strip().lower() for p in value.split(',')]
+                        if len(parts) >= 2 and parts[1] in ('1', 'true'):
+                            self.ddc_retry_attempt = 0
+                            self._cancel_ddc_retry()
+                            self._schedule_ddc_retry(delay=1.2)
             except (OSError, RuntimeError, ValueError, TimeoutError):
                 pass
             finally:

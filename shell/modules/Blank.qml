@@ -23,16 +23,42 @@ Scope {
     property var blanked: []          // screen names under a curtain
     property var levels: ({})         // name → brightness before
     readonly property string ctl: Paths.bin + "/kuwai-brightness"
+    readonly property string stateFile: Paths.runtime + "/kuwai/blank.json"
+
+    FileView { id: savedLevels; path: root.stateFile; printErrors: false; blockLoading: true }
 
     onBlankedChanged: {
         const next = {};
         for (let i = 0; i < blanked.length; i++) next[blanked[i]] = true;
         Saver.blankedOutputs = next;
     }
+    Component.onCompleted: {
+        const raw = savedLevels.text().trim();
+        if (raw !== "") {
+            try {
+                const prev = JSON.parse(raw);
+                if (prev && typeof prev === "object") {
+                    for (const name in prev) Quickshell.execDetached([ctl, "--output", name, "set", String(prev[name])]);
+                }
+            } catch (e) {}
+            Quickshell.execDetached(["rm", "-f", root.stateFile]);
+        }
+    }
     Component.onDestruction: Saver.blankedOutputs = ({})
 
+    function savedMap() {
+        if (Object.keys(levels).length) return levels;
+        savedLevels.reload();
+        const raw = savedLevels.text().trim();
+        if (!raw) return null;
+        try {
+            const parsed = JSON.parse(raw);
+            return parsed && typeof parsed === "object" && Object.keys(parsed).length ? parsed : null;
+        } catch (e) { return null; }
+    }
+
     function toggle() {
-        if (blanked.length) { restore(); return; }
+        if (blanked.length || savedMap()) { restore(); return; }
         const all = Quickshell.screens.map(s => s.name);
         const here = Screens.focusedName;
         const pick = all.length > 1 ? all.filter(n => n !== here) : all;
@@ -41,9 +67,10 @@ Scope {
         reading.running = true;
     }
     function restore() {
-        const was = levels;
+        const was = savedMap() || {};
         blanked = [];
         levels = ({});
+        Quickshell.execDetached(["rm", "-f", root.stateFile]);
         for (const name in was) Quickshell.execDetached([ctl, "--output", name, "set", String(was[name])]);
     }
     // Remember each level, then take it to 0 (the curtain is already black).
@@ -61,6 +88,7 @@ Scope {
                     if (o && typeof o.value === "number" && o.value > 0) was[name] = o.value;
                 }
                 root.levels = was;
+                if (Object.keys(was).length) savedLevels.setText(JSON.stringify(was));
                 for (const name in was) Quickshell.execDetached([root.ctl, "--output", name, "set", "0"]);
             }
         }

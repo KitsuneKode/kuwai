@@ -239,10 +239,10 @@ Singleton {
         respectInhibitors: false
         property bool down: false
         onIsIdleChanged: {
-            if (isIdle && enabled) { down = true; Dim.down(); }
-            else if (down) { down = false; Dim.up(); }
+            if (isIdle && enabled) { down = true; Dim.down("lock"); }
+            else if (down) { down = false; Dim.up("lock"); }
         }
-        onEnabledChanged: if (!enabled && down) { down = false; Dim.up(); }
+        onEnabledChanged: if (!enabled && down) { down = false; Dim.up("lock"); }
     }
     readonly property bool lockDimming: lockDimStep.isIdle && lockDimStep.wanted && !Saver.screensOff
     IdleStep {

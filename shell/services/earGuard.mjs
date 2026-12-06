@@ -15,10 +15,11 @@ export function shouldWarn({
     muted = false,
     playing = false,
     ignoredSink = "",
+    ignoredSinks = null,
     threshold = 0.75,
 } = {}) {
     if (!playing || muted || !sinkName) return false;
-    if (ignoredSink === sinkName) return false;
+    if (ignoredSink === sinkName || (ignoredSinks && ignoredSinks[sinkName])) return false;
     if (!isHeadphoneSink(sinkName, sinkDesc)) return false;
     return Number(volume) >= threshold;
 }

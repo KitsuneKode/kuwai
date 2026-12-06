@@ -87,7 +87,7 @@ def read_nvidia():
         "clockMemMHz": 0,
         "processes": [],
     }
-    if info["asleep"] or not shutil.which("nvidia-smi"):
+    if runtime_status != "active" or not shutil.which("nvidia-smi"):
         return info
 
     try:

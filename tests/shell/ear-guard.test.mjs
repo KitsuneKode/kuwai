@@ -23,5 +23,7 @@ describe("earGuard headphone safety", () => {
     expect(shouldWarn({ ...base, muted: true })).toBe(false);
     expect(shouldWarn({ ...base, playing: false })).toBe(false);
     expect(shouldWarn({ ...base, ignoredSink: base.sinkName })).toBe(false);
+    expect(shouldWarn({ ...base, ignoredSinks: { [base.sinkName]: true } })).toBe(false);
+    expect(shouldWarn({ ...base, ignoredSinks: { other: true } })).toBe(true);
   });
 });

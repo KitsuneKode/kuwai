@@ -51,7 +51,11 @@ Scope {
     // One toast engaged (tap to preview actions); pauses auto-dismiss like hover.
     property var engaged: null
     onEngagedChanged: if (!engaged && !hovered) interacting = false
-    onLiveChanged: if (engaged && live.indexOf(engaged) < 0) engaged = null
+    onLiveChanged: {
+        if (engaged && live.indexOf(engaged) < 0) engaged = null;
+        if (!live.length) pinnedOpen = false;
+        else if (focusedIdx >= live.length) focusedIdx = live.length - 1;
+    }
     // A single toast has nothing to fan out.
     readonly property bool expanded: (hovered || interacting || pinnedOpen) && live.length > 1
 
@@ -174,7 +178,7 @@ Scope {
 
             WlrLayershell.namespace: "kuwai-notifs"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: (root.typing > 0 || root.pinnedOpen) && win.here ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: root.typing > 0 && win.here ? WlrKeyboardFocus.Exclusive : (root.pinnedOpen && win.here ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
 
             mask: Region { item: hitArea }
 

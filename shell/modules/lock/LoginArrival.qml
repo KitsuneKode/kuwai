@@ -57,6 +57,7 @@ Scope {
                 WlrLayershell.layer: WlrLayer.Overlay
                 WlrLayershell.namespace: "kuwai.unlock"
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                mask: Region {}
                 color: "transparent"
 
                 Item {

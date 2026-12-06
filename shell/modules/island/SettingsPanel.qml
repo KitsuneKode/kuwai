@@ -1341,6 +1341,20 @@ FocusScope {
                     }
                 }
                 SettingsRow {
+                    label: "Turn screens off on idle (DPMS)"
+                    detail: (Settings.idleOffAc > 0 || Settings.idleOffBattery > 0)
+                        ? "Screens power down after the timers below"
+                        : "Off — screens stay lit and never enter DPMS off"
+                    Toggle {
+                        on: Settings.idleOffAc > 0 || Settings.idleOffBattery > 0
+                        onToggled: {
+                            const enable = !(Settings.idleOffAc > 0 || Settings.idleOffBattery > 0);
+                            Settings.set("idleOffAc", enable ? 300 : 0);
+                            Settings.set("idleOffBattery", enable ? 120 : 0);
+                        }
+                    }
+                }
+                SettingsRow {
                     label: "Lid closed with a monitor"
                     detail: SessionState.values["feature.clamshell"] !== "off"
                         ? "Laptop screen turns off; keep working on your monitor"

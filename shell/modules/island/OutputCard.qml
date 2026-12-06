@@ -32,7 +32,7 @@ Item {
     Connections { target: Island; function onCardKeysChanged() { if (Island.cardKeys) Qt.callLater(card.focusFirst); } }
     Component.onCompleted: if (Island.cardKeys) Qt.callLater(card.focusFirst)
     Keys.onPressed: e => {
-        if (e.key === Qt.Key_Escape) card.answer("secondary");
+        if (e.key === Qt.Key_Escape) { Island.cardKeys = false; Moments.dropCard(); }
         else if (e.key === Qt.Key_Left || e.key === Qt.Key_Right) (playBtn.activeFocus ? laterBtn : playBtn).forceActiveFocus(Qt.TabFocusReason);
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) card.answer(laterBtn.activeFocus ? "secondary" : "primary");
         else return;

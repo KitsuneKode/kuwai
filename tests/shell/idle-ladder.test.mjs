@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { ladder, afterText, fadeLead, longIdle, lockStill, caffeineUntil, caffeineRead, caffeineOver, screensStep } from '../../shell/services/idleLadder.mjs';
+import { ladder, afterText, fadeLead, longIdle, lockStill, lockDimAt, caffeineUntil, caffeineRead, caffeineOver, screensStep } from '../../shell/services/idleLadder.mjs';
 
 const read = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const schema = JSON.parse(read('shell/config/settings-schema.json'));
@@ -245,4 +245,12 @@ test('screens off: the shell wakes only the screens it turned off; a restart whi
   expect(replay(['lock', 'locked off', 'restart', 'lock'])).toEqual({ sent: ['off'], off: true });
   expect(replay(['lock', 'locked off', 'restart', 'lock', 'locked off', 'input'])).toEqual({ sent: ['off', 'off', 'on'], off: false });
   expect(replay(['lock', 'locked off', 'work starts'])).toEqual({ sent: ['off', 'on'], off: false });
+});
+
+test('lockDimAt places lock dim between lockSaver and lockedOff, or after longMins when off is disabled', () => {
+  expect(lockDimAt(0, 300, 60)).toBe(0);
+  expect(lockDimAt(120, 300, 60)).toBe(270);
+  expect(lockDimAt(120, 130, 60)).toBe(125);
+  expect(lockDimAt(120, 0, 10)).toBe(720);
+  expect(lockDimAt(120, 0, 0)).toBe(0);
 });

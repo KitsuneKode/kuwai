@@ -8,11 +8,12 @@ import "earGuard.mjs" as Guard
 Singleton {
     id: root
 
-    property string ignoredSink: ""
+    property var ignoredSinks: ({})
     property string warnedSink: ""
-    readonly property var sink: AudioRoute.output
-    readonly property string sinkName: sink ? String(sink.name || "") : ""
-    readonly property string sinkDesc: sink ? String(sink.nickname || sink.description || "") : ""
+    readonly property var sink: AudioRoute.sink || AudioRoute.output
+    readonly property var hwSink: AudioRoute.output || AudioRoute.sink
+    readonly property string sinkName: hwSink ? String(hwSink.name || "") : ""
+    readonly property string sinkDesc: hwSink ? String(hwSink.nickname || hwSink.description || "") : ""
     readonly property real volume: sink && sink.audio ? Number(sink.audio.volume || 0) : 0
     readonly property bool muted: sink && sink.audio ? !!sink.audio.muted : false
     readonly property bool loud: Guard.shouldWarn({
@@ -21,13 +22,12 @@ Singleton {
         volume: volume,
         muted: muted,
         playing: Media.playing,
-        ignoredSink: ignoredSink,
+        ignoredSinks: ignoredSinks,
         threshold: 0.75
     })
 
     onSinkNameChanged: {
         if (sinkName !== warnedSink) warnedSink = "";
-        if (sinkName && ignoredSink && sinkName !== ignoredSink) ignoredSink = "";
     }
 
     onLoudChanged: {
@@ -48,7 +48,9 @@ Singleton {
     }
 
     function ignoreSession() {
-        ignoredSink = root.sinkName;
+        const next = Object.assign({}, ignoredSinks);
+        next[root.sinkName] = true;
+        ignoredSinks = next;
         warnedSink = root.sinkName;
     }
 

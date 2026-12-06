@@ -98,7 +98,7 @@ FocusScope {
 
     // Game mode: HyDE's when it's installed, else kuwai's own gaming mode (the
     // same as Super+Alt+G); both turn animations off, which is what's read.
-    readonly property bool gameMode: Theme.hyprStill
+    readonly property bool gameMode: SessionState.values.mode === "gaming"
     function toggleGame() {
         Quickshell.execDetached(["hyprctl", "eval", "kuwai.mode_toggle('gaming')"]);
     }

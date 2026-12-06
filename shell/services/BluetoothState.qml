@@ -117,6 +117,10 @@ Singleton {
         const p = pairingPrompt;
         pairingPrompt = null;
         if (!p || p.mode !== "prompt" || !p.id || !btAgent.running) return;
+        if (accept && p.kind === "authorize" && p.paired && p.address) {
+            const dev = root.settledDevices.find(d => d && d.address === p.address);
+            if (dev) dev.trusted = true;
+        }
         btAgent.write(JSON.stringify({ id: p.id, accept: !!accept, value: value === undefined ? "" : String(value) }) + "\n");
     }
     function dismissPairing() {

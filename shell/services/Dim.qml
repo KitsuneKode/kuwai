@@ -29,17 +29,33 @@ Singleton {
 
     property bool dimmed: false
     property bool wanted: false          // down() asked, up() not yet
+    property var owners: ({})
     // The levels before dimming, in memory: FileView doesn't hand back what
     // setText() just wrote (text() stayed empty), so wake restored nothing.
     // The file is only for a restart while dimmed.
     property var was: null
 
-    function down() {
+    function down(who) {
+        const key = String(who || "default");
+        const next = Object.assign({}, owners);
+        next[key] = true;
+        owners = next;
         if (wanted) return;
         wanted = true;
         reading.running = true;
     }
-    function up() {
+    function up(who) {
+        if (who !== undefined && who !== null && String(who) !== "") {
+            const next = Object.assign({}, owners);
+            delete next[String(who)];
+            owners = next;
+            if (Object.keys(next).length > 0) return;
+        } else if (Object.keys(owners).length > 0) {
+            const next = Object.assign({}, owners);
+            delete next["default"];
+            owners = next;
+            if (Object.keys(next).length > 0) return;
+        }
         wanted = false;
         let w = was;
         if (!w) try { w = JSON.parse(saved.text() || "null"); } catch (e) {}

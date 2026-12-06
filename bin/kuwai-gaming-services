@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/kuwai
+STATE=$STATE_DIR/state
+
+state_get() {
+    sed -n "s/^$1=//p" "$STATE" 2>/dev/null | tail -1
+}
+
+state_set() {
+    mkdir -p "$STATE_DIR"
+    touch "$STATE"
+    local tmp
+    tmp=$(mktemp "$STATE_DIR/.state.XXXXXX")
+    grep -v "^$1=" "$STATE" >"$tmp" || true
+    [ -n "${2:-}" ] && printf '%s=%s\n' "$1" "$2" >>"$tmp"
+    sort -o "$tmp" "$tmp"
+    mv "$tmp" "$STATE"
+}
+
+case "${1:-}" in
+    enter)
+        if command -v systemctl >/dev/null 2>&1 && [ "$(state_get voxtype_paused_by_gaming)" != "1" ]; then
+            if systemctl --user is-active --quiet voxtype.service 2>/dev/null; then
+                state_set voxtype_paused_by_gaming 1
+                systemctl --user stop voxtype.service >/dev/null 2>&1 || true
+            fi
+        fi
+        if command -v powerprofilesctl >/dev/null 2>&1 && [ -z "$(state_get power_before_gaming)" ]; then
+            cur=$(powerprofilesctl get 2>/dev/null | tr -d '[:space:]' || true)
+            if [[ "$cur" =~ ^[a-zA-Z-]+$ ]] && [ "$cur" != "performance" ]; then
+                state_set power_before_gaming "$cur"
+                powerprofilesctl set performance >/dev/null 2>&1 || true
+            fi
+        fi
+        ;;
+    leave)
+        if [ "$(state_get voxtype_paused_by_gaming)" = "1" ]; then
+            state_set voxtype_paused_by_gaming ""
+            if command -v systemctl >/dev/null 2>&1; then
+                systemctl --user start voxtype.service >/dev/null 2>&1 || true
+            fi
+        fi
+        prev=$(state_get power_before_gaming)
+        if [[ "$prev" =~ ^[a-zA-Z-]+$ ]]; then
+            state_set power_before_gaming ""
+            if command -v powerprofilesctl >/dev/null 2>&1; then
+                powerprofilesctl set "$prev" >/dev/null 2>&1 || true
+            fi
+        fi
+        ;;
+    *)
+        echo "usage: kuwai-gaming-services enter|leave" >&2
+        exit 2
+        ;;
+esac

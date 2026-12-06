@@ -100,52 +100,23 @@ end
 
 _G.kuwai = _G.kuwai or {}
 
-local function read_cmd(cmd)
-	if K.read_cmd then
-		return K.read_cmd(cmd) or ""
-	end
-	local h = io.popen(cmd)
-	if not h then
-		return ""
-	end
-	local out = h:read("*a") or ""
-	h:close()
-	return out
-end
-
 function M.sync_gaming_services(entering)
-	if entering then
-		if K.has("systemctl") and K.state["voxtype_paused_by_gaming"] ~= "1" then
-			local active = read_cmd("systemctl --user is-active voxtype.service 2>/dev/null")
-			if active:find("active", 1, true) and not active:find("inactive", 1, true) then
-				K.set_state("voxtype_paused_by_gaming", "1")
-				hl.exec_cmd("systemctl --user stop voxtype.service")
-			end
-		end
-		if K.has("powerprofilesctl") and K.state["power_before_gaming"] == nil then
-			local prof = read_cmd("powerprofilesctl get 2>/dev/null"):match("^%s*([%a%-]+)%s*$")
-			if prof and prof ~= "" and prof ~= "performance" then
-				K.set_state("power_before_gaming", prof)
-				hl.exec_cmd("powerprofilesctl set performance")
-			end
-		end
-	else
-		if K.state["voxtype_paused_by_gaming"] == "1" then
-			K.set_state("voxtype_paused_by_gaming", nil)
-			if K.has("systemctl") then
-				hl.exec_cmd("systemctl --user start voxtype.service")
-			end
-		end
-		local prev_power = K.state["power_before_gaming"]
-		if prev_power and prev_power:match("^[%a%-]+$") then
-			K.set_state("power_before_gaming", nil)
-			if K.has("powerprofilesctl") then
-				hl.exec_cmd("powerprofilesctl set " .. prev_power)
-			end
-		end
+	local helper = K.bin and (K.bin .. "/kuwai-gaming-services") or nil
+	if not helper or not hl.exec_cmd then
+		return
 	end
+	local q = K.q or function(s) return "'" .. tostring(s):gsub("'", "'\\''") .. "'" end
+	hl.exec_cmd(q(helper) .. " " .. (entering and "enter" or "leave"))
 end
 K.sync_gaming_services = M.sync_gaming_services
+
+if hl.on then
+	hl.on("hyprland.start", function()
+		if M.current == "gaming" then
+			M.sync_gaming_services(true)
+		end
+	end)
+end
 
 function kuwai.mode(name)
 	if name == nil then
