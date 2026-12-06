@@ -34,7 +34,7 @@ FocusScope {
     property bool inStrip: false
     property string tab: "overview"
     readonly property bool overview: tab === "overview"
-    readonly property var tabOrder: ["overview", "activity", "ports", "screentime"]
+    readonly property var tabOrder: ["overview", "gpu", "activity", "ports", "screentime"]
     readonly property string loadWords: {
         if (!SystemStats.load) return "";
         const v = parseFloat(SystemStats.load.split(" ")[0]);
@@ -43,7 +43,7 @@ FocusScope {
         const r = v / cores;
         return r >= 0.85 ? "heavy load" : r >= 0.45 ? "busy" : "quiet";
     }
-    readonly property string headerMeta: uptime + (loadWords ? " · " + loadWords : "")
+    readonly property string headerMeta: [uptime, loadWords, PowerMode.label].filter(x => x).join(" · ")
     focus: true
     implicitWidth: Theme.panelM
     implicitHeight: col.implicitHeight + 40
@@ -174,9 +174,17 @@ FocusScope {
             id: tabs
             focus: true
             width: Math.min(implicitWidth, parent.width)
-            options: [{ id: "overview", label: "Overview" }, { id: "activity", label: "Activity" }, { id: "ports", label: "Ports" }, { id: "screentime", label: "Screen Time" }]
+            options: [{ id: "overview", label: "Overview" }, { id: "gpu", label: "GPU" }, { id: "activity", label: "Activity" }, { id: "ports", label: "Ports" }, { id: "screentime", label: "Screen Time" }]
             current: sys.tab
             onPicked: id => sys.tab = id
+        }
+
+        Loader {
+            id: gpuTab
+            width: parent.width
+            active: sys.tab === "gpu"
+            visible: active
+            sourceComponent: GpuView { maxHeight: sys.activityRoom }
         }
 
         Loader {
@@ -314,34 +322,58 @@ FocusScope {
             // inside a hidden row reports false, so the row asking its cards
             // never showed (both GPU cards vanished, seen 2026-11-17).
             visible: sys.hasNvidia || sys.hasIntel
-        Card {
+        Item {
             id: nvidia
             width: sys.hasIntel ? (parent.width - parent.spacing) / 2 : parent.width
+            height: nvidiaCard.implicitHeight
             visible: sys.hasNvidia
-            Meter {
-                readonly property bool asleep: SystemStats.gpuState === "suspended"
-                readonly property bool unread: !asleep && !SystemStats.gpuRead
-                title: (SystemStats.gpuVendor === "amd" ? "AMD GPU" : "NVIDIA GPU") + (SystemStats.gpuTemp && !asleep ? "  ·  " + SystemStats.gpuTemp + "°" : "") + (SystemStats.gpuPower && !unread ? "  ·  " + Math.round(SystemStats.gpuPower) + " W" : "")
-                value: asleep || unread ? 0 : SystemStats.gpu
-                big: asleep ? "Asleep" : unread ? "No reading" : Math.round(SystemStats.gpu * 100) + "%"
-                detail: asleep ? "Powered down: nothing is using it"
-                      : unread ? "Driver not answering"
-                      : "VRAM " + SystemStats.bytes(Sizes.fromMiB(SystemStats.gpuMemUsed)) + " of " + SystemStats.bytes(Sizes.fromMiB(SystemStats.gpuMemTotal))
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: "Open GPU monitor"
+            Accessible.onPressAction: sys.tab = "gpu"
+            Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.tab = "gpu"; e.accepted = true; } }
+            Card {
+                id: nvidiaCard
+                width: parent.width
+                Meter {
+                    readonly property bool asleep: SystemStats.gpuState === "suspended"
+                    readonly property bool unread: !asleep && !SystemStats.gpuRead
+                    title: (SystemStats.gpuVendor === "amd" ? "AMD GPU" : "NVIDIA GPU") + (SystemStats.gpuTemp && !asleep ? "  ·  " + SystemStats.gpuTemp + "°" : "") + (SystemStats.gpuPower && !unread ? "  ·  " + Math.round(SystemStats.gpuPower) + " W" : "")
+                    value: asleep || unread ? 0 : SystemStats.gpu
+                    big: asleep ? "Asleep" : unread ? "No reading" : Math.round(SystemStats.gpu * 100) + "%"
+                    detail: asleep ? "Powered down: nothing is using it"
+                          : unread ? "Driver not answering"
+                          : "VRAM " + SystemStats.bytes(Sizes.fromMiB(SystemStats.gpuMemUsed)) + " of " + SystemStats.bytes(Sizes.fromMiB(SystemStats.gpuMemTotal))
+                }
             }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.ignored: true; onClicked: sys.tab = "gpu" }
+            FocusRing { cornerRadius: Theme.r3 }
         }
 
         // The Intel GPU (it drives the laptop screen): busy is the time it wasn't asleep; its clock without that.
-        Card {
+        Item {
             id: intel
             width: sys.hasNvidia ? (parent.width - parent.spacing) / 2 : parent.width
+            height: intelCard.implicitHeight
             visible: sys.hasIntel
-            Meter {
-                readonly property bool measured: SystemStats.igpuBusy >= 0
-                title: "Intel GPU (integrated)"
-                value: measured ? SystemStats.igpuBusy : SystemStats.igpuMax ? SystemStats.igpuMHz / SystemStats.igpuMax : 0
-                big: measured ? Math.round(SystemStats.igpuBusy * 100) + "%" : SystemStats.igpuMHz ? SystemStats.igpuMHz + " MHz" : "Idle"
-                detail: "Clock " + SystemStats.igpuMHz + " of " + SystemStats.igpuMax + " MHz"
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: "Open GPU monitor"
+            Accessible.onPressAction: sys.tab = "gpu"
+            Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.tab = "gpu"; e.accepted = true; } }
+            Card {
+                id: intelCard
+                width: parent.width
+                Meter {
+                    readonly property bool measured: SystemStats.igpuBusy >= 0
+                    title: "Intel GPU (integrated)"
+                    value: measured ? SystemStats.igpuBusy : SystemStats.igpuMax ? SystemStats.igpuMHz / SystemStats.igpuMax : 0
+                    big: measured ? Math.round(SystemStats.igpuBusy * 100) + "%" : SystemStats.igpuMHz ? SystemStats.igpuMHz + " MHz" : "Idle"
+                    detail: "Clock " + SystemStats.igpuMHz + " of " + SystemStats.igpuMax + " MHz"
+                }
             }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.ignored: true; onClicked: sys.tab = "gpu" }
+            FocusRing { cornerRadius: Theme.r3 }
         }
 
         }   // the GPU row

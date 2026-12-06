@@ -123,7 +123,7 @@ rule({ name = "kuwai-edit", match = { class = "^(kuwai-edit)$" }, float = true, 
 rule({ name = "kuwai-monitor", match = { class = "^(kuwai-monitor)$" }, float = true, center = true, size = "monitor_w*0.6 monitor_h*0.65" })
 rule({ name = "voxtype-studio", match = { class = "^(dev\\.kitsunekode\\.voxtype-studio)$" }, float = true, center = true, size = "1140 720" })
 rule({ name = "reaper-studio", match = { class = "^(io\\.github\\.kitsunekode\\.Reaper|dev\\.kuwai\\.reaper)$" }, float = true, center = true, size = "monitor_w*0.84 monitor_h*0.84" })
-rule({ name = "reaper-annotate-win", match = { class = "^(io\\.github\\.kitsunekode\\.Reaper\\.Overlay|dev\\.kuwai\\.reaper\\.overlay)$", title = "^(Reaper Quick Annotate)$" }, float = true, center = true, border_size = 0, rounding = 16, no_shadow = true, no_glow = true })
+rule({ name = "reaper-annotate-win", match = { class = "^(io\\.github\\.kitsunekode\\.Reaper\\.Overlay|dev\\.kuwai\\.reaper\\.overlay)$", title = "^(Reaper Quick Annotate)$" }, float = true, center = true, border_size = 0, rounding = 16, no_shadow = true, no_glow = true, no_anim = true })
 rule({ name = "recorder-picker", match = { initial_class = "^(recorder-picker)$" }, float = true, center = true, size = "500 250", stay_focused = true })
 rule({ name = "kittymux-hud", match = { class = "^(kittymux-hud)$" }, float = true, center = true, fullscreen_state = "0 0", size = "700 420" })
 rule({ name = "float-term", match = { class = "^(float-term)$" }, float = true, fullscreen_state = "0 0", size = "730 480", move = "(monitor_w-760) (monitor_h-510)" })

@@ -695,9 +695,8 @@ Scope {
         if (e && e.kind === "image") {
             const src = Clipboard.thumb(e).replace(/^file:\/\//, "");
             if (src) {
-                Apps.run(["satty", "--filename", src, "--output-filename",
-                    Quickshell.env("HOME") + "/Pictures/Screenshots/Screenshot_" + new Date().toISOString().replace(/[-:T]/g, "").slice(0, 15) + ".png",
-                    "--copy-command", "wl-copy", "--early-exit"]);
+                const out = Quickshell.env("HOME") + "/Pictures/Screenshots/Screenshot_" + new Date().toISOString().replace(/[-:T]/g, "").slice(0, 15) + ".png";
+                Apps.run(["sh", "-c", 'if rb=$("$1" --which 2>/dev/null); then exec "$rb" annotate "$2"; fi; exec satty --filename "$2" --output-filename "$3" --copy-command wl-copy --early-exit', "annotate", Paths.bin + "/kuwai-reaper", src, out]);
                 toasting = false;
             }
         } else Clipboard.toggle("all");

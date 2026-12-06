@@ -377,6 +377,7 @@ FocusScope {
             else WallFx.playLive(it.path);
             relive.restart();
             said(it.off ? "Live wallpaper off" : "Live wallpaper: " + nice);
+            Island.close();
             return;
         }
         applyingName = it.name;
@@ -406,6 +407,7 @@ FocusScope {
             applyingName = "";
             said(nice + " applied");
             relist.restart();
+            Island.close();
             return;
         }
         if (mode === "lock") {
@@ -422,6 +424,7 @@ FocusScope {
         if (wallScope === "this" && !canTargetScreen) return;
         WallFx.playWallpaper(it.path, wallScope === "this" ? activeScreen : "");
         relist.restart();
+        Island.close();
     }
     // What an apply did, said where you are looking: which one is being
     // applied (and a turning mark on its card), that it landed, or why it
@@ -444,6 +447,7 @@ FocusScope {
                 picker.said(nice ? nice + " applied" : "Colors updated");
                 if (!picker.applyingLive) Hyde.refresh();
                 if (picker.useLook && !picker.applyingLive) Theme.reloadLook();
+                if (picker.mode === "themes" || picker.applyingLive) Island.close();
             }
             else {
                 const why = String(applyErr.text || "").split("\n").map(x => x.trim()).filter(x => x).pop() || "";

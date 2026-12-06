@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+
+def read_text(path):
+    try:
+        return Path(path).read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def parse_float(val, default=0.0):
+    try:
+        return float(val)
+    except (TypeError, ValueError):
+        return default
+
+
+def parse_int(val, default=0):
+    try:
+        return int(float(val))
+    except (TypeError, ValueError):
+        return default
+
+
+def friendly_proc(name):
+    base = os.path.basename(name.strip().split()[0]) if name.strip() else ""
+    return base or name.strip()
+
+
+def find_nvidia_pci():
+    base = Path("/sys/bus/pci/devices")
+    if not base.is_dir():
+        return ""
+    for dev in sorted(base.iterdir()):
+        if read_text(dev / "vendor").lower() != "0x10de":
+            continue
+        cls = read_text(dev / "class").lower()
+        if cls.startswith("0x0300") or cls.startswith("0x0302"):
+            return dev.name
+    return ""
+
+
+def read_nvidia():
+    pci = find_nvidia_pci()
+    if not pci:
+        return {"present": False}
+    runtime_status = read_text(f"/sys/bus/pci/devices/{pci}/power/runtime_status") or "unknown"
+    power_control = read_text(f"/sys/bus/pci/devices/{pci}/power/control") or "unknown"
+    proc_power = read_text(f"/proc/driver/nvidia/gpus/{pci}/power")
+    rtd3 = ""
+    vram_state = ""
+    dynamic_boost = False
+    for line in proc_power.splitlines():
+        if line.startswith("Runtime D3 status:"):
+            rtd3 = line.split(":", 1)[1].strip()
+        elif line.startswith("Video Memory:"):
+            vram_state = line.split(":", 1)[1].strip()
+        elif line.startswith("Notebook Dynamic Boost:"):
+            dynamic_boost = "supported" in line.lower()
+
+    info = {
+        "present": True,
+        "pci": pci,
+        "runtimeStatus": runtime_status,
+        "powerControl": power_control,
+        "rtd3": rtd3,
+        "vramState": vram_state,
+        "dynamicBoost": dynamic_boost,
+        "asleep": runtime_status == "suspended",
+        "name": "",
+        "driver": "",
+        "pstate": "D3cold" if runtime_status == "suspended" else "",
+        "temp": 0,
+        "powerW": 0.0,
+        "powerLimitW": 0.0,
+        "utilGpu": 0,
+        "utilMem": 0,
+        "vramUsedMiB": 0,
+        "vramTotalMiB": 0,
+        "clockGrMHz": 0,
+        "clockMemMHz": 0,
+        "processes": [],
+    }
+    if info["asleep"] or not shutil.which("nvidia-smi"):
+        return info
+
+    try:
+        out = subprocess.check_output(
+            [
+                "nvidia-smi",
+                "--query-gpu=name,driver_version,pstate,temperature.gpu,power.draw,power.limit,utilization.gpu,utilization.memory,memory.used,memory.total,clocks.gr,clocks.mem",
+                "--format=csv,noheader,nounits",
+            ],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=2.0,
+        ).strip()
+        if out:
+            parts = [p.strip() for p in out.splitlines()[0].split(",")]
+            if len(parts) >= 12:
+                info["name"] = parts[0]
+                info["driver"] = parts[1]
+                info["pstate"] = parts[2]
+                info["temp"] = parse_int(parts[3])
+                info["powerW"] = round(parse_float(parts[4]), 1)
+                info["powerLimitW"] = round(parse_float(parts[5]), 1)
+                info["utilGpu"] = parse_int(parts[6])
+                info["utilMem"] = parse_int(parts[7])
+                info["vramUsedMiB"] = parse_int(parts[8])
+                info["vramTotalMiB"] = parse_int(parts[9])
+                info["clockGrMHz"] = parse_int(parts[10])
+                info["clockMemMHz"] = parse_int(parts[11])
+    except (OSError, subprocess.SubprocessError):
+        return info
+
+    procs = {}
+    try:
+        pmon = subprocess.check_output(
+            ["nvidia-smi", "pmon", "-c", "1"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=2.0,
+        )
+        for line in pmon.splitlines():
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            cols = s.split()
+            if len(cols) < 10 or not cols[1].isdigit():
+                continue
+            pid = int(cols[1])
+            kind = cols[2]
+            sm = parse_int(cols[3], -1) if cols[3] != "-" else -1
+            cmd = " ".join(cols[9:])
+            procs[pid] = {
+                "pid": pid,
+                "name": friendly_proc(cmd),
+                "kind": kind,
+                "sm": sm,
+                "vramMiB": 0,
+            }
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    try:
+        comp = subprocess.check_output(
+            [
+                "nvidia-smi",
+                "--query-compute-apps=pid,process_name,used_memory",
+                "--format=csv,noheader,nounits",
+            ],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=2.0,
+        )
+        for line in comp.splitlines():
+            parts = [p.strip() for p in line.split(",")]
+            if len(parts) < 3 or not parts[0].isdigit():
+                continue
+            pid = int(parts[0])
+            mib = parse_int(parts[2])
+            if pid in procs:
+                procs[pid]["vramMiB"] = mib
+            else:
+                procs[pid] = {
+                    "pid": pid,
+                    "name": friendly_proc(parts[1]),
+                    "kind": "C",
+                    "sm": -1,
+                    "vramMiB": mib,
+                }
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    info["processes"] = sorted(
+        procs.values(),
+        key=lambda p: (-p["vramMiB"], -p["sm"], p["name"].lower()),
+    )[:12]
+    return info
+
+
+def read_intel():
+    drm = Path("/sys/class/drm")
+    if not drm.is_dir():
+        return {"present": False}
+    for card in sorted(drm.glob("card[0-9]*")):
+        if "-" in card.name:
+            continue
+        dev = card / "device"
+        if read_text(dev / "vendor").lower() != "0x8086":
+            continue
+        driver = ""
+        try:
+            driver = os.path.basename(os.readlink(dev / "driver"))
+        except OSError:
+            pass
+        act = parse_int(read_text(card / "gt_act_freq_mhz") or read_text(card / "gt/gt0/rps_act_freq_mhz"))
+        cur = parse_int(read_text(card / "gt_cur_freq_mhz") or read_text(card / "gt/gt0/rps_cur_freq_mhz"))
+        mx = parse_int(read_text(card / "gt_max_freq_mhz") or read_text(card / "gt/gt0/rps_max_freq_mhz"))
+        rp0 = parse_int(read_text(card / "gt_RP0_freq_mhz") or read_text(card / "gt/gt0/rps_RP0_freq_mhz"))
+        return {
+            "present": True,
+            "card": card.name,
+            "driver": driver or "i915",
+            "actMHz": act,
+            "curMHz": cur,
+            "maxMHz": mx or rp0,
+        }
+    return {"present": False}
+
+
+def read_scheduler():
+    state = read_text("/sys/kernel/sched_ext/state")
+    ops = read_text("/sys/kernel/sched_ext/root/ops")
+    if state == "enabled" and ops:
+        m = re.match(r"([a-zA-Z0-9_-]+?)_\d", ops)
+        short = m.group(1) if m else ops.split("_")[0]
+        return {"schedExt": True, "name": f"scx_{short}" if not short.startswith("scx_") else short, "raw": ops}
+    return {"schedExt": False, "name": "EEVDF", "raw": ""}
+
+
+def read_platform_profile():
+    cur = read_text("/sys/firmware/acpi/platform_profile")
+    raw_choices = read_text("/sys/firmware/acpi/platform_profile_choices")
+    choices = [c for c in raw_choices.split() if c]
+    return {"current": cur, "choices": choices}
+
+
+def main():
+    payload = {
+        "platform": read_platform_profile(),
+        "scheduler": read_scheduler(),
+        "nvidia": read_nvidia(),
+        "intel": read_intel(),
+    }
+    print(json.dumps(payload))
+
+
+if __name__ == "__main__":
+    main()
