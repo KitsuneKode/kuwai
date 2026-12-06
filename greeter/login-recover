@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if systemctl is-active --quiet display-manager.service; then
+    state=active
+elif systemctl is-failed --quiet display-manager.service; then
+    state=failed
+else
+    exit 0
+fi
+
+sessions=$(loginctl list-sessions --no-legend 2>/dev/null) || exit 0
+if awk '$4 ~ /^seat/ { found=1; exit } END { exit !found }' <<<"$sessions"; then
+    exit 0
+fi
+
+if [[ $state == "failed" ]]; then
+    systemctl reset-failed display-manager.service
+    systemctl start --no-block display-manager.service
+else
+    systemctl restart --no-block display-manager.service
+fi

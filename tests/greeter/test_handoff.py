@@ -118,3 +118,31 @@ def test_compositor_start_keeps_hyprland_logs_off_tty_and_disables_dbus(greeter)
     lua = (REPO / "greeter/hyprland.lua").read_text()
     assert "xwayland = { enabled = false }" in lua
     assert "disable_watchdog_warning = true" in lua
+
+
+def test_login_recover_skips_when_seat_session_exists(greeter, tmp_path):
+    _, env, _, stub = greeter
+    log = tmp_path / "calls.log"
+    stub("systemctl", f'if [ "$1" = "is-active" ]; then exit 0; fi\nprintf "%s\\n" "$*" >> "{log}"\n')
+    stub("loginctl", 'printf "1 1000 kitsunekode seat0 tty1\\n"\n')
+    result = subprocess.run([REPO / "greeter/login-recover"], env=env, capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0
+    assert not log.exists()
+
+
+def test_login_recover_restarts_failed_display_manager_when_seat_empty(greeter, tmp_path):
+    _, env, _, stub = greeter
+    log = tmp_path / "calls.log"
+    stub(
+        "systemctl",
+        f'if [ "$1" = "is-active" ]; then exit 3; fi\n'
+        f'if [ "$1" = "is-failed" ]; then exit 0; fi\n'
+        f'printf "%s\\n" "$*" >> "{log}"\n',
+    )
+    stub("loginctl", 'printf "c1 1000 kitsunekode - -\\n"\n')
+    result = subprocess.run([REPO / "greeter/login-recover"], env=env, capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0
+    assert log.read_text().splitlines() == [
+        "reset-failed display-manager.service",
+        "start --no-block display-manager.service",
+    ]

@@ -79,7 +79,7 @@ install_code() {
     chmod 755 "$DEST"
     rsync -r --delete --no-links "${chown_to[@]}" --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r "$src/shell/" "$DEST/shell/"
     [ -n "$SYS" ] || chown -R root:root "$DEST/shell"
-    for f in start session-start compositor-start keys; do
+    for f in start session-start compositor-start keys wait-drm login-recover; do
         install -m755 "${own[@]}" "$src/greeter/$f" "$DEST/$f"
     done
     install -m644 "${own[@]}" "$src/greeter/hyprland.lua" "$DEST/hyprland.lua"
@@ -232,6 +232,9 @@ if [ $MODE = undo ]; then
         echo "Some receipt entries were skipped (check getty/display-manager state); keeping $KEEP for inspection." >&2
         exit 0
     fi
+    systemctl disable kuwai-login-recover.service 2>/dev/null || true
+    rm -f "$SYS/etc/systemd/system/kuwai-login-recover.service" "$SYS/etc/systemd/system/greetd.service.d/wait-drm.conf"
+    rmdir "$SYS/etc/systemd/system/greetd.service.d" 2>/dev/null || true
     rm -rf -- "$DEST"
     exit 0
 fi
@@ -303,11 +306,30 @@ command = "${DEST#"$SYS"}/compositor-start"
 user = "greeter"
 EOF
 
+install -d "$SYS/etc/systemd/system/greetd.service.d"
+cat >"$SYS/etc/systemd/system/greetd.service.d/wait-drm.conf" <<EOF
+[Service]
+ExecStartPre=-${DEST#"$SYS"}/wait-drm
+EOF
+
+cat >"$SYS/etc/systemd/system/kuwai-login-recover.service" <<EOF
+[Unit]
+Description=Recover login screen after sleep if no seat session exists
+After=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+
+[Service]
+Type=oneshot
+ExecStart=${DEST#"$SYS"}/login-recover
+
+[Install]
+WantedBy=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+EOF
+
 rm -f "$SYS/etc/systemd/system/getty@tty1.service.d/override.conf"
 rmdir "$SYS/etc/systemd/system/getty@tty1.service.d" 2>/dev/null || true
 systemctl daemon-reload
 
 was=$(cat "$KEEP/display-manager" 2>/dev/null || true)
 [ -n "$was" ] && systemctl disable "$was" 2>/dev/null || true
-systemctl enable greetd.service
+systemctl enable greetd.service kuwai-login-recover.service
 echo "Done. Reboot to get the login screen. Undo: sudo $KUWAI_LIB/current/greeter/install --undo"

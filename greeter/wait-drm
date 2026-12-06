@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+shopt -s nullglob
+
+simplefb_dir=/sys/bus/platform/drivers/simple-framebuffer
+dri_dir=/dev/dri
+
+for fb in "$simplefb_dir"/simple-framebuffer.*; do
+    udevadm wait --timeout=5 --removed "$fb" || true
+done
+
+cards=("$dri_dir"/card[0-9]*)
+if (( ${#cards[@]} == 0 )); then
+    exec {drm_events}< <(exec timeout 10 udevadm monitor --udev --subsystem-match=drm)
+    monitor_pid=$!
+    while IFS= read -r -u "$drm_events" event; do
+        [[ $event == UDEV* ]] || continue
+        cards=("$dri_dir"/card[0-9]*)
+        (( ${#cards[@]} > 0 )) && break
+    done
+    kill "$monitor_pid" 2>/dev/null || true
+    wait "$monitor_pid" 2>/dev/null || true
+    exec {drm_events}<&-
+fi
+if (( ${#cards[@]} > 0 )); then
+    udevadm wait --timeout=10 --initialized=true "${cards[@]}" || true
+fi
