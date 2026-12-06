@@ -1374,6 +1374,12 @@ FocusScope {
                     }
                 }
                 SettingsRow {
+                    key: "caffeinePersist"
+                    label: "Keep across restarts"
+                    detail: Settings.caffeinePersist ? "Remembers Caffeine after a reboot or logout" : "This session only"
+                    Toggle { on: Settings.caffeinePersist; onToggled: Settings.set("caffeinePersist", !Settings.caffeinePersist) }
+                }
+                SettingsRow {
                     key: "idleAwakeLockMins"
                     label: "When kept awake, lock after"
                     detail: "Not with Caffeine, in a call or while a film plays"

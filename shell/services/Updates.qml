@@ -478,7 +478,51 @@ Singleton {
         helperProc.command = [bin, "install-helper"].concat(helperInfo.trust === "clone" ? ["--trust-clone"] : []);
         helperProc.running = true;
     }
-    function resetRun() { jobSeen = false; log = []; result = null; runError = ""; phase = ""; phaseLabel = "Starting"; phasesSeen = []; progress = 0.02; currentLine = ""; }
+    function resetRun() { jobSeen = false; cancelling = false; log = []; result = null; runError = ""; phase = ""; phaseLabel = "Starting"; phasesSeen = []; progress = 0.02; currentLine = ""; }
+    property bool cancelling: false
+    function cancel() {
+        if (!running || cancelling) return;
+        cancelling = true;
+        if (!jobSeen) {
+            starter.running = false;
+            result = { ok: false, cancelled: true };
+            finishRun();
+            return;
+        }
+        canceller.command = [bin, "cancel"];
+        canceller.running = true;
+    }
+    Process {
+        id: canceller
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let r = null;
+                try { r = JSON.parse(text); } catch (e) {}
+                root.cancelling = false;
+                if (r && r.cancelled) {
+                    if (root.running) {
+                        root.result = { ok: false, cancelled: true };
+                        root.finishRun();
+                    }
+                    return;
+                }
+                if (r && r.error) root.currentLine = r.error;
+            }
+        }
+    }
+    Timer {
+        id: startGuard
+        running: root.running && !root.jobSeen
+        interval: 15000
+        onTriggered: {
+            if (!root.running || root.jobSeen) return;
+            starter.running = false;
+            root.running = false;
+            root.ownedRun = false;
+            root.runError = "The update didn't answer in time.";
+            root.result = { ok: false, skipped: [], installed: [], built: [] };
+        }
+    }
     Process {
         id: starter
         stdout: StdioCollector {
@@ -643,6 +687,7 @@ Singleton {
     function finishRun() {
         follower.running = false;
         running = false;
+        cancelling = false;
         progress = 1;
         if (result && result.cancelled) {
             cancelledAt = Date.now();
@@ -691,9 +736,12 @@ Singleton {
     function place(ev) {
         const hasAur = plan.aur.length > 0;
         const repoEnd = hasAur ? 0.6 : 0.97;
-        if (ev.e === "progress" && ev.phase === "repo") progress = 0.05 + (repoEnd - 0.05) * ev.k / Math.max(1, ev.n);
+        if (ev.e === "phase" && ev.id === "check") progress = Math.max(progress, 0.06);
+        else if (ev.e === "phase" && (ev.id === "repo" || ev.id === "repo-add")) progress = Math.max(progress, 0.1);
+        else if (ev.e === "progress" && ev.phase === "repo") progress = 0.05 + (repoEnd - 0.05) * ev.k / Math.max(1, ev.n);
         else if (ev.e === "progress" && (ev.phase === "add" || ev.phase === "remove")) progress = Math.max(progress, 0.05 + 0.92 * ev.k / Math.max(1, ev.n));
         else if (ev.e === "phase" && ev.id === "build") progress = Math.max(progress, 0.6 + 0.3 * ((ev.k || 1) - 1) / Math.max(1, ev.n || 1));
+        else if (ev.e === "phase" && (ev.id === "flatpak" || ev.id === "flatpak-add" || ev.id === "flatpak-remove")) progress = Math.max(progress, 0.72);
         else if (ev.e === "phase" && ev.id === "install") progress = Math.max(progress, 0.9);
         else if (ev.e === "progress" && ev.phase === "install") progress = 0.9 + 0.08 * ev.k / Math.max(1, ev.n);
         else if (ev.e === "phase" && ev.id === "after") progress = Math.max(progress, 0.98);

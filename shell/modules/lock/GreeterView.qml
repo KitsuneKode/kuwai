@@ -351,7 +351,7 @@ Item {
     Item {
         id: deskBox
         anchors.fill: parent
-        visible: false
+        visible: view.tReveal > 0 && desk.status === Image.Ready
         Image {
             id: desk
             anchors.fill: parent

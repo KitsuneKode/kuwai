@@ -775,6 +775,18 @@
       "restartScope": "live"
     },
     {
+      "key": "caffeinePersist",
+      "type": "boolean",
+      "default": false,
+      "section": "power",
+      "label": "Keep Caffeine across restarts",
+      "detail": "Remember whether Caffeine was on after you log out or restart",
+      "group": "",
+      "searchTerms": "caffeine persist reboot restart session remember keep awake",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "idleAwakeLockMins",
       "type": "integer",
       "default": 60,

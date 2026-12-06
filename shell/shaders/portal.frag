@@ -25,18 +25,22 @@ void main() {
 
     if (mode < 0.5) {
         float d = length(px - center) - radius;
-        float feather = 1.5 + 10.0 * (1.0 - t);
+        float feather = 1.8 + 14.0 * (1.0 - t);
         inside = 1.0 - smoothstep(-feather, feather, d);
-        float w = 9.0 + 14.0 * (1.0 - t);
-        glow = exp(-(d * d) / (2.0 * w * w)) * (1.0 - smoothstep(0.55, 1.0, t)) * 0.65;
+        float w = 7.0 + 18.0 * (1.0 - t);
+        float rim = exp(-(d * d) / (2.0 * 2.4 * 2.4)) * 0.55;
+        float halo = exp(-(d * d) / (2.0 * w * w)) * 0.75;
+        glow = (rim + halo) * (1.0 - smoothstep(0.58, 1.0, t));
     } else if (mode < 1.5) {
-        float open = t * (size.x * 0.5 + 24.0);
+        float open = t * (size.x * 0.5 + 28.0);
         float d = abs(px.x - center.x) - open;
-        float feather = 1.0 + 18.0 * t;
+        float feather = 1.2 + 20.0 * t;
         inside = 1.0 - smoothstep(-feather, feather, d);
-        float w = 5.0 + 26.0 * t;
-        float reach = 1.0 - 0.55 * abs(uv.y - 0.5) * 2.0;
-        glow = exp(-(d * d) / (2.0 * w * w)) * sin(PI * clamp(t * 1.15, 0.0, 1.0)) * reach * 0.55;
+        float w = 4.5 + 26.0 * t;
+        float reach = 1.0 - 0.45 * abs(uv.y - 0.5) * 2.0;
+        float seam = exp(-(d * d) / (2.0 * 2.2 * 2.2)) * 0.48;
+        float wash = exp(-(d * d) / (2.0 * w * w)) * 0.55;
+        glow = (seam + wash) * sin(PI * clamp(t * 1.12, 0.0, 1.0)) * reach;
     } else if (mode < 2.5) {
         inside = t;
     } else {

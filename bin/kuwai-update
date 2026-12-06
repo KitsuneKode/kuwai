@@ -2958,6 +2958,22 @@ def main(argv):
             return follow(as_json=argv[1:] == ["--json"])
         elif cmd == "status":
             print(json.dumps({"running": sh(["systemctl", "--user", "is-active", "--quiet", UNIT + ".service"]).returncode == 0}))
+        elif cmd == "cancel":
+            active = sh(["systemctl", "--user", "is-active", "--quiet", UNIT + ".service"]).returncode == 0
+            if not active:
+                print(json.dumps({"cancelled": True, "wasRunning": False}))
+                return 0
+            if os.path.exists("/var/lib/pacman/db.lck"):
+                print(json.dumps({"cancelled": False, "busy": True, "error": "Finishing the active package transaction."}))
+                return 1
+            sh(["systemctl", "--user", "stop", UNIT + ".service"])
+            try:
+                os.makedirs(RUNTIME, exist_ok=True)
+                with open(EVENTS, "a") as fh:
+                    fh.write(json.dumps({"e": "done", "ok": False, "cancelled": True}) + "\n")
+            except OSError:
+                pass
+            print(json.dumps({"cancelled": True, "wasRunning": True}))
         elif cmd == "start":
             args = argv[1:]
             at = args.index("--repo-add") + 1 if "--repo-add" in args else len(args)

@@ -47,19 +47,15 @@ FocusScope {
     // As tall as its tiles and hint (they grow with Text size; it was 236).
     implicitHeight: row.y + row.height + Theme.s5 + hint.implicitHeight + 18
     property real widestLabel: 0
+    Component.onCompleted: forceActiveFocus()
+    onVisibleChanged: if (visible) forceActiveFocus()
 
     function run(i) {
         const a = actions[i];
-        Island.close();
-        // The rest say goodbye first (services/Goodbye runs the command).
-        if (a.bye) { Goodbye.run(a.bye, a.cmd); return; }
-        if (Quickshell.env("KUWAI_DRYRUN") === "1") { console.warn("power (dry run): " + a.cmd.join(" ")); return; }
-        // Let the island fold away first, so a lock screen doesn't catch it half-open.
-        launch.command = a.cmd;
-        later.restart();
+        if (a.bye) { Island.close(); Goodbye.run(a.bye, a.cmd); return; }
+        if (Quickshell.env("KUWAI_DRYRUN") === "1") { Island.close(); console.warn("power (dry run): " + a.cmd.join(" ")); return; }
+        Island.lock();
     }
-    Process { id: launch }
-    Timer { id: later; interval: 220; onTriggered: launch.running = true }
 
     function press(i) {
         current = i;

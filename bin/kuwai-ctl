@@ -583,7 +583,13 @@ case ${1:-} in
             exit 1
         fi
         if [ "${2:-}" = --wait ]; then
-            for _ in $(seq 60); do [ "$(ipc lock state)" = locked ] && exit 0; sleep 0.05; done
+            for _ in $(seq 60); do
+                if [ "$(ipc lock state)" = locked ]; then
+                    mkdir -p "$(dirname "$flag")" 2>/dev/null && : > "$flag" 2>/dev/null || true
+                    exit 0
+                fi
+                sleep 0.05
+            done
             exit 1
         fi ;;
     fade)          ipc fade "${2:-start}" >/dev/null 2>&1 ;;

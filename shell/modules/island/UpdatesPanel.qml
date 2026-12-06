@@ -1243,6 +1243,12 @@ FocusScope {
                 Row {
                     anchors.right: parent.right
                     spacing: 8
+                    Button {
+                        visible: Updates.running
+                        enabled: !Updates.cancelling
+                        text: Updates.cancelling ? "Cancelling…" : "Cancel"
+                        onClicked: Updates.cancel()
+                    }
                     Button { visible: !Updates.running && !!runCol.res && !!runCol.res.log; text: "Open log file"; onClicked: Updates.openLog() }
                     Button {
                         visible: !Updates.running

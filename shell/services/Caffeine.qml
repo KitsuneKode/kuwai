@@ -28,7 +28,12 @@ Singleton {
     property bool news: false
     onOnChanged: { news = on && loaded; if (news) newsFor.restart(); else newsFor.stop(); }
     Timer { id: newsFor; interval: Theme.markNewsMs; onTriggered: root.news = false }
-    function save() { if (loaded) state.setText(JSON.stringify({ on: on, until: until }) + "\n"); }
+    function save() {
+        if (!loaded) return;
+        const body = JSON.stringify({ on: on, until: until }) + "\n";
+        state.setText(body);
+        if (Settings.caffeinePersist) savedState.setText(body);
+    }
     function expire() {
         if (on && Ladder.caffeineOver(until, Date.now(), UPower.onBattery)) stop();
     }
@@ -68,10 +73,31 @@ Singleton {
     readonly property bool working: reasons.length > 0
     readonly property string why: working ? "Staying up: " + reasons.join(", ") : ""
     property bool fresh: false            // no state file: a new session
-    function startOn() { if (fresh && Settings.caffeineMode === "login") start("until"); fresh = false; }
+    property string persistedText: ""
+    property bool persistedReady: false
+    function startOn() {
+        if (!fresh || !Settings.loaded || !persistedReady) return;
+        fresh = false;
+        if (Settings.caffeinePersist && persistedText !== "") {
+            const got = Ladder.caffeineRead(persistedText, Date.now(), UPower.onBattery);
+            if (got.on) { on = true; until = got.until; save(); return; }
+        }
+        if (Settings.caffeineMode === "login") start("until");
+    }
     Connections {
         target: Settings
         function onLoadedChanged() { if (Settings.loaded) root.startOn(); }
+        function onCaffeinePersistChanged() {
+            if (!root.loaded) return;
+            savedState.setText(Settings.caffeinePersist ? JSON.stringify({ on: root.on, until: root.until }) + "\n" : JSON.stringify({ on: false, until: 0 }) + "\n");
+        }
+    }
+    FileView {
+        id: savedState
+        path: Paths.stateHome + "/kuwai/caffeine"
+        printErrors: false
+        onLoaded: { root.persistedText = text(); root.persistedReady = true; root.startOn(); }
+        onLoadFailed: { root.persistedText = ""; root.persistedReady = true; root.startOn(); }
     }
     FileView {
         id: state
