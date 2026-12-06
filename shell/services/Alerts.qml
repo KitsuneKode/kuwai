@@ -184,8 +184,12 @@ Singleton {
     function keepDisks() {
         diskFile.setText(JSON.stringify({ disks: trend, told: diskTold }) + "\n");
     }
+    function refreshDisks() {
+        if (!trendRead.running) trendRead.running = true;
+        if (!heavy.running) heavy.running = true;
+    }
     Timer {
-        interval: 3600000
+        interval: 600000
         repeat: true
         triggeredOnStart: true
         running: !Saver.locked && !Saver.screensOff
@@ -198,7 +202,11 @@ Singleton {
             onStreamFinished: {
                 let next = null;
                 try { next = JSON.parse(text).disks; } catch (e) {}
-                if (Array.isArray(next) && JSON.stringify(next) !== JSON.stringify(root.trend)) { root.trend = next; root.keepDisks(); }
+                if (Array.isArray(next) && JSON.stringify(next) !== JSON.stringify(root.trend)) {
+                    root.trend = next;
+                    root.keepDisks();
+                    meminfo.reload();
+                }
             }
         }
         onExited: root.disksRead = true
@@ -272,6 +280,7 @@ Singleton {
                     } else if (f[0] === "top") out.top = (f[1] || "") + " " + (f[2] ? Sizes.bytes(Sizes.fromKiB(f[2])) : "");
                 }
                 root.last = out;
+                meminfo.reload();
             }
         }
     }

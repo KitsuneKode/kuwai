@@ -1129,8 +1129,9 @@ Scope {
             }
             Elevation {
                 target: shadowBox
+                visible: frame.visible && frame.opacity > 0.01 && shadowBox.height > 2
                 radius: Math.min(frame.height / 2, 30)
-                strength: (0.25 + 0.75 * Math.max(m.value, pv.value, mv.value)) * frame.opacity
+                strength: frame.visible ? (0.25 + 0.75 * Math.max(m.value, pv.value, mv.value)) * frame.opacity : 0
             }
             Item {
                 id: slop

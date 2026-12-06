@@ -11,6 +11,7 @@ Item {
     property Item target
     property real radius: Theme.r4
     property real strength: 1
+    visible: e.strength > 0.005
     anchors.fill: target
 
     RectangularShadow {

@@ -99,6 +99,7 @@ Item {
                 cv.note = Jobs.storageNote(cv.job, cv.labelOf(cv.job.label));
                 acker.running = true;
                 cv.load(true);
+                Alerts.refreshDisks();
             }
         }
     }
