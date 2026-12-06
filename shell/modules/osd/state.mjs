@@ -171,3 +171,13 @@ export function resolveSoundClose(opts) {
     if (opts.sourceName && opts.sourceName !== opts.soundInWas) return "inSwitch";
     return "none";
 }
+
+/** @param {string | null | undefined} text @returns {{ volume: number, muted: boolean } | null} */
+export function parseWpctlVolume(text) {
+    const s = String(text || "");
+    const m = /Volume:\s*([0-9]+(?:\.[0-9]+)?)/.exec(s);
+    if (!m) return null;
+    const volume = Number(m[1]);
+    if (!isFinite(volume) || volume < 0) return null;
+    return { volume, muted: /\[MUTED\]/.test(s) };
+}

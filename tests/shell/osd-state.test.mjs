@@ -4,6 +4,7 @@ import {
     diffExternalInputs,
     isFreshNode,
     isUnplugged,
+    parseWpctlVolume,
     resolveInputCard,
     resolveOutputSwitch,
     resolveSoundClose,
@@ -99,5 +100,11 @@ describe("osd audio/hotplug state machine", () => {
         expect(resolveSoundClose({ armed: true, outName: "b", soundOutWas: "a", sourceName: "y", soundInWas: "x" })).toBe("showVolume");
         expect(resolveSoundClose({ armed: true, outName: "a", soundOutWas: "a", sourceName: "y", soundInWas: "x" })).toBe("inSwitch");
         expect(resolveSoundClose({ armed: true, outName: "a", soundOutWas: "a", sourceName: "x", soundInWas: "x" })).toBe("none");
+    });
+
+    test("parseWpctlVolume parses muted and unmuted wpctl output for virtual PipeWire nodes", () => {
+        expect(parseWpctlVolume("Volume: 1.00 [MUTED]\n")).toEqual({ volume: 1, muted: true });
+        expect(parseWpctlVolume("Volume: 0.57\n")).toEqual({ volume: 0.57, muted: false });
+        expect(parseWpctlVolume("")).toBeNull();
     });
 });

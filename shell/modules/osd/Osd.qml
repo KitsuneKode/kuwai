@@ -133,9 +133,55 @@ Scope {
     Timer { running: Pipewire.ready; interval: 3000; onTriggered: { root.armed = true; root.remember(); } }
     property real sinkSwitchedAt: 0
 
-    readonly property real sinkVolume: sink && sink.audio ? sink.audio.volume : -1
-    readonly property bool sinkMuted: sink && sink.audio ? sink.audio.muted : false
-    readonly property bool micMuted: source && source.audio ? source.audio.muted : false
+    readonly property bool sourceNeedsFallback: !!source && !source.audio
+    readonly property bool sinkNeedsFallback: !!sink && !sink.audio
+    property bool fallbackMicMuted: false
+    property real fallbackMicVol: 1
+    property bool fallbackMicReady: false
+    property bool fallbackSinkMuted: false
+    property real fallbackSinkVol: 0.5
+    property bool fallbackSinkReady: false
+    onSourceNeedsFallbackChanged: {
+        fallbackMicReady = false;
+        if (sourceNeedsFallback) srcPoll.restart();
+    }
+    onSinkNeedsFallbackChanged: {
+        fallbackSinkReady = false;
+        if (sinkNeedsFallback) sinkPoll.restart();
+    }
+    Timer { id: srcPoll; interval: 40; onTriggered: if (root.sourceNeedsFallback && !srcRead.running) srcRead.running = true }
+    Timer { id: sinkPoll; interval: 40; onTriggered: if (root.sinkNeedsFallback && !sinkRead.running) sinkRead.running = true }
+    Process {
+        id: srcRead
+        command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const r = OsdState.parseWpctlVolume(text);
+                if (!r) return;
+                root.fallbackMicVol = r.volume;
+                root.fallbackMicMuted = r.muted;
+                root.fallbackMicReady = true;
+            }
+        }
+    }
+    Process {
+        id: sinkRead
+        command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const r = OsdState.parseWpctlVolume(text);
+                if (!r) return;
+                root.fallbackSinkVol = r.volume;
+                root.fallbackSinkMuted = r.muted;
+                root.fallbackSinkReady = true;
+            }
+        }
+    }
+
+    readonly property real sinkVolume: sink && sink.audio ? sink.audio.volume : (sinkNeedsFallback && fallbackSinkReady ? fallbackSinkVol : -1)
+    readonly property bool sinkMuted: sink && sink.audio ? sink.audio.muted : (sinkNeedsFallback ? fallbackSinkMuted : false)
+    readonly property bool micMuted: source && source.audio ? source.audio.muted : (sourceNeedsFallback ? fallbackMicMuted : false)
+    readonly property real micVolume: source && source.audio ? source.audio.volume : fallbackMicVol
 
     // A device being unplugged drops to 0 just before it goes: wait a moment
     // on a fall to 0, and say nothing if the output changed meanwhile.
@@ -145,8 +191,8 @@ Scope {
         else if (d === "show") showVolume(false);
     }
     Timer { id: zeroHold; interval: OsdState.ZERO_HOLD_MS; onTriggered: if (OsdState.shouldFireZeroHold(root, root.sinkVolume, Date.now())) root.showVolume(false) }
-    onSinkMutedChanged: if (OsdState.shouldShowMute(root, Date.now())) showVolume(false)
-    onMicMutedChanged: if (armed) showMic()
+    onSinkMutedChanged: if (OsdState.shouldShowMute(root, Date.now()) && (!sinkNeedsFallback || fallbackSinkReady)) showVolume(false)
+    onMicMutedChanged: if (armed && (!sourceNeedsFallback || fallbackMicReady)) showMic()
     onSinkChanged: sinkSwitchedAt = Date.now()
     // The sound moved to another device: the default changed, or EasyEffects
     // was pointed at the other DAC. The default changing to EasyEffects in
@@ -249,6 +295,12 @@ Scope {
         return jackIn !== "" && (p["device.bus"] === "pci" || p["device.form-factor"] === "internal") && !/hdmi|displayport/i.test(n.name || "");
     }
     function inTitle(n) {
+        if (n && n.name === "easyeffects_source") {
+            const hw = PwState.nodes.find(x => x && !x.isStream && x.name !== "easyeffects_source" && x.name !== "kuwai_dictation_mic"
+                && /^Audio\/Source/.test((x.properties || {})["media.class"] || ""));
+            if (hw) return inTitle(hw);
+            return { raw: "Microphone", title: "Microphone", image: "", jack: false, hasArt: false };
+        }
         const p = n.properties || {};
         if (onJack(n)) {
             const jart = DeviceArt.lookup(jackIn);
@@ -367,7 +419,13 @@ Scope {
         id: cardWatch
         running: true
         command: ["setpriv", "--pdeathsig", "KILL", "--", "pactl", "subscribe"]
-        stdout: SplitParser { onRead: line => { if (/ on card #/.test(line)) jackCheck.restart(); } }
+        stdout: SplitParser {
+            onRead: line => {
+                if (/ on card #/.test(line)) jackCheck.restart();
+                else if (root.sourceNeedsFallback && /^Event 'change' on source #/.test(line)) srcPoll.restart();
+                else if (root.sinkNeedsFallback && /^Event 'change' on sink #/.test(line)) sinkPoll.restart();
+            }
+        }
         onExited: cardRetry.restart()
     }
     Timer { id: cardRetry; interval: 5000; onTriggered: cardWatch.running = true }
@@ -479,7 +537,11 @@ Scope {
     })
 
     // lastIpcObject (which carries the model) is only filled after a refresh.
-    Component.onCompleted: Hyprland.refreshMonitors()
+    Component.onCompleted: {
+        Hyprland.refreshMonitors();
+        if (sourceNeedsFallback) srcPoll.restart();
+        if (sinkNeedsFallback) sinkPoll.restart();
+    }
 
     function externalMonitorName() {
         const ext = Hyprland.monitors.values.filter(m => !/^(eDP|LVDS|DSI)-/.test(m.name));
@@ -502,14 +564,14 @@ Scope {
         function onAskOutput() { root.showVolume(true, true); }
     }
     function showVolume(connected, boot) {
-        if (!sink || !sink.audio || (quietFor("sound") && !boot)) return;
+        if (!sink || (!sink.audio && !fallbackSinkReady) || (quietFor("sound") && !boot)) return;
         const out = outNode || sink;
         const props = out.properties || {};
         const dev = bluetoothDevice(props);
         const bt = props["device.api"] === "bluez5" || !!props["api.bluez5.address"];
         const rawLabel = (dev && dev.name) || props["device.description"] || out.description || "";
         const type = deviceType(rawLabel, props, bt, dev ? (dev.icon || "") : "");
-        const v = Math.round(sink.audio.volume * 100);
+        const v = Math.round(sinkVolume * 100);
 
         // What it really is (devices.json): the IEMs behind a DAC, with a photo.
         const art = DeviceArt.lookup(rawLabel) || DeviceArt.lookup(props["device.description"] || "");
@@ -528,14 +590,14 @@ Scope {
                 title: art ? art.label : sinkLabel(type, props, dev), via: art ? art.via : "", note: Outputs.routeNote(out.name),
                 battery: dev && dev.batteryAvailable ? dev.battery : -1, live: live, boot: !!boot,
                 link: bt ? "bluetooth" : wired ? "usb" : "", fresh: !!boot || fresh(out.name),
-                level: live ? Math.min(1, v / 100) : -1, muted: sink.audio.muted
+                level: live ? Math.min(1, v / 100) : -1, muted: sinkMuted
             });
             return;
         }
         if (boot || Saver.locked) return;
         kind = "volume";
         title = art ? art.label : sinkLabel(type, props, dev);
-        muted = sink.audio.muted;
+        muted = sinkMuted;
         glyph = muted ? "speaker-none" : typeGlyph[shownType];
         artImage = art && !muted ? art.image : "";
         linkGlyph = bt ? "bluetooth" : wired ? "usb" : "";
@@ -560,11 +622,11 @@ Scope {
         muted = micMuted;
         accessoryLevel = -1; linkGlyph = ext ? "usb" : "";
         // On: its input level, adjustable like volume. Off: say so.
-        showTrack = !micMuted && !!source && !!source.audio;
+        showTrack = !micMuted && !!source && (!!source.audio || fallbackMicReady);
         subtitle = micMuted ? "Click to turn on" : "";
         if (showTrack) {
-            level = Math.min(1, source.audio.volume);
-            valueText = String(Math.round(source.audio.volume * 100));
+            level = Math.min(1, micVolume);
+            valueText = String(Math.round(micVolume * 100));
         }
         hud.present(focusedScreenName());
     }
@@ -603,8 +665,14 @@ Scope {
         if (kind === "volume" && sink && sink.audio) {
             sink.audio.volume = f;
             if (sink.audio.muted && f > 0) sink.audio.muted = false;
+        } else if (kind === "volume" && sinkNeedsFallback) {
+            Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f.toFixed(2)]);
         } else if (kind === "mic" && source && source.audio) {
             source.audio.volume = f;
+            level = f;
+            valueText = String(Math.round(f * 100));
+        } else if (kind === "mic" && sourceNeedsFallback) {
+            Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SOURCE@", f.toFixed(2)]);
             level = f;
             valueText = String(Math.round(f * 100));
         } else if (kind === "brightness" && output) {
@@ -622,7 +690,9 @@ Scope {
     }
     function toggleMute() {
         if (kind === "volume" && sink && sink.audio) sink.audio.muted = !sink.audio.muted;
+        else if (kind === "volume" && sinkNeedsFallback) Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]);
         else if (kind === "mic" && source && source.audio) source.audio.muted = !source.audio.muted;
+        else if (kind === "mic" && sourceNeedsFallback) Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"]);
         else if (kind === "dnd") Notifs.toggleUserDnd();
     }
     function openPage() {
