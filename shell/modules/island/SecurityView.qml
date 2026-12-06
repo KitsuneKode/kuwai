@@ -46,7 +46,7 @@ Item {
             width: flick.width
             spacing: Theme.s3
 
-            Card {
+            Ui.Card {
                 spacing: Theme.s2
                 Label {
                     text: "System posture"
@@ -92,7 +92,7 @@ Item {
                 }
             }
 
-            Card {
+            Ui.Card {
                 spacing: Theme.s2
                 visible: !!sv.info
                 Item {
@@ -127,7 +127,7 @@ Item {
                 }
             }
 
-            Card {
+            Ui.Card {
                 spacing: Theme.s2
                 visible: !!sv.info
                 Label {
@@ -163,7 +163,7 @@ Item {
                 }
             }
 
-            Card {
+            Ui.Card {
                 spacing: Theme.s1
                 visible: !!(sv.info && sv.info.tips && sv.info.tips.length)
                 Label {

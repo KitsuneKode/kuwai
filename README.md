@@ -10,7 +10,8 @@
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="https://kuwai.kitsunekode.in">Website</a> ·
-  <a href="docs/manual/README.md">Manual</a> ·
+  <a href="https://kuwai.kitsunekode.in/docs/">Docs</a> ·
+  <a href="https://kuwai.kitsunekode.in/docs/llms.txt">llms.txt</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -19,6 +20,18 @@
 </p>
 
 kuwai is two parts: a Hyprland 0.57 session configured in Lua (`hypr/`) and a Quickshell shell (`shell/`) for the island, its panels, notifications, the lock screen and the login screen. One design system covers all of them ([docs/DESIGN.md](docs/DESIGN.md)).
+
+## Highlights
+
+| Signal | Measured | Notes |
+| --- | --- | --- |
+| **Live shell memory** | **203 MB** | Budget 450 MB; measured live with `bin/kuwai-check` |
+| **Idle CPU** | **~1%** | 0 orphan processes; streaming helpers die with the shell (`pdeathsig`) |
+| **Automated tests** | **4,334** | 2,509 Bun + 1,784 pytest + 41 Lua tests run on every `kuwai promote` |
+| **Visual UI scenes** | **691** | Rendered and verified at two text sizes via `bin/kuwai-rehearse` |
+| **Developer panels** | **Built-in** | Live Dev Network (RSSI, ping sparkline, DNS, SSH) & Security Posture tabs |
+| **Zero-friction capture** | **1-click** | OTP Copy across notch/toasts/center, Visual OCR Screenshots, Notch Drop Shelf |
+| **Supply chain** | **Signed tags** | GPG-verified releases; root only runs verified release copies |
 
 ## What it feels like
 
@@ -135,3 +148,7 @@ tests/        Python, Bun, Lua and UI rehearsal suites
 kuwai is free software under the GNU General Public License v3.0 or later ([LICENSE](LICENSE)).
 
 It ships Geist and Geist Mono (SIL Open Font License) and Phosphor icons (MIT). Wallpapers are not in this repository: `kuwai-theme install` downloads them to your machine, checks each against its checksum, and credits every photographer, artist and licence in `themes/*/CREDITS.txt`. Other third-party icon sets, glyph data and brand marks keep their own terms ([NOTICE.md](NOTICE.md)).
+
+### Inspirations
+
+Design craft, motion physics, and documentation structure take inspiration from [Sonner](https://sonner.emilkowal.ski/), [Rex](https://rex.sh/), [gyotaku](https://github.com/dmmulroy/gyotaku), [Omarchy](https://omarchy.org/), [pocket-dots](https://github.com/pocket-dots), and Panacea — see [NOTICE.md](NOTICE.md).

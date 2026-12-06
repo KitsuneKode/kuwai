@@ -1,0 +1,158 @@
+---
+interface Props {
+  src: string;
+  poster: string;
+  alt: string;
+  width: number;
+  height: number;
+  class?: string;
+}
+
+const { src, poster, alt, width, height, class: className = "" } = Astro.props;
+---
+<div class={`film-frame ${className}`} data-film-src={src}>
+  <img src={poster} alt={alt} width={width} height={height} loading="lazy" class="film-still" />
+  <canvas class="film-canvas" width={width} height={height} aria-hidden="true"></canvas>
+  <button type="button" class="film-toggle" aria-label="Pause film" aria-pressed="false">❚❚</button>
+</div>
+
+<style>
+  .film-frame {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-r3);
+    background: var(--color-paper-2);
+  }
+  .film-still, .film-canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .film-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 220ms ease;
+    pointer-events: none;
+  }
+  .film-frame.playing .film-canvas { opacity: 1; }
+  .film-toggle {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    border: 1px solid var(--color-rule-strong);
+    background: rgba(5, 5, 7, 0.72);
+    color: var(--color-ink);
+    font-size: 11px;
+    cursor: pointer;
+    opacity: 0.72;
+    transition: opacity 140ms ease;
+  }
+  .film-toggle:hover { opacity: 1; }
+</style>
+
+<script is:inline>
+  (() => {
+    if (window.__kuwaiFilmInit) return;
+    window.__kuwaiFilmInit = true;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+    const isStill = () => document.documentElement.hasAttribute("data-still") || reduce.matches;
+    const VS = `#version 300 es
+      const vec2 P[3] = vec2[3](vec2(-1.0,-3.0), vec2(-1.0,1.0), vec2(3.0,1.0));
+      out vec2 vUv;
+      void main() { vec2 p = P[gl_VertexID]; vUv = vec2((p.x+1.0)*0.5, (1.0-p.y)*0.5); gl_Position = vec4(p,0.0,1.0); }`;
+    const FS = `#version 300 es
+      precision mediump float;
+      in vec2 vUv;
+      uniform sampler2D uTex;
+      uniform float uFrame;
+      out vec4 o;
+      float ign(vec2 p, float f) {
+        p += vec2(f * 5.588238);
+        return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+      }
+      void main() {
+        vec2 c = vUv - 0.5;
+        vec2 shift = c * dot(c, c) * 0.0022;
+        float r = texture(uTex, clamp(vUv + shift, 0.0, 1.0)).r;
+        float g = texture(uTex, vUv).g;
+        float b = texture(uTex, clamp(vUv - shift, 0.0, 1.0)).b;
+        vec3 col = vec3(r, g, b);
+        float f24 = floor(uFrame / 2.5);
+        float grain = (ign(gl_FragCoord.xy, f24) - 0.5) * 0.032;
+        col = clamp(col + grain, 0.0, 1.0);
+        o = vec4(col, 1.0);
+      }`;
+
+    document.querySelectorAll(".film-frame[data-film-src]").forEach((frame) => {
+      const canvas = frame.querySelector(".film-canvas");
+      const btn = frame.querySelector(".film-toggle");
+      const src = frame.getAttribute("data-film-src");
+      if (!canvas || !src) return;
+      const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power" });
+      if (!gl) return;
+      const comp = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, comp(gl.VERTEX_SHADER, VS));
+      gl.attachShader(prog, comp(gl.FRAGMENT_SHADER, FS));
+      gl.linkProgram(prog);
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const uFrame = gl.getUniformLocation(prog, "uFrame");
+      let video = null;
+      let paused = false;
+      let visible = false;
+      let count = 0;
+
+      const draw = () => {
+        if (!video || video.paused || video.readyState < 2) return;
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.useProgram(prog);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+        gl.uniform1f(uFrame, count++);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        frame.classList.add("playing");
+        if ("requestVideoFrameCallback" in video) video.requestVideoFrameCallback(draw);
+        else requestAnimationFrame(draw);
+      };
+      const sync = () => {
+        const want = visible && !paused && !isStill() && !document.hidden;
+        if (want) {
+          if (!video) {
+            video = document.createElement("video");
+            video.src = src;
+            video.muted = true;
+            video.loop = true;
+            video.playsInline = true;
+          }
+          video.play().then(draw).catch(() => {});
+        } else if (video) {
+          video.pause();
+          if (isStill()) frame.classList.remove("playing");
+        }
+        if (btn) {
+          btn.textContent = paused || isStill() ? "▶" : "❚❚";
+          btn.setAttribute("aria-pressed", String(paused));
+        }
+      };
+      btn?.addEventListener("click", () => { paused = !paused; sync(); });
+      if ("IntersectionObserver" in window) {
+        new IntersectionObserver((entries) => {
+          visible = entries.some((e) => e.intersectionRatio >= 0.97);
+          sync();
+        }, { threshold: [0, 0.97] }).observe(frame);
+      }
+      document.addEventListener("visibilitychange", sync);
+      reduce.addEventListener?.("change", sync);
+    });
+  })();
+</script>

@@ -1,0 +1,245 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { groupDocs, loadDocs, renderMarkdown, type DocPage } from "../../lib/docs";
+
+export function getStaticPaths() {
+  const docs = loadDocs();
+  return docs.map((doc) => ({ params: { slug: doc.slug }, props: { doc, docs } }));
+}
+
+interface Props {
+  doc: DocPage;
+  docs: DocPage[];
+}
+
+const { doc, docs } = Astro.props;
+const groups = groupDocs(docs);
+const html = renderMarkdown(doc.markdown);
+const idx = docs.findIndex((d) => d.slug === doc.slug);
+const prev = idx > 0 ? docs[idx - 1] : null;
+const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
+---
+<BaseLayout
+  title={`${doc.title} — kuwai docs`}
+  description={doc.excerpt}
+  canonicalPath={`/docs/${doc.slug}/`}
+>
+  <main class="docs-shell container">
+    <aside class="docs-nav" aria-label="Documentation">
+      <div class="docs-nav-top">
+        <a href="/docs/" class="docs-brand">Manual</a>
+        <button type="button" class="docs-search-btn" data-doc-search-open aria-label="Search docs">
+          <span>Search</span>
+          <kbd>⌘K</kbd>
+        </button>
+      </div>
+      {groups.map((g) => (
+        <div class="docs-group">
+          <p class="docs-group-title">{g.section}</p>
+          <ul>
+            {g.items.map((item) => (
+              <li>
+                <a href={`/docs/${item.slug}/`} aria-current={item.slug === doc.slug ? "page" : undefined}>
+                  {item.title}
+                </a>
+                {item.slug === doc.slug && item.headings.length > 0 && (
+                  <ul class="docs-toc">
+                    {item.headings.slice(0, 8).map((h) => (
+                      <li><a href={`#${h.id}`}>{h.text}</a></li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <div class="docs-agent-links">
+        <a href={`/docs/${doc.slug}.md`}>View as .md</a>
+        <a href="/docs/llms.txt">llms.txt</a>
+        <a href="/docs/llms-full.txt">llms-full.txt</a>
+      </div>
+    </aside>
+
+    <article class="docs-article">
+      <div class="docs-meta-row">
+        <span class="docs-section-pill">{doc.section}</span>
+        <div class="docs-meta-actions">
+          <a class="docs-md-link" href={`/docs/${doc.slug}.md`}>Raw Markdown</a>
+          <button type="button" class="docs-md-link" data-copy-md={`/docs/${doc.slug}.md`}>Copy page</button>
+        </div>
+      </div>
+      <div class="docs-prose" set:html={html} />
+      <nav class="docs-pager" aria-label="Pagination">
+        {prev ? <a href={`/docs/${prev.slug}/`} class="pager-prev">← {prev.title}</a> : <span></span>}
+        {next ? <a href={`/docs/${next.slug}/`} class="pager-next">{next.title} →</a> : <span></span>}
+      </nav>
+    </article>
+  </main>
+
+  <dialog id="doc-search-modal" class="doc-search-modal" aria-label="Search documentation">
+    <div class="doc-search-box">
+      <input id="doc-search-input" type="search" placeholder="Search kuwai manual…" autocomplete="off" />
+      <ul id="doc-search-results" class="doc-search-results"></ul>
+    </div>
+  </dialog>
+
+  <style>
+    .docs-shell {
+      display: grid;
+      grid-template-columns: 210px minmax(0, 1fr);
+      gap: 48px;
+      padding-top: 96px;
+      padding-bottom: 96px;
+      align-items: start;
+    }
+    .docs-nav {
+      position: sticky;
+      top: 72px;
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+      padding-right: 12px;
+      border-right: 1px solid var(--color-rule);
+    }
+    .docs-nav-top { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+    .docs-brand { font-size: 0.9rem; font-weight: 600; color: var(--color-ink); text-decoration: none; }
+    .docs-search-btn {
+      display: flex; justify-content: space-between; align-items: center;
+      width: 100%; padding: 6px 10px; border-radius: 8px;
+      background: var(--color-paper-2); border: 1px solid var(--color-rule-strong);
+      color: var(--color-muted); font-size: 0.8125rem; cursor: pointer;
+    }
+    .docs-search-btn kbd { font-family: var(--font-mono); font-size: 0.72rem; color: var(--color-ink-2); }
+    .docs-group { margin-bottom: 18px; }
+    .docs-group-title {
+      font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--color-faint); margin: 0 0 6px;
+    }
+    .docs-group ul { list-style: none; padding: 0; margin: 0; }
+    .docs-group li a {
+      display: block; padding: 4px 0; font-size: 0.875rem;
+      color: var(--color-muted); text-decoration: none; transition: color 120ms ease;
+    }
+    .docs-group li a:hover, .docs-group li a[aria-current="page"] { color: var(--color-ink); font-weight: 500; }
+    .docs-toc { padding-left: 12px !important; margin: 4px 0 8px !important; border-left: 1px solid var(--color-rule); }
+    .docs-toc li a { font-size: 0.78rem; color: var(--color-faint); }
+    .docs-agent-links {
+      display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; padding-top: 14px;
+      border-top: 1px solid var(--color-rule); font-family: var(--font-mono); font-size: 0.74rem;
+    }
+    .docs-agent-links a { color: var(--color-muted); text-decoration: none; }
+    .docs-agent-links a:hover { color: var(--color-ink); }
+    .docs-article { max-width: 720px; min-width: 0; }
+    .docs-meta-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      margin-bottom: 20px; font-family: var(--font-mono); font-size: 0.75rem;
+    }
+    .docs-section-pill { text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); }
+    .docs-meta-actions { display: flex; gap: 12px; }
+    .docs-md-link {
+      background: none; border: none; padding: 0; color: var(--color-muted);
+      font-family: var(--font-mono); font-size: 0.75rem; text-decoration: none; cursor: pointer;
+    }
+    .docs-md-link:hover { color: var(--color-ink); }
+    .docs-prose :global(h1) {
+      font-size: clamp(1.9rem, 2.6vw, 2.25rem); font-weight: 400; letter-spacing: -0.035em;
+      line-height: 1.08; color: var(--color-ink); margin: 0 0 22px;
+    }
+    .docs-prose :global(h2) {
+      font-size: 1.05rem; font-weight: 600; color: var(--color-ink);
+      margin: 34px 0 10px; letter-spacing: -0.015em;
+    }
+    .docs-prose :global(h3) { font-size: 0.95rem; font-weight: 600; color: var(--color-ink); margin: 22px 0 8px; }
+    .docs-prose :global(p), .docs-prose :global(li) {
+      font-size: 0.96rem; line-height: 1.65; color: rgba(245, 245, 247, 0.62);
+    }
+    .docs-prose :global(strong) { color: var(--color-ink); font-weight: 500; }
+    .docs-prose :global(code) {
+      font-family: var(--font-mono); font-size: 0.85em; padding: 2px 6px;
+      border-radius: 6px; background: var(--color-paper-2); color: var(--color-ink);
+    }
+    .docs-prose :global(pre) {
+      overflow-x: auto; padding: 14px 16px; border-radius: 12px;
+      background: var(--color-paper-2); border: 1px solid var(--color-rule);
+    }
+    .docs-prose :global(pre code) { padding: 0; background: none; font-size: 0.82rem; }
+    .docs-prose :global(table) { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 0.88rem; }
+    .docs-prose :global(th), .docs-prose :global(td) {
+      text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--color-rule);
+      color: rgba(245, 245, 247, 0.72);
+    }
+    .docs-prose :global(th) { color: var(--color-ink); font-weight: 500; }
+    .docs-pager {
+      display: flex; justify-content: space-between; margin-top: 48px; padding-top: 20px;
+      border-top: 1px solid var(--color-rule); font-size: 0.88rem;
+    }
+    .docs-pager a { color: var(--color-ink-2); text-decoration: none; }
+    .docs-pager a:hover { color: var(--color-ink); }
+    .doc-search-modal {
+      background: var(--color-paper-2); color: var(--color-ink); border: 1px solid var(--color-rule-strong);
+      border-radius: 16px; padding: 0; width: min(560px, 92vw);
+    }
+    .doc-search-modal::backdrop { background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(6px); }
+    .doc-search-box { padding: 14px; }
+    #doc-search-input {
+      width: 100%; padding: 10px 12px; border-radius: 10px; background: var(--color-paper);
+      border: 1px solid var(--color-rule-strong); color: var(--color-ink); font-size: 0.95rem;
+    }
+    .doc-search-results { list-style: none; padding: 8px 0 0; margin: 0; max-height: 320px; overflow-y: auto; }
+    .doc-search-results :global(a) {
+      display: block; padding: 8px 10px; border-radius: 8px; text-decoration: none; color: var(--color-ink);
+    }
+    .doc-search-results :global(a:hover) { background: var(--color-ghost); }
+    .doc-search-results :global(small) { display: block; color: var(--color-muted); font-size: 0.78rem; margin-top: 2px; }
+    @media (max-width: 860px) {
+      .docs-shell { grid-template-columns: 1fr; gap: 28px; }
+      .docs-nav { position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--color-rule); padding-bottom: 18px; }
+    }
+  </style>
+
+  <script is:inline>
+    (() => {
+      const modal = document.getElementById("doc-search-modal");
+      const input = document.getElementById("doc-search-input");
+      const list = document.getElementById("doc-search-results");
+      let index = null;
+      const render = (q) => {
+        if (!list || !index) return;
+        const terms = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+        const hits = index.filter((item) => {
+          const hay = `${item.title} ${item.section} ${item.headings.join(" ")} ${item.excerpt}`.toLowerCase();
+          return terms.every((t) => hay.includes(t));
+        }).slice(0, 10);
+        list.innerHTML = hits.map((h) => `<li><a href="/docs/${h.slug}/"><strong>${h.title}</strong><small>${h.section} — ${h.excerpt.slice(0, 90)}</small></a></li>`).join("");
+      };
+      const openSearch = async () => {
+        if (!modal) return;
+        if (!index) {
+          try { index = await (await fetch("/docs/search.json")).json(); } catch { index = []; }
+        }
+        modal.showModal();
+        if (input) { input.value = ""; render(""); input.focus(); }
+      };
+      document.querySelectorAll("[data-doc-search-open]").forEach((b) => b.addEventListener("click", openSearch));
+      input?.addEventListener("input", (e) => render(e.target.value));
+      modal?.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
+      document.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          if (modal?.open) modal.close(); else openSearch();
+        }
+      });
+      document.querySelectorAll("[data-copy-md]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const url = btn.getAttribute("data-copy-md");
+          if (!url) return;
+          const md = await (await fetch(url)).text();
+          await navigator.clipboard.writeText(md);
+          const orig = btn.textContent;
+          btn.textContent = "Copied";
+          setTimeout(() => { btn.textContent = orig; }, 1600);
+        });
+      });
+    })();
+  </script>
+</BaseLayout>

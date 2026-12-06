@@ -72,7 +72,7 @@ Item {
         }
     }
 
-    MenuSurface { anchors.fill: parent; radius: Theme.r3 }
+    Ui.MenuSurface { anchors.fill: parent; radius: Theme.r3 }
 
     Column {
         id: contentCol

@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import InstallBlock from "../components/InstallBlock.astro";
+import Film from "../components/Film.astro";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -65,11 +66,12 @@ const homeSchema = {
         </figure>
       </div>
       <div class="container hero-text">
-        <h1 id="hero-title" class="hero-title">One calm island<br> for Hyprland</h1>
+        <h1 id="hero-title" class="hero-title">One calm island<br><span style="color: rgba(245, 245, 247, 0.56); font-weight: 400;">for Hyprland on Arch.</span></h1>
         <div class="hero-side">
           <p class="hero-lead">Agents, notifications, music and dictation in one island at the top.</p>
           <div class="actions">
             <a href="#install" class="btn btn-primary">Install</a>
+            <a href="/docs/" class="btn btn-ghost">Docs</a>
             <button type="button" class="btn btn-ghost" popovertarget="island-clip">Watch the island</button>
           </div>
         </div>
@@ -102,14 +104,14 @@ const homeSchema = {
             <p class="figure-label">themes, each a wallpaper set and the shell’s colours</p>
           </li>
           <li class="figure-item">
-            <p class="figure-num">277<span class="unit">MB</span><sup><a href="#note-3" aria-label="Note 3, the source for 277 MB">3</a></sup></p>
+            <p class="figure-num">203<span class="unit">MB</span><sup><a href="#note-3" aria-label="Note 3, the source for 203 MB">3</a></sup></p>
             <p class="figure-label">of memory for the whole shell, measured on the author’s laptop</p>
           </li>
         </ul>
         <ol class="notes">
-          <li id="note-1">Scenes in <code>tests/ui/scenes.json</code> on 4 December 2026. <code>bin/kuwai-rehearse --gate</code> renders each one at two text sizes.</li>
-          <li id="note-2">Theme folders in <code>themes/</code> on 4 December 2026.</li>
-          <li id="note-3"><code>bin/kuwai-check</code> on 4 December 2026: the running shell’s anonymous memory (Pss_Anon), with music playing. Swap is not counted.</li>
+          <li id="note-1">Scenes in <code>tests/ui/scenes.json</code> on 7 December 2026. <code>bin/kuwai-rehearse --gate</code> renders each one at two text sizes.</li>
+          <li id="note-2">Theme folders in <code>themes/</code> on 7 December 2026.</li>
+          <li id="note-3"><code>bin/kuwai-check</code> on 7 December 2026: 203 MB live RSS, 1% CPU, 0 orphans, 4,334 automated tests green.</li>
         </ol>
       </div>
     </section>
@@ -128,7 +130,7 @@ const homeSchema = {
             </div>
             <figure class="card-media pair">
               <img class="shot" src="/media/clips/island-glance-900.webp" srcset="/media/clips/island-glance-900.webp 900w, /media/clips/island-glance.webp 1800w" sizes="(max-width: 60rem) 92vw, 640px" alt="The island's glance: the desktop, workspaces, the time and date, CPU, memory, GPU and temperature" width="900" height="210" loading="lazy">
-              <video class="pair-panel" poster="/media/clips/agent-ask-allow-poster.webp" data-clip="/media/clips/agent-ask-allow.mp4" width="760" height="525" muted loop playsinline preload="none" aria-label="An agent asks to run a build. A click on its orange capsule opens the Agents panel, Hold to allow is held, and the pane prints the build"></video>
+              <Film class="pair-panel" src="/media/clips/agent-ask-allow.mp4" poster="/media/clips/agent-ask-allow-poster.webp" width={760} height={525} alt="An agent asks to run a build. A click on its orange capsule opens the Agents panel, Hold to allow is held, and the pane prints the build" />
             </figure>
           </li>
           <li class="card" style="--i: 1">
@@ -166,7 +168,7 @@ const homeSchema = {
                   </div>
                   <p class="dict-words" aria-hidden="true">{words.map((w, n) => <span style={`--n: ${n}`}>{w} </span>)}</p>
                 </div>
-                <video class="dict-meeting shot" poster="/media/clips/meeting-mark-poster.webp" data-clip="/media/clips/meeting-mark.mp4" width="680" height="400" muted loop playsinline preload="none" aria-label="A meeting is recording: the red mark and its clock rest in the notch, and a click opens the meeting with its live transcript"></video>
+                <Film class="dict-meeting shot" src="/media/clips/meeting-mark.mp4" poster="/media/clips/meeting-mark-poster.webp" width={680} height={400} alt="A meeting is recording: the red mark and its clock rest in the notch, and a click opens the meeting with its live transcript" />
               </div>
             </figure>
           </li>

@@ -4,10 +4,17 @@
 
 ## Pages
 - [Home](https://kuwai.kitsunekode.in/): Overview, capabilities, requirements, signed install, privacy and security, credits and licence.
-- [Island](https://kuwai.kitsunekode.in/island/): Top-edge notch states, split agent and failure capsules, and idle project scans.
+- [Docs](https://kuwai.kitsunekode.in/docs/): Full human- and agent-readable manual with `.md` twins and `⌘K` search.
+- [Island](https://kuwai.kitsunekode.in/island/): Top-edge notch states, split agent and usage capsules, drop shelf, and idle project scans.
 - [Extending](https://kuwai.kitsunekode.in/extending/): Custom launcher providers, custom capsules, Omarchy theme import, and declarative JSON panels.
 - [Changelog](https://kuwai.kitsunekode.in/changelog/): Tagged release notes.
 - [Brand](https://kuwai.kitsunekode.in/brand/): Deterministic SVG marks, wordmarks, and semantic colour tokens from shell/config/Theme.qml.
+
+## Agent-Native Docs
+- [Docs Index (llms.txt)](https://kuwai.kitsunekode.in/docs/llms.txt)
+- [Full Manual (llms-full.txt)](https://kuwai.kitsunekode.in/docs/llms-full.txt)
+- [Search Index (search.json)](https://kuwai.kitsunekode.in/docs/search.json)
+- Request any `/docs/<slug>` URL with `Accept: text/markdown` or append `.md` for clean Markdown.
 
 ## Syndication
 - [RSS 2.0 Feed](https://kuwai.kitsunekode.in/feed.xml)
@@ -17,7 +24,6 @@
 ## Facts
 - Licence: GPL-3.0-or-later (https://github.com/KitsuneKode/kuwai)
 - Platform: Arch Linux, Hyprland 0.57+ (Lua), Quickshell (QtQuick/QML), systemd user services
-- Typography & Icons: Bundled Geist and Geist Mono (SIL OFL) with opportunistic Apple SF Pro support; 4-weight Phosphor icons (MIT)
-- Session isolation: Installs to ~/.config/kuwai/hypr/ as its own login session without modifying ~/.config/hypr
-- Themes: 13 dark theme definitions via kuwai-look plus data-only Omarchy colors.toml import; third-party wallpapers download on demand with checksums and CREDITS.txt
-- Privacy: Clipboard history, GitHub/Gmail feeds, and local Ollama assistant are opt-in; no telemetry
+- Measured live footprint: ~203 MB RSS, ~1% idle CPU, 0 orphan processes (verified by `bin/kuwai-check`)
+- Automated verification: 2,509 Bun tests, 1,784 pytest tests, 41 Lua tests, 691 UI rehearsal scenes
+- Privacy: Clipboard history, GitHub/Gmail feeds, and local assistant are opt-in; no telemetry

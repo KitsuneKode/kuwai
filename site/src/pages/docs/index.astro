@@ -1,0 +1,61 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { groupDocs, loadDocs } from "../../lib/docs";
+
+const docs = loadDocs();
+const groups = groupDocs(docs);
+---
+<BaseLayout
+  title="Manual — kuwai"
+  description="Complete human- and agent-readable documentation for kuwai on Arch Linux and Hyprland 0.57."
+  canonicalPath="/docs/"
+>
+  <main class="docs-index container">
+    <header class="docs-index-head">
+      <h1>kuwai manual.<span class="muted"> Everything from first boot to signed updates.</span></h1>
+      <p class="docs-index-sub">
+        Every page has a clean <code>.md</code> twin for coding agents, plus <a href="/docs/llms.txt"><code>llms.txt</code></a> and <a href="/docs/llms-full.txt"><code>llms-full.txt</code></a>.
+      </p>
+    </header>
+    <div class="docs-index-grid">
+      {groups.map((g) => (
+        <section class="docs-index-sec">
+          <h2>{g.section}</h2>
+          <ul>
+            {g.items.map((item) => (
+              <li>
+                <a href={`/docs/${item.slug}/`}>
+                  <span class="title">{item.title}</span>
+                  <span class="excerpt">{item.excerpt.slice(0, 110)}…</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  </main>
+  <style>
+    .docs-index { padding-top: 104px; padding-bottom: 96px; max-width: 960px; }
+    .docs-index-head h1 {
+      font-size: clamp(2rem, 3.2vw, 2.4rem); font-weight: 400; letter-spacing: -0.035em;
+      line-height: 1.08; color: var(--color-ink); margin: 0 0 14px;
+    }
+    .docs-index-head .muted { color: rgba(245, 245, 247, 0.56); }
+    .docs-index-sub { font-size: 0.96rem; color: rgba(245, 245, 247, 0.6); margin: 0 0 42px; }
+    .docs-index-sub a { color: var(--color-ink); }
+    .docs-index-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 36px; }
+    .docs-index-sec h2 {
+      font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--color-muted); margin: 0 0 12px;
+    }
+    .docs-index-sec ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    .docs-index-sec a {
+      display: block; padding: 12px 14px; border-radius: 12px; text-decoration: none;
+      background: var(--color-paper-2); border: 1px solid var(--color-rule);
+    }
+    .docs-index-sec a:hover { border-color: var(--color-rule-strong); }
+    .docs-index-sec .title { display: block; color: var(--color-ink); font-weight: 500; font-size: 0.94rem; }
+    .docs-index-sec .excerpt { display: block; color: rgba(245, 245, 247, 0.54); font-size: 0.82rem; margin-top: 4px; }
+  </style>
+</BaseLayout>

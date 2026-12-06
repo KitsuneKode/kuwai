@@ -90,7 +90,7 @@ Item {
             width: flick.width
             spacing: Theme.s3
 
-            Card {
+            Ui.Card {
                 spacing: Theme.s2
                 Item {
                     width: parent.width
@@ -154,7 +154,7 @@ Item {
                 }
             }
 
-            Card {
+            Ui.Card {
                 spacing: Theme.s2
                 visible: !!nv.info
                 Item {
@@ -207,7 +207,7 @@ Item {
                 }
             }
 
-            Card {
+            Ui.Card {
                 spacing: Theme.s2
                 visible: !!(nv.info && nv.info.ssh && nv.info.ssh.length)
                 Label {

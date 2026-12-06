@@ -1,5 +1,17 @@
 {
   "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/docs/:slug",
+      "has": [{ "type": "header", "key": "accept", "value": ".*text/markdown.*" }],
+      "destination": "/docs/:slug.md"
+    },
+    {
+      "source": "/docs/:slug/",
+      "has": [{ "type": "header", "key": "accept", "value": ".*text/markdown.*" }],
+      "destination": "/docs/:slug.md"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
