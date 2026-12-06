@@ -150,9 +150,25 @@ def preset(runtime,output=None,at_cursor=False):
         request(runtime,message)
 
 
+def circadian(runtime):
+    hour = time.localtime().tm_hour
+    if 6 <= hour < 19:
+        target, low, high = 50, 38, 68
+    else:
+        target, low, high = 30, 18, 38
+    status = request(runtime, {'action': 'status'})
+    changed = {}
+    for output, info in (status.get('outputs') or {}).items():
+        val = info.get('value')
+        if val is None or val < low or val > high:
+            request(runtime, {'action': 'set', 'value': target, 'output': output})
+            changed[output] = target
+    return {'hour': hour, 'target': target, 'changed': changed}
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action',nargs='?',default='which',choices=['i','d','up','down','set','which','view','toggle','watch','refresh','status','preset','socket'])
+    parser.add_argument('action',nargs='?',default='which',choices=['i','d','up','down','set','which','view','toggle','watch','refresh','status','preset','socket','circadian'])
     parser.add_argument('value',nargs='?',type=int)
     parser.add_argument('--output')
     parser.add_argument('--part')
@@ -162,6 +178,9 @@ def main():
         runtime=runtime_dir()
         if args.action=='preset':
             preset(runtime,args.output,args.at_cursor)
+            return 0
+        if args.action=='circadian':
+            print(json.dumps(circadian(runtime)))
             return 0
         if args.action=='socket':
             with connect(runtime):

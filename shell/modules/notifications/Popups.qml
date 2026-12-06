@@ -46,6 +46,8 @@ Scope {
     property bool interacting: false
     property int typing: 0
     property bool pinnedOpen: false
+    property int focusedIdx: 0
+    onPinnedOpenChanged: if (pinnedOpen) focusedIdx = 0
     // One toast engaged (tap to preview actions); pauses auto-dismiss like hover.
     property var engaged: null
     onEngagedChanged: if (!engaged && !hovered) interacting = false
@@ -172,7 +174,7 @@ Scope {
 
             WlrLayershell.namespace: "kuwai-notifs"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: root.typing > 0 && win.here ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: (root.typing > 0 || root.pinnedOpen) && win.here ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             mask: Region { item: hitArea }
 
@@ -185,6 +187,27 @@ Scope {
                 width: Theme.toastWidth
                 height: root.expanded ? root.expandedHeight : root.collapsedHeight
                 opacity: root.handoff
+                focus: root.pinnedOpen && win.here && root.typing === 0
+                Keys.onPressed: e => {
+                    if (!root.pinnedOpen || root.typing > 0) return;
+                    const count = Math.min(root.live.length, Theme.stackVisible);
+                    if (e.key === Qt.Key_Escape) { root.pinnedOpen = false; e.accepted = true; return; }
+                    if (count <= 0) return;
+                    if (e.key === Qt.Key_Down || e.key === Qt.Key_Tab) { root.focusedIdx = (root.focusedIdx + 1) % count; e.accepted = true; }
+                    else if (e.key === Qt.Key_Up || e.key === Qt.Key_Backtab) { root.focusedIdx = (root.focusedIdx - 1 + count) % count; e.accepted = true; }
+                    else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {
+                        const target = root.live[Math.min(root.focusedIdx, count - 1)];
+                        root.pinnedOpen = false;
+                        if (target) Notifs.activate(target);
+                        e.accepted = true;
+                    } else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) {
+                        const target = root.live[Math.min(root.focusedIdx, count - 1)];
+                        if (target) Notifs.dismiss(target);
+                        if (count <= 1) root.pinnedOpen = false;
+                        else root.focusedIdx = Math.min(root.focusedIdx, count - 2);
+                        e.accepted = true;
+                    }
+                }
 
                 // Input region: the stack plus a little slack for the close
                 // button and for the pointer crossing the gaps while expanded.

@@ -23,12 +23,19 @@ Item {
         Moments.dropCard();
         if (f) f();
     }
+    function openSound(how) {
+        Island.cardKeys = false;
+        Moments.dropCard();
+        Notifs.toggleCenter("sound", how, card.bar.screenName);
+    }
     function focusFirst() { if (Island.cardKeys && visible) playBtn.forceActiveFocus(Qt.TabFocusReason); }
     Connections { target: Island; function onCardKeysChanged() { if (Island.cardKeys) Qt.callLater(card.focusFirst); } }
     Component.onCompleted: if (Island.cardKeys) Qt.callLater(card.focusFirst)
     Keys.onPressed: e => {
-        if (e.key !== Qt.Key_Escape) return;
-        card.answer("secondary");
+        if (e.key === Qt.Key_Escape) card.answer("secondary");
+        else if (e.key === Qt.Key_Left || e.key === Qt.Key_Right) (playBtn.activeFocus ? laterBtn : playBtn).forceActiveFocus(Qt.TabFocusReason);
+        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) card.answer(laterBtn.activeFocus ? "secondary" : "primary");
+        else return;
         e.accepted = true;
     }
 
@@ -98,6 +105,16 @@ Item {
         }
     }
 
+    MouseArea {
+        x: Theme.s4
+        y: Theme.s4
+        width: card.width - 2 * Theme.s4
+        height: Math.max(mark.height, words.implicitHeight)
+        cursorShape: Qt.PointingHandCursor
+        Accessible.ignored: true
+        onClicked: card.openSound("pointer")
+    }
+
     Row {
         id: acts
         x: Theme.s4
@@ -111,16 +128,20 @@ Item {
             kind: "secondary"
             size: Theme.tCallout
             width: (acts.width - acts.spacing) / 2; height: acts.height
+            activeFocusOnTab: Island.cardKeys
             text: card.item && card.item.act && card.item.act.secondary ? card.item.act.secondary[0] : "Not now"
             onClicked: card.answer("secondary")
+            FocusRing {}
         }
         Button {
             id: playBtn
             kind: "primary"
             size: Theme.tCallout
             width: (acts.width - acts.spacing) / 2; height: acts.height
+            activeFocusOnTab: Island.cardKeys
             text: card.item && card.item.act && card.item.act.primary ? card.item.act.primary[0] : "Play"
             onClicked: card.answer("primary")
+            FocusRing {}
         }
     }
 }

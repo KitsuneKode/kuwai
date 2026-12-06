@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+import argparse
+import datetime
+import json
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "kuwai"
+DB_PATH = CACHE_DIR / "shots-index.db"
+SHOT_DIRS = [
+    Path(os.environ.get("XDG_PICTURES_DIR", Path.home() / "Pictures")) / "Screenshots",
+]
+IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+SECRET_PATTERNS = [
+    re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),
+    re.compile(r"\bgsk_[A-Za-z0-9]{20,}\b"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"),
+    re.compile(r"-----BEGIN [A-Z ]+PRIVATE KEY-----"),
+    re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"),
+    re.compile(r"\b(?:\d{4}[ -]?){3}\d{4}\b"),
+]
+STOP_WORDS = {"the", "and", "for", "with", "this", "that", "from", "your", "have", "are", "was", "not", "you", "file", "edit", "view", "help"}
+
+
+def open_db():
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS shots ("
+        "path TEXT PRIMARY KEY, mtime REAL, size INTEGER, title TEXT, ocr TEXT, has_secret INTEGER DEFAULT 0)"
+    )
+    conn.execute(
+        "CREATE VIRTUAL TABLE IF NOT EXISTS shots_fts USING fts5(path UNINDEXED, title, ocr)"
+    )
+    return conn
+
+
+def detect_secret(text):
+    return any(p.search(text) for p in SECRET_PATTERNS)
+
+
+def smart_title(text, fallback):
+    lines = [re.sub(r"\s+", " ", ln).strip() for ln in text.splitlines()]
+    lines = [ln for ln in lines if len(ln) >= 4 and sum(c.isalnum() for c in ln) >= 4]
+    if lines:
+        head = lines[0][:64].strip(" -_|:;.,")
+        if head:
+            return head
+    words = [w for w in re.findall(r"[A-Za-z0-9][A-Za-z0-9._-]{2,}", text) if w.lower() not in STOP_WORDS]
+    if words:
+        return " ".join(words[:6])[:64]
+    return fallback
+
+
+def smart_slug(title):
+    s = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    return s[:56] or "screenshot"
+
+
+def ocr_image(path):
+    if not shutil.which("tesseract"):
+        return ""
+    try:
+        r = subprocess.run(
+            ["tesseract", str(path), "stdout", "--psm", "6", "-l", "eng"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=8,
+        )
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def iter_shots():
+    seen = set()
+    for base in SHOT_DIRS:
+        if not base.is_dir():
+            continue
+        for p in sorted(base.iterdir(), key=lambda x: x.stat().st_mtime if x.exists() else 0, reverse=True):
+            if p.is_file() and p.suffix.lower() in IMG_EXTS and not p.name.startswith("."):
+                rp = str(p.resolve())
+                if rp not in seen:
+                    seen.add(rp)
+                    yield p
+
+
+def index_shots(limit=0):
+    conn = open_db()
+    existing = {row[0]: (row[1], row[2]) for row in conn.execute("SELECT path, mtime, size FROM shots")}
+    live = set()
+    todo = []
+    for p in iter_shots():
+        rp = str(p.resolve())
+        live.add(rp)
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        prev = existing.get(rp)
+        if prev and abs(prev[0] - st.st_mtime) < 0.01 and prev[1] == st.st_size:
+            continue
+        if not limit or len(todo) < limit:
+            todo.append((p, rp, st.st_mtime, st.st_size))
+
+    def process_one(item):
+        p, rp, mtime, size = item
+        ocr = ocr_image(p)
+        title = smart_title(ocr, p.stem)
+        secret = 1 if detect_secret(ocr) else 0
+        return (rp, mtime, size, title, ocr, secret)
+
+    added = 0
+    if todo:
+        workers = min(4, len(todo))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for row in pool.map(process_one, todo):
+                rp, mtime, size, title, ocr, secret = row
+                conn.execute(
+                    "INSERT OR REPLACE INTO shots(path, mtime, size, title, ocr, has_secret) VALUES (?, ?, ?, ?, ?, ?)",
+                    (rp, mtime, size, title, ocr, secret),
+                )
+                conn.execute("DELETE FROM shots_fts WHERE path = ?", (rp,))
+                conn.execute("INSERT INTO shots_fts(path, title, ocr) VALUES (?, ?, ?)", (rp, title, ocr))
+                added += 1
+                if added % 10 == 0:
+                    conn.commit()
+    for gone in set(existing.keys()) - live:
+        conn.execute("DELETE FROM shots WHERE path = ?", (gone,))
+        conn.execute("DELETE FROM shots_fts WHERE path = ?", (gone,))
+    conn.commit()
+    total = conn.execute("SELECT COUNT(*) FROM shots").fetchone()[0]
+    conn.close()
+    return {"indexed": added, "total": total}
+
+
+def search_shots(query, limit=12):
+    conn = open_db()
+    q = (query or "").strip()
+    secret_only = False
+    if "has:secret" in q.lower():
+        secret_only = True
+        q = re.sub(r"(?i)\bhas:secret\b", "", q).strip()
+    rows = []
+    if q:
+        terms = [f'"{t.replace(chr(34), "")}"*' for t in re.findall(r"[A-Za-z0-9._:/-]+", q) if t]
+        fts_q = " ".join(terms)
+        if fts_q:
+            sql = (
+                "SELECT s.path, s.mtime, s.title, s.ocr, s.has_secret "
+                "FROM shots_fts f JOIN shots s ON s.path = f.path "
+                "WHERE shots_fts MATCH ? "
+                + ("AND s.has_secret = 1 " if secret_only else "")
+                + "ORDER BY s.mtime DESC LIMIT ?"
+            )
+            try:
+                rows = conn.execute(sql, (fts_q, limit)).fetchall()
+            except sqlite3.OperationalError:
+                rows = []
+    else:
+        sql = (
+            "SELECT path, mtime, title, ocr, has_secret FROM shots "
+            + ("WHERE has_secret = 1 " if secret_only else "")
+            + "ORDER BY mtime DESC LIMIT ?"
+        )
+        rows = conn.execute(sql, (limit,)).fetchall()
+    conn.close()
+    out = []
+    for path, mtime, title, ocr, has_secret in rows:
+        if not os.path.isfile(path):
+            continue
+        when = datetime.datetime.fromtimestamp(mtime).strftime("%b %d %H:%M")
+        snippet = " ".join((ocr or "").split())[:90]
+        tag = "⚠ secret · " if has_secret else ""
+        out.append({
+            "path": path,
+            "title": title or Path(path).stem,
+            "sub": f"{tag}{when} · {snippet}" if snippet else f"{tag}{when} · {Path(path).name}",
+            "hasSecret": bool(has_secret),
+        })
+    return out
+
+
+def open_cmd(path):
+    for cand in (
+        Path.home() / ".local/bin/reaper-studio",
+        Path.home() / "Projects/reaper/bin/reaper",
+    ):
+        if cand.is_file() and os.access(cand, os.X_OK):
+            return [str(cand), "annotate", path]
+    return ["xdg-open", path]
+
+
+def rename_shot(path_str):
+    p = Path(path_str).resolve()
+    if not p.is_file():
+        raise SystemExit(f"not found: {path_str}")
+    ocr = ocr_image(p)
+    title = smart_title(ocr, p.stem)
+    stamp = datetime.datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y%m%d_%H%M%S")
+    target = p.with_name(f"{smart_slug(title)}_{stamp}{p.suffix.lower()}")
+    if target != p and not target.exists():
+        p.rename(target)
+        index_shots(limit=4)
+        print(json.dumps({"old": str(p), "new": str(target), "title": title}))
+    else:
+        print(json.dumps({"old": str(p), "new": str(p), "title": title}))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd", choices=["index", "search", "launcher", "rename"])
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("arg", nargs="*")
+    ns = ap.parse_args()
+    if ns.cmd == "index":
+        print(json.dumps(index_shots(limit=ns.limit)))
+    elif ns.cmd == "search":
+        print(json.dumps(search_shots(" ".join(ns.arg))))
+    elif ns.cmd == "launcher":
+        index_shots(limit=2)
+        items = search_shots(" ".join(ns.arg), limit=10)
+        out = [
+            {
+                "title": it["title"],
+                "sub": it["sub"],
+                "glyph": "\U000f0100",
+                "run": open_cmd(it["path"]),
+            }
+            for it in items
+        ]
+        print(json.dumps(out))
+    elif ns.cmd == "rename":
+        if not ns.arg:
+            raise SystemExit("Usage: kuwai-shots-index rename <image>")
+        rename_shot(ns.arg[0])
+
+
+if __name__ == "__main__":
+    main()
