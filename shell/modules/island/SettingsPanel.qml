@@ -1341,6 +1341,17 @@ FocusScope {
                     }
                 }
                 SettingsRow {
+                    label: "Lid closed with a monitor"
+                    detail: SessionState.values["feature.clamshell"] !== "off"
+                        ? "Laptop screen turns off; keep working on your monitor"
+                        : "Locks and puts the laptop to sleep"
+                    Segmented {
+                        options: [{ id: "on", label: "Keep awake" }, { id: "off", label: "Sleep" }]
+                        current: SessionState.values["feature.clamshell"] !== "off" ? "on" : "off"
+                        onPicked: id => Quickshell.execDetached([Paths.bin + "/kuwai", "feature", "clamshell", id])
+                    }
+                }
+                SettingsRow {
                     key: "idleNoSleepWhilePlaying"
                     label: "Don't sleep while music plays"
                     Toggle { on: Settings.idleNoSleepWhilePlaying; onToggled: Settings.set("idleNoSleepWhilePlaying", !Settings.idleNoSleepWhilePlaying) }

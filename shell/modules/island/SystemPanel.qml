@@ -100,8 +100,7 @@ FocusScope {
     // same as Super+Alt+G); both turn animations off, which is what's read.
     readonly property bool gameMode: Theme.hyprStill
     function toggleGame() {
-        if (Hyde.hasShell) Quickshell.execDetached(["hyde-shell", "gamemode"]);
-        else Quickshell.execDetached(["hyprctl", "eval", "kuwai.mode_toggle('gaming')"]);
+        Quickshell.execDetached(["hyprctl", "eval", "kuwai.mode_toggle('gaming')"]);
     }
 
     property string uptime: ""

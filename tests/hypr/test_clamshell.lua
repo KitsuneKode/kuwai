@@ -14,7 +14,12 @@ local function load(t)
             { vendor = 'nvidia', outputs = t.docked and { 'DP-3' } or {} },
         } },
     }
-    function K.feature(n) return n == 'clamshell' end
+    function K.feature(n)
+        if n == 'clamshell' then
+            return t.clamshell ~= false
+        end
+        return false
+    end
     function K.read(p) if p == '/proc/acpi/button/lid/LID0/state' then return 'state:      ' .. (t.lid or 'open') .. '\n' end end
     function K.read_line() return nil end
     function K.exists() return false end
@@ -114,4 +119,16 @@ for _, m in ipairs(mons) do assert(m.disabled or m.output ~= 'eDP-1', 'one exter
 R, mons, timers, handlers = load({ lid = 'open', docked = true })
 fire(handlers, 'monitor.removed')
 assert(#timers == 0, 'lid open: a screen going is none of the clamshell rule\'s business')
+
+local binds
+R, mons, timers, handlers, binds, live, t = load({ lid = 'open', docked = true, clamshell = false })
+binds['switch:on:Lid Switch']()
+assert(t.cmds[1] == '/k/bin/kuwai lock', 'clamshell off: closing lid docked locks')
+assert(t.cmds[2] == 'systemctl sleep || systemctl suspend', 'clamshell off: closing lid docked triggers sleep despite logind docked ignore')
+binds['switch:off:Lid Switch']()
+assert(panel_back(mons), 'clamshell off: opening lid re-enables panel as a safety net')
+
+R, mons, timers, handlers, binds, live, t = load({ lid = 'open', docked = false, clamshell = false, live = { { name = 'eDP-1' } } })
+binds['switch:on:Lid Switch']()
+assert(#t.cmds == 1 and t.cmds[1] == '/k/bin/kuwai lock', 'clamshell off undocked: locks and lets logind handle sleep')
 print('clamshell fixtures pass')

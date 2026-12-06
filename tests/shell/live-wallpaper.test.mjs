@@ -9,6 +9,7 @@ function saver() {
   const scope = {
     screensOff: false,
     outputOff: {},
+    blankedOutputs: {},
     dpmsProbe: { running: false, again: false },
     Hold,
     mediaKeyAt: 0,
@@ -42,6 +43,15 @@ test('compositor dpmsStatus drives per-output and all-screens off state', () => 
   ]))).toBe(true);
   expect(s.screensOff).toBe(false);
   expect(s.isOutputOff('DP-3')).toBe(false);
+});
+
+test('blanked outputs pause live wallpaper and shaders only on the blanked screen', () => {
+  const s = saver();
+  s.blankedOutputs = { 'eDP-1': true };
+  expect(s.isOutputOff('eDP-1')).toBe(true);
+  expect(s.isOutputOff('DP-3')).toBe(false);
+  s.blankedOutputs = {};
+  expect(s.isOutputOff('eDP-1')).toBe(false);
 });
 
 test('Hyprland dpms and monitor events update output state and trigger compositor probe', () => {

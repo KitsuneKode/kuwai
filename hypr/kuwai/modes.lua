@@ -100,21 +100,52 @@ end
 
 _G.kuwai = _G.kuwai or {}
 
-local function sync_voxtype_for_gaming(entering)
-	if not K.has("systemctl") then
-		return
+local function read_cmd(cmd)
+	if K.read_cmd then
+		return K.read_cmd(cmd) or ""
 	end
+	local h = io.popen(cmd)
+	if not h then
+		return ""
+	end
+	local out = h:read("*a") or ""
+	h:close()
+	return out
+end
+
+function M.sync_gaming_services(entering)
 	if entering then
-		local active = hl.exec_capture and hl.exec_capture("systemctl --user is-active voxtype.service 2>/dev/null") or ""
-		if active:find("active", 1, true) and not active:find("inactive", 1, true) then
-			K.set_state("voxtype_paused_by_gaming", "1")
-			hl.exec_cmd("systemctl --user stop voxtype.service")
+		if K.has("systemctl") and K.state["voxtype_paused_by_gaming"] ~= "1" then
+			local active = read_cmd("systemctl --user is-active voxtype.service 2>/dev/null")
+			if active:find("active", 1, true) and not active:find("inactive", 1, true) then
+				K.set_state("voxtype_paused_by_gaming", "1")
+				hl.exec_cmd("systemctl --user stop voxtype.service")
+			end
 		end
-	elseif K.state["voxtype_paused_by_gaming"] == "1" then
-		K.set_state("voxtype_paused_by_gaming", nil)
-		hl.exec_cmd("systemctl --user start voxtype.service")
+		if K.has("powerprofilesctl") and K.state["power_before_gaming"] == nil then
+			local prof = read_cmd("powerprofilesctl get 2>/dev/null"):match("^%s*([%a%-]+)%s*$")
+			if prof and prof ~= "" and prof ~= "performance" then
+				K.set_state("power_before_gaming", prof)
+				hl.exec_cmd("powerprofilesctl set performance")
+			end
+		end
+	else
+		if K.state["voxtype_paused_by_gaming"] == "1" then
+			K.set_state("voxtype_paused_by_gaming", nil)
+			if K.has("systemctl") then
+				hl.exec_cmd("systemctl --user start voxtype.service")
+			end
+		end
+		local prev_power = K.state["power_before_gaming"]
+		if prev_power and prev_power:match("^[%a%-]+$") then
+			K.set_state("power_before_gaming", nil)
+			if K.has("powerprofilesctl") then
+				hl.exec_cmd("powerprofilesctl set " .. prev_power)
+			end
+		end
 	end
 end
+K.sync_gaming_services = M.sync_gaming_services
 
 function kuwai.mode(name)
 	if name == nil then
@@ -124,17 +155,30 @@ function kuwai.mode(name)
 		K.notify("kuwai: no mode '" .. tostring(name) .. "'", 2500, "error")
 		return M.current
 	end
+	local was_gaming = M.current == "gaming" or K.state["mode"] == "gaming"
 	if name ~= "gaming" then
 		K.set_state("mode_before_gaming", nil)
-		if K.state["display"] == "gaming" then
+		local prev_display = K.state["display_before_gaming"]
+		if prev_display then
+			K.set_state("display_before_gaming", nil)
+			K.set_state("display", prev_display ~= "everyday" and prev_display or nil)
+			K.set_state("mode_before_display_gaming", nil)
+		elseif K.state["display"] == "gaming" then
 			K.set_state("display", nil)
 			K.set_state("mode_before_display_gaming", nil)
 		end
-		sync_voxtype_for_gaming(false)
+		M.sync_gaming_services(false)
+		if was_gaming and K.night_sync then
+			K.night_sync(true)
+		end
 	else
-		sync_voxtype_for_gaming(true)
+		if K.state["display_before_gaming"] == nil and K.state["display"] and K.state["display"] ~= "gaming" then
+			K.set_state("display_before_gaming", K.state["display"])
+		end
+		M.sync_gaming_services(true)
 	end
 	K.set_state("mode", name)
+	M.current = name
 	K.notify("Mode: " .. name .. " — " .. (M.describe[name] or ""), 2000)
 	hl.dispatch(hl.dsp.reload_config())
 	return name
@@ -142,7 +186,7 @@ end
 
 function kuwai.mode_toggle(name)
 	if M.current == name then
-		local back = K.state["mode_before_gaming"] or "focus"
+		local back = K.state["mode_before_gaming"] or K.state["mode_before_display_gaming"] or "focus"
 		K.set_state("mode_before_gaming", nil)
 		return kuwai.mode(back)
 	end

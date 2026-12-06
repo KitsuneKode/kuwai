@@ -24,6 +24,13 @@ Scope {
     property var levels: ({})         // name → brightness before
     readonly property string ctl: Paths.bin + "/kuwai-brightness"
 
+    onBlankedChanged: {
+        const next = {};
+        for (let i = 0; i < blanked.length; i++) next[blanked[i]] = true;
+        Saver.blankedOutputs = next;
+    }
+    Component.onDestruction: Saver.blankedOutputs = ({})
+
     function toggle() {
         if (blanked.length) { restore(); return; }
         const all = Quickshell.screens.map(s => s.name);

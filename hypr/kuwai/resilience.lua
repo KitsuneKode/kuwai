@@ -36,6 +36,7 @@ local function externals()
 end
 
 local LOCK = K.bin .. "/kuwai lock"
+local SLEEP = "systemctl sleep || systemctl suspend"
 local lid_recheck = 0
 
 function R.lid_closed()
@@ -96,7 +97,18 @@ if K.feature("clamshell") then
 		end
 	end, { locked = true })
 else
-	K.bind("switch:on:Lid Switch", "", LOCK, { locked = true })
+	K.bind("switch:on:Lid Switch", "", function()
+		hl.exec_cmd(LOCK)
+		if externals() > 0 then
+			hl.exec_cmd(SLEEP)
+		end
+	end, { locked = true })
+	K.bind("switch:off:Lid Switch", "", function()
+		local panel = resolve_panel()
+		if panel then
+			pcall(hl.monitor, panel)
+		end
+	end, { locked = true })
 end
 
 hl.on("monitor.added", function(m)

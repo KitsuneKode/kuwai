@@ -334,11 +334,17 @@ local function switch(from, to)
 	if to == "gaming" and mode ~= "gaming" then
 		K.set_state("mode_before_display_gaming", mode)
 		K.set_state("mode", "gaming")
+		if K.sync_gaming_services then
+			K.sync_gaming_services(true)
+		end
 	elseif from == "gaming" and to ~= "gaming" then
 		local back = K.state["mode_before_display_gaming"]
 		K.set_state("mode_before_display_gaming", nil)
 		if mode == "gaming" then
 			K.set_state("mode", back or "focus")
+		end
+		if K.sync_gaming_services then
+			K.sync_gaming_services(false)
 		end
 	end
 	if to == "accurate" then

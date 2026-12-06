@@ -21,6 +21,7 @@ Singleton {
     property bool locked: false
     property bool screensOff: false
     property var outputOff: ({})
+    property var blankedOutputs: ({})
     // Nobody is looking now, or you came back a moment ago: monitors waking
     // from power-off come back as new outputs (their audio too), Bluetooth
     // reconnects; none of that is news.
@@ -30,7 +31,7 @@ Singleton {
     Timer { id: settling; interval: 8000 }
 
     function isOutputOff(name) {
-        return screensOff || !!(name && outputOff && outputOff[name]);
+        return screensOff || !!(name && ((outputOff && outputOff[name]) || (blankedOutputs && blankedOutputs[name])));
     }
     function applyMonitors(text) {
         let list = null;
