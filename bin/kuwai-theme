@@ -35,7 +35,7 @@ if [ -n "$cur" ] && [ -f "$themes/$cur/hypr.theme" ] && [ "$cur" != "$name" ]; t
     for f in rofi.theme kitty.theme ghostty.theme; do
         if [ -f "$src/$f" ]; then cp "$src/$f" "$dest/"; elif [ -f "$themes/$cur/$f" ]; then cp "$themes/$cur/$f" "$dest/"; fi
     done
-    [ -d "$themes/$cur/kvantum" ] && cp -r "$themes/$cur/kvantum" "$dest/"
+    [ -d "$themes/$cur/kvantum" ] && cp -R "$themes/$cur/kvantum" "$dest/"
 else
     cp "$src/hypr.theme" "$dest/"
     for f in rofi.theme kitty.theme ghostty.theme; do [ -f "$src/$f" ] && cp "$src/$f" "$dest/"; done
@@ -85,7 +85,7 @@ while IFS=$'\t' read -r file url sum _rest; do
     if curl -fsSL --proto =https --proto-redir =https --max-time 120 --max-filesize 40M -A "$AGENT" -o "$tmp" "$url"; then
         if [ -n "${sum:-}" ] && ! pinned "$sum" "$tmp"; then
             echo "  $file: not the file the theme lists (checksum differs); skipped" >&2
-        elif ! file -b --mime-type "$tmp" | grep -Eq '^image/(jpeg|png|webp)$'; then
+        elif ! grep -Eq '^image/(jpeg|png|webp)$' < <(file -b --mime-type "$tmp"); then
             echo "  $file: not a JPEG, PNG or WebP image; skipped" >&2
         elif command -v magick >/dev/null; then
             MAGICK_AREA_LIMIT=256MP MAGICK_DISK_LIMIT=1GiB magick "$tmp" -resize '3840x>' -quality 92 "$out" && echo "  $file"

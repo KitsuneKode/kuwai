@@ -457,11 +457,11 @@ auth_audit() {
             bad "systemd drop-ins apply to kuwai-auth.service: $drops"
             bad_=1
         fi
-        if [ -n "$execs" ] && ! printf '%s' "$execs" | grep -q "/usr/local/share/kuwai/shell-auth"; then
+        if [ -n "$execs" ] && ! grep -q "/usr/local/share/kuwai/shell-auth" <<< "$execs"; then
             bad "kuwai-auth.service ExecStart does not point at $AUTH_PINNED"
             bad_=1
         fi
-        if printf '%s' "$envs" | grep -qE 'LD_PRELOAD|LD_LIBRARY_PATH|QML2_IMPORT_PATH|QML_IMPORT_PATH'; then
+        if grep -qE 'LD_PRELOAD|LD_LIBRARY_PATH|QML2_IMPORT_PATH|QML_IMPORT_PATH' <<< "$envs"; then
             bad "kuwai-auth.service has loader override in Environment"
             bad_=1
         fi

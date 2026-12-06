@@ -12,7 +12,7 @@ out="$(cd "$t" && env -i PATH=/usr/bin:/bin HOME="$t/home" XDG_RUNTIME_DIR="$t/r
     XDG_STATE_HOME="$t/home/.local/state" XDG_CACHE_HOME="$t/home/.cache" XDG_DATA_HOME="$t/home/.local/share" XDG_CONFIG_HOME="$t/home/.config" KUWAI_GREETER_USER=nobody \
     QT_QPA_PLATFORM=offscreen timeout -k 2 15 setsid dbus-run-session -- qs -p "$t/shell${entry:+/$entry}" 2>&1)"
 root="$(printf '%s\n' "$out" | grep -E "caused by|ERROR" | tail -1 | sed 's/\x1b\[[0-9;]*m//g')"
-if printf '%s' "$root" | grep -q "No PanelWindow backend loaded"; then exit 0; fi
+if grep -q "No PanelWindow backend loaded" <<< "$root"; then exit 0; fi
 if [ -z "$root" ]; then
     printf 'kuwai-loadtest: %s: no load result (expected the offscreen stop, got nothing recognisable):\n%s\n' "$(git -C "$dev" log --oneline -1 "$rev")" "$(printf '%s\n' "$out" | tail -5)" >&2
     exit 1

@@ -320,8 +320,8 @@ default_wallpaper() {
     [ -f "$list" ] && { IFS=$'\t' read -r name url sum _ < <(grep -v '^#' "$list" | head -1) || true; }
     case $name in ''|*[!A-Za-z0-9._-]*) warn "no default wallpaper listed"; return 0 ;; esac
     case ${sum:-} in
-        sha1:*) sumtool=sha1sum; sum=${sum#sha1:}; printf '%s' "$sum" | grep -Eq '^[0-9a-f]{40}$' || { warn "the default wallpaper checksum is malformed; not used"; return 0; } ;;
-        sha256:*) sumtool=sha256sum; sum=${sum#sha256:}; printf '%s' "$sum" | grep -Eq '^[0-9a-f]{64}$' || { warn "the default wallpaper checksum is malformed; not used"; return 0; } ;;
+        sha1:*) sumtool=sha1sum; sum=${sum#sha1:}; grep -Eq '^[0-9a-f]{40}$' <<< "$sum" || { warn "the default wallpaper checksum is malformed; not used"; return 0; } ;;
+        sha256:*) sumtool=sha256sum; sum=${sum#sha256:}; grep -Eq '^[0-9a-f]{64}$' <<< "$sum" || { warn "the default wallpaper checksum is malformed; not used"; return 0; } ;;
         *) warn "the default wallpaper has no checksum pin; not used"; return 0 ;;
     esac
     dest=$STATE/wallpapers/$name.jpg
@@ -333,7 +333,7 @@ default_wallpaper() {
     if ! printf '%s  %s\n' "$sum" "$tmp" | "$sumtool" -c --status; then
         rm -f "$tmp"; warn "the wallpaper isn't the file kuwai Night lists; not used"; return 0
     fi
-    if ! file -b --mime-type "$tmp" | grep -Eq '^image/(jpeg|png|webp)$'; then
+    if ! grep -Eq '^image/(jpeg|png|webp)$' < <(file -b --mime-type "$tmp"); then
         rm -f "$tmp"; warn "the wallpaper download isn't an image; not used"; return 0
     fi
     mv "$tmp" "$dest"

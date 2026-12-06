@@ -19,7 +19,7 @@ def capture(tmp_path):
     }
     for name, source in commands.items():
         p=tools/name; p.write_text(source); p.chmod(0o755)
-    env=dict(os.environ, HOME=str(tmp_path), XDG_PICTURES_DIR=str(tmp_path/'pictures with spaces'), PATH=f'{tools}:/usr/bin:/bin')
+    env=dict(os.environ, HOME=str(tmp_path), XDG_RUNTIME_DIR=str(tmp_path/'run'), XDG_PICTURES_DIR=str(tmp_path/'pictures with spaces'), PATH=f'{tools}:/usr/bin:/bin')
     return env, tmp_path/'pictures with spaces/Screenshots'
 
 
@@ -96,9 +96,9 @@ def test_saved_shot_takes_the_session_file_mode(capture, mask, want):
 
 
 @pytest.mark.parametrize('mode,expected', [
-    ('area', 'shot annotate'), ('quick', 'shot quick'), ('freeze', 'shot freeze'), ('window', 'shot window'),
-    ('ocr', 'shot ocr'), ('monitor', 'shot monitor'), ('all', 'shot all'), ('delay', 'shot delay 3 monitor'),
-    ('scroll', 'shot scroll'),
+    ('area', 'shot freeze'), ('annotate', 'shot annotate'), ('quick', 'shot quick'), ('freeze', 'shot freeze'),
+    ('window', 'shot window'), ('ocr', 'shot ocr'), ('monitor', 'shot monitor'), ('all', 'shot all'),
+    ('delay', 'shot delay 3 monitor'), ('scroll', 'shot scroll'),
 ])
 def test_reaper_takes_each_shot_when_installed(capture, tmp_path, mode, expected):
     env, directory = capture

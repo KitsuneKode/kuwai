@@ -239,9 +239,9 @@ end)
 
 group("Capture")
 local shot = BIN .. "/kuwai-shot "
-bind(S .. " + P", "Screenshot a region and annotate", shot .. "area")
-bind(S .. " + ALT + P", "Screenshot a region (no editor)", shot .. "quick")
-bind(S .. " + CTRL + P", "Freeze, then screenshot a region", shot .. "freeze")
+bind(S .. " + P", "Screenshot a region (side preview)", shot .. "area")
+bind(S .. " + ALT + P", "Screenshot a region (copy only)", shot .. "quick")
+bind(S .. " + CTRL + P", "Screenshot a region and annotate", shot .. "annotate")
 bind(S .. " + CTRL + ALT + P", "Screenshot the window you're in", shot .. "window")
 bind(S .. " + SHIFT + ALT + P", "Copy the text in a region (OCR)", shot .. "ocr")
 bind(S .. " + CTRL + SHIFT + P", "Screenshot this monitor", shot .. "monitor", { locked = true })

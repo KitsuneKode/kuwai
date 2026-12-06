@@ -401,14 +401,14 @@ Item {
                         height: 16
                         width: chipLabel.implicitWidth + 12
                         radius: Theme.r1
-                        color: Qt.alpha(card.accent, 0.24)
+                        color: Qt.alpha(card.accent, card.critical ? 0.32 : 0.24)
                         Label {
                             id: chipLabel
                             anchors.centerIn: parent
                             text: card.critical ? "Critical" : "Warning"
                             size: Theme.tFootnote
                             weight: Theme.wSemibold
-                            color: card.critical ? Theme.redText : Theme.orange
+                            color: card.critical ? Theme.textPrimary : Theme.orange
                         }
                     }
                     Label {

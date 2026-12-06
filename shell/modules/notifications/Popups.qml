@@ -172,12 +172,12 @@ Scope {
             // which all happen inside the surface.
             implicitWidth: Theme.toastWidth + 72
             implicitHeight: Math.min(Theme.screenSize(modelData, "height", 980) - 80, 900)
-            exclusionMode: root.fromIsland ? ExclusionMode.Ignore : ExclusionMode.Normal
+            exclusionMode: ExclusionMode.Ignore
             color: "transparent"
             readonly property real islandW: root.islandWidth(modelData ? modelData.name : "")
 
             WlrLayershell.namespace: "kuwai-notifs"
-            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.layer: root.typing > 0 || root.pinnedOpen ? WlrLayer.Overlay : WlrLayer.Top
             WlrLayershell.keyboardFocus: root.typing > 0 && win.here ? WlrKeyboardFocus.Exclusive : (root.pinnedOpen && win.here ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
 
             mask: Region { item: hitArea }

@@ -324,7 +324,7 @@ wait_for_cider() {
   if have ss; then
     local waited=0
     while [ "$waited" -lt "$timeout" ]; do
-      if ss -tlnp 2>/dev/null | grep -qi "cider" 2>/dev/null; then
+      if grep -qi "cider" < <(ss -tlnp 2>/dev/null); then
         log "Cider ready after ~${waited}s"
         sleep 0.3
         return 0

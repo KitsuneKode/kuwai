@@ -7,13 +7,14 @@ Screenshots for kuwai, in place of HyDE's script (hypr/kuwai/binds.lua).
 With Reaper installed, Reaper takes every one of these (KUWAI_SHOT_ENGINE=grim
 keeps the grim, slurp and Satty path below).
 
-  kuwai-shot area      pick a region, then annotate it in Satty (Super+P)
-  kuwai-shot quick     pick a region, done: copied and saved, no editor; the
+  kuwai-shot area      pick a region with instant corner preview (Super+P)
+  kuwai-shot annotate  pick a region and open the annotator (Super+Ctrl+P)
+  kuwai-shot quick     pick a region, done: copied and saved, no preview; the
                       clipboard island shows it (Super+Alt+P)
   kuwai-shot window    the window you're in (Super+Ctrl+Alt+P)
   kuwai-shot delay     this monitor in 3 s, for menus that close on a click (Shift+Print)
   kuwai-shot ocr       pick a region; its text is copied, not the picture (Super+Shift+Alt+P)
-  kuwai-shot freeze    freeze the screen, then pick (Super+Ctrl+P)
+  kuwai-shot freeze    freeze the screen, then pick with corner preview
   kuwai-shot monitor   the focused monitor (Super+Ctrl+Shift+P)
   kuwai-shot all       every monitor (Print)
   kuwai-shot scroll    scrolling window or webpage via Reaper (Super+Print)
@@ -29,16 +30,17 @@ NOTIFY="$(dirname "$(readlink -f "$0")")/kuwai-notify"
 notify() { [ -x "$NOTIFY" ] && "$NOTIFY" "$@" || command -v notify-send >/dev/null && notify-send "$@" || true; }
 
 mode="${1:-area}"
-case "$mode" in area|quick|freeze|window|delay|ocr|monitor|all|scroll) ;; *) usage; exit 2 ;; esac
+case "$mode" in area|annotate|quick|freeze|window|delay|ocr|monitor|all|scroll) ;; *) usage; exit 2 ;; esac
 lock_flag="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/kuwai/locked-${HYPRLAND_INSTANCE_SIGNATURE:-session}"
 locked=0
 [ -e "$lock_flag" ] && locked=1
 if [ "$locked" -eq 1 ]; then
-    case "$mode" in area|quick|freeze|window|ocr|scroll) exit 0 ;; esac
+    case "$mode" in area|annotate|quick|freeze|window|ocr|scroll) exit 0 ;; esac
 fi
 if [ "${KUWAI_SHOT_ENGINE:-reaper}" = reaper ] && rb=$("$(dirname "$(readlink -f "$0")")/kuwai-reaper" --which 2>/dev/null); then
     case "$mode" in
-        area) exec "$rb" shot annotate ;;
+        area) exec "$rb" shot freeze ;;
+        annotate) exec "$rb" shot annotate ;;
         delay) exec "$rb" shot delay 3 monitor ;;
         *) exec "$rb" shot "$mode" ;;
     esac
@@ -71,7 +73,7 @@ pick() {
     printf '%s\n' "$geo"
 }
 
-if [ "$mode" = area ] || [ "$mode" = quick ] || [ "$mode" = freeze ]; then
+if [ "$mode" = area ] || [ "$mode" = annotate ] || [ "$mode" = quick ] || [ "$mode" = freeze ]; then
     frz=""
     if [ "$mode" = freeze ]; then
         if command -v setpriv >/dev/null 2>&1; then
@@ -115,7 +117,7 @@ fi
 focused_output() { hyprctl -j monitors 2>/dev/null | jq -r 'map(select(.focused)) | .[0].name // empty'; }
 
 case "$mode" in
-    area|quick|freeze) ;;
+    area|annotate|quick|freeze) ;;
     delay)   sleep 3; shoot=(grim -o "$(focused_output)") ;;
     ocr)
         command -v tesseract >/dev/null || { notify -a "Screenshot" "Reading text needs Tesseract" "Install tesseract and tesseract-data-eng, then try again."; exit 0; }
@@ -147,7 +149,7 @@ fi
 err=$(cat "$errf"); rm -f -- "$errf"
 if [ $rc -ne 0 ] || [ ! -s "$out" ]; then
     rm -f -- "$out"
-    if [ -n "$err" ] && ! printf '%s' "$err" | grep -qi "cancel"; then
+    if [ -n "$err" ] && ! grep -qi "cancel" <<< "$err"; then
         notify -a "Screenshot" -u normal "Screenshot failed" "$(printf '%s' "$err" | tail -3)"
     fi
     exit 0
