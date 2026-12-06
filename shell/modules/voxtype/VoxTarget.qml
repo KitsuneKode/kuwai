@@ -118,7 +118,7 @@ Scope {
             try { t = JSON.parse(text() || "{}") || {}; } catch (e) { t = {}; }
             root.address = String(t.address || "");
             root.cls = String(t.class || "");
-            if (root.box && root.box.address !== root.address) root.box = null;
+            if (!root.address) root.box = null;
             root.lookNow();
         }
     }
@@ -163,10 +163,10 @@ Scope {
         fresh = true;
     }
     property var drawn: null
-    property Spring gx: Spring { tier: Theme.springSlow; epsilon: 0.25 }
-    property Spring gy: Spring { tier: Theme.springSlow; epsilon: 0.25 }
-    property Spring gw: Spring { tier: Theme.springSlow; epsilon: 0.25 }
-    property Spring gh: Spring { tier: Theme.springSlow; epsilon: 0.25 }
+    property Spring gx: Spring { tier: Theme.springModerate; epsilon: 0.25 }
+    property Spring gy: Spring { tier: Theme.springModerate; epsilon: 0.25 }
+    property Spring gw: Spring { tier: Theme.springModerate; epsilon: 0.25 }
+    property Spring gh: Spring { tier: Theme.springModerate; epsilon: 0.25 }
     onBoxChanged: {
         const b = box;
         DictationLive.seatScreen = on && b ? b.monitor : "";

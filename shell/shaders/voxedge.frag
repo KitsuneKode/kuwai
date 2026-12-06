@@ -54,7 +54,7 @@ void main() {
     float d = sdBox(p, hs, r);
 
     vec2 q = abs(p) - hs;
-    float k = smoothstep(-6.0, 6.0, q.x - q.y);
+    float k = smoothstep(-10.0, 10.0, q.x - q.y);
     float roomHere = mix(p.y < 0.0 ? room.y : room.w, p.x < 0.0 ? room.x : room.z, k);
     float inward = 1.0 - smoothstep(2.0, 5.0, roomHere);
     float outside = step(0.0, d);
@@ -65,8 +65,8 @@ void main() {
         fragColor = vec4(0.0);
         return;
     }
-    float t = o / reachHere;
-    float fade = 1.0 - smoothstep(0.7, 1.0, t);
+    float t = clamp(o / reachHere, 0.0, 1.0);
+    float fade = pow(1.0 - t, 1.45) * (1.0 - smoothstep(0.76, 1.0, t));
 
     vec2 n = p / hs;
     float s = 1.0 - abs(atan(n.x, -n.y)) / 3.14159265;
@@ -102,21 +102,23 @@ void main() {
         a = (body * mix(0.62, 0.8, contrast) + crest * 0.9 + echo * 0.45 + lit * bloom) * hot * mix(0.35, 1.0, env);
         shade = clamp(o / max(h1, 1.0), 0.0, 1.0) * (0.25 + 0.4 * voice);
     } else {
-        float env = mix(1.0, 0.75, smoothstep(0.15, 0.9, s));
-        float halo = exp(-o / (5.0 + 9.0 * level)) * (0.36 + 0.4 * level + 0.3 * lit);
-        float amp = max(0.0, min(6.0, reachHere - 4.0));
+        float env = mix(1.0, 0.78, smoothstep(0.12, 0.92, s));
+        float halo = exp(-o / (5.5 + 10.0 * level)) * (0.4 + 0.42 * level + 0.32 * lit);
+        float amp = max(0.0, min(6.5, reachHere - 4.0));
         float seen = smoothstep(0.02, 0.12, lv);
-        float w1 = band(o, 2.5 + amp * lv * sin(run / 9.0 - phase * tau), 1.6) * seen;
-        float w2 = band(o, 2.5 + amp * lv * 0.7 * sin(run / 14.0 + phase * tau + 1.7), 1.3) * seen;
-        float rim = band(o, 0.9, mix(1.4, 2.4, contrast)) * mix(0.55, 0.95, contrast);
-        a = (halo + rim + (w1 * 0.85 + w2 * 0.6) * (0.4 + 0.6 * lv)) * hot * env;
-        float g = 0.5 + 0.5 * sin(s * tau + phase * tau);
-        shade = clamp(g * (0.25 + 0.5 * level) + w2 * 0.5, 0.0, 1.0);
+        float w1 = band(o, 2.4 + amp * lv * sin(run / 9.0 - phase * tau), 1.65) * seen;
+        float w2 = band(o, 2.4 + amp * lv * 0.72 * sin(run / 14.0 + phase * tau + 1.7), 1.35) * seen;
+        float w3 = band(o, 2.0 + amp * lv * 0.48 * sin(run / 19.0 - phase * tau * 1.4 + 3.1), 1.1) * seen;
+        float rim = band(o, 0.9, mix(1.5, 2.4, contrast)) * mix(0.62, 0.96, contrast);
+        a = (halo + rim + (w1 * 0.85 + w2 * 0.6 + w3 * 0.35) * (0.42 + 0.58 * lv)) * hot * env;
+        float g = 0.5 + 0.5 * sin(s * tau * 1.5 + phase * tau);
+        shade = clamp(g * (0.3 + 0.52 * level) + w2 * 0.45 + w3 * 0.25, 0.0, 1.0);
     }
 
     a = clamp(a * fade * mix(1.0, 0.85, inward * (1.0 - outside)), 0.0, 1.0);
     vec3 rgb = mix(tint.rgb, tint2.rgb, clamp(shade, 0.0, 1.0));
-    rgb = mix(rgb, vec3(1.0), lit * mix(0.55, 0.25, light));
+    float crestLift = (lit * 0.55 + level * 0.14 * (1.0 - t)) * mix(1.0, 0.45, light);
+    rgb = mix(rgb, vec3(1.0), clamp(crestLift, 0.0, 0.68));
     vec2 inHole = step(hole.xy, p) * step(p, hole.xy + hole.zw);
     vec2 inHole2 = step(hole2.xy, p) * step(p, hole2.xy + hole2.zw);
     float alpha = a * side * (1.0 - max(inHole.x * inHole.y, inHole2.x * inHole2.y)) * qt_Opacity;

@@ -246,6 +246,7 @@ bind(S .. " + SHIFT + ALT + P", "Copy the text in a region (OCR)", shot .. "ocr"
 bind(S .. " + CTRL + SHIFT + P", "Screenshot this monitor", shot .. "monitor", { locked = true })
 bind("Print", "Screenshot every monitor", shot .. "all", { locked = true })
 bind("SHIFT + Print", "Screenshot this monitor in 3 seconds", shot .. "delay")
+bind(S .. " + Print", "Screenshot a scrolling window or webpage", shot .. "scroll")
 bind(S .. " + SHIFT + P", "Pick a color", "hyprpicker -an")
 bind(S .. " + SHIFT + ALT + R", "Screen recording: set up or stop", kuwai("record"))
 bind(S .. " + SHIFT + ALT + space", "Screen recording: pause or resume", kuwai("record-pause"))
@@ -257,6 +258,7 @@ bind(S .. " + CTRL + ALT + K", "Reaper: screenshot & annotate", reaper_run .. "s
 bind(S .. " + SHIFT + ALT + K", "Reaper: copy text from screen (OCR)", reaper_run .. "shot ocr")
 bind(S .. " + CTRL + SHIFT + T", "Reaper: copy text from screen (OCR)", reaper_run .. "shot ocr")
 bind(S .. " + CTRL + SHIFT + K", "Reaper: recent captures & pins tray", reaper_run .. "pins")
+bind(S .. " + CTRL + SHIFT + L", "Reaper: scrolling / webpage screenshot", reaper_run .. "shot scroll")
 bind(S .. " + ALT + K", "Reaper: launch video & screenshot studio", reaper_run .. "studio")
 do
 	local runtime_dir = os.getenv("XDG_RUNTIME_DIR")

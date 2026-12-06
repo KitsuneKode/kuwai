@@ -79,6 +79,7 @@ Item {
                     width: Theme.sp(Theme.dictation.bar); radius: width / 2
                     height: mark.writing ? Math.round(Math.max(mark.barLow + 1, mark.barTop * shape * 0.7))
                           : Math.round(Math.max(mark.barLow, mark.barLow + mark.barTop * (mark.still ? shape * 0.35 : (DictationLive.bars[index] || 0))))
+                    Behavior on height { enabled: !mark.still; NumberAnimation { duration: Theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     color: mark.writing ? Theme.dictation.writing : mark.phase === "quiet" ? Theme.dictation.warn : Theme.dictation.listening
                     opacity: lit * (mark.phase === "quiet" ? 0.7 : 0.95)
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }

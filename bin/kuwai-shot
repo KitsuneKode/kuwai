@@ -16,6 +16,7 @@ keeps the grim, slurp and Satty path below).
   kuwai-shot freeze    freeze the screen, then pick (Super+Ctrl+P)
   kuwai-shot monitor   the focused monitor (Super+Ctrl+Shift+P)
   kuwai-shot all       every monitor (Print)
+  kuwai-shot scroll    scrolling window or webpage via Reaper (Super+Print)
 
 The shot goes on the clipboard at once (the clipboard island shows it) and
 is saved to ~/Pictures/Screenshots; then Satty opens on it to annotate,
@@ -28,12 +29,12 @@ NOTIFY="$(dirname "$(readlink -f "$0")")/kuwai-notify"
 notify() { [ -x "$NOTIFY" ] && "$NOTIFY" "$@" || command -v notify-send >/dev/null && notify-send "$@" || true; }
 
 mode="${1:-area}"
-case "$mode" in area|quick|freeze|window|delay|ocr|monitor|all) ;; *) usage; exit 2 ;; esac
+case "$mode" in area|quick|freeze|window|delay|ocr|monitor|all|scroll) ;; *) usage; exit 2 ;; esac
 lock_flag="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/kuwai/locked-${HYPRLAND_INSTANCE_SIGNATURE:-session}"
 locked=0
 [ -e "$lock_flag" ] && locked=1
 if [ "$locked" -eq 1 ]; then
-    case "$mode" in area|quick|freeze|window|ocr) exit 0 ;; esac
+    case "$mode" in area|quick|freeze|window|ocr|scroll) exit 0 ;; esac
 fi
 if [ "${KUWAI_SHOT_ENGINE:-reaper}" = reaper ] && rb=$("$(dirname "$(readlink -f "$0")")/kuwai-reaper" --which 2>/dev/null); then
     case "$mode" in
@@ -130,6 +131,9 @@ case "$mode" in
         rm -f -- "$tmp"; exit 0 ;;
     monitor) shoot=(grim -o "$(focused_output)") ;;
     all)     shoot=(grim) ;;
+    scroll)
+        notify -a "Screenshot" "Scrolling screenshot needs Reaper" "Install Reaper or unset KUWAI_SHOT_ENGINE=grim to capture scrolling windows."
+        exit 0 ;;
     *) usage; exit 2 ;;
 esac
 
