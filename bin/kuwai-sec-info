@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+import json
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+from pathlib import Path
+
+
+def run_cmd(cmd, timeout=2.0):
+    try:
+        r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
+        return r.returncode, r.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return 1, ""
+
+
+def unit_active(unit, user=False):
+    cmd = ["systemctl"] + (["--user"] if user else []) + ["is-active", unit]
+    rc, out = run_cmd(cmd)
+    return rc == 0 and out == "active"
+
+
+def exposed_ports():
+    if not shutil.which("ss"):
+        return []
+    rc, out = run_cmd(["ss", "-tlnpH"])
+    if rc != 0:
+        return []
+    seen = set()
+    ports = []
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) < 4:
+            continue
+        state, local = parts[0], parts[3]
+        if state != "LISTEN":
+            continue
+        host, _, port_str = local.rpartition(":")
+        host = host.strip("[]")
+        if host in ("127.0.0.1", "::1", "127.0.0.53", "127.0.0.54") or host.startswith("127."):
+            continue
+        if not port_str.isdigit():
+            continue
+        port = int(port_str)
+        proc = ""
+        m = re.search(r'"([^"]+)"', line)
+        if m:
+            proc = m.group(1)
+        key = ("tcp", port, host)
+        if key in seen:
+            continue
+        seen.add(key)
+        ports.append({"proto": "tcp", "port": port, "host": host or "*", "proc": proc or "system"})
+    ports.sort(key=lambda x: x["port"])
+    return ports[:12]
+
+
+def secret_shots_count():
+    db = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "kuwai" / "shots-index.db"
+    if not db.is_file():
+        return 0
+    try:
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        row = conn.execute("SELECT COUNT(*) FROM shots WHERE has_secret = 1").fetchone()
+        conn.close()
+        return int(row[0]) if row else 0
+    except sqlite3.Error:
+        return 0
+
+
+def ssh_keys():
+    if not shutil.which("ssh-add"):
+        return 0
+    rc, out = run_cmd(["ssh-add", "-l"])
+    if rc != 0 or not out or "no identities" in out.lower():
+        return 0
+    return len([ln for ln in out.splitlines() if ln.strip()])
+
+
+def kernel_drift():
+    running = os.uname().release
+    mods = Path("/lib/modules")
+    if not mods.is_dir():
+        return {"running": running, "needsReboot": False}
+    return {"running": running, "needsReboot": not (mods / running).is_dir()}
+
+
+def main():
+    ufw_on = unit_active("ufw.service")
+    nft_on = unit_active("nftables.service")
+    fw_name = "ufw" if ufw_on else "nftables" if nft_on else "off"
+    polkit_on = unit_active("kuwai-auth.service", user=True)
+    podman_sock = unit_active("podman.socket", user=True)
+    docker_on = unit_active("docker.service")
+    has_podman = bool(shutil.which("podman"))
+    ports = exposed_ports()
+    secrets = secret_shots_count()
+    keys = ssh_keys()
+    kern = kernel_drift()
+    tips = []
+    if fw_name == "off":
+        tips.append("Enable a host firewall to guard exposed ports")
+    if kern["needsReboot"]:
+        tips.append("Reboot to finish switching to the updated kernel")
+    if secrets > 0:
+        tips.append(f"{secrets} indexed screenshot{'s' if secrets != 1 else ''} flagged with secrets")
+    if docker_on:
+        tips.append("Rootful container daemon is running alongside rootless Podman")
+    if len(ports) > 0:
+        tips.append(f"{len(ports)} network port{'s' if len(ports) != 1 else ''} listening beyond localhost")
+    print(json.dumps({
+        "firewall": fw_name,
+        "firewallActive": fw_name != "off",
+        "polkitActive": polkit_on,
+        "podmanRootless": has_podman and not docker_on,
+        "podmanSocket": podman_sock,
+        "dockerActive": docker_on,
+        "exposedPorts": ports,
+        "secretShots": secrets,
+        "sshKeys": keys,
+        "kernel": kern,
+        "tips": tips,
+    }))
+
+
+if __name__ == "__main__":
+    main()

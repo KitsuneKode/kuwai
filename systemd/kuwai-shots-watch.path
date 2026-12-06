@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch ~/Pictures/Screenshots for OCR indexing
+
+[Path]
+PathChanged=%h/Pictures/Screenshots
+Unit=kuwai-shots-watch.service
+
+[Install]
+WantedBy=graphical-session.target

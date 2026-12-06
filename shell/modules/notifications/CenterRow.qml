@@ -35,6 +35,7 @@ Item {
     // Live buttons: the app's actions (while it's still listening) and Reply.
     readonly property var liveActions: it.notification ? (it.actions || []).slice(0, 3) : []
     readonly property bool canReply: Notifs.canReply(item)
+    readonly property string otp: Notifs.sharing ? "" : Notifs.otpOf(row.item)
     readonly property bool canOpen: !!row.it.notification || !!row.it.focusClass || !!row.it.jump || /^https?:\/\//.test(row.it.url || "")
     readonly property bool previewScroll: row.selected && (row.warning || row.critical || String(row.it.body || "").length > 120 || !!row.it.full)
     // Selected with a whole message (a mail, a comment): read it all here.
@@ -143,6 +144,7 @@ Item {
         title: row.it.title || row.it.app || ""
         onOpened: row.selectRow()
         items: [
+            { visible: row.otp !== "", text: "Copy code", glyph: "copy", triggered: () => Notifs.copyCode(row.item) },
             { visible: row.canOpen, text: "Open", glyph: "arrow-square-out", shortcut: "↵", triggered: () => Notifs.openItem(row.item) },
             { visible: !!row.it.full || String(row.it.body || "").length > 0, text: "Read in the island", glyph: "eye", triggered: () => Notifs.readInIsland(row.item) },
             { visible: row.canReply, text: "Reply", glyph: "arrow-bend-up-left", triggered: () => row.beginReply() }
@@ -327,6 +329,15 @@ Item {
             }
             ScrollFade { flickable: previewFlick }
             ScrollHint { flickable: previewFlick; inside: true }
+        }
+
+        OtpChip {
+            code: row.otp
+            spacedCode: Notifs.spacedCode(row.otp)
+            stale: !!row.it.time && Date.now() - row.it.time > 10 * 60000
+            hidden: Notifs.sharing
+            width: parent.width
+            onCopyRequested: Notifs.copyCode(row.item)
         }
 
         Label {

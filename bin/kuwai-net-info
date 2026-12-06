@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+import concurrent.futures
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+
+def run_cmd(cmd, timeout=2.0):
+    try:
+        r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
+        return r.stdout if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def default_route():
+    out = run_cmd(["ip", "-j", "route", "show", "default"])
+    try:
+        rows = json.loads(out)
+        if rows:
+            return rows[0].get("dev", ""), rows[0].get("gateway", "")
+    except (ValueError, TypeError):
+        pass
+    return "", ""
+
+
+def iface_addrs(dev):
+    if not dev:
+        return "", ""
+    out = run_cmd(["ip", "-j", "addr", "show", "dev", dev])
+    v4, v6 = "", ""
+    try:
+        rows = json.loads(out)
+        for item in rows:
+            for info in item.get("addr_info", []):
+                if info.get("scope") == "global":
+                    if info.get("family") == "inet" and not v4:
+                        v4 = info.get("local", "")
+                    elif info.get("family") == "inet6" and not v6:
+                        v6 = info.get("local", "")
+    except (ValueError, TypeError):
+        pass
+    return v4, v6
+
+
+def wifi_info(dev):
+    if not dev or not shutil.which("iw"):
+        return {}
+    out = run_cmd(["iw", "dev", dev, "link"])
+    if not out or "Not connected" in out:
+        return {}
+    info = {}
+    m = re.search(r"^\s*SSID:\s*(.+)$", out, re.M)
+    if m:
+        info["ssid"] = m.group(1).strip()
+    m = re.search(r"signal:\s*(-?\d+)\s*dBm", out)
+    if m:
+        info["rssi"] = int(m.group(1))
+    m = re.search(r"tx bitrate:\s*([\d.]+)\s*MBit/s", out)
+    if m:
+        info["speedMbps"] = round(float(m.group(1)))
+    m = re.search(r"freq:\s*(\d+)", out)
+    if m:
+        info["freqMHz"] = int(m.group(1))
+    return info
+
+
+def dns_servers():
+    servers = []
+    if shutil.which("resolvectl"):
+        out = run_cmd(["resolvectl", "dns"])
+        for line in out.splitlines():
+            parts = line.split(":", 1)
+            if len(parts) == 2:
+                for tok in parts[1].split():
+                    if re.match(r"^[0-9a-fA-F.:]+$", tok) and tok not in servers:
+                        servers.append(tok)
+    if not servers:
+        p = Path("/etc/resolv.conf")
+        if p.is_file():
+            for line in p.read_text(errors="ignore").splitlines():
+                m = re.match(r"^\s*nameserver\s+(\S+)", line)
+                if m and m.group(1) not in servers:
+                    servers.append(m.group(1))
+    return servers[:4]
+
+
+def tailscale_info():
+    if not shutil.which("tailscale"):
+        return {"installed": False, "active": False, "ip": "", "tailnet": ""}
+    out = run_cmd(["tailscale", "status", "--json"], timeout=1.5)
+    if not out:
+        return {"installed": True, "active": False, "ip": "", "tailnet": ""}
+    try:
+        d = json.loads(out)
+        state = d.get("BackendState", "")
+        ips = (d.get("Self") or {}).get("TailscaleIPs") or []
+        v4 = next((x for x in ips if "." in x), ips[0] if ips else "")
+        tailnet = (d.get("CurrentTailnet") or {}).get("Name", "")
+        return {"installed": True, "active": state == "Running", "state": state, "ip": v4, "tailnet": tailnet}
+    except (ValueError, TypeError):
+        return {"installed": True, "active": False, "ip": "", "tailnet": ""}
+
+
+def ping_ms(host):
+    if not host or not shutil.which("ping"):
+        return -1.0
+    out = run_cmd(["ping", "-n", "-c", "1", "-W", "1", host], timeout=1.5)
+    m = re.search(r"time=([\d.]+)\s*ms", out)
+    return round(float(m.group(1)), 1) if m else -1.0
+
+
+def ssh_targets():
+    cfg = Path.home() / ".ssh" / "config"
+    if not cfg.is_file():
+        return []
+    targets = []
+    cur = None
+    for raw in cfg.read_text(errors="ignore").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split(None, 1)
+        if len(parts) < 2:
+            continue
+        k, v = parts[0].lower(), parts[1].strip()
+        if k == "host":
+            names = [h for h in v.split() if "*" not in h and "?" not in h and not h.startswith("!")]
+            if names:
+                cur = {"host": names[0], "hostname": "", "user": ""}
+                targets.append(cur)
+            else:
+                cur = None
+        elif cur and k == "hostname":
+            cur["hostname"] = v
+        elif cur and k == "user":
+            cur["user"] = v
+    return targets[:8]
+
+
+def main():
+    dev, gw = default_route()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+        f_addrs = pool.submit(iface_addrs, dev)
+        f_wifi = pool.submit(wifi_info, dev)
+        f_dns = pool.submit(dns_servers)
+        f_ts = pool.submit(tailscale_info)
+        f_gw_ms = pool.submit(ping_ms, gw)
+        f_wan_ms = pool.submit(ping_ms, "1.1.1.1")
+        v4, v6 = f_addrs.result()
+        wifi = f_wifi.result()
+        dns = f_dns.result()
+        ts = f_ts.result()
+        gw_ms = f_gw_ms.result()
+        wan_ms = f_wan_ms.result()
+    out = {
+        "iface": dev,
+        "gateway": gw,
+        "ipv4": v4,
+        "ipv6": v6,
+        "online": bool(dev and v4),
+        "ssid": wifi.get("ssid", ""),
+        "rssi": wifi.get("rssi", 0),
+        "speedMbps": wifi.get("speedMbps", 0),
+        "freqMHz": wifi.get("freqMHz", 0),
+        "dns": dns,
+        "tailscale": ts,
+        "gatewayMs": gw_ms,
+        "wanMs": wan_ms,
+        "ssh": ssh_targets(),
+    }
+    print(json.dumps(out))
+
+
+if __name__ == "__main__":
+    main()

@@ -62,10 +62,15 @@ Scope {
     property string query: ""
     property string filter: "all"
     readonly property bool dictation: filter === "dictation"
-    readonly property bool historyLoaded: dictation ? Clipboard.dictationState !== "loading" : Clipboard.loaded
+    readonly property bool shots: filter === "shots"
+    readonly property bool historyLoaded: dictation ? Clipboard.dictationState !== "loading" : shots ? Clipboard.shotState !== "loading" : Clipboard.loaded
     onDictationChanged: {
         clearMarks();
         if (open && dictation) Clipboard.refreshDictation();
+    }
+    onShotsChanged: {
+        clearMarks();
+        if (open && shots) Clipboard.refreshShots();
     }
     property string selKey: ""
     property bool revealed: false
@@ -124,7 +129,7 @@ Scope {
     readonly property real fromMs: typedDate ? typedDate.from : dateFrom
     readonly property real toMs: typedDate ? typedDate.to : dateTo
     readonly property string whenLabel: typedDate ? typedDate.label : dateLabel
-    function timeOf(e) { return e.dictation ? (Date.parse(e.ts) || 0) : e.pin !== "" ? (e.pinnedAt || 0) : (Clipboard.times[e.id] || 0); }
+    function timeOf(e) { return e.shot ? (e.mtime || 0) : e.dictation ? (Date.parse(e.ts) || 0) : e.pin !== "" ? (e.pinnedAt || 0) : (Clipboard.times[e.id] || 0); }
     function inDate(e) {
         if (!fromMs && !toMs) return true;
         const t = timeOf(e);
@@ -166,6 +171,7 @@ Scope {
 
     readonly property var filters: [
         { id: "all", label: "All types", glyph: "\u{f014c}" }, { id: "dictation", label: "Dictation", glyph: "\u{f036e}" },
+        { id: "shots", label: "Screenshots", glyph: "\u{f0100}" },
         { id: "pinned", label: "Pinned", glyph: "\u{f0403}" },
         { id: "text", label: "Text", glyph: "\u{f09ed}" }, { id: "image", label: "Images", glyph: "\u{f02e9}" },
         { id: "files", label: "Files", glyph: "\u{f0214}" },
@@ -199,6 +205,7 @@ Scope {
         }
     }
     function searchText(e) {
+        if (e.shot) return [e.title, e.ocr, e.name, e.hasSecret ? "has:secret secret" : ""].filter(x => x).join(" ");
         if (e.kind === "image") return "image " + e.ext + " " + e.dims;
         if (e.kind === "files") return "file " + decodeURIComponent(e.preview.replace(/file:\/\//g, " "));
         if (e.secret) return "secret key token";
@@ -223,7 +230,9 @@ Scope {
     readonly property bool showPins: filter === "pinned" || atKinds.indexOf("pinned") >= 0 || Settings.clipPinsFirst
     readonly property var rows: {
         const pinned = new Set(Clipboard.pins.map(p => p.source).filter(x => x));
-        const pool = dictation ? Clipboard.dictationItems.map(e => ({ e: e, pin: false })) : showPins
+        const pool = dictation ? Clipboard.dictationItems.map(e => ({ e: e, pin: false }))
+            : shots ? Clipboard.shotItems.map(e => ({ e: e, pin: false }))
+            : showPins
             ? [...Clipboard.pins.map(p => ({ e: p, pin: true })),
                ...Clipboard.items.filter(e => !pinned.has(e.id)).map(e => ({ e: e, pin: false }))]
             : Clipboard.items.map(e => ({ e: e, pin: false }));
@@ -391,6 +400,17 @@ Scope {
                 actions.push({ id: "wipe", label: "Clear dictations", glyph: "\u{f0a7a}", keys: ["Ctrl", "Shift", "⌫"], danger: true });
             return actions;
         }
+        if (shots) {
+            if (!e) return [];
+            const actions = [
+                { id: "paste", label: "Annotate in Reaper", glyph: "\u{f03eb}", keys: ["↵"] },
+                { id: "copy", label: "Copy image", glyph: "\u{f018f}", keys: ["Shift", "↵"] },
+                { id: "ocr", label: "Copy OCR text", glyph: "\u{f05e7}", keys: ["Ctrl", "O"] },
+                { id: "open", label: "Open file", glyph: "\u{f03cc}", keys: ["Ctrl", "↵"] }
+            ];
+            if (!Clipboard.shotBusy) actions.push({ id: "rename", label: "Smart rename", glyph: "\u{f0455}" });
+            return actions;
+        }
         if (!e) return [];
         const img = e.kind === "image", txt = !img && e.kind !== "file";
         const t = e.preview;
@@ -442,6 +462,7 @@ Scope {
     }
     function run(id) {
         if (dictation) { runDictation(id); return; }
+        if (shots) { runShot(id); return; }
         if (markedCount && runMarked(id)) return;
         const e = entry;
         if (!e && id !== "wipe") return;
@@ -504,6 +525,24 @@ Scope {
             else { setMode("confirmWipe"); wipeWindow.restart(); say(wipeAsk, 0, "wipe"); }
         }
     }
+    function runShot(id) {
+        const e = entry;
+        if (!e) return;
+        if (id === "paste") Clipboard.annotateShot(e.path);
+        else if (id === "copy") Clipboard.copyShotFile(e.path);
+        else if (id === "open") { Clipboard.open = false; Apps.open(e.path); }
+        else if (id === "ocr") {
+            if (e.ocr) {
+                Clipboard.run(["copy-text", "-"], e.ocr);
+                say(`Copied ${e.ocr.length.toLocaleString()} characters of text`);
+            } else {
+                say("No text indexed in this screenshot");
+            }
+        } else if (id === "rename" && !Clipboard.shotBusy) {
+            say("Renaming…", true);
+            Clipboard.renameShot(e.path);
+        }
+    }
     Connections {
         target: Clipboard
         function onDictationActionDone(action, ok) {
@@ -511,6 +550,10 @@ Scope {
             if (action === "retry") root.say(ok ? "Dictation re-cleaned" : "Cleanup found no change or couldn’t finish");
             if (action === "delete") root.say(ok ? "Dictation deleted" : "Couldn’t delete dictation");
             if (action === "clear") root.say(ok ? "Dictations cleared" : "Couldn’t clear dictations");
+        }
+        function onShotActionDone(action, ok, detail) {
+            if (!root.open || !root.shots) return;
+            if (action === "rename") root.say(ok ? (detail ? "Renamed to " + detail : "Already named") : "Couldn't rename screenshot");
         }
     }
     readonly property var keySections: dictation ? [
@@ -1500,7 +1543,9 @@ Scope {
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: root.dictation && Clipboard.dictationState === "unavailable" ? "Couldn't read dictations"
+                        : root.shots && Clipboard.shotState === "unavailable" ? "Couldn't read screenshots"
                         : root.query ? "No results" : root.dictation ? "No dictations yet"
+                        : root.shots ? "No indexed screenshots yet"
                         : root.filter === "pinned" ? "No pins yet" : emptyNote.off ? "Clipboard history is off" : "Nothing here yet"
                     size: Theme.tCallout
                     weight: Theme.wSemibold
@@ -1641,7 +1686,7 @@ Scope {
                         visible: !root.dictation || (root.entry && root.entry.hasClean)
                         spacing: 7
                         Icon { anchors.verticalCenter: parent.verticalCenter; name: "clipboard-text"; size: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: root.dictation ? "Paste cleaned" : Clipboard.targetName() ? "Paste to " + Clipboard.targetName() : "Paste"; size: Theme.tBody; weight: Theme.wMedium }
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: root.shots ? "Annotate" : root.dictation ? "Paste cleaned" : Clipboard.targetName() ? "Paste to " + Clipboard.targetName() : "Paste"; size: Theme.tBody; weight: Theme.wMedium }
                         KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "↵" }
                     }
                     Rectangle { visible: !root.dictation || (root.entry && root.entry.hasClean && root.entry.hasRaw); width: 1; height: Theme.sp(16); anchors.verticalCenter: parent.verticalCenter; color: Theme.wash(2) }
@@ -1649,7 +1694,7 @@ Scope {
                         act: "copy"
                         visible: !root.dictation || (root.entry && root.entry.hasRaw)
                         spacing: 6
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: root.dictation ? "Paste raw" : "Copy"; size: Theme.tSub; color: Theme.textTertiary }
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: root.shots ? "Copy image" : root.dictation ? "Paste raw" : "Copy"; size: Theme.tSub; color: Theme.textTertiary }
                         KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "Shift" }
                         KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "↵" }
                     }

@@ -66,7 +66,11 @@ Item {
         Notifs.dropPeek();
         if (i) Notifs.invokeAction(i, id);
     }
-    function primary() { if (acts.length) runAction(acts[0].id); else openItem(); }
+    function primary() {
+        if (otp !== "") { Island.cardKeys = false; Notifs.copyCode(peek.item); return; }
+        if (acts.length) runAction(acts[0].id);
+        else openItem();
+    }
     // The keyboard (Super+Ctrl+↵, Island.cardKeys): Open takes it; Tab or ←→
     // walk the buttons, ↓ shows more (as a pull does), ⌦ dismisses, Esc
     // gives it back.
@@ -256,10 +260,10 @@ Item {
         anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
         height: 28; radius: 14
         width: goLabel.implicitWidth + 22
-        readonly property color c: peek.loud ? peek.tone : Theme.textPrimary
-        color: goArea.containsMouse ? Qt.alpha(c, 0.3) : Qt.alpha(c, 0.16)
+        readonly property color c: peek.otp !== "" ? Theme.accent : peek.loud ? peek.tone : Theme.textPrimary
+        color: goArea.containsMouse ? Qt.alpha(c, peek.otp !== "" ? 0.36 : 0.3) : Qt.alpha(c, peek.otp !== "" ? 0.24 : 0.16)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-        Label { id: goLabel; anchors.centerIn: parent; text: peek.acts.length ? peek.acts[0].text : "Open"; size: Theme.tSub; weight: Theme.wMedium; color: go.c }
+        Label { id: goLabel; anchors.centerIn: parent; text: peek.otp !== "" ? "Copy" : peek.acts.length ? peek.acts[0].text : "Open"; size: Theme.tSub; weight: Theme.wMedium; color: peek.otp !== "" ? Theme.textPrimary : go.c }
         MouseArea {
             id: goArea
             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

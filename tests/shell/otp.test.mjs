@@ -23,6 +23,11 @@ describe("real codes are found", () => {
     [n("Stripe", "To sign in to Stripe, enter 482913"), "482913"],
     [n("Apple", "Your Apple ID Code is: 482913. Don't share it with anyone."), "482913"],
     [n("Mail", "", "Hello,\nyour passcode is 12345678\nThanks"), "12345678"],
+    [n("ZapZap", "Your OTP for transaction of Rs. 1,499.00 at SWIGGY is 482913. Valid for 5 mins."), "482913"],
+    [n("ZapZap", "Your verification code is *739201*. Do not share."), "739201"],
+    [n("Slack", "Use code `552 019` to sign in"), "552019"],
+    [n("HDFC Bank", "One-time password for A/c No. XX4821 txn of Rs. 2,500.00 is 884210"), "884210"],
+    [n("Gmail", "Sign in to Linear", "Your login code is:\n\n482-913\n\nThis code expires in 10 minutes."), "482913"],
   ];
   for (const [item, code] of yes)
     test(JSON.stringify(item.body || item.title).slice(0, 70), () => expect(otpOf(item)).toBe(code));

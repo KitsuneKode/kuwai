@@ -33,6 +33,13 @@ STOP_WORDS = {"the", "and", "for", "with", "this", "that", "from", "your", "have
 def open_db():
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
+    try:
+        os.chmod(DB_PATH, 0o600)
+    except OSError:
+        pass
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA busy_timeout=5000")
     conn.execute(
         "CREATE TABLE IF NOT EXISTS shots ("
         "path TEXT PRIMARY KEY, mtime REAL, size INTEGER, title TEXT, ocr TEXT, has_secret INTEGER DEFAULT 0)"
@@ -156,7 +163,7 @@ def search_shots(query, limit=12):
         fts_q = " ".join(terms)
         if fts_q:
             sql = (
-                "SELECT s.path, s.mtime, s.title, s.ocr, s.has_secret "
+                "SELECT s.path, s.mtime, s.size, s.title, s.ocr, s.has_secret "
                 "FROM shots_fts f JOIN shots s ON s.path = f.path "
                 "WHERE shots_fts MATCH ? "
                 + ("AND s.has_secret = 1 " if secret_only else "")
@@ -168,14 +175,14 @@ def search_shots(query, limit=12):
                 rows = []
     else:
         sql = (
-            "SELECT path, mtime, title, ocr, has_secret FROM shots "
+            "SELECT path, mtime, size, title, ocr, has_secret FROM shots "
             + ("WHERE has_secret = 1 " if secret_only else "")
             + "ORDER BY mtime DESC LIMIT ?"
         )
         rows = conn.execute(sql, (limit,)).fetchall()
     conn.close()
     out = []
-    for path, mtime, title, ocr, has_secret in rows:
+    for path, mtime, size, title, ocr, has_secret in rows:
         if not os.path.isfile(path):
             continue
         when = datetime.datetime.fromtimestamp(mtime).strftime("%b %d %H:%M")
@@ -183,7 +190,11 @@ def search_shots(query, limit=12):
         tag = "⚠ secret · " if has_secret else ""
         out.append({
             "path": path,
+            "name": Path(path).name,
+            "mtime": int(mtime * 1000),
+            "size": int(size or 0),
             "title": title or Path(path).stem,
+            "ocr": ocr or "",
             "sub": f"{tag}{when} · {snippet}" if snippet else f"{tag}{when} · {Path(path).name}",
             "hasSecret": bool(has_secret),
         })
@@ -218,14 +229,17 @@ def rename_shot(path_str):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["index", "search", "launcher", "rename"])
+    ap.add_argument("cmd", choices=["index", "search", "list", "launcher", "rename"])
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("arg", nargs="*")
     ns = ap.parse_args()
     if ns.cmd == "index":
         print(json.dumps(index_shots(limit=ns.limit)))
+    elif ns.cmd == "list":
+        index_shots(limit=4)
+        print(json.dumps(search_shots("", limit=ns.limit or 60)))
     elif ns.cmd == "search":
-        print(json.dumps(search_shots(" ".join(ns.arg))))
+        print(json.dumps(search_shots(" ".join(ns.arg), limit=ns.limit or 12)))
     elif ns.cmd == "launcher":
         index_shots(limit=2)
         items = search_shots(" ".join(ns.arg), limit=10)

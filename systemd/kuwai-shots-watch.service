@@ -1,0 +1,9 @@
+[Unit]
+Description=Index new screenshots with local OCR
+
+[Service]
+Type=oneshot
+Nice=15
+IOSchedulingClass=idle
+Slice=background.slice
+ExecStart=/bin/sh -c 'R="${KUWAI_ROOT:-%h/.local/share/kuwai}"; exec "$R/bin/kuwai-shots-index" index --limit 8'

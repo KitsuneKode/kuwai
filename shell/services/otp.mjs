@@ -41,16 +41,19 @@ const NOT_CODES = /^(?:error|exit|status|zip|postal|post|area|country|promo|disc
 
 const STRONG_BEFORE = new RegExp("(?:^|[^\\w-])" + STRONG + "s?\\b([^\\d]{0,45})$", "i");
 const STRONG_ANY = new RegExp("(?:^|[^\\w-])" + STRONG + "s?\\b", "i");
-const WEAK_BEFORE = /(?:^|[^\w-])(?:([A-Za-z0-9]+) +)?(?:code|pin)\s*(?:is)?\s*[:=–—-]?\s*$/i;
-// "… one-time password for the transfer of Rs 5,000.00 is 482913": the phrase
-// earlier in the same sentence (figures may come between), and the number
-// handed over by "is" or a colon.
+const WEAK_BEFORE = /(?:^|[^\w-])(?:([A-Za-z0-9]+) +)?(?:code|pin)\s*(?:is)?\s*[:=–—-]?\s*[*_`"'(\[]*$/i;
 const STRONG_EARLIER = new RegExp("(?:^|[^\\w-])" + STRONG + "s?\\b(.{0,80})$", "i");
-const HANDED_OVER = /(?:\bis|:)\s*$/i;
-const VERB_BEFORE = /\b(?:verify|verification|sign[- ]?in|log[- ]?in|authenticate|confirm)\b[^\d!?]{0,50}\b(?:use|enter|type)\s*:?\s*$/i;
-const ASK_BEFORE = /\b(?:use|enter|type)\s*:?\s*$/i;
-const IS_YOUR_AFTER = /^\s+(?:is|as)\s+(?:your|the)\b[^\d]{0,40}?\b(?:code|otp|pin|passcode|password)\b/i;
-const PURPOSE_AFTER = /^[^\d!?]{0,45}?\b(?:code|otp|pin|passcode|verify|verification|sign[- ]?in|log[- ]?in|confirm)/i;
+const HANDED_OVER = /(?:\bis|:)\s*[*_`"'(\[]*$/i;
+const VERB_BEFORE = /\b(?:verify|verification|sign[- ]?in|log[- ]?in|authenticate|confirm)\b[^\d!?]{0,50}\b(?:use|enter|type)\s*:?\s*[*_`"'(\[]*$/i;
+const ASK_BEFORE = /\b(?:use|enter|type)\s*:?\s*[*_`"'(\[]*$/i;
+const IS_YOUR_AFTER = /^[*_`"'.)\]]*\s+(?:is|as)\s+(?:your|the)\b[^\d]{0,40}?\b(?:code|otp|pin|passcode|password)\b/i;
+const PURPOSE_AFTER = /^[*_`"'.)\]]*[^\d!?]{0,45}?\b(?:code|otp|pin|passcode|verify|verification|sign[- ]?in|log[- ]?in|confirm)/i;
+const ABBREV = /\b(?:rs|no|mr|ms|mrs|dr|txn|ref|a\/c)\.\s+/gi;
+
+/** @param {string} s */
+function hasSentenceBreak(s) {
+    return /[.!?]\s+\S/.test(s.replace(ABBREV, " "));
+}
 
 // What a notification says, without what can't hold a code to type: link
 // targets (the label stays), bare links, addresses. One line, single spaces.
@@ -140,14 +143,14 @@ export function otpOf(item) {
             const gap = strong[1];
             // Not across a sentence ("Your security code changed. Order 554321 …"),
             // and a word-like code only right after "is" or ":".
-            const sameSentence = !/[.!?]\s+\S/.test(gap);
-            if (sameSentence && (!c.alnum || /(?:\bis|:)\s*$/i.test(gap))) return c.code;
+            const sameSentence = !hasSentenceBreak(gap);
+            if (sameSentence && (!c.alnum || /(?:\bis|:)\s*[*_`"'(\[]*$/i.test(gap))) return c.code;
         }
         const earlier = STRONG_EARLIER.exec(before);
-        if (earlier && HANDED_OVER.test(before) && !/[.!?]\s+\S/.test(earlier[1])) return c.code;
+        if (earlier && HANDED_OVER.test(before) && !hasSentenceBreak(earlier[1])) return c.code;
         const weak = WEAK_BEFORE.exec(before);
         if (weak && !(weak[1] && NOT_CODES.test(weak[1]))
-            && (!c.alnum || /(?:\bis|:)\s*$/i.test(before))) return c.code;
+            && (!c.alnum || /(?:\bis|:)\s*[*_`"'(\[]*$/i.test(before))) return c.code;
         if (!c.alnum && VERB_BEFORE.test(before)) return c.code;
         if (IS_YOUR_AFTER.test(after)) return c.code;
         if (ASK_BEFORE.test(before) && PURPOSE_AFTER.test(after)) return c.code;

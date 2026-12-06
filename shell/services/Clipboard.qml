@@ -298,6 +298,10 @@ Singleton {
     property string dictationState: "loading"
     readonly property bool dictationBusy: dictationCommand.running
     signal dictationActionDone(string action, bool ok)
+    property var shotItems: []
+    property string shotState: "loading"
+    readonly property bool shotBusy: shotCommand.running
+    signal shotActionDone(string action, bool ok, string detail)
 
     readonly property string bin: Paths.bin + "/kuwai-clip"
     readonly property string dataDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/kuwai-data/clipboard"
@@ -356,6 +360,54 @@ Singleton {
     function refresh() { if (!lister.running) lister.running = true; }
     function refreshDictation() {
         if (!dictationLister.running) dictationLister.running = true;
+    }
+    function refreshShots() {
+        if (!shotLister.running) shotLister.running = true;
+    }
+    function renameShot(path) {
+        if (shotCommand.running || !path) return;
+        shotCommand.action = "rename";
+        shotCommand.command = [Paths.bin + "/kuwai-shots-index", "rename", path];
+        shotCommand.running = true;
+    }
+    function annotateShot(path) {
+        if (!path) return;
+        open = false;
+        Apps.run(["sh", "-c", 'if rb=$("$1" --which 2>/dev/null); then exec "$rb" annotate "$2"; fi; exec xdg-open "$2"', "annotate", Paths.bin + "/kuwai-reaper", path]);
+    }
+    function copyShotFile(path) {
+        if (!path) return;
+        open = false;
+        run(["copy-file", path]);
+    }
+    Process {
+        id: shotLister
+        command: [Paths.bin + "/kuwai-shots-index", "list", "--limit", "60"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.shotItems = JSON.parse(text).map(item =>
+                        Object.assign({ id: item.path, pin: "", kind: "image", shot: true, ext: item.name.split(".").pop() || "png", dims: "", preview: item.title || item.name, secret: false }, item));
+                    root.shotState = "ready";
+                } catch (err) {
+                    root.shotItems = [];
+                    root.shotState = "unavailable";
+                }
+            }
+        }
+    }
+    Process {
+        id: shotCommand
+        property string action: ""
+        property string outText: ""
+        stdout: StdioCollector { onStreamFinished: shotCommand.outText = text }
+        onExited: code => {
+            let detail = "";
+            try { const d = JSON.parse(outText); detail = d.new ? d.new.split("/").pop() : ""; } catch (e) {}
+            outText = "";
+            root.shotActionDone(action, code === 0, detail);
+            root.refreshShots();
+        }
     }
     function dictationAction(action, id) {
         if (dictationCommand.running) return;

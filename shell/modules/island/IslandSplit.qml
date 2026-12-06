@@ -1585,7 +1585,9 @@ Item {
                     : isCustom ? customPill
                     : limitsPill
                 readonly property var fanData: isAgents ? IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 40) : ({ rows: [], more: 0 })
-                readonly property string headTitle: isSys ? "System alerts"
+                readonly property string headTitle: isAgents ? "Agents"
+                    : isLimits ? "Usage & quotas"
+                    : isSys ? "System alerts"
                     : isUpdates ? (Updates.running ? "Updating" : "Updates")
                     : isMusic ? "Now Playing"
                     : isCaffeine ? "Caffeine"
@@ -1593,7 +1595,9 @@ Item {
                     : isHidden ? "Hidden capsules"
                     : isCustom ? "Status"
                     : ""
-                readonly property string headIcon: isSys ? "warning-circle"
+                readonly property string headIcon: isAgents ? "robot"
+                    : isLimits ? "gauge"
+                    : isSys ? "warning-circle"
                     : isUpdates ? "arrow-circle-up"
                     : isMusic ? "music-notes"
                     : isCaffeine ? "coffee"
@@ -1602,6 +1606,14 @@ Item {
                     : isCustom ? "sparkle"
                     : ""
                 readonly property string headChipText: {
+                    if (isAgents) {
+                        const a = split.agentsSummary;
+                        return a.needs > 0 ? a.needs + " waiting" : a.error > 0 ? a.error + " failed" : a.working > 0 ? a.working + " active" : a.done > 0 ? a.done + " done" : "";
+                    }
+                    if (isLimits) {
+                        const out = split.shownLimitList.filter(p => p.tone === "out").length;
+                        return out > 0 ? (out === 1 ? "Exhausted" : out + " exhausted") : split.shownLimitList.length + " near limit";
+                    }
                     if (isSys) {
                         const crits = Alerts.active.filter(a => a.level === "crit").length;
                         return crits > 0 ? (crits === 1 ? "Critical" : crits + " critical") : Alerts.active.length + (Alerts.active.length === 1 ? " warning" : " warnings");
@@ -1611,7 +1623,9 @@ Item {
                     if (isHidden) return String(isHiddenL ? split.hiddenLeft : split.hiddenRight);
                     return "";
                 }
-                readonly property color headChipTone: isSys ? (Alerts.active.some(a => a.level === "crit") ? Theme.redText : Theme.orange)
+                readonly property color headChipTone: isAgents ? split.agentsDotColor
+                    : isLimits ? split.limitTint
+                    : isSys ? (Alerts.active.some(a => a.level === "crit") ? Theme.redText : Theme.orange)
                     : isCaffeine ? Theme.yellow
                     : isMusic && Media.playing ? Theme.accent
                     : Theme.textSecondary

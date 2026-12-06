@@ -132,9 +132,9 @@ Item {
 
             Image {
                 id: img
-                visible: card.e && card.e.kind === "image"
+                visible: card.e && (card.e.kind === "image" || card.e.shot)
                 anchors.fill: parent
-                source: visible ? Clipboard.thumb(card.e) : ""
+                source: visible ? (card.e.shot ? "file://" + card.e.path : Clipboard.thumb(card.e)) : ""
                 sourceSize: Qt.size(Math.round(face.width * 2), Math.round(face.height * 2))
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
@@ -143,6 +143,21 @@ Item {
                 mipmap: true
                 opacity: status === Image.Ready ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.quickMs } }
+            }
+            Rectangle {
+                visible: card.e && card.e.shot && card.e.hasSecret
+                anchors { left: parent.left; bottom: parent.bottom; margins: Theme.s2 }
+                height: Theme.sp(20); radius: height / 2
+                width: shotSecLbl.implicitWidth + Theme.s3
+                color: Qt.alpha(Theme.orange, 0.92)
+                Label {
+                    id: shotSecLbl
+                    anchors.centerIn: parent
+                    text: "Secret"
+                    size: Theme.tFootnote
+                    weight: Theme.wSemibold
+                    color: Theme.inkOnLight
+                }
             }
             Skeleton { anchors.fill: parent; radius: Theme.r2; visible: card.e && card.e.kind === "image" && img.status !== Image.Ready }
             ImageEdge { radius: Theme.r2; visible: card.e && (card.e.kind === "image" || (card.isFiles && !!(card.file0 && card.file0.preview))) }
@@ -259,7 +274,10 @@ Item {
                 anchors { right: parent.right; top: parent.top; margins: 4 }
                 spacing: 3
                 Repeater {
-                    model: card.e && card.e.dictation ? [
+                    model: card.e && card.e.shot ? [
+                        { a: "ocr", g: "text-aa", t: "Copy OCR text", k: ["Ctrl", "O"] },
+                        { a: "open", g: "arrow-square-out", t: "Open file", k: ["Ctrl", "↵"] }
+                    ] : card.e && card.e.dictation ? [
                         { a: "delete", g: "trash", t: "Delete", k: ["Shift", "Del"] }
                     ] : [
                         { a: "pin", g: "push-pin", t: card.pinned ? "Unpin" : "Pin", k: ["Ctrl", "P"] },
@@ -320,6 +338,7 @@ Item {
                 : card.isFiles && card.file0 ? (card.missing === card.fileList.length ? "Moved or deleted" : Clipboard.marked(card.file0.name, [], Theme.yellow))
                 : card.isFiles ? card.baseName(card.e.preview)
                 : hit ? Clipboard.marked(card.e.preview.replace(/\s+/g, " ").slice(0, 120), card.r.m.pos, Theme.yellow)
+                : card.e.shot ? card.e.title
                 : card.e.kind === "image" ? [card.e.ext.toUpperCase(), card.e.dims.replace("x", " × "), card.panel.ago(Clipboard.times[card.e.id])].filter(x => x).join("  ·  ")
                 : card.panel.metaOf(card.e)
             size: Theme.tFootnote

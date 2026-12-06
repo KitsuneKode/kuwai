@@ -7,6 +7,8 @@ The clipboard panel's hands (shell/services/Clipboard.qml). History is
 cliphist's (the wl-paste watchers keep feeding it); pins are kuwai's own
 and outlive cliphist's 750-item cap.
 
+  kuwai-clip store                dedupe consecutive identical copies and store in cliphist
+  kuwai-clip copy-file PATH       put an image or file on the clipboard
   kuwai-clip list                 cliphist list, wide previews
   kuwai-clip text ID              the entry's text (first 64 KiB)
   kuwai-clip thumb ID EXT         decode an image entry into the cache, print its path
@@ -107,6 +109,32 @@ copy() {
 }
 
 case "${1:-}" in
+    store)
+        store_tmp=$(mktemp "$cache/open/.store.XXXXXX")
+        trap 'rm -f -- "$store_tmp"' EXIT
+        cat > "$store_tmp"
+        size=$(wc -c < "$store_tmp")
+        [ "$size" -gt 0 ] || exit 0
+        if [ "$size" -le 4096 ] && ! grep -q '[^[:space:]]' "$store_tmp" 2>/dev/null; then
+            exit 0
+        fi
+        sum=$(sha256sum "$store_tmp" | cut -d' ' -f1)
+        last_file="$cache/last.sha256"
+        prev=""
+        [ -f "$last_file" ] && prev=$(cat "$last_file" 2>/dev/null || true)
+        if [ "$sum" = "$prev" ]; then
+            exit 0
+        fi
+        umask 077
+        printf '%s\n' "$sum" > "$last_file"
+        cliphist store < "$store_tmp" ;;
+    copy-file)
+        [ -f "${2:-}" ] || exit 2
+        mime=$(file -b --mime-type "$2")
+        case "$mime" in
+            image/*) wl-copy --type "$mime" < "$2" ;;
+            *)       wl-copy < "$2" ;;
+        esac ;;
     list)  cliphist list -preview-width 400 ;;
     text)  emit "$2" | head -c 65536 ;;
     thumb)

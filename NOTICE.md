@@ -25,6 +25,16 @@ in kuwai's own code; see [docs/BORROWING.md](docs/BORROWING.md). No GPL-3 code
 from them (Tide-island, Caelestia, end-4) was copied, and the license would
 allow it if it were.
 
+## Inspirations & acknowledgments
+
+kuwai's craft, motion, and documentation take inspiration from several standout open-source and design-engineering projects (all code in kuwai is written independently unless listed in the table above):
+
+- **[Sonner](https://sonner.emilkowal.ski/)** (Emil Kowalski) — notification toast stacking, spring physics, and damped swipe-to-dismiss choreography.
+- **[Rex](https://rex.sh/)** — quiet editorial landing typography, WebGL2 filmed software loops, and agent-native Markdown documentation.
+- **[gyotaku](https://github.com/dmmulroy/gyotaku)** — visual README clarity and measured benchmark tables.
+- **[Omarchy](https://omarchy.org/)** — Arch Linux desktop tuning patterns and system drop-in conventions.
+- **[pocket-dots](https://github.com/pocket-dots)** & **Panacea** — Hyprland desktop polish and Wayland island workflow explorations.
+
 ## Omarchy adapter license
 
 Copyright (c) 2026 Manash Pratim Bhuyan and contributors

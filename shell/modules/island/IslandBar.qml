@@ -310,6 +310,7 @@ Scope {
                 Region { item: nearStrip.visible ? nearStrip : null }
                 Region { item: frame.visible && win.hovered ? slop : null }
                 Region { item: split.hoverCardItem }
+                Region { item: dropShelf.visible ? dropShelf : null }
                 // The split island's pills (IslandSplit), while out.
                 Region { item: split.pills.length > 0 && split.pills[0].visible && split.pills[0].enabled ? split.pills[0].inputTarget : null }
                 Region { item: split.pills.length > 1 && split.pills[1].visible && split.pills[1].enabled ? split.pills[1].inputTarget : null }
@@ -1248,6 +1249,30 @@ Scope {
                     // 100 ms): only while the island hasn't grown, which is when it is asked.
                     onPointChanged: if (hovered && !win.grown) aim.add(point.position.x, point.position.y)
                 }
+                DropArea {
+                    id: notchDrop
+                    anchors.fill: parent
+                    keys: ["text/uri-list"]
+                    onDropped: drop => {
+                        let raw = "";
+                        if (drop.hasUrls && drop.urls.length > 0) raw = String(drop.urls[0]);
+                        else if (drop.hasText) raw = String(drop.text).split("\n")[0].trim();
+                        if (raw.startsWith("file://")) {
+                            try { dropShelf.filePath = decodeURIComponent(raw.slice(7)); }
+                            catch (e) { dropShelf.filePath = raw.slice(7); }
+                            drop.acceptProposedAction();
+                        }
+                    }
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.r3
+                    visible: notchDrop.containsDrag
+                    color: Qt.alpha(Theme.accent, Theme.tintNotice)
+                    border.width: 2
+                    border.color: Theme.accent
+                    z: 900
+                }
                 Fling { id: aim }
                 Item {
                     id: notchBand
@@ -1952,6 +1977,11 @@ Scope {
                         }
                     }
                 }
+            }
+            DropShelf {
+                id: dropShelf
+                x: Math.round(Math.max(Theme.s2, Math.min(win.width - width - Theme.s2, frame.x + frame.width / 2 - width / 2)))
+                y: Math.round(frame.y + frame.height + Theme.s2)
             }
         }
     }

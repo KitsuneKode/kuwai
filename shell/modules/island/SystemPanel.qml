@@ -34,7 +34,7 @@ FocusScope {
     property bool inStrip: false
     property string tab: "overview"
     readonly property bool overview: tab === "overview"
-    readonly property var tabOrder: ["overview", "gpu", "activity", "ports", "screentime"]
+    readonly property var tabOrder: ["overview", "gpu", "activity", "ports", "network", "security", "screentime"]
     readonly property string loadWords: {
         if (!SystemStats.load) return "";
         const v = parseFloat(SystemStats.load.split(" ")[0]);
@@ -173,7 +173,7 @@ FocusScope {
             id: tabs
             focus: true
             width: Math.min(implicitWidth, parent.width)
-            options: [{ id: "overview", label: "Overview" }, { id: "gpu", label: "GPU" }, { id: "activity", label: "Activity" }, { id: "ports", label: "Ports" }, { id: "screentime", label: "Screen Time" }]
+            options: [{ id: "overview", label: "Overview" }, { id: "gpu", label: "GPU" }, { id: "activity", label: "Activity" }, { id: "ports", label: "Ports" }, { id: "network", label: "Network" }, { id: "security", label: "Security" }, { id: "screentime", label: "Time" }]
             current: sys.tab
             onPicked: id => sys.tab = id
         }
@@ -200,6 +200,22 @@ FocusScope {
             active: sys.tab === "ports"
             visible: active
             sourceComponent: PortsView { maxHeight: sys.activityRoom }
+        }
+
+        Loader {
+            id: networkTab
+            width: parent.width
+            active: sys.tab === "network"
+            visible: active
+            sourceComponent: NetworkView { maxHeight: sys.activityRoom }
+        }
+
+        Loader {
+            id: securityTab
+            width: parent.width
+            active: sys.tab === "security"
+            visible: active
+            sourceComponent: SecurityView { maxHeight: sys.activityRoom }
         }
 
         Loader {
