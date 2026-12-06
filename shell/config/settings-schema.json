@@ -323,6 +323,20 @@
       "restartScope": "live"
     },
     {
+      "key": "islandScreens",
+      "type": "array",
+      "default": [],
+      "maxItems": 64,
+      "maxLength": 128,
+      "section": "island",
+      "label": "Per-screen island",
+      "detail": "Override style, shape, capsules and live activities per monitor",
+      "group": "Per screen",
+      "searchTerms": "per screen monitor notch hide hidden floating pills activities",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "screensaverWhen",
       "type": "string",
       "default": "caffeine",

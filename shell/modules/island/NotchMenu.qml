@@ -1,8 +1,10 @@
 import QtQuick
+import Quickshell
 import qs.config
 import qs.components
 import qs.components.ui
 import qs.services
+import "../../config/islandScreens.mjs" as IslandScreens
 import "../../components/ui/contextMenu.mjs" as MenuLogic
 
 FocusScope {
@@ -27,7 +29,12 @@ FocusScope {
     implicitWidth: Theme.sp(272)
     implicitHeight: Math.min(Theme.panelMaxH, topPad + rows.implicitHeight + 2 * innerPad + Theme.s2 + footerH + 2 * innerPad + bottomPad)
 
+    readonly property var screenPrefs: typeof Settings.islandFor === "function"
+        ? Settings.islandFor(root.screenName)
+        : ({ rest: Settings.islandRest, tucked: Settings.islandTucked, shape: Settings.islandStyle || "notch", notch: Settings.islandStyle !== "floating", split: Settings.islandSplit !== false, activities: "all", customized: false })
+
     readonly property var listEntries: {
+        const p = root.screenPrefs;
         const list = [
             { kind: "item", id: "settings", text: "Settings", icon: "gear-six", enabled: true },
             { kind: "item", id: "controls", text: "Controls", icon: "sliders-horizontal", enabled: true },
@@ -35,9 +42,13 @@ FocusScope {
             { kind: "item", id: "notes", text: "Quick Notes", icon: "note-pencil", enabled: true },
             { kind: "item", id: "keys", text: "Keyboard Shortcuts", icon: "keyboard", enabled: true },
             { kind: "separator", id: "sep-island" },
-            { kind: "item", id: "island-style", text: "Minimal ⇄ Everything", icon: "arrows-left-right", detail: Settings.islandRest === "full" ? "Everything" : "Minimal", enabled: true },
-            { kind: "checkbox", id: "island-tuck", text: "Tuck bar", icon: Settings.islandTucked ? "eye" : "eye-slash", checked: Settings.islandTucked, enabled: Settings.bar === "island" }
+            { kind: "item", id: "island-style", text: "Minimal ⇄ Everything", icon: "arrows-left-right", detail: p.rest === "full" ? "Everything" : "Minimal", enabled: true },
+            { kind: "checkbox", id: "island-tuck", text: "Tuck bar", icon: p.tucked ? "eye" : "eye-slash", checked: p.tucked, enabled: Settings.bar === "island" },
+            { kind: "item", id: "island-shape", text: "Notch ⇄ Island", icon: "app-window", detail: p.notch ? "Notch" : "Island", enabled: Settings.bar === "island" },
+            { kind: "item", id: "island-activities", text: "Live activities", icon: "sparkle", detail: p.activities === "focused" ? "Focused" : p.activities === "quiet" ? "Quiet" : "All", enabled: Settings.bar === "island" }
         ];
+        if (p.customized)
+            list.push({ kind: "item", id: "island-reset-screen", text: "Match all screens", icon: "arrow-counter-clockwise", enabled: true });
         if (root.hiddenItems.length > 0) {
             for (const h of root.hiddenItems.slice(0, 4))
                 list.push({ kind: "item", id: "show-one:" + h.key, text: "Show " + (h.name || h.title), icon: h.icon || "eye", enabled: true });
@@ -68,10 +79,37 @@ FocusScope {
         else if (id === "notes") Notes.show(root.screenName);
         else if (id === "keys") Island.open("keys", root.screenName, "pointer", "island");
         else if (id === "island-style") {
-            Settings.set("islandTucked", false);
-            Settings.set("islandRest", Settings.islandRest === "full" ? "minimal" : "full");
+            const perScreen = typeof Settings.setIslandScreen === "function" && typeof Quickshell !== "undefined" && Quickshell.screens.length > 1 && root.screenName !== "";
+            if (perScreen) {
+                const cur = Settings.islandFor(root.screenName);
+                Settings.setIslandScreen(root.screenName, "look", cur.rest === "full" ? "minimal" : "full");
+            } else {
+                Settings.set("islandTucked", false);
+                Settings.set("islandRest", Settings.islandRest === "full" ? "minimal" : "full");
+            }
         } else if (id === "island-tuck") {
-            if (Settings.bar === "island") Settings.set("islandTucked", !Settings.islandTucked);
+            if (Settings.bar === "island") {
+                const perScreen = typeof Settings.setIslandScreen === "function" && typeof Quickshell !== "undefined" && Quickshell.screens.length > 1 && root.screenName !== "";
+                if (perScreen) {
+                    const cur = Settings.islandFor(root.screenName);
+                    Settings.setIslandScreen(root.screenName, "look", cur.tucked ? (Settings.islandRest === "full" ? "full" : "minimal") : "hidden");
+                } else Settings.set("islandTucked", !Settings.islandTucked);
+            }
+        } else if (id === "island-shape") {
+            if (Settings.bar === "island") {
+                const perScreen = typeof Settings.setIslandScreen === "function" && typeof Quickshell !== "undefined" && Quickshell.screens.length > 1 && root.screenName !== "";
+                if (perScreen) {
+                    const cur = Settings.islandFor(root.screenName);
+                    Settings.setIslandScreen(root.screenName, "shape", cur.notch ? "floating" : "notch");
+                } else Settings.set("islandStyle", Settings.islandStyle === "floating" ? "notch" : "floating");
+            }
+        } else if (id === "island-activities") {
+            if (Settings.bar === "island" && typeof Settings.setIslandScreen === "function" && root.screenName !== "") {
+                const cur = Settings.islandFor(root.screenName);
+                Settings.setIslandScreen(root.screenName, "activities", IslandScreens.nextActivities(cur.activities));
+            }
+        } else if (id === "island-reset-screen") {
+            if (typeof Settings.resetIslandScreen === "function" && root.screenName !== "") Settings.resetIslandScreen(root.screenName);
         } else if (id.startsWith("show-one:")) root.showOneHidden(id.slice(9));
         else if (id === "show-hidden") root.showHidden();
         else if (id === "dnd") Notifs.toggleUserDnd();

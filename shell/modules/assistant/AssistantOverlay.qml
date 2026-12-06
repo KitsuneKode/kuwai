@@ -87,7 +87,7 @@ Scope {
             readonly property bool up: root.open && isTarget
 
             readonly property bool inIsland: Settings.bar === "island"
-            readonly property bool notch: inIsland && Settings.islandStyle !== "floating"
+            readonly property bool notch: inIsland && Settings.islandFor(modelData.name).notch
             readonly property real islandW: (typeof Island !== "undefined" && Island.restShapes && Island.restShapes[modelData.name] ? Island.restShapes[modelData.name].w : 0) || (typeof Island !== "undefined" && Island.restWidths && Island.restWidths[modelData.name]) || 220
             readonly property real pillH: inIsland ? 34 : 38
 

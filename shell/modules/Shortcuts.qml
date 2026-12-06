@@ -177,10 +177,23 @@ Scope {
     GlobalShortcut { appid: "kuwai"; name: "island-peek"; description: "Show the island's details (minimal island)"; onPressed: Island.peekFor(2500) }
     GlobalShortcut { appid: "kuwai"; name: "island-unhide"; description: "Show hidden island capsules"; onPressed: Island.unhide() }
     // Super+Ctrl+Alt+I: the mini notch ⇄ everything (workspaces, time, status).
-    GlobalShortcut { appid: "kuwai"; name: "island-style"; description: "Island: minimal ⇄ everything"; onPressed: { Settings.set("islandTucked", false); Settings.set("islandRest", Settings.islandRest === "full" ? "minimal" : "full"); } }
+    GlobalShortcut { appid: "kuwai"; name: "island-style"; description: "Island: minimal ⇄ everything"; onPressed: {
+            if (Quickshell.screens.length > 1 && Screens.focusedName) {
+                const cur = Settings.islandFor(Screens.focusedName);
+                Settings.setIslandScreen(Screens.focusedName, "look", cur.rest === "full" ? "minimal" : "full");
+            } else {
+                Settings.set("islandTucked", false);
+                Settings.set("islandRest", Settings.islandRest === "full" ? "minimal" : "full");
+            }
+        } }
     GlobalShortcut { appid: "kuwai"; name: "island-tuck"; description: "Tuck the island away / bring it back"
         onPressed: {
-            if (Settings.bar === "island") Settings.set("islandTucked", !Settings.islandTucked);
+            if (Settings.bar === "island") {
+                if (Quickshell.screens.length > 1 && Screens.focusedName) {
+                    const cur = Settings.islandFor(Screens.focusedName);
+                    Settings.setIslandScreen(Screens.focusedName, "look", cur.tucked ? (Settings.islandRest === "full" ? "full" : "minimal") : "hidden");
+                } else Settings.set("islandTucked", !Settings.islandTucked);
+            }
             else Quickshell.execDetached(["sh", "-c", "pkill -x waybar || exec " + (Hyde.hasShell ? "hyde-shell waybar" : "waybar")]);   // Waybar users: on/off (HyDE's, else plain)
         }
     }

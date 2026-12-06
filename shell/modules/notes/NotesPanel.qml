@@ -203,7 +203,7 @@ Scope {
                 readonly property real panelW: Math.min(Theme.sp(780), scrW - 80)
                 readonly property real panelH: Math.min(Theme.sp(480), scrH - 120)
                 readonly property bool inIsland: Settings.bar === "island"
-                readonly property bool notch: inIsland && Settings.islandStyle !== "floating"
+                readonly property bool notch: inIsland && Settings.islandFor(modelData.name).notch
                 readonly property real islandW: (Island.restShapes[modelData.name] ? Island.restShapes[modelData.name].w : 0) || Island.restWidths[modelData.name] || 220
                 readonly property real pillH: inIsland ? 34 : 40
 

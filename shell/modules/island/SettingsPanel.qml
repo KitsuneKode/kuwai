@@ -1163,6 +1163,83 @@ FocusScope {
                 }
             }
             SettingsGroup {
+                id: perScreenGroup
+                title: "Per screen"
+                visible: Quickshell.screens.length > 0
+                property string pickedScreen: Island.screen || (Quickshell.screens[0] ? Quickshell.screens[0].name : "")
+                readonly property string activeScreen: {
+                    const names = Quickshell.screens.map(s => s.name);
+                    return names.indexOf(pickedScreen) >= 0 ? pickedScreen : (names[0] || "");
+                }
+                readonly property var screenOptions: Quickshell.screens.map(s => {
+                    const hm = Hyprland.monitorFor(s);
+                    const make = ((hm && hm.lastIpcObject ? hm.lastIpcObject.make : "") || "").split(" ")[0];
+                    const name = s.name.startsWith("eDP") ? "Laptop" : (make || s.name);
+                    return { id: s.name, label: name + " (" + s.name + ")" };
+                })
+                readonly property var sp: Settings.islandFor(activeScreen)
+                SettingsRow {
+                    key: "islandScreens"
+                    visible: perScreenGroup.screenOptions.length > 1
+                    label: "Monitor"
+                    detail: "Override how the island looks on one screen"
+                    Segmented {
+                        options: perScreenGroup.screenOptions
+                        current: perScreenGroup.activeScreen
+                        onPicked: id => perScreenGroup.pickedScreen = id
+                    }
+                }
+                SettingsRow {
+                    label: "Style on this screen"
+                    detail: perScreenGroup.sp.overrides.look ? "Custom for " + perScreenGroup.activeScreen : "Follows default above"
+                    Segmented {
+                        options: [{ id: "default", label: "Default" }, { id: "minimal", label: "Minimal" }, { id: "hidden", label: "Hidden" }, { id: "full", label: "Everything" }]
+                        current: perScreenGroup.sp.overrides.look || "default"
+                        onPicked: id => Settings.setIslandScreen(perScreenGroup.activeScreen, "look", id)
+                    }
+                }
+                SettingsRow {
+                    label: "Shape on this screen"
+                    detail: perScreenGroup.sp.overrides.shape ? "Custom for " + perScreenGroup.activeScreen : "Follows default shape"
+                    Segmented {
+                        options: [{ id: "default", label: "Default" }, { id: "notch", label: "Notch" }, { id: "floating", label: "Island" }]
+                        current: perScreenGroup.sp.overrides.shape || "default"
+                        onPicked: id => Settings.setIslandScreen(perScreenGroup.activeScreen, "shape", id)
+                    }
+                }
+                SettingsRow {
+                    label: "Separate pills on this screen"
+                    detail: perScreenGroup.sp.overrides.split ? "Custom for " + perScreenGroup.activeScreen : "Follows default pills"
+                    Segmented {
+                        options: [{ id: "default", label: "Default" }, { id: "on", label: "On" }, { id: "off", label: "Off" }]
+                        current: perScreenGroup.sp.overrides.split || "default"
+                        onPicked: id => Settings.setIslandScreen(perScreenGroup.activeScreen, "split", id)
+                    }
+                }
+                SettingsRow {
+                    label: "Live activities on this screen"
+                    detail: perScreenGroup.sp.activities === "focused" ? "Shown only while this screen has focus"
+                          : perScreenGroup.sp.activities === "quiet" ? "Only urgent alerts, privacy dots and panels"
+                          : "Music, agents and news shown at rest"
+                    Segmented {
+                        options: [{ id: "all", label: "All" }, { id: "focused", label: "Focused" }, { id: "quiet", label: "Quiet" }]
+                        current: perScreenGroup.sp.activities
+                        onPicked: id => Settings.setIslandScreen(perScreenGroup.activeScreen, "activities", id === "all" ? "default" : id)
+                    }
+                }
+                SettingsRow {
+                    visible: perScreenGroup.sp.customized
+                    label: "Reset " + perScreenGroup.activeScreen
+                    detail: "Follow the global island settings again"
+                    Button {
+                        height: Theme.sp(30)
+                        size: Theme.tSub
+                        text: "Reset"
+                        onClicked: Settings.resetIslandScreen(perScreenGroup.activeScreen)
+                    }
+                }
+            }
+            SettingsGroup {
                 title: "Screen recording"
                 SettingsRow {
                     key: "recordControls"

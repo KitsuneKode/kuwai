@@ -47,7 +47,7 @@ Item {
     property bool atRest: true
     property string activity: ""
 
-    readonly property bool on: Settings.islandSplit
+    readonly property bool on: (bar && bar.splitOn !== undefined ? bar.splitOn : Settings.islandSplit) && (!bar || bar.activitiesShown !== false)
     readonly property var player: bar.player
     FontMetrics { id: pillMetrics; font.family: Theme.fontText; font.pixelSize: Theme.tBody * Theme.textScale }
     readonly property real ph: Math.max(h - 6, pillMetrics.height + Theme.s2 + 2)

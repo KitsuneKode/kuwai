@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import "settingsSchema.js" as Contract
 import "settingsState.mjs" as SettingsState
+import "islandScreens.mjs" as IslandScreens
 
 Singleton {
     id: root
@@ -56,6 +57,21 @@ Singleton {
     readonly property bool clipPinsFirst: value("clipPinsFirst")
     readonly property string islandRest: value("islandRest")
     readonly property bool islandTucked: value("islandTucked")
+    readonly property var islandScreens: value("islandScreens")
+    function islandFor(screenName) {
+        return IslandScreens.resolve(screenName, {
+            islandRest: islandRest,
+            islandTucked: islandTucked,
+            islandStyle: islandStyle,
+            islandSplit: islandSplit
+        }, islandScreens);
+    }
+    function setIslandScreen(screenName, field, val) {
+        return set("islandScreens", IslandScreens.setOverride(islandScreens, screenName, field, val));
+    }
+    function resetIslandScreen(screenName) {
+        return set("islandScreens", IslandScreens.clearScreen(islandScreens, screenName));
+    }
     readonly property string screensaverWhen: value("screensaverWhen")
     readonly property int screensaverMins: value("screensaverMins")
     readonly property string screensaverStyle: value("screensaverStyle")

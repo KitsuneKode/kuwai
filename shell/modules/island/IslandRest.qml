@@ -49,8 +49,13 @@ Item {
     readonly property bool takeover: ["auth", "update", "vox", "meet", "rec", "timer", "shazam", "moment"].indexOf(activity) >= 0
     // A live activity has the stage: the other activities step aside (it sat
     // between a ring and its own value); privacy dots and warnings stay.
+    readonly property string restMode: bar && bar.restMode !== undefined ? bar.restMode : Settings.islandRest
+    readonly property bool tuckedHere: bar && bar.tucked !== undefined ? bar.tucked : Settings.islandTucked
+    readonly property bool splitHere: bar && bar.splitOn !== undefined ? bar.splitOn : Settings.islandSplit
+    readonly property bool activitiesHere: bar && bar.activitiesShown !== undefined ? bar.activitiesShown : true
+    readonly property bool urgentActivity: activity === "auth" || activity === "vox" || activity === "rec"
     readonly property bool stageTaken: compact && !mini
-    readonly property bool wantCompact: (Settings.islandRest === "minimal" || Settings.islandTucked || (Settings.islandRest === "auto" && takeover))
+    readonly property bool wantCompact: (restMode === "minimal" || tuckedHere || (restMode === "auto" && takeover))
                                     && !Island.peek && !bar.near && !bar.recHold && (!bar.hovered || bar.holdCompact)
     property bool compact: wantCompact
     property real detail: 1
@@ -89,15 +94,17 @@ Item {
         if (!mini || helloFocus) return [];
         const want = [];
         if (privacyOn) want.push("privacy");
-        const t3 = T3Code.total > 0 && !musicSides && !Settings.islandSplit;
-        if (t3 && T3Code.waiting > 0) want.push("t3");
-        if (leadSys.any && !Settings.islandSplit) want.push("sys");
-        if (t3 && T3Code.waiting === 0) want.push("t3");
-        if (Meeting.active) want.push("meet");
-        if (soonText !== "") want.push("soon");
-        if (Notifs.missed.length > 0) want.push("missed");
+        if (activitiesHere) {
+            const t3 = T3Code.total > 0 && !musicSides && !splitHere;
+            if (t3 && T3Code.waiting > 0) want.push("t3");
+            if (leadSys.any && !splitHere) want.push("sys");
+            if (t3 && T3Code.waiting === 0) want.push("t3");
+            if (Meeting.active) want.push("meet");
+            if (soonText !== "") want.push("soon");
+            if (Notifs.missed.length > 0) want.push("missed");
+        }
         if (!!Display.hdrOn[bar.screenName]) want.push("hdr");
-        if (Caffeine.on && Caffeine.news && !Settings.islandSplit) want.push("caffeine");
+        if (activitiesHere && Caffeine.on && Caffeine.news && !splitHere) want.push("caffeine");
         return want;
     }
     readonly property var miniShown: miniMarks.slice(0, markBudget)
@@ -122,7 +129,7 @@ Item {
     // Split island (capsules either side): the time is the centre the
     // capsules balance around, so a one-sided mark mirrors too (the "•" of
     // something missed pushed the time left of the screen's middle).
-    readonly property bool miniBoth: (miniL > 0 && miniR > 0 || Settings.islandSplit && (miniL > 0 || miniR > 0)) && !musicSides
+    readonly property bool miniBoth: (miniL > 0 && miniR > 0 || splitHere && (miniL > 0 || miniR > 0)) && !musicSides
     readonly property real miniLeft: miniBoth ? Math.max(miniL, miniR) : miniL
     readonly property real miniRight: miniBoth ? Math.max(miniL, miniR) : miniR
     readonly property real miniCore: clock.width + (soonText ? soonLabel.implicitWidth + 12 : 0)
@@ -173,8 +180,8 @@ Item {
     readonly property bool joined: !compact && ["update", "meet", "auth", "timer"].indexOf(activity) >= 0
     // Paused a while (10 min): the music leaves the notch until it plays
     // again (a dim cover and a still waveform sat there all afternoon).
-    readonly property bool musicInPill: Settings.islandSplit && (!!bar.mediaAside || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
-    readonly property bool restMusic: bar.player && Settings.restMedia && !!Media.active && !musicInPill && (Media.playing || !pauseStale)
+    readonly property bool musicInPill: splitHere && (!!bar.mediaAside || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
+    readonly property bool restMusic: activitiesHere && bar.player && Settings.restMedia && !!Media.active && !musicInPill && (Media.playing || !pauseStale)
     property bool pauseStale: false
     Timer { id: pauseStaleT; interval: 600000; onTriggered: rest.pauseStale = true }
     Connections {
@@ -246,9 +253,10 @@ Item {
     readonly property string activity: DictationLive.hosts && DictationLive.phase === "do-ask" ? "vox"
         : Island.authPending ? "auth"
         : DictationLive.inIsland && !(!!Moments.now && Moments.now === DictationLive.keptMoment) ? "vox"
+        : recDot ? "rec"
+        : !activitiesHere ? ""
         : Moments.now ? "moment"
         : Meeting.active ? "meet"
-        : recDot ? "rec"
         : Timers.next ? "timer"
         : Updates.running ? "update"
         : (Activities.shazamListening || Activities.shazamFound) ? "shazam"
@@ -372,13 +380,13 @@ Item {
          : mini ? clock.x - 12 - leftW
          : 0
       spacing: 10
-    SysMarks { id: leadSys; opacity: rest.detail; bar: rest.bar; updateOffStage: Updates.running && rest.activity !== "update"; visible: rest.mini && any && !rest.helloFocus && !Settings.islandSplit && rest.shows("sys"); anchors.verticalCenter: parent.verticalCenter }
+    SysMarks { id: leadSys; opacity: rest.detail; bar: rest.bar; updateOffStage: Updates.running && rest.activity !== "update"; visible: rest.mini && any && !rest.helloFocus && rest.activitiesHere && !rest.splitHere && rest.shows("sys"); anchors.verticalCenter: parent.verticalCenter }
     // Mini notch, T3 at work: its name leads the time in its state's colour;
     // which threads, and how many, is the hover's job (rule 1).
     RestMark {
         id: t3word
         opacity: rest.detail
-        visible: rest.mini && T3Code.total > 0 && !rest.helloFocus && !rest.musicSides && !Settings.islandSplit && rest.shows("t3")
+        visible: rest.mini && T3Code.total > 0 && !rest.helloFocus && !rest.musicSides && rest.activitiesHere && !rest.splitHere && rest.shows("t3")
         anchors.verticalCenter: parent.verticalCenter
         wordmark: "T3"
         tone: T3Code.waiting > 0 ? Theme.orange : Theme.cyan
@@ -647,7 +655,7 @@ Item {
         opacity: rest.detail
         // Not during a moment: its words run through the middle (they overlapped).
         // (Split island: T3 has its own pill beside the island instead.)
-        visible: rest.stageTaken && T3Code.total > 0 && !rest.momentUnified && !rest.helloFocus && rest.activity !== "moment" && !Settings.islandSplit
+        visible: rest.stageTaken && T3Code.total > 0 && !rest.momentUnified && !rest.helloFocus && rest.activity !== "moment" && rest.activitiesHere && !rest.splitHere
         x: Math.round(t3x.value)
         Spring { id: t3x; tier: t3x.target >= t3x.value ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.3; target: (rest.width - t3centre.width) / 2; Component.onCompleted: settle() }
         anchors.verticalCenter: parent.verticalCenter
@@ -779,12 +787,12 @@ Item {
         }
     }
     readonly property bool statusAny: Settings.restStatus && (
-        ((T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !Settings.islandSplit && rest.shows("t3"))
-        || (Notifs.missed.length > 0 && rest.shows("missed"))
-        || (agents.list.length > 0 && !rest.stageTaken && !Settings.islandSplit)
-        || (!rest.mini && trailSys.any && !Settings.islandSplit && !(rest.compact && rest.activity === "moment"))
+        (rest.activitiesHere && (T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !rest.splitHere && rest.shows("t3"))
+        || (rest.activitiesHere && Notifs.missed.length > 0 && rest.shows("missed"))
+        || (rest.activitiesHere && agents.list.length > 0 && !rest.stageTaken && !rest.splitHere)
+        || (rest.activitiesHere && !rest.mini && trailSys.any && !rest.splitHere && !(rest.compact && rest.activity === "moment"))
         || (!!Display.hdrOn[rest.bar.screenName] && rest.shows("hdr"))
-        || (Caffeine.on && !Settings.islandSplit && (rest.mini ? rest.shows("caffeine") : !rest.compact || Caffeine.news))
+        || (rest.activitiesHere && Caffeine.on && !rest.splitHere && (rest.mini ? rest.shows("caffeine") : !rest.compact || Caffeine.news))
         || rest.miniHeld.length > 0
         || !rest.compact
     )
@@ -799,7 +807,7 @@ Item {
         // Rest on it: the T3 panel (threads, who's waiting). Click: T3 Code.
         RestMark {
             id: t3mark
-            visible: (T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !Settings.islandSplit && rest.shows("t3") && !t3word.visible
+            visible: rest.activitiesHere && (T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !rest.splitHere && rest.shows("t3") && !t3word.visible
             anchors.verticalCenter: parent.verticalCenter
             wordmark: "T3"
             tone: T3Code.waiting > 0 ? Theme.orange : Agents.t3FailedCount > 0 && T3Code.running === 0 ? Theme.red : Theme.cyan
@@ -831,13 +839,13 @@ Item {
         // Agents at work (kittymux): their marks, stacked (AgentStack).
         AgentStack {
             id: agents
-            visible: list.length > 0 && !rest.stageTaken && !Settings.islandSplit
+            visible: rest.activitiesHere && list.length > 0 && !rest.stageTaken && !rest.splitHere
             anchors.verticalCenter: parent.verticalCenter
             bar: rest.bar
         }
         // System news (updates, a warning): trailing here, leading in the
         // mini notch (leadSys) so the two sides balance.
-        SysMarks { id: trailSys; bar: rest.bar; quiet: rest.stageTaken; updateOffStage: Updates.running && rest.activity !== "update"; visible: !rest.mini && any && !Settings.islandSplit && !(rest.compact && rest.activity === "moment"); anchors.verticalCenter: parent.verticalCenter }
+        SysMarks { id: trailSys; bar: rest.bar; quiet: rest.stageTaken; updateOffStage: Updates.running && rest.activity !== "update"; visible: rest.activitiesHere && !rest.mini && any && !rest.splitHere && !(rest.compact && rest.activity === "moment"); anchors.verticalCenter: parent.verticalCenter }
         // This screen is in HDR right now (an HDR film or game switched it):
         // a small label, so you can see it engaged; gone when it switches back.
         Label {
@@ -857,7 +865,7 @@ Item {
         }
         Icon {
             id: caffeineIcon
-            visible: Caffeine.on && !Settings.islandSplit && (rest.mini ? rest.shows("caffeine") : !rest.compact || Caffeine.news)
+            visible: rest.activitiesHere && Caffeine.on && !rest.splitHere && (rest.mini ? rest.shows("caffeine") : !rest.compact || Caffeine.news)
             anchors.verticalCenter: parent.verticalCenter
             name: "coffee"; size: Theme.sp(Theme.tSub)
             active: true

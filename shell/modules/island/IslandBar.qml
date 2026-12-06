@@ -58,7 +58,11 @@ Scope {
             readonly property string screenName: modelData ? modelData.name : screen ? screen.name : (Quickshell.screens[0] ? Quickshell.screens[0].name : "")
             // The dynamic island floats below the edge (the reference); the
             // notch hangs from it (Settings → Bar & Island → Shape).
-            readonly property bool notch: Settings.islandStyle === "notch"
+            readonly property var screenPrefs: Settings.islandFor(screenName)
+            readonly property bool notch: screenPrefs.notch
+            readonly property string restMode: screenPrefs.rest
+            readonly property bool splitOn: screenPrefs.split
+            readonly property bool activitiesShown: screenPrefs.activities === "all" || (screenPrefs.activities === "focused" && focusedHere)
             readonly property int restH: Math.max(34, Theme.sp(28))
             readonly property real restW: restRow.implicitWidth + 32
             readonly property int top: notch ? 0 : 6
@@ -70,9 +74,9 @@ Scope {
             readonly property bool showBar: Settings.bar === "island"
             // Tucked (Settings.islandTucked): no reserved strip; out only while
             // something is alive here or you're near it.
-            readonly property bool tucked: showBar && Settings.islandTucked
+            readonly property bool tucked: showBar && screenPrefs.tucked
             readonly property bool outNow: !tucked || panelHere || notchMenuOpen || bannerHere || peekHere || deviceHere || grown || near || hovered
-                                           || (Island.peek && Island.peekScreen === screenName) || restRow.activity !== ""
+                                           || (Island.peek && Island.peekScreen === screenName) || (activitiesShown && restRow.activity !== "") || restRow.urgentActivity
                                            || Notifs.missedUrgent
             // Anything missed used to hold a hidden island out until you opened
             // the center: nearly every notification has an action, so Hidden
@@ -334,7 +338,7 @@ Scope {
             property bool near: false
             Item {
                 id: nearStrip
-                visible: win.proximityAvailable && (Settings.islandRest === "minimal" || win.tucked)
+                visible: win.proximityAvailable && (win.restMode === "minimal" || win.tucked)
                 width: Math.max(win.zoneW + 160, 360); height: 4
                 x: Math.round((win.width - width) / 2); y: 0
                 HoverHandler { id: nearHover; enabled: nearStrip.visible; onHoveredChanged: { win.dwellRetries = 0; if (hovered) { nearOff.stop(); nearDwell.restart(); } else { nearDwell.stop(); if (win.near) win.fold(450); } } }
@@ -362,7 +366,7 @@ Scope {
             // (services/proximity.js). Out: 20 px of slack, then the fold
             // (150 ms when leaving fast, 450 ms drifting away).
             readonly property bool proximityAvailable: showBar && !screenFullscreen && !Saver.showing && !Saver.locked && !Saver.screensOff
-            readonly property bool wantsProximity: proximityAvailable && Settings.islandProximity && (Settings.islandRest === "minimal" || tucked || (Settings.islandRest === "auto" && restRow.compact) || near) && !hovered
+            readonly property bool wantsProximity: proximityAvailable && Settings.islandProximity && ((typeof restMode !== "undefined" ? restMode : Settings.islandRest) === "minimal" || tucked || ((typeof restMode !== "undefined" ? restMode : Settings.islandRest) === "auto" && restRow.compact) || near) && !hovered
             property bool proximitySubscribed: false
             property bool pointerReady: false
             function syncPointerRequest() {
@@ -424,7 +428,7 @@ Scope {
             }
             // Shown by nearing, the island grows only once the pointer comes
             // down onto it, not while it rests on the screen's edge.
-            readonly property bool edgeOnly: (win.tucked || Settings.islandRest === "minimal") && frameHover.hovered && frameHover.point.position.y < 6
+            readonly property bool edgeOnly: (win.tucked || win.restMode === "minimal") && frameHover.hovered && frameHover.point.position.y < 6
 
             property bool armed: false
             property int armSeq: 0
@@ -495,7 +499,7 @@ Scope {
                 }
             }
             readonly property bool hoverFull: Settings.hoverView === "full" || full || peeked
-            readonly property bool restIsGlance: (Settings.islandRest === "minimal" || tucked) && Settings.hoverView === "glance" && proximityAvailable
+            readonly property bool restIsGlance: (win.restMode === "minimal" || tucked) && Settings.hoverView === "glance" && proximityAvailable
             // Back to a glance next time, but only once the island has folded:
             // reset at once, the full view took the glance's size on its way
             // out and its sides squashed over the middle.
@@ -1016,9 +1020,9 @@ Scope {
             // used until another starts playing; pausing no longer swaps it).
             readonly property var player: Media.active
             property bool mediaDetached: false
-            readonly property bool mediaAside: IslandGestures.mediaAside({ split: Settings.islandSplit, detached: mediaDetached, focused: focusedHere })
-            readonly property bool canAttachMedia: IslandGestures.canAttachMedia({ split: Settings.islandSplit, detached: mediaDetached, focused: focusedHere })
-            function detachMedia() { if (Settings.islandSplit) mediaDetached = true; }
+            readonly property bool mediaAside: IslandGestures.mediaAside({ split: splitOn, detached: mediaDetached, focused: focusedHere })
+            readonly property bool canAttachMedia: IslandGestures.canAttachMedia({ split: splitOn, detached: mediaDetached, focused: focusedHere })
+            function detachMedia() { if (splitOn) mediaDetached = true; }
             function attachMedia() {
                 if (!canAttachMedia) return false;
                 mediaDetached = false;
@@ -1028,14 +1032,14 @@ Scope {
             Timer {
                 id: mediaFold
                 interval: IslandGestures.MEDIA_FOLD_MS
-                running: IslandGestures.mediaFolds({ split: Settings.islandSplit, focused: win.focusedHere, onStage: win.mediaOnStage,
+                running: IslandGestures.mediaFolds({ split: win.splitOn, focused: win.focusedHere, onStage: win.mediaOnStage,
                     hovered: win.hovered, panel: win.panelHere, grown: win.grown, stale: win.mediaPauseStale })
                 onTriggered: win.detachMedia()
             }
             onPlayerChanged: if (!player) mediaDetached = false
             onMediaDetachedChanged: if (mediaDetached) split.musicHiddenKey = ""
             onMediaPauseStaleChanged: if (mediaPauseStale) mediaDetached = false
-            Connections { target: Settings; function onIslandSplitChanged() { if (!Settings.islandSplit) win.mediaDetached = false; } }
+            onSplitOnChanged: if (!splitOn) win.mediaDetached = false
             readonly property bool mediaPauseStale: restRow.pauseStale
             readonly property bool splitHasHidden: split.hasHidden
             readonly property int splitHiddenCount: Math.max(split.hiddenCount, Island.rehearseHiddenMarks.length)
@@ -1056,7 +1060,7 @@ Scope {
                     mediaOnStage: mediaOnStage,
                     mediaDetached: mediaDetached,
                     canAttach: !!canAttachMedia,
-                    splitOn: Settings.islandSplit,
+                    splitOn: splitOn,
                     swipeThreshold: Theme.swipeThreshold,
                     swipeFlick: Theme.swipeFlick
                 });

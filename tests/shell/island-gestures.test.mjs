@@ -100,9 +100,9 @@ describe("islandGestures", () => {
         expect(bar).toMatch(/interval: IslandGestures\.MEDIA_FOLD_MS/);
         expect(bar).toMatch(/running: IslandGestures\.mediaFolds\(/);
         expect(bar).toMatch(/onTriggered: win\.detachMedia\(\)/);
-        expect(bar).toMatch(/readonly property bool mediaAside: IslandGestures\.mediaAside\(\{ split: Settings\.islandSplit, detached: mediaDetached, focused: focusedHere \}\)/);
+        expect(bar).toMatch(/readonly property bool mediaAside: IslandGestures\.mediaAside\(\{ split: splitOn, detached: mediaDetached, focused: focusedHere \}\)/);
         const rest = readFileSync(resolve(root, "shell/modules/island/IslandRest.qml"), "utf8");
-        expect(rest).toMatch(/musicInPill: Settings\.islandSplit && \(!!bar\.mediaAside/);
+        expect(rest).toMatch(/musicInPill: splitHere && \(!!bar\.mediaAside/);
         expect(rest).toMatch(/!bar\.mediaAside \? "media"/);
         const split = readFileSync(resolve(root, "shell/modules/island/IslandSplit.qml"), "utf8");
         expect(split).toMatch(/mergeable: !!split\.bar\.canAttachMedia/);

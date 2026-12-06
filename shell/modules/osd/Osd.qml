@@ -646,7 +646,7 @@ Scope {
         anchors.top: true
         // With the island bar, the HUD is the island growing: same place, same black.
         readonly property bool inIsland: Settings.bar === "island"
-        readonly property bool notch: inIsland && Settings.islandStyle !== "floating"
+        readonly property bool notch: inIsland && Settings.islandFor(shownScreen ? shownScreen.name : "").notch
         // The island's own width on this screen: the HUD starts as the island.
         readonly property real islandW: (Island.restShapes[shownScreen ? shownScreen.name : ""] ? Island.restShapes[shownScreen.name].w : 0) || Island.restWidths[shownScreen ? shownScreen.name : ""] || 220
         margins.top: inIsland ? 0 : Theme.barGap
