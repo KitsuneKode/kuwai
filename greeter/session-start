@@ -1,4 +1,5 @@
 #!/bin/sh
+[ -t 1 ] && printf '\033[2J\033[3J\033[H\033[?25l'
 if command -v systemd-cat >/dev/null 2>&1 && [ -S /run/systemd/journal/stdout ]; then
     printf 'kuwai-handoff %s user-session-exec\n' "${KUWAI_HANDOFF_ID:-unknown}" | systemd-cat -t kuwai-session
 fi

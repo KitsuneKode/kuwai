@@ -41,7 +41,7 @@ ShellRoot {
     // The session, without the terminal in between: clear tty1 and hide its
     // cursor, and preserve startup diagnostics in the journal without
     // flashing compositor output between the login screen and desktop.
-    readonly property string session: Quickshell.env("KUWAI_SESSION") || "exec '" + (Quickshell.shellDir + "/../session-start").replace(/'/g, "'\\''") + "'"
+    readonly property string session: Quickshell.env("KUWAI_SESSION") || (Quickshell.shellDir + "/../session-start")
     readonly property string greeterStart: Quickshell.shellDir + "/../start"
     readonly property string handoffId: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)
     function trace(phase) { console.info("kuwai-handoff", root.handoffId, phase); }

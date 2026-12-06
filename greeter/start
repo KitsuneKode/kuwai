@@ -33,7 +33,10 @@ run_face() {
         echo "kuwai greeter: missing login account" >&2
         return 1
     fi
-    HOME="$ROOT/home" \
+    DBUS_SESSION_BUS_ADDRESS="" \
+        NO_AT_BRIDGE=1 \
+        MALLOC_CONF="${MALLOC_CONF:-narenas:2,tcache_max:4096,background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0,thp:never}" \
+        HOME="$ROOT/home" \
         XDG_CONFIG_HOME="$ROOT/home/.config" \
         XDG_STATE_HOME="$run/state" \
         XDG_CACHE_HOME="$run/cache" \

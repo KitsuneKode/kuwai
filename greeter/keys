@@ -28,22 +28,50 @@ case "$out" in
 esac
 
 command -v ddcutil >/dev/null || exit 0
-exec 9>"$run/ddc.lock"
-flock -n 9 || exit 0
-[ -s "$run/ddc-map" ] || ddcutil detect --terse 2>/dev/null | awk '
-    /^Display/ { ok = 1; bus = "" } /^Invalid/ { ok = 0 }
-    ok && /I2C bus:/ { sub(/.*i2c-/, ""); bus = $0 }
-    ok && /DRM.connector:/ { c = $NF; sub(/^card[0-9]+-/, "", c); if (bus != "") print c, bus }
-' >"$run/ddc-map"
+exec 9>"$run/ddc-state.lock"
+flock 9 || exit 0
+if [ ! -s "$run/ddc-map" ]; then
+    ddcutil detect --terse 2>/dev/null | awk '
+        /^Display/ { ok = 1; bus = "" } /^Invalid/ { ok = 0 }
+        ok && /I2C bus:/ { sub(/.*i2c-/, ""); bus = $0 }
+        ok && /DRM.connector:/ { c = $NF; sub(/^card[0-9]+-/, "", c); if (bus != "") print c, bus }
+    ' >"$run/ddc-map"
+fi
 bus=$(awk -v o="$out" '$1 == o { print $2; exit }' "$run/ddc-map")
 [ -n "$bus" ] || exit 0
-set -- $(ddcutil --bus "$bus" getvcp 10 --terse 2>/dev/null)
-cur=${4:-}; max=${5:-}
+cur_file="$run/ddc-cur-$bus"
+tgt_file="$run/ddc-target-$bus"
+cur=
+max=
+if [ -r "$cur_file" ]; then
+    read -r cur max <"$cur_file" || true
+fi
+case "$cur$max" in
+    ""|*[!0-9]*)
+        set -- $(ddcutil --bus "$bus" getvcp 10 --terse 2>/dev/null)
+        cur=${4:-}; max=${5:-}
+        ;;
+esac
 case "$cur$max" in ""|*[!0-9]*) exit 0 ;; esac
 [ "$max" -gt 0 ] || exit 0
 step=$(( (max * 5 + 50) / 100 )); [ "$step" -ge 1 ] || step=1
 if [ "$sign" = + ]; then new=$((cur + step)); else new=$((cur - step)); fi
 [ "$new" -gt "$max" ] && new=$max
 [ "$new" -lt 0 ] && new=0
-ddcutil --bus "$bus" --noverify setvcp 10 "$new" >/dev/null 2>&1 \
-    && printf '%s %s\n' "$out" "$(( (new * 100 + max / 2) / max ))" >"$run/brightness"
+printf '%s %s\n' "$new" "$max" >"$cur_file"
+printf '%s\n' "$new" >"$tgt_file"
+printf '%s %s\n' "$out" "$(( (new * 100 + max / 2) / max ))" >"$run/brightness"
+exec 9>&-
+
+(
+    exec 8>"$run/ddc-apply-$bus.lock"
+    flock -n 8 || exit 0
+    last=""
+    while :; do
+        want=$(cat "$tgt_file" 2>/dev/null)
+        case "$want" in ""|*[!0-9]*) break ;; esac
+        [ "$want" = "$last" ] && break
+        ddcutil --bus "$bus" --noverify --sleep-multiplier 0.4 setvcp 10 "$want" >/dev/null 2>&1 || break
+        last=$want
+    done
+) </dev/null >/dev/null 2>&1 &

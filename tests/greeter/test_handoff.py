@@ -80,3 +80,41 @@ def test_qml_keeps_lock_until_launch_ack_and_keeps_cover_without_wallpaper():
     assert "root.locked = false" not in handoff
     assert "Greetd.launch([root.session]" in handoff
     assert "visible: coverWall.status" not in source
+
+
+def test_qml_session_command_works_with_and_without_source_profile(greeter):
+    root, env, trace, _ = greeter
+    source = (REPO / "shell/greeter.qml").read_text()
+    line = next(l for l in source.splitlines() if "readonly property string session:" in l)
+    assert "exec '" not in line and 'exec "' not in line
+    assert '+ "/../session-start"' in line
+    shell_dir = root / "shell"
+    shell_dir.mkdir()
+    cmd = f"{shell_dir}/../session-start"
+    cfg = Path(env["HOME"]) / ".config/hypr/hyprland.lua"
+    cfg.parent.mkdir(parents=True)
+    cfg.touch()
+    direct = subprocess.run([cmd], env=env, capture_output=True, timeout=5)
+    assert direct.returncode == 0, direct.stderr
+    profiled = subprocess.run(["/bin/sh", "-c", f"exec {cmd}"], env=env, capture_output=True, timeout=5)
+    assert profiled.returncode == 0, profiled.stderr
+    assert trace.read_text().splitlines() == [f"session -- --config {cfg}", f"session -- --config {cfg}"]
+
+
+def test_compositor_start_keeps_hyprland_logs_off_tty_and_disables_dbus(greeter):
+    root, env, trace, stub = greeter
+    stub("systemd-cat", 'shift 2; if [ "$#" -gt 0 ]; then exec "$@" >/dev/null 2>&1; else cat >/dev/null; fi')
+    stub(
+        "Hyprland",
+        'printf "ASCII BANNER\\n"; printf "dbus=%s\\n" "${DBUS_SESSION_BUS_ADDRESS:-unset}" >>"$TRACE"; "$FIXTURE_ROOT/start"',
+    )
+    stub("qs", '"$FIXTURE_ROOT/start" --handoff')
+    env["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/run/user/940/bus"
+    result = subprocess.run([root / "compositor-start"], env=env, capture_output=True, timeout=10)
+    assert result.returncode == 0, result.stderr
+    assert b"ASCII BANNER" not in result.stdout
+    assert b"ASCII BANNER" not in result.stderr
+    assert trace.read_text().splitlines() == ["dbus=unset"]
+    lua = (REPO / "greeter/hyprland.lua").read_text()
+    assert "xwayland = { enabled = false }" in lua
+    assert "disable_watchdog_warning = true" in lua

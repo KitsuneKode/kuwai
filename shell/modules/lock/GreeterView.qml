@@ -131,7 +131,7 @@ Item {
             anchors.fill: parent
             visible: view.f > 0.01
             opacity: view.f
-            layer.enabled: true
+            layer.enabled: visible
             layer.smooth: true
             Image {
                 id: wallSmall
