@@ -77,7 +77,15 @@ export function withLive(list, live) {
     }
     return src.map(d => {
         const l = d && by.get(d.mount);
-        return l ? Object.assign({}, d, { total: count(l.total), used: count(l.used), free: count(l.free), pct: Math.min(100, maybe(l.use) ?? 0) }) : d;
+        if (!l) return d;
+        const total = count(l.total);
+        const pct = Math.min(100, maybe(l.use) ?? 0);
+        const limit = maybe(d.limit);
+        const perWeek = count(d.perWeek);
+        const days = limit !== null && perWeek > 0 && total > 0
+            ? (pct >= limit ? 0 : Math.round((((limit - pct) / 100) * total) / (perWeek / 7)))
+            : d.days;
+        return Object.assign({}, d, { total, used: count(l.used), free: count(l.free), pct, days });
     });
 }
 

@@ -102,6 +102,8 @@ describe("the minute's reading over the hourly report", () => {
   test("freeing space below the limit turns it back the next minute", () => {
     const r = Disk.rows(Disk.withLive([today[1]], [{ mount: "/home/k/Depot", use: 70, free: 6e10, total: 2.13e11, used: 1.5e11 }]));
     expect(r[0].state).toBe("soon");
+    const freed = Disk.rows(Disk.withLive([disk({ pct: 72, limit: 75, perWeek: 7 * GB, days: 3 })], [{ mount: "/", use: 55, free: 8e10, total: 194 * GB, used: 106 * GB }]));
+    expect(freed[0].state).toBe("ok");
   });
 });
 

@@ -265,7 +265,7 @@ Singleton {
         // measured; the same script, the token still read from its 0600 file
         // and sent only as a header), node otherwise.
         command: ["setpriv", "--pdeathsig", "KILL", "--", "sh", "-c",
-                  'command -v bun >/dev/null 2>&1 && exec bun "$1" --watch; exec node "$1" --watch', "kuwai-usage", root.bin]
+                  'ionice -c 3 -p $$ 2>/dev/null; chrt --idle -p 0 $$ 2>/dev/null || renice -n 15 -p $$ >/dev/null 2>&1; command -v bun >/dev/null 2>&1 && exec bun "$1" --watch; exec node "$1" --watch', "kuwai-usage", root.bin]
         property real since: 0
         onStarted: { root.alive = true; since = Date.now(); }
         onExited: {

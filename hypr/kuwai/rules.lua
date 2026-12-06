@@ -137,7 +137,7 @@ layer({ name = "xray-default", match = { namespace = "negative:^(glass-osd|kuwai
 layer({ name = "kuwai-glass", match = { namespace = "^kuwai-.*$" }, blur = true, ignore_alpha = 0.3, xray = false, no_anim = true })
 layer({ name = "kuwai-island-shape", match = { namespace = "^kuwai-(island|islandbar|osd|auth)$" }, ignore_alpha = 0.75 })
 layer({ name = "kuwai-toasts", match = { namespace = "^kuwai-notifs$" }, ignore_alpha = 0.7 })
-layer({ name = "kuwai-saver", match = { namespace = "^kuwai\\.(screensaver|saver-film|fade|goodbye|unlock)$" }, no_anim = true })
+layer({ name = "kuwai-saver", match = { namespace = "^kuwai\\.(screensaver|saver-film|fade|goodbye|unlock|restart-cover)$" }, no_anim = true })
 layer({ name = "kuwai-wallpaper", match = { namespace = "^kuwai\\.(wallpaper|pond)$" }, no_anim = true })
 layer({ name = "kuwai-wallfx", match = { namespace = "^kuwai\\.wallfx$" }, no_anim = true })
 layer({ name = "kuwai-auth-private", match = { namespace = "^kuwai-auth$" }, no_screen_share = true })
@@ -153,7 +153,7 @@ layer({ name = "vicinae-fast", match = { namespace = "^vicinae$" }, no_anim = tr
 layer({ name = "notifications", match = { namespace = "^(notifications|swaync-notification-window|swaync-control-center|shell:notifications)$" }, blur = true, ignore_alpha = 0.69, animation = "slide right" })
 layer({ name = "kittymux-panel", match = { namespace = "^kittymux-panel$" }, animation = "slide left" })
 layer({ name = "reaper-glass", match = { namespace = "^reaper-(pill|toast|pin|pins-tray|annotate|scroll)$" }, blur = true, blur_popups = true, ignore_alpha = 0.25, xray = false, no_anim = true })
-layer({ name = "reaper-freeze", match = { namespace = "^reaper-freeze$" }, no_anim = true, blur = false, xray = false })
+layer({ name = "reaper-freeze", match = { namespace = "^reaper-(freeze|drag)$" }, no_anim = true, blur = false, xray = false })
 layer({ name = "instant", match = { namespace = "^(selection|hyprpicker|walker|overview|anyrun|indicator.*|osk|noanim|quickshell:overview|gtk4-layer-shell|t3-snap-shot)$" }, no_anim = true })
 
 pcall(hl.workspace_rule, { workspace = "special:special", gaps_out = 30 })

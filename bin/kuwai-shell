@@ -212,7 +212,29 @@ start_unit() {
     for pid in $(shell_pids); do [ "$pid" != "$main" ] && kill -9 "$pid" 2>/dev/null; done
     systemctl --user reset-failed "$UNIT" "$BROKEN_UNIT" 2>/dev/null
     MARK=$(mktemp "$RT/kuwai/launch.XXXXXX")
-    trap 'rm -f -- "$MARK"' EXIT
+    local cover_pid="" cover_sock="$RT/kuwai/restart-cover.sock"
+    release_cover() {
+        rm -f -- "$MARK"
+        if [ -n "$cover_pid" ] && kill -0 "$cover_pid" 2>/dev/null; then
+            if [ -S "$cover_sock" ] && command -v python3 >/dev/null 2>&1; then
+                python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.settimeout(0.4); s.connect(sys.argv[1]); s.sendall(b"go\n"); s.close()' "$cover_sock" 2>/dev/null || kill "$cover_pid" 2>/dev/null
+            else
+                kill "$cover_pid" 2>/dev/null
+            fi
+        fi
+        rm -f -- "$cover_sock"
+    }
+    trap release_cover EXIT
+    if [ -n "$main" ] && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -f "$SHELL_DIR/restart-cover.qml" ] && [ "${KUWAI_NO_RESTART_COVER:-0}" != 1 ]; then
+        rm -f -- "$cover_sock"
+        env QSG_RENDER_LOOP=basic qs -p "$SHELL_DIR/restart-cover.qml" >/dev/null 2>&1 </dev/null &
+        cover_pid=$!
+        for _ in $(seq 20); do
+            [ -S "$cover_sock" ] && break
+            kill -0 "$cover_pid" 2>/dev/null || { cover_pid=""; break; }
+            sleep 0.05
+        done
+    fi
     systemctl --user restart "$UNIT"
     local log=""
     for _ in $(seq 60); do
