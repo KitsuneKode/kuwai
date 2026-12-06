@@ -111,6 +111,7 @@ Singleton {
     readonly property bool saverCaffeineOnly: Settings.screensaverWhen === "caffeine"
     readonly property var saverLong: Ladder.longIdle(Settings.screensaverLongMins, steps.saver,
         saverCaffeineOnly ? 0 : steps.lock || steps.lockAnyway, saverCaffeineOnly ? 0 : steps.off)
+    readonly property int lockDimAfter: Ladder.lockDimAt(steps.lockSaver, steps.lockedOff, Settings.screensaverLongMins)
     readonly property string lockSaverText: Ladder.afterText(steps.lockSaver)
     readonly property string lockedOffText: Ladder.afterText(steps.lockedOff)
     readonly property int saverLongAfter: saverLong.action === "clock" ? saverLong.at : 0
@@ -231,6 +232,19 @@ Singleton {
     MediaHold { id: restHold }
     function restTouched() { restHold.release(); }
     readonly property bool lockResting: (lockRest.isIdle || restHold.up) && lockRest.wanted && !Saver.screensOff
+    IdleStep {
+        id: lockDimStep
+        wanted: root.enabled && Saver.locked && root.lockDimAfter > 0
+        after: root.lockDimAfter
+        respectInhibitors: false
+        property bool down: false
+        onIsIdleChanged: {
+            if (isIdle && enabled) { down = true; Dim.down(); }
+            else if (down) { down = false; Dim.up(); }
+        }
+        onEnabledChanged: if (!enabled && down) { down = false; Dim.up(); }
+    }
+    readonly property bool lockDimming: lockDimStep.isIdle && lockDimStep.wanted && !Saver.screensOff
     IdleStep {
         id: lockedOff
         wanted: root.enabled && Saver.locked && root.steps.lockedOff > 0

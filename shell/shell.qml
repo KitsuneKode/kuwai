@@ -82,6 +82,7 @@ ShellRoot {
     NotesPanel {}
     IslandBar {}
     Lock { id: lockMod }
+    LoginArrival {}
     readonly property var _look: Look
     Binding { target: MemLog; property: "locked"; value: lockMod.locked }
     GoodbyeOverlay {}

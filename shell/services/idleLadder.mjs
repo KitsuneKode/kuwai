@@ -183,3 +183,15 @@ export function screensStep(wanted, done) {
     if (wanted) return "off";
     return done ? "on" : "";
 }
+
+export function lockDimAt(lockSaver = 0, lockedOff = 0, longMins = 0) {
+    const saver = secs(lockSaver);
+    const off = secs(lockedOff);
+    if (saver <= 0) return 0;
+    if (off > saver) {
+        const lead = Math.min(30, Math.max(5, Math.floor((off - saver) / 3)));
+        return Math.max(saver + 5, off - lead);
+    }
+    const longSec = secs(longMins) * 60;
+    return longSec > 0 ? saver + longSec : 0;
+}

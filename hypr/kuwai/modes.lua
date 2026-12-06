@@ -100,6 +100,22 @@ end
 
 _G.kuwai = _G.kuwai or {}
 
+local function sync_voxtype_for_gaming(entering)
+	if not K.has("systemctl") then
+		return
+	end
+	if entering then
+		local active = hl.exec_capture and hl.exec_capture("systemctl --user is-active voxtype.service 2>/dev/null") or ""
+		if active:find("active", 1, true) and not active:find("inactive", 1, true) then
+			K.set_state("voxtype_paused_by_gaming", "1")
+			hl.exec_cmd("systemctl --user stop voxtype.service")
+		end
+	elseif K.state["voxtype_paused_by_gaming"] == "1" then
+		K.set_state("voxtype_paused_by_gaming", nil)
+		hl.exec_cmd("systemctl --user start voxtype.service")
+	end
+end
+
 function kuwai.mode(name)
 	if name == nil then
 		return M.current
@@ -114,6 +130,9 @@ function kuwai.mode(name)
 			K.set_state("display", nil)
 			K.set_state("mode_before_display_gaming", nil)
 		end
+		sync_voxtype_for_gaming(false)
+	else
+		sync_voxtype_for_gaming(true)
 	end
 	K.set_state("mode", name)
 	K.notify("Mode: " .. name .. " — " .. (M.describe[name] or ""), 2000)
@@ -128,10 +147,7 @@ function kuwai.mode_toggle(name)
 		return kuwai.mode(back)
 	end
 	K.set_state("mode_before_gaming", M.current)
-	K.set_state("mode", name)
-	K.notify("Mode: " .. name .. " — " .. (M.describe[name] or ""), 2000)
-	hl.dispatch(hl.dsp.reload_config())
-	return name
+	return kuwai.mode(name)
 end
 
 function kuwai.modes()

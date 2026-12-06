@@ -9,6 +9,7 @@ Item {
 
     property bool resting: false
     property bool instant: false
+    readonly property bool dimming: !instant && resting && Idle.lockDimming
     readonly property string clipDir: Quickshell.env("HOME") + "/.local/share/kuwai-data/screensavers"
     readonly property string still: Ladder.lockStill(Settings.screensaverStyle, (Settings.screensaverClip || "") + ".mp4", clipDir, Hyde.lockWallpaper || Hyde.wallpaper)
 
@@ -16,6 +17,11 @@ Item {
     Behavior on level {
         enabled: !rest.instant
         NumberAnimation { duration: rest.resting ? Theme.saverLongFadeMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    }
+    property real longLevel: dimming ? 1 : 0
+    Behavior on longLevel {
+        enabled: !rest.instant
+        NumberAnimation { duration: rest.dimming ? Theme.saverLongFadeMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
     }
     readonly property bool covering: level >= 0.999
     visible: level > 0.001
@@ -32,6 +38,8 @@ Item {
     Binding { target: face.item; property: "showing"; value: rest.resting; when: face.item !== null }
     Binding { target: face.item; property: "zoom"; value: false; when: face.item !== null }
     Binding { target: face.item; property: "locked"; value: true; when: face.item !== null }
+    Binding { target: face.item; property: "longLevel"; value: rest.longLevel; when: face.item !== null }
+    Binding { target: face.item; property: "longDark"; value: rest.longLevel >= 0.999; when: face.item !== null }
 
     Accessible.role: Accessible.Pane
     Accessible.name: "Screen saver"
