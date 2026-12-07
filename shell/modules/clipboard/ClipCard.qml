@@ -134,7 +134,7 @@ Item {
                 id: img
                 visible: card.e && (card.e.kind === "image" || card.e.shot)
                 anchors.fill: parent
-                source: visible ? (card.e.shot ? "file://" + card.e.path : Clipboard.thumb(card.e)) : ""
+                source: visible ? (card.e.shot ? "file://" + (card.e.thumb || card.e.path) : Clipboard.thumb(card.e)) : ""
                 sourceSize: Qt.size(Math.round(face.width * 2), Math.round(face.height * 2))
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true

@@ -5,5 +5,9 @@ Description=Index new screenshots with local OCR
 Type=oneshot
 Nice=15
 IOSchedulingClass=idle
+CPUQuota=40%
+MemoryMax=180M
+Environment=OMP_THREAD_LIMIT=1
+Environment=OPENBLAS_NUM_THREADS=1
 Slice=background.slice
-ExecStart=/bin/sh -c 'R="${KUWAI_ROOT:-%h/.local/share/kuwai}"; exec "$R/bin/kuwai-shots-index" index --limit 8'
+ExecStart=/bin/sh -c 'R="${KUWAI_ROOT:-%h/.local/share/kuwai}"; exec "$R/bin/kuwai-shots-index" index --limit 1'

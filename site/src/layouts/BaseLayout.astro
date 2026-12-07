@@ -119,6 +119,7 @@ const navLinks = [
   <link rel="author" href="/humans.txt">
   <link rel="preload" href="/fonts/Geist-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/PinyonScript-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <script is:inline>
     (() => {
       const root = document.documentElement;
@@ -177,10 +178,14 @@ const navLinks = [
       <div class="foot-about">
         <p>
           Free software under <a class="link" href="https://github.com/KitsuneKode/kuwai/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0-or-later</a>.
-          Geist (SIL OFL) and Phosphor icons (MIT) come bundled; wallpapers don’t, and each theme credits its own in <code>CREDITS.txt</code>.
+          Geist, Pinyon Script (SIL OFL) and Phosphor icons (MIT) come bundled; wallpapers don’t, and each theme credits its own in <code>CREDITS.txt</code>.
           Other marks belong to their owners (<a class="link" href="https://github.com/KitsuneKode/kuwai/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer">NOTICE.md</a>).
         </p>
-        <button type="button" class="btn btn-ghost btn-compact foot-still" data-still-toggle aria-pressed="false" hidden>Still</button>
+        <div class="foot-actions">
+          <a class="btn btn-ghost btn-compact" href={repo} target="_blank" rel="noopener noreferrer">★ Star on GitHub</a>
+          <a class="btn btn-ghost btn-compact" href="https://buymeacoffee.com/kitsunekode" target="_blank" rel="noopener noreferrer">☕ Buy a coffee</a>
+          <button type="button" class="btn btn-ghost btn-compact foot-still" data-still-toggle aria-pressed="false" hidden>Still</button>
+        </div>
       </div>
       <div>
         <h2>Home</h2>
@@ -207,6 +212,8 @@ const navLinks = [
         <h2>Follow</h2>
         <ul>
           <li><a href="https://github.com/KitsuneKode/kuwai" target="_blank" rel="noopener noreferrer">Source on GitHub</a></li>
+          <li><a href="https://github.com/KitsuneKode/reaper-dev" target="_blank" rel="noopener noreferrer">Reaper Studio</a></li>
+          <li><a href="https://buymeacoffee.com/kitsunekode" target="_blank" rel="noopener noreferrer">Buy a coffee</a></li>
           <li><a href="/feed.xml">RSS feed</a></li>
           <li><a href="/atom.xml">Atom feed</a></li>
           <li><a href="/llms.txt">llms.txt</a></li>

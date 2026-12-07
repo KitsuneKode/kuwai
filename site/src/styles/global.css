@@ -21,6 +21,7 @@
 @font-face { font-family: "Geist"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/Geist-Medium.woff2") format("woff2"); }
 @font-face { font-family: "Geist"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/Geist-SemiBold.woff2") format("woff2"); }
 @font-face { font-family: "Geist Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/GeistMono-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Pinyon Script"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/PinyonScript-Regular.woff2") format("woff2"); }
 @font-face { font-family: "Geist Fallback"; size-adjust: 107.32%; ascent-override: 90.49%; descent-override: 22.14%; line-gap-override: 0%; src: local("Arial"); }
 @font-face { font-family: "Geist Mono Fallback"; size-adjust: 101.61%; ascent-override: 97%; descent-override: 25%; line-gap-override: 0%; src: local("Courier New"); }
 
@@ -177,6 +178,7 @@ main, footer { position: relative; z-index: var(--z-base); }
 
 .hero-text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); align-items: end; gap: var(--gap-columns); }
 .hero-title { max-width: none; font-size: var(--text-hero); letter-spacing: var(--tracking-hero); line-height: 0.94; text-wrap: wrap; }
+.script-accent { font-family: "Pinyon Script", Georgia, serif; font-style: normal; font-weight: 400; font-size: 1.24em; letter-spacing: 0.01em; line-height: 0.86; color: var(--color-ink); }
 .hero-side { display: grid; gap: var(--space-lg); padding-bottom: var(--space-xs); }
 .hero-lead { max-width: 30ch; font-size: var(--text-lead); line-height: 1.4; color: var(--color-ink-2); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
@@ -287,6 +289,11 @@ details.more ul + p, details.more p + ul { margin-top: var(--space-md); }
 .trust-grid h3 { font-size: var(--text-xl); }
 .trust-grid p { color: var(--color-ink-2); }
 .trust-links { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-xl); }
+.support-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md) var(--space-xl); margin-top: var(--space-2xl); padding: var(--space-lg) var(--space-xl); border-radius: var(--radius-card); background: var(--color-paper-2); box-shadow: inset 0 0 0 1px var(--color-rule); }
+.support-copy { margin: 0; font-size: var(--text-lead); color: var(--color-ink-2); }
+.support-copy .script-accent { font-size: 1.4em; padding-inline: 0.08em; }
+.support-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.foot-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
 
 /* footer */
 .site-footer { padding: var(--section-gap) 0 0; overflow: clip; isolation: isolate; }
