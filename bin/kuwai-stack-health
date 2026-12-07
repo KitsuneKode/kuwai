@@ -219,7 +219,7 @@ def main(argv):
         nvidia_mismatch(),
         swap_pressure(),
         process_memory("Hyprland", HYPRLAND_LIMIT_MB, "log out and back in to give it back"),
-        process_memory("voxtype", VOXTYPE_LIMIT_MB, "kuwai-dictation restart gives it back when idle"),
+        process_memory("voxtype", VOXTYPE_LIMIT_MB, "kuwai dictation restart gives it back when idle"),
         hyprland_lag(hypr_log),
         journal_reach(),
         manager_env(),

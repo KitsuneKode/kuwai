@@ -35,6 +35,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai update install-helper     one password per update from then on (see kuwai update --help)
   kuwai pkg search|info|install|remove|installed|repo   software from Arch, the AUR and Flatpak (kuwai pkg help)
   kuwai player cider love|library|alive · cider-token · link URL   what the playing app can do beyond play and pause
+  kuwai dictation [read|set|restart]   local voice dictation engine (voxtype) status, settings, and idle restart
   kuwai fonts apply|restore|status   the interface font for GTK, Qt and Electron apps (kuwai fonts --help)
   kuwai disk [--json]             each disk: how full, its limit, how soon it gets there
   kuwai batch [--weight N] -- CMD run a build or an agent at low CPU weight: idle cores yes, the desktop first
@@ -752,6 +753,7 @@ case ${1:-info} in
     secrets) shift; exec "$HERE/kuwai-secrets" "$@" ;;
     update|updates) shift; exec "$HERE/kuwai-update" "$@" ;;
     player) shift; exec "$HERE/kuwai-player" "$@" ;;
+    dictation) shift; exec "$HERE/kuwai-dictation" "$@" ;;
     fonts) shift; exec "$HERE/kuwai-fonts" "$@" ;;
     pkg|pkgs|package|packages) shift; exec "$HERE/kuwai-pkgs" "$@" ;;
     feature|features) shift; cmd_feature "$@" ;;
