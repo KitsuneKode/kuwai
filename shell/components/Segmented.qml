@@ -16,6 +16,7 @@ Rectangle {
     property var options: []
     property string current: ""
     property string label: ""
+    property Item downTarget: null
     readonly property string rowLabel: {
         if (seg.label) return seg.label;
         for (let p = seg.parent, k = 0; p && k < 4; p = p.parent, k++)
@@ -227,6 +228,16 @@ Rectangle {
         current: seg.options.findIndex(o => o.id === seg.current)
         onMoved: i => seg.picked(seg.options[i].id)
     }
-    Keys.onPressed: e => { if (seg.keys.handle(e) || e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) e.accepted = true; }
+    function leaveDown() {
+        const to = seg.downTarget && seg.downTarget.visible && seg.downTarget.enabled ? seg.downTarget : seg.nextItemInFocusChain(true);
+        if (to && to !== seg) to.forceActiveFocus(Qt.TabFocusReason);
+    }
+    Keys.onPressed: e => {
+        if (seg.keys.handle(e) || e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { e.accepted = true; return; }
+        if ((e.key === Qt.Key_Up || e.key === Qt.Key_Down) && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+            if (e.key === Qt.Key_Down) seg.leaveDown();
+            e.accepted = true;
+        }
+    }
     FocusRing {}
 }

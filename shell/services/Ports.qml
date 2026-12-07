@@ -133,6 +133,24 @@ Singleton {
         }
     }
 
+    function holdRow(key, action) {
+        armedKey = key;
+        armedAction = action;
+        disarm.stop();
+    }
+
+    function letGo(key) {
+        if (armedKey !== key) return;
+        armedKey = "";
+        armedAction = "";
+    }
+
+    function confirmRow(key, action, name) {
+        letGo(key);
+        const row = snap.rows[key];
+        if (row) stop(row.pid, row.start, action === "force", name, key);
+    }
+
     function stop(pid, start, force, name, rowKey) {
         pid = Math.trunc(Number(pid));
         start = Math.trunc(Number(start));

@@ -307,14 +307,14 @@ export function keysOf(b) {
 }
 
 /** @typedef {{ active: boolean, id: string, since: number, target: string, pid: string, paused: boolean,
- *   pausedTotalMs: number, pausedSince: number, screens: string[], mode: string }} ReaperRecording */
+ *   pausedTotalMs: number, pausedSince: number, screens: string[], mode: string, stopping: boolean }} ReaperRecording */
 
 const REAPER_MODES = ["display", "region", "window", "follow"];
 const REAPER_TARGET_MODES = /** @type {Record<string, string>} */ ({ "an area": "region", "a window": "window", "the active screen": "follow" });
 
 /** @param {string} raw @param {number} nowSec @returns {ReaperRecording} */
 export function parseReaperRecording(raw, nowSec) {
-    const none = { active: false, id: "", since: 0, target: "", pid: "", paused: false, pausedTotalMs: 0, pausedSince: 0, screens: [], mode: "" };
+    const none = { active: false, id: "", since: 0, target: "", pid: "", paused: false, pausedTotalMs: 0, pausedSince: 0, screens: [], mode: "", stopping: false };
     const line = String(raw || "").trim().split("\n")[0] || "";
     if (!line) return none;
     const f = line.split("\t").map(x => x.trim());
@@ -330,10 +330,11 @@ export function parseReaperRecording(raw, nowSec) {
     const screens = (f[6] || "").split(",").map(x => x.trim()).filter(x => /^[A-Za-z0-9._-]{1,64}$/.test(x));
     const mode = REAPER_MODES.indexOf(f[7] || "") >= 0 ? f[7] : (REAPER_TARGET_MODES[target] || (target ? "display" : ""));
     const pausedAt = num(8);
+    const stopping = f[9] === "stopping";
     return { active: true, id: id, since: since, target: target, pid: pid, paused: paused,
         pausedTotalMs: total >= 0 ? total : 0,
         pausedSince: paused ? (pausedAt > 0 ? pausedAt : nowSec) : 0,
-        screens: screens, mode: mode };
+        screens: screens, mode: mode, stopping: stopping };
 }
 
 /** Seconds recorded so far: paused time left out, frozen while paused.

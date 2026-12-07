@@ -1,0 +1,127 @@
+// @ts-check
+
+/**
+ * What was dropped on the notch, and what the shelf can do with it.
+ * @typedef {"image" | "pdf" | "file" | "folder"} FileKind
+ * @typedef {FileKind | "many" | "none"} DropKind
+ */
+
+export const MAX_DROP = 20;
+const IMAGE = /\.(png|jpe?g|webp|bmp|gif|tiff?|avif|heic)$/i;
+const PDF = /\.pdf$/i;
+
+/** @param {string} s @returns {string} */
+function decode(s) {
+    try { return decodeURIComponent(s); } catch (e) { return s; }
+}
+
+/** @param {unknown} raw @returns {string} */
+function pathOf(raw) {
+    const s = String(raw === null || raw === undefined ? "" : raw).trim();
+    if (!s || s.startsWith("#")) return "";
+    let p = "";
+    const m = /^file:\/\/(localhost)?(\/.*)$/i.exec(s);
+    if (m) p = decode(m[2]);
+    else if (s.startsWith("/")) p = s;
+    else return "";
+    if (p.indexOf("\0") >= 0 || /[\r\n]/.test(p)) return "";
+    return p.replace(/\/{2,}/g, "/");
+}
+
+/**
+ * Every file in a drop, as absolute paths: the drop's URLs, then any in its
+ * text (a text/uri-list, one per line), decoded, each once, at most MAX_DROP.
+ * @param {unknown} urls @param {unknown} [text] @returns {string[]}
+ */
+export function parseDrop(urls, text) {
+    const raw = [];
+    if (Array.isArray(urls)) for (const u of urls) raw.push(u);
+    else if (urls) raw.push(urls);
+    if (typeof text === "string" && text) for (const line of text.split(/\r?\n/)) raw.push(line);
+    const out = [];
+    const seen = new Set();
+    for (const r of raw) {
+        const p = pathOf(r);
+        if (!p) continue;
+        const key = p.length > 1 ? p.replace(/\/$/, "") : p;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(p);
+        if (out.length >= MAX_DROP) break;
+    }
+    return out;
+}
+
+/**
+ * @param {string} path @param {(p: string) => boolean} [isDir] @returns {FileKind}
+ */
+export function kindOf(path, isDir) {
+    const p = String(path || "");
+    if (p.endsWith("/") || (isDir && isDir(p))) return "folder";
+    if (PDF.test(p)) return "pdf";
+    if (IMAGE.test(p)) return "image";
+    return "file";
+}
+
+/**
+ * The drop as one kind: its one file's, or "many".
+ * @param {string[]} paths @param {(p: string) => boolean} [isDir] @returns {DropKind}
+ */
+export function classify(paths, isDir) {
+    const list = Array.isArray(paths) ? paths : [];
+    if (!list.length) return "none";
+    return list.length > 1 ? "many" : kindOf(list[0], isDir);
+}
+
+/**
+ * The files whose text can be copied (images and PDFs).
+ * @param {string[]} paths @returns {string[]}
+ */
+export function readable(paths) {
+    return (Array.isArray(paths) ? paths : []).filter(p => { const k = kindOf(p); return k === "image" || k === "pdf"; });
+}
+
+/** @param {string} path @returns {string} */
+export function nameOf(path) {
+    const p = String(path || "").replace(/\/+$/, "");
+    return p.slice(p.lastIndexOf("/") + 1) || p;
+}
+
+/**
+ * What the shelf calls the drop: the file's name, or how many.
+ * @param {string[]} paths @returns {string}
+ */
+export function title(paths) {
+    const list = Array.isArray(paths) ? paths : [];
+    if (!list.length) return "";
+    if (list.length === 1) return nameOf(list[0]);
+    const kinds = new Set(list.map(p => kindOf(p)));
+    const noun = kinds.size === 1 && kinds.has("image") ? "images" : kinds.size === 1 && kinds.has("pdf") ? "PDFs" : kinds.size === 1 && kinds.has("folder") ? "folders" : "files";
+    return list.length + " " + noun;
+}
+
+/**
+ * The files as a text/uri-list (what a file manager pastes).
+ * @param {string[]} paths @returns {string}
+ */
+export function uriList(paths) {
+    return (Array.isArray(paths) ? paths : []).map(p => "file://" + String(p).split("/").map(encodeURIComponent).join("/")).join("\r\n") + "\r\n";
+}
+
+/**
+ * The first lines of what was read, for the preview.
+ * @param {string} text @param {number} [lines] @returns {string}
+ */
+export function preview(text, lines = 3) {
+    return String(text || "").split(/\r?\n/).map(l => l.replace(/\s+$/, "")).filter(l => l.trim() !== "").slice(0, lines).join("\n");
+}
+
+/**
+ * Kept files after a drop: the new ones after those already kept, each once, at most MAX_DROP (the oldest go).
+ * @param {string[]} kept @param {string[]} added @returns {string[]}
+ */
+export function keep(kept, added) {
+    const out = [];
+    for (const p of [...(kept || []), ...(added || [])]) if (out.indexOf(p) < 0) out.push(p);
+    return out.slice(-MAX_DROP);
+}

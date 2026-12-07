@@ -138,7 +138,7 @@ Scope {
             }
             property real backAt: 0
             function backByPointer() {
-                backAt = !Island.innerBack && Island.history.length === 1 && Island.history[0] === "island" ? Date.now() : 0;
+                backAt = !Island.inner && Island.history.length === 1 && Island.history[0] === "island" ? Date.now() : 0;
                 Island.back();
             }
             Connections {
@@ -321,6 +321,7 @@ Scope {
                 Region { item: split.pills.length > 6 && split.pills[6].visible && split.pills[6].enabled ? split.pills[6].inputTarget : null }
                 Region { item: split.pills.length > 7 && split.pills[7].visible && split.pills[7].enabled ? split.pills[7].inputTarget : null }
                 Region { item: split.pills.length > 8 && split.pills[8].visible && split.pills[8].enabled ? split.pills[8].inputTarget : null }
+                Region { item: split.pills.length > 9 && split.pills[9].visible && split.pills[9].enabled ? split.pills[9].inputTarget : null }
                 Region { item: split.leftBudTarget }
                 Region { item: split.rightBudTarget }
                 Region { item: voxSat.visible && voxSat.enabled ? voxSat.inputTarget : null }
@@ -644,7 +645,7 @@ Scope {
             property string shownBackLabel: "Back"
             Binding on backH { value: win.liveBackH; when: win.panelHere; restoreMode: Binding.RestoreNone }
             Binding on shownCanBack { value: Island.canBack; when: win.panelHere; restoreMode: Binding.RestoreNone }
-            Binding on shownBackLabel { value: Island.innerBackLabel || Island.titleOf(Island.history[Island.history.length - 1]) || "Back"; when: win.panelHere; restoreMode: Binding.RestoreNone }
+            Binding on shownBackLabel { value: Island.backLabel || Island.titleOf(Island.history[Island.history.length - 1]) || "Back"; when: win.panelHere; restoreMode: Binding.RestoreNone }
             // A panel's own size, but never past the window (room for the shadow):
             // on a normal screen nothing changes, on a small one it fits.
             readonly property size livePanelSize: panelLoader.item
@@ -1168,6 +1169,28 @@ Scope {
                         && !win.panelHere && !win.notchMenuOpen && !win.grown && !win.bannerHere && !win.peekHere && !win.deviceHere
                         && restRow.opacity > 0.01
             }
+            GooBridge {
+                id: capsuleJoin
+                readonly property Item pill: {
+                    for (const p of split.pills) if (p && p.visible && p.pullP > 0.01) return p;
+                    return null;
+                }
+                readonly property real pad: Theme.s5
+                readonly property real x0: pill ? Math.min(frame.x, pill.x) - pad : 0
+                x: x0
+                width: pill ? Math.max(frame.x + frame.width, pill.x + pill.width) + pad - x0 : 1
+                height: pill ? Math.max(frame.y + frame.height, pill.y + pill.height) + pad : 1
+                bridge: pill ? pill.pullP : 0
+                held: !!pill && pill.pullArmed
+                notch: Qt.rect(frame.x - x0, frame.y, frame.width, frame.height)
+                radius: win.notch ? win.shapeRadius : Math.min(frame.height / 2, 30)
+                ear: win.notch ? win.ear : 0
+                full: win.notch ? 0 : 1
+                blob: pill ? Qt.rect(pill.x - x0, pill.y, pill.width, pill.height) : Qt.rect(0, 0, 0, 0)
+                blobRadius: Math.min(split.ph * 0.42, Theme.r3)
+                fill: Theme.glassIsland
+                edge: Theme.edge(1)
+            }
             DictationSatellite {
                 id: voxSat
                 bar: win
@@ -1253,25 +1276,63 @@ Scope {
                     id: notchDrop
                     anchors.fill: parent
                     keys: ["text/uri-list"]
-                    onDropped: drop => {
-                        let raw = "";
-                        if (drop.hasUrls && drop.urls.length > 0) raw = String(drop.urls[0]);
-                        else if (drop.hasText) raw = String(drop.text).split("\n")[0].trim();
-                        if (raw.startsWith("file://")) {
-                            try { dropShelf.filePath = decodeURIComponent(raw.slice(7)); }
-                            catch (e) { dropShelf.filePath = raw.slice(7); }
-                            drop.acceptProposedAction();
-                        }
-                    }
+                    onEntered: drag => dropShelf.dragEnter(drag.urls, drag.hasText ? drag.text : "")
+                    onExited: dropShelf.dragLeave()
+                    onDropped: drop => { if (dropShelf.dropped(drop.urls, drop.hasText ? drop.text : "", "keep")) drop.acceptProposedAction(); }
                 }
-                Rectangle {
+                Item {
+                    id: dropReach
+                    readonly property var staged: Island.dragStage && Island.dragStage.kind && (!Island.dragStage.screen || Island.dragStage.screen === win.screenName) ? Island.dragStage : null
+                    readonly property bool hot: notchDrop.containsDrag || staged !== null
+                    readonly property real liveX: notchDrop.containsDrag ? notchDrop.drag.x : staged ? Number(staged.x) || frame.width / 2 : -1
+                    property real heldX: frame.width / 2
+                    onLiveXChanged: if (liveX >= 0) heldX = liveX
+                    readonly property real dragY: notchDrop.containsDrag ? notchDrop.drag.y : staged ? Number(staged.y) || 0 : 0
+                    readonly property real dropW: Theme.sp(Theme.s5 + Theme.s3)
+                    readonly property real dropH: Theme.sp(Theme.s4 + Theme.s1)
+                    readonly property real lean: Math.max(0, Math.min(1, dragY / Math.max(1, frame.height)))
+                    readonly property real pad: Theme.s5 * 2
                     anchors.fill: parent
-                    radius: Theme.r3
-                    visible: notchDrop.containsDrag
-                    color: Qt.alpha(Theme.accent, Theme.tintNotice)
-                    border.width: 2
-                    border.color: Theme.accent
                     z: 900
+                    Spring { id: reachS; tier: Theme.springModerate; epsilon: 0.002; target: dropReach.hot ? 1 : 0 }
+                    Spring {
+                        id: reachX
+                        tier: Theme.springFast
+                        epsilon: 0.3
+                        target: Math.max(win.ear + dropReach.dropW / 2, Math.min(frame.width - win.ear - dropReach.dropW / 2, dropReach.heldX))
+                        Component.onCompleted: settle()
+                    }
+                    LiquidRim {
+                        x: -dropReach.pad
+                        width: frame.width + dropReach.pad * 2
+                        height: frame.height + dropReach.pad
+                        spread: dropReach.pad
+                        ear: win.notch ? win.ear : 0
+                        radius: win.notch ? win.shapeRadius : Math.min(frame.height / 2, 30)
+                        full: win.notch ? 0 : 1
+                        strength: 0
+                        glow: reachS.value
+                        tint: Theme.accent
+                    }
+                    GooBridge {
+                        x: -dropReach.pad
+                        width: frame.width + dropReach.pad * 2
+                        height: frame.height + dropReach.pad * 2
+                        decorative: false
+                        dropHot: dropReach.hot
+                        bridge: reachS.value
+                        blobOwn: 1
+                        notch: Qt.rect(dropReach.pad, 0, frame.width, frame.height)
+                        radius: win.notch ? win.shapeRadius : Math.min(frame.height / 2, 30)
+                        ear: win.notch ? win.ear : 0
+                        full: win.notch ? 0 : 1
+                        readonly property real bw: dropReach.dropW * Math.max(0, Math.min(1, reachS.value))
+                        readonly property real bh: dropReach.dropH * Math.max(0, Math.min(1, reachS.value))
+                        blob: Qt.rect(dropReach.pad + reachX.value - bw / 2, frame.height + Theme.s2 * (0.5 + 0.5 * dropReach.lean) * reachS.value, bw, bh)
+                        blobRadius: bh / 2
+                        fill: Qt.rgba(0, 0, 0, 0.94)
+                        edge: Qt.alpha(Theme.accent, 0.8)
+                    }
                 }
                 Fling { id: aim }
                 Item {
@@ -1980,6 +2041,7 @@ Scope {
             }
             DropShelf {
                 id: dropShelf
+                screenName: win.screenName
                 x: Math.round(Math.max(Theme.s2, Math.min(win.width - width - Theme.s2, frame.x + frame.width / 2 - width / 2)))
                 y: Math.round(frame.y + frame.height + Theme.s2)
             }

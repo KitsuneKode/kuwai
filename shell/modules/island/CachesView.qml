@@ -19,9 +19,6 @@ Item {
     property var report: null
     property bool loading: true
     property bool failed: false
-    property string armed: ""
-    Keys.onEscapePressed: e => { if (cv.armed !== "") { cv.armed = ""; disarm.stop(); e.accepted = true; } else e.accepted = false; }
-    Timer { id: disarm; interval: Theme.undoMs; onTriggered: cv.armed = "" }
     property string copied: ""
     Timer { id: copiedFor; interval: Theme.copiedMs; onTriggered: cv.copied = "" }
     property var job: null
@@ -43,9 +40,7 @@ Item {
     }
     function clear(item) {
         if (clearing) return;
-        if (armed !== item.id) { armed = item.id; note = ""; disarm.restart(); return; }
-        armed = "";
-        disarm.stop();
+        note = "";
         starting = item.id;
         starter.label = item.label;
         starter.command = [Paths.bin + "/kuwai-job", "start", "storage", item.id, "--", Paths.bin + "/kuwai-storage", "clear", item.id];
@@ -270,14 +265,14 @@ Item {
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             spacing: Theme.s2
                             Label { anchors.verticalCenter: parent.verticalCenter; text: SystemStats.bytes(row.modelData.bytes); size: Theme.tSub; tabular: true; color: Theme.textSecondary }
-                            Ui.Button {
+                            Ui.HoldPill {
                                 visible: row.modelData.clearable
                                 anchors.verticalCenter: parent.verticalCenter
-                                height: Theme.sp(28); size: Theme.tSub
-                                text: cv.clearing === row.modelData.id ? "Clearing…" : cv.armed === row.modelData.id ? "Clear " + SystemStats.bytes(row.modelData.bytes) + "?" : "Clear"
-                                label: (cv.armed === row.modelData.id ? "Confirm clearing " : "Clear ") + row.modelData.label + ", " + SystemStats.bytes(row.modelData.bytes)
+                                implicitHeight: Theme.sp(28); size: Theme.tSub
+                                text: cv.clearing === row.modelData.id ? "Clearing…" : "Hold to clear"
+                                Accessible.name: "Hold to clear " + row.modelData.label + ", " + SystemStats.bytes(row.modelData.bytes)
                                 enabled: !cv.clearing
-                                onClicked: cv.clear(row.modelData)
+                                onConfirmed: cv.clear(row.modelData)
                             }
                         }
                     }
@@ -315,13 +310,13 @@ Item {
                                     anchors { right: parent.right; top: parent.top }
                                     spacing: Theme.s2
                                     Label { anchors.verticalCenter: parent.verticalCenter; text: part.modelData.bytes < Sizes.MB ? "< 1 MB" : SystemStats.bytes(part.modelData.bytes); size: Theme.tSub; tabular: true; color: Theme.textSecondary }
-                                    Ui.Button {
+                                    Ui.HoldPill {
                                         visible: part.modelData.runnable
-                                        height: Theme.sp(28); size: Theme.tSub
-                                        text: cv.clearing === part.modelData.id ? "Pruning…" : cv.armed === part.modelData.id ? "Prune?" : "Prune"
-                                        label: (cv.armed === part.modelData.id ? "Confirm pruning " : "Prune ") + part.modelData.label
+                                        implicitHeight: Theme.sp(28); size: Theme.tSub
+                                        text: cv.clearing === part.modelData.id ? "Pruning…" : "Hold to prune"
+                                        Accessible.name: "Hold to prune " + part.modelData.label
                                         enabled: !cv.clearing
-                                        onClicked: cv.clear(part.modelData)
+                                        onConfirmed: cv.clear(part.modelData)
                                     }
                                     Ui.Button {
                                         visible: !part.modelData.runnable

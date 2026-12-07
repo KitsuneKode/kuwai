@@ -206,12 +206,20 @@ Singleton {
         onLoaded: {
             const r = ClipState.parseReaperRecording(text(), Date.now() / 1000);
             if (!r.active) { root.clearReaperRec(); return; }
+            if (r.pid && r.pid === root.reaperRecPid && root.reaperRecSince > 0) {
+                root.reaperRecInfo = r;
+                root.reaperRecSince = r.since;
+                root.reaperRecTarget = r.target;
+                root.recStopping = !!r.stopping;
+                root.syncRecState();
+                return;
+            }
             if (r.pid) {
                 root.reaperPendingInfo = r;
                 root.reaperPendingSince = r.since;
                 root.reaperPendingTarget = r.target;
                 root.reaperRecPid = r.pid;
-                reaperRecAlive.reload();
+                Qt.callLater(() => { if (root.reaperRecPid) reaperRecAlive.reload(); });
                 return;
             }
             root.reaperPendingSince = 0;
@@ -221,6 +229,7 @@ Singleton {
             root.reaperRecInfo = r;
             root.reaperRecSince = r.since;
             root.reaperRecTarget = r.target;
+            root.recStopping = !!r.stopping;
             root.syncRecState();
         }
         onLoadFailed: root.clearReaperRec()
@@ -238,6 +247,7 @@ Singleton {
                 root.reaperRecTarget = root.reaperPendingTarget;
                 root.reaperPendingSince = 0;
                 root.reaperPendingTarget = "";
+                root.recStopping = !!(root.reaperRecInfo && root.reaperRecInfo.stopping);
                 root.syncRecState();
             }
         }

@@ -25,7 +25,7 @@ describe('a closing panel goes straight home', () => {
   });
 
   test('Back from the chevron, a right click or the mouse back button arms the return, only for a panel the island opened', () => {
-    expect(bar).toMatch(/function backByPointer\(\) \{\s*backAt = !Island\.innerBack && Island\.history\.length === 1 && Island\.history\[0\] === "island" \? Date\.now\(\) : 0;\s*Island\.back\(\);/);
+    expect(bar).toMatch(/function backByPointer\(\) \{\s*backAt = !Island\.inner && Island\.history\.length === 1 && Island\.history\[0\] === "island" \? Date\.now\(\) : 0;\s*Island\.back\(\);/);
     expect(bar).toMatch(/id: backArea;[^\n]*onClicked: win\.backByPointer\(\)/);
     expect(bar).toMatch(/acceptedButtons: Qt\.RightButton \| Qt\.BackButton\s*onTapped: win\.backByPointer\(\)/);
   });

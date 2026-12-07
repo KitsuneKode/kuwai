@@ -6,7 +6,8 @@ const read = f => readFileSync(new URL("../../shell/" + f, import.meta.url), "ut
 test("local servers have one surface, System → Ports, with Open and Stop", () => {
   const ports = read("modules/island/PortsView.qml");
   expect(ports).toContain("Ports.openUrl(row.port, row.host)");
-  expect(ports).toContain('Ports.press(row.key, "stop", row.title)');
+  expect(ports).toContain("Ui.HoldPill {");
+  expect(ports).toContain("Ports.confirmRow(row.key, action, row.title)");
   expect(ports).toContain("on this network");
 });
 

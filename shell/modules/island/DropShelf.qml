@@ -1,144 +1,514 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
+import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
+import "../../services/dropShelf.mjs" as DropShelfLogic
 
 Item {
     id: shelf
-    property string filePath: ""
-    readonly property bool open: filePath !== ""
-    readonly property string fileName: filePath ? filePath.split("/").pop() : ""
-    readonly property bool isImage: /\.(png|jpe?g|webp|bmp|gif|tiff?)$/i.test(filePath)
-    property bool busy: ocrProc.running
+    property string screenName: ""
+    property string phase: ""
+    property var dragPaths: []
+    property var readPaths: []
+    property string readText: ""
     property string note: ""
+    property var prevClip: null
+    readonly property var files: Island.shelfFiles
+    readonly property bool open: phase !== ""
+    readonly property bool dragReadable: !dragPaths.length || DropShelfLogic.readable(dragPaths).length > 0
+    readonly property var keptReadable: DropShelfLogic.readable(files)
+    readonly property string readFirst: readPaths.length ? readPaths[0] : ""
+    readonly property bool clearing: clearPill.pending
+    readonly property real tileW: Math.min(Theme.sp(168), Math.floor((Theme.panelS - Theme.s3 * 2 - Theme.s2) / 2))
     visible: open
-    width: Math.min(Theme.panelS, Math.max(Theme.sp(320), contentCol.implicitWidth + Theme.s4 * 2))
-    height: contentCol.implicitHeight + Theme.s3 * 2
+    width: Math.min(Theme.panelS, phase === "targets" ? targetsRow.implicitWidth + Theme.s3 * 2 : Theme.sp(400))
+    height: (phase === "targets" ? targetsRow.implicitHeight : contentCol.implicitHeight) + Theme.s3 * 2
     z: 950
 
-    Timer { id: autoClose; interval: 12000; running: shelf.open && !hover.hovered && !shelf.busy; onTriggered: shelf.close() }
-    Timer { id: noteClear; interval: Theme.copiedMs; onTriggered: shelf.note = "" }
+    onPhaseChanged: {
+        if (phase !== "") Island.shelfOpenOn = screenName;
+        else if (Island.shelfOpenOn === screenName) Island.shelfOpenOn = "";
+    }
+    onFilesChanged: if (phase === "kept" && !files.length) phase = ""
+
+    Timer { id: fold; interval: Theme.undoMs * 2; running: shelf.phase === "kept" && !hover.hovered && !shelf.clearing; onTriggered: shelf.phase = "" }
+    Timer { id: leaveGrace; interval: Theme.hoverLeaveMs; onTriggered: shelf.settleDrag() }
+    Timer { id: noteClear; interval: Theme.undoMs; running: shelf.phase === "note" && !hover.hovered; onTriggered: shelf.afterRead() }
     HoverHandler { id: hover }
 
-    function close() { filePath = ""; note = ""; }
-    function flash(msg) { note = msg; noteClear.restart(); }
-    function copyPath() {
-        if (!filePath) return;
-        Clipboard.copyText(filePath);
-        Moments.show({ kind: "copied", glyph: "\u{f018f}", label: "Path copied", value: fileName, ring: -1, tone: Theme.textPrimary }, Theme.copiedMs);
-        close();
+    property string before: ""
+    property bool hot: false
+    readonly property bool overTarget: keepDrop.containsDrag || textDrop.containsDrag
+    function dragEnter(urls, text) {
+        leaveGrace.stop();
+        hot = true;
+        if (phase === "reading") return;
+        if (phase !== "targets") before = phase;
+        dragPaths = DropShelfLogic.parseDrop(urls, text);
+        phase = "targets";
     }
-    function annotate() {
-        if (!filePath) return;
-        const p = filePath;
-        close();
-        Clipboard.annotateShot(p);
+    function dragLeave() { hot = false; leaveGrace.restart(); }
+    function settleDrag() {
+        if (hot || overTarget || phase !== "targets") return;
+        phase = before === "kept" && files.length ? "kept" : before === "read" || before === "note" ? before : "";
     }
-    function openFile() {
-        if (!filePath) return;
-        const p = filePath;
-        close();
-        Apps.open(p);
+    function dropped(urls, text, mode) {
+        leaveGrace.stop();
+        hot = false;
+        const paths = DropShelfLogic.parseDrop(urls, text);
+        if (!paths.length) { settleDrag(); return false; }
+        const readable = DropShelfLogic.readable(paths);
+        if (mode === "read" && readable.length) startRead(readable);
+        else keep(paths);
+        return true;
     }
-    function sendPhone() {
-        if (!filePath) return;
-        const p = filePath;
-        close();
-        Apps.run(["sh", "-c", 'id=$(kdeconnect-cli -a --id-only 2>/dev/null | head -n 1); [ -n "$id" ] && exec kdeconnect-cli -d "$id" --share "$1"', "share", p]);
-        Moments.show({ kind: "copied", glyph: "\u{f011c}", label: "Sent to phone", value: fileName, ring: -1, tone: Theme.accent }, Theme.copiedMs);
+    function keep(paths) {
+        Island.shelfKeep(paths);
+        clearPill.rearm();
+        phase = "kept";
     }
-    function runOcr() {
-        if (!filePath || ocrProc.running) return;
-        ocrProc.command = ["tesseract", filePath, "stdout", "--psm", "6", "-l", "eng"];
-        ocrProc.running = true;
+    function close() { phase = ""; }
+    function reopen() { if (files.length) phase = "kept"; }
+
+    property var readQueue: []
+    property var readParts: []
+    property int readCode: 0
+    property bool readExited: false
+    property bool readStreamed: false
+    function startRead(paths) {
+        if (reader.running) return;
+        readPaths = paths;
+        readText = "";
+        readParts = [];
+        readCode = 0;
+        readQueue = paths.slice();
+        phase = "reading";
+        readNext();
+    }
+    function readNext() {
+        if (!readQueue.length) { finishRead(); return; }
+        const p = readQueue[0];
+        readQueue = readQueue.slice(1);
+        readExited = false;
+        readStreamed = false;
+        reader.command = [Paths.bin + "/kuwai-ocr", p];
+        reader.running = true;
+    }
+    function readDone() {
+        if (!readExited || !readStreamed) return;
+        const t = readOut.text.trim();
+        if (t) readParts = readParts.concat([t]);
+        readNext();
+    }
+    function finishRead() {
+        const text = readParts.join("\n\n");
+        if (!text) {
+            note = readCode === 3 ? "Copying text isn’t set up on this computer yet"
+                : readCode === 5 ? "Only images and PDFs have text to copy"
+                : readCode === 4 ? "No text found"
+                : "Couldn’t read the text";
+            phase = "note";
+            return;
+        }
+        readText = text;
+        prevClip = Clipboard.items.length ? Clipboard.items[0] : null;
+        Clipboard.copyText(text);
+        showRead();
+    }
+    function showRead() {
+        phase = "read";
+        copiedPill.rearm();
+        copiedPill.press();
+    }
+    function restoreClip() {
+        if (prevClip) Clipboard.copy(prevClip);
+        else Quickshell.execDetached(["wl-copy", "--clear"]);
+        prevClip = null;
+    }
+    function afterRead() {
+        if (phase === "read" || phase === "note") phase = files.length && before === "kept" ? "kept" : "";
     }
 
     Process {
-        id: ocrProc
+        id: reader
         stdout: StdioCollector {
-            onStreamFinished: {
-                const t = text.trim();
-                if (t) {
-                    Clipboard.run(["copy-text", "-"], t);
-                    Moments.show({ kind: "copied", glyph: "\u{f05e7}", label: "OCR copied", value: t.slice(0, 48), ring: -1, tone: Theme.green }, Theme.copiedMs);
-                    shelf.close();
-                } else {
-                    shelf.flash("No text found");
-                }
-            }
+            id: readOut
+            onStreamFinished: { shelf.readStreamed = true; shelf.readDone(); }
+        }
+        onExited: code => {
+            if (code !== 0 && (shelf.readCode === 0 || code === 3)) shelf.readCode = code;
+            shelf.readExited = true;
+            shelf.readDone();
+        }
+    }
+
+    function copyFiles() {
+        if (!files.length) return;
+        Quickshell.execDetached(["wl-copy", "--type", "text/uri-list", "--", DropShelfLogic.uriList(files)]);
+        Moments.show({ kind: "copied", glyph: "copy", label: files.length > 1 ? files.length + " files copied" : "File copied", value: DropShelfLogic.title(files), ring: -1, tone: Theme.textPrimary }, Theme.copiedMs);
+    }
+    function copyPath() {
+        if (files.length !== 1) return;
+        Clipboard.copyText(files[0]);
+        Moments.show({ kind: "copied", glyph: "copy", label: "Path copied", value: DropShelfLogic.nameOf(files[0]), ring: -1, tone: Theme.textPrimary }, Theme.copiedMs);
+    }
+    function annotate() {
+        if (files.length !== 1) return;
+        const p = files[0];
+        phase = "";
+        Clipboard.annotateShot(p);
+    }
+    function openFile() {
+        if (files.length !== 1) return;
+        const p = files[0];
+        phase = "";
+        Apps.open(p);
+    }
+    function sendPhone() {
+        if (files.length !== 1) return;
+        const p = files[0];
+        Apps.run(["sh", "-c", 'id=$(kdeconnect-cli -a --id-only 2>/dev/null | head -n 1); [ -n "$id" ] && exec kdeconnect-cli -d "$id" --share "$1"', "share", p]);
+        Moments.show({ kind: "copied", glyph: "device-mobile", label: "Sent to phone", value: DropShelfLogic.nameOf(p), ring: -1, tone: Theme.accent }, Theme.copiedMs);
+    }
+    function kindIcon(p) {
+        const k = DropShelfLogic.kindOf(p);
+        return k === "image" ? "image" : k === "pdf" ? "file-pdf" : k === "folder" ? "folder" : "file";
+    }
+
+    Connections {
+        target: Island
+        function onShelfShow(name) { if (!name || name === shelf.screenName) shelf.reopen(); }
+        function onShelfStageChanged() {
+            const st = Island.shelfStage;
+            if (!st) return;
+            const here = st.screen ? st.screen === shelf.screenName
+                : !Hyprland.focusedMonitor || Hyprland.focusedMonitor.name === shelf.screenName || !shelf.screenName;
+            if (!here) return;
+            const paths = Array.isArray(st.paths) ? st.paths.map(String) : [];
+            if (st.mode === "keep") { if (paths.length) shelf.keep(DropShelfLogic.parseDrop(paths, "")); }
+            else if (st.mode === "targets") { shelf.dragPaths = paths; shelf.phase = "targets"; }
+            else if (st.mode === "reading") { shelf.readPaths = paths; shelf.phase = "reading"; }
+            else if (st.mode === "read") { shelf.readPaths = paths; shelf.readText = String(st.text || ""); shelf.showRead(); }
+            else if (st.mode === "note") { shelf.note = String(st.note || ""); shelf.phase = "note"; }
+            else if (st.mode === "kept") shelf.reopen();
         }
     }
 
     Ui.MenuSurface { anchors.fill: parent; radius: Theme.r3 }
 
+    Row {
+        id: targetsRow
+        visible: shelf.phase === "targets"
+        anchors.centerIn: parent
+        spacing: Theme.s2
+        DropShelfTarget {
+            id: keepTile
+            width: shelf.tileW
+            icon: "tray-arrow-down"
+            title: "Keep"
+            sub: shelf.dragPaths.length ? DropShelfLogic.title(shelf.dragPaths) : "On the shelf, to drag out later"
+            lit: keepDrop.containsDrag
+            DropArea {
+                id: keepDrop
+                anchors.fill: parent
+                keys: ["text/uri-list"]
+                onEntered: drag => shelf.dragEnter(drag.urls, drag.hasText ? drag.text : "")
+                onExited: shelf.dragLeave()
+                onDropped: drop => { if (shelf.dropped(drop.urls, drop.hasText ? drop.text : "", "keep")) drop.acceptProposedAction(); }
+            }
+        }
+        DropShelfTarget {
+            visible: shelf.dragReadable
+            width: shelf.tileW
+            icon: "text-aa"
+            title: "Copy text"
+            sub: "From images and PDFs"
+            lit: textDrop.containsDrag
+            DropArea {
+                id: textDrop
+                anchors.fill: parent
+                keys: ["text/uri-list"]
+                onEntered: drag => shelf.dragEnter(drag.urls, drag.hasText ? drag.text : "")
+                onExited: shelf.dragLeave()
+                onDropped: drop => { if (shelf.dropped(drop.urls, drop.hasText ? drop.text : "", "read")) drop.acceptProposedAction(); }
+            }
+        }
+    }
+
     Column {
         id: contentCol
-        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s4; rightMargin: Theme.s4 }
+        visible: shelf.phase !== "targets"
+        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s3; rightMargin: Theme.s3 }
         spacing: Theme.s2
 
-        Item {
+        Row {
+            visible: shelf.phase === "reading" || shelf.phase === "read"
             width: parent.width
-            height: Theme.sp(22)
+            spacing: Theme.s3
+            ClippingRectangle {
+                id: thumb
+                width: Math.min(Theme.sp(shelf.phase === "reading" ? 160 : 64), Math.round(shelf.width * 0.4))
+                height: Math.round(width * 0.66)
+                radius: Theme.r2
+                color: Theme.wash(2)
+                readonly property bool picture: DropShelfLogic.kindOf(shelf.readFirst) === "image"
+                Image {
+                    anchors.fill: parent
+                    visible: thumb.picture
+                    asynchronous: true
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize: Qt.size(Theme.sp(160) * 2, Theme.sp(160) * 2)
+                    source: thumb.picture ? DropShelfLogic.uriList([shelf.readFirst]).trim() : ""
+                }
+                Icon {
+                    visible: !thumb.picture
+                    anchors.centerIn: parent
+                    name: "file-pdf"
+                    size: Theme.sp(Theme.glyphXL)
+                    color: Theme.textSecondary
+                }
+                Rectangle {
+                    id: sweep
+                    visible: shelf.phase === "reading" && !Theme.reduceMotion
+                    width: thumb.width * 0.45
+                    height: thumb.height
+                    property real pos: 0
+                    x: -width + pos * (thumb.width + width)
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: "transparent" }
+                        GradientStop { position: 0.5; color: Theme.wash(5) }
+                        GradientStop { position: 1; color: "transparent" }
+                    }
+                    NumberAnimation on pos {
+                        running: sweep.visible && shelf.visible
+                        from: 0; to: 1
+                        duration: Theme.shimmerMs
+                        loops: Animation.Infinite
+                        easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine
+                    }
+                }
+                ImageEdge { radius: Theme.r2 }
+            }
+            Column {
+                width: parent.width - thumb.width - Theme.s3
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.s1
+                Shimmer {
+                    visible: shelf.phase === "reading"
+                    text: "Reading…"
+                    size: Theme.tSub
+                    weight: Theme.wSemibold
+                    color: Theme.textSecondary
+                    active: shelf.phase === "reading"
+                }
+                Label {
+                    visible: shelf.phase === "read"
+                    width: parent.width
+                    text: DropShelfLogic.preview(shelf.readText, 3)
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                    size: Theme.tSub
+                    color: Theme.textPrimary
+                }
+                Label {
+                    visible: shelf.phase === "reading"
+                    width: parent.width
+                    wrapMode: Text.WrapAnywhere
+                    maximumLineCount: 2
+                    elide: Text.ElideMiddle
+                    text: DropShelfLogic.title(shelf.readPaths)
+                    size: Theme.tFootnote
+                    color: Theme.textTertiary
+                }
+            }
+        }
+
+        Row {
+            visible: shelf.phase === "read"
+            spacing: Theme.s2
+            Ui.CommitPill {
+                id: copiedPill
+                kind: "undo"
+                pendingText: "Text copied · Undo"
+                text: "Text copied"
+                enabled: shelf.phase === "read"
+                onUndone: { shelf.restoreClip(); shelf.afterRead(); }
+                onCommitted: { shelf.prevClip = null; shelf.afterRead(); }
+            }
+            Ui.Button {
+                height: Theme.sp(28); size: Theme.tFootnote
+                kind: "quiet"
+                text: "Done"
+                onClicked: { shelf.prevClip = null; shelf.afterRead(); }
+            }
+        }
+
+        Item {
+            visible: shelf.phase === "note"
+            width: parent.width
+            height: Theme.sp(28)
             Row {
-                anchors { left: parent.left; right: closeDrop.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; right: noteDone.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                 spacing: Theme.s2
-                Icon { anchors.verticalCenter: parent.verticalCenter; name: shelf.isImage ? "image" : "file"; size: Theme.sp(Theme.glyphS); color: Theme.accent }
+                Icon { anchors.verticalCenter: parent.verticalCenter; name: "warning-circle"; size: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - Theme.sp(Theme.glyphS) - Theme.s2
-                    elide: Text.ElideMiddle
-                    text: shelf.note !== "" ? shelf.note : shelf.fileName
-                    size: Theme.tSub; weight: Theme.wSemibold; color: Theme.textPrimary
+                    elide: Text.ElideRight
+                    text: shelf.note
+                    size: Theme.tSub; color: Theme.textPrimary
                 }
             }
             Ui.Button {
-                id: closeDrop
+                id: noteDone
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                height: Theme.sp(22); size: Theme.tFootnote
+                height: Theme.sp(24); size: Theme.tFootnote
                 kind: "quiet"
                 text: "Dismiss"
+                onClicked: shelf.afterRead()
+            }
+        }
+
+        Item {
+            visible: shelf.phase === "kept"
+            width: parent.width
+            height: Theme.sp(24)
+            Item {
+                id: allHandle
+                anchors { left: parent.left; right: keptDone.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                height: parent.height
+                Drag.dragType: Drag.Automatic
+                Drag.supportedActions: Qt.CopyAction
+                Drag.mimeData: ({ "text/uri-list": DropShelfLogic.uriList(shelf.files) })
+                Drag.active: allDrag.active
+                DragHandler { id: allDrag; target: null; enabled: shelf.files.length > 0 && !shelf.clearing }
+                HoverHandler { cursorShape: Qt.OpenHandCursor }
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    spacing: Theme.s2
+                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "tray"; size: Theme.sp(Theme.glyphS); color: Theme.accent }
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - Theme.sp(Theme.glyphS) - Theme.s2
+                        elide: Text.ElideMiddle
+                        text: shelf.clearing ? "Shelf cleared" : DropShelfLogic.title(shelf.files)
+                        size: Theme.tSub; weight: Theme.wSemibold; color: Theme.textPrimary
+                    }
+                }
+                Accessible.role: Accessible.Grouping
+                Accessible.name: "Kept files: " + DropShelfLogic.title(shelf.files) + ". Drag to drop them all."
+            }
+            Ui.Button {
+                id: keptDone
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                height: Theme.sp(24); size: Theme.tFootnote
+                kind: "quiet"
+                text: "Done"
                 onClicked: shelf.close()
             }
         }
 
+        Item {
+            visible: shelf.phase === "kept" && !shelf.clearing
+            width: parent.width
+            height: Math.min(chips.implicitHeight, Theme.sp(96))
+            Flickable {
+                id: chipList
+                anchors.fill: parent
+                contentWidth: width
+                contentHeight: chips.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Flow {
+                    id: chips
+                    width: chipList.width
+                    spacing: Theme.s1
+                    Repeater {
+                        model: shelf.phase === "kept" ? shelf.files : []
+                        DropShelfChip {
+                            required property string modelData
+                            path: modelData
+                            icon: shelf.kindIcon(modelData)
+                            maxWidth: chips.width
+                        }
+                    }
+                }
+            }
+            ScrollFade { flickable: chipList }
+            ScrollHint { flickable: chipList; inside: true }
+        }
+
         Flow {
+            visible: shelf.phase === "kept"
             width: parent.width
             spacing: Theme.s2
             Ui.Button {
-                visible: shelf.isImage
+                visible: !shelf.clearing
                 height: Theme.sp(28); size: Theme.tFootnote
                 kind: "primary"
+                text: "Copy"
+                onClicked: shelf.copyFiles()
+            }
+            Ui.Button {
+                visible: !shelf.clearing && shelf.keptReadable.length > 0
+                height: Theme.sp(28); size: Theme.tFootnote
+                kind: "secondary"
+                text: reader.running ? "Reading…" : "Copy text"
+                onClicked: { shelf.before = "kept"; shelf.startRead(shelf.keptReadable); }
+            }
+            Ui.Button {
+                visible: !shelf.clearing && shelf.files.length === 1 && DropShelfLogic.kindOf(shelf.files[0]) === "image"
+                height: Theme.sp(28); size: Theme.tFootnote
+                kind: "secondary"
                 text: "Annotate"
                 onClicked: shelf.annotate()
             }
             Ui.Button {
-                visible: shelf.isImage
+                visible: !shelf.clearing && shelf.files.length === 1
                 height: Theme.sp(28); size: Theme.tFootnote
                 kind: "secondary"
-                text: shelf.busy ? "Reading…" : "OCR text"
-                onClicked: shelf.runOcr()
-            }
-            Ui.Button {
-                height: Theme.sp(28); size: Theme.tFootnote
-                kind: shelf.isImage ? "secondary" : "primary"
                 text: "Copy path"
                 onClicked: shelf.copyPath()
             }
             Ui.Button {
+                visible: !shelf.clearing && shelf.files.length === 1
                 height: Theme.sp(28); size: Theme.tFootnote
                 kind: "secondary"
                 text: "Send to phone"
                 onClicked: shelf.sendPhone()
             }
             Ui.Button {
+                visible: !shelf.clearing && shelf.files.length === 1
                 height: Theme.sp(28); size: Theme.tFootnote
                 kind: "quiet"
                 text: "Open"
                 onClicked: shelf.openFile()
             }
+            Ui.CommitPill {
+                id: clearPill
+                kind: "undo"
+                text: "Clear all"
+                pendingText: "Cleared · Undo"
+                enabled: shelf.phase === "kept"
+                onCommitted: { Island.shelfClear(); clearPill.rearm(); shelf.phase = ""; }
+            }
+        }
+    }
+
+    Keys.onPressed: e => {
+        if (e.key === Qt.Key_Z && (e.modifiers & Qt.ControlModifier)) {
+            e.accepted = copiedPill.undo() || clearPill.undo();
+        } else if (e.key === Qt.Key_Escape && shelf.open) {
+            shelf.close();
+            e.accepted = true;
         }
     }
 }

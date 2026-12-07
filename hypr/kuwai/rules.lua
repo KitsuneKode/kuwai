@@ -153,6 +153,7 @@ layer({ name = "vicinae-fast", match = { namespace = "^vicinae$" }, no_anim = tr
 layer({ name = "notifications", match = { namespace = "^(notifications|swaync-notification-window|swaync-control-center|shell:notifications)$" }, blur = true, ignore_alpha = 0.69, animation = "slide right" })
 layer({ name = "kittymux-panel", match = { namespace = "^kittymux-panel$" }, animation = "slide left" })
 layer({ name = "reaper-glass", match = { namespace = "^reaper-(pill|toast|pin|pins-tray|annotate|scroll)$" }, blur = true, blur_popups = true, ignore_alpha = 0.25, xray = false, no_anim = true })
+layer({ name = "reaper-private", match = { namespace = "^reaper-(pill|toast|pin|pins-tray|scroll|freeze|drag)$" }, no_screen_share = true })
 layer({ name = "reaper-freeze", match = { namespace = "^reaper-(freeze|drag)$" }, no_anim = true, blur = false, xray = false })
 layer({ name = "instant", match = { namespace = "^(selection|hyprpicker|walker|overview|anyrun|indicator.*|osk|noanim|quickshell:overview|gtk4-layer-shell|t3-snap-shot)$" }, no_anim = true })
 

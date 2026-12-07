@@ -18,6 +18,7 @@ import qs.components
 import qs.services
 import qs.modules.screensaver
 import qs.components.ui as Ui
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: picker
@@ -39,11 +40,19 @@ FocusScope {
     readonly property string pondOutput: liveOutput || activeScreen || liveDisplays.find(name => /^eDP-|^LVDS-/.test(name)) || liveDisplays[0] || ""
     onLiveDisplaysChanged: if (liveOutput && !liveDisplays.includes(liveOutput)) liveOutput = ""
     property bool showPacks: false
-    function togglePacks() {
+    function togglePacks() { if (showPacks) closePacks(); else openPacks(); }
+    function openPacks() {
         guide = false;
-        showPacks = !showPacks;
-        if (showPacks) WallpaperPacks.refresh();
+        closeFilter();
+        showPacks = true;
+        WallpaperPacks.refresh();
     }
+    function closePacks() {
+        if (!showPacks) return;
+        showPacks = false;
+        Qt.callLater(picker.toGrid);
+    }
+    onShowPacksChanged: showPacks ? Island.pushLayer("themes-packs", "Wallpapers", () => picker.closePacks(), false) : Island.popLayer("themes-packs")
     Connections {
         target: WallpaperPacks
         function onInstalled() { if (picker.listed) relist.restart(); }
@@ -90,6 +99,7 @@ FocusScope {
             name: "Follow desktop",
             path: "",
             thumb: activeWall ? (activeWall.thumb || activeWall.path || "") : "",
+            thumbPending: false,
             follow: true,
             current: !(info.lockWallpaper || "")
         };
@@ -190,6 +200,7 @@ FocusScope {
     // preview, by pointer only; a screensaver could be seen only by P, which
     // closed the picker and showed whichever one was already set.
     readonly property var onIt: items[current] || null
+    function awaitsDownload(it) { return !!it && mode === "themes" && !it.thumb && !it.thumbPending; }
     readonly property string previewPath: !onIt ? "" : mode === "live" ? (onIt.path || "")
         : mode !== "saver" ? "" : onIt.clip ? saverDir + "/" + onIt.clip + ".mp4"
         : onIt.style === "live" ? ((live.find(x => x.current) || {}).path || "") : ""
@@ -206,11 +217,8 @@ FocusScope {
     // ── How to add your own (? or the header button): per tab, the steps,
     // the command (click: copied), the folder (Open), and what's worth adding.
     property bool guide: false
-    onGuideChanged: {
-        if (guide) { Island.innerBack = () => { picker.guide = false; }; Island.innerBackLabel = "Themes"; }
-        else if (Island.innerBackLabel === "Themes") { Island.innerBack = null; Island.innerBackLabel = ""; }
-    }
-    Component.onDestruction: if (Island.innerBackLabel === "Themes") { Island.innerBack = null; Island.innerBackLabel = ""; }
+    onGuideChanged: guide ? Island.pushLayer("themes-guide", "Themes", () => { picker.guide = false; }) : Island.popLayer("themes-guide")
+    Component.onDestruction: { Island.popLayer("themes-filter"); Island.popLayer("themes-packs"); Island.popLayer("themes-guide"); }
     property string copied: ""
     Timer { id: copiedFor; interval: 1600; onTriggered: picker.copied = "" }
     function copyCmd(t) { Quickshell.execDetached(["sh", "-c", 'printf %s "$1" | wl-copy', "copy", t]); copied = t; copiedFor.restart(); }
@@ -316,6 +324,16 @@ FocusScope {
         current = Math.max(0, i);
         const keep = touched;
         Qt.callLater(() => grid.positionViewAtIndex(picker.current, keep ? GridView.Contain : GridView.Center));
+        if (thumbsPending && thumbPolls < thumbPollLimit) thumbPoll.restart();
+        else thumbPolls = 0;
+    }
+    readonly property bool thumbsPending: (info.themes || []).some(t => t.thumbPending) || (info.wallpapers || []).some(w => w.thumbPending)
+    property int thumbPolls: 0
+    readonly property int thumbPollLimit: 40
+    Timer {
+        id: thumbPoll
+        interval: thumbsLater.interval
+        onTriggered: if (picker.visible && picker.thumbsPending && !lister.running) { picker.thumbPolls++; lister.running = true; }
     }
     Process {
         id: lister
@@ -333,7 +351,7 @@ FocusScope {
     // One sweep for every placeholder (Skeleton.phase), only while loading.
     property real sheen: 0
     NumberAnimation on sheen {
-        running: (picker.loading || picker.liveWaiting) && picker.visible && !Theme.reduceMotion
+        running: (picker.loading || picker.liveWaiting || (picker.listed && picker.thumbsPending)) && picker.visible && !Theme.reduceMotion
         from: 0; to: 1
         duration: Theme.shimmerMs
         loops: Animation.Infinite
@@ -482,49 +500,90 @@ FocusScope {
         picker.forceActiveFocus();
         if (picker.cards) picker.cards.forceActiveFocus(Qt.TabFocusReason);
     }
-    onSearchOpenChanged: if (!searchOpen && searchInput.activeFocus) toGrid()
-    property point pointerAt: Qt.point(-1, -1)
+    property bool filterPicking: false
+    function openFilter(text) {
+        if (!listed || guide) return;
+        searchOpen = true;
+        filterPicking = false;
+        if (text) { searchQuery = searchQuery + text; current = 0; }
+        searchInput.forceActiveFocus();
+        searchInput.cursorPosition = searchInput.length;
+    }
+    function closeFilter() {
+        searchOpen = false;
+        searchQuery = "";
+        filterPicking = false;
+    }
+    function filterBack() {
+        if (searchQuery !== "") { searchQuery = ""; current = 0; filterPicking = false; return true; }
+        searchOpen = false;
+        return false;
+    }
+    function filterStep(dir) {
+        if (!items.length) return;
+        touched = true;
+        if (!filterPicking) {
+            if (dir < 0) return;
+            filterPicking = true;
+            current = Math.max(0, Math.min(items.length - 1, current));
+        } else if (dir < 0 && current === 0) filterPicking = false;
+        else current = Math.max(0, Math.min(items.length - 1, current + dir));
+        grid.positionViewAtIndex(current, GridView.Contain);
+    }
+    onSearchOpenChanged: {
+        if (searchOpen) Island.pushLayer("themes-filter", "", () => picker.filterBack(), false);
+        else { Island.popLayer("themes-filter"); filterPicking = false; if (searchInput.activeFocus) toGrid(); }
+    }
+    property var hoverAt: null
     function pointerMoved(area, x, y) {
-        const p = area.mapToItem(picker, x, y), was = pointerAt;
-        pointerAt = p;
-        return was.x >= 0 && (Math.abs(p.x - was.x) >= 1 || Math.abs(p.y - was.y) >= 1);
+        const p = area.mapToItem(picker, x, y);
+        hoverAt = Nav.hoverStep(hoverAt, p.x, p.y, Island.keySeq, Theme.s1);
+        return hoverAt.pick;
     }
 
     readonly property int cols: Theme.textScale > 1.5 ? 2 : 4
+    readonly property int pageRows: Math.max(1, Math.floor(grid.height / Math.max(1, grid.cellHeight)))
+    function show(i) {
+        touched = true;
+        current = i;
+        grid.positionViewAtIndex(i, GridView.Contain);
+    }
+    property ListKeys gridKeys: ListKeys {
+        axis: "grid"
+        columns: picker.cols
+        page: picker.pageRows
+        activate: false
+        count: picker.items.length
+        current: picker.current
+        onMoved: i => picker.show(i)
+    }
+    function verb(k) {
+        if (k === Qt.Key_G && mode === "wallpapers") { togglePacks(); return true; }
+        if (k === Qt.Key_S && mode === "wallpapers" && canTargetScreen) { wallScope = wallScope === "this" ? "all" : "this"; return true; }
+        if (k === Qt.Key_F && mode === "themes") { toggleFav(current); return true; }
+        if (k === Qt.Key_P && mode === "saver") { previewSaver(); return true; }
+        if (k === Qt.Key_P && mode === "lock") { previewLockOrLogin(); return true; }
+        return false;
+    }
+    function gridKey(event) {
+        const k = event.key, m = event.modifiers;
+        const step = Nav.tabCycle(k, m);
+        if (step) { mode = modes[Nav.cycleIndex(modes.indexOf(mode), modes.length, step)]; return true; }
+        if (showPacks) return Nav.bare(m) && k === Qt.Key_G && verb(k);
+        if (k === Qt.Key_Question || (k === Qt.Key_Slash && (m & Qt.ShiftModifier))) { guide = !guide; return true; }
+        const navKey = Nav.navigates(k, gridKeys.options()) || Nav.activates(k);
+        if (guide) return navKey && !Nav.chorded(m);
+        if (((k === Qt.Key_Slash && Nav.bare(m)) || (k === Qt.Key_F && (m & Qt.ControlModifier) && !(m & (Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier)))) && listed) { openFilter(""); return true; }
+        if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (!event.isAutoRepeat && !Nav.chorded(m)) apply(current); return true; }
+        if (k === Qt.Key_Space) { if (canPreview && !event.isAutoRepeat) previewPlaying = !previewPlaying; return true; }
+        if (Nav.navigates(k, gridKeys.options())) { if (!Nav.chorded(m)) gridKeys.handle(event); return !Nav.chorded(m); }
+        if (Nav.bare(m) && verb(k)) return true;
+        if (listed && Nav.printable(event.text, m)) { openFilter(event.text); return true; }
+        return false;
+    }
     Keys.onPressed: event => {
         Island.noteKey();
-        const k = event.key, cols = picker.cols;
-        if (showPacks) {
-            if (k === Qt.Key_Escape) { togglePacks(); event.accepted = true; }
-            return;
-        }
-        if ([Qt.Key_Right, Qt.Key_Left, Qt.Key_Down, Qt.Key_Up].indexOf(k) >= 0) touched = true;
-        const pageRows = Math.max(1, Math.floor(grid.height / Math.max(1, grid.cellHeight)));
-        if ([Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp, Qt.Key_PageDown].indexOf(k) >= 0) touched = true;
-        if ((k === Qt.Key_Tab || k === Qt.Key_Backtab) && (event.modifiers & Qt.ControlModifier)) mode = modes[(modes.indexOf(mode) + (k === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? modes.length - 1 : 1)) % modes.length];
-        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) return;
-        else if (k === Qt.Key_Right) current = Math.min(items.length - 1, current + 1);
-        else if (k === Qt.Key_Left) current = Math.max(0, current - 1);
-        else if (k === Qt.Key_Down) current = Math.min(items.length - 1, current + cols);
-        else if (k === Qt.Key_Up) current = Math.max(0, current - cols);
-        else if (k === Qt.Key_Home) current = 0;
-        else if (k === Qt.Key_End) current = Math.max(0, items.length - 1);
-        else if (k === Qt.Key_PageDown) current = Math.min(items.length - 1, current + cols * pageRows);
-        else if (k === Qt.Key_PageUp) current = Math.max(0, current - cols * pageRows);
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter) apply(current);
-        else if (k === Qt.Key_P && mode === "saver") { previewSaver(); event.accepted = true; return; }
-        else if (k === Qt.Key_P && mode === "lock") { previewLockOrLogin(); event.accepted = true; return; }
-        else if (k === Qt.Key_Space && canPreview) { previewPlaying = !previewPlaying; event.accepted = true; return; }
-        else if (k === Qt.Key_Question || (k === Qt.Key_Slash && (event.modifiers & Qt.ShiftModifier))) { guide = !guide; event.accepted = true; return; }
-        else if (((k === Qt.Key_Slash && !(event.modifiers & Qt.ShiftModifier)) || (k === Qt.Key_F && (event.modifiers & Qt.ControlModifier))) && listed) { searchOpen = true; searchInput.forceActiveFocus(); event.accepted = true; return; }
-        else if (k === Qt.Key_Escape && (searchOpen || searchQuery !== "")) { searchOpen = false; searchQuery = ""; toGrid(); event.accepted = true; return; }
-        else if (k === Qt.Key_Escape && guide) { guide = false; event.accepted = true; return; }
-        else if (k === Qt.Key_G && mode === "wallpapers") { togglePacks(); event.accepted = true; return; }
-        else if (k === Qt.Key_S && mode === "wallpapers" && canTargetScreen) wallScope = wallScope === "this" ? "all" : "this";
-        else if (k === Qt.Key_F) toggleFav(current);
-        else return;
-        grid.positionViewAtIndex(current, GridView.Contain);
-        event.accepted = true;
+        if (gridKey(event)) event.accepted = true;
     }
 
     Item {
@@ -533,6 +592,7 @@ FocusScope {
         width: parent.width - 44; height: picker.mode === "wallpapers" ? Math.max(tabs.implicitHeight, guideBtn.height) : 36
         Segmented {
             id: tabs
+            downTarget: grid
             anchors.verticalCenter: parent.verticalCenter
             options: [{ id: "themes", label: "Themes" }, { id: "wallpapers", label: "Wallpapers" }, { id: "lock", label: "Lock" }, { id: "live", label: "Live" }, { id: "saver", label: "Screensaver" }]
             current: picker.mode
@@ -578,12 +638,12 @@ FocusScope {
                 activeFocusOnTab: true
                 Accessible.role: Accessible.EditableText
                 Accessible.name: "Filter " + picker.mode
-                Keys.onUpPressed: Island.noteKey()
-                onTextEdited: { Island.noteKey(); picker.searchQuery = text; picker.current = 0; }
-                Keys.onEscapePressed: { Island.noteKey(); picker.searchOpen = false; picker.searchQuery = ""; picker.toGrid(); }
-                Keys.onReturnPressed: { Island.noteKey(); picker.apply(picker.current); }
-                Keys.onEnterPressed: { Island.noteKey(); picker.apply(picker.current); }
-                Keys.onDownPressed: { Island.noteKey(); picker.toGrid(); picker.touched = true; picker.current = Math.min(picker.items.length - 1, picker.current + 1); }
+                onTextEdited: { Island.noteKey(); picker.searchQuery = text; picker.current = 0; picker.filterPicking = false; }
+                Keys.onUpPressed: { Island.noteKey(); picker.filterStep(-1); }
+                Keys.onDownPressed: { Island.noteKey(); picker.filterStep(1); }
+                Keys.onEscapePressed: { Island.noteKey(); Island.back(); }
+                Keys.onReturnPressed: event => { Island.noteKey(); if (!event.isAutoRepeat) picker.apply(picker.current); }
+                Keys.onEnterPressed: event => { Island.noteKey(); if (!event.isAutoRepeat) picker.apply(picker.current); }
                 Label {
                     visible: !searchInput.text
                     anchors.verticalCenter: parent.verticalCenter
@@ -614,23 +674,22 @@ FocusScope {
             width: parent.width; height: Math.round(width * (Theme.textScale > 1.5 ? 0.36 : 0.5625))
             radius: Theme.r3
             color: preview.it && preview.it.bg ? preview.it.bg : Theme.pill
-            Image {
+            ProgressiveImage {
                 id: bigImg
                 anchors.fill: parent
-                source: preview.it && (preview.it.thumb || (picker.mode !== "themes" && preview.it.path)) ? "file://" + (preview.it.thumb || preview.it.path) : ""
+                thumb: preview.it ? (preview.it.thumb || "") : ""
+                path: preview.it && picker.mode !== "themes" ? (preview.it.path || "") : ""
+                pending: !!preview.it && !!preview.it.thumbPending
+                fallback: !!preview.it && !preview.it.off && !picker.awaitsDownload(preview.it)
                 sourceSize: Qt.size(620, 349)
-                cache: false
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                visible: !(picker.mode === "lock" && picker.lockSurface === "lock")
-                // A quick crossfade as the selection moves (not a slide: you're comparing).
-                opacity: status === Image.Ready ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.quickMs } }
+                radius: big.radius
+                sheen: picker.sheen
+                showImage: !(picker.mode === "lock" && picker.lockSurface === "lock")
             }
             MultiEffect {
                 anchors.fill: parent
-                visible: picker.mode === "lock" && picker.lockSurface === "lock" && bigImg.status === Image.Ready
-                source: bigImg
+                visible: picker.mode === "lock" && picker.lockSurface === "lock" && bigImg.ready
+                source: bigImg.image
                 blurEnabled: true
                 blur: 0.5
                 blurMax: 24
@@ -719,7 +778,7 @@ FocusScope {
                 }
             }
             Column {
-                visible: picker.mode === "themes" && !!preview.it && !preview.it.thumb
+                visible: !!preview.it && picker.awaitsDownload(preview.it)
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Theme.s4 }
                 spacing: Theme.s2
                 Icon {
@@ -1070,7 +1129,7 @@ FocusScope {
             Accessible.role: Accessible.ListItem
             Accessible.name: String(card.modelData.label || card.modelData.name || "").replace(/-/g, " ")
             Accessible.selected: card.on
-            FocusRing { focusOf: grid; visible: shown && card.on; anchors.fill: shot; cornerRadius: shot.radius }
+            FocusRing { focusOf: grid; cursor: picker.filterPicking && card.on; visible: shown && card.on; anchors.fill: shot; cornerRadius: shot.radius }
 
             ClippingRectangle {
                 id: shot
@@ -1087,7 +1146,7 @@ FocusScope {
                     size: Theme.glyphL
                 }
                 Column {
-                    visible: !card.modelData.off && picker.mode === "themes" && !card.modelData.thumb
+                    visible: !card.modelData.off && picker.awaitsDownload(card.modelData)
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Theme.s2; verticalCenterOffset: -2 }
                     spacing: Theme.s1
                     Icon {
@@ -1108,23 +1167,16 @@ FocusScope {
                         color: Theme.textSecondary
                     }
                 }
-                Skeleton {
+                ProgressiveImage {
                     anchors.fill: parent
-                    radius: Theme.r2
-                    phase: picker.sheen
-                    visible: !card.modelData.off && (thumbImg.status === Image.Loading || (picker.mode === "live" && !card.modelData.thumb))
-                }
-                Image {
-                    id: thumbImg
-                    anchors.fill: parent
-                    visible: !card.modelData.off && opacity > 0
-                    source: card.modelData.thumb ? "file://" + card.modelData.thumb : ""
+                    visible: !card.modelData.off
+                    thumb: card.modelData.thumb || ""
+                    path: picker.mode === "themes" ? "" : (card.modelData.path || "")
+                    pending: !!card.modelData.thumbPending || (picker.mode === "live" && !card.modelData.thumb)
+                    fallback: !picker.awaitsDownload(card.modelData)
                     sourceSize: Qt.size(360, 202)
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    cache: false
-                    opacity: status === Image.Ready ? 1 : 0
-                    Behavior on opacity { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    radius: Theme.r2
+                    sheen: picker.sheen
                 }
                 Rectangle {
                     visible: !!card.modelData.interactive || (!!card.modelData.pond && KoiRender.state !== "rendering")
@@ -1259,6 +1311,7 @@ FocusScope {
                 .concat(picker.mode === "lock" ? [["P", "Preview window"]] : [])
                 .concat(picker.mode === "themes" ? [["F", "Favourite"]] : [])
                 .concat(picker.mode === "wallpapers" ? [["G", "Get more"]] : [])
+                .concat(picker.mode === "wallpapers" && picker.canTargetScreen && (picker.info.monitors || []).length > 1 ? [["S", picker.wallScope === "this" ? "All screens" : "This screen"]] : [])
             Row {
                 required property var modelData
                 spacing: 6

@@ -1,5 +1,8 @@
 """kuwai-themes list: hashes what it doesn't know several at once, rewrites its hash cache only when something
-was new, and keeps the last listing for the Themes panel's first paint. All in temporary roots."""
+was new, keeps the last listing for the Themes panel's first paint, and never waits for a thumbnail: missing ones
+are listed as pending and made by one locked background run, written atomically into kuwai's own cache. All in
+temporary roots."""
+import fcntl
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -16,7 +19,7 @@ def load(tmp_path, monkeypatch):
     loader.exec_module(m)
     home = tmp_path / "home"
     themes = home / ".config/hyde/themes"
-    thumbs = home / ".cache/hyde/thumbs"
+    thumbs = home / ".cache/kuwai/wall-thumbs"
     thumbs.mkdir(parents=True)
     walls = {}
     for i, name in enumerate(["Alpha", "beta", "Gamma"]):
@@ -27,7 +30,7 @@ def load(tmp_path, monkeypatch):
         (d / "wall.set").symlink_to(img)
         (d / "kitty.theme").write_text(f"background #00000{i}\ncolor4 #1234{i}0\n")
         digest = hashlib.sha1(img.read_bytes()).hexdigest()
-        (thumbs / (digest + ".thmb")).write_bytes(b"png")     # present: nothing to make
+        (thumbs / (digest + ".jpg")).write_bytes(b"jpg")
         walls[name] = (str(img), digest)
     state = home / ".local/state/hyde"
     state.mkdir(parents=True)
@@ -41,7 +44,9 @@ def load(tmp_path, monkeypatch):
     def no_thumbs(*a, **k):
         raise AssertionError("made a thumbnail that already exists")
     monkeypatch.setattr(m, "connected_screen_walls", lambda *args, **kwargs: ([], {}))
+    monkeypatch.setattr(m, "can_make_thumbs", lambda: True)
     monkeypatch.setattr(m.subprocess, "run", no_thumbs)
+    monkeypatch.setattr(m.subprocess, "Popen", no_thumbs)
     return m, home, walls
 
 
@@ -50,7 +55,8 @@ def test_cold_listing_hashes_in_parallel_to_the_same_names(tmp_path, monkeypatch
     d = m.listing()
     assert [t["name"] for t in d["themes"]] == ["Alpha", "beta", "Gamma"]
     for t in d["themes"]:
-        assert t["thumb"].endswith(walls[t["name"]][1] + ".thmb")
+        assert t["thumb"] == str(home / ".cache/kuwai/wall-thumbs" / (walls[t["name"]][1] + ".jpg"))
+        assert t["thumbPending"] is False
     cache = json.loads((home / ".cache/kuwai/themes.json").read_text())
     assert sorted(cache.values()) == sorted(h for _, h in walls.values())
     assert [w["name"] for w in d["wallpapers"]] == ["w0"]
@@ -74,3 +80,94 @@ def test_list_keeps_the_last_listing_for_the_panel(tmp_path, monkeypatch, capsys
     kept = (home / ".cache/kuwai/themes-list.json").read_text()
     assert json.loads(kept) == json.loads(printed)
     assert json.loads(kept)["current"] == "Alpha"
+
+
+def drop_thumbs(home):
+    for f in (home / ".cache/kuwai/wall-thumbs").glob("*.jpg"):
+        f.unlink()
+
+
+def test_missing_thumbnails_are_listed_pending_and_made_in_the_background(tmp_path, monkeypatch):
+    m, home, walls = load(tmp_path, monkeypatch)
+    drop_thumbs(home)
+    started = []
+    monkeypatch.setattr(m.subprocess, "Popen", lambda argv, **kw: started.append((argv, kw)))
+    d = m.listing()
+    assert all(t["thumb"] == "" and t["thumbPending"] is True for t in d["themes"])
+    assert d["wallpapers"][0]["thumbPending"] is True
+    assert len(started) == 1, "one background run for every missing thumbnail"
+    argv, kw = started[0]
+    assert argv[2] == "thumbs" and sorted(set(argv[3:])) == sorted(p for p, _ in walls.values())
+    assert kw["start_new_session"] is True and kw["stdin"] == m.subprocess.DEVNULL
+
+
+def test_no_background_run_starts_while_one_holds_the_lock(tmp_path, monkeypatch):
+    m, home, _ = load(tmp_path, monkeypatch)
+    drop_thumbs(home)
+    started = []
+    monkeypatch.setattr(m.subprocess, "Popen", lambda argv, **kw: started.append(argv))
+    with open(home / ".cache/kuwai/wall-thumbs/.lock", "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        d = m.listing()
+        assert m.make_thumbs([p for p in m.photos()]) == 0
+    assert started == []
+    assert all(t["thumbPending"] for t in d["themes"])
+
+
+def test_without_a_thumbnail_maker_the_picture_itself_is_the_thumbnail(tmp_path, monkeypatch):
+    m, home, walls = load(tmp_path, monkeypatch)
+    drop_thumbs(home)
+    monkeypatch.setattr(m, "can_make_thumbs", lambda: False)
+    d = m.listing()
+    for t in d["themes"]:
+        assert t["thumb"] == walls[t["name"]][0] and t["thumbPending"] is False
+
+
+def fake_magick(calls, ok=True):
+    def run(argv, **kw):
+        calls.append(argv)
+        out = argv[-1].split(":", 1)[1]
+        assert ".tmp." in out, "written to a temporary file first"
+        if ok:
+            with open(out, "wb") as f:
+                f.write(b"\xff\xd8jpg")
+
+        class Done:
+            returncode = 0 if ok else 1
+        return Done()
+    return run
+
+
+def test_background_run_writes_each_thumbnail_atomically_once(tmp_path, monkeypatch):
+    m, home, walls = load(tmp_path, monkeypatch)
+    drop_thumbs(home)
+    calls = []
+    monkeypatch.setattr(m.subprocess, "run", fake_magick(calls))
+    paths = [p for p, _ in walls.values()]
+    assert m.make_thumbs(paths + paths) == 3
+    thumbs = home / ".cache/kuwai/wall-thumbs"
+    assert sorted(f.name for f in thumbs.glob("*.jpg")) == sorted(h + ".jpg" for _, h in walls.values())
+    assert not list(thumbs.glob("*.tmp.*"))
+    assert all("720x405^" in c and "-quality" in c and c[c.index("-quality") + 1] == "85" for c in calls)
+    assert len(calls) == 3
+    assert m.make_thumbs(paths) == 0
+    d = m.listing()
+    assert all(t["thumb"].endswith(".jpg") and not t["thumbPending"] for t in d["themes"])
+
+
+def test_a_thumbnail_that_cannot_be_made_falls_back_to_the_picture_and_is_not_retried(tmp_path, monkeypatch):
+    m, home, walls = load(tmp_path, monkeypatch)
+    drop_thumbs(home)
+    calls = []
+    monkeypatch.setattr(m.subprocess, "run", fake_magick(calls, ok=False))
+    m.make_thumbs([walls["Alpha"][0]])
+    thumbs = home / ".cache/kuwai/wall-thumbs"
+    assert not list(thumbs.glob("*.tmp.*")) and not list(thumbs.glob("*.jpg"))
+    assert (thumbs / (walls["Alpha"][1] + ".failed")).exists()
+    started = []
+    monkeypatch.setattr(m.subprocess, "Popen", lambda argv, **kw: started.append(argv))
+    d = m.listing()
+    alpha = next(t for t in d["themes"] if t["name"] == "Alpha")
+    assert alpha["thumb"] == walls["Alpha"][0] and alpha["thumbPending"] is False
+    assert walls["Alpha"][0] not in started[0][3:]
+    assert m.make_thumbs([walls["Alpha"][0]]) == 0

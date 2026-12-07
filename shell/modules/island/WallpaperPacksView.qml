@@ -96,12 +96,13 @@ Item {
                             color: Theme.green
                         }
                         Ui.Button {
-                            visible: !card.modelData.installed && !card.downloading
-                            text: card.failed ? "Try again" : "Download"
-                            enabled: !view.activePack
+                            visible: !card.modelData.installed
+                            text: card.downloading ? "Downloading " + view.done + "/" + view.total : card.failed ? "Try again" : "Download"
+                            enabled: card.downloading || !view.activePack
                             size: Theme.tSub
                             Layout.preferredHeight: implicitHeight
-                            onClicked: view.download(card.modelData)
+                            label: card.downloading ? "Downloading " + card.modelData.name + ", " + view.done + " of " + view.total : text + " " + card.modelData.name
+                            onClicked: if (!view.activePack) view.download(card.modelData)
                         }
                     }
                 }

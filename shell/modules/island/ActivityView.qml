@@ -62,17 +62,29 @@ FocusScope {
         moveTo(Math.max(0, Math.min(Activity.count - 1, (selIndex < 0 ? (by > 0 ? -1 : Activity.count) : selIndex) + by)));
     }
 
+    property Item heldPill: null
     function act(action) {
         const item = list.itemAtIndex(selIndex);
-        if (item && !item.locked) Activity.press(item.key, action, item.name);
+        if (!item || item.locked) return;
+        if (action !== "force") { Activity.press(item.key, action, item.name); return; }
+        heldPill = item.forcePill;
+        heldPill.begin();
+    }
+    function letGo() {
+        if (heldPill) heldPill.end();
+        heldPill = null;
+    }
+    onActiveFocusChanged: if (!activeFocus) letGo()
+    Keys.onReleased: e => {
+        if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && !e.isAutoRepeat && heldPill) { letGo(); e.accepted = true; }
     }
 
     Keys.onPressed: e => {
         Island.noteKey();
         const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
         if (plain && Nav.navigates(e.key) && Activity.count > 0) moveTo(Nav.move(e.key, selIndex, Activity.count, { page: Math.max(1, Math.floor(list.height / av.rowH) - 1) }));
-        else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && av.view === "list" && selIndex >= 0) act((e.modifiers & Qt.ShiftModifier) ? "force" : "stop");
-        else if (e.key === Qt.Key_Escape && Activity.armedKey !== "") { Activity.armedKey = ""; Activity.armedAction = ""; }
+        else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && av.view === "list" && selIndex >= 0) { if (!e.isAutoRepeat) act((e.modifiers & Qt.ShiftModifier) ? "force" : "stop"); }
+        else if (e.key === Qt.Key_Escape && Activity.armedKey !== "") { letGo(); Activity.letGo(Activity.armedKey); }
         else return;
         e.accepted = true;
     }
@@ -202,6 +214,7 @@ FocusScope {
             readonly property string iconPath: entry && entry.icon ? NotifAdapters.iconSource(entry.icon) : ""
             readonly property bool lit: av.hoverRow === row || (av.keyboard && av.selKey === key)
             readonly property bool armed: Activity.armedKey === key && Activity.armedAction === "force"
+            readonly property Item forcePill: forceBtn
             readonly property bool stuck: A.noteWarns(note)
             readonly property bool offered: !locked && !Activity.busy && (lit || armed || stuck || stopBtn.activeFocus || forceBtn.activeFocus)
             width: list.width
@@ -236,7 +249,7 @@ FocusScope {
                 subColor: row.stuck ? Theme.orange : Theme.textTertiary
                 forceStacked: false
                 trail: Item {
-                    width: Math.max(nums.width, acts.width)
+                    width: row.offered ? Math.max(nums.width, acts.width) : nums.width
                     height: Math.max(nums.height, acts.height)
                     Row {
                         id: nums
@@ -272,14 +285,15 @@ FocusScope {
                             label: "Stop " + row.name
                             onClicked: Activity.press(row.key, "stop", row.name)
                         }
-                        Ui.Button {
+                        Ui.HoldPill {
                             id: forceBtn
-                            height: Theme.sp(28); size: Theme.tFootnote
-                            kind: row.armed ? "danger" : "quiet"
-                            text: row.armed ? "Press again to quit" : "Force quit"
-                            label: (row.armed ? "Press again to force quit " : "Force quit ") + row.name
-                            onClicked: Activity.press(row.key, "force", row.name)
-                            Tip { text: "Ends it at once; unsaved work is lost"; shown: forceBtn.hovered; below: true }
+                            implicitHeight: Theme.sp(28); size: Theme.tFootnote
+                            text: "Hold to quit"
+                            Accessible.name: "Hold to force quit " + row.name
+                            onHoldingChanged: if (holding) Activity.holdRow(row.key, "force"); else if (!fired) Activity.letGo(row.key)
+                            onConfirmed: { Activity.confirmRow(row.key, "force", row.name); if (av.heldPill === forceBtn) av.heldPill = null; }
+                            HoverHandler { id: forceHover }
+                            Tip { text: "Ends it at once; unsaved work is lost"; shown: forceHover.hovered && !forceBtn.holding; below: true }
                         }
                     }
                 }

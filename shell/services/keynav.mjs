@@ -24,6 +24,11 @@ export function chorded(modifiers) {
     return !!(modifiers & (MOD.Control | MOD.Alt | MOD.Meta));
 }
 
+/** @param {number} modifiers @returns {boolean} */
+export function bare(modifiers) {
+    return !((modifiers || 0) & (MOD.Control | MOD.Alt | MOD.Meta | MOD.Shift));
+}
+
 /** @param {string} text @param {number} modifiers @returns {boolean} */
 export function printable(text, modifiers) {
     if (chorded(modifiers || 0)) return false;
@@ -73,8 +78,15 @@ export function move(key, index, count, opts) {
     if (d === Infinity) return near(n - 1, -1);
     const dir = d > 0 ? 1 : -1;
     if (index < 0 || index >= n) return near(dir > 0 ? 0 : n - 1, dir);
-    const single = Math.abs(d) === 1 || (opts && opts.axis === "grid" && Math.abs(d) === Math.max(1, opts.columns || 1));
+    const cols = Math.max(1, (opts && opts.columns) || 1);
+    const rowStep = !!opts && opts.axis === "grid" && Math.abs(d) === cols;
+    const single = Math.abs(d) === 1 || rowStep;
     if (!single) return near(Math.max(0, Math.min(n - 1, index + d)), dir);
+    if (rowStep && cols > 1 && index + d >= n) {
+        if (Math.floor(index / cols) >= Math.floor((n - 1) / cols)) return index;
+        const last = near(n - 1, -1);
+        return Math.floor(last / cols) > Math.floor(index / cols) ? last : index;
+    }
     const wrap = !!(opts && opts.wrap) && Math.abs(d) === 1;
     let at = index;
     for (let k = 0; k < n; k++) {
@@ -121,6 +133,46 @@ export function tabStep(key, modifiers) {
     if (key === KEY.Backtab || (key === KEY.Tab && (modifiers & MOD.Shift))) return "previous";
     if (key === KEY.Tab) return "next";
     return "";
+}
+
+/**
+ * @param {number} key @param {number} modifiers
+ * @returns {"next" | "previous" | ""}
+ */
+export function tabCycle(key, modifiers) {
+    const m = modifiers || 0;
+    if (!(m & MOD.Control) || (m & (MOD.Alt | MOD.Meta))) return "";
+    if (key === KEY.Backtab || (key === KEY.Tab && (m & MOD.Shift))) return "previous";
+    if (key === KEY.Tab) return "next";
+    return "";
+}
+
+/** @param {number} index @param {number} count @param {"next" | "previous" | ""} step @returns {number} */
+export function cycleIndex(index, count, step) {
+    const n = Math.max(0, Math.floor(count || 0));
+    if (!n) return -1;
+    const at = index >= 0 && index < n ? index : step === "previous" ? 0 : n - 1;
+    if (step === "next") return (at + 1) % n;
+    if (step === "previous") return (at + n - 1) % n;
+    return at;
+}
+
+/**
+ * @typedef {{ x: number, y: number, seq: number, pick: boolean }} HoverState
+ */
+
+/**
+ * @param {HoverState | null} prev @param {number} x @param {number} y @param {number} keySeq @param {number} slop
+ * @returns {HoverState}
+ */
+export function hoverStep(prev, x, y, keySeq, slop) {
+    if (!prev || prev.x < 0 || prev.y < 0) return { x, y, seq: keySeq, pick: false };
+    const dist = Math.max(Math.abs(x - prev.x), Math.abs(y - prev.y));
+    if (keySeq !== prev.seq) {
+        if (dist <= Math.max(0, slop || 0)) return { x: prev.x, y: prev.y, seq: prev.seq, pick: false };
+        return { x, y, seq: keySeq, pick: true };
+    }
+    return { x, y, seq: keySeq, pick: dist >= 1 };
 }
 
 /** @param {number} key @param {number} modifiers @returns {boolean} */

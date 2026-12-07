@@ -290,7 +290,7 @@ Item {
         return restoreHidden();
     }
     function iconFor(k) {
-        return ({ agents: "robot", music: "music-notes", sys: "warning-circle", updates: "arrow-circle-up", limits: "timer", custom: "sparkle", caffeine: "coffee", min: "app-window" })[k] || "eye";
+        return ({ agents: "robot", music: "music-notes", sys: "warning-circle", updates: "arrow-circle-up", limits: "timer", custom: "sparkle", caffeine: "coffee", calc: "calculator", shelf: "tray", min: "app-window" })[k] || "eye";
     }
     function hiddenItemsFor(side) {
         const keys = [];
@@ -433,13 +433,15 @@ Item {
         updates: on && !updatesMasked && (updatesLive || updatesLinger.running),
         limits: on && !limitsMasked && (limitsLive || limitsLinger.running),
         custom: on && UserCapsules.latest !== null,
-        caffeine: on && Caffeine.on && !caffeineHidden
+        caffeine: on && Caffeine.on && !caffeineHidden,
+        calc: on && !!Island.calcPin,
+        shelf: on && Island.shelfFiles.length > 0 && Island.shelfOpenOn !== split.bar.screenName
     })
 
     // ── Who sits where ──
     // Fixed lanes, nearest the notch first: left is what you run, right is
     // what the system tells you. A lane never depends on what came first.
-    readonly property var order: ["agents", "music", "sys", "updates", "limits", "custom", "caffeine", "min"]
+    readonly property var order: ["agents", "music", "calc", "shelf", "sys", "updates", "limits", "custom", "caffeine", "min"]
     // Windows tucked away with Super+O (special:minimized): a capsule of their
     // icons, each one a way back. Without it they were nowhere to be seen.
     property var minimized: Hyprland.toplevels.values.filter(t => t.workspace && t.workspace.name === "special:minimized")
@@ -506,8 +508,8 @@ Item {
         }
         if (lastAddr) Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:" + lastAddr) + " })");
     }
-    readonly property var sideOf: ({ music: -1, agents: -1, min: -1, sys: 1, updates: 1, limits: 1, custom: 1, caffeine: 1 })
-    function pillOf(k) { return ({ music: musicPill, agents: agentsPill, sys: sysPill, updates: updatesPill, limits: limitsPill, custom: customPill, caffeine: caffeinePill, min: minPill })[k]; }
+    readonly property var sideOf: ({ music: -1, calc: -1, shelf: -1, agents: -1, min: -1, sys: 1, updates: 1, limits: 1, custom: 1, caffeine: 1 })
+    function pillOf(k) { return ({ music: musicPill, calc: calcPill, shelf: shelfPill, agents: agentsPill, sys: sysPill, updates: updatesPill, limits: limitsPill, custom: customPill, caffeine: caffeinePill, min: minPill })[k]; }
 
     // Never from the pointer: what shows mustn't change as you come near it.
     readonly property int marks: Island.rehearseHover === "held" ? 8 : 4
@@ -614,7 +616,7 @@ Item {
             return "Agents, " + a.total + (state ? ", " + state : "");
         }
         if (k === "sys" && Alerts.active.length) return "Warning, " + Alerts.active[0].title;
-        return ({ask: "Needs you", fail: "Failed agent", music: "Now Playing", sys: "System status", updates: "Updates", limits: "Usage limits", custom: "Status", caffeine: "Caffeine", min: "Restore minimized window"})[k] || k;
+        return ({ask: "Needs you", fail: "Failed agent", music: "Now Playing", sys: "System status", updates: "Updates", limits: "Usage limits", custom: "Status", caffeine: "Caffeine", calc: "Pinned result", shelf: "Kept files", min: "Restore minimized window"})[k] || k;
     }
     function glyphFor(k) {
         if (k === "sys" && Alerts.active.length) return Alerts.active[0].glyph;
@@ -648,7 +650,7 @@ Item {
     readonly property bool agentsNeed: Agents.tally.needs > 0
     readonly property bool agentsHold: agentsPill.shown || (on && agentsMasked)
     // For the window's input mask (IslandBar): what's out takes clicks.
-    readonly property var pills: [agentsPill, musicPill, sysPill, updatesPill, limitsPill, customPill, caffeinePill, minPill]
+    readonly property var pills: [agentsPill, musicPill, calcPill, shelfPill, sysPill, updatesPill, limitsPill, customPill, caffeinePill, minPill]
     // Is this point (in this item's coordinates) on a capsule, or within
     // `margin` of one? A capsule is its own target: the island does not take
     // a pointer that is on its way to one for a pointer reaching the island.
@@ -722,6 +724,7 @@ Item {
         // them; right-click does that where there's one to go to).
         property string panel: ""
         function openPanel(how = "pointer") {
+            if (name === "calc") Island.prefill = "= ";
             if (panel) Island.open(panel, split.bar.screenName, how);
         }
         function activate(how = "pointer") {
@@ -730,6 +733,8 @@ Item {
                 Island.open("usage", split.bar.screenName, how);
             } else if (name === "custom") UserCapsules.activate();
             else if (name === "caffeine") Notifs.openControls("", how, split.bar.screenName);
+            else if (name === "calc") split.copyCalc();
+            else if (name === "shelf") Island.shelfShow(split.bar.screenName);
             else if (panel) openPanel(how);
             else if (name === "min") {
                 if (split.minimized.length === 1) split.bringBack(split.minimized[0]);
@@ -1341,6 +1346,63 @@ Item {
             color: Qt.alpha(Theme.yellow, 0.9)
         }
         Accessible.name: "Caffeine on, " + Caffeine.endsText
+    }
+    function copyCalc() {
+        const pin = Island.calcPin;
+        if (!pin) return;
+        Clipboard.copyText(String(pin.value).replace(/,(?=\d{3})/g, ""));
+        Moments.show({ kind: "copied", glyph: "copy", label: "Copied", value: String(pin.value), ring: -1, tone: Theme.textPrimary }, Theme.copiedMs);
+    }
+    Pill {
+        id: calcPill
+        name: "calc"
+        panel: "launcher"
+        dismissible: true
+        stateKey: Island.calcPin ? Island.calcPin.expr + "=" + Island.calcPin.value : ""
+        onDismissed: Island.calcPin = null
+        Row {
+            spacing: Theme.s1
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "="
+                size: Theme.tFootnote; weight: Theme.wMedium
+                color: Theme.textTertiary
+                rounded: true
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, Theme.sp(140))
+                elide: Text.ElideRight
+                text: Island.calcPin ? Island.calcPin.value : ""
+                size: Theme.tFootnote; weight: Theme.wMedium
+                rounded: true
+                tabular: true
+            }
+        }
+        Accessible.name: Island.calcPin ? "Pinned result " + Island.calcPin.value + ", from " + Island.calcPin.expr : ""
+    }
+    Pill {
+        id: shelfPill
+        name: "shelf"
+        dismissible: true
+        stateKey: String(Island.shelfFiles.length)
+        onDismissed: Island.shelfClear()
+        Row {
+            spacing: Theme.s1
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "tray"
+                size: Theme.sp(Theme.tSub)
+                color: Theme.textSecondary
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: String(Island.shelfFiles.length)
+                size: Theme.tFootnote; weight: Theme.wMedium
+                tabular: true
+            }
+        }
+        Accessible.name: Island.shelfFiles.length === 1 ? "1 kept file" : Island.shelfFiles.length + " kept files"
     }
     Pill {
         id: customPill

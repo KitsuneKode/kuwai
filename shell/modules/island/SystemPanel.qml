@@ -23,6 +23,7 @@ import qs.config
 import qs.components
 import qs.components.ui
 import qs.services
+import "../../services/keynav.mjs" as Nav
 import "../../services/sizes.mjs" as Sizes
 import "../../services/diskHealth.mjs" as DiskHealth
 import "../../services/memparts.mjs" as MemParts
@@ -68,8 +69,9 @@ FocusScope {
     Component.onDestruction: SystemStats.unwatch()
     Keys.onPressed: e => {
         Island.noteKey();
-        if (e.key === Qt.Key_Tab && (e.modifiers & Qt.ControlModifier)) {
-            tab = tabOrder[(tabOrder.indexOf(tab) + 1) % tabOrder.length];
+        const step = Nav.tabCycle(e.key, e.modifiers);
+        if (step) {
+            tab = tabOrder[Nav.cycleIndex(tabOrder.indexOf(tab), tabOrder.length, step)];
             e.accepted = true;
         }
     }

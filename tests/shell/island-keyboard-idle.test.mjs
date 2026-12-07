@@ -156,21 +156,62 @@ test('Themes: leaving the search really takes the keyboard off it (forceActiveFo
   s.toGrid();
   expect(searchInput.focus).toBe(false);
   expect(forced).toBe(1);
-  expect(theme).toMatch(/onSearchOpenChanged: if \(!searchOpen && searchInput\.activeFocus\) toGrid\(\)/);
-  expect(theme).toMatch(/Keys\.onEscapePressed: \{ Island\.noteKey\(\); picker\.searchOpen = false; picker\.searchQuery = ""; picker\.toGrid\(\); \}/);
-  expect(theme).toMatch(/Keys\.onDownPressed: \{ Island\.noteKey\(\); picker\.toGrid\(\); picker\.touched = true;/);
+  expect(theme).toMatch(/else \{ Island\.popLayer\("themes-filter"\); filterPicking = false; if \(searchInput\.activeFocus\) toGrid\(\); \}/);
+  expect(theme).toMatch(/Keys\.onEscapePressed: \{ Island\.noteKey\(\); Island\.back\(\); \}/);
   expect(theme).not.toMatch(/searchQuery = ""; picker\.forceActiveFocus\(\)/);
 });
 
-test('Themes: a card only follows the pointer when the pointer moved, not when the grid scrolls under it', () => {
-  const s = functions('shell/modules/island/ThemePanel.qml', ['pointerMoved'], { pointerAt: { x: -1, y: -1 }, picker: {} });
-  let at = { x: 100, y: 50 };
-  const area = { mapToItem: () => at };
-  expect(s.pointerMoved(area, 1, 1)).toBe(false);
-  expect(s.pointerMoved(area, 30, 90)).toBe(false);
-  at = { x: 104, y: 50 };
-  expect(s.pointerMoved(area, 5, 1)).toBe(true);
-  expect(theme).toMatch(/onPositionChanged: mouse => \{ if \(picker\.pointerMoved\(cardArea, mouse\.x, mouse\.y\)\) \{ picker\.touched = true; picker\.current = card\.index; \} \}/);
+test('Themes: Escape in the filter clears the text first, then closes the filter', () => {
+  const s = functions('shell/modules/island/ThemePanel.qml', ['filterBack'], { searchQuery: 'nor', searchOpen: true, current: 3, filterPicking: true });
+  expect(s.filterBack()).toBe(true);
+  expect(s.searchQuery).toBe('');
+  expect(s.searchOpen).toBe(true);
+  expect(s.current).toBe(0);
+  expect(s.filterBack()).toBe(false);
+  expect(s.searchOpen).toBe(false);
+});
+
+test('Themes: arrows in the filter keep the keyboard there, and the first Down highlights the first card (K5)', () => {
+  const positioned = [];
+  const scope = { items: [{}, {}, {}], current: 0, touched: false, filterPicking: false, grid: { positionViewAtIndex: i => positioned.push(i) }, GridView: { Contain: 'contain' } };
+  const s = functions('shell/modules/island/ThemePanel.qml', ['filterStep'], scope);
+  s.filterStep(-1);
+  expect(s.filterPicking).toBe(false);
+  s.filterStep(1);
+  expect(s.current).toBe(0);
+  expect(s.filterPicking).toBe(true);
+  s.filterStep(1);
+  s.filterStep(1);
+  s.filterStep(1);
+  expect(s.current).toBe(2);
+  s.filterStep(-1); s.filterStep(-1);
+  expect(s.current).toBe(0);
+  s.filterStep(-1);
+  expect(s.filterPicking).toBe(false);
+  expect(theme).toMatch(/Keys\.onDownPressed: \{ Island\.noteKey\(\); picker\.filterStep\(1\); \}/);
+  expect(theme).toMatch(/Keys\.onReturnPressed: event => \{ Island\.noteKey\(\); if \(!event\.isAutoRepeat\) picker\.apply\(picker\.current\); \}/);
+  expect(theme).toMatch(/FocusRing \{ focusOf: grid; cursor: picker\.filterPicking && card\.on;/);
+});
+
+test('Themes: a card only follows the pointer when the pointer moved, not when the grid scrolls under it, nor drifts a pixel after a key', () => {
+  const Island = { keySeq: 0 };
+  const scope = { hoverAt: null, picker: {}, Island, Theme: { s1: 4 }, Nav: null };
+  return import('../../shell/services/keynav.mjs').then(Nav => {
+    scope.Nav = Nav;
+    const s = functions('shell/modules/island/ThemePanel.qml', ['pointerMoved'], scope);
+    let at = { x: 100, y: 50 };
+    const area = { mapToItem: () => at };
+    expect(s.pointerMoved(area, 1, 1)).toBe(false);
+    expect(s.pointerMoved(area, 30, 90)).toBe(false);
+    at = { x: 104, y: 50 };
+    expect(s.pointerMoved(area, 5, 1)).toBe(true);
+    Island.keySeq++;
+    at = { x: 105, y: 50 };
+    expect(s.pointerMoved(area, 5, 1)).toBe(false);
+    at = { x: 110, y: 50 };
+    expect(s.pointerMoved(area, 5, 1)).toBe(true);
+    expect(theme).toMatch(/onPositionChanged: mouse => \{ if \(picker\.pointerMoved\(cardArea, mouse\.x, mouse\.y\)\) \{ picker\.touched = true; picker\.current = card\.index; \} \}/);
+  });
 });
 
 test('Themes: favouriting keeps the selection on the same theme after the favourites re-sort', () => {

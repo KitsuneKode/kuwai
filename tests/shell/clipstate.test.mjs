@@ -271,24 +271,27 @@ describe("undo for delete", () => {
   test("parseReaperRecording parses extended and legacy markers", () => {
     const four = parseReaperRecording("vid-123\t1796215000\tDP-3\t4242\n", 1796215010);
     expect(four).toEqual({ active: true, id: "vid-123", since: 1796215000, target: "DP-3", pid: "4242", paused: false,
-      pausedTotalMs: 0, pausedSince: 0, screens: [], mode: "display" });
+      pausedTotalMs: 0, pausedSince: 0, screens: [], mode: "display", stopping: false });
 
     const legacy = parseReaperRecording("vid-old\n", 1796215010);
     expect(legacy).toEqual({ active: true, id: "vid-old", since: 1796215010, target: "", pid: "", paused: false,
-      pausedTotalMs: 0, pausedSince: 0, screens: [], mode: "" });
+      pausedTotalMs: 0, pausedSince: 0, screens: [], mode: "", stopping: false });
 
     const badPid = parseReaperRecording("vid-1\t1796215000\tarea\t../evil\n", 1796215010);
     expect(badPid.pid).toBe("");
 
     expect(parseReaperRecording("", 100)).toEqual({ active: false, id: "", since: 0, target: "", pid: "", paused: false,
-      pausedTotalMs: 0, pausedSince: 0, screens: [], mode: "" });
+      pausedTotalMs: 0, pausedSince: 0, screens: [], mode: "", stopping: false });
   });
 
   test("parseReaperRecording reads the nine-field marker: pause, the monitor and the mode", () => {
     const r = parseReaperRecording("v\t1796215000\tthe active screen\t4242\t1\t12500\teDP-1\tfollow\t1796215060\n", 1796215100);
     expect(r).toEqual({ active: true, id: "v", since: 1796215000, target: "the active screen", pid: "4242", paused: true,
-      pausedTotalMs: 12500, pausedSince: 1796215060, screens: ["eDP-1"], mode: "follow" });
+      pausedTotalMs: 12500, pausedSince: 1796215060, screens: ["eDP-1"], mode: "follow", stopping: false });
     expect(recordedSeconds(r, 1796215100)).toBe(47.5);
+
+    const stopping = parseReaperRecording("v\t1796215000\tDP-3\t4242\t0\t0\tDP-3\tdisplay\t0\tstopping\n", 1796215100);
+    expect(stopping.stopping).toBe(true);
 
     const running = parseReaperRecording("v\t1796215000\tDP-3\t4242\t0\t2000\tDP-3\tdisplay\t0", 1796215100);
     expect(running.paused).toBe(false);

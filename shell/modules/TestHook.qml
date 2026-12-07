@@ -105,9 +105,11 @@ Scope {
                 warning: Idle.warning, fading: Idle.fading, resting: Idle.lockResting, locked: Saver.locked, saver: Saver.showing, mediaKeyAt: Saver.mediaKeyAt, steps: Idle.steps });
         }
         function gallery(state: string): void { galleryLoader.active = state !== "off"; }
+        function dropFiles(paths: string): void { Island.stageShelf({ mode: "keep", paths: String(paths).split(/[,\n]/).map(p => p.trim()).filter(p => p.startsWith("/")) }); }
         function settings(page: int): void { hook.settingsPage = page; settingsLoader.active = page >= 0; }
         // The same, with words in its search: `test settingsSearch "hover delay"`.
         function settingsSearch(q: string): void { hook.settingsQuery = q; settingsLoader.active = true; }
+        function dragOver(x: real, y: real, kind: string): void { Island.dragStage = kind ? { x: x, y: y, kind: kind } : null; }
         // An alarm / reminder / timer card (AlarmCard), silent; its buttons only close it.
         function card(kind: string, title: string): void {
             if (kind === "output") {
@@ -200,6 +202,7 @@ Scope {
         }
         function clear(): void {
             hook.beatAgents = 0;
+            Island.dragStage = null;
             Battery.stage = null;
             Alerts.active = [];
             if (Notifs.peek && Notifs.peek.test) { Notifs.peekHeld = false; Notifs.peek = null; }

@@ -1,49 +1,71 @@
 import QtQuick
 import qs.config
 import qs.components
+import "../../services/commit.mjs" as Commit
 
 FocusScope {
     id: h
     property string text: "Hold to allow"
+    property string settledText: ""
     property bool enabled: true
     property int size: Theme.tBody
     property color fillTone: Theme.redFill
     property real held: 0
     property bool keyHolding: false
-    property bool fired: false
-    readonly property bool holding: enabled && (area.pressed || keyHolding)
+    readonly property bool fired: commit.phase === "done"
+    readonly property bool settled: fired && settledText !== "" && settleClock.running
+    readonly property bool holding: enabled && !fired && (area.pressed || keyHolding)
+    property var commit: Commit.initial(Commit.policy("hold", { holdMs: Theme.holdMs }))
     signal confirmed()
 
     function begin() { if (enabled) keyHolding = true; }
     function end() { keyHolding = false; }
+    function rearm() { settleClock.stop(); commit = Commit.reset(commit); if (!holding) drain.restart(); }
+    function send(event) {
+        const r = Commit.step(commit, event, Date.now());
+        commit = r.state;
+        if (r.effect === "commit") {
+            fill.stop();
+            held = 1;
+            if (!Theme.reduceMotion) confirmPulse.restart();
+            settleClock.restart();
+            h.confirmed();
+        }
+        return r.effect;
+    }
 
     implicitHeight: Theme.sp(34)
-    implicitWidth: Math.max(Theme.sp(88), word.implicitWidth + Theme.sp(30))
+    implicitWidth: Math.max(Theme.sp(88), Math.max(word.implicitWidth, doneWord.implicitWidth + Theme.sp(Theme.glyphS) + Theme.s1) + Theme.sp(30))
     activeFocusOnTab: true
 
     onHoldingChanged: {
         if (holding) {
-            fired = false;
             drain.stop();
-            fill.duration = Math.round(Theme.holdMs * (1 - held));
+            commit = Commit.drained(commit, held);
+            send("press");
+            const left = Commit.due(commit, Date.now());
+            fill.duration = Math.max(0, left);
             fill.restart();
+            fireAt.interval = Math.max(1, left);
+            fireAt.restart();
         } else {
-            fill.stop();
-            drain.restart();
+            fireAt.stop();
+            if (send("release") !== "commit" && !fired) { fill.stop(); drain.restart(); }
         }
     }
-    onActiveFocusChanged: if (!activeFocus) keyHolding = false
+    onActiveFocusChanged: if (!activeFocus && keyHolding) { keyHolding = false; send("blur"); fill.stop(); drain.restart(); }
+    onEnabledChanged: if (!enabled && commit.phase === "holding") { send("cancel"); fill.stop(); drain.restart(); }
+    Timer { id: fireAt; onTriggered: if (h.holding) h.send("timeout") }
+    readonly property bool pressing: area.pressed || keyHolding
+    onPressingChanged: if (!pressing && fired && !settleClock.running) rearm()
+    Timer { id: settleClock; interval: Theme.copiedMs; onTriggered: if (!h.pressing) h.rearm() }
     property real pulseScale: 1
     SequentialAnimation {
         id: confirmPulse
         NumberAnimation { target: h; property: "pulseScale"; to: 1.035; duration: Theme.durInstant; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
         NumberAnimation { target: h; property: "pulseScale"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     }
-    NumberAnimation {
-        id: fill
-        target: h; property: "held"; to: 1
-        onFinished: if (h.holding && h.held >= 1 && !h.fired) { h.fired = true; if (!Theme.reduceMotion) confirmPulse.restart(); h.confirmed(); }
-    }
+    NumberAnimation { id: fill; target: h; property: "held"; to: 1 }
     NumberAnimation { id: drain; target: h; property: "held"; to: 0; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
 
     Item {
@@ -67,6 +89,7 @@ FocusScope {
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         }
         Item {
+            id: bar
             width: Math.round(plate.width * h.held)
             height: plate.height
             clip: true
@@ -75,6 +98,14 @@ FocusScope {
                 width: plate.width; height: plate.height
                 radius: height / 2
                 color: h.fillTone
+            }
+            Rectangle {
+                visible: h.held > 0.01 && h.held < 0.999
+                x: bar.width - width
+                y: Math.round(plate.height * 0.18)
+                width: 1
+                height: plate.height - y * 2
+                color: Qt.lighter(h.fillTone, 1.6)
             }
         }
     }
@@ -85,6 +116,17 @@ FocusScope {
         size: h.size
         weight: Theme.wMedium
         color: h.enabled ? Theme.textPrimary : Theme.textTertiary
+        opacity: h.settled ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    }
+    Row {
+        anchors.centerIn: parent
+        spacing: Theme.s1
+        opacity: h.settled ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        Icon { anchors.verticalCenter: parent.verticalCenter; name: "check"; size: Theme.sp(Theme.glyphS); color: Theme.contrastInk(h.fillTone) }
+        Label { id: doneWord; anchors.verticalCenter: parent.verticalCenter; text: h.settledText; size: h.size; weight: Theme.wMedium; color: Theme.contrastInk(h.fillTone) }
     }
     MouseArea {
         id: area
@@ -107,6 +149,6 @@ FocusScope {
     }
     FocusRing { cornerRadius: h.height / 2 }
     Accessible.role: Accessible.Button
-    Accessible.name: h.text
-    Accessible.onPressAction: if (h.enabled) h.confirmed()
+    Accessible.name: h.settled ? h.settledText : h.text
+    Accessible.onPressAction: if (h.enabled && !h.fired) h.confirmed()
 }

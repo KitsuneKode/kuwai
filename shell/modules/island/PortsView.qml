@@ -18,7 +18,7 @@ FocusScope {
     readonly property real memW: Theme.sp(72)
     readonly property real scopeW: cpuW
     readonly property real openW: portW
-    readonly property real stopW: Theme.sp(64)
+    readonly property real stopW: Theme.sp(104)
     readonly property real trailW: portW + scopeW + cpuW + memW + Theme.s2 * 3
     readonly property real headY: Theme.sp(24) + Theme.s2
     readonly property int placeholders: Math.max(2, Math.min(5, Math.floor((maxHeight - headY) / rowH)))
@@ -65,9 +65,22 @@ FocusScope {
         moveTo(Math.max(0, Math.min(Ports.count - 1, (selIndex < 0 ? (by > 0 ? -1 : Ports.count) : selIndex) + by)));
     }
 
+    property bool holdForce: false
+    property Item heldPill: null
     function act(action) {
         const item = list.itemAtIndex(selIndex);
-        if (item) Ports.press(item.key, action, item.title);
+        if (!item || !item.stopPill) return;
+        holdForce = action === "force";
+        heldPill = item.stopPill;
+        heldPill.begin();
+    }
+    function letGo() {
+        if (heldPill) heldPill.end();
+        heldPill = null;
+    }
+    onActiveFocusChanged: if (!activeFocus) letGo()
+    Keys.onReleased: e => {
+        if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && !e.isAutoRepeat && heldPill) { letGo(); e.accepted = true; }
     }
 
     function openSel() {
@@ -80,9 +93,9 @@ FocusScope {
         const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
         if (plain && Nav.navigates(e.key) && Ports.count > 0) moveTo(Nav.move(e.key, selIndex, Ports.count, { page: Math.max(1, Math.floor(list.height / pv.rowH) - 1) }));
         else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && plain && pv.Window.activeFocusItem === pv && selIndex >= 0) openSel();
-        else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && pv.phase === "ready" && selIndex >= 0) act((e.modifiers & Qt.ShiftModifier) ? "force" : "stop");
+        else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && pv.phase === "ready" && selIndex >= 0) { if (!e.isAutoRepeat) act((e.modifiers & Qt.ShiftModifier) ? "force" : "stop"); }
         else if (e.key === Qt.Key_O && (e.modifiers & Qt.ControlModifier)) openSel();
-        else if (e.key === Qt.Key_Escape && Ports.armedKey !== "") { Ports.armedKey = ""; Ports.armedAction = ""; }
+        else if (e.key === Qt.Key_Escape && Ports.armedKey !== "") { letGo(); Ports.letGo(Ports.armedKey); }
         else return;
         e.accepted = true;
     }
@@ -275,6 +288,10 @@ FocusScope {
             readonly property string iconPath: entry && entry.icon ? NotifAdapters.iconSource(entry.icon) : ""
             readonly property bool lit: pv.hoverRow === row || (pv.keyboard && pv.selKey === key)
             readonly property bool armed: Ports.armedKey === key
+            readonly property Item stopPill: {
+                const active = pv.stackMetrics ? stackedLoader.item : trailLoader.item;
+                return active ? active.stopPill : null;
+            }
             readonly property bool stuck: P.noteWarns(note)
             readonly property bool holdsKeys: {
                 for (let p = row.Window.activeFocusItem; p; p = p.parent) if (p === row) return true;
@@ -309,6 +326,7 @@ FocusScope {
                 subColor: row.stuck ? Theme.orange : Theme.textTertiary
                 forceStacked: false
                 trail: Loader {
+                    id: trailLoader
                     visible: !pv.stackMetrics
                     active: visible
                     sourceComponent: portTrail
@@ -316,6 +334,7 @@ FocusScope {
                     height: Theme.sp(28)
                 }
                 Loader {
+                    id: stackedLoader
                     visible: pv.stackMetrics
                     active: visible
                     sourceComponent: portTrail
@@ -328,6 +347,7 @@ FocusScope {
             Component {
                 id: portTrail
                 Item {
+                    readonly property Item stopPill: stopBtn
                     width: parent ? parent.width : pv.trailW
                     height: parent ? parent.height : Theme.sp(28)
                     Row {
@@ -409,15 +429,16 @@ FocusScope {
                                 onClicked: Ports.openUrl(row.port, row.host)
                             }
                         }
-                        Ui.Button {
+                        Ui.HoldPill {
                             id: stopBtn
                             width: pv.stopW
-                            height: Theme.sp(28)
+                            implicitHeight: Theme.sp(28)
                             size: Theme.tFootnote
-                            kind: row.armed ? "danger" : "secondary"
-                            text: row.armed ? "Stop?" : "Stop"
-                            label: row.armed ? "Confirm stopping " + row.title + " on port " + row.port : "Stop " + row.title + " on port " + row.port
-                            onClicked: Ports.press(row.key, "stop", row.title)
+                            readonly property string action: pv.holdForce && pv.heldPill === stopBtn ? "force" : "stop"
+                            text: action === "force" ? "Hold to quit" : "Hold to stop"
+                            Accessible.name: (action === "force" ? "Hold to force quit " : "Hold to stop ") + row.title + " on port " + row.port
+                            onHoldingChanged: if (holding) Ports.holdRow(row.key, action); else if (!fired) Ports.letGo(row.key)
+                            onConfirmed: { Ports.confirmRow(row.key, action, row.title); if (pv.heldPill === stopBtn) { pv.heldPill = null; pv.holdForce = false; } }
                         }
                     }
                 }

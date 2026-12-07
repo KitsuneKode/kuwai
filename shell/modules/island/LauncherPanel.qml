@@ -27,6 +27,10 @@ import "../../services/calc.js" as Calc
 import "../../services/sizes.mjs" as Sizes
 import "../../services/procrows.mjs" as ProcRows
 import "../../services/appmatch.mjs" as AppMatch
+import "../../services/keynav.mjs" as Nav
+import "../../services/calcTape.mjs" as CalcTape
+import "launcherModes.mjs" as Modes
+import "launcher"
 
 FocusScope {
     id: launcher
@@ -41,10 +45,9 @@ FocusScope {
     onQueryChanged: {
         fileGen++;
         fileHits = [];
-        // Not for a mode, nor "kill …" / "port …" (the process list).
-        if (query.trim().length >= 3 && !/^[:;=>!]/.test(query) && !/^\s*(?:kill(?:all)?|pkill|force[ -]?quit|(?:free\s+)?port)\s+\S/i.test(query)) fileSoon.restart(); else fileSoon.stop();
-        // Math the calculator can't read goes to qalc, a moment after you stop typing.
-        if (hasQalc && !calcHit && Calc.looksLikeMath(query)) qalcSoon.restart();
+        if (!recalling) tapeSel = -1;
+        if (Modes.searchesFiles(query)) fileSoon.restart(); else fileSoon.stop();
+        if (hasQalc && !calcHit && Calc.looksLikeMath(calcQuery)) qalcSoon.restart();
         else { qalcSoon.stop(); qalcOut = ""; qalcFor = ""; }
     }
     Timer { id: fileSoon; interval: 160; onTriggered: { files.gen = ++launcher.fileGen; files.running = false; files.running = true; } }
@@ -75,6 +78,10 @@ FocusScope {
     }
     property int current: 0
     property var lastPointer: null
+    function pointerMoved(g) {
+        lastPointer = Nav.hoverStep(lastPointer, g.x, g.y, Island.keySeq, Theme.s1);
+        return lastPointer.pick;
+    }
     property bool pointerPicked: false
     // A length that holds text grows with Text size (at 200 % the rows ran into each other).
     readonly property int rowH: Theme.sp(50)
@@ -172,7 +179,7 @@ FocusScope {
         command: ["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && curl -sf --max-time 6 --max-filesize 512K --proto =https https://open.er-api.com/v6/latest/USD -o \"$1.tmp\" && mv -f \"$1.tmp\" \"$1\"", "sh", launcher.fxPath]
     }
     readonly property var calcHit: {
-        const h = Calc.evaluate(query, fx);
+        const h = Calc.evaluate(calcQuery, fx);
         if (h && (h.pending || h.rates) && (!fx || Date.now() - fx.time > 12 * 3600 * 1000) && !fxFetch.running)
             Qt.callLater(() => { fxFetch.running = true; });
         return h;
@@ -181,12 +188,14 @@ FocusScope {
     Process { running: true; command: ["sh", "-c", "command -v qalc >/dev/null"]; onExited: code => launcher.hasQalc = code === 0 }
     property string qalcFor: ""
     property string qalcOut: ""
-    readonly property bool calcMode: /^\s*=/.test(query)
+    readonly property string mode: Modes.modeOf(query)
+    readonly property bool calcMode: mode === "calc"
+    readonly property string calcQuery: calcMode ? CalcTape.resolve(query, Island.calcTape) : query
     Timer { id: qalcSoon; interval: 140; onTriggered: { qalc.running = false; launcher.qalcFor = launcher.query; qalc.running = true; } }
     Process {
         id: qalc
         // The text is an argument ("$1"), never part of the command.
-        command: ["sh", "-c", "timeout 1.5 qalc -t -- \"$1\" 2>/dev/null", "sh", launcher.query.trim().replace(/^=\s*/, "")]
+        command: ["sh", "-c", "timeout 1.5 qalc -t -- \"$1\" 2>/dev/null", "sh", launcher.calcQuery.trim().replace(/^=\s*/, "")]
         stdout: StdioCollector {
             onStreamFinished: {
                 launcher.qalcOut = Calc.qalcAnswer(launcher.qalcFor, text);
@@ -196,15 +205,9 @@ FocusScope {
     readonly property var calcRow: calcHit && !calcHit.pending
         ? { kind: "calc", card: true, name: calcHit.value, sub: calcHit.expr + " =", note: calcHit.note || "" }
         : calcHit && calcHit.pending ? { kind: "calc", card: true, name: "…", sub: calcHit.expr + " =", note: calcHit.note }
-        : qalcOut && qalcFor === query ? { kind: "calc", card: true, name: qalcOut, sub: query.trim().replace(/^=\s*/, "") + " =", note: "" }
+        : qalcOut && qalcFor === query ? { kind: "calc", card: true, name: qalcOut, sub: calcQuery.trim().replace(/^=\s*/, "") + " =", note: "" }
         : null
-    readonly property var modes: [
-        { name: "Calculator", sub: "Math, units, currencies", prefix: "= ", glyph: "=" },
-        { name: "Emoji", sub: "Search by name, type it", prefix: ":", glyph: "\u{f0785}" },
-        { name: "Glyphs", sub: "Nerd Font symbols", prefix: ";", glyph: "\u{f0f3c}" },
-        { name: "Processes", sub: "End a process or free a port (! 3000)", prefix: "!", glyph: "\u{f0675}" },
-        { name: "Packages", sub: "Search Arch, AUR and Flatpak (+ firefox)", prefix: "+ ", glyph: "\u{f03d7}" }
-    ]
+    readonly property var modes: Modes.PICKER.map(id => ({ name: Modes.MODES[id].title, sub: Modes.MODES[id].sub, prefix: Modes.MODES[id].prefix, glyph: Modes.MODES[id].glyph }))
 
     // ── `!`: processes and ports (bin/kuwai-procs) ──
     // Empty: yours, in the order you'd end them, then a few of the system's. A
@@ -214,18 +217,15 @@ FocusScope {
     // Also in words, as vicinae had them: "kill zen", "pkill node", "force
     // quit zen", "kill port 3000", "kill 3000", "port 3000", "free port 3000".
     // ("port" only before a number: "port forwarding" stays a search.)
-    readonly property var procWords: /^\s*(?:kill(?:all)?|pkill|force[ -]?quit)\s+(?:port\s+)?(\S.*)$/i.exec(query)
-        || /^\s*(?:free\s+)?port\s+(:?\d{1,5})\s*$/i.exec(query)
-    readonly property bool pkgMode: /^\s*\+/.test(query)
-    readonly property string pkgQuery: pkgMode ? query.replace(/^\s*\+\s*/, "") : ""
+    readonly property bool pkgMode: mode === "pkg"
+    readonly property string pkgQuery: pkgMode ? Modes.bodyOf(query) : ""
     property var pkgHits: []
     property var pkgBy: ({})
     property bool pkgLoaded: false
     property bool pkgDone: true
     property bool pkgFresh: false
-    property string armedPkg: ""
     property string pkgNote: ""
-    onPkgQueryChanged: { armedPkg = ""; pkgNote = ""; pkgLoaded = false; if (pkgMode) pkgSoon.restart(); }
+    onPkgQueryChanged: { pkgNote = ""; pkgLoaded = false; if (pkgMode) pkgSoon.restart(); }
     Timer {
         id: pkgSoon; interval: 350
         onTriggered: {
@@ -265,23 +265,20 @@ FocusScope {
             launcher.pkgLoaded = true;
         }
     }
-    function pkgKey(p) { return p.flatpak ? p.id : p.name; }
-    function runPkg(r) {
+    function runPkg(r, held) {
         const p = r.pkg;
-        if (p.aur && !p.installed) { armedPkg = ""; Updates.requestInstall(p.name); return; }
-        if (armedPkg !== pkgKey(p)) { armedPkg = pkgKey(p); return; }
-        armedPkg = "";
+        if (p.aur && !p.installed) { Updates.requestInstall(p.name); return; }
+        if (Modes.commitOf(r) === "hold" && !held) return;
         const done = p.flatpak ? Updates.change(p.installed ? "flatpak-remove" : "flatpak-add", p.installed ? p.id : p.repo + ":" + p.id)
                                : Updates.change(p.installed ? "remove" : "add", p.name);
         if (!done)
             pkgNote = Updates.running ? "An update is running: " + (p.installed ? "remove " : "install ") + p.name + " when it's done" : "Not enough free space to install " + p.name;
     }
     function pkgRow(p) {
-        const armed = armedPkg === pkgKey(p) ? "↵ again to " + (p.installed ? "remove it" : "install it") + " · " : "";
         const where = p.flatpak ? "Flatpak · " + p.repo : p.aur ? (p.installed ? "AUR" : "AUR · ↵ reads its build files first") : p.repo;
         const weight = p.size ? " · " + Sizes.bytes(p.size) : p.aur && p.votes !== undefined ? " · " + p.votes + (p.votes === 1 ? " vote" : " votes") : "";
         return { kind: "pkg", pkg: p, name: p.name,
-                 sub: armed + where + (p.version ? " · " + p.version : "") + weight + (p.installed ? " · installed" : "") + (p.desc ? " · " + p.desc : ""),
+                 sub: where + (p.version ? " · " + p.version : "") + weight + (p.installed ? " · installed" : "") + (p.desc ? " · " + p.desc : ""),
                  glyph: p.installed ? "\u{f012c}" : "\u{f03d7}" };
     }
     property var providers: []
@@ -318,9 +315,38 @@ FocusScope {
             }
         }
     }
-    readonly property bool procMode: /^\s*!/.test(query) || !!procWords
-    readonly property string procQuery: /^\s*!/.test(query) ? query.replace(/^\s*!\s*/, "") : procWords ? procWords[1] : ""
+    readonly property bool procMode: mode === "proc"
+    readonly property string procQuery: procMode ? Modes.bodyOf(query) : ""
     function enterMode(prefix) { field.text = prefix; field.cursorPosition = prefix.length; }
+    property int tapeSel: -1
+    property bool recalling: false
+    function calcExpr(r) { return String(r.sub || "").replace(/\s*=\s*$/, ""); }
+    function copyCalc(value) {
+        Quickshell.execDetached(["wl-copy", "--", String(value).replace(/,(?=\d{3})/g, "")]);
+        Moments.show({ kind: "copied", glyph: "copy", label: "Copied", value: String(value), ring: -1, tone: Theme.textPrimary }, Theme.copiedMs);
+    }
+    function pinCalc(r) {
+        if (!r || r.kind !== "calc" || r.name === "…") return;
+        Island.pinCalc(calcExpr(r), r.name);
+        Island.close();
+    }
+    function recall(d) {
+        const tape = Island.calcTape;
+        if (!tape.length) return;
+        const i = Math.max(-1, Math.min(tape.length - 1, tapeSel + d));
+        recalling = true;
+        field.text = i < 0 ? "= " : "= " + tape[i].expr;
+        field.cursorPosition = field.text.length;
+        recalling = false;
+        tapeSel = i;
+    }
+    function calcKeys(event) {
+        const k = event.key, ctrl = event.modifiers & Qt.ControlModifier;
+        const r = results[current];
+        if (ctrl && (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_P)) { if (!event.isAutoRepeat) pinCalc(r); return true; }
+        if ((k === Qt.Key_Up || k === Qt.Key_Down) && !ctrl && Island.calcTape.length) { recall(k === Qt.Key_Up ? 1 : -1); return true; }
+        return false;
+    }
     property var procHits: []
     property bool procLoaded: false
     property bool procStaged: false
@@ -362,7 +388,7 @@ FocusScope {
     }
     // A file's other two answers (⌃↵, ⌥↵; and its row's menu).
     // What ↵ does to a result, as its row and its menu say it.
-    readonly property var verbs: ({ findpkg: "Search", app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use", emoji: "Type", glyph: "Type", file: "Open", web: "Search", timer: "Start", pkg: "Install" })
+    readonly property var verbs: Modes.VERBS
     property int menuAt: -1                       // a row whose menu is open (the rehearsal stages it)
     function fileFolder(r) { Apps.open(r.dir ? r.path : r.path.slice(0, r.path.lastIndexOf("/"))); Island.close(); }
     function copyPath(r) { Quickshell.execDetached(["wl-copy", "--", r.path]); Island.close(); }
@@ -462,7 +488,7 @@ FocusScope {
             return out;
         }
         // `>`: every mode and action by name (Settings, Themes… without the keys).
-        if (query.startsWith(">")) {
+        if (mode === "modes") {
             const n = query.slice(1).trim().toLowerCase();
             // `also`: an old name it still answers to ("vitals" → System).
             const hit = x => !n || x.name.toLowerCase().indexOf(n) >= 0 || x.sub.toLowerCase().indexOf(n) >= 0 || (x.also || "").indexOf(n) >= 0;
@@ -498,8 +524,8 @@ FocusScope {
             return out;
         }
         // `:` emoji, `;` Nerd-font glyphs (HyDE's databases, services/Glyphs).
-        if (query.startsWith(":") || query.startsWith(";")) {
-            const emo = query.startsWith(":");
+        if (mode === "emoji" || mode === "glyph") {
+            const emo = mode === "emoji";
             if (emo) Glyphs.wantEmoji = true; else Glyphs.wantGlyphs = true;
             const hits = Glyphs.search(emo ? Glyphs.emoji : Glyphs.glyphs, query.slice(1), 60);
             if (emo ? Glyphs.emojiMissing : Glyphs.glyphsMissing)
@@ -631,7 +657,7 @@ FocusScope {
             return;
         }
         if (r.kind === "proc") { endProc(r, false); return; }
-        if (r.kind === "pkg") { runPkg(r); return; }
+        if (r.kind === "pkg") { runPkg(r, false); return; }
         if (r.kind === "emoji" || r.kind === "glyph") {
             // Typed into the window you came from once the island lets go of
             // the keyboard, and left on the clipboard too.
@@ -644,6 +670,7 @@ FocusScope {
         } else if (r.kind === "calc") {
             if (r.name === "…") return;
             Quickshell.execDetached(["wl-copy", "--", r.name.replace(/,(?=\d{3})/g, "")]);
+            Island.tapePush(calcExpr(r), r.name);
         } else if (r.kind === "dock") {
             run(r.items[Math.max(0, Math.min(dockSel, r.items.length - 1))]);
             return;
@@ -763,10 +790,14 @@ FocusScope {
                     const it = launcher.dockRow.items[k - Qt.Key_1];
                     if (it) { launcher.run(it); event.accepted = true; return; }
                 }
+                if (launcher.calcMode && launcher.calcKeys(event)) { event.accepted = true; return; }
                 if (k === Qt.Key_PageDown || k === Qt.Key_PageUp) launcher.page(k === Qt.Key_PageDown ? 1 : -1);
                 else if (!launcher.selectable && launcher.tipSel >= 0 && (k === Qt.Key_Return || k === Qt.Key_Enter)) launcher.tryTip(launcher.tipsRow.tips[launcher.tipSel]);
                 else if (k === Qt.Key_Down || k === Qt.Key_Tab || (ctrl && (k === Qt.Key_J || k === Qt.Key_N))) launcher.move(1);
                 else if (k === Qt.Key_Up || k === Qt.Key_Backtab || (ctrl && (k === Qt.Key_K || k === Qt.Key_P))) launcher.move(-1);
+                else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && Modes.commitOf(launcher.results[launcher.current]) === "hold" && launcher.results[launcher.current].kind === "pkg") {
+                    if (!event.isAutoRepeat && launcher.holdPill) launcher.holdPill.begin();
+                }
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && launcher.results[launcher.current] && launcher.results[launcher.current].kind === "proc") {
                     const r = launcher.results[launcher.current];
                     if (!event.isAutoRepeat) {
@@ -965,7 +996,8 @@ FocusScope {
                     id: hint
                     spacing: 8
                     readonly property bool proc: row.modelData.kind === "proc"
-                    readonly property bool held: proc && (row.modelData.end === "hold" || (launcher.holdForce && endPill.holding))
+                    readonly property bool removes: row.modelData.kind === "pkg" && Modes.commitOf(row.modelData) === "hold"
+                    readonly property bool held: removes || (proc && (row.modelData.end === "hold" || (launcher.holdForce && endPill.holding)))
                     Icon {
                         visible: hint.proc && row.modelData.end === "none"
                         anchors.verticalCenter: parent.verticalCenter
@@ -976,25 +1008,30 @@ FocusScope {
                     Label {
                         visible: !hint.held && !(hint.proc && row.modelData.end === "none")
                         anchors.verticalCenter: parent.verticalCenter
-                        text: hint.proc ? "End" : row.modelData.kind === "pkg" ? (row.modelData.pkg.installed ? "Remove" : "Install") : launcher.verbs[row.modelData.kind] || ""
+                        text: Modes.verbOf(row.modelData)
                         size: Theme.tSub
                         color: Theme.textSecondary
                     }
                     KeyCap { visible: !hint.held && !(hint.proc && row.modelData.end === "none"); anchors.verticalCenter: parent.verticalCenter; text: "↵" }
                     HoldPill {
                         id: endPill
-                        visible: hint.proc && row.modelData.end !== "none" && (hint.held || holding)
+                        visible: hint.removes || (hint.proc && row.modelData.end !== "none" && (hint.held || holding))
                         anchors.verticalCenter: parent.verticalCenter
                         implicitHeight: Theme.sp(28)
                         size: Theme.tSub
-                        text: launcher.holdForce && holding ? "Hold to force quit" : Theme.textScale >= 1.5 ? "Hold" : "Hold to end"
-                        enabled: hint.proc && row.modelData.end !== "none"
+                        text: launcher.holdForce && holding ? "Hold to force quit" : Theme.textScale >= 1.5 ? "Hold" : hint.removes ? "Hold to remove" : "Hold to end"
+                        settledText: hint.removes ? "Removing" : ""
+                        enabled: hint.removes || (hint.proc && row.modelData.end !== "none")
                         readonly property bool mine: row.lit
                         onMineChanged: if (mine) launcher.holdPill = endPill; else if (launcher.holdPill === endPill) { end(); launcher.holdPill = null; }
                         Component.onCompleted: if (mine) launcher.holdPill = endPill
                         Component.onDestruction: if (launcher.holdPill === endPill) launcher.holdPill = null
                         onHoldingChanged: if (!holding && !launcher.holdPill) launcher.holdForce = false
-                        onConfirmed: { launcher.endProc(row.modelData, launcher.holdForce, true); launcher.holdForce = false; }
+                        onConfirmed: {
+                            if (hint.removes) { launcher.runPkg(row.modelData, true); return; }
+                            launcher.endProc(row.modelData, launcher.holdForce, true);
+                            launcher.holdForce = false;
+                        }
                     }
                 }
             }
@@ -1049,10 +1086,7 @@ FocusScope {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onPositionChanged: mouse => {
-                                const g = mapToGlobal(mouse.x, mouse.y);
-                                const was = launcher.lastPointer;
-                                launcher.lastPointer = g;
-                                if (was && (g.x !== was.x || g.y !== was.y)) { launcher.current = row.index; launcher.dockSel = tile.index; }
+                                if (launcher.pointerMoved(mapToGlobal(mouse.x, mouse.y))) { launcher.current = row.index; launcher.dockSel = tile.index; }
                             }
                             onClicked: launcher.run(tile.modelData)
                         }
@@ -1071,10 +1105,7 @@ FocusScope {
                 // (Qt also reports a "move" when rows appear under a still
                 // pointer: compare screen positions.)
                 onPositionChanged: mouse => {
-                    const g = mapToGlobal(mouse.x, mouse.y);
-                    const was = launcher.lastPointer;
-                    launcher.lastPointer = g;
-                    if (was && (g.x !== was.x || g.y !== was.y) && launcher.current !== row.index) {
+                    if (launcher.pointerMoved(mapToGlobal(mouse.x, mouse.y)) && launcher.current !== row.index) {
                         launcher.pointerPicked = true;
                         launcher.current = row.index;
                         launcher.pointerPicked = false;
@@ -1095,10 +1126,10 @@ FocusScope {
                 readonly property bool endable: proc && row.modelData.end !== "none"
                 ContextMenuItem {
                     visible: !rowMenu.proc || rowMenu.endable
-                    text: rowMenu.proc ? "End" : row.modelData.kind === "pkg" ? (row.modelData.pkg.installed ? "Remove" : "Install") : launcher.verbs[row.modelData.kind] || "Open"
+                    text: Modes.verbOf(row.modelData) || "Open"
                     glyph: rowMenu.proc ? "\u{f0156}" : "\u{f03cc}"
-                    shortcut: rowMenu.proc && row.modelData.end === "hold" ? "Hold ↵" : "↵"
-                    onTriggered: rowMenu.proc ? launcher.endProc(row.modelData, false, true) : launcher.run(row.modelData)
+                    shortcut: Modes.commitOf(row.modelData) === "hold" ? "Hold ↵" : "↵"
+                    onTriggered: rowMenu.proc ? launcher.endProc(row.modelData, false, true) : row.modelData.kind === "pkg" ? launcher.runPkg(row.modelData, true) : launcher.run(row.modelData)
                 }
                 ContextMenuItem {
                     visible: rowMenu.endable
@@ -1134,6 +1165,19 @@ FocusScope {
     }
     ScrollFade { flickable: list }
     ScrollHint { flickable: list; inside: true }
+    Loader {
+        active: launcher.calcMode && Island.calcTape.length > 0
+        x: list.x
+        y: list.y + Math.min(list.height, list.contentHeight) + Theme.s2
+        width: list.width
+        height: Math.max(0, list.height - Math.min(list.height, list.contentHeight) - Theme.s2)
+        sourceComponent: CalcTape {
+            tape: Island.calcTape
+            selected: launcher.tapeSel
+            onCopied: entry => launcher.copyCalc(entry.value)
+            onStepped: by => launcher.recall(by)
+        }
+    }
 
     // ── Footer ───────────────────────────────────────────────────────────
     Rectangle { x: 0; y: parent.height - launcher.footH; width: parent.width; height: 1; color: Theme.edge(0) }
@@ -1144,14 +1188,8 @@ FocusScope {
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
             spacing: 16
             Repeater {
-                readonly property var esc: ["esc", launcher.query !== "" ? "Clear" : "Close"]
                 readonly property var cur: launcher.results[launcher.current] || null
-                model: cur && cur.kind === "file"
-                    ? [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"], esc]
-                    : launcher.onDock ? [["←→", "App"], ["↵", "Open"], ["Alt+1–8", "Open one"], esc]
-                    : launcher.procMode ? [cur && cur.kind === "proc" && cur.end === "hold" ? ["Hold ↵", "End"] : ["↵", "End"], ["Hold Ctrl+↵", "Force quit"]].concat(Theme.textScale < 1.5 ? [esc] : [])
-                    : !launcher.selectable && launcher.tipsRow ? [["Tab", "Try one"], ["↵", "Fill in"], esc]
-                    : [["↑↓", "Choose"], ["↵", "Open"], esc]
+                model: Modes.hints({ query: launcher.query, row: cur, onDock: launcher.onDock, tips: !launcher.selectable && !!launcher.tipsRow, textScale: Theme.textScale, tape: Island.calcTape.length > 0 })
                 Row {
                     required property var modelData
                     spacing: 6

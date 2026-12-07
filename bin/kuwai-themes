@@ -7,16 +7,23 @@
     kuwai-themes wallpaper PATH       set the wallpaper (HyDE's wallpaper.sh --global; wallbash recolours from it)
     kuwai-themes colormode MODE       theme | auto | dark | light: where apps take colours from (HyDE's wallbash
                                      mode: the theme's own palette, or the wallpaper's in its own/dark/light tone)
+    kuwai-themes thumbs PATH...       make the missing thumbnails for these wallpapers (list starts it in the background)
 
-A theme: name, its wallpaper's thumbnail (HyDE's own cache, ~/.cache/hyde/thumbs/<sha1>.thmb, made on demand
-when missing), background and accent (from its kitty.theme), and whether it's the current one. Hashes are cached
-by path+mtime+size in ~/.cache/kuwai/themes.json, so a listing after the first is instant; the ones it doesn't
-know yet (a new theme, its wallpapers) are hashed several at once. The last listing is kept in
+A theme: name, its wallpaper's thumbnail, background and accent (from its kitty.theme), and whether it's the
+current one. Thumbnails are kuwai's own (~/.cache/kuwai/wall-thumbs/<sha1>.jpg, 720x405), apart from HyDE's
+cache so its wallpaper cache script never wipes or collides with them. A listing never waits for one: a missing
+thumbnail is listed as thumb "" with thumbPending true, and one background run (under a lock) makes them, a few
+at once, each written to a temporary file and moved into place; the panel lists again until none is pending. A
+wallpaper whose thumbnail can't be made is listed with its own path as the thumbnail. Hashes are cached by
+path+mtime+size in ~/.cache/kuwai/themes.json, so a listing after the first is instant; the ones it doesn't know
+yet (a new theme, its wallpapers) are hashed several at once. The last listing is kept in
 ~/.cache/kuwai/themes-list.json: the panel shows it the moment it opens, then this listing replaces it.
 """
+import fcntl
 import hashlib
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -32,7 +39,11 @@ from look.screens import connected_screen_walls
 HOME = os.path.expanduser("~")
 STATE_HOME = os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state")
 THEMES = os.path.join(HOME, ".config/hyde/themes")
-THUMBS = os.path.join(HOME, ".cache/hyde/thumbs")
+CACHE_HOME = os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache")
+THUMBS = os.path.join(CACHE_HOME, "kuwai/wall-thumbs")
+THUMB_SIZE = "720x405"
+THUMB_QUALITY = "85"
+THUMB_WORKERS = 4
 CACHE = os.path.join(HOME, ".cache/kuwai/themes.json")
 LAST = os.path.join(HOME, ".cache/kuwai/themes-list.json")
 LIB = os.path.join(HOME, ".local/lib/hyde")
@@ -100,36 +111,110 @@ def warm(paths: list, cache: dict) -> None:
         list(ex.map(one, todo))
 
 
-def warm_thumbs(paths: list, cache: dict) -> None:
-    missing = []
-    for p in paths:
-        if not os.path.isfile(p):
-            continue
-        try:
-            h = sha1(p, cache)
-        except OSError:
-            continue
-        if not os.path.exists(os.path.join(THUMBS, f"{h}.thmb")):
-            missing.append(p)
-    if len(missing) < 2:
-        return
-    os.makedirs(THUMBS, exist_ok=True)
-    from concurrent.futures import ThreadPoolExecutor
-
-    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as ex:
-        list(ex.map(lambda p: thumb(p, cache), missing))
+def thumb_file(digest: str) -> str:
+    return os.path.join(THUMBS, digest + ".jpg")
 
 
-def thumb(path: str, cache: dict) -> str:
+def failed_file(digest: str) -> str:
+    return os.path.join(THUMBS, digest + ".failed")
+
+
+def can_make_thumbs() -> bool:
+    return shutil.which("magick") is not None
+
+
+def thumb_state(path: str, cache: dict, maker: bool) -> tuple:
+    """(thumb, pending) for one wallpaper: kuwai's thumbnail when it exists; the picture itself when one
+    can't be made; nothing yet, and pending, while the background run makes it."""
     try:
-        t = os.path.join(THUMBS, sha1(path, cache) + ".thmb")
+        digest = sha1(path, cache)
     except OSError:
-        return ""
-    if not os.path.exists(t):
-        os.makedirs(THUMBS, exist_ok=True)
-        subprocess.run(["magick", path + "[0]", "-strip", "-resize", "1000x562^", "-gravity", "center", "-extent", "1000x562", "png:" + t],
-                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
-    return t if os.path.exists(t) else path
+        return "", False
+    made = thumb_file(digest)
+    if os.path.isfile(made):
+        return made, False
+    if not maker or os.path.exists(failed_file(digest)):
+        return path, False
+    return "", True
+
+
+def make_thumb(path: str, digest: str) -> bool:
+    final = thumb_file(digest)
+    if os.path.isfile(final):
+        return True
+    tmp = f"{final}.tmp.{os.getpid()}"
+    try:
+        r = subprocess.run(["magick", path + "[0]", "-strip", "-resize", THUMB_SIZE + "^", "-gravity", "center",
+                            "-extent", THUMB_SIZE, "-quality", THUMB_QUALITY, "jpg:" + tmp],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+        ok = r.returncode == 0 and os.path.isfile(tmp) and os.path.getsize(tmp) > 0
+    except (OSError, subprocess.TimeoutExpired):
+        ok = False
+    if ok:
+        os.replace(tmp, final)
+        return True
+    try:
+        os.unlink(tmp)
+    except FileNotFoundError:
+        pass
+    try:
+        with open(failed_file(digest), "w"):
+            pass
+    except OSError:
+        pass
+    return False
+
+
+def thumb_lock():
+    """The one background run's lock, taken without waiting: None when another run holds it."""
+    os.makedirs(THUMBS, exist_ok=True)
+    f = open(os.path.join(THUMBS, ".lock"), "a")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    return f
+
+
+def make_thumbs(paths: list) -> int:
+    lock = thumb_lock()
+    if lock is None:
+        return 0
+    try:
+        cache = load_cache()
+        known = len(cache)
+        todo = {}
+        for p in paths:
+            try:
+                digest = sha1(p, cache)
+            except OSError:
+                continue
+            if not os.path.isfile(thumb_file(digest)) and not os.path.exists(failed_file(digest)):
+                todo.setdefault(digest, p)
+        if todo:
+            from concurrent.futures import ThreadPoolExecutor
+
+            with ThreadPoolExecutor(max_workers=max(1, min(THUMB_WORKERS, os.cpu_count() or 2))) as ex:
+                list(ex.map(lambda item: make_thumb(item[1], item[0]), todo.items()))
+        if len(cache) != known:
+            save(CACHE, json.dumps(cache))
+        return len(todo)
+    finally:
+        lock.close()
+
+
+def start_thumbs(paths: list) -> bool:
+    """Start the background run for these wallpapers, unless one is already running."""
+    if not paths:
+        return False
+    lock = thumb_lock()
+    if lock is None:
+        return False
+    lock.close()
+    subprocess.Popen([sys.executable, os.path.realpath(__file__), "thumbs", *paths], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True
 
 
 def theme_pair(theme_dir: str) -> dict:
@@ -253,13 +338,20 @@ def listing() -> dict:
                + [os.path.join(wd, f) for f in own if f.lower().endswith(IMG)]
                + [item["path"] for item in packed])
     warm(to_warm, cache)
-    warm_thumbs(to_warm, cache)
+    maker = can_make_thumbs()
+    pending = []
+
+    def thumbed(path: str) -> dict:
+        t, wait = thumb_state(path, cache, maker)
+        if wait:
+            pending.append(path)
+        return {"thumb": t, "thumbPending": wait}
     for name in names:
         d = os.path.join(THEMES, name)
         wall = os.path.realpath(os.path.join(d, "wall.set"))
         if not os.path.isdir(d) or not os.path.isfile(wall):
             continue
-        item = {"name": name, "thumb": thumb(wall, cache), "current": name == cur, **colors(d)}
+        item = {"name": name, **thumbed(wall), "current": name == cur, **colors(d)}
         pair = theme_pair(d)
         if pair:
             item["pair"] = pair
@@ -269,7 +361,7 @@ def listing() -> dict:
         for f in own:
             p = os.path.join(wd, f)
             if f.lower().endswith(IMG):
-                walls.append({"path": p, "name": os.path.splitext(f)[0], "thumb": thumb(p, cache),
+                walls.append({"path": p, "name": os.path.splitext(f)[0], **thumbed(p),
                               "current": os.path.realpath(p) == active, "palette": wall_palette(p, cache)})
     native_wall = os.path.join(STATE_HOME, "kuwai", "wallpaper")
     monitors, screen_walls = connected_screen_walls(STATE_HOME, fallback_wall=active)
@@ -281,9 +373,14 @@ def listing() -> dict:
         active = os.path.realpath(native_wall)
     for item in packed:
         path = item["path"]
-        walls.append({**item, "thumb": thumb(path, cache), "current": path == active, "palette": []})
+        walls.append({**item, **thumbed(path), "current": path == active, "palette": []})
     if len(cache) != known:
         save(CACHE, json.dumps(cache))
+    if pending:
+        try:
+            start_thumbs(pending)
+        except OSError:
+            pass
     present = hyde_here()
     lock_link = os.path.join(STATE_HOME, "kuwai", "lock-wallpaper")
     lock_wall = os.path.realpath(lock_link) if os.path.isfile(lock_link) else ""
@@ -313,7 +410,7 @@ def photos() -> list:
 
 def save(path: str, text: str) -> None:
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-    tmp = path + ".tmp"
+    tmp = f"{path}.tmp.{os.getpid()}"
     with open(tmp, "w") as f:
         f.write(text)
     os.replace(tmp, path)
@@ -371,6 +468,12 @@ def main(argv):
             save(LAST, out)
         except OSError:
             pass
+    elif cmd == "thumbs":
+        try:
+            os.nice(10)
+        except OSError:
+            pass
+        make_thumbs([p for p in argv[1:] if os.path.isfile(p)])
     elif cmd == "photos":
         print(json.dumps(photos()), flush=True)
     elif cmd == "variant" and len(argv) in (2, 4) and argv[1] in ("day", "night") and (len(argv) == 2 or argv[2] == "--boundary"):

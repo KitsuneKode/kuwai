@@ -413,7 +413,7 @@ FocusScope {
                                 ContextMenuItem { text: "Copy name"; glyph: "copy"; onTriggered: Clipboard.copyText(repoRow.modelData.name) }
                                 ContextMenuItem { text: "Copy name and versions"; onTriggered: Clipboard.copyText(repoRow.modelData.name + " " + repoRow.modelData.old + " → " + repoRow.modelData.new) }
                                 ContextMenuSeparator {}
-                                ContextMenuCheckboxItem { text: "Hold at " + repoRow.modelData.old; checked: Updates.isHeld(repoRow.modelData.name); onToggled: on => Updates.setHeld(repoRow.modelData.name, on) }
+                                ContextMenuCheckboxItem { text: "Keep at " + repoRow.modelData.old; checked: Updates.isHeld(repoRow.modelData.name); onToggled: on => Updates.setHeld(repoRow.modelData.name, on) }
                                 ContextMenuCheckboxItem { text: "Include Arch packages"; checked: Updates.includeRepo; onToggled: on => Updates.includeRepo = on }
                             }
                             readonly property bool held: Updates.isHeld(modelData.name)
@@ -566,7 +566,7 @@ FocusScope {
                             }
                             ContextMenuSeparator {}
                             ContextMenuItem { text: "Open on the AUR"; glyph: "arrow-square-out"; enabled: aurRow.page !== ""; onTriggered: Apps.open(aurRow.page) }
-                            ContextMenuCheckboxItem { text: "Hold at " + aurRow.modelData.old; checked: Updates.isHeld(aurRow.modelData.name); onToggled: on => Updates.setHeld(aurRow.modelData.name, on) }
+                            ContextMenuCheckboxItem { text: "Keep at " + aurRow.modelData.old; checked: Updates.isHeld(aurRow.modelData.name); onToggled: on => Updates.setHeld(aurRow.modelData.name, on) }
                             ContextMenuItem { text: "Copy name"; glyph: "copy"; onTriggered: Clipboard.copyText(aurRow.modelData.name) }
                         }
                         Rectangle {

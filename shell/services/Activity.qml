@@ -118,6 +118,23 @@ Singleton {
         if (r.fire) end(key, action === "force", name);
     }
 
+    function holdRow(key, action) {
+        armedKey = key;
+        armedAction = action;
+        disarm.stop();
+    }
+
+    function letGo(key) {
+        if (armedKey !== key) return;
+        armedKey = "";
+        armedAction = "";
+    }
+
+    function confirmRow(key, action, name) {
+        letGo(key);
+        end(key, action === "force", name);
+    }
+
     function end(key, force, name) {
         const r = snap.rows[key];
         const command = A.endCommand(Paths.bin, r, force);

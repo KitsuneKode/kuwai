@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { push, resolve, last, numberOf, mentionsLast, MAX } from "../../shell/services/calcTape.mjs";
 
 const src = readFileSync(new URL("../../shell/services/calc.js", import.meta.url), "utf8").replace(/^\.pragma library\s*$/m, "");
 const { evaluate, looksLikeMath, qalcAnswer } = new Function(src + "\nreturn { evaluate, looksLikeMath, qalcAnswer };")();
@@ -57,4 +58,55 @@ describe("qalc's answers (libqalculate installed)", () => {
   test("an imaginary you asked for", () => expect(qalcAnswer("sqrt(-4)", "2i")).toBe("2i"));
   test("an error", () => expect(qalcAnswer("2+", "error: ...")).toBe(""));
   test("units you multiplied", () => expect(qalcAnswer("3 m * 2 m", "6 m\u00b2")).toBe("6 m\u00b2"));
+});
+
+describe("the tape", () => {
+  test("newest first, at most MAX", () => {
+    let t = [];
+    for (let i = 0; i < MAX + 5; i++) t = push(t, { expr: i + " + 1", value: String(i + 1) });
+    expect(t.length).toBe(MAX);
+    expect(t[0].value).toBe(String(MAX + 5));
+  });
+  test("the same answer twice is one entry", () => {
+    let t = push([], { expr: "2 + 2", value: "4" });
+    t = push(t, { expr: "2 + 2", value: "4" });
+    expect(t.length).toBe(1);
+    t = push(t, { expr: "3 + 1", value: "4" });
+    expect(t.length).toBe(2);
+  });
+  test("nothing pending or empty goes on it", () => {
+    expect(push([], { expr: "1 usd", value: "…" })).toEqual([]);
+    expect(push([], { expr: "x", value: " " })).toEqual([]);
+    expect(push(null, null)).toEqual([]);
+  });
+  test("push never changes the tape it was given", () => {
+    const t = [{ expr: "1", value: "1" }];
+    push(t, { expr: "2", value: "2" });
+    expect(t.length).toBe(1);
+  });
+  test("numbers from answers", () => {
+    expect(numberOf("1,005")).toBe("1005");
+    expect(numberOf("6.2137 miles")).toBe("6.2137");
+    expect(numberOf("-12.5")).toBe("-12.5");
+    expect(numberOf("2.5e+3")).toBe("2.5e+3");
+    expect(numberOf("NaN")).toBe("");
+    expect(last([])).toBe("");
+  });
+  test("ans and _ are the last answer", () => {
+    const t = push([], { expr: "1000 + 5", value: "1,005" });
+    expect(resolve("= ans * 2", t)).toBe("= 1005 * 2");
+    expect(resolve("= _ / 5", t)).toBe("= 1005 / 5");
+    expect(v(resolve("= ans * 2", t))).toBe("2,010");
+    expect(resolve("= answer + 1", t)).toBe("= answer + 1");
+    expect(resolve("= my_var + 1", t)).toBe("= my_var + 1");
+    expect(resolve("= ANS+ans", t)).toBe("= 1005+1005");
+  });
+  test("a negative answer keeps its sign in brackets", () => {
+    expect(resolve("= 10 - ans", push([], { expr: "1 - 4", value: "-3" }))).toBe("= 10 - (-3)");
+  });
+  test("with no tape, nothing changes", () => {
+    expect(resolve("= ans + 1", [])).toBe("= ans + 1");
+    expect(mentionsLast("= ans + 1")).toBe(true);
+    expect(mentionsLast("= answer")).toBe(false);
+  });
 });

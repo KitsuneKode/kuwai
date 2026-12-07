@@ -176,7 +176,7 @@ FocusScope {
                 Accessible.role: Accessible.CheckBox
                 Accessible.checkable: true
                 Accessible.checked: row.held
-                Accessible.name: (row.held ? "Let go of " : "Hold ") + row.modelData.name
+                Accessible.name: (row.held ? "Unpin " : "Keep at " + row.modelData.version + ": ") + row.modelData.name
                 Accessible.onPressAction: Updates.setHeld(row.modelData.name, !row.held)
             }
             Column {
@@ -211,7 +211,7 @@ FocusScope {
                     }
                     Button {
                         height: Theme.sp(28); size: Theme.tFootnote
-                        text: row.held ? "Let it update" : "Hold at " + row.modelData.version
+                        text: row.held ? "Unpin" : "Pin at " + row.modelData.version
                         onClicked: Updates.setHeld(row.modelData.name, !row.held)
                     }
                 }
@@ -224,7 +224,7 @@ FocusScope {
         id: note
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.s5; rightMargin: Theme.s5; bottomMargin: Theme.s4 }
         wrapMode: Text.Wrap
-        text: "Held packages stay at their current version across updates. Other system packages update together, and nothing changes if a held package would break a dependency."
+        text: "Pinned packages stay at their current version across updates. Other system packages update together, and nothing changes if a pinned package would break a dependency."
         size: Theme.tCaption; color: Theme.textTertiary
     }
 }

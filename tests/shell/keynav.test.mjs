@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { KEY, MOD, activates, chorded, printable, navigates, move, typeahead, extendBuffer, tabStep, opensMenu } from "../../shell/services/keynav.mjs";
+import { KEY, MOD, activates, chorded, bare, printable, navigates, move, typeahead, extendBuffer, tabStep, tabCycle, cycleIndex, hoverStep, opensMenu } from "../../shell/services/keynav.mjs";
 
 describe("keynav: one keyboard model for every list, grid and tab strip", () => {
     test("Enter, Return and Space activate; nothing else does", () => {
@@ -111,5 +111,71 @@ describe("keynav: one keyboard model for every list, grid and tab strip", () => 
         expect(opensMenu(KEY.Menu, 0)).toBe(true);
         expect(opensMenu(KEY.F10, MOD.Shift)).toBe(true);
         expect(opensMenu(KEY.F10, 0)).toBe(false);
+    });
+
+    test("a grid whose last row is short: Down from above it lands on its last card, never stalls", () => {
+        const g = { axis: /** @type {"grid"} */ ("grid"), columns: 4 };
+        expect(move(KEY.Down, 2, 6, g)).toBe(5);
+        expect(move(KEY.Down, 3, 6, g)).toBe(5);
+        expect(move(KEY.Down, 1, 6, g)).toBe(5);
+        expect(move(KEY.Down, 0, 6, g)).toBe(4);
+        expect(move(KEY.Down, 4, 6, g)).toBe(4);
+        expect(move(KEY.Down, 5, 6, g)).toBe(5);
+        expect(move(KEY.Down, 3, 6, { ...g, skip: i => i >= 4 })).toBe(3);
+    });
+
+    test("a grid's Up on the first row and Down on the last stay put (no diagonal jumps)", () => {
+        const g = { axis: /** @type {"grid"} */ ("grid"), columns: 4 };
+        for (const i of [0, 1, 2, 3]) expect(move(KEY.Up, i, 10, g)).toBe(i);
+        for (const i of [8, 9]) expect(move(KEY.Down, i, 10, g)).toBe(i);
+        expect(move(KEY.Up, 9, 10, g)).toBe(5);
+        expect(navigates(KEY.Up, g) && navigates(KEY.Down, g) && navigates(KEY.Left, g) && navigates(KEY.Right, g)).toBe(true);
+    });
+
+    test("Ctrl+Tab and Ctrl+Shift+Tab cycle tabs; bare Tab and other chords don't", () => {
+        expect(tabCycle(KEY.Tab, MOD.Control)).toBe("next");
+        expect(tabCycle(KEY.Backtab, MOD.Control | MOD.Shift)).toBe("previous");
+        expect(tabCycle(KEY.Tab, MOD.Control | MOD.Shift)).toBe("previous");
+        expect(tabCycle(KEY.Backtab, MOD.Control)).toBe("previous");
+        expect(tabCycle(KEY.Tab, 0)).toBe("");
+        expect(tabCycle(KEY.Backtab, MOD.Shift)).toBe("");
+        expect(tabCycle(KEY.Tab, MOD.Control | MOD.Alt)).toBe("");
+        expect(tabCycle(KEY.Down, MOD.Control)).toBe("");
+    });
+
+    test("cycling goes round both ways", () => {
+        expect(cycleIndex(0, 5, "next")).toBe(1);
+        expect(cycleIndex(4, 5, "next")).toBe(0);
+        expect(cycleIndex(0, 5, "previous")).toBe(4);
+        expect(cycleIndex(-1, 5, "next")).toBe(0);
+        expect(cycleIndex(-1, 5, "previous")).toBe(4);
+        expect(cycleIndex(2, 0, "next")).toBe(-1);
+    });
+
+    test("a single-letter verb needs no modifier at all, Shift included", () => {
+        expect(bare(0)).toBe(true);
+        expect(bare(MOD.Shift)).toBe(false);
+        expect(bare(MOD.Control)).toBe(false);
+        expect(bare(MOD.Alt)).toBe(false);
+        expect(bare(MOD.Meta)).toBe(false);
+    });
+
+    test("hover picks only when the pointer really moved, and after a key only past the slop", () => {
+        let h = hoverStep(null, 100, 100, 0, 4);
+        expect(h.pick).toBe(false);
+        h = hoverStep(h, 101, 100, 0, 4);
+        expect(h.pick).toBe(true);
+        h = hoverStep(h, 101, 100, 0, 4);
+        expect(h.pick).toBe(false);
+        h = hoverStep(h, 102, 101, 1, 4);
+        expect(h.pick).toBe(false);
+        h = hoverStep(h, 104, 102, 1, 4);
+        expect(h.pick).toBe(false);
+        expect(h.x).toBe(101);
+        h = hoverStep(h, 106, 102, 1, 4);
+        expect(h.pick).toBe(true);
+        expect(h.seq).toBe(1);
+        h = hoverStep(h, 107, 102, 1, 4);
+        expect(h.pick).toBe(true);
     });
 });

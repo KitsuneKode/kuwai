@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+SYSFS_CANDIDATES = (
+    Path("/sys/devices/platform/legion/battery_conservation"),
+    Path("/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/conservation_mode"),
+)
+
+
+def sysfs_path() -> Path | None:
+    override = os.environ.get("KUWAI_BATTERY_LIMIT_SYSFS")
+    if override:
+        p = Path(override)
+        return p if p.exists() else None
+    for cand in SYSFS_CANDIDATES:
+        if cand.exists():
+            return cand
+    return None
+
+
+def state_file() -> Path:
+    base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    return base / "kuwai" / "battery-top-up-once"
+
+
+def read_enabled(path: Path) -> bool:
+    return path.read_text(encoding="utf-8").strip() == "1"
+
+
+def write_limit(path: Path, on: bool) -> int:
+    val = "1" if on else "0"
+    try:
+        path.write_text(val + "\n", encoding="utf-8")
+        return 0
+    except PermissionError:
+        proc = subprocess.run(
+            ["pkexec", "sh", "-c", 'printf "%s\\n" "$1" > "$2"', "sh", val, str(path)],
+            check=False,
+        )
+        return proc.returncode
+
+
+def main(argv: list[str]) -> int:
+    action = argv[1] if len(argv) > 1 else "status"
+    as_json = "--json" in argv[2:]
+    path = sysfs_path()
+    if path is None:
+        if as_json:
+            print(json.dumps({"supported": False, "enabled": False, "once": False}))
+        else:
+            print("unsupported")
+        return 0 if action == "status" else 1
+
+    once_path = state_file()
+    if action == "status":
+        enabled = read_enabled(path)
+        once = once_path.exists() and not enabled
+        if as_json:
+            print(json.dumps({"supported": True, "enabled": enabled, "once": once, "path": str(path)}))
+        else:
+            print("once" if once else ("on" if enabled else "off"))
+        return 0
+    if action == "on":
+        once_path.unlink(missing_ok=True)
+        return write_limit(path, True)
+    if action == "off":
+        once_path.unlink(missing_ok=True)
+        return write_limit(path, False)
+    if action == "once":
+        once_path.parent.mkdir(parents=True, exist_ok=True)
+        once_path.write_text("1\n", encoding="utf-8")
+        return write_limit(path, False)
+    if action == "toggle":
+        want = not read_enabled(path)
+        if want:
+            once_path.unlink(missing_ok=True)
+        return write_limit(path, want)
+    print("usage: kuwai-battery-limit [status [--json]|on|off|once|toggle]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

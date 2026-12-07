@@ -18,6 +18,10 @@ import Quickshell.Io
 import Quickshell.Wayland
 import qs.config
 import "authWords.mjs" as AuthWords
+import "layers.mjs" as Layers
+import "dropShelf.mjs" as DropShelfLogic
+import "calcTape.mjs" as CalcTape
+import "panelCounts.mjs" as PanelCounts
 import "newWindow.mjs" as NewWindow
 import "panelToggle.mjs" as PanelToggle
 import "stacking.mjs" as Stacking
@@ -72,7 +76,16 @@ Singleton {
         filmHoles = m;
     }
     property var shelves: ({})
+    property var dragStage: null
     function setShelf(screenName, up) { shelves = Stacking.drawnWith(shelves, screenName, screenName, up); }
+    property var shelfFiles: []
+    property var shelfStage: null
+    property string shelfOpenOn: ""
+    signal shelfShow(string screenName)
+    function shelfKeep(paths) { shelfFiles = DropShelfLogic.keep(shelfFiles, paths); }
+    function shelfRemove(path) { shelfFiles = shelfFiles.filter(p => p !== path); }
+    function shelfClear() { shelfFiles = []; }
+    function stageShelf(stage) { shelfStage = Object.assign({ screen: "", mode: "keep", paths: [], text: "", note: "" }, stage || {}); }
     function filmOn(screen) {
         const m = screen ? Hyprland.monitorFor(screen) : null;
         return !!m && !!m.activeWorkspace && m.activeWorkspace.hasFullscreen;
@@ -245,7 +258,12 @@ Singleton {
     // it leads, so there is never a second back button inside the panel.
     property var innerBack: null
     property string innerBackLabel: ""
-    readonly property bool canBack: history.length > 0 || innerBack !== null
+    property var layers: []
+    function pushLayer(id, label, onBack, strip) { layers = Layers.push(layers, id, label, onBack, strip); }
+    function popLayer(id) { const next = Layers.pop(layers, id); if (next !== layers) layers = next; }
+    readonly property bool inner: Layers.shown(layers) || innerBack !== null
+    readonly property string backLabel: Layers.stripLabel(layers) || innerBackLabel
+    readonly property bool canBack: history.length > 0 || inner
 
     // `from` "island": opened from the island itself (its clock, rings…);
     // going back returns to it, expanded while the pointer is still there.
@@ -280,6 +298,8 @@ Singleton {
         history = panel && panel !== name && s === screen ? [...history, panel] : from === "island" ? ["island"] : [];
         screen = s;
         via = how === "key" ? "key" : "pointer";
+        if (panel !== name) layers = [];
+        if (panel !== name) countOpen(name);
         panel = name;
     }
     // Sections: panels that are views of one thing (what your agents and the
@@ -294,14 +314,22 @@ Singleton {
     function switchTo(name) {
         name = canon(name);
         if (!panel || panel === name || panels.indexOf(name) < 0) return;
+        layers = [];
         panel = name;                 // same screen, same history
     }
     function back() {
+        const layer = Layers.top(layers);
+        if (layer) {
+            const keep = layer.back ? layer.back() === true : false;
+            if (!keep) popLayer(layer.id);
+            return;
+        }
         if (innerBack) { innerBack(); return; }
         if (!history.length) { close(); return; }
         const h = history.slice();
         const to = h.pop();
         if (to === "island") { close(); return; }
+        layers = [];
         panel = to;
         history = h;
     }
@@ -346,7 +374,7 @@ Singleton {
         focusNew.addr = addr;
         focusNew.restart();
     }
-    function close() { panel = ""; history = []; innerBack = null; innerBackLabel = ""; previewing = false; }
+    function close() { panel = ""; history = []; layers = []; innerBack = null; innerBackLabel = ""; previewing = false; }
     Connections {
         target: Quickshell
         function onScreensChanged() {
@@ -367,6 +395,10 @@ Singleton {
     // A mode to open the launcher in (":" emoji, ";" glyphs): placed with the
     // cursor after it, not selected, so typing continues the search.
     property string prefill: ""
+    property var calcTape: []
+    property var calcPin: null
+    function tapePush(expr, value) { calcTape = CalcTape.push(calcTape, { expr: expr, value: value, at: Date.now() }); }
+    function pinCalc(expr, value) { tapePush(expr, value); calcPin = { expr: expr, value: value }; }
     // Settings opens on this page (a SettingsPanel section id), then forgets it.
     property string settingsPage: ""
     function openSettings(page) { settingsPage = page || ""; open("settings", "", "key"); }
@@ -427,6 +459,22 @@ Singleton {
         onLoaded: { try { const d = JSON.parse(text()); root.uses = d.counts || d || {}; } catch (e) { root.uses = {}; } }
     }
     Timer { id: usesSave; interval: 800; onTriggered: usesFile.setText(JSON.stringify({ counts: root.uses })) }
+    property var panelOpens: ({})
+    FileView {
+        id: opensFile
+        atomicWrites: true
+        path: Paths.stateHome + "/kuwai/panels.json"
+        printErrors: false
+        onLoaded: { try { root.panelOpens = PanelCounts.clean(JSON.parse(text()).weeks); } catch (e) { root.panelOpens = {}; } }
+    }
+    Timer { id: opensSave; interval: 800; onTriggered: opensFile.setText(JSON.stringify({ weeks: root.panelOpens })) }
+    function countOpen(name) {
+        Qt.callLater(() => {
+            if (root.previewing || root.panel !== name) return;
+            root.panelOpens = PanelCounts.bump(root.panelOpens, name, Date.now());
+            opensSave.restart();
+        });
+    }
     function frecency(id) {
         const u = uses[id];
         if (!u) return 0;

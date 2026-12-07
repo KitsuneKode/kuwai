@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""The text in an image or a PDF, on stdout (the drop shelf's Copy text).
+
+  kuwai-ocr FILE
+
+An image is read by tesseract; a PDF gives its own text (pdftotext, the first
+20 pages), and a scanned one is drawn (pdftoppm, the first 5 pages) and read.
+Exit: 0 text printed, 3 a tool it needs is missing, 4 no text, 5 not an image
+or a PDF (or no such file), 2 usage.
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+OK, USAGE, MISSING, EMPTY, UNSUPPORTED = 0, 2, 3, 4, 5
+LIMIT_S = "30"
+TEXT_PAGES = "20"
+SCAN_PAGES = "5"
+
+
+class Missing(Exception):
+    """A tool this needs is not installed."""
+
+
+def gentle(argv):
+    """Run argv under a time limit and at low priority, if those are there."""
+    lead = []
+    if shutil.which("timeout"):
+        lead += ["timeout", LIMIT_S]
+    if shutil.which("nice"):
+        lead += ["nice", "-n", "10"]
+    return lead + argv
+
+
+def need(*tools):
+    for tool in tools:
+        if not shutil.which(tool):
+            raise Missing(tool)
+
+
+def run(argv):
+    try:
+        done = subprocess.run(gentle(argv), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+    except OSError:
+        return ""
+    if done.returncode != 0:
+        return ""
+    return done.stdout.decode("utf-8", "replace")
+
+
+def mime(path):
+    need("file")
+    return run(["file", "-b", "--mime-type", "--", path]).strip().lower()
+
+
+def read_image(path):
+    need("tesseract")
+    return run(["tesseract", path, "-"])
+
+
+def read_pdf(path):
+    if shutil.which("pdftotext"):
+        text = run(["pdftotext", "-layout", "-l", TEXT_PAGES, path, "-"])
+        if text.strip():
+            return text
+    need("pdftoppm", "tesseract")
+    pages = tempfile.mkdtemp(prefix="kuwai-ocr-")
+    try:
+        run(["pdftoppm", "-r", "300", "-png", "-l", SCAN_PAGES, path, os.path.join(pages, "page")])
+        out = []
+        for name in sorted(os.listdir(pages)):
+            if name.endswith(".png"):
+                out.append(run(["tesseract", os.path.join(pages, name), "-"]))
+        return "\n".join(t.strip() for t in out if t.strip())
+    finally:
+        shutil.rmtree(pages, ignore_errors=True)
+
+
+def main(argv):
+    if len(argv) != 2 or not argv[1] or argv[1] in ("-h", "--help"):
+        sys.stderr.write(__doc__)
+        return USAGE
+    path = argv[1]
+    if not os.path.isfile(path):
+        return UNSUPPORTED
+    try:
+        kind = mime(path)
+        if kind.startswith("image/"):
+            text = read_image(path)
+        elif kind == "application/pdf":
+            text = read_pdf(path)
+        else:
+            return UNSUPPORTED
+    except Missing:
+        return MISSING
+    text = text.strip()
+    if not text:
+        return EMPTY
+    sys.stdout.write(text + "\n")
+    return OK
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

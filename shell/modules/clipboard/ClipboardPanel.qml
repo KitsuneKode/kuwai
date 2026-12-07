@@ -24,7 +24,7 @@
 // ↑↓ always move; ←→ too, and while you type at the caret's end · ⇧↵ copy · ⌃↵ open · Space/⌃Y Quick Look ·
 // ⌃K every action · ⌃E edit then paste · ⌃P pin · ⌃O text from an image ·
 // ⌃S save image · ⇧⌦/⌃X delete (⌃Z brings it back for a few seconds) ·
-// ⌃H show secret · ⌃R raw/rendered (Quick Look) · ⇥ filter · ⌥1–9 paste the
+// ⌃H show secret · ⌃R raw/rendered (Quick Look) · ⌃⇥ filter · ⌥1–9 paste the
 // nth (hold ⌥ to see) · ⌃⇧⌫ twice clears history (no undo) · F1, ⌃/ or ?
 // every key.
 //
@@ -48,6 +48,7 @@ import qs.services
 // Quickshell reloads on QML changes, not on the JS modules they import: after
 // changing clipstate.mjs, save this file too (or restart).
 import "../../services/clipstate.mjs" as ClipState
+import "../../services/keynav.mjs" as Nav
 import "../../services/surfaceState.mjs" as Surface
 import "../island/panelSwipe.mjs" as PanelSwipe
 import "../../services/keyProbe.mjs" as KeyProbe
@@ -563,7 +564,7 @@ Scope {
             { k: ["Ctrl", "K"], t: "Actions, including local re-clean" },
             { k: ["Shift", "Del"], t: "Delete the selected dictation" },
             { k: ["Ctrl", "Shift", "⌫"], t: "Clear dictations, twice" },
-            { k: ["Tab"], t: "Switch clipboard view" } ] }
+            { k: ["Ctrl", "Tab"], t: "Switch clipboard view" } ] }
     ] : [
         { title: "Paste and copy", items: [
             { k: ["↵"], t: "Paste into the window you came from" },
@@ -583,7 +584,7 @@ Scope {
             { k: ["Shift", "← →"], t: "Search empty: mark several (Ctrl-click one, Shift-click a run, Ctrl+A all)" },
             { k: ["PgUp", "PgDn"], t: "Five at a time" },
             { k: ["Ctrl", "Home"], t: "First or last (Ctrl+End; Home and End with the search empty)" },
-            { k: ["Tab"], t: "Next filter (Shift+Tab back)" },
+            { k: ["Ctrl", "Tab"], t: "Next filter (Ctrl+Shift+Tab back)" },
             { k: ["⌫"], t: "Clear the filter (empty search)" } ] },
         { title: "Keep and tidy", items: [
             { k: ["Ctrl", "P"], t: "Pin or unpin" },
@@ -1405,12 +1406,12 @@ Scope {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onContainsMouseChanged: root.tip(typeBtn, containsMouse && root.mode !== "filter", "Filter by type", ["Tab"])
+                        onContainsMouseChanged: root.tip(typeBtn, containsMouse && root.mode !== "filter", "Filter by type", ["Ctrl", "Tab"])
                         onClicked: { root.tip(typeBtn, false); root.toggleMode("filter"); root.focusSearch(); }
                     }
                     Accessible.role: Accessible.ButtonDropDown
                     Accessible.name: "Filter by type, " + root.filterLabel(root.filter)
-                    Accessible.description: "Tab cycles the types"
+                    Accessible.description: "Ctrl+Tab cycles the types"
                     Accessible.expandable: true
                     Accessible.expanded: root.mode === "filter"
                     Accessible.onPressAction: { root.toggleMode("filter"); root.focusSearch(); }
@@ -1877,9 +1878,9 @@ Scope {
         else if (ctrl && k === Qt.Key_R) { if (quickLook) quickLook.raw = !quickLook.raw; }
         else if ((shift && k === Qt.Key_Delete) || (ctrl && k === Qt.Key_X && field && !field.selectedText)) run("delete");
         else if (k === Qt.Key_Backspace && field && field.text === "" && filter !== "all") filter = "all";
-        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) {
+        else if (Nav.tabCycle(k, m)) {
             const i = filters.findIndex(f => f.id === filter);
-            filter = filters[(i + (k === Qt.Key_Backtab ? filters.length - 1 : 1)) % filters.length].id;
+            filter = filters[Nav.cycleIndex(i, filters.length, Nav.tabCycle(k, m))].id;
         }
         else if (alt && k >= Qt.Key_1 && k <= Qt.Key_9) {
             const r = entries[k - Qt.Key_1];

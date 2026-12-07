@@ -10,6 +10,6 @@ band = [10, 50]
 
 # paired live wallpapers, Night screensaver clip, and calm lock/login frame
 [pair]
-live = ["38-cabin-glow-misty-forest", "24-cyberpunk-night-city-walk", "47-misty-lakeside-pavilion"]
+live = ["47-misty-lakeside-pavilion", "38-cabin-glow-misty-forest", "13-night-thunderstorm"]
 saver = "rain-bokeh"
 lock = "02-rain-alley-lock"

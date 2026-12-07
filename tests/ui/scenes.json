@@ -3167,6 +3167,53 @@
    ]
   },
   {
+   "id": "launcher/calc-tape",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "= ans * 12"
+   },
+   "set": [
+    [
+     "Island",
+     "calcTape",
+     [
+      {
+       "expr": "1000 + 5",
+       "value": "1,005",
+       "at": 0
+      },
+      {
+       "expr": "72 f in c",
+       "value": "22.2222 °C",
+       "at": 0
+      },
+      {
+       "expr": "10 km to miles",
+       "value": "6.2137 miles",
+       "at": 0
+      },
+      {
+       "expr": "1234567.891 * 1000",
+       "value": "1,234,567,891",
+       "at": 0
+      }
+     ]
+    ],
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "= ans * 12"
+    ]
+   ]
+  },
+  {
    "id": "launcher/screentime",
    "name": "launcher",
    "panel": "LauncherPanel",
@@ -3216,7 +3263,6 @@
    "props": {
     "query": "+ ripgrep",
     "pkgLoaded": true,
-    "armedPkg": "ripgrep-all",
     "pkgHits": [
      {
       "name": "ripgrep",
@@ -3253,7 +3299,6 @@
    "props": {
     "query": "+ ripgrep",
     "pkgLoaded": true,
-    "armedPkg": "ripgrep-all",
     "pkgHits": [
      {
       "name": "ripgrep",
@@ -14968,11 +15013,10 @@
     [
      "Activity",
      "call",
-     "press",
+     "holdRow",
      [
       "app-Hyprland-zen\\x2dbrowser-4101.scope",
-      "force",
-      "Zen"
+      "force"
      ]
     ]
    ]
@@ -18381,7 +18425,6 @@
     "query": "+ obs",
     "pkgLoaded": true,
     "pkgDone": false,
-    "armedPkg": "",
     "pkgHits": [
      {
       "name": "obs-studio",
@@ -50550,6 +50593,124 @@
    "window": true,
    "kind": "typical",
    "settle": 1600,
+   "id": "island/drop-reach",
+   "set": [
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "Island",
+     "dragStage",
+     {
+      "x": 40,
+      "y": 20,
+      "kind": "file"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/drop-reach-image",
+   "set": [
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "Island",
+     "dragStage",
+     {
+      "x": 400,
+      "y": 4,
+      "kind": "image"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
    "id": "island/caffeine",
    "set": [
     [
@@ -58675,11 +58836,10 @@
     [
      "Ports",
      "call",
-     "press",
+     "holdRow",
      [
       "4301:1001",
-      "stop",
-      "marketplace"
+      "stop"
      ]
     ]
    ]
@@ -80384,6 +80544,842 @@
        ]
       }
      }
+    ]
+   ]
+  },
+  {
+   "id": "dropshelf/targets",
+   "name": "dropshelf",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "Island",
+     "shelfOpenOn",
+     ""
+    ]
+   ],
+   "late": [
+    [
+     "Island",
+     "shelfStage",
+     {
+      "screen": "",
+      "paths": [
+       "/home/test/cover-sample.png"
+      ],
+      "text": "",
+      "note": "",
+      "mode": "targets"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dropshelf/targets-files",
+   "name": "dropshelf",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "Island",
+     "shelfOpenOn",
+     ""
+    ]
+   ],
+   "late": [
+    [
+     "Island",
+     "shelfStage",
+     {
+      "screen": "",
+      "paths": [
+       "/home/test/Downloads/kuwai-0.9.tar.zst"
+      ],
+      "text": "",
+      "note": "",
+      "mode": "targets"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dropshelf/one-image",
+   "name": "dropshelf",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "Island",
+     "shelfOpenOn",
+     ""
+    ],
+    [
+     "Island",
+     "shelfFiles",
+     [
+      "/home/test/cover-sample.png"
+     ]
+    ]
+   ],
+   "late": [
+    [
+     "Island",
+     "shelfStage",
+     {
+      "screen": "",
+      "paths": [],
+      "text": "",
+      "note": "",
+      "mode": "kept"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dropshelf/many",
+   "name": "dropshelf",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "Island",
+     "shelfOpenOn",
+     ""
+    ],
+    [
+     "Island",
+     "shelfFiles",
+     [
+      "/home/test/cover-sample.png",
+      "/home/test/Documents/Quarterly report.pdf",
+      "/home/test/Downloads/kuwai-0.9.tar.zst",
+      "/home/test/Projects/kuwai/",
+      "/home/test/Pictures/Screenshots/shot 2026-12-08.png",
+      "/home/test/notes.md"
+     ]
+    ]
+   ],
+   "late": [
+    [
+     "Island",
+     "shelfStage",
+     {
+      "screen": "",
+      "paths": [],
+      "text": "",
+      "note": "",
+      "mode": "kept"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dropshelf/reading",
+   "name": "dropshelf",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "Island",
+     "shelfOpenOn",
+     ""
+    ]
+   ],
+   "late": [
+    [
+     "Island",
+     "shelfStage",
+     {
+      "screen": "",
+      "paths": [
+       "/home/test/cover-sample.png"
+      ],
+      "text": "",
+      "note": "",
+      "mode": "reading"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dropshelf/text-copied",
+   "name": "dropshelf",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "Island",
+     "shelfOpenOn",
+     ""
+    ]
+   ],
+   "late": [
+    [
+     "Island",
+     "shelfStage",
+     {
+      "screen": "",
+      "paths": [
+       "/home/test/cover-sample.png"
+      ],
+      "text": "Meeting notes\nShip on Tuesday\nAsk about PDFs",
+      "note": "",
+      "mode": "read"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dropshelf/text-copied-long",
+   "name": "dropshelf",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "worst",
+   "settle": 1600,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "Island",
+     "shelfOpenOn",
+     ""
+    ]
+   ],
+   "late": [
+    [
+     "Island",
+     "shelfStage",
+     {
+      "screen": "",
+      "paths": [
+       "/home/test/cover-sample.png"
+      ],
+      "text": "Meeting notes, Tuesday\nShip the drop shelf before the launch\nAsk about the PDF fallback\nThis fourth line stays off the preview",
+      "note": "",
+      "mode": "read"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dropshelf/no-text",
+   "name": "dropshelf",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "Island",
+     "shelfOpenOn",
+     ""
+    ]
+   ],
+   "late": [
+    [
+     "Island",
+     "shelfStage",
+     {
+      "screen": "",
+      "paths": [],
+      "text": "",
+      "note": "No text found",
+      "mode": "note"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dropshelf/worst",
+   "name": "dropshelf",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "worst",
+   "settle": 1600,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "Island",
+     "shelfOpenOn",
+     ""
+    ],
+    [
+     "Island",
+     "shelfFiles",
+     [
+      "/home/test/Downloads/An extraordinarily long file name that keeps going well past any reasonable width for a chip on the shelf.pdf",
+      "/home/test/Downloads/東京の写真アルバム・二〇二六年冬の旅行記録.jpg",
+      "/home/test/Downloads/🎉 party invite (final) (final v2).png",
+      "/home/test/Downloads/a",
+      "/home/test/Downloads/x.tar.gz",
+      "/home/test/Downloads/_deeply_nested_folder_that_has_a_very_long_path_name_indeed_file.txt",
+      "/home/test/Downloads/scan-00.pdf",
+      "/home/test/Downloads/scan-01.pdf",
+      "/home/test/Downloads/scan-02.pdf",
+      "/home/test/Downloads/scan-03.pdf",
+      "/home/test/Downloads/scan-04.pdf",
+      "/home/test/Downloads/scan-05.pdf",
+      "/home/test/Downloads/scan-06.pdf",
+      "/home/test/Downloads/scan-07.pdf",
+      "/home/test/Downloads/scan-08.pdf",
+      "/home/test/Downloads/scan-09.pdf",
+      "/home/test/Downloads/scan-10.pdf",
+      "/home/test/Downloads/scan-11.pdf",
+      "/home/test/Downloads/scan-12.pdf",
+      "/home/test/Downloads/scan-13.pdf"
+     ]
+    ]
+   ],
+   "late": [
+    [
+     "Island",
+     "shelfStage",
+     {
+      "screen": "",
+      "paths": [],
+      "text": "",
+      "note": "",
+      "mode": "kept"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "dropshelf/capsule",
+   "name": "dropshelf",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "on",
+     false
+    ],
+    [
+     "Island",
+     "shelfOpenOn",
+     ""
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "Island",
+     "shelfFiles",
+     [
+      "/home/test/cover-sample.png",
+      "/home/test/Documents/Quarterly report.pdf",
+      "/home/test/Downloads/kuwai-0.9.tar.zst"
+     ]
     ]
    ]
   }

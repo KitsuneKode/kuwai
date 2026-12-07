@@ -270,6 +270,15 @@ the top. `! 3000` or `kill 3000` is what listens on a port.
   you, the primary fill allows, a green check, a red prohibit mark or a
   tertiary clock says what happened, held in place for `Theme.copiedMs`.
   What can't be taken back is **Hold to allow**. `docs/design/APPROVALS.md`.
+- Committing an action has four shapes, one state machine
+  (`services/commit.mjs`): **tap** when something else already confirms it
+  (a package install: polkit asks), **hold** (`Theme.holdMs`) for what can't
+  be taken back (stop a server, force quit, clear a cache, remove a package),
+  **undo** (`Theme.undoMs`, a draining hairline that pauses under the
+  pointer, Ctrl+Z) for what can be, and **arm** (press twice) only where a
+  hold can't reach. Losing focus cancels a hold; a press after it fired does
+  nothing. "Hold" names only the gesture: a package version kept back is
+  **Pin**. `HoldPill` and `CommitPill` draw them.
 - An open panel closes with Esc, a click outside, a click on the notch (the
   strip along the top edge over it), or a swipe up from its top or bottom edge
   (a two-finger swipe there or on the notch too). The swipe is the cards' push
@@ -371,6 +380,7 @@ gallery on` (no keyboard taken), `off` to close.
 | `ContextMenu` (+ `ContextMenuItem`, `ContextMenuCheckboxItem`, `ContextMenuLabel`, `ContextMenuSeparator`) | What a row offers, by right-click or Menu / Shift+F10 on the focused row (shadcn's anatomy). Show the key a row already answers to as `shortcut`; `variant: "destructive"` for what can't be taken back | The only way to reach an action (a menu repeats what the row or panel already offers); a menu on empty panel ground (right-click there goes back) |
 | `Notice` | Something to know inside a panel, in its tone: orange needs you, red broke, green done; one action at most | Stacking three; using it for a toast (that's Notifs) |
 | `AskAnswer` (+ `AskChip`, `HoldPill`) | Something asking for a yes: the command or file as a chip, Deny · Allow, the outcome in the same place (`services/approvals.mjs` decides the state and what is risky) | A sentence of plumbing for the question; Allow on a risky command as one click |
+| `HoldPill`, `CommitPill` | A commit by hold (the fill and its brighter leading edge; `settledText` says what happened in place) or by tap, arm and undo (`services/commit.mjs`) | A second press to confirm what a hold should; an undo without its draining line |
 | `ActionPill` | A notification's own buttons, toned by meaning (a yes in the primary fill, a critical message's way out in red) | Hand-drawn 28 px pills |
 | `Card` | Grouping related rows inside a panel; children stack 10 px apart, 14 px in | Cards inside cards |
 | `Meter` | A level with its number (memory, disk, GPU): accent, orange > 75 %, red > 90 % | A meter for things that aren't levels |
