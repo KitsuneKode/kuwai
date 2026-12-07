@@ -25,8 +25,40 @@ def clip(path, pix_fmt):
 
 
 def env_for(home):
+    nodri = home / "no-dri"
+    nodri.mkdir(parents=True, exist_ok=True)
     return {"PATH": os.environ["PATH"], "HOME": str(home), "XDG_STATE_HOME": str(home / ".local/state"),
-            "XDG_CACHE_HOME": str(home / ".cache"), "XDG_RUNTIME_DIR": str(home / "run")}
+            "XDG_CACHE_HOME": str(home / ".cache"), "XDG_RUNTIME_DIR": str(home / "run"), "KUWAI_DEV_DRI": str(nodri)}
+
+
+def fake_intel(tmp_path):
+    dri = tmp_path / "dri"
+    dri.mkdir()
+    (dri / "renderD128").write_text("")
+    dev = tmp_path / "sys" / "renderD128" / "device"
+    dev.mkdir(parents=True)
+    (dev / "vendor").write_text("0x8086\n")
+    return dri / "renderD128", tmp_path / "sys"
+
+
+def logging_shim(tmp_path, premade, vaapi_works=True):
+    shim = tmp_path / "shim"
+    shim.mkdir()
+    log = tmp_path / "ffmpeg.log"
+    real = shutil.which("ffmpeg")
+    hevc = f'for a; do last=$a; done; cp -- "{premade}" "$last"; exit 0' if vaapi_works else "exit 1"
+    (shim / "ffmpeg").write_text(f'''#!/bin/sh
+printf '%s\\n' "$*" >> "{log}"
+case " $* " in
+    *" -encoders "*) "{real}" "$@"; echo " V....D hevc_vaapi           H.265/HEVC (VAAPI) (codec hevc)"; echo " V....D h264_vaapi           H.264/AVC (VAAPI) (codec h264)"; echo " V....D h264_nvenc           NVIDIA NVENC H.264 encoder (codec h264)"; exit 0 ;;
+    *" hevc_vaapi "*) {hevc} ;;
+    *" h264_vaapi "*) exit 1 ;;
+    *" h264_nvenc "*) exit 1 ;;
+esac
+exec "{real}" "$@"
+''')
+    (shim / "ffmpeg").chmod(0o755)
+    return shim, log
 
 
 def playable(home, file):
@@ -132,3 +164,43 @@ exec "{real}" "$@"
     r = subprocess.run([str(TOOL), "playable", str(src)], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
     assert pix_fmt(wait_for_copy(home)) == "yuv420p"
+
+
+def test_an_intel_gpu_encodes_the_copy_with_vaapi_before_the_nvidia_card_is_woken(tmp_path):
+    home = tmp_path / "home"
+    (home / ".local/state/live-wallpaper").mkdir(parents=True)
+    (home / "run").mkdir()
+    node, sysfs = fake_intel(tmp_path)
+    premade = tmp_path / "premade.mp4"
+    clip(premade, "yuv420p")
+    shim, log = logging_shim(tmp_path, premade)
+    src = tmp_path / "loop 444.mp4"
+    clip(src, "yuv444p")
+    env = env_for(home)
+    env.update({"PATH": f"{shim}:{env['PATH']}", "KUWAI_DEV_DRI": str(node.parent), "KUWAI_SYS_DRM": str(sysfs)})
+    r = subprocess.run([str(TOOL), "playable", str(src)], env=env, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    wait_for_copy(home)
+    calls = [c for c in log.read_text().splitlines() if " -encoders" not in c]
+    assert calls and "hevc_vaapi" in calls[0]
+    assert f"-vaapi_device {node}" in calls[0]
+    assert "hwupload" in calls[0]
+    assert not any("h264_nvenc" in c for c in calls)
+
+
+def test_a_vaapi_encoder_that_fails_falls_back_in_order(tmp_path):
+    home = tmp_path / "home"
+    (home / ".local/state/live-wallpaper").mkdir(parents=True)
+    (home / "run").mkdir()
+    node, sysfs = fake_intel(tmp_path)
+    shim, log = logging_shim(tmp_path, tmp_path / "unused.mp4", vaapi_works=False)
+    src = tmp_path / "loop.mp4"
+    clip(src, "yuv444p")
+    env = env_for(home)
+    env.update({"PATH": f"{shim}:{env['PATH']}", "KUWAI_DEV_DRI": str(node.parent), "KUWAI_SYS_DRM": str(sysfs)})
+    r = subprocess.run([str(TOOL), "playable", str(src)], env=env, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert pix_fmt(wait_for_copy(home)) == "yuv420p"
+    tried = [enc for c in log.read_text().splitlines() if " -encoders" not in c
+             for enc in ("hevc_vaapi", "h264_vaapi", "h264_nvenc", "libx264") if f" {enc} " in f" {c} "]
+    assert tried == ["hevc_vaapi", "h264_vaapi", "h264_nvenc", "libx264"]

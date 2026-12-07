@@ -58,12 +58,7 @@ playable() {
         exec 9>"$out.lock"
         flock -n 9 || exit 0
         [ -s "$out" ] && exit 0
-        x264="-c:v libx264 -preset veryfast -crf 20"
-        # shellcheck disable=SC2086  # $1 is one of the two fixed option lists here
-        copy() { nice -n 19 ffmpeg -nostdin -hide_banner -loglevel error -y -i "$f" -an $1 -pix_fmt yuv420p \
-                -vf "scale=-2:'min(1440,ih)'" -movflags +faststart -f mp4 "$out.part" 2>/dev/null && [ -s "$out.part" ]; }
-        if { ffmpeg -hide_banner -encoders 2>/dev/null | grep -q ' h264_nvenc ' \
-                && copy "-c:v h264_nvenc -preset p5 -rc vbr -cq 23 -b:v 0"; } || copy "$x264"; then
+        if encode "$f" "$out.part" "scale=-2:'min(1440,ih)'"; then
             mv -f -- "$out.part" "$out"
             [ "$(cat "$LAST" 2>/dev/null)" = "$f" ] && touch -- "$LAST"
             [ ! -e "$OUTPUTS" ] || touch -- "$OUTPUTS"
@@ -73,6 +68,57 @@ playable() {
         rm -f -- "$out.lock"
     ) </dev/null >/dev/null 2>&1 &
     disown 2>/dev/null || true
+}
+
+argpath() { case $1 in /*) printf '%s' "$1" ;; *) printf './%s' "$1" ;; esac; }
+
+encode_with() {
+    local enc=$1 src dst graph=$4
+    local -a pre=() opts=()
+    src=$(argpath "$2"); dst=$(argpath "$3")
+    case $enc in
+        hevc_vaapi) pre=(-vaapi_device "$IGPU_NODE"); graph="$graph,format=nv12,hwupload"; opts=(-c:v hevc_vaapi -qp 24 -tag:v hvc1) ;;
+        h264_vaapi) pre=(-vaapi_device "$IGPU_NODE"); graph="$graph,format=nv12,hwupload"; opts=(-c:v h264_vaapi -qp 23) ;;
+        h264_nvenc) graph="$graph,format=yuv420p"; opts=(-c:v h264_nvenc -preset p5 -rc vbr -cq 23 -b:v 0) ;;
+        *) graph="$graph,format=yuv420p"; opts=(-c:v libx264 -preset veryfast -crf 20) ;;
+    esac
+    rm -f -- "$dst"
+    nice -n 19 ffmpeg -nostdin -hide_banner -loglevel error -y "${pre[@]}" -i "$src" -an \
+        -filter_complex "[0:v]$graph[v]" -map "[v]" "${opts[@]}" -movflags +faststart -f mp4 "$dst" 2>/dev/null && [ -s "$dst" ]
+}
+
+encode() {
+    local src=$1 dst=$2 graph=$3 have enc
+    have=$(ffmpeg -hide_banner -encoders 2>/dev/null)
+    for enc in hevc_vaapi h264_vaapi h264_nvenc libx264; do
+        case $enc in *_vaapi) [ -n "$IGPU_NODE" ] || continue ;; esac
+        [ "$enc" = libx264 ] || grep -q " $enc " <<<"$have" || continue
+        encode_with "$enc" "$src" "$dst" "$graph" && return 0
+    done
+    rm -f -- "$dst"
+    return 1
+}
+
+prep_loop() {
+    local in=$1 out=$2 blend=${3:-1.0} dur off graph poster
+    [ -f "$in" ] || { echo "prep-loop: there is no clip at that path" >&2; return 2; }
+    case $out in *.mp4) ;; *) echo "prep-loop: the loop is written as an .mp4" >&2; return 2 ;; esac
+    if ! [[ $blend =~ ^[0-9]+([.][0-9]+)?$ ]] || ! awk -v b="$blend" 'BEGIN{exit !(b >= 0.2 && b <= 5)}'; then
+        echo "prep-loop: the blend is 0.2 to 5 seconds" >&2; return 2
+    fi
+    command -v ffprobe >/dev/null && command -v ffmpeg >/dev/null || { echo "prep-loop: needs ffmpeg" >&2; return 1; }
+    dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 -- "$(argpath "$in")" 2>/dev/null | head -n 1)
+    if ! [[ $dur =~ ^[0-9]+([.][0-9]+)?$ ]] || ! awk -v d="$dur" -v b="$blend" 'BEGIN{exit !(d > 2 * b + 0.5)}'; then
+        echo "prep-loop: the clip is too short for that blend" >&2; return 2
+    fi
+    off=$(awk -v d="$dur" -v b="$blend" 'BEGIN{printf "%.3f", d - 2 * b}')
+    graph="fps=30,scale=-2:'trunc(min(1440,ih)/2)*2',setsar=1,split[a][b];[a]trim=start=$blend,setpts=PTS-STARTPTS[m];[b]trim=end=$blend,setpts=PTS-STARTPTS[h];[m][h]xfade=transition=fade:duration=$blend:offset=$off"
+    encode "$in" "$out.part" "$graph" || { echo "prep-loop: the loop could not be made" >&2; return 1; }
+    mv -f -- "$out.part" "$out" || return 1
+    poster="${out%.*}.jpg"
+    nice -n 19 ffmpeg -nostdin -hide_banner -loglevel error -y -i "$(argpath "$out")" -frames:v 1 -update 1 -q:v 3 -f image2 -c:v mjpeg "$(argpath "$poster.part")" 2>/dev/null \
+        && [ -s "$poster.part" ] && mv -f -- "$poster.part" "$poster" || { rm -f -- "$poster.part"; echo "prep-loop: the poster could not be made" >&2; return 1; }
+    printf '%s\n%s\n' "$out" "$poster"
 }
 
 notify() { case $1 in "▶"*|"⏹"*) shell_up 2>/dev/null && return 0 ;; esac; command -v notify-send >/dev/null && notify-send -e -t 2500 -a "󰸉 Live Wallpaper" "$1" || true; }
@@ -382,7 +428,8 @@ prepare_selection() {
 save_selection() (
     local output=$1 mode=$2 path=$3 current
     [[ -z "$output" || "$output" =~ ^[[:alnum:]_.-]+$ ]] || return 2
-    [[ "$mode" == video || "$mode" == pond ]] || return 2
+    [[ "$mode" == video || "$mode" == pond || "$mode" == shader ]] || return 2
+    [[ "$mode" != shader || "$path" == rain || "$path" == tide ]] || return 2
     mkdir -p "$STATE_DIR" || return 1
     exec 8>"$STATE_DIR/.selection.lock"; flock -x 8 || return 1
     prepare_selection || return 1
@@ -436,6 +483,7 @@ case "${1:-toggle}" in
     stop)    stop ;;
     watch)   watch ;;
     playable) playable "${2:?usage: $0 playable <file>}" ;;
+    prep-loop) prep_loop "${2:?usage: $0 prep-loop <in> <out.mp4> [blend_secs]}" "${3:?usage: $0 prep-loop <in> <out.mp4> [blend_secs]}" "${4:-1.0}" ;;
     first)
         pick=$(cat "$LAST" 2>/dev/null || true)
         if [ -n "$pick" ] && [ -f "$pick" ] && is_video "$pick"; then
@@ -451,5 +499,5 @@ case "${1:-toggle}" in
     prune)     prune ;;
     out-pause) with_out_lock "${2:?screen}" out_pause "${2:?screen}" "${3:-true}" ;;
     out-stop)  with_out_lock "${2:?screen}" out_stop "${2:?screen}" ;;
-    *)       echo "usage: $0 {toggle|next|play <file>|resume|stop|status|playable <file>}" ;;
+    *)       echo "usage: $0 {toggle|next|play <file>|resume|stop|status|playable <file>|prep-loop <in> <out.mp4> [blend_secs]|target <screen> video <file>|target <screen> pond|target <screen> shader rain|tide}" ;;
 esac

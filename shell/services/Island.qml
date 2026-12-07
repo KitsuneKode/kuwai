@@ -32,13 +32,13 @@ Singleton {
     // Every panel the island opens, by name, with what it is called: the one
     // list (its name for a screen reader, the Back row's "‹ Calendar").
     // IslandBar maps each name to its component (tests/shell/island-panels.test.mjs).
-    readonly property var titles: ({ calendar: "Calendar", power: "Power", launcher: "Search", settings: "Settings", system: "System", theme: "Themes", keys: "Shortcuts", switcher: "Windows", updates: "Software Update", media: "Now Playing", timer: "Timer", agents: "Agents", usage: "Usage", read: "Read", cleanup: "Cleanup", notifications: "Notifications", controls: "Controls", welcome: "Welcome", meeting: "Meeting", dictation: "Dictation", commands: "Voice commands" })
+    readonly property var titles: ({ calendar: "Calendar", power: "Power", launcher: "Search", settings: "Settings", system: "System", theme: "Themes", keys: "Shortcuts", switcher: "Windows", updates: "Software Update", media: "Now Playing", timer: "Timer", agents: "Agents", usage: "Usage", read: "Read", cleanup: "Cleanup", notifications: "Notifications", controls: "Controls", welcome: "Welcome", meeting: "Meeting", dictation: "Dictation", commands: "Voice commands", kura: "Files" })
     readonly property var panels: Object.keys(titles)
     function titleOf(name) { return titles[name] || ""; }
     // Old names that still open their panel: "vitals" (machine + agents'
     // usage side by side) became the System section, usage its own section.
     // Anything that still says vitals (a bind, a script, `kuwai vitals`) works.
-    readonly property var aliases: ({ vitals: "system", t3: "agents" })
+    readonly property var aliases: ({ vitals: "system", t3: "agents", files: "kura" })
     function canon(name) { return aliases[name] || name; }
     property string panel: ""
     property int keySeq: 0

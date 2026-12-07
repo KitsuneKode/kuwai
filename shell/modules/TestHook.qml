@@ -105,6 +105,10 @@ Scope {
                 warning: Idle.warning, fading: Idle.fading, resting: Idle.lockResting, locked: Saver.locked, saver: Saver.showing, mediaKeyAt: Saver.mediaKeyAt, steps: Idle.steps });
         }
         function gallery(state: string): void { galleryLoader.active = state !== "off"; }
+        function kura(state: string): void {
+            if (state === "clear" || state === "") { Kura.pinned = false; Kura.reset(); return; }
+            try { Kura.stage(JSON.parse(state)); } catch (e) { console.warn("test kura: " + e); }
+        }
         function dropFiles(paths: string): void { Island.stageShelf({ mode: "keep", paths: String(paths).split(/[,\n]/).map(p => p.trim()).filter(p => p.startsWith("/")) }); }
         function settings(page: int): void { hook.settingsPage = page; settingsLoader.active = page >= 0; }
         // The same, with words in its search: `test settingsSearch "hover delay"`.

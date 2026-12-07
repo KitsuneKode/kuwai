@@ -60,6 +60,7 @@
     "shell/services/faillock.mjs",
     "shell/services/idleLadder.mjs",
     "shell/services/jobs.mjs",
+    "shell/services/kuraClient.mjs",
     "shell/services/keychord.mjs",
     "shell/services/keynav.mjs",
     "shell/services/layers.mjs",

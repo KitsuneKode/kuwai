@@ -34,7 +34,7 @@ Scope {
         || ""
     readonly property bool selected: Quickshell.screens.some(screen => {
         const choice = LiveWallState.forOutput(screen.name);
-        return choice.mode === "pond" || !!choice.path;
+        return choice.mode === "pond" || choice.mode === "shader" || !!choice.path;
     })
     property bool locked: false
 
@@ -103,7 +103,9 @@ Scope {
             required property ShellScreen modelData
 
             readonly property var selection: LiveWallState.forOutput(slot.modelData.name)
-            readonly property string path: selection.path || ""
+            readonly property bool shaderMode: selection.mode === "shader"
+            readonly property string shaderName: !shaderMode ? "" : selection.path === "tide" ? "tide" : "rain"
+            readonly property string path: shaderMode || selection.mode === "pond" ? "" : selection.path || ""
             property string video: ""
             onPathChanged: resolve()
             Component.onCompleted: { resolve(); syncPondProc(); }
@@ -137,7 +139,7 @@ Scope {
             // them costs a core for nothing. Plays on an empty or sparse
             // desktop; pauses (the frame stays) once windows cover ~85%.
             readonly property real coverage: {
-                if (!ws || !(slot.hasVideo || slot.interactive)) return 0;
+                if (!ws || !(slot.hasVideo || slot.interactive || slot.shaderMode)) return 0;
                 const W = Theme.screenSize(slot.modelData, "width", 0), H = Theme.screenSize(slot.modelData, "height", 0);
                 const mx = mon && mon.lastIpcObject ? mon.lastIpcObject.x : 0, my = mon && mon.lastIpcObject ? mon.lastIpcObject.y : 0;
                 const rects = [];
@@ -152,6 +154,7 @@ Scope {
                 return W > 0 && H > 0 ? Math.min(1, root.unionArea(rects) / (W * H)) : 0;
             }
             readonly property bool covered: fullscreen || coverage >= 0.85
+            readonly property bool glassUp: Island.panel !== "" && (Island.screen === "" || Island.screen === slot.modelData.name)
             readonly property bool dpmsOff: Saver.isOutputOff(slot.modelData.name) || !!(mon && mon.lastIpcObject && (mon.lastIpcObject.dpmsStatus === false || mon.lastIpcObject.disabled))
             readonly property bool slotObscured: root.obscured || dpmsOff
             property bool interactiveFailed: false
@@ -164,7 +167,7 @@ Scope {
             readonly property bool pondEligible: interactive && !Theme.reduceMotion && !slotObscured && root.batteryOk && !WallFx.liveHeld
             readonly property bool useInteractive: interactive && !interactiveFailed && !Theme.reduceMotion
             readonly property bool pondWanted: pondEligible && !interactiveFailed
-            readonly property bool pondPaused: covered
+            readonly property bool pondPaused: covered || glassUp
             readonly property bool wantInteractive: pondWanted && (pondStarted || !pondPaused)
             function syncPondProc() {
                 if (wantInteractive) {
@@ -252,15 +255,16 @@ Scope {
                 }
                 onExited: slot.handlePondExited()
             }
-            readonly property bool hasVideo: slot.video !== "" && !useInteractive
-            readonly property bool shouldPlay: hasVideo && !covered && !slotObscured && root.batteryOk
+            readonly property bool hasVideo: slot.video !== "" && !useInteractive && !shaderMode
+            readonly property bool shaderRunning: shaderMode && !covered && !glassUp && root.batteryOk && !Theme.reduceMotion && !WallFx.liveHeld
+            readonly property bool shouldPlay: hasVideo && !covered && !glassUp && !slotObscured && root.batteryOk
             property bool released: !shouldPlay
             onShouldPlayChanged: if (shouldPlay) released = false
             onSlotObscuredChanged: if (slotObscured) released = true
             Timer {
                 id: coverRelease
                 interval: 10000
-                running: slot.hasVideo && !slot.slotObscured && !slot.shouldPlay && !slot.released
+                running: slot.hasVideo && !slot.slotObscured && !slot.shouldPlay && !slot.released && !slot.glassUp
                 onTriggered: slot.released = true
             }
             readonly property string want: !hasVideo || slot.slotObscured || (slot.released && !shouldPlay) ? "stop" : shouldPlay && !WallFx.liveHeld ? "play" : "pause"
@@ -389,6 +393,59 @@ Scope {
                     cache: false
                     onStatusChanged: slot.pondStillReady = status === Image.Ready
                     Component.onCompleted: slot.pondStillReady = status === Image.Ready
+                }
+            }
+        }
+        LazyLoader {
+            id: shaderLoader
+            active: slot.shaderMode && !slot.slotObscured
+            PanelWindow {
+                id: shaderWin
+                screen: slot.modelData
+                anchors { top: true; bottom: true; left: true; right: true }
+                exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.layer: WlrLayer.Bottom
+                WlrLayershell.namespace: "kuwai.wallpaper"
+                WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                mask: Region {}
+                color: "transparent"
+                readonly property size half: Qt.size(Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2)))
+                readonly property string wallUrl: Hyde.wallpaper !== "" ? "file://" + Hyde.wallpaper : ""
+                function reloadStill() { shaderStill.source = ""; shaderStill.source = wallUrl; }
+                onWallUrlChanged: reloadStill()
+                Connections { target: WallFx; function onPhaseChanged() { if (WallFx.phase === "") shaderWin.reloadStill(); } }
+                Image {
+                    id: shaderStill
+                    visible: false
+                    source: shaderWin.wallUrl
+                    sourceSize: shaderWin.half
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: false
+                }
+                ShaderEffect {
+                    id: shaderFx
+                    width: shaderWin.half.width
+                    height: shaderWin.half.height
+                    visible: shaderStill.status === Image.Ready
+                    property var wall: shaderStill
+                    property vector2d size: Qt.vector2d(width, height)
+                    property vector2d wallSize: Qt.vector2d(Math.max(1, shaderStill.implicitWidth), Math.max(1, shaderStill.implicitHeight))
+                    property real time: 0
+                    fragmentShader: Qt.resolvedUrl("../../shaders/wall_" + slot.shaderName + ".frag.qsb")
+                    Timer {
+                        interval: 33
+                        repeat: true
+                        running: slot.shaderRunning && shaderFx.visible
+                        onTriggered: shaderFx.time = (shaderFx.time + interval / 1000) % 3600
+                    }
+                }
+                ShaderEffectSource {
+                    anchors.fill: parent
+                    visible: shaderFx.visible
+                    sourceItem: shaderFx
+                    hideSource: true
+                    smooth: true
                 }
             }
         }

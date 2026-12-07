@@ -81382,6 +81382,1971 @@
      ]
     ]
    ]
+  },
+  {
+   "id": "kura/results",
+   "name": "kura",
+   "panel": "KuraPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kura",
+     "pinned",
+     true
+    ],
+    [
+     "Kura",
+     "call",
+     "stage",
+     [
+      {
+       "folded": [
+        {
+         "id": "kind:pdf",
+         "kind": "kind",
+         "label": "Type: pdf",
+         "raw": "pdf",
+         "span": [
+          0,
+          3
+         ]
+        },
+        {
+         "id": "origin:whatsapp",
+         "kind": "origin",
+         "label": "From: whatsapp",
+         "raw": "from whatsapp",
+         "span": [
+          4,
+          17
+         ]
+        }
+       ],
+       "chips": [
+        {
+         "id": "kind:pdf",
+         "kind": "kind",
+         "label": "Type: pdf",
+         "raw": "pdf",
+         "span": [
+          0,
+          3
+         ]
+        },
+        {
+         "id": "origin:whatsapp",
+         "kind": "origin",
+         "label": "From: whatsapp",
+         "raw": "from whatsapp",
+         "span": [
+          4,
+          17
+         ]
+        }
+       ],
+       "hits": [
+        {
+         "id": 1,
+         "path": "/home/test/Downloads/WhatsApp/Quarterly report Q3.pdf",
+         "name": "Quarterly report Q3.pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 1286103,
+         "mtime": "@now-259200s",
+         "origin_label": "WhatsApp",
+         "origin": {
+          "kind": "whatsapp",
+          "label": "WhatsApp",
+          "url": "folder://whatsapp"
+         },
+         "match": {
+          "field": "snippet",
+          "ranges": [
+           [
+            0,
+            9
+           ]
+          ]
+         },
+         "thumb": "/home/test/walls/bright.jpg",
+         "snippet": "Quarterly report, third quarter.\n\nRevenue grew 14 % on the year, led by the new subscription plan. Costs held flat; the report closes with the hiring plan for next year.",
+         "score": 8.99
+        },
+        {
+         "id": 2,
+         "path": "/home/test/Downloads/WhatsApp/Lease agreement – flat 4B.pdf",
+         "name": "Lease agreement – flat 4B.pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 742243,
+         "mtime": "@now-432000s",
+         "origin_label": "WhatsApp",
+         "origin": {
+          "kind": "whatsapp",
+          "label": "WhatsApp",
+          "url": "folder://whatsapp"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "This lease is made between the landlord and the tenant for the flat at 4B.",
+         "score": 8.98
+        },
+        {
+         "id": 3,
+         "path": "/home/test/Downloads/WhatsApp/Boarding pass.pdf",
+         "name": "Boarding pass.pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 98211,
+         "mtime": "@now-518400s",
+         "origin_label": "WhatsApp",
+         "origin": {
+          "kind": "whatsapp",
+          "label": "WhatsApp",
+          "url": "folder://whatsapp"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "",
+         "score": 8.97
+        },
+        {
+         "id": 4,
+         "path": "/home/test/Downloads/WhatsApp/Invoice 2026-114.pdf",
+         "name": "Invoice 2026-114.pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 64019,
+         "mtime": "@now-777600s",
+         "origin_label": "WhatsApp",
+         "origin": {
+          "kind": "whatsapp",
+          "label": "WhatsApp",
+          "url": "folder://whatsapp"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "Invoice 2026-114. Due on receipt.",
+         "score": 8.96
+        },
+        {
+         "id": 5,
+         "path": "/home/test/Downloads/WhatsApp/Recipe – dal makhani.pdf",
+         "name": "Recipe – dal makhani.pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 201337,
+         "mtime": "@now-1036800s",
+         "origin_label": "WhatsApp",
+         "origin": {
+          "kind": "whatsapp",
+          "label": "WhatsApp",
+          "url": "folder://whatsapp"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "",
+         "score": 8.95
+        }
+       ],
+       "field": "report"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "kura/empty",
+   "name": "kura",
+   "panel": "KuraPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kura",
+     "pinned",
+     true
+    ],
+    [
+     "Kura",
+     "call",
+     "stage",
+     [
+      {
+       "folded": [
+        {
+         "id": "kind:pdf",
+         "kind": "kind",
+         "label": "Type: pdf",
+         "raw": "pdf",
+         "span": [
+          0,
+          3
+         ]
+        }
+       ],
+       "chips": [
+        {
+         "id": "kind:pdf",
+         "kind": "kind",
+         "label": "Type: pdf",
+         "raw": "pdf",
+         "span": [
+          0,
+          3
+         ]
+        }
+       ],
+       "hits": [],
+       "field": "invoice 2019"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "kura/new-machine",
+   "name": "kura",
+   "panel": "KuraPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kura",
+     "pinned",
+     true
+    ],
+    [
+     "Kura",
+     "call",
+     "stage",
+     [
+      {
+       "hits": []
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "kura/missing",
+   "name": "kura",
+   "panel": "KuraPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kura",
+     "pinned",
+     true
+    ],
+    [
+     "Kura",
+     "call",
+     "stage",
+     [
+      {
+       "phase": "missing",
+       "answered": false,
+       "hits": []
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "kura/grid",
+   "name": "kura",
+   "panel": "KuraPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kura",
+     "pinned",
+     true
+    ],
+    [
+     "Kura",
+     "call",
+     "stage",
+     [
+      {
+       "folded": [
+        {
+         "id": "kind:screenshot",
+         "kind": "kind",
+         "label": "Type: screenshot",
+         "raw": "screenshots",
+         "span": [
+          0,
+          11
+         ]
+        },
+        {
+         "id": "date:last-week",
+         "kind": "date",
+         "label": "Last week",
+         "raw": "last week",
+         "span": [
+          12,
+          21
+         ]
+        }
+       ],
+       "chips": [
+        {
+         "id": "kind:screenshot",
+         "kind": "kind",
+         "label": "Type: screenshot",
+         "raw": "screenshots",
+         "span": [
+          0,
+          11
+         ]
+        },
+        {
+         "id": "date:last-week",
+         "kind": "date",
+         "label": "Last week",
+         "raw": "last week",
+         "span": [
+          12,
+          21
+         ]
+        }
+       ],
+       "hits": [
+        {
+         "id": 20,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261208_101012.png",
+         "name": "Screenshot_20261208_101012.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 1128724,
+         "mtime": "@now-300s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/night.jpg",
+         "snippet": "",
+         "score": 8.8
+        },
+        {
+         "id": 21,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261207_111112.png",
+         "name": "Screenshot_20261207_111112.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 1038724,
+         "mtime": "@now-3600s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/busy.jpg",
+         "snippet": "",
+         "score": 8.79
+        },
+        {
+         "id": 22,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261206_121212.png",
+         "name": "Screenshot_20261206_121212.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 948724,
+         "mtime": "@now-7200s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/bright.jpg",
+         "snippet": "",
+         "score": 8.78
+        },
+        {
+         "id": 23,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261205_131312.png",
+         "name": "Screenshot_20261205_131312.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 858724,
+         "mtime": "@now-86400s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/cover-sample.png",
+         "snippet": "",
+         "score": 8.77
+        },
+        {
+         "id": 24,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261204_141412.png",
+         "name": "Screenshot_20261204_141412.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 768724,
+         "mtime": "@now-172800s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/face.png",
+         "snippet": "",
+         "score": 8.76
+        },
+        {
+         "id": 25,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261203_151512.png",
+         "name": "Screenshot_20261203_151512.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 678724,
+         "mtime": "@now-259200s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/night.jpg",
+         "snippet": "",
+         "score": 8.75
+        },
+        {
+         "id": 26,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261202_161612.png",
+         "name": "Screenshot_20261202_161612.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 588724,
+         "mtime": "@now-345600s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/busy.jpg",
+         "snippet": "",
+         "score": 8.74
+        },
+        {
+         "id": 27,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261201_171712.png",
+         "name": "Screenshot_20261201_171712.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 498724,
+         "mtime": "@now-432000s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/bright.jpg",
+         "snippet": "",
+         "score": 8.73
+        }
+       ]
+      }
+     ]
+    ]
+   ],
+   "props": {
+    "current": 2
+   }
+  },
+  {
+   "id": "kura/look",
+   "name": "kura",
+   "panel": "KuraPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kura",
+     "pinned",
+     true
+    ],
+    [
+     "Kura",
+     "call",
+     "stage",
+     [
+      {
+       "folded": [
+        {
+         "id": "kind:screenshot",
+         "kind": "kind",
+         "label": "Type: screenshot",
+         "raw": "screenshots",
+         "span": [
+          0,
+          11
+         ]
+        },
+        {
+         "id": "date:last-week",
+         "kind": "date",
+         "label": "Last week",
+         "raw": "last week",
+         "span": [
+          12,
+          21
+         ]
+        }
+       ],
+       "chips": [
+        {
+         "id": "kind:screenshot",
+         "kind": "kind",
+         "label": "Type: screenshot",
+         "raw": "screenshots",
+         "span": [
+          0,
+          11
+         ]
+        },
+        {
+         "id": "date:last-week",
+         "kind": "date",
+         "label": "Last week",
+         "raw": "last week",
+         "span": [
+          12,
+          21
+         ]
+        }
+       ],
+       "hits": [
+        {
+         "id": 20,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261208_101012.png",
+         "name": "Screenshot_20261208_101012.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 1128724,
+         "mtime": "@now-300s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/night.jpg",
+         "snippet": "",
+         "score": 8.8
+        },
+        {
+         "id": 21,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261207_111112.png",
+         "name": "Screenshot_20261207_111112.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 1038724,
+         "mtime": "@now-3600s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/busy.jpg",
+         "snippet": "",
+         "score": 8.79
+        },
+        {
+         "id": 22,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261206_121212.png",
+         "name": "Screenshot_20261206_121212.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 948724,
+         "mtime": "@now-7200s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/bright.jpg",
+         "snippet": "",
+         "score": 8.78
+        },
+        {
+         "id": 23,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261205_131312.png",
+         "name": "Screenshot_20261205_131312.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 858724,
+         "mtime": "@now-86400s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/cover-sample.png",
+         "snippet": "",
+         "score": 8.77
+        },
+        {
+         "id": 24,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261204_141412.png",
+         "name": "Screenshot_20261204_141412.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 768724,
+         "mtime": "@now-172800s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/face.png",
+         "snippet": "",
+         "score": 8.76
+        },
+        {
+         "id": 25,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261203_151512.png",
+         "name": "Screenshot_20261203_151512.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 678724,
+         "mtime": "@now-259200s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/night.jpg",
+         "snippet": "",
+         "score": 8.75
+        },
+        {
+         "id": 26,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261202_161612.png",
+         "name": "Screenshot_20261202_161612.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 588724,
+         "mtime": "@now-345600s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/busy.jpg",
+         "snippet": "",
+         "score": 8.74
+        },
+        {
+         "id": 27,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261201_171712.png",
+         "name": "Screenshot_20261201_171712.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 498724,
+         "mtime": "@now-432000s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "web",
+          "label": "Screenshot",
+          "url": "local://screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/bright.jpg",
+         "snippet": "",
+         "score": 8.73
+        }
+       ]
+      }
+     ]
+    ]
+   ],
+   "props": {
+    "current": 1,
+    "lookOpen": true
+   }
+  },
+  {
+   "id": "kura/dups",
+   "name": "kura",
+   "panel": "KuraPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kura",
+     "pinned",
+     true
+    ],
+    [
+     "Kura",
+     "call",
+     "stage",
+     [
+      {
+       "folded": [
+        {
+         "id": "kind:pdf",
+         "kind": "kind",
+         "label": "Type: pdf",
+         "raw": "pdf",
+         "span": [
+          0,
+          3
+         ]
+        },
+        {
+         "id": "origin:whatsapp",
+         "kind": "origin",
+         "label": "From: whatsapp",
+         "raw": "from whatsapp",
+         "span": [
+          4,
+          17
+         ]
+        }
+       ],
+       "chips": [
+        {
+         "id": "kind:pdf",
+         "kind": "kind",
+         "label": "Type: pdf",
+         "raw": "pdf",
+         "span": [
+          0,
+          3
+         ]
+        },
+        {
+         "id": "origin:whatsapp",
+         "kind": "origin",
+         "label": "From: whatsapp",
+         "raw": "from whatsapp",
+         "span": [
+          4,
+          17
+         ]
+        }
+       ],
+       "hits": [
+        {
+         "id": 1,
+         "path": "/home/test/Downloads/WhatsApp/Quarterly report Q3.pdf",
+         "name": "Quarterly report Q3.pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 1286103,
+         "mtime": "@now-259200s",
+         "origin_label": "WhatsApp",
+         "origin": {
+          "kind": "whatsapp",
+          "label": "WhatsApp",
+          "url": "folder://whatsapp"
+         },
+         "match": {
+          "field": "snippet",
+          "ranges": [
+           [
+            0,
+            9
+           ]
+          ]
+         },
+         "thumb": "/home/test/walls/bright.jpg",
+         "snippet": "Quarterly report, third quarter.\n\nRevenue grew 14 % on the year, led by the new subscription plan. Costs held flat; the report closes with the hiring plan for next year.",
+         "score": 8.99
+        },
+        {
+         "id": 2,
+         "path": "/home/test/Downloads/WhatsApp/Lease agreement – flat 4B.pdf",
+         "name": "Lease agreement – flat 4B.pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 742243,
+         "mtime": "@now-432000s",
+         "origin_label": "WhatsApp",
+         "origin": {
+          "kind": "whatsapp",
+          "label": "WhatsApp",
+          "url": "folder://whatsapp"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "This lease is made between the landlord and the tenant for the flat at 4B.",
+         "score": 8.98
+        },
+        {
+         "id": 3,
+         "path": "/home/test/Downloads/WhatsApp/Boarding pass.pdf",
+         "name": "Boarding pass.pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 98211,
+         "mtime": "@now-518400s",
+         "origin_label": "WhatsApp",
+         "origin": {
+          "kind": "whatsapp",
+          "label": "WhatsApp",
+          "url": "folder://whatsapp"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "",
+         "score": 8.97
+        },
+        {
+         "id": 4,
+         "path": "/home/test/Downloads/WhatsApp/Invoice 2026-114.pdf",
+         "name": "Invoice 2026-114.pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 64019,
+         "mtime": "@now-777600s",
+         "origin_label": "WhatsApp",
+         "origin": {
+          "kind": "whatsapp",
+          "label": "WhatsApp",
+          "url": "folder://whatsapp"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "Invoice 2026-114. Due on receipt.",
+         "score": 8.96
+        },
+        {
+         "id": 5,
+         "path": "/home/test/Downloads/WhatsApp/Recipe – dal makhani.pdf",
+         "name": "Recipe – dal makhani.pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 201337,
+         "mtime": "@now-1036800s",
+         "origin_label": "WhatsApp",
+         "origin": {
+          "kind": "whatsapp",
+          "label": "WhatsApp",
+          "url": "folder://whatsapp"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "",
+         "score": 8.95
+        }
+       ]
+      }
+     ]
+    ]
+   ],
+   "props": {
+    "dupsOpen": true
+   },
+   "late": [
+    [
+     "Kura",
+     "dups",
+     {
+      "path": "/home/test/Downloads/WhatsApp/Quarterly report Q3.pdf",
+      "paths": [
+       "/home/test/Documents/Quarterly report Q3.pdf",
+       "/home/test/Desktop/Quarterly report Q3 (1).pdf"
+      ],
+      "loading": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "kura/worst",
+   "name": "kura",
+   "panel": "KuraPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Kura",
+     "pinned",
+     true
+    ],
+    [
+     "Kura",
+     "call",
+     "stage",
+     [
+      {
+       "folded": [
+        {
+         "id": "kind:pdf",
+         "kind": "kind",
+         "label": "Type: pdf",
+         "raw": "pdf",
+         "span": [
+          0,
+          3
+         ]
+        },
+        {
+         "id": "origin:gmail",
+         "kind": "origin",
+         "label": "From: gmail and every other mailbox you have",
+         "raw": "from gmail",
+         "span": [
+          4,
+          14
+         ]
+        },
+        {
+         "id": "date:last-year",
+         "kind": "date",
+         "label": "Last year",
+         "raw": "last year",
+         "span": [
+          15,
+          24
+         ]
+        },
+        {
+         "id": "kind:document",
+         "kind": "kind",
+         "label": "Type: document",
+         "raw": "docs",
+         "span": [
+          25,
+          29
+         ]
+        }
+       ],
+       "chips": [
+        {
+         "id": "kind:pdf",
+         "kind": "kind",
+         "label": "Type: pdf",
+         "raw": "pdf",
+         "span": [
+          0,
+          3
+         ]
+        },
+        {
+         "id": "origin:gmail",
+         "kind": "origin",
+         "label": "From: gmail and every other mailbox you have",
+         "raw": "from gmail",
+         "span": [
+          4,
+          14
+         ]
+        },
+        {
+         "id": "date:last-year",
+         "kind": "date",
+         "label": "Last year",
+         "raw": "last year",
+         "span": [
+          15,
+          24
+         ]
+        },
+        {
+         "id": "kind:document",
+         "kind": "kind",
+         "label": "Type: document",
+         "raw": "docs",
+         "span": [
+          25,
+          29
+         ]
+        }
+       ],
+       "hits": [
+        {
+         "id": 40,
+         "path": "/home/test/Documents/Archive/2026/Household/Paperwork/Tenancy/Renewal/Scans/Signed/Originals/Final final v7 – signed scan of the tenancy agreement renewal with every annex and the inventory photos included (2).pdf",
+         "name": "Final final v7 – signed scan of the tenancy agreement renewal with every annex and the inventory photos included (2).pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 48200000000,
+         "mtime": "@now-34560000s",
+         "origin_label": "Gmail · a very long account name at a workplace",
+         "origin": {
+          "kind": "gmail",
+          "label": "Gmail · a very long account name at a workplace",
+          "url": "https://mail.google.com/mail/u/0/#inbox"
+         },
+         "match": {
+          "field": "snippet",
+          "ranges": [
+           [
+            0,
+            6
+           ],
+           [
+            7,
+            13
+           ]
+          ]
+         },
+         "thumb": "/home/test/walls/busy.jpg",
+         "snippet": "Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause Clause",
+         "score": 8.6
+        },
+        {
+         "id": 41,
+         "path": "/home/test/Downloads/Telegram Desktop/会議の議事録_第三四半期_最終版.docx",
+         "name": "会議の議事録_第三四半期_最終版.docx",
+         "kind": "document",
+         "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+         "size": 512,
+         "mtime": "@now-20s",
+         "origin_label": "Telegram",
+         "origin": {
+          "kind": "telegram",
+          "label": "Telegram",
+          "url": "folder://telegram"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "第三四半期の売上は前年同期比で十四パーセント増加しました。",
+         "score": 8.59
+        },
+        {
+         "id": 42,
+         "path": "/home/test/Music/🎉 party playlist 🎶.m3u",
+         "name": "🎉 party playlist 🎶.m3u",
+         "kind": "audio",
+         "mime": "audio/x-mpegurl",
+         "size": 0,
+         "mtime": "@now-0s",
+         "origin_label": "",
+         "origin": null,
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "",
+         "score": 8.58
+        },
+        {
+         "id": 43,
+         "path": "/home/test/a",
+         "name": "a",
+         "kind": "file",
+         "mime": "",
+         "size": 1,
+         "mtime": "@now-59s",
+         "origin_label": "",
+         "origin": null,
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "",
+         "score": 8.57
+        },
+        {
+         "id": 50,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-00-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-00-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 4096,
+         "mtime": "@now-3600s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 0",
+         "score": 8.5
+        },
+        {
+         "id": 51,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-01-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-01-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 8192,
+         "mtime": "@now-7200s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 1",
+         "score": 8.49
+        },
+        {
+         "id": 52,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-02-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-02-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 12288,
+         "mtime": "@now-10800s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 2",
+         "score": 8.48
+        },
+        {
+         "id": 53,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-03-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-03-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 16384,
+         "mtime": "@now-14400s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 3",
+         "score": 8.47
+        },
+        {
+         "id": 54,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-04-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-04-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 20480,
+         "mtime": "@now-18000s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 4",
+         "score": 8.46
+        },
+        {
+         "id": 55,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-05-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-05-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 24576,
+         "mtime": "@now-21600s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 5",
+         "score": 8.45
+        },
+        {
+         "id": 56,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-06-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-06-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 28672,
+         "mtime": "@now-25200s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 6",
+         "score": 8.44
+        },
+        {
+         "id": 57,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-07-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-07-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 32768,
+         "mtime": "@now-28800s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 7",
+         "score": 8.43
+        },
+        {
+         "id": 58,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-08-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-08-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 36864,
+         "mtime": "@now-32400s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 8",
+         "score": 8.42
+        },
+        {
+         "id": 59,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-09-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-09-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 40960,
+         "mtime": "@now-36000s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 9",
+         "score": 8.41
+        },
+        {
+         "id": 60,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-10-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-10-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 45056,
+         "mtime": "@now-39600s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 10",
+         "score": 8.4
+        },
+        {
+         "id": 61,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-11-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-11-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 49152,
+         "mtime": "@now-43200s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 11",
+         "score": 8.39
+        },
+        {
+         "id": 62,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-12-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-12-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 53248,
+         "mtime": "@now-46800s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 12",
+         "score": 8.38
+        },
+        {
+         "id": 63,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-13-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-13-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 57344,
+         "mtime": "@now-50400s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 13",
+         "score": 8.37
+        },
+        {
+         "id": 64,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-14-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-14-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 61440,
+         "mtime": "@now-54000s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 14",
+         "score": 8.36
+        },
+        {
+         "id": 65,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-15-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-15-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 65536,
+         "mtime": "@now-57600s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 15",
+         "score": 8.35
+        },
+        {
+         "id": 66,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-16-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-16-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 69632,
+         "mtime": "@now-61200s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 16",
+         "score": 8.34
+        },
+        {
+         "id": 67,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-17-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-17-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 73728,
+         "mtime": "@now-64800s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 17",
+         "score": 8.33
+        },
+        {
+         "id": 68,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-18-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-18-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 77824,
+         "mtime": "@now-68400s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 18",
+         "score": 8.32
+        },
+        {
+         "id": 69,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-19-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-19-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 81920,
+         "mtime": "@now-72000s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 19",
+         "score": 8.31
+        },
+        {
+         "id": 70,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-20-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-20-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 86016,
+         "mtime": "@now-75600s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 20",
+         "score": 8.3
+        },
+        {
+         "id": 71,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-21-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-21-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 90112,
+         "mtime": "@now-79200s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 21",
+         "score": 8.29
+        },
+        {
+         "id": 72,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-22-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-22-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 94208,
+         "mtime": "@now-82800s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 22",
+         "score": 8.28
+        },
+        {
+         "id": 73,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-23-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-23-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 98304,
+         "mtime": "@now-86400s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 23",
+         "score": 8.27
+        },
+        {
+         "id": 74,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-24-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-24-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 102400,
+         "mtime": "@now-90000s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 24",
+         "score": 8.26
+        },
+        {
+         "id": 75,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-25-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-25-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 106496,
+         "mtime": "@now-93600s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 25",
+         "score": 8.25
+        },
+        {
+         "id": 76,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-26-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-26-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 110592,
+         "mtime": "@now-97200s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 26",
+         "score": 8.24
+        },
+        {
+         "id": 77,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-27-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-27-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 114688,
+         "mtime": "@now-100800s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 27",
+         "score": 8.23
+        },
+        {
+         "id": 78,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-28-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-28-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 118784,
+         "mtime": "@now-104400s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 28",
+         "score": 8.22
+        },
+        {
+         "id": 79,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-29-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-29-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 122880,
+         "mtime": "@now-108000s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 29",
+         "score": 8.21
+        },
+        {
+         "id": 80,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-30-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-30-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 126976,
+         "mtime": "@now-111600s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 30",
+         "score": 8.2
+        },
+        {
+         "id": 81,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-31-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-31-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 131072,
+         "mtime": "@now-115200s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 31",
+         "score": 8.19
+        },
+        {
+         "id": 82,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-32-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-32-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 135168,
+         "mtime": "@now-118800s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 32",
+         "score": 8.18
+        },
+        {
+         "id": 83,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-33-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-33-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 139264,
+         "mtime": "@now-122400s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 33",
+         "score": 8.17
+        },
+        {
+         "id": 84,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-34-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-34-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 143360,
+         "mtime": "@now-126000s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 34",
+         "score": 8.16
+        },
+        {
+         "id": 85,
+         "path": "/home/test/Projects/kuwai/docs/archive/old/notes-35-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "name": "notes-35-with-a-rather-long-descriptive-file-name-for-testing.md",
+         "kind": "code",
+         "mime": "text/markdown",
+         "size": 147456,
+         "mtime": "@now-129600s",
+         "origin_label": "Downloads",
+         "origin": {
+          "kind": "downloads",
+          "label": "Downloads",
+          "url": "folder://downloads"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "# Notes 35",
+         "score": 8.15
+        }
+       ],
+       "field": "tenancy renewal signed scan with every annex and photos"
+      }
+     ]
+    ]
+   ]
   }
  ]
 }

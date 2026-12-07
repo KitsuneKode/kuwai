@@ -1121,6 +1121,7 @@ Scope {
             Component { id: meetingPanel; MeetingPanel {} }
             Component { id: dictationPanel; DictationPanel {} }
             Component { id: commandsPanel; Loader { focus: true; source: "CommandsPanel.qml" } }
+            Component { id: kuraPanel; KuraPanel {} }
 
             Item {
                 id: shadowBox
@@ -1912,7 +1913,7 @@ Scope {
                             active: win.panelHere || pv.value > 0.01
                             focus: true
                             onStatusChanged: if (status === Loader.Error && win.panelHere) { console.warn("island: the " + win.shownPanel + " panel didn't build; closing it"); Island.close(); }
-                            sourceComponent: ({ calendar: calendarPanel, power: powerPanel, launcher: launcherPanel, settings: settingsPanel, system: systemPanel, theme: themePanel, keys: keysPanel, switcher: switcherPanel, updates: updatesPanel, media: mediaPanel, timer: timerPanel, agents: agentsPanel, usage: usagePanel, read: readPanel, cleanup: cleanupPanel, notifications: centerPanel, controls: centerPanel, welcome: welcomePanel, meeting: meetingPanel, dictation: dictationPanel, commands: commandsPanel })[win.shownPanel] || null
+                            sourceComponent: ({ calendar: calendarPanel, power: powerPanel, launcher: launcherPanel, settings: settingsPanel, system: systemPanel, theme: themePanel, keys: keysPanel, switcher: switcherPanel, updates: updatesPanel, media: mediaPanel, timer: timerPanel, agents: agentsPanel, usage: usagePanel, read: readPanel, cleanup: cleanupPanel, notifications: centerPanel, controls: centerPanel, welcome: welcomePanel, meeting: meetingPanel, dictation: dictationPanel, commands: commandsPanel, kura: kuraPanel })[win.shownPanel] || null
                             onLoaded: {
                                 panelLoader.focus = true;
                                 if (item && item.inStrip !== undefined) item.inStrip = win.sectioned && !Island.canBack;

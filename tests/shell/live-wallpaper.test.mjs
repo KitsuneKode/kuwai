@@ -298,3 +298,25 @@ test('interactive pond deep-cover sleep gates on still readiness, avoids uncover
   expect(p3.scope.interactiveFailed).toBe(false);
   expect(p3.state().retryRunning).toBe(false);
 });
+
+test('an open island panel pauses the live wallpaper on its screen and keeps the frame', () => {
+  const qml = read('shell/modules/wallpaper/LiveWallpaper.qml');
+  const glass = qml.match(/readonly property bool glassUp: (.*)/)[1];
+  const up = (panel, screen) => new Function('s', `with(s){return ${glass}}`)({ Island: { panel, screen }, slot: { modelData: { name: 'DP-3' } } });
+  expect(up('', '')).toBe(false);
+  expect(up('settings', 'DP-3')).toBe(true);
+  expect(up('settings', 'eDP-1')).toBe(false);
+  expect(qml).toMatch(/readonly property bool shouldPlay: [^\n]*!glassUp/);
+  expect(qml).toMatch(/readonly property bool pondPaused: covered \|\| glassUp/);
+  expect(qml).toMatch(/running: slot\.hasVideo && [^\n]*!slot\.glassUp/);
+  expect(qml).toMatch(/readonly property bool shaderRunning: [^\n]*!glassUp[^\n]*!Theme\.reduceMotion/);
+});
+
+test('the shader wallpaper draws at half size, only while it is not obscured, from a known shader', () => {
+  const qml = read('shell/modules/wallpaper/LiveWallpaper.qml');
+  expect(qml).toMatch(/active: slot\.shaderMode && !slot\.slotObscured/);
+  expect(qml).toMatch(/readonly property string shaderName: !shaderMode \? "" : selection\.path === "tide" \? "tide" : "rain"/);
+  expect(qml).toMatch(/width: shaderWin\.half\.width/);
+  expect(qml).toMatch(/hideSource: true/);
+  expect(qml).toMatch(/readonly property bool hasVideo: [^\n]*!shaderMode/);
+});
