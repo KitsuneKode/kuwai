@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { ageText, compare, cpuText, empty, keepArmed, monogram, openable, parseRows, phase, press, scopeOf, step } from "../../shell/services/ports.mjs";
+import { ageText, compare, cpuText, empty, keepArmed, monogram, openable, parseRows, phase, portName, press, scopeOf, step, WELL_KNOWN } from "../../shell/services/ports.mjs";
 
 function raw(extra = {}) {
   return Object.assign({
@@ -118,4 +118,32 @@ test("a server's line never says the same name twice", () => {
   ]));
   expect([cider.title, cider.sub]).toEqual(["Cider", "2h"]);
   expect([tunnel.title, tunnel.sub]).toEqual(["cloudflared", "T3 Code · now"]);
+});
+
+test("well-known ports read as their service when the helper only knows the process", () => {
+  const rows = parseRows(JSON.stringify([
+    raw({ port: 5432, proc: "postgres", what: "postgres", project: "", agent: "", parentApp: "" }),
+    raw({ port: 3000, proc: "node", what: "node", project: "", agent: "", parentApp: "" }),
+    raw({ port: 5353, proc: "avahi-daemon", what: "", project: "", agent: "", parentApp: "", age: 30 }),
+    raw({ port: 11434, proc: "ollama", what: "ollama", project: "", agent: "", parentApp: "" })
+  ]));
+  expect(rows.map(r => r.title)).toEqual(["Postgres", "Dev server", "mDNS", "Ollama"]);
+  expect(rows[0].sub).toBe("2m");
+  expect(rows[1].sub).toBe("node · 2m");
+  expect(rows[2].sub).toBe("avahi-daemon · now");
+});
+
+test("what the helper recognised and the project name still win over the port's label", () => {
+  const rows = parseRows(JSON.stringify([raw({ port: 5173, what: "vite dev", project: "" }), raw({ port: 5173 })]));
+  expect(rows[0].title).toBe("vite dev");
+  expect(rows[1].title).toBe("shop");
+  expect(rows[1].sub).toBe("next dev · Codex · Kitty · 2m");
+});
+
+test("the label table covers the common dev and desktop ports and nothing else", () => {
+  expect([5173, 3000, 6006, 5432, 6379, 11434, 8384, 631, 1716, 5353].map(portName))
+    .toEqual(["Vite", "Dev server", "Storybook", "Postgres", "Redis", "Ollama", "Syncthing", "CUPS", "KDE Connect", "mDNS"]);
+  expect(portName(8080)).toBe("");
+  expect(portName(Number("toString"))).toBe("");
+  expect(Object.keys(WELL_KNOWN).length).toBe(10);
 });

@@ -85,3 +85,23 @@ export function olderTwins(items) {
 export function pastLive(items, keep) {
     return (items || []).slice(Math.max(0, keep)).filter(i => !!i.notification && !i.popup && !i.discard);
 }
+
+const IMAGE_LINE = /^[ \t]*(View image|Follow image link)[ \t]*:.*$/gim;
+const CAPTION = /^([ \t]*)Caption[ \t]*:[ \t]*/gim;
+const BRACKETED_URL = /[ \t]*\(\s*(https?:\/\/|www\.)[^)]*\)/gi;
+const SITE_STUB = /[ \t]*\(\s*[^\s()]+…\s*\)/g;
+const STUB_LINE = /^\s*(?:[^\s]+\.[a-z]{2,}[^\s]*…|\[image:[^\]]*\]|\[cid:[^\]]*\])\s*$/i;
+
+/** @param {unknown} text @returns {string} */
+export function preview(text) {
+    const lines = String(text || "")
+        .replace(/\r\n?/g, "\n")
+        .replace(IMAGE_LINE, "")
+        .replace(CAPTION, "$1")
+        .replace(BRACKETED_URL, "")
+        .replace(SITE_STUB, "")
+        .split("\n")
+        .map(l => l.replace(/[ \t]+$/, ""))
+        .filter(l => !STUB_LINE.test(l));
+    return lines.join("\n").replace(/\n[ \t]*\n(?:[ \t]*\n)+/g, "\n\n").trim();
+}

@@ -7,6 +7,7 @@ FocusScope {
     id: panel
 
     property string query: ""
+    readonly property alias notifications: content.notifications
 
     implicitWidth: Theme.panelS
     implicitHeight: Math.round(Math.min(Island.room(false), Math.max(300, content.wantH)))

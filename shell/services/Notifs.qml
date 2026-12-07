@@ -288,14 +288,14 @@ Singleton {
         if (!item) return "";
         if (bodyHidden(item, reveal))
             return sharing ? "Hidden while sharing your screen" : "Message hidden · open to read";
-        return String(item.body || "").replace(/\s+/g, " ");
+        return Tidy.preview(item.body).replace(/\s+/g, " ");
     }
     // The reading view (expanded peek, a selected row): the whole message
     // when the sender sent it, paragraphs kept; else the body.
     function fullForDisplay(item) {
         if (!item) return "";
         if (bodyHidden(item, true)) return bodyForDisplay(item, true);
-        return readable(String(item.full || item.body || ""));
+        return Tidy.preview(readable(String(item.full || item.body || "")));
     }
     // Markdown and mail clutter to plain reading text (GitHub comments and
     // newsletters showed **, [text](url), # and long tracking links as-is).

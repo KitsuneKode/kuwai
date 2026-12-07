@@ -1,17 +1,17 @@
 // The center's Notifications tab: filter chips, then every notification
-// grouped by app (folded into stacks), with one highlight gliding under the
+// grouped by app (folded into stacks), what needs you first and the ambient
+// (newsletters, bots, updates) last, with one highlight gliding under the
 // pointer or the keyboard selection.
 //
-// Search and filters narrow the list and fan every group out. Keyboard (sent
-// here by Center): ↑↓ select, ↵ open selected, ⌦ (or ⌫ on an empty query) dismiss,
-// →← expand or fold the selected group, ⇥ to the filters, ⌃Z undo a clear while
-// "Cleared N · Undo" shows (Notifs.undoClear).
+// Keyboard (sent here by Center): ↑↓ select, ↵ open, ⌦ dismiss, ⇧⌦ clear the
+// group, A archive, R reply, →← expand or fold, ⇥ to the filters, ⌃Z undo.
 import QtQuick
 import Quickshell
 import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
+import "../../services/notifGroups.mjs" as Groups
 
 Item {
     id: view
@@ -41,20 +41,19 @@ Item {
     }
     readonly property int importantCount: Notifs.items.filter(i => i.severity === "critical" || i.severity === "warning").length
 
-    // Newest app first; within an app, newest first. Only matching ones.
-    readonly property var groups: {
-        const map = new Map();
-        for (const i of Notifs.items) {
-            if (i.discard || !matches(i)) continue;
-            if (!map.has(i.app)) map.set(i.app, { key: i.app, app: i.app, icon: NotifAdapters.iconForApp(i.app) || NotifAdapters.resolveIcon(i), items: [] });
-            map.get(i.app).items.push(i);
-        }
-        return [...map.values()];
-    }
+    property var ghost: null
+    readonly property var groups: Groups.grouped(Notifs.items, i => view.matches(i), i => NotifAdapters.iconForApp(i.app) || NotifAdapters.resolveIcon(i), ghost)
     readonly property int resultCount: groups.reduce((n, g) => n + g.items.length, 0)
+    function groupKeyOf(i) { return Groups.groupKeyOf(i); }
 
     property var expandedGroups: ({})
-    function isExpanded(key) { return narrowed || !!expandedGroups[key]; }
+    function isExpanded(key) {
+        if (terms.length) return true;
+        if (expandedGroups[key] !== undefined) return !!expandedGroups[key];
+        if (!narrowed) return false;
+        const g = groups.find(x => x.key === key);
+        return !g || g.bucket !== "ambient";
+    }
     function setExpanded(key, on) {
         const next = Object.assign({}, expandedGroups);
         next[key] = on;
@@ -65,6 +64,7 @@ Item {
     readonly property var visibleItems: {
         const out = [];
         for (const g of groups) {
+            if (!g.items.length) continue;
             if (isExpanded(g.key)) out.push(...g.items);
             else out.push(g.items[0]);
         }
@@ -105,7 +105,7 @@ Item {
     function applyHandoff() {
         const h = Notifs.takeCenterFocus();
         if (!h) return;
-        setExpanded(h.item.app, true);
+        setExpanded(groupKeyOf(h.item), true);
         selected = h.item;
         if (!h.reply) return;
         function focusReply(tries) {
@@ -152,16 +152,20 @@ Item {
             if (selected && selectedRow && selectedRow.replying) return false;
             if (selected) Notifs.openItem(selected);
         }
-        else if (k === Qt.Key_R && queryEmpty && selected && selectedRow && selectedRow.canReply && !selectedRow.replying) {
+        else if (k === Qt.Key_R && queryEmpty && plain(event) && selected && selectedRow && selectedRow.canReply && !selectedRow.replying) {
             selectedRow.beginReply();
+        }
+        else if (k === Qt.Key_A && queryEmpty && plain(event) && selected && selectedRow && selectedRow.archiveAction) {
+            Notifs.invokeAction(selected, selectedRow.archiveAction.id);
         }
         // The selected row's buttons (Open, Read, Copy link, its actions, Reply), and snooze.
         else if (k === Qt.Key_Space && queryEmpty && selected && selectedRow) { keyboard = true; if (!selectedRow.enterChips()) return false; }
         else if (k === Qt.Key_S && queryEmpty && selected && selectedRow) { keyboard = true; selectedRow.toggleSnooze(); }
         else if (k === Qt.Key_Z && (event.modifiers & Qt.ControlModifier) && Notifs.undoSurface === "center") Notifs.undoClear();
+        else if (k === Qt.Key_Delete && (event.modifiers & Qt.ShiftModifier)) clearSelectedGroup();
         else if (k === Qt.Key_Delete || (k === Qt.Key_Backspace && queryEmpty)) removeSelected();
-        else if (k === Qt.Key_Right && queryEmpty && selected) setExpanded(selected.app, true);
-        else if (k === Qt.Key_Left && queryEmpty && selected) setExpanded(selected.app, false);
+        else if (k === Qt.Key_Right && queryEmpty && selected) setExpanded(groupKeyOf(selected), true);
+        else if (k === Qt.Key_Left && queryEmpty && selected) setExpanded(groupKeyOf(selected), false);
         else if (k === Qt.Key_PageDown) move(5);
         else if (k === Qt.Key_PageUp) move(-5);
         else if (k === Qt.Key_Home && queryEmpty) jump(0);
@@ -177,6 +181,31 @@ Item {
         // Its row slides out and closes up, like a swipe; without one, at once.
         if (r && r.item === gone) r.remove();
         else Notifs.discard(gone, "center");
+    }
+
+    function plain(event) { return !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)); }
+
+    function clearGroup(key) {
+        const g = groups.find(x => x.key === key && !x.ghost);
+        if (!g) return;
+        const gone = g.items.slice();
+        if (selected && gone.includes(selected)) {
+            const rest = visibleItems.filter(i => !gone.includes(i));
+            const after = visibleItems.slice(selectedIndex + 1).find(i => !gone.includes(i));
+            selected = after || rest[rest.length - 1] || null;
+        }
+        const next = Groups.ghostOf(g, groups, 0, Date.now());
+        Notifs.clear(gone, "center");
+        const held = Notifs.undoSurface === "center" && Notifs.undo ? Notifs.undo.held.filter(i => gone.includes(i)).length : 0;
+        next.count = held;
+        ghost = held ? next : null;
+    }
+    function clearSelectedGroup() {
+        if (!selected) return;
+        const key = groupKeyOf(selected);
+        const r = list.itemAtIndex(groups.findIndex(g => g.key === key));
+        if (r && !instant) r.clearAll();
+        else clearGroup(key);
     }
 
     function clearAll() { clearOut.start(); }
@@ -334,9 +363,8 @@ Item {
         delegate: CenterGroup {
             center: view
             expanded: view.isExpanded(modelData.key)
-            canFold: !view.narrowed
-            onToggled: view.setExpanded(modelData.key, !view.expandedGroups[modelData.key])
-            // Product reveal: groups fade in a step apart, no rise.
+            canFold: view.terms.length === 0
+            onToggled: view.setExpanded(modelData.key, !view.isExpanded(modelData.key))
         }
 
         remove: Transition {
@@ -365,6 +393,10 @@ Item {
 
     Connections {
         target: Notifs
+        function onUndoChanged() {
+            if (!Notifs.undo || Notifs.undoSurface !== "center") view.ghost = null;
+            else if (view.ghost) view.ghost = Object.assign({}, view.ghost, { at: Date.now() });
+        }
         function onCenterFocusItemChanged() {
             if (Notifs.centerOpen && Notifs.centerFocusItem)
                 Qt.callLater(() => view.applyHandoff());

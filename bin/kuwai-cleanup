@@ -41,6 +41,10 @@ CLAUDE_HOMES = sorted(p for p in HOME.glob(".claude*") if p.is_dir())
 AGENT_DIRS = [h / "skills" for h in CLAUDE_HOMES] + [HOME / ".cursor/skills", HOME / ".codex/skills", STORE]
 TRANSCRIPTS = [h / "projects" for h in CLAUDE_HOMES] + [HOME / ".codex/sessions"]
 TTL = 1800
+CLAUDE_VERSIONS = HOME / ".local/share/claude/versions"
+NPX_CACHE = HOME / ".npm/_npx"
+PLAYWRIGHT = HOME / ".cache/ms-playwright"
+COMES_BACK = "Comes back on its own"
 
 
 def frontmatter(md):
@@ -170,7 +174,38 @@ def leftovers():
         if p.is_dir():
             out.append({"id": str(p), "label": label, "detail": detail, "bytes": du(p), "paths": [str(p)],
                         "safe": False})
+    out += agent_leftovers()
     return sorted(out, key=lambda x: -x["bytes"])
+
+
+def claude_in_use():
+    exe = shutil.which("claude")
+    if not exe:
+        return None
+    real = Path(exe).resolve()
+    return real if real.parent == CLAUDE_VERSIONS.resolve() else None
+
+
+def agent_leftovers():
+    """What coding agents fetched once and fetch again when they need it."""
+    out = []
+    current = claude_in_use() if CLAUDE_VERSIONS.is_dir() else None
+    if current is not None:
+        old = [p for p in sorted(CLAUDE_VERSIONS.iterdir()) if p.resolve() != current]
+        size = sum(du(p) for p in old)
+        if old and size:
+            out.append({"id": "claude-versions", "label": "Older Claude Code versions",
+                        "detail": f"{COMES_BACK} · {len(old)} besides {current.name}, the one in use",
+                        "tag": COMES_BACK, "bytes": size, "paths": [str(p) for p in old], "safe": True})
+    for p, ident, label, detail in [
+        (NPX_CACHE, "npx-cache", "npx downloads", "npx fetches a package again the next time it runs"),
+        (PLAYWRIGHT, "playwright-browsers", "Playwright browsers", "downloaded again by the next Playwright install"),
+    ]:
+        size = du(p) if p.is_dir() else 0
+        if size:
+            out.append({"id": ident, "label": label, "detail": f"{COMES_BACK} · {detail}", "tag": COMES_BACK,
+                        "bytes": size, "paths": [str(p)], "safe": True})
+    return out
 
 
 def report(days, fresh):

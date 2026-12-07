@@ -559,27 +559,76 @@ def imap_login(address):
     return m
 
 
+PLAIN_JUNK = re.compile(r"^\s*(View image|Follow image link|Caption|View (this )?(email )?in (your )?browser|Read online)\b", re.I | re.M)
+BOILERPLATE = re.compile(r"^\s*(Unsubscribe|Manage (your )?preferences|You('re| are) receiving this|Sent to \S+@|©\s?\d{4}|Update your email settings)", re.I)
+FOOTER_REACH = 15
+
+
+def plain_is_junk(t):
+    if len(PLAIN_JUNK.findall(t)) >= 3:
+        return True
+    links = sum(len(u) for u in re.findall(r"https?://\S+|www\.\S+", t))
+    return bool(t.strip()) and links > 0.35 * len(t)
+
+
+def without_footer(t):
+    lines = t.split("\n")
+    start = max(0, len(lines) - FOOTER_REACH)
+    for i in range(start, len(lines)):
+        if BOILERPLATE.match(lines[i]):
+            lines = lines[:i]
+            break
+    return "\n".join(lines).rstrip()
+
+
+def html_text(t):
+    t = re.sub(r"(?is)<(style|script|head|title)\b.*?</\1>", " ", t)
+    t = re.sub(r"(?is)<([a-z0-9]+)[^>]*display\s*:\s*none[^>]*>.*?</\1>", " ", t)
+    t = re.sub(r"(?i)<br\s*/?>", "\n", t)
+    t = re.sub(r"(?i)<li\b[^>]*>", "\n• ", t)
+    t = re.sub(r"(?i)</?(p|div|tr|table|h[1-6]|blockquote|section|article|ul|ol)\b[^>]*>", "\n", t)
+    t = html.unescape(re.sub(r"<[^>]+>", "", t))
+    t = t.replace("\u200c", "").replace("\u00a0", " ").replace("\u034f", "")
+    return "\n".join(l.strip() for l in t.split("\n"))
+
+
+def content(part):
+    try:
+        return part.get_content()
+    except Exception:
+        return None
+
+
 def text_of(msg, full=False):
     part = msg.get_body(preferencelist=("plain", "html"))
     if not part:
         return ""
-    try:
-        t = part.get_content()
-    except Exception:
+    t = content(part)
+    if t is None:
         return ""
+    if part.get_content_type() == "text/plain" and plain_is_junk(t):
+        rich = msg.get_body(preferencelist=("html",))
+        richer = content(rich) if rich else None
+        if richer is not None:
+            part, t = rich, richer
     if part.get_content_type() == "text/html":
-        t = re.sub(r"(?is)<(style|script|head|title)\b.*?</\1>", " ", t)
-        t = re.sub(r"(?is)<([a-z0-9]+)[^>]*display\s*:\s*none[^>]*>.*?</\1>", " ", t)
-        t = re.sub(r"(?i)<br\s*/?>", "\n", t)
-        t = re.sub(r"(?i)<li\b[^>]*>", "\n• ", t)
-        t = re.sub(r"(?i)</?(p|div|tr|table|h[1-6]|blockquote|section|article|ul|ol)\b[^>]*>", "\n", t)
-        t = html.unescape(re.sub(r"<[^>]+>", "", t))
-        t = t.replace("\u200c", "").replace("\u00a0", " ").replace("\u034f", "")
-        t = "\n".join(l.strip() for l in t.split("\n"))
+        t = html_text(t)
     t = t.replace("\r\n", "\n")
     t = re.split(r"\n\s*(On .{4,200}? wrote:|-{2,}\s*Original Message\s*-{2,}|-- \n)", t, maxsplit=1)[0]
     t = "\n".join(l for l in t.split("\n") if not l.lstrip().startswith(">"))
+    t = without_footer(t)
     return full_text(t) if full else clip(re.sub(r"\s+", " ", t), 180)
+
+
+def is_bulk(*heads):
+    for h in heads:
+        if h is None:
+            continue
+        if h.get("List-Unsubscribe") or h.get("List-Id"):
+            return True
+        if re.match(r"\s*(bulk|list)\b", str(h.get("Precedence", "")), re.I):
+            return True
+    return False
 
 
 def mail_card(head_bytes, full_bytes=None, thrid=""):
@@ -596,6 +645,7 @@ def mail_card(head_bytes, full_bytes=None, thrid=""):
         "from": name or addr or "Someone", "addr": addr, "replyTo": reply_to, "subject": subject,
         "snippet": snippet, "full": whole, "thread": thread, "thrid": thrid,
         "messageId": str(head.get("Message-ID", "")).strip(), "references": str(head.get("References", "")).strip(),
+        "bulk": is_bulk(head, msg),
         "noreply": bool(re.search(r"no[-_.]?reply|do[-_.]?not[-_.]?reply|notifications?@|mailer-daemon", reply_to, re.I)),
         "url": f"https://mail.google.com/mail/u/0/#all/{thread}" if thread else "https://mail.google.com/mail/u/0/#inbox",
     }
@@ -658,7 +708,7 @@ def gmail_conversation(m, thrid, address, n=5):
 
 
 def gmail_card(m, uid):
-    typ, data = m.uid("FETCH", uid, "(X-GM-THRID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM REPLY-TO SUBJECT MESSAGE-ID REFERENCES)])")
+    typ, data = m.uid("FETCH", uid, "(X-GM-THRID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM REPLY-TO SUBJECT MESSAGE-ID REFERENCES LIST-UNSUBSCRIBE LIST-ID PRECEDENCE)])")
     if typ != "OK" or not data or not isinstance(data[0], tuple):
         return None
     meta = data[0][0].decode(errors="replace")
@@ -800,6 +850,8 @@ def gmail_check(m, notify, address, g, shown):
             continue
         key = "gmail:" + (c["thread"] or uid)
         hints = {"x-kuwai-feed": "gmail", "x-kuwai-group": key, "x-kuwai-url": c["url"]}
+        if c.get("bulk"):
+            hints["x-kuwai-bulk"] = "1"
         if c.get("full") and len(c["full"]) > len(c["snippet"]) + 20:
             hints["x-kuwai-full"] = c["subject"] + "\n\n" + c["full"]
         try:

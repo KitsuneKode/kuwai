@@ -174,6 +174,71 @@ def test_reply_threads_with_the_original(rf):
     assert again["Subject"] == "RE: Offer"
 
 
+
+BEEHIIV_HEAD = b"""From: The Rundown <news@daily.therundown.ai>
+Reply-To: The Rundown <news@daily.therundown.ai>
+Subject: OpenAI's new model card
+Message-ID: <nl-1@beehiiv.com>
+List-Unsubscribe: <https://link.mail.beehiiv.com/unsub/abc>, <mailto:unsub@beehiiv.com>
+List-Id: <therundown.beehiiv.com>
+
+"""
+BEEHIIV_BODY = b"""Content-Type: multipart/alternative; boundary=NL
+MIME-Version: 1.0
+
+--NL
+Content-Type: text/plain; charset=utf-8
+
+View image: (https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/uploads/asset/file/1/hero.png)
+Caption: The new model card
+
+Follow image link: (https://link.mail.beehiiv.com/ss/c/u001.abcdefghijklmnopqrstuvwxyz0123456789/4ab/xyz)
+
+Good morning (https://link.mail.beehiiv.com/ss/c/u001.morning0123456789abcdefghij/4ab/k1)
+
+View image: (https://media.beehiiv.com/cdn-cgi/image/fit=scale-down/uploads/asset/file/2/chart.png)
+Caption: Benchmarks
+
+--NL
+Content-Type: text/html; charset=utf-8
+
+<html><body><img src="https://media.beehiiv.com/hero.png" alt=""><p>Good morning, AI enthusiasts.</p>
+<p>OpenAI shipped a new model card today.</p>
+<p>You're receiving this because you subscribed to The Rundown.</p>
+<p><a href="https://link.mail.beehiiv.com/unsub/abc">Unsubscribe</a> | <a href="#">Manage your preferences</a></p>
+<p>\xc2\xa9 2026 The Rundown AI, Inc.</p></body></html>
+--NL--
+"""
+
+
+def test_a_newsletter_reads_its_html_not_its_image_stubs(rf):
+    c = rf.mail_card(BEEHIIV_HEAD, BEEHIIV_HEAD.rstrip(b"\n") + b"\n" + BEEHIIV_BODY, "77")
+    assert c["snippet"] == "Good morning, AI enthusiasts. OpenAI shipped a new model card today."
+    for junk in ("View image", "Follow image link", "Caption", "beehiiv.com", "Unsubscribe", "receiving this", "©"):
+        assert junk not in c["full"], junk
+    assert c["bulk"]
+
+
+def test_a_plain_letter_keeps_its_plain_text(rf):
+    plain = MAIL + b"Hi,\nThe contract is attached; see https://example.com/c for the summary.\n\nPriya\n"
+    c = rf.mail_card(MAIL, plain, "")
+    assert c["snippet"].startswith("Hi, The contract is attached")
+    assert not c["bulk"]
+
+
+def test_footer_boilerplate_is_cut_from_the_end_only(rf):
+    text = "Your order shipped.\nUnsubscribe is not a word we use here.\n" + "\n".join(f"line {i}" for i in range(20)) + "\nManage preferences\n© 2026 Shop\n"
+    out = rf.without_footer(text)
+    assert out.startswith("Your order shipped.\nUnsubscribe is not")
+    assert out.endswith("line 19")
+
+
+def test_bulk_mail_is_flagged_by_its_list_headers(rf):
+    for header in (b"List-Unsubscribe: <mailto:u@x.com>", b"List-Id: <news.x.com>", b"Precedence: bulk", b"Precedence: list"):
+        assert rf.mail_card(b"From: a@x.com\nSubject: hi\n" + header + b"\n\n")["bulk"], header
+    assert not rf.mail_card(b"From: a@x.com\nSubject: hi\nPrecedence: first-class\n\n")["bulk"]
+
+
 # ── Ingestion progress (review 2026-11-10, finding 14) ──────────────────────
 class FakeImap:
     """UID SEARCH only: new UIDs 11, 12, 13; the query matches all of them unless `query_ok` is False."""
@@ -231,6 +296,10 @@ def test_gmail_all_handled_moves_past_the_newest(rf, monkeypatch):
     g, n = run_gmail(rf, monkeypatch, FakeImap(), lambda m, uid: card(uid))
     assert g["last"] == 13 and len(n.sent) == 3
 
+
+def test_gmail_tells_the_shell_a_card_is_bulk(rf, monkeypatch):
+    g, n = run_gmail(rf, monkeypatch, FakeImap(), lambda m, uid: dict(card(uid), bulk=uid == "12"))
+    assert [s[4].get("x-kuwai-bulk") for s in n.sent] == [None, "1", None]
 
 def test_gmail_waits_for_the_keyring_instead_of_giving_up(rf, monkeypatch):
     answers = iter(["", "", "app-password"])

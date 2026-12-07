@@ -250,7 +250,7 @@ ShellRoot {
         }
         function holderOf(path) {
             const parts = path.split(".");
-            let h = hosted;
+            let h = hosted || panel.item;
             for (let i = 0; i < parts.length - 1 && h; i++) h = h[parts[i]];
             return { on: h, name: parts[parts.length - 1] };
         }
@@ -260,7 +260,7 @@ ShellRoot {
             const named = { Ctrl: Qt.ControlModifier, Shift: Qt.ShiftModifier, Alt: Qt.AltModifier };
             for (const m of names.slice(0, -1)) mods |= named[m];
             const ev = { key: Qt["Key_" + names[names.length - 1]], modifiers: mods, isAutoRepeat: false, accepted: false, text: "" };
-            hosted.key(ev);
+            (hosted || panel.item).key(ev);
         }
         function stepReady(step) {
             const names = Object.keys(step.after || {}).concat((step.calls || []).map(c => c[0]));

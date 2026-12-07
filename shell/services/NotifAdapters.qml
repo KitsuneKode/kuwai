@@ -89,6 +89,7 @@ Singleton {
                     full: h["x-kuwai-full"] || "",
                     thread: h["x-kuwai-thread"] || "",
                     quiet: h["x-kuwai-quiet"] === "1",
+                    bulk: h["x-kuwai-bulk"] === "1",
                     calm: h["x-kuwai-calm"] === "1",
                     // The feed knows what this is (a failed run is its
                     // "warning"); with nothing from it the answer is

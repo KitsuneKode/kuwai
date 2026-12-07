@@ -23,6 +23,25 @@ function num(v) {
     return Number.isFinite(n) ? n : 0;
 }
 
+/** @type {Record<number, string>} */
+export const WELL_KNOWN = {
+    631: "CUPS",
+    1716: "KDE Connect",
+    3000: "Dev server",
+    5173: "Vite",
+    5353: "mDNS",
+    5432: "Postgres",
+    6006: "Storybook",
+    6379: "Redis",
+    8384: "Syncthing",
+    11434: "Ollama"
+};
+
+/** @param {number} port */
+export function portName(port) {
+    return Object.prototype.hasOwnProperty.call(WELL_KNOWN, port) ? WELL_KNOWN[port] : "";
+}
+
 /** @param {{pid: number, start: number, port?: number}} r */
 export function keyOf(r) { return r.pid + ":" + r.start + (r.port ? ":" + r.port : ""); }
 
@@ -72,7 +91,8 @@ export function subline(r) {
     /** @type {string[]} */
     const parts = [];
     const said = [r.title.toLowerCase()];
-    for (const w of [r.what, r.agent, r.parentApp]) {
+    const named = r.what !== r.proc && r.what === portName(r.port);
+    for (const w of [r.what, named ? r.proc : "", r.agent, r.parentApp]) {
         if (!w || said.indexOf(w.toLowerCase()) >= 0) continue;
         said.push(w.toLowerCase());
         parts.push(w);
@@ -98,7 +118,8 @@ function row(raw) {
     if (!(pid > 0) || !(start >= 0) || !(port > 0)) return null;
     const host = text(raw.host);
     const proc = text(raw.proc);
-    const what = text(raw.what) || proc;
+    const said = text(raw.what);
+    const what = said && said !== proc ? said : portName(port) || said || proc;
     const project = text(raw.project);
     /** @type {PortRow} */
     const r = {

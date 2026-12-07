@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { repeats, t3Settled, expired, sameMessage, olderTwins, pastLive } from '../../shell/services/notifTidy.mjs';
+import { repeats, t3Settled, expired, sameMessage, olderTwins, pastLive, preview } from '../../shell/services/notifTidy.mjs';
 
 const now = Date.parse('2026-11-21T12:00:00Z');
 const min = 60000;
@@ -85,3 +85,41 @@ describe('only the newest notifications keep their sender, and its image, in mem
   });
 });
 
+
+describe('preview: a newsletter body reads as its words', () => {
+  const beehiiv = [
+    'View image: (https://media.beehiiv.com/cdn-cgi/image/fit=scale-down/uploads/asset/file/1/hero.png)',
+    'Caption: The new model card',
+    '',
+    'Follow image link: (https://link.mail.beehiiv.com/ss/c/u001.abc/4ab/xyz)',
+    '',
+    '',
+    'Good morning (https://link.mail.beehiiv.com/ss/c/u001.morning/4ab/k1), AI enthusiasts.',
+    'Read the full story (www.therundown.ai/p/model-card) today.',
+    'beehiiv.com…',
+    '[image: hero]',
+    '[cid:logo@01DA]',
+    'See (therundown.ai…) for more.'
+  ].join('\r\n');
+
+  test('image stubs, bracketed links and stub-only lines go; captions keep their text', () => {
+    expect(preview(beehiiv)).toBe([
+      'The new model card',
+      '',
+      'Good morning, AI enthusiasts.',
+      'Read the full story today.',
+      'See for more.'
+    ].join('\n'));
+  });
+  test('plain text and links people wrote in a sentence are kept', () => {
+    expect(preview('Lunch at 1?\nhttps://maps.example.com/x is the place')).toBe('Lunch at 1?\nhttps://maps.example.com/x is the place');
+    expect(preview('Captions are hard (really)')).toBe('Captions are hard (really)');
+  });
+  test('blank runs fold to one empty line, nothing at the ends', () => {
+    expect(preview('\n\n  a  \n\n\n\n b\n\n')).toBe('a\n\n b');
+  });
+  test('nothing in, nothing out', () => {
+    expect(preview(undefined)).toBe('');
+    expect(preview('')).toBe('');
+  });
+});

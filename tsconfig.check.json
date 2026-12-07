@@ -77,6 +77,7 @@
     "shell/services/moments.mjs",
     "shell/services/netExtras.mjs",
     "shell/services/newWindow.mjs",
+    "shell/services/notifGroups.mjs",
     "shell/services/notifMarkup.mjs",
     "shell/services/notifPrivacy.mjs",
     "shell/services/notifTidy.mjs",

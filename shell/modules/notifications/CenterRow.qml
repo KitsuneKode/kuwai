@@ -18,8 +18,10 @@ Item {
     readonly property var it: item || ({})
     property var center                         // the NotificationsView
     property bool showTime: true
-    readonly property bool selected: center && center.selected === item
-    onSelectedChanged: if (selected && center) center.selectedRow = row
+    readonly property bool selected: !!center && !!item && center.selected === item
+    function claimSelection() { if (selected && visible && center) center.selectedRow = row; }
+    onSelectedChanged: claimSelection()
+    onVisibleChanged: claimSelection()
     Component.onDestruction: if (center && center.hoverRow === row) center.hoverRow = null
 
     readonly property bool critical: it.severity === "critical"
@@ -37,9 +39,13 @@ Item {
     readonly property bool canReply: Notifs.canReply(item)
     readonly property string otp: Notifs.sharing ? "" : Notifs.otpOf(row.item)
     readonly property bool canOpen: !!row.it.notification || !!row.it.focusClass || !!row.it.jump || /^https?:\/\//.test(row.it.url || "")
-    readonly property bool previewScroll: row.selected && (row.warning || row.critical || String(row.it.body || "").length > 120 || !!row.it.full)
-    // Selected with a whole message (a mail, a comment): read it all here.
     readonly property bool reading: row.selected && !!row.it.full && !Notifs.bodyHidden(row.it, true)
+    readonly property bool chat: !!row.it.replyable || Notifs.sensitiveApps.test(String(row.it.app || ""))
+    readonly property var quickAction: liveActions.find(a => a.id !== "inline-reply") || null
+    readonly property var archiveAction: liveActions.find(a => a.id === "archive" || /^archive$/i.test(String(a.text || ""))) || null
+    property bool groupDoomed: false
+    readonly property bool doomed: closeArea.containsMouse || groupDoomed
+    property bool startShown: false
 
     function beginReply() {
         replying = true;
@@ -68,29 +74,44 @@ Item {
     }
     function selectRow() {
         if (!center) return;
-        center.setExpanded(row.it.app, true);
+        center.setExpanded(center.groupKeyOf(row.it), true);
         center.selected = row.item;
         center.keyboard = false;
     }
 
     width: parent ? parent.width : 0
     height: (body.implicitHeight + 24) * reveal
-    opacity: reveal * swipe.fade
+    opacity: reveal * swipe.fade * lift
     transform: Translate { x: swipe.offset }
     clip: reveal < 1
 
     Component.onCompleted: {
-        if (center && center.instant) reveal = 1;
+        if ((center && center.instant) || startShown) reveal = 1;
         else grow.start();
+        if (selected) Qt.callLater(claimSelection);
     }
     // Reused for another notification (the top of a folded stack after its
-    // first one was removed): show the new one whole.
-    onItemChanged: if (removing) { shrink.stop(); removing = false; swipe.reset(); grow.start(); }
+    // first one was removed): the next one fades in where it stood.
+    onItemChanged: if (removing) {
+        const faded = lift < 1;
+        shrink.stop();
+        fadeOut.stop();
+        removing = false;
+        swipe.reset();
+        if (faded) { lift = 0; liftIn.start(); }
+        else grow.start();
+    }
+    property real lift: 1
     NumberAnimation { id: grow; target: row; property: "reveal"; to: 1; duration: Theme.reduceMotion ? 0 : Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     NumberAnimation {
         id: shrink; target: row; property: "reveal"; to: 0; duration: Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
         onFinished: Notifs.discard(row.item, "center")
     }
+    NumberAnimation {
+        id: fadeOut; target: row; property: "lift"; to: 0; duration: Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
+        onFinished: Notifs.discard(row.item, "center")
+    }
+    NumberAnimation { id: liftIn; target: row; property: "lift"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     // Out to the right (the way a swipe goes most), then collapse with it.
     function remove() {
         if (!swipe.gone) swipe.away(1);
@@ -100,7 +121,8 @@ Item {
         if (removing) return;
         removing = true;
         grow.stop();
-        shrink.start();
+        if (folded) fadeOut.start();
+        else shrink.start();
     }
     SwipeAway {
         id: swipe
@@ -108,7 +130,7 @@ Item {
         enabled: !row.replying
         keepMs: Theme.exitMs + Theme.swipeOutMs + 900
         onLeaving: row.collapse()
-        onKept: if (row.removing) { shrink.stop(); row.removing = false; grow.start(); }
+        onKept: if (row.removing) { shrink.stop(); fadeOut.stop(); row.removing = false; grow.start(); liftIn.start(); }
     }
 
     property bool folded: false
@@ -165,7 +187,8 @@ Item {
         // Hover and the keyboard ring are the view's one gliding highlight.
         color: Theme.wash(1)
         border.width: 1
-        border.color: row.selected ? (row.critical || row.warning ? Qt.alpha(row.accent, 0.55) : Qt.alpha(Theme.accent, 0.45))
+        border.color: row.doomed ? Qt.alpha(Theme.red, 0.35)
+            : row.selected ? (row.critical || row.warning ? Qt.alpha(row.accent, 0.55) : Qt.alpha(Theme.accent, 0.45))
             : row.critical || row.warning ? Qt.alpha(row.accent, 0.35) : Theme.edge(1)
         Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
 
@@ -237,14 +260,44 @@ Item {
                 }
                 Label {
                     visible: row.showTime && !hover.hovered
+                    anchors.verticalCenter: parent.verticalCenter
                     text: row.ageText
                     size: Theme.tFootnote
                     tabular: true
                     color: Theme.textTertiary
                 }
-                // Snooze, beside close while hovered (or selected from the keyboard: S)
+                Rectangle {
+                    visible: hover.hovered && !!row.quickAction && !row.snoozing
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: Theme.sp(22); radius: height / 2
+                    width: quickLabel.implicitWidth + Theme.s4
+                    color: quickArea.containsMouse ? Theme.pillHover : Theme.pill
+                    border.width: 1
+                    border.color: quickArea.containsMouse ? Theme.edge(2) : Theme.edge(1)
+                    Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                    Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
+                    id: quickChip
+                    activeFocusOnTab: visible
+                    Keys.onPressed: e => { if ((e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && row.quickAction) { Notifs.invokeAction(row.item, row.quickAction.id); e.accepted = true; } }
+                    FocusRing { cornerRadius: quickChip.radius }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: row.quickAction ? row.quickAction.text : ""
+                    Accessible.description: row.archiveAction && row.quickAction === row.archiveAction ? "A" : ""
+                    Accessible.onPressAction: if (row.quickAction) Notifs.invokeAction(row.item, row.quickAction.id)
+                    Label {
+                        id: quickLabel
+                        anchors.centerIn: parent
+                        width: Math.min(implicitWidth, Theme.sp(120))
+                        elide: Text.ElideRight
+                        text: row.quickAction ? row.quickAction.text : ""
+                        size: Theme.tFootnote
+                        weight: Theme.wMedium
+                    }
+                    MouseArea { id: quickArea; anchors.fill: parent; anchors.margins: -Theme.s1; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (row.quickAction) Notifs.invokeAction(row.item, row.quickAction.id) }
+                }
                 Rectangle {
                     visible: hover.hovered || row.snoozing || (row.selected && row.center && row.center.keyboard)
+                    anchors.verticalCenter: parent.verticalCenter
                     width: Theme.sp(22); height: width; radius: height / 2
                     color: snoozeArea.containsMouse || row.snoozing ? Theme.pillHover : Theme.pill
                     border.width: 1
@@ -263,10 +316,11 @@ Item {
                     Accessible.name: "Dismiss"
                     Accessible.onPressAction: row.remove()
                     visible: hover.hovered
+                    anchors.verticalCenter: parent.verticalCenter
                     width: Theme.sp(22); height: width; radius: height / 2
-                    color: closeArea.containsMouse ? Theme.pillHover : Theme.pill
+                    color: closeArea.containsMouse ? Qt.alpha(Theme.red, Theme.tintChip) : Theme.pill
                     border.width: 1
-                    border.color: closeArea.containsMouse ? Theme.edge(2) : Theme.edge(1)
+                    border.color: closeArea.containsMouse ? Qt.alpha(Theme.red, 0.35) : Theme.edge(1)
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                     Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                     Icon {
@@ -289,46 +343,19 @@ Item {
 
         Label {
             width: parent.width
-            visible: (row.it.body !== "" || Notifs.bodyRedacted(row.it)) && !(row.selected && row.previewScroll)
+            visible: row.reading || ((row.it.body !== "" || Notifs.bodyRedacted(row.it)) && text !== "")
             text: {
-                const raw = Notifs.plainStyled(row.it.body);
-                // Selected shows a chat's body, never while sharing (bodyHidden).
-                const show = Notifs.bodyHidden(row.it, row.selected) ? Notifs.bodyForDisplay(row.it, row.selected) : raw;
-                return row.center && row.center.terms.length ? row.center.highlight(show) : show;
+                if (row.reading) return Notifs.fullForDisplay(row.it);
+                const plain = Notifs.bodyForDisplay(row.it, row.selected).replace(/<[^>]*>/g, "");
+                return row.center && row.center.terms.length ? row.center.highlight(plain) : Notifs.plainStyled(plain);
             }
-            textFormat: Text.StyledText
+            textFormat: row.reading ? Text.PlainText : Text.StyledText
             wrapMode: Text.Wrap
-            maximumLineCount: row.selected && (row.warning || row.critical) ? 6 : 3
-            elide: row.selected ? Text.ElideNone : Text.ElideRight
+            maximumLineCount: row.selected ? 8 : row.chat ? 3 : 2
+            elide: Text.ElideRight
             size: Theme.tBody
             lineHeight: 1.18
             color: Theme.textSecondary
-        }
-        Item {
-            id: previewBox
-            visible: row.previewScroll
-            width: parent.width
-            height: Math.min(row.reading ? 260 : 120, previewFlick.contentHeight)
-            clip: true
-            Flickable {
-                id: previewFlick
-                anchors.fill: parent
-                contentHeight: previewBody.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
-                Label {
-                    id: previewBody
-                    width: previewFlick.width
-                    wrapMode: Text.Wrap
-                    text: row.reading ? Notifs.fullForDisplay(row.it)
-                        : Notifs.bodyHidden(row.it, true) ? Notifs.bodyForDisplay(row.it, true)
-                        : row.center && row.center.terms.length ? row.center.highlight(row.it.body.replace(/<[^>]*>/g, "")) : Notifs.styledSafe(row.it.body)
-                    // A whole message is plain text (paragraphs kept, nothing parsed).
-                    textFormat: row.reading ? Text.PlainText : Text.StyledText
-                    size: Theme.tBody; lineHeight: 1.18; color: Theme.textSecondary
-                }
-            }
-            ScrollFade { flickable: previewFlick }
-            ScrollHint { flickable: previewFlick; inside: true }
         }
 
         OtpChip {
@@ -351,13 +378,13 @@ Item {
         }
 
         Row {
-            visible: row.it.status !== "" && String(row.it.status).toLowerCase() !== String(row.it.title || "").toLowerCase()
+            visible: !!row.it.status && String(row.it.status).toLowerCase() !== String(row.it.title || "").toLowerCase()
             spacing: 6
             topPadding: 2
             Icon {
-                visible: row.it.statusGlyph !== ""
+                visible: !!row.it.statusGlyph
                 anchors.verticalCenter: parent.verticalCenter
-                nerd: row.it.statusGlyph
+                nerd: row.it.statusGlyph || ""
                 size: Theme.sp(13)
                 color: row.it.statusTone === "positive" ? Theme.positive
                      : row.it.statusTone === "caution" ? Theme.caution
@@ -366,7 +393,7 @@ Item {
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                text: row.it.status
+                text: row.it.status || ""
                 size: Theme.tFootnote
                 weight: Theme.wMedium
                 color: Theme.textSecondary
