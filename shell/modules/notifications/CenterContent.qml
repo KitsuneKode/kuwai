@@ -107,7 +107,7 @@ Item {
             }
             UndoPill {
                 anchors.verticalCenter: parent.verticalCenter
-                live: side.notifs && notifications.undoing && Notifs.undoLabel !== ""
+                live: side.notifs && notifications.undoing && !notifications.ghost && Notifs.undoLabel !== ""
                 label: Notifs.undoLabel
                 count: Notifs.undoCount
                 onUndoRequested: Notifs.undoClear()
