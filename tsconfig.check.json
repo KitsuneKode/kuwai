@@ -23,6 +23,7 @@
     "shell/modules/island/panelSwipe.mjs",
     "shell/modules/island/state.mjs",
     "shell/modules/island/wheelFlick.mjs",
+    "shell/modules/lock/greeterLook.mjs",
     "shell/modules/notes/blocks.mjs",
     "shell/modules/notes/code.mjs",
     "shell/modules/notes/notes.mjs",
@@ -113,6 +114,7 @@
     "shell/services/voiceCommands.mjs",
     "shell/services/wallDayNight.mjs",
     "shell/services/wallOutcome.mjs",
+    "shell/services/wallTransition.mjs",
     "shell/services/welcomeNotes.mjs"
   ]
 }
