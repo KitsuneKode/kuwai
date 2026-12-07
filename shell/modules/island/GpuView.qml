@@ -163,7 +163,7 @@ FocusScope {
                 spacing: Theme.s2
                 Item {
                     width: parent.width
-                    height: Math.max(nvTitle.implicitHeight, nvStatePill.implicitHeight)
+                    height: Math.max(nvTitle.implicitHeight, nvStatePill.height)
                     Column {
                         id: nvTitle
                         anchors { left: parent.left; right: nvStatePill.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }

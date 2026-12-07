@@ -166,3 +166,23 @@ describe("the module stays loadable by Qt", () => {
         expect(src).not.toMatch(/[\u2028\u2029]/);
     });
 });
+
+describe("a row's hold action", () => {
+    const base = () => ({ kuwaiPanelSchema: 1, id: "sweep", state: "ready" });
+    test("is carried with its label, defaulting to the intent's", () => {
+        const r = S.validate({ ...base(), rows: [{ id: "p0", title: "A", actionId: "reviewProject", holdId: "trashProject" }] });
+        expect(r.ok && r.panel.rows[0]).toMatchObject({ actionId: "reviewProject", holdId: "trashProject", holdLabel: "Hold to clean" });
+        const plain = S.validate({ ...base(), rows: [{ id: "p0", title: "A" }] });
+        expect(plain.ok && plain.panel.rows[0]).toMatchObject({ holdId: "", holdLabel: "" });
+    });
+    test("is never reachable by a tap", () => {
+        expect(S.validate({ ...base(), rows: [{ id: "a", title: "A", actionId: "trashProject" }] })).toMatchObject({ ok: false, error: "hold_only" });
+        expect(S.validate({ ...base(), notice: { title: "x", actionId: "trashProject" } })).toMatchObject({ ok: false, error: "hold_only" });
+        expect(S.validate({ ...base(), empty: { title: "x", actionId: "trashProject" } })).toMatchObject({ ok: false, error: "hold_only" });
+        expect(S.validate({ ...base(), primaryAction: { id: "trashProject", label: "Go" } })).toMatchObject({ ok: false, error: "hold_only" });
+    });
+    test("only names a hold intent", () => {
+        expect(S.validate({ ...base(), rows: [{ id: "a", title: "A", holdId: "refresh" }] })).toMatchObject({ ok: false, error: "unknown_intent" });
+        expect(S.validate({ ...base(), rows: [{ id: "a", title: "A", holdId: "trashProject", holdLabel: "x".repeat(33) }] })).toMatchObject({ ok: false, error: "too_long" });
+    });
+});

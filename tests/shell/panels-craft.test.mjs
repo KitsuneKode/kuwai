@@ -32,9 +32,11 @@ describe('Settings panel craft', () => {
   const s = read('modules/island/SettingsPanel.qml');
 
   test('concentric sidebar and search result geometry with accent selection chrome', () => {
-    expect(s).toContain('color: Theme.wash(search.activeFocus ? 2 : 1)');
-    expect(s).toContain('border.color: search.activeFocus ? Qt.alpha(Theme.accent, 0.55) : Theme.edge(1)');
-    expect(s).toContain('cursorDelegate: SpringCaret { color: Theme.accent }');
+    expect(s).toContain('SearchField {');
+    const field = read('components/ui/SearchField.qml');
+    expect(field).toContain('color: Theme.wash(input.activeFocus ? 2 : 1)');
+    expect(field).toContain('border.color: input.activeFocus ? Theme.edge(3) : Theme.edge(0)');
+    expect(field).toContain('cursorDelegate: SpringCaret {}');
     expect(s).toContain('fill: Qt.alpha(Theme.accent, 0.22)');
     expect(s).toContain('edge: Qt.alpha(Theme.accent, 0.38)');
     expect(s).toContain('width: Theme.sp(24); height: Theme.sp(24); radius: Theme.r1');

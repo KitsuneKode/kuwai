@@ -4,7 +4,7 @@ import { functions } from "../helpers/qml.mjs";
 function updates(over = {}) {
   const calls = [];
   const s = Object.assign({
-    running: false, lowSpace: false, bin: "kuwai-update", plan: null, ownedRun: false, installPending: "", installAsk: "",
+    running: false, lowSpace: false, blocked: false, bin: "kuwai-update", plan: null, ownedRun: false, installPending: "", installAsk: "",
     reviews: { "localsend-bin": { head: "abc123" } }, approvedSha: {}, autoApproved: [], trusted: [], mutationError: "",
     mutationCurrent: null, starter: { command: [], running: false },
     total: 1, runnableCount: 1, repoLive: [], aurLive: [{ name: "localsend-bin" }], flatpak: [], aurReadOnly: false,
@@ -80,6 +80,12 @@ test("update-everything leaves read-only AUR packages out", () => {
   const helped = updates();
   helped.runAll();
   expect(helped.starter.command).toEqual(["kuwai-update", "start", "--aur", "localsend-bin", "--unreviewed"]);
+});
+
+test("a blocker (low space, low battery) starts nothing", () => {
+  const u = updates({ blocked: true });
+  u.runAll();
+  expect(u.starter.running).toBe(false);
 });
 
 test("an Arch package from the launcher installs or goes through the update job, by name only", () => {

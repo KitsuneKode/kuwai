@@ -264,6 +264,7 @@ Singleton {
     readonly property bool inner: Layers.shown(layers) || innerBack !== null
     readonly property string backLabel: Layers.stripLabel(layers) || innerBackLabel
     readonly property bool canBack: history.length > 0 || inner
+    function room(inStrip) { return Theme.panelMaxH - (inStrip ? Theme.sp(34) : 0); }
 
     // `from` "island": opened from the island itself (its clock, rings…);
     // going back returns to it, expanded while the pointer is still there.

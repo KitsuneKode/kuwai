@@ -364,3 +364,52 @@ def test_waiting_for_the_review_blocks_until_the_window_closes(rs, tmp_path, mon
     ran.clear()
     assert rs.main(["--open", str(tmp_path), "--wait"]) == 0
     assert ran[0][0][0] == "foot"
+
+
+CLEANED = {"protocolVersion": "1", "deletedCount": 3, "failedCount": 0, "totalBytesFreed": 4 * GB, "interrupted": False,
+           "trashMoves": [{"path": "/p/old/node_modules", "destination": "/p/old/.sweep-trash-x/node_modules"}]}
+
+
+def test_clean_moves_aside_with_a_literal_argv_and_never_deletes(rs):
+    assert rs.clean_argv("/usr/bin/sweep", "/p/old; rm -rf ~") == ["/usr/bin/sweep", "clean", "/p/old; rm -rf ~", "--trash", "--yes", "--json"]
+
+
+def test_clean_summary_reads_sweeps_pretty_json_into_one_line(rs):
+    assert rs.clean_summary(json.dumps(CLEANED, indent=2).encode(), 0) == {
+        "ok": True, "moved": 3, "failed": 0, "bytes": 4 * GB, "interrupted": False, "why": ""}
+    part = dict(CLEANED, failedCount=1)
+    assert rs.clean_summary(json.dumps(part), 1)["why"] == "failed"
+    assert rs.clean_summary(json.dumps(dict(CLEANED, interrupted=True)), 0)["why"] == "interrupted"
+    assert rs.clean_summary(b"error: over the size cap", 1) == {
+        "ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": False, "why": "refused"}
+    assert rs.clean_summary(json.dumps(dict(CLEANED, deletedCount="9", totalBytesFreed=True)), 0)["moved"] == 0
+
+
+def test_clean_only_runs_inside_the_root(rs, tmp_path, monkeypatch, capsys):
+    ran = []
+    monkeypatch.setattr(rs, "find_sweep", lambda: "/x/sweep")
+    monkeypatch.setattr(rs.shutil, "which", lambda name: None)
+
+    class Done:
+        returncode = 0
+        stdout = json.dumps(CLEANED).encode()
+
+    monkeypatch.setattr(rs.subprocess, "run", lambda cmd, **kw: ran.append((cmd, kw["cwd"])) or Done())
+    root = tmp_path / "Projects"
+    (root / "old").mkdir(parents=True)
+    (tmp_path / "elsewhere").mkdir()
+    (root / "link").symlink_to(tmp_path / "elsewhere")
+    for bad in (str(root), str(tmp_path / "elsewhere"), str(root / "link"), str(root / "gone"), str(root / ".." / "elsewhere")):
+        assert rs.clean(bad, str(root)) == 1
+        assert json.loads(capsys.readouterr().out)["why"] == "outside"
+    assert ran == []
+    assert rs.main(["--root", str(root), "--clean", str(root / "old")]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    assert ran == [(["/x/sweep", "clean", str(root / "old"), "--trash", "--yes", "--json"], str(root / "old"))]
+
+
+def test_clean_without_sweep_says_so(rs, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(rs, "find_sweep", lambda: None)
+    (tmp_path / "a").mkdir()
+    assert rs.clean(str(tmp_path / "a"), str(tmp_path)) == 1
+    assert json.loads(capsys.readouterr().out)["why"] == "missing"

@@ -18,9 +18,13 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
 import qs.config
 import "sizes.mjs" as Sizes
 import "restartNotice.mjs" as RestartNotice
+import "firmware.mjs" as Firmware
+import "jobs.mjs" as Jobs
+import "updatesPreflight.mjs" as Preflight
 
 Singleton {
     id: root
@@ -142,7 +146,70 @@ Singleton {
         if (ok) { retries = 0; retry.stop(); } else if (autoCheck) retry.restart();
         pacQuiet = true;          // what's installed now is what this check saw
         if (!pacStat.running) pacStat.running = true;
+        checkFirmware(false);
     }
+
+    property bool unplugged: UPower.onBattery
+    property var firmware: []
+    property real firmwareAt: 0
+    property string firmwareBusy: ""
+    property string firmwareNote: ""
+    property bool firmwareFailed: false
+    property bool firmwareRestart: false
+    onUnpluggedChanged: if (!unplugged) checkFirmware(false)
+    function checkFirmware(force) {
+        if (fwChecker.running || running || !Firmware.due(firmwareAt, Date.now(), unplugged, !!force)) return;
+        fwChecker.running = true;
+    }
+    Process {
+        id: fwChecker
+        command: Firmware.checkArgs()
+        stdout: StdioCollector { onStreamFinished: root.firmware = Firmware.parse(text) }
+        onExited: root.firmwareAt = Date.now()
+    }
+    function updateFirmware(id) {
+        const args = Firmware.applyArgs(Paths.bin + "/kuwai-job", id);
+        if (!args.length || firmwareBusy !== "" || running || unplugged || !firmware.some(d => d.id === id)) return false;
+        firmwareBusy = id;
+        firmwareNote = "";
+        firmwareFailed = false;
+        firmwareRestart = false;
+        fwStarter.command = args;
+        fwStarter.running = true;
+        return true;
+    }
+    function watchFirmware() { if (!fwWatcher.running) fwWatcher.running = true; }
+    Process {
+        id: fwStarter
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (Firmware.started(text)) { root.watchFirmware(); return; }
+                root.firmwareBusy = "";
+                root.firmwareFailed = true;
+                root.firmwareNote = "Couldn't start the firmware update. Try again when you're ready.";
+            }
+        }
+    }
+    Process {
+        id: fwWatcher
+        command: [Paths.bin + "/kuwai-job", "status", "firmware"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const job = Jobs.parse(text);
+                if (Jobs.running(job)) { root.firmwareBusy = job.label; fwAgain.restart(); return; }
+                root.firmwareBusy = "";
+                if (!Jobs.unseen(job)) return;
+                const out = Firmware.outcome(job, root.firmware);
+                root.firmwareNote = out.note;
+                root.firmwareFailed = !out.ok;
+                root.firmwareRestart = out.restart;
+                fwAck.running = true;
+                root.checkFirmware(true);
+            }
+        }
+    }
+    Timer { id: fwAgain; interval: 1000; onTriggered: root.watchFirmware() }
+    Process { id: fwAck; command: [Paths.bin + "/kuwai-job", "ack", "firmware"] }
     // Packages changed outside the panel (sysup or paru in a terminal, pacman
     // by hand): check again, so the list isn't the one from before. pacman's
     // local and sync folders change on every transaction and sync; a stat
@@ -394,8 +461,18 @@ Singleton {
     readonly property int chosenCount: (includeRepo ? repoLive.length : 0) + chosenAur.length + chosenFlatpak.length
     readonly property int runnableCount: repoLive.length + (aurReadOnly ? 0 : aurLive.length) + flatpak.length
     readonly property int waitingReview: aurReadOnly ? 0 : aurLive.filter(p => !selectable(p.name)).length
-    readonly property bool lowPower: !!(data && data.power && !data.power.ac && data.power.battery !== null && data.power.battery < 30)
+    readonly property bool checkedLowPower: !!(data && data.power && !data.power.ac && data.power.battery !== null && data.power.battery < 30)
+    readonly property bool lowPower: Battery.info.kind !== "none" ? Battery.info.kind === "battery" && Battery.info.pct < 30 : checkedLowPower
     readonly property bool lowSpace: !!(data && data.freeBytes < 3 * Sizes.GB)
+    readonly property var preflightBlockers: Preflight.blockers({ lowSpace: lowSpace, lowPower: lowPower })
+    readonly property bool blocked: preflightBlockers.length > 0
+    readonly property string blockedLine: Preflight.blockedLine(preflightBlockers)
+    readonly property var preflightNotes: total > 0 ? Preflight.notes({
+        news: manualNews,
+        handedOff: handedOff && repo.length > 0,
+        systemName: Omarchy.label,
+        kernel: !!(data && data.kernel) && includeRepo
+    }) : []
 
     property bool running: false
     // True for a run this process started, or a rejoined one that reported
@@ -420,7 +497,7 @@ Singleton {
     property var plan: ({ repo: false, aur: [], flatpak: [], add: [], remove: [] })
 
     function run() {
-        if (running || chosenCount === 0 || lowSpace) return;
+        if (running || chosenCount === 0 || blocked) return;
         plan = { repo: includeRepo && repoLive.length > 0, aur: chosenAur.slice(), flatpak: chosenFlatpak.slice(), add: [], remove: [] };
         const args = [bin, "start"];
         if (plan.repo) args.push("--repo");
@@ -434,7 +511,7 @@ Singleton {
     // Everything, now: Arch, every AUR package at its newest commit without a
     // review (for this run only; you chose it), every Flatpak app.
     function runAll() {
-        if (running || runnableCount === 0 || lowSpace) return;
+        if (running || runnableCount === 0 || blocked) return;
         plan = { repo: repoLive.length > 0, aur: aurReadOnly ? [] : aurLive.map(p => p.name), flatpak: flatpak.map(p => p.id), add: [], remove: [] };
         if (!plan.repo && !plan.aur.length && !plan.flatpak.length) return;
         const args = [bin, "start"];

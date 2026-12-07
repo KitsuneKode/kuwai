@@ -20,7 +20,7 @@ is held), `pending` that nothing has been counted for this folder yet.
 `reclaimable` counts only safe and caution items; dangerous and blocked are
 shown as `protected`, never as space you can have. A project whose last
 activity sweep could not read is not called idle (unknown is not idle).
-Read-only: nothing is deleted or changed outside the cache file (0600; it holds
+Read-only (but --clean): nothing is deleted or changed outside the cache file (0600; it holds
 project names and paths, kept on this machine).
 
   kuwai-sweep                  the last answer (+ a background refresh if stale)
@@ -32,6 +32,10 @@ project names and paths, kept on this machine).
                               the window stays open only if sweep exits with an error
   kuwai-sweep --open DIR --wait  the same, returning when the window closes (the shell runs
                               it as a `kuwai-job`, so what you delete there survives the shell)
+  kuwai-sweep --clean DIR      `sweep clean DIR --trash --yes --json`: moves DIR's build folders
+                              into its own .sweep-trash-<ts>/ (nothing is deleted), printing one
+                              line {"ok","moved","failed","bytes","interrupted","why"}. DIR must be
+                              a folder under the root; the shell runs it as a `kuwai-job`.
 """
 import fcntl
 import json
@@ -363,6 +367,62 @@ def open_review(d: str, wait: bool = False) -> int:
     return 0
 
 
+CLEAN_TIMEOUT_S = 900
+
+
+def inside(root: str, d: str) -> bool:
+    r = os.path.realpath(root)
+    p = os.path.realpath(d)
+    try:
+        return p != r and os.path.commonpath([r, p]) == r
+    except ValueError:
+        return False
+
+
+def clean_argv(exe: str, d: str) -> list[str]:
+    return [exe, "clean", d, "--trash", "--yes", "--json"]
+
+
+def clean_summary(out: bytes | str | None, code: int) -> dict:
+    try:
+        o = json.loads(out or b"")
+    except (ValueError, TypeError):
+        o = None
+    if not isinstance(o, dict):
+        return {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": False, "why": "refused" if code else "unreadable"}
+    def count(k: str) -> int:
+        v = o.get(k)
+        return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else 0
+    moved, failed = count("deletedCount"), count("failedCount")
+    interrupted = o.get("interrupted") is True
+    ok = code == 0 and failed == 0 and not interrupted
+    return {"ok": ok, "moved": moved, "failed": failed, "bytes": count("totalBytesFreed"), "interrupted": interrupted,
+            "why": "" if ok else "interrupted" if interrupted else "failed" if failed else "refused"}
+
+
+def clean(d: str, root: str) -> int:
+    exe = find_sweep()
+    target = os.path.realpath(os.path.expanduser(d))
+    if not exe:
+        res = {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": False, "why": "missing"}
+    elif not os.path.isdir(target) or not inside(root, target):
+        res = {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": False, "why": "outside"}
+    else:
+        cmd = clean_argv(exe, target)
+        if shutil.which("ionice"):
+            cmd = ["ionice", "-c3", *cmd]
+        try:
+            p = subprocess.run(cmd, cwd=target, stdin=subprocess.DEVNULL, capture_output=True, timeout=CLEAN_TIMEOUT_S,
+                               check=False, preexec_fn=lambda: os.nice(10))
+            res = clean_summary(p.stdout, p.returncode)
+        except subprocess.TimeoutExpired:
+            res = {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": True, "why": "interrupted"}
+        except (OSError, subprocess.SubprocessError):
+            res = {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": False, "why": "missing"}
+    print(json.dumps(res, separators=(",", ":")))
+    return 0 if res["ok"] else 1
+
+
 def main(argv: list[str]) -> int:
     root = os.environ.get("KUWAI_SWEEP_ROOT") or str(Path.home() / "Projects")
     args = list(argv)
@@ -384,6 +444,12 @@ def main(argv: list[str]) -> int:
         target = args[i + 1] if i + 1 < len(args) and not args[i + 1].startswith("--") else root
         return open_review(os.path.realpath(os.path.expanduser(target)), "--wait" in args)
     root = os.path.realpath(os.path.expanduser(root))
+    if "--clean" in args:
+        i = args.index("--clean")
+        if i + 1 >= len(args) or args[i + 1].startswith("--"):
+            print("kuwai-sweep: --clean takes a folder", file=sys.stderr)
+            return 2
+        return clean(args[i + 1], root)
     cache = state_dir() / "sweep-status.json"
     if "--refresh" in args:
         data = refresh(root, cache) or read_cache(cache) or {"alive": find_sweep() is not None, "pending": True}

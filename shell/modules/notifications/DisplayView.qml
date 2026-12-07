@@ -69,6 +69,13 @@ Item {
         function onCenterModuleChanged() { if (Notifs.centerModule && view.shown) { view.module = view.validModule(Notifs.centerModule); Notifs.centerModule = ""; } }
     }
     function selectFirst() {}
+    property bool quietFocus: false
+    function focusFirst() {
+        quietFocus = true;
+        const done = keys.enter(true);
+        quietFocus = false;
+        return done;
+    }
     // Esc: the password field, then the network list, then (false) close.
     function back() {
         if (wifiOpen && wifiList.back()) return true;
@@ -633,6 +640,6 @@ Item {
     component Tile: ControlTile {
         id: t
         width: (view.width - 8 * (view.tileCols - 1)) / view.tileCols
-        onTip: (shown, text) => view.center.tip(t, shown, text)
+        onTip: (shown, text) => { if (!(shown && view.quietFocus)) view.center.tip(t, shown, text); }
     }
 }

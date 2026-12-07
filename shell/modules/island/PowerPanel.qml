@@ -45,9 +45,14 @@ FocusScope {
 
     implicitWidth: Theme.panelM
     // As tall as its tiles and hint (they grow with Text size; it was 236).
-    implicitHeight: row.y + row.height + Theme.s5 + hint.implicitHeight + 18
+    implicitHeight: row.y + row.height + (limitRow.visible ? Theme.s4 + limitRow.height : 0) + Theme.s5 + hint.implicitHeight + 18
     property real widestLabel: 0
-    Component.onCompleted: forceActiveFocus()
+    readonly property bool limitShown: Battery.present && Battery.limit.supported
+    readonly property int limitAt: actions.length
+    property int lastTile: 0
+    onCurrentChanged: if (current < actions.length) lastTile = current
+    onLimitShownChanged: if (!limitShown && current === limitAt) current = lastTile
+    Component.onCompleted: { forceActiveFocus(); Battery.readLimit(); }
     onVisibleChanged: if (visible) forceActiveFocus()
 
     function run(i) {
@@ -59,6 +64,7 @@ FocusScope {
 
     function press(i) {
         current = i;
+        if (i === limitAt) { Battery.setLimit(!Battery.limit.enabled); return; }
         if (!actions[i].hold) { run(i); return; }
         holding = i;
         release.stop();
@@ -83,7 +89,9 @@ FocusScope {
         Island.noteKey();
         const k = event.key;
         if (event.isAutoRepeat) { event.accepted = true; return; }
-        if (k === Qt.Key_Left || k === Qt.Key_Backtab) current = (current + actions.length - 1) % actions.length;
+        if (current === limitAt && (k === Qt.Key_Up || k === Qt.Key_Left || k === Qt.Key_Right || k === Qt.Key_Tab || k === Qt.Key_Backtab)) current = lastTile;
+        else if (k === Qt.Key_Down && limitShown && current + row.columns >= actions.length) current = limitAt;
+        else if (k === Qt.Key_Left || k === Qt.Key_Backtab) current = (current + actions.length - 1) % actions.length;
         else if (k === Qt.Key_Right || k === Qt.Key_Tab) current = (current + 1) % actions.length;
         else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) press(current);
         else if (k >= Qt.Key_1 && k <= Qt.Key_6) current = k - Qt.Key_1;
@@ -214,10 +222,69 @@ FocusScope {
         }
     }
 
+    Item {
+        id: limitRow
+        visible: power.limitShown
+        readonly property bool on: power.current === power.limitAt
+        x: Theme.s5
+        y: row.y + row.height + Theme.s4
+        width: power.width - Theme.s5 * 2
+        height: Math.max(Theme.sp(52), limitText.implicitHeight + Theme.s3 * 2)
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.r3
+            color: limitRow.on ? Theme.wash(3) : limitArea.containsMouse ? Theme.tileHover : Theme.tileRest
+            border.width: limitRow.on ? 1 : 0
+            border.color: Theme.edge(3)
+            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+        }
+        Icon {
+            id: limitIcon
+            x: Theme.s4
+            anchors.verticalCenter: parent.verticalCenter
+            name: "battery-charging"
+            size: Theme.sp(Theme.glyphM)
+            color: Theme.textSecondary
+        }
+        Column {
+            id: limitText
+            anchors { left: limitIcon.right; leftMargin: Theme.s3; right: limitSwitch.left; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+            spacing: 1
+            Label { width: parent.width; wrapMode: Text.Wrap; text: Tr.t("Limit charge to 80%"); size: Theme.tBody; weight: Theme.wMedium }
+            Label { width: parent.width; wrapMode: Text.Wrap; text: Tr.t(Battery.limitDetail); size: Theme.tFootnote; color: Theme.textTertiary }
+        }
+        Toggle {
+            id: limitSwitch
+            anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+            on: Battery.limit.enabled
+            enabled: !Battery.limitBusy
+            label: Tr.t("Limit charge to 80%")
+            onToggled: { power.current = power.limitAt; Battery.setLimit(!Battery.limit.enabled); }
+        }
+        MouseArea {
+            id: limitArea
+            z: -1
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onPositionChanged: power.current = power.limitAt
+            onClicked: power.press(power.limitAt)
+        }
+        FocusRing { focusOf: power; visible: shown && limitRow.on; cornerRadius: Theme.r3 }
+        Accessible.role: Accessible.CheckBox
+        Accessible.selected: limitRow.on
+        Accessible.name: Tr.t("Limit charge to 80%")
+        Accessible.description: Tr.t(Battery.limitDetail)
+        Accessible.checkable: true
+        Accessible.checked: Battery.limit.enabled
+        Accessible.onToggleAction: power.press(power.limitAt)
+        Accessible.onPressAction: power.press(power.limitAt)
+    }
+
     Label {
         id: hint
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 18 }
-        readonly property var a: power.actions[power.current]
+        readonly property var a: power.current === power.limitAt ? { hint: Tr.t("Press ↵ to switch") } : power.actions[power.current]
         text: a.hint
         size: Theme.tSub
         color: power.holding >= 0 ? Theme.textPrimary : Theme.textTertiary

@@ -51,33 +51,13 @@ Singleton {
     readonly property int idleProjects: counted ? summary.idleProjects : 0
     readonly property string scanRoot: summary.root || configuredRoot
     readonly property var apply: Contract.activeApply(applyRaw, now, bootId)
-    readonly property var receipt: Contract.receipt(receiptRaw, now, dismissedId)
+    property var cleanRaw: null
+    readonly property var receipt: Contract.newer(Contract.receipt(receiptRaw, now, dismissedId), Contract.receipt(cleanRaw, now, dismissedId))
     readonly property string panelJson: JSON.stringify(Contract.toPanel(summary, {
         nowMs: now, onBattery: onBattery, scanning: scanning, installed: installed, apply: apply,
-        receipt: receipt, copied: copied, reviewing: reviewing, markOff: !Settings.sweepMark }))
+        receipt: receipt, copied: copied, reviewing: reviewing, markOff: !Settings.sweepMark,
+        cleaning: cleaning ? { name: cleaningName } : null }))
     readonly property var panel: JSON.parse(panelJson)
-    readonly property var spacePanel: {
-        const free = Updates.data && Updates.data.freeBytes > 0 ? Updates.data.freeBytes : 0;
-        const rows = [];
-        if (counted && summary.reclaimable > 0)
-            rows.push({ id: "reclaim", title: "Project build artefacts", meta: Sizes.bytes(summary.reclaimable), actionId: "reviewProject" });
-        if (counted && summary.idleBytes > 0)
-            rows.push({ id: "idle", title: "Idle projects (" + summary.idleDays + "+ days)", meta: Sizes.bytes(summary.idleBytes), actionId: "reviewProject" });
-        const hasInfo = free > 0 || rows.length > 0;
-        return {
-            kuwaiPanelSchema: Contract.SCHEMA,
-            id: "sweep-space",
-            title: "Disk space",
-            state: !alive ? "not_installed" : hasInfo ? "ready" : "empty",
-            hero: free > 0 ? { value: Sizes.bytes(free), label: "free on disk", detail: counted && summary.reclaimable > 0 ? Sizes.bytes(summary.reclaimable) + " reclaimable in projects" : "", tone: free < 15 * Sizes.GB ? "warn" : "neutral" } : null,
-            rows: rows,
-            rowsLabel: rows.length ? "Reclaimable" : "",
-            empty: !alive ? panel.empty : !hasInfo ? { icon: "hard-drive", title: "Disk space ready", detail: "Open Sweep to inspect folders and reclaimable caches across your drive." } : null,
-            primaryAction: alive ? { id: "reviewProject", label: reviewing ? "Review open in Sweep" : "Review in Sweep" } : panel.primaryAction,
-            footnote: ""
-        };
-    }
-
     readonly property real minBytes: Settings.sweepMinGB * Sizes.GB
     readonly property bool worth: enabled && counted && Model.worthMark(idleBytes, minBytes)
     property var viewedBytes: null
@@ -85,7 +65,7 @@ Singleton {
     readonly property bool fresh: worth && viewedRead && Model.isFresh(idleBytes, viewedBytes, minBytes)
     readonly property string compact: Model.compact(idleBytes)
     readonly property string tip: Model.long(idleBytes) + " in " + idleProjects + (idleProjects === 1 ? " idle project" : " idle projects")
-        + "\nRest on it or click for which · review them in Sweep from there"
+        + "\nRest on it or click to see which · hold one to clean it"
 
     function json(text) {
         const t = String(text || "");
@@ -302,6 +282,7 @@ Singleton {
         if (it.intent === "openSettings") { Qt.callLater(() => Island.open("settings", Island.screen, "key")); return false; }
         if (it.intent === "openHelp") { Apps.open(Contract.HELP_URL); return true; }
         if (it.intent === "openUrl") { if (Links.safeLink(it.url)) Apps.open(it.url); return true; }
+        if (it.intent === "trashProject") { clean(rowId); return false; }
         dismissReceipt();
         openUi(Contract.reviewDir(summary, rowId, home));
         return true;
@@ -321,7 +302,54 @@ Singleton {
         reviewStart.command = [Paths.bin + "/kuwai-job", "start", "sweep", "review", "--"].concat(cmd);
         reviewStart.running = true;
     }
-    Component.onCompleted: { makeRuntime.running = true; watchReview(); }
+    Component.onCompleted: { makeRuntime.running = true; watchReview(); watchClean(); }
+
+    property var cleanJob: null
+    property bool cleanStarting: false
+    property string cleanPending: ""
+    readonly property bool cleaning: cleanStarting || Jobs.running(cleanJob)
+    readonly property string cleaningName: cleanStarting ? cleanPending : cleanJob ? Contract.cleanName(cleanJob.label) : ""
+    function watchClean() { if (!cleanProbe.running) cleanProbe.running = true; }
+    function clean(rowId) {
+        markViewed();
+        if (cleaning) return;
+        const target = Contract.cleanTarget(summary, rowId);
+        if (!target) return;
+        dismissReceipt();
+        cleanStarting = true;
+        cleanPending = target.name;
+        cleanStart.command = Contract.cleanArgv(bin, Paths.bin + "/kuwai-job", scanRoot, target);
+        cleanStart.running = true;
+    }
+    Process {
+        id: cleanStart
+        stdout: StdioCollector {
+            onStreamFinished: { root.cleanStarting = false; root.watchClean(); }
+        }
+    }
+    FileView {
+        path: root.stateDir + "/jobs/" + Contract.CLEAN_KIND + ".json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: root.watchClean()
+    }
+    Process {
+        id: cleanProbe
+        command: [Paths.bin + "/kuwai-job", "status", Contract.CLEAN_KIND]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.cleanJob = Jobs.parse(text);
+                if (Jobs.running(root.cleanJob) || !Jobs.unseen(root.cleanJob)) return;
+                root.now = Date.now();
+                root.cleanRaw = Contract.cleanReceipt(root.cleanJob, root.now);
+                cleanAck.command = [Paths.bin + "/kuwai-job", "ack", Contract.CLEAN_KIND, root.cleanJob.id];
+                cleanAck.running = true;
+                root.manualNext = true;
+                if (!probe.running) probe.running = true;
+            }
+        }
+    }
+    Process { id: cleanAck }
     Process {
         id: reviewStart
         stdout: StdioCollector {

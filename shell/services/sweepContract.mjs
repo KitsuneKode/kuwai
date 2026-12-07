@@ -8,7 +8,9 @@ export const QUIET_MS = 30 * 60000;
 export const STALE_MS = 60 * 60000;
 export const APPLY_LIVE_MS = 30000;
 export const RECEIPT_MS = 24 * 3600000;
-export const SAFETY = "Nothing is deleted from here. Sweep asks before it removes anything.";
+export const SAFETY = "Cleaning moves build folders into a Sweep trash folder inside the project. Nothing is deleted from here.";
+export const CLEAN_KIND = "sweep-clean";
+export const HOLD_LABEL = "Hold to clean";
 
 const ERRORS = ["not_installed", "engine_missing", "permission_denied", "target_missing", "timeout", "scan_failed", "schema_mismatch"];
 const COSTS = { cache: "Caches", install: "Installs", build: "Builds", custom: "Opt-in" };
@@ -287,12 +289,74 @@ export function receipt(raw, nowMs, dismissedId) {
     if (!id || id === dismissedId) return null;
     const at = when(r.completedAt);
     if (!at || nowMs - at >= RECEIPT_MS || at - nowMs > 60000) return null;
-    const trash = r.mode === "trash";
+    const trash = r.mode === "trash" || r.mode === "aside";
     const done = Math.round(num(r.deletedCount));
     const failed = Math.round(num(r.failedCount));
     const skipped = Math.round(num(r.unattemptedCount));
     const moved = trash ? num(r.totalBytesMoved) || num(r.totalBytes) : num(r.totalBytesFreed);
-    return { id, mode: trash ? "trash" : "delete", done, failed, skipped, stopped: r.stopped === true, bytes: moved };
+    return { id, mode: r.mode === "aside" ? "aside" : trash ? "trash" : "delete", done, failed, skipped, stopped: r.stopped === true, bytes: moved,
+        what: str(r.what, 120), why: r.mode === "aside" ? str(r.why, 24) : "", at };
+}
+
+/**
+ * @param {ReturnType<typeof receipt>} a
+ * @param {ReturnType<typeof receipt>} b
+ */
+export function newer(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    return b.at > a.at ? b : a;
+}
+
+/**
+ * @param {{ state: string, id: string, label: string, code: number, result: any }} job
+ * @param {number} nowMs
+ */
+export function cleanReceipt(job, nowMs) {
+    if (!job || (job.state !== "done" && job.state !== "lost") || !job.id) return null;
+    const r = isObj(job.result) ? job.result : {};
+    const lost = job.state === "lost";
+    const ok = !lost && job.code === 0 && r.ok === true;
+    return { receiptVersion: 1, id: "clean-" + str(job.id, 32), completedAt: nowMs, mode: "aside", what: cleanName(job.label),
+        deletedCount: num(r.moved), failedCount: num(r.failed), totalBytesMoved: num(r.bytes),
+        stopped: lost || r.interrupted === true, why: ok ? "" : lost || r.interrupted === true ? "interrupted" : str(r.why, 24) || "refused" };
+}
+
+/** @param {unknown} name */
+export function cleanLabel(name) {
+    return "clean:" + str(name, 120);
+}
+
+/** @param {unknown} label */
+export function cleanName(label) {
+    const l = str(label, 200);
+    return l.startsWith("clean:") ? l.slice(6) : "";
+}
+
+/**
+ * @param {Summary} s
+ * @param {string} rowId
+ * @returns {{ dir: string, name: string } | null}
+ */
+export function cleanTarget(s, rowId) {
+    const m = /^p(\d{1,2})$/.exec(String(rowId || ""));
+    const p = m ? s.projects[Number(m[1])] : null;
+    if (!p || !p.path || !(p.idleDays >= s.idleDays)) return null;
+    const dir = p.path;
+    const root = String(s.root || "").replace(/\/+$/, "");
+    if (!dir.startsWith("/") || CONTROL.test(dir) || /(^|\/)\.\.?(\/|$)/.test(dir)) return null;
+    if (root && !dir.startsWith(root + "/")) return null;
+    return { dir, name: p.name || dir.slice(dir.lastIndexOf("/") + 1) };
+}
+
+/**
+ * @param {string} bin
+ * @param {string} job
+ * @param {string} root
+ * @param {{ dir: string, name: string }} target
+ */
+export function cleanArgv(bin, job, root, target) {
+    return [job, "start", CLEAN_KIND, cleanLabel(target.name), "--", bin, "--root", root, "--clean", target.dir];
 }
 
 /**
@@ -304,6 +368,7 @@ function count(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
 /** @param {{ mode: string, done: number, failed: number, skipped: number, stopped: boolean, bytes: number }} r */
 export function receiptNotice(r) {
+    if (r.mode === "aside") return asideNotice(r);
     const trash = r.mode === "trash";
     const what = r.bytes > 0 ? bytes(r.bytes) : count(r.done, "item", "items");
     const head = trash ? "Moved " + what + " to the Trash" : r.bytes > 0 ? "Freed " + what : "Removed " + what;
@@ -316,6 +381,26 @@ export function receiptNotice(r) {
     return { tone: "good", title: head,
         detail: trash ? count(r.done, "item is", "items are") + " in the Trash. The space comes back when you empty it." : count(r.done, "item", "items") + " removed.",
         actionId: "", actionLabel: "" };
+}
+
+/** @param {{ done: number, failed: number, stopped: boolean, bytes: number, what?: string, why?: string }} r */
+function asideNotice(r) {
+    const name = r.what || "the project";
+    if (r.why === "missing") return { tone: "bad", title: "Couldn't clean " + name, detail: "Sweep isn't installed any more.", actionId: "", actionLabel: "" };
+    if (r.why === "outside") return { tone: "warn", title: "Couldn't clean " + name, detail: "It isn't in your projects folder any more.", actionId: "refresh", actionLabel: "Count again" };
+    const what = r.bytes > 0 ? bytes(r.bytes) : count(r.done, "folder", "folders");
+    if (r.done === 0 && (r.why || r.failed > 0 || r.stopped)) {
+        return { tone: "warn", title: "Couldn't clean " + name,
+            detail: r.stopped ? "The clean stopped before it moved anything." : "Sweep wants a closer look first. Open it in Sweep to choose what goes.",
+            actionId: "reviewProject", actionLabel: "Open in Sweep" };
+    }
+    if (r.failed > 0 || r.stopped) {
+        const left = r.failed > 0 ? count(r.failed, "folder stayed", "folders stayed") : "it stopped early";
+        return { tone: "warn", title: "Moved " + what + " out of " + name + " · " + left,
+            detail: "Look at what's left in Sweep.", actionId: "reviewProject", actionLabel: "Open in Sweep" };
+    }
+    return { tone: "good", title: "Moved " + what + " out of " + name,
+        detail: "It waits in a Sweep trash folder inside the project until you empty it in Sweep.", actionId: "", actionLabel: "" };
 }
 
 /** @param {string} code */
@@ -364,7 +449,7 @@ function buckets(parts) {
 
 /**
  * @typedef {{ nowMs: number, onBattery: boolean, scanning: boolean, installed: boolean | null, apply: ReturnType<typeof activeApply>,
- *   receipt: ReturnType<typeof receipt>, copied: boolean, reviewing: boolean, markOff: boolean }} Context
+ *   receipt: ReturnType<typeof receipt>, copied: boolean, reviewing: boolean, markOff: boolean, cleaning?: { name: string } | null }} Context
  */
 
 /**
@@ -393,6 +478,13 @@ export function toPanel(s, c) {
             detail: a.failed ? count(a.failed, "item stayed", "items stayed") : "" };
         if (a.total) p.visualization = { type: "meter", total: a.total, label: "Progress", buckets: [{ id: "done", label: "Done", value: Math.min(a.done, a.total), detail: a.done + " of " + a.total, tone: "info" }] };
         p.footnote = "Running in your Sweep terminal. Stop it there if you need to.";
+        return p;
+    }
+    if (c.cleaning) {
+        p.state = "busy";
+        p.hero = { value: "Cleaning", tone: "info", label: c.cleaning.name.length > 80 ? c.cleaning.name.slice(0, 79) + "…" : c.cleaning.name,
+            detail: "Moving its build folders into a Sweep trash folder in the project" };
+        p.footnote = "It carries on if you close the island.";
         return p;
     }
     const known = counted(s);
@@ -427,7 +519,8 @@ export function toPanel(s, c) {
     p.rows = s.projects.slice(0, MAX_ROWS).map((pr, i) => {
         const rawTitle = (pr.repo ? pr.repo + " › " : "") + pr.name;
         const title = rawTitle.length > 120 ? rawTitle.slice(0, 119).trim() + "…" : rawTitle;
-        return { id: "p" + i, title, meta: idleText(pr.idleDays) + " · " + bytes(pr.bytes), actionId: "reviewProject" };
+        const row = { id: "p" + i, title, meta: idleText(pr.idleDays) + " · " + bytes(pr.bytes), actionId: "reviewProject" };
+        return cleanTarget(s, row.id) ? Object.assign(row, { holdId: "trashProject", holdLabel: HOLD_LABEL }) : row;
     });
     if (p.rows.length) p.rowsLabel = "Largest";
     if (!p.hero && !p.rows.length) {
@@ -445,7 +538,7 @@ export function toPanel(s, c) {
     } else if (s.partial) {
         p.notice = { tone: "info", title: "Some folders couldn't be read", detail: "The totals leave them out." };
     }
-    if (p.state !== "empty") p.primaryAction = { id: "reviewProject", label: c.reviewing ? "Review open in Sweep" : "Review in Sweep" };
+    if (p.state !== "empty") p.primaryAction = { id: "reviewProject", label: c.reviewing ? "Sweep is open" : "Open in Sweep" };
     const foot = [scanning ? "counting again…" : "counted " + agoText(s.checkedAt, c.nowMs), s.protectedCount > 0 ? s.protectedCount + " protected" : ""]
         .filter(x => x).join(" · ");
     p.footnote = (foot ? foot.charAt(0).toUpperCase() + foot.slice(1) + "." : "") + (c.markOff ? " Idle projects mark is off in Settings → Island." : "");

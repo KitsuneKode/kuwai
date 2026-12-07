@@ -74,7 +74,6 @@ shell/modules/island/MediaPanel.qml#artArea:MouseArea:1 # Enter or G goes to the
 shell/modules/island/MediaPanel.qml#ctxArea:MouseArea:1 # L loves the song or copies the link
 shell/modules/island/MediaPanel.qml#trackArea:MouseArea:1 # Left and Right seek (Shift for 30 s)
 shell/modules/island/NotifPeek.qml#copy:TapHandler:1 # Down opens it, as the tap does
-shell/modules/island/SettingsPanel.qml#clearArea:MouseArea:1 # Esc clears the search
 shell/modules/island/ThemePanel.qml#card:MouseArea:1 # F favourites the chosen theme
 shell/modules/island/TrayRow.qml#area:MouseArea:1 # tray icons have no keyboard path yet (see the report)
 shell/modules/island/UpdatesPanel.qml#aurCheck:TapHandler:1 # the row is the Tab stop; Space includes or leaves it out
@@ -83,7 +82,7 @@ shell/modules/lock/PasswordPill.qml#goPress:MouseArea:1 # Enter submits
 shell/modules/notes/NoteEditor.qml#list:TapHandler:1 # Notes: owned by another job, not audited here
 shell/modules/notes/NotesPanel.qml#grabArea:MouseArea:1 # Notes: owned by another job, not audited here
 shell/modules/notes/SlashMenu.qml#entry:MouseArea:1 # Notes: owned by another job, not audited here
-shell/modules/notifications/CenterContent.qml#clearQueryArea:MouseArea:1 # Esc clears the search
+shell/components/ui/SearchField.qml#clearArea:MouseArea:1 # Esc clears the search
 shell/modules/notifications/CenterContent.qml#helpArea:MouseArea:1 # ? or F1 opens the shortcuts
 shell/modules/notifications/CenterGroup.qml#clearArea:MouseArea:1 # the row menu (Menu or Shift+F10) clears the app
 shell/modules/notifications/CenterGroup.qml#lessArea:MouseArea:1 # Left folds the group, Right opens it

@@ -111,3 +111,17 @@ test('kuwai state lines: the last value of a key wins', () => {
   expect(P.stateValue('gpu_leakfix=off\n', 'gpu')).toBe('');
   expect(P.stateValue('', 'gpu')).toBe('');
 });
+
+test('the 80% charge limit is read from the helper, and only shown when the hardware has one', () => {
+  expect(P.limitStatus('{"supported": true, "enabled": true, "once": false, "path": "/sys/x"}')).toEqual({ supported: true, enabled: true, once: false });
+  expect(P.limitStatus('{"supported": true, "enabled": false, "once": true}')).toEqual({ supported: true, enabled: false, once: true });
+  expect(P.limitStatus('{"supported": true, "enabled": true, "once": true}').once).toBe(false);
+  expect(P.limitStatus('{"supported": false, "enabled": false, "once": false}').supported).toBe(false);
+  expect(P.limitStatus('{"supported": "yes", "enabled": true}').supported).toBe(false);
+  expect(P.limitStatus('unsupported').supported).toBe(false);
+  expect(P.limitStatus('').supported).toBe(false);
+  expect(P.limitStatus(null).supported).toBe(false);
+  expect(P.limitDetail({ supported: true, enabled: true, once: false })).toMatch(/80%/);
+  expect(P.limitDetail({ supported: true, enabled: false, once: true })).toMatch(/full this time/);
+  expect(P.limitDetail({ supported: true, enabled: false, once: false })).toBe('Charges to 100%');
+});

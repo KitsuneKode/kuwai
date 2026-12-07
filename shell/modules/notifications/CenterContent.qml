@@ -15,7 +15,7 @@ Item {
     property bool hosting: false
 
     // For Center: the pieces it resets, focuses and asks for keys.
-    readonly property alias search: search
+    readonly property Item search: searchBox.input
     readonly property alias sheet: sheet
     readonly property alias tabs: tabs
     readonly property alias notifications: notifications
@@ -123,8 +123,7 @@ Item {
         }
     }
 
-    // ── Search ───────────────────────────────────────────────────────────
-    Rectangle {
+    Ui.SearchField {
         id: searchBox
         anchors { left: parent.left; right: parent.right; top: header.bottom; margins: content.inset; topMargin: Theme.s3 * reveal }
         readonly property bool want: !content.searchTucked
@@ -135,136 +134,56 @@ Item {
             else reveal = want ? 1 : 0;
         }
         NumberAnimation { id: revealAnim; target: searchBox; property: "reveal"; from: 0; to: 1; duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-        height: Theme.sp(36) * reveal
+        height: implicitHeight * reveal
         opacity: reveal
         clip: true
-        radius: Theme.r2
-        color: Theme.wash(search.activeFocus ? 2 : 1)
-        border.width: 1
-        // Focused: a soft white edge, not the accent (that means "where you are").
-        border.color: search.activeFocus ? Theme.edge(3) : Theme.edge(0)
-        Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-        Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
-
-        Icon {
-            id: searchGlyph
-            anchors.left: parent.left
-            anchors.leftMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            name: "magnifying-glass"
-            size: Theme.sp(Theme.glyphS)
-            color: Theme.textTertiary
+        focus: true
+        tabbable: !content.searchTucked
+        placeholder: ({ notifications: "Search notifications", sound: "Search sound", controls: "Search controls" })[content.center.tab] || "Search"
+        onTextChanged: {
+            content.center.query = text;
+            Qt.callLater(() => content.currentView().selectFirst());
         }
-
-        TextInput {
-            id: search
-            anchors { left: searchGlyph.right; right: clearSearch.left; top: parent.top; bottom: parent.bottom; leftMargin: 9; rightMargin: 6 }
-            focus: true
-            activeFocusOnTab: !content.searchTucked
-            readonly property string hint: ({ notifications: "Search notifications", sound: "Search sound", controls: "Search controls" })[content.center.tab] || "Search"
-            Accessible.role: Accessible.EditableText
-            Accessible.name: hint
-            verticalAlignment: TextInput.AlignVCenter
-            onTextChanged: {
-                content.center.query = text;
-                Qt.callLater(() => content.currentView().selectFirst());
-            }
-            color: Theme.textPrimary
-            selectionColor: Qt.alpha(Theme.accent, 0.45)
-            selectedTextColor: Theme.textPrimary
-            font.family: Theme.fontText
-            readonly property int px: Math.round(Theme.tBody * Theme.textScale)
-            font.pixelSize: px
-            font.variableAxes: ({ "opsz": Theme.opszFor(px), "wght": Theme.wRegular })
-            font.letterSpacing: Theme.tracking(px, false)
-            renderType: Text.NativeRendering
-            cursorDelegate: SpringCaret {}
-            clip: true
-
-            Label {
-                visible: search.text === ""
-                width: parent.width
-                elide: Text.ElideRight
-                anchors.verticalCenter: parent.verticalCenter
-                text: search.hint
-                size: Theme.tBody
-                color: Theme.textTertiary
-            }
-
-            Keys.onPressed: event => {
-                const k = event.key;
-                if ([Qt.Key_Up, Qt.Key_Down, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Delete].indexOf(k) >= 0
-                    || (k === Qt.Key_Backspace && search.text === ""))
-                    content.usedKeys = true;
-                const ctrl = event.modifiers & Qt.ControlModifier;
-                const alt = event.modifiers & Qt.AltModifier;
-                const shift = event.modifiers & Qt.ShiftModifier;
-                if ((ctrl && k === Qt.Key_F) || (k === Qt.Key_Slash && !ctrl && content.searchTucked)) {
-                    content.openSearch();
-                    event.accepted = true;
-                    return;
-                }
-                const help = k === Qt.Key_F1 || (ctrl && k === Qt.Key_Slash)
-                          || (k === Qt.Key_Question && search.text === "");
-                if (help) {
-                    sheet.open = !sheet.open;
-                } else if (sheet.open && k === Qt.Key_Escape) {
-                    sheet.open = false;
-                } else if (sheet.open) {
-                    sheet.scroll(k);
-                } else if (ctrl && k === Qt.Key_D) {
-                    Notifs.toggleUserDnd();
-                } else if (ctrl && shift && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && content.center.tab === "notifications") {
-                    notifications.clearAll();
-                } else if (k === Qt.Key_Escape) {
-                    if (search.text !== "") search.text = "";
-                    else if (content.searchOpen && content.center.tab === "controls") content.searchOpen = false;
-                    else if (!content.currentView().back || !content.currentView().back())
-                        Notifs.centerBack();
-                } else if (ctrl && (k === Qt.Key_Tab || k === Qt.Key_Backtab)) {
-                    const n = content.order.length;
-                    const i = Math.max(0, content.order.indexOf(content.center.tab));
-                    Notifs.centerTab = content.order[(i + (k === Qt.Key_Backtab ? n - 1 : 1)) % n];
-                } else if (alt && k >= Qt.Key_1 && k < Qt.Key_1 + content.order.length) {
-                    Notifs.centerTab = content.order[k - Qt.Key_1];
-                } else if (!content.currentView().key(event, search.text === "")) {
-                    return;
-                }
+        onKeyPressed: event => {
+            const k = event.key;
+            if ([Qt.Key_Up, Qt.Key_Down, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Delete].indexOf(k) >= 0
+                || (k === Qt.Key_Backspace && search.text === ""))
+                content.usedKeys = true;
+            const ctrl = event.modifiers & Qt.ControlModifier;
+            const alt = event.modifiers & Qt.AltModifier;
+            const shift = event.modifiers & Qt.ShiftModifier;
+            if ((ctrl && k === Qt.Key_F) || (k === Qt.Key_Slash && !ctrl && content.searchTucked)) {
+                content.openSearch();
                 event.accepted = true;
+                return;
             }
-        }
-
-        Rectangle {
-            id: clearSearch
-            anchors.right: parent.right
-            anchors.rightMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            width: Theme.sp(20); height: width; radius: height / 2
-            opacity: search.text !== "" ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
-            color: clearQueryArea.containsMouse ? Theme.pillHover : Theme.pill
-            border.width: 1
-            border.color: clearQueryArea.containsMouse ? Theme.edge(2) : Theme.edge(1)
-            Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-            Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
-            Icon {
-                anchors.centerIn: parent
-                color: Theme.textPrimary
-                name: "x"
-                size: Theme.sp(Theme.tCaption)
+            const help = k === Qt.Key_F1 || (ctrl && k === Qt.Key_Slash)
+                      || (k === Qt.Key_Question && search.text === "");
+            if (help) {
+                sheet.open = !sheet.open;
+            } else if (sheet.open && k === Qt.Key_Escape) {
+                sheet.open = false;
+            } else if (sheet.open) {
+                sheet.scroll(k);
+            } else if (ctrl && k === Qt.Key_D) {
+                Notifs.toggleUserDnd();
+            } else if (ctrl && shift && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && content.center.tab === "notifications") {
+                notifications.clearAll();
+            } else if (k === Qt.Key_Escape) {
+                if (search.text !== "") return;
+                if (content.searchOpen && content.center.tab === "controls") content.searchOpen = false;
+                else if (!content.currentView().back || !content.currentView().back())
+                    Notifs.centerBack();
+            } else if (ctrl && (k === Qt.Key_Tab || k === Qt.Key_Backtab)) {
+                const n = content.order.length;
+                const i = Math.max(0, content.order.indexOf(content.center.tab));
+                Notifs.centerTab = content.order[(i + (k === Qt.Key_Backtab ? n - 1 : 1)) % n];
+            } else if (alt && k >= Qt.Key_1 && k < Qt.Key_1 + content.order.length) {
+                Notifs.centerTab = content.order[k - Qt.Key_1];
+            } else if (!content.currentView().key(event, search.text === "")) {
+                return;
             }
-            MouseArea {
-                id: clearQueryArea
-                anchors.fill: parent
-                anchors.margins: -Theme.s1
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: { search.text = ""; search.forceActiveFocus(); }
-            }
-            Accessible.role: Accessible.Button
-            Accessible.name: "Clear search"
-            Accessible.onPressAction: { search.text = ""; search.forceActiveFocus(); }
+            event.accepted = true;
         }
     }
 

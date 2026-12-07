@@ -18,6 +18,7 @@ FocusScope {
     readonly property bool loading: p.state === "loading"
     readonly property var vis: p.visualization
     readonly property var rows: p.rows
+    readonly property bool rowsHold: rows.some(r => r.holdId !== "")
 
     property int sel: -1
     property int focused: -1
@@ -70,7 +71,26 @@ FocusScope {
         reveal(flick, it.mapToItem(col, 0, 0).y + pad, it.height);
     }
     onSelChanged: Qt.callLater(showSel)
+    function holdKey(e) {
+        return (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && sel >= 0 && sel < rows.length && rows[sel].holdId !== "";
+    }
+    function holdPill(i) {
+        const it = i >= 0 ? rowsRep.itemAt(i) : null;
+        return it ? it.pill : null;
+    }
+    Keys.onReleased: e => {
+        if (!holdKey(e) || e.isAutoRepeat) return;
+        const h = holdPill(sel);
+        if (h) h.end();
+        e.accepted = true;
+    }
     Keys.onPressed: e => {
+        if (holdKey(e)) {
+            const h = holdPill(sel);
+            if (h && !e.isAutoRepeat) { keyboard = true; h.begin(); }
+            e.accepted = true;
+            return;
+        }
         const n = vis ? vis.buckets.length : 0;
         const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
         if (e.key === Qt.Key_Up && rows.length && sel === 0) { keyboard = true; sel = -1; }
@@ -262,19 +282,27 @@ FocusScope {
                         required property int index
                         width: list.width
                         readonly property bool acts: modelData.actionId !== ""
+                        readonly property bool holds: modelData.holdId !== ""
+                        readonly property alias pill: hold
+                        readonly property bool pillBelow: holds && Math.max(rowTitle.implicitWidth, rowMeta.implicitWidth) + Theme.s3 + hold.implicitWidth > width
+                        readonly property real lane: holds && !pillBelow ? hold.width + Theme.s3 : 0
+                        readonly property real textW: width - lane
                         readonly property string side: [modelData.badge, modelData.meta].filter(x => x).join(" · ")
-                        readonly property bool stack: rowTitle.implicitWidth + rowMeta.implicitWidth + Theme.s4 > width
-                        height: Math.max(Theme.sp(34), (stack ? rowTitle.implicitHeight + rowMeta.implicitHeight + 2 : Math.max(rowTitle.implicitHeight, rowMeta.implicitHeight))
-                            + (rowDetail.visible ? rowDetail.implicitHeight + 2 : 0) + Theme.s2 + (stack ? Theme.s1 : 0))
+                        readonly property bool stack: holds || rowTitle.implicitWidth + rowMeta.implicitWidth + Theme.s4 > width
+                        readonly property real textH: (stack ? rowTitle.implicitHeight + rowMeta.implicitHeight + 2 : Math.max(rowTitle.implicitHeight, rowMeta.implicitHeight))
+                            + (rowDetail.visible ? rowDetail.implicitHeight + 2 : 0)
+                        height: pillBelow ? textH + Theme.s1 + hold.height + Theme.s2 + Theme.s1
+                            : Math.max(Theme.sp(34), holds ? hold.height + Theme.s2 : 0, textH + Theme.s2 + (stack ? Theme.s1 : 0))
                         Accessible.role: acts ? Accessible.Button : Accessible.StaticText
                         Accessible.selected: dp.keyboard && dp.sel === row.index
                         Accessible.name: [modelData.title, modelData.detail, side].filter(x => x).join(", ")
+                        Accessible.description: holds ? modelData.holdLabel : ""
                         Accessible.onPressAction: if (row.acts) dp.fire(row.modelData.actionId, row.modelData.id, "")
                         Label {
                             id: rowTitle
                             x: 0
                             y: Theme.s1 + (row.stack ? 0 : Math.max(0, (rowMeta.implicitHeight - implicitHeight) / 2))
-                            width: row.stack ? row.width : row.width - Theme.s3 - rowMeta.implicitWidth
+                            width: row.stack ? row.textW : row.width - Theme.s3 - rowMeta.implicitWidth
                             elide: Text.ElideMiddle
                             text: row.modelData.title
                             size: Theme.tBody; weight: Theme.wMedium
@@ -294,6 +322,8 @@ FocusScope {
                             id: rowMeta
                             x: row.stack ? rowTitle.x : row.width - implicitWidth
                             y: row.stack ? (rowDetail.visible ? rowDetail.y + rowDetail.implicitHeight : rowTitle.y + rowTitle.implicitHeight) + 2 : rowTitle.y
+                            width: row.stack ? Math.min(implicitWidth, row.textW) : implicitWidth
+                            elide: Text.ElideRight
                             text: row.side
                             size: Theme.tSub
                             color: Theme.textTertiary
@@ -309,6 +339,17 @@ FocusScope {
                             }
                             onClicked: if (row.acts) dp.fire(row.modelData.actionId, row.modelData.id, "")
                         }
+                        HoldPill {
+                            id: hold
+                            visible: row.holds
+                            x: row.width - width
+                            y: row.pillBelow ? rowTitle.y + row.textH + Theme.s1 : Math.round((row.height - height) / 2)
+                            height: Theme.sp(28)
+                            size: Theme.tSub
+                            text: row.modelData.holdLabel
+                            settledText: "Started"
+                            onConfirmed: dp.fire(row.modelData.holdId, row.modelData.id, "")
+                        }
                     }
                 }
             }
@@ -321,7 +362,7 @@ FocusScope {
             Button {
                 visible: !!dp.p.primaryAction && !dp.loading
                 height: Theme.sp(30); size: Theme.tSub
-                kind: dp.p.state === "not_installed" ? "quiet" : "primary"
+                kind: dp.p.state === "not_installed" || dp.rowsHold ? "quiet" : "primary"
                 text: dp.p.primaryAction ? dp.p.primaryAction.label : ""
                 onClicked: dp.fire(dp.p.primaryAction.id, "", dp.p.primaryAction.url)
             }

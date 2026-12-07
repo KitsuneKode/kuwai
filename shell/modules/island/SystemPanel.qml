@@ -35,7 +35,23 @@ FocusScope {
     property bool inStrip: false
     property string tab: "overview"
     readonly property bool overview: tab === "overview"
-    readonly property var tabOrder: ["overview", "gpu", "activity", "ports", "network", "security", "screentime"]
+    readonly property var groups: [
+        { id: "overview", label: "Overview", views: [{ id: "overview", label: "Summary" }, { id: "gpu", label: "GPU" }] },
+        { id: "activity", label: "Activity", views: [{ id: "activity", label: "Apps" }, { id: "screentime", label: "Screen time" }] },
+        { id: "network", label: "Network", views: [{ id: "network", label: "Connections" }, { id: "ports", label: "Ports" }] },
+        { id: "security", label: "Security", views: [{ id: "security", label: "Security" }] }
+    ]
+    readonly property var tabOrder: ["overview", "gpu", "activity", "screentime", "network", "ports", "security"]
+    function groupOf(view) { return groups.find(g => g.views.some(v => v.id === view)) || groups[0]; }
+    readonly property var group: groupOf(tab)
+    property var lastView: ({})
+    onTabChanged: { const m = Object.assign({}, lastView); m[group.id] = tab; lastView = m; }
+    function pickGroup(id) {
+        const g = groups.find(x => x.id === id);
+        if (!g || g.id === group.id) return;
+        const back = lastView[g.id];
+        tab = back && g.views.some(v => v.id === back) ? back : g.views[0].id;
+    }
     readonly property string loadWords: {
         if (!SystemStats.load) return "";
         const v = parseFloat(SystemStats.load.split(" ")[0]);
@@ -148,10 +164,10 @@ FocusScope {
         onExited: sys.storageScanning = false
     }
     readonly property real ceiling: Math.min(640, Theme.screenSize(Screen, "height", 1080) - 24) - 40 - Theme.sp(34)
-    readonly property real room: Math.max(120, ceiling - 40 - head.height - tabs.height - cpuCard.height - tiles.height
+    readonly property real room: Math.max(120, ceiling - 40 - head.height - tabRow.height - cpuCard.height - tiles.height
         - (SystemStats.updates > 0 ? upd.height + col.spacing : 0) - col.spacing * 4)
-    readonly property real activityRoom: Math.min(ceiling, Theme.panelMaxH - (inStrip ? Theme.sp(34) : 0) - 40)
-        - (inStrip ? 0 : head.height + col.spacing) - tabs.height - col.spacing
+    readonly property real activityRoom: Math.min(ceiling, Island.room(inStrip) - 40)
+        - (inStrip ? 0 : head.height + col.spacing) - tabRow.height - col.spacing
 
     Column {
         id: col
@@ -171,13 +187,38 @@ FocusScope {
             }
         }
 
-        Segmented {
-            id: tabs
-            focus: true
-            width: Math.min(implicitWidth, parent.width)
-            options: [{ id: "overview", label: "Overview" }, { id: "gpu", label: "GPU" }, { id: "activity", label: "Activity" }, { id: "ports", label: "Ports" }, { id: "network", label: "Network" }, { id: "security", label: "Security" }, { id: "screentime", label: "Time" }]
-            current: sys.tab
-            onPicked: id => sys.tab = id
+        Item {
+            id: tabRow
+            width: parent.width
+            readonly property bool split: sys.group.views.length > 1
+            readonly property Item views: subs.count > 0 ? subs.itemAt(sys.groups.findIndex(g => g.id === sys.group.id)) : null
+            readonly property real viewsW: views ? views.implicitWidth : 0
+            readonly property bool below: split && tabs.implicitWidth + Theme.s3 + viewsW > width
+            height: tabs.height + (below && views ? Theme.s2 + views.height : 0)
+            Segmented {
+                id: tabs
+                focus: true
+                width: Math.min(implicitWidth, parent.width)
+                label: "System section"
+                options: sys.groups.map(g => ({ id: g.id, label: g.label }))
+                current: sys.group.id
+                onPicked: id => sys.pickGroup(id)
+            }
+            Repeater {
+                id: subs
+                model: sys.groups
+                Segmented {
+                    required property var modelData
+                    visible: modelData.views.length > 1 && sys.group.id === modelData.id
+                    x: tabRow.below ? 0 : tabRow.width - width
+                    y: tabRow.below ? tabs.height + Theme.s2 : 0
+                    width: Math.min(implicitWidth, tabRow.width)
+                    label: modelData.label
+                    options: modelData.views
+                    current: sys.tab
+                    onPicked: id => sys.tab = id
+                }
+            }
         }
 
         Loader {

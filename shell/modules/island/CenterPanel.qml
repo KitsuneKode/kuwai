@@ -9,7 +9,7 @@ FocusScope {
     property string query: ""
 
     implicitWidth: Theme.panelS
-    implicitHeight: Math.round(Math.min(Theme.panelMaxH, Math.max(300, content.wantH)))
+    implicitHeight: Math.round(Math.min(Island.room(false), Math.max(300, content.wantH)))
 
     CenterHost { id: host; open: true; inIsland: true; ui: content }
 
@@ -20,11 +20,16 @@ FocusScope {
         hosting: true
     }
 
+    function focusFirstResult() {
+        if (!content.searchTucked || !content.search.activeFocus) return false;
+        return content.display.focusFirst();
+    }
+
     Component.onCompleted: {
         if (Notifs.centerTab === "notifications") Qt.callLater(() => content.notifications.applyHandoff());
         if (panel.query !== "") content.search.text = panel.query;
         if (Notifs.centerFocusReply) return;
         content.search.forceActiveFocus();
-        if (content.searchTucked) Qt.callLater(() => { if (content.searchTucked && content.search.activeFocus) content.display.key({ key: Qt.Key_Down }, true); });
+        if (content.searchTucked) Qt.callLater(panel.focusFirstResult);
     }
 }

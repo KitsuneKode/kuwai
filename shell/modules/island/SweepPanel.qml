@@ -7,36 +7,18 @@ import qs.components.ui as Ui
 FocusScope {
     id: wrap
     property bool embedded: false
-    property string tab: "projects"
-    onTabChanged: tabSpring.replay(0.4)
-    Spring { id: tabSpring; tier: Theme.springModerate; target: 1; epsilon: 0.005; Component.onCompleted: settle() }
-    readonly property bool showTabs: Sweep.alive && !embedded
-    property real maxH: Math.min(Theme.panelMaxH, Theme.screenSize(Screen, "height", 1080) - Theme.s5) - Theme.s5 - Theme.s4 - Theme.sp(34)
+    property real maxH: Math.min(Island.room(false), Theme.screenSize(Screen, "height", 1080) - Theme.s5) - Theme.s5 - Theme.s4 - Theme.sp(34)
     implicitWidth: Theme.panelS
-    implicitHeight: Math.min(maxH, (showTabs ? tabBar.height + Theme.s3 : 0) + panel.implicitHeight)
+    implicitHeight: Math.min(maxH, panel.implicitHeight)
     focus: true
-
-    Segmented {
-        id: tabBar
-        visible: wrap.showTabs
-        x: Theme.s4 + Theme.s1
-        y: Theme.s3
-        width: wrap.width - (Theme.s4 + Theme.s1) * 2
-        options: [{ id: "projects", label: "Projects" }, { id: "space", label: "Space" }]
-        current: wrap.tab
-        onPicked: id => wrap.tab = id
-    }
 
     Ui.DeclarativePanel {
         id: panel
         focus: true
-        y: wrap.showTabs ? tabBar.y + tabBar.height : 0
         width: wrap.width
-        opacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, tabSpring.value))
-        transform: Translate { y: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, tabSpring.value))) * Theme.s2 }
-        model: wrap.tab === "space" && !wrap.embedded ? Sweep.spacePanel : Sweep.panel
-        maxHeight: wrap.maxH - y
-        keyHints: Island.via === "key" && rows.length > 0 ? [["↑↓", "Project"], ["←→", "Part"], ["↵", "Review in Sweep"], ["esc", "Back"]] : []
+        model: Sweep.panel
+        maxHeight: wrap.maxH
+        keyHints: Island.via === "key" && rows.length > 0 ? [["↑↓", "Project"], ["←→", "Part"], ["↵", "Open in Sweep"], ["⌫ hold", "Clean"], ["esc", "Back"]] : []
         readonly property int dwellMs: 1500
 
         onIntent: (id, rowId, url) => {

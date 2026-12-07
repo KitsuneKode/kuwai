@@ -328,3 +328,21 @@ export function plugCard(info, how) {
         battery: Math.max(0, Math.min(100, info.pct)) / 100,
     };
 }
+
+/**
+ * @param {unknown} text
+ * @returns {{ supported: boolean, enabled: boolean, once: boolean }}
+ */
+export function limitStatus(text) {
+    /** @type {any} */
+    let o = null;
+    try { o = JSON.parse(String(text || "").trim().split("\n").pop() || ""); } catch (e) { o = null; }
+    if (!o || typeof o !== "object" || o.supported !== true) return { supported: false, enabled: false, once: false };
+    return { supported: true, enabled: o.enabled === true, once: o.once === true && o.enabled !== true };
+}
+
+/** @param {{ supported: boolean, enabled: boolean, once: boolean }} s */
+export function limitDetail(s) {
+    if (s.once) return "Charging to full this time, then back to 80%";
+    return s.enabled ? "Stops at 80% to keep the battery healthy" : "Charges to 100%";
+}

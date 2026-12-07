@@ -191,7 +191,7 @@ FocusScope {
         width: cp.width
         active: cp.view === "projects"
         visible: active
-        sourceComponent: SweepPanel { embedded: true; maxH: Theme.panelMaxH - (cp.inStrip ? Theme.sp(34) : 0) - projects.y - Theme.s2 }
+        sourceComponent: SweepPanel { embedded: true; maxH: Island.room(cp.inStrip) - projects.y - Theme.s2 }
     }
     Loader {
         id: caches
@@ -199,7 +199,7 @@ FocusScope {
         width: cp.width
         active: cp.view === "caches"
         visible: active
-        sourceComponent: CachesView { seed: cp.storage; maxHeight: Theme.panelMaxH - (cp.inStrip ? Theme.sp(34) : 0) - caches.y - 10 }
+        sourceComponent: CachesView { seed: cp.storage; maxHeight: Island.room(cp.inStrip) - caches.y - 10 }
     }
     Column {
         id: col
@@ -270,7 +270,7 @@ FocusScope {
             visible: cp.view === "skills" && cp.phase === "content" && cp.rows.length > 0
             width: parent.width
             // Room for the leftovers and the action under it (the island has a ceiling).
-            height: Math.min(contentHeight, Math.max(Theme.sp(44) + 2, Theme.panelMaxH - (cp.inStrip ? Theme.sp(34) : 0) - col.y - Theme.s5
+            height: Math.min(contentHeight, Math.max(Theme.sp(44) + 2, Island.room(cp.inStrip) - col.y - Theme.s5
                                 - theNumber.height - (leftovers.visible ? leftovers.height + col.spacing : 0) - action.height - 2 * col.spacing))
             clip: true
             spacing: 2

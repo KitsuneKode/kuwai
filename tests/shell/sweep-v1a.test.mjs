@@ -332,3 +332,67 @@ describe("root mismatch and long composed row titles stay valid", () => {
         expect(p.rows[0].title.endsWith("…")).toBe(true);
     });
 });
+
+describe("cleaning an idle project from the island", () => {
+    const s = () => C.summarize(legacy(), HOME + "/Projects");
+    test("each idle row carries a hold to clean, never a tap", () => {
+        const p = panelOf(legacy());
+        expect(p.rows[0]).toMatchObject({ actionId: "reviewProject", holdId: "trashProject", holdLabel: "Hold to clean" });
+        expect(p.primaryAction).toMatchObject({ id: "reviewProject", label: "Open in Sweep" });
+    });
+    test("a project that isn't idle yet, or outside the root, has no hold", () => {
+        const young = legacy({ projects: [{ name: "fresh", path: HOME + "/Projects/fresh", bytes: GB, idleDays: 3 }] });
+        expect(panelOf(young).rows[0].holdId).toBe("");
+        const out = C.summarize(legacy({ projects: [{ name: "etc", path: "/etc", bytes: GB, idleDays: 300 }] }), HOME + "/Projects");
+        expect(C.cleanTarget(out, "p0")).toBeNull();
+        const dots = C.summarize(legacy({ projects: [{ name: "up", path: HOME + "/Projects/../x", bytes: GB, idleDays: 300 }] }), HOME + "/Projects");
+        expect(C.cleanTarget(dots, "p0")).toBeNull();
+        expect(C.cleanTarget(s(), "p9")).toBeNull();
+        expect(C.cleanTarget(s(), "root")).toBeNull();
+    });
+    test("the clean is argv through kuwai-job, the folder an argument", () => {
+        const t = C.cleanTarget(s(), "p0");
+        expect(t).toEqual({ dir: HOME + "/Projects/old-shop", name: "old-shop" });
+        expect(C.cleanArgv("/b/kuwai-sweep", "/b/kuwai-job", HOME + "/Projects", t)).toEqual(
+            ["/b/kuwai-job", "start", "sweep-clean", "clean:old-shop", "--", "/b/kuwai-sweep", "--root", HOME + "/Projects", "--clean", HOME + "/Projects/old-shop"]);
+        expect(C.cleanName("clean:old-shop")).toBe("old-shop");
+        expect(C.cleanName("review")).toBe("");
+    });
+    test("while it runs the panel is busy and says what", () => {
+        const p = panelOf(legacy(), { cleaning: { name: "old-shop" } });
+        expect(p.state).toBe("busy");
+        expect(p.hero).toMatchObject({ value: "Cleaning", label: "old-shop" });
+        expect(p.rows).toEqual([]);
+    });
+    const job = (over = {}) => ({ state: "done", id: "ab12", label: "clean:old-shop", code: 0, seen: false,
+        result: { ok: true, moved: 3, failed: 0, bytes: 9.4 * GB, interrupted: false, why: "" }, ...over });
+    test("a finished clean becomes a receipt that tells the truth", () => {
+        const r = C.receipt(C.cleanReceipt(job(), NOW), NOW, "");
+        expect(C.receiptNotice(r)).toMatchObject({ tone: "good", title: "Moved 9.4 GB out of old-shop" });
+        expect(C.receiptNotice(r).detail).not.toMatch(/freed|the Trash/i);
+        const refused = C.receipt(C.cleanReceipt(job({ code: 1, result: { ok: false, moved: 0, failed: 0, bytes: 0, why: "refused" } }), NOW), NOW, "");
+        expect(C.receiptNotice(refused)).toMatchObject({ tone: "warn", title: "Couldn't clean old-shop", actionId: "reviewProject", actionLabel: "Open in Sweep" });
+        const lost = C.receipt(C.cleanReceipt(job({ state: "lost", code: -1, result: null }), NOW), NOW, "");
+        expect(C.receiptNotice(lost).detail).toMatch(/stopped/);
+        const part = C.receipt(C.cleanReceipt(job({ code: 1, result: { ok: false, moved: 2, failed: 1, bytes: 2 * GB, why: "failed" } }), NOW), NOW, "");
+        expect(C.receiptNotice(part).title).toBe("Moved 2 GB out of old-shop · 1 folder stayed");
+        const gone = C.receipt(C.cleanReceipt(job({ code: 1, result: { ok: false, why: "outside" } }), NOW), NOW, "");
+        expect(C.receiptNotice(gone)).toMatchObject({ actionId: "refresh" });
+        for (const n of [r, refused, lost, part, gone].map(C.receiptNotice)) expect([n.title, n.detail].join(" ")).not.toMatch(INSIDES);
+        expect(C.cleanReceipt(job({ state: "running" }), NOW)).toBeNull();
+    });
+    test("the newer of sweep's own receipt and the island's clean is shown", () => {
+        const own = C.receipt({ id: "r2", completedAt: iso(NOW - 60000), mode: "trash", deletedCount: 5, totalBytesMoved: GB }, NOW, "");
+        const mine = C.receipt(C.cleanReceipt(job(), NOW - 1000), NOW, "");
+        expect(C.newer(own, mine)).toBe(mine);
+        expect(C.newer(mine, own)).toBe(mine);
+        expect(C.newer(null, own)).toBe(own);
+        expect(C.newer(own, null)).toBe(own);
+    });
+    test("the shell runs it through kuwai-job, and never names the trash itself", () => {
+        const sweep = read("shell/services/Sweep.qml");
+        expect(sweep).toContain("Contract.cleanArgv(");
+        expect(sweep).toContain('[Paths.bin + "/kuwai-job", "status", Contract.CLEAN_KIND]');
+        expect(sweep).not.toMatch(/"--trash"|spacePanel|Updates\./);
+    });
+});

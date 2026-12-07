@@ -25,13 +25,14 @@ FocusScope {
     focus: true
 
     implicitWidth: Theme.panelL
-    implicitHeight: 520
+    implicitHeight: Math.min(520, Island.room(false))
 
     readonly property string kuwai: Paths.bin + "/kuwai"
     readonly property var sections: SettingsIndex.sections   // services/SettingsIndex (the launcher searches it too)
     property int current: Math.max(0, SettingsIndex.sections.findIndex(x => x.id === "bar"))
     property string initialPage: ""
-    property alias searchText: search.text       // for the screenshot preview (TestHook)
+    property alias searchText: searchBox.text
+    readonly property Item search: searchBox.input
 
     // ── Search ── every row of every page (SettingsIndex.find): the sidebar
     // lists what matches; ↑↓ and Enter (or a click) go there, the page
@@ -123,9 +124,7 @@ FocusScope {
         // Typing anywhere in Settings searches (not Space: it presses the
         // focused control). / and Ctrl+F go to the field too.
         const mods = event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier);
-        if (!search.activeFocus && ((event.key === Qt.Key_F && (event.modifiers & Qt.ControlModifier)) || (event.text === "/" && !mods))) {
-            search.forceActiveFocus(); search.selectAll(); event.accepted = true; return;
-        }
+        if (searchBox.shortcut(event)) return;
         if (!search.activeFocus && !mods && event.text.length === 1 && event.text > " " && event.text !== "\u007f") {
             const into = page.item && page.item.typeTarget ? page.item.typeTarget : search;
             into.forceActiveFocus(); into.insert(into.cursorPosition, event.text); event.accepted = true; return;
@@ -174,84 +173,23 @@ FocusScope {
         color: Theme.wash(0)
         // The search sits where the title was (System Settings): the panel
         // says "Settings" in its own header row (Accessible name below).
-        Rectangle {
+        SearchField {
             id: searchBox
             x: 10; y: 12
             width: parent.width - 20
-            height: Theme.sp(36)
-            radius: Theme.r2
-            color: Theme.wash(search.activeFocus ? 2 : 1)
-            border.width: 1
-            border.color: search.activeFocus ? Qt.alpha(Theme.accent, 0.55) : Theme.edge(1)
-            Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-            Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
-            Icon {
-                id: searchGlyph
-                anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
-                name: "magnifying-glass"
-                size: Theme.glyphS
-                color: search.activeFocus ? Theme.accentText : Theme.textTertiary
-                Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-            }
-            TextInput {
-                id: search
-                focus: true
-                activeFocusOnTab: true
-                anchors { left: searchGlyph.right; right: clearSearch.visible ? clearSearch.left : parent.right; leftMargin: 7; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                color: Theme.textPrimary
-                selectionColor: Qt.alpha(Theme.accent, 0.5)
-                selectedTextColor: Theme.textPrimary
-                font.family: Theme.fontText
-                font.pixelSize: Theme.sp(Theme.tSub)
-                font.variableAxes: Theme.axesFor(Theme.sp(Theme.tSub))
-                font.letterSpacing: Theme.tracking(Theme.sp(Theme.tSub), false)
-                renderType: Text.NativeRendering
-                cursorDelegate: SpringCaret { color: Theme.accent }
-                clip: true
-                // ↑↓ walk the results (or the pages, with nothing typed);
-                // Enter goes; Esc clears first, a second Esc closes.
-                Keys.onPressed: event => {
-                    if (settings.query && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
-                        const n = settings.results.length;
-                        if (n) settings.show((settings.pick + (event.key === Qt.Key_Down ? 1 : n - 1)) % n, false);
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        if (settings.results.length) settings.show(settings.pick, true);
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Escape && search.text !== "") {
-                        search.text = "";
-                        event.accepted = true;
-                    }
+            focus: true
+            name: "Search settings"
+            description: !settings.query ? "Type to find any setting"
+                : settings.results.length === 1 ? "1 result" : settings.results.length + " results"
+            onKeyPressed: event => {
+                if (settings.query && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
+                    const n = settings.results.length;
+                    if (n) settings.show((settings.pick + (event.key === Qt.Key_Down ? 1 : n - 1)) % n, false);
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    if (settings.results.length) settings.show(settings.pick, true);
+                    event.accepted = true;
                 }
-                Label {
-                    visible: search.text === ""
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Search"
-                    size: Theme.tBody
-                    color: Theme.textTertiary
-                }
-                Accessible.role: Accessible.EditableText
-                Accessible.name: "Search settings"
-                Accessible.description: !settings.query ? "Type to find any setting"
-                    : settings.results.length === 1 ? "1 result" : settings.results.length + " results"
-            }
-            Icon {
-                id: clearSearch
-                visible: search.text !== ""
-                anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
-                name: "x-circle"
-                size: Theme.glyphS
-                color: clearArea.containsMouse ? Theme.textSecondary : Theme.textTertiary
-                Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                MouseArea {
-                    id: clearArea
-                    anchors { fill: parent; margins: -8 }
-                    hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: { search.text = ""; search.forceActiveFocus(); }
-                }
-                Accessible.role: Accessible.Button
-                Accessible.name: "Clear search"
-                Accessible.onPressAction: { search.text = ""; search.forceActiveFocus(); }
             }
         }
         // Scrolls (13 sections didn't fit: About was out of reach), and keeps

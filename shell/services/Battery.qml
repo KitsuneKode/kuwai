@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.UPower
 import qs.config
 import "power.mjs" as PowerLogic
@@ -89,4 +90,25 @@ Singleton {
     function accessory(fraction) { return PowerLogic.accessory(fraction); }
     function accessoryTone(fraction) { return toneOf(PowerLogic.accessory(fraction)); }
     function number(place) { return PowerLogic.number(info, place); }
+
+    property var limit: ({ supported: false, enabled: false, once: false })
+    property bool limitBusy: false
+    readonly property string limitDetail: PowerLogic.limitDetail(limit)
+    function readLimit() { if (!stage && !limitRead.running) limitRead.running = true; }
+    function setLimit(on) {
+        if (stage || limitBusy || !limit.supported) return;
+        limitBusy = true;
+        limit = { supported: true, enabled: on, once: false };
+        limitSet.command = [Paths.bin + "/kuwai-battery-limit", on ? "on" : "off"];
+        limitSet.running = true;
+    }
+    Process {
+        id: limitRead
+        command: [Paths.bin + "/kuwai-battery-limit", "status", "--json"]
+        stdout: StdioCollector { onStreamFinished: root.limit = PowerLogic.limitStatus(text) }
+    }
+    Process {
+        id: limitSet
+        onExited: { root.limitBusy = false; root.readLimit(); }
+    }
 }

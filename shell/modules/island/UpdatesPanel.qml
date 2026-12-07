@@ -2,9 +2,7 @@
 // System panel, Super+Ctrl+Shift+U). Three views, drilled into in place:
 //
 //   list     Arch packages (one group: updated together, as Arch requires)
-//            and AUR packages (each one reviewed before it can be chosen);
-//            notices first: Arch news that asks for a manual step, low space,
-//            low battery, a kernel update (restart after)
+//            and AUR packages (each one reviewed before it can be chosen)
 //   review   one AUR package: what changed in its build files since the
 //            version you have (DiffView), lines worth a look, its commits;
 //            Approve, or trust it from now on
@@ -33,9 +31,9 @@ FocusScope {
     focus: true
     implicitWidth: Theme.panelL
     property alias restartOpen: restartRow.open
-    // The list view is exactly its content plus the footer: a guessed constant
-    // here left the list 4 px short, so it "scrolled" (and faded) with nothing to scroll.
-    implicitHeight: Math.min(560, (view === "review" || view === "pkgs" ? 540 : view === "run" ? runCol.implicitHeight + 40
+    property alias preflightOpen: preflight.open
+    readonly property real ceiling: Island.room(Island.canBack) - Theme.s5 - Theme.s4
+    implicitHeight: Math.min(ceiling, (view === "review" || view === "pkgs" ? ceiling : view === "run" ? runCol.implicitHeight + Theme.s5 + Theme.s4
         : listFlick.contentHeight + listFlick.anchors.bottomMargin + listFoot.height + listFoot.anchors.bottomMargin))
 
     // A result only keeps the run view when this session actually started the job.
@@ -100,6 +98,7 @@ FocusScope {
         Updates.markViewed();
         Updates.checkIfStale();
         Updates.loadPacnew();
+        Updates.watchFirmware();
         // Read every AUR change now (the service also does on each check), so
         // the list can say which ones are only version bumps.
         for (const p of Updates.aur) if (Updates.aurState(p.name) === "review") Updates.review(p.name);
@@ -256,7 +255,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - refresh.width - Theme.s3
                     spacing: 2
-                    Label { text: up.phase === "empty" ? "Up to date" : "Software Update"; size: Theme.tTitle3; weight: Theme.wSemibold }
+                    Label { text: up.phase === "empty" && !Updates.firmware.length ? "Up to date" : "Software Update"; size: Theme.tTitle3; weight: Theme.wSemibold }
                     Label {
                         visible: text !== ""
                         text: Updates.checking ? "Checking…"
@@ -264,7 +263,7 @@ FocusScope {
                             : Updates.total < 0 ? "Not checked yet"
                             : up.checkFailed ? (up.checkTrouble && up.checkTrouble !== "Couldn't read the update check" ? up.checkTrouble : "The latest check didn't finish") + " · this is the one before"
                             : ([Updates.repoLive.length + " Arch", Updates.aurLive.length + " AUR", Updates.flatpak.length ? Updates.flatpak.length + " Flatpak" : "",
-                                Updates.heldCount ? Updates.heldCount + " held" : ""].filter(x => x).join(" · ") + " · checked " + Updates.ago(Updates.checkedAt))
+                                Updates.firmware.length ? Updates.firmware.length + " firmware" : "", Updates.heldCount ? Updates.heldCount + " held" : ""].filter(x => x).join(" · ") + " · checked " + Updates.ago(Updates.checkedAt))
                         width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                         size: Theme.tSub; color: !Updates.checking && Updates.total >= 0 && up.checkFailed ? Theme.orange : Theme.textTertiary
                     }
@@ -280,56 +279,6 @@ FocusScope {
                 }
             }
 
-            RestartRow { id: restartRow }
-            UpdaterNotice {}
-
-            // Notices
-            Notice {
-                id: cancelNote
-                // Re-evaluated every half minute so it goes away by itself.
-                property real now: Date.now()
-                Timer { running: cancelNote.visible; interval: 30000; repeat: true; onTriggered: cancelNote.now = Date.now() }
-                visible: Updates.cancelledAt > 0 && now - Updates.cancelledAt < 5 * 60 * 1000
-                icon: "lock"; tone: Theme.textSecondary
-                title: "Cancelled at the password prompt"
-                detail: "Nothing was changed. Update again when you're ready."
-            }
-            Repeater {
-                model: Updates.manualNews
-                Notice {
-                    required property var modelData
-                    icon: "warning"; title: modelData.title
-                    detail: "Arch news asks for a manual step with this update. Read it before updating."
-                    action: Links.safeLink(modelData.link) ? "Read" : ""
-                    onActed: if (Links.safeLink(modelData.link)) Apps.open(modelData.link)
-                }
-            }
-            Notice {
-                visible: Updates.lowSpace
-                icon: "hard-drives"; tone: Theme.red
-                title: "Not enough space"
-                detail: "Less than 3 GB free on your system drive. Free some space, then check again."
-            }
-            Notice {
-                visible: Updates.lowPower
-                icon: "battery-warning"
-                title: "Plug in first"
-                detail: "The battery is below 30%. An update that's cut off by a dead battery can leave the system unbootable."
-            }
-            Notice {
-                visible: !!(Updates.data && Updates.data.kernel) && Updates.includeRepo
-                icon: "arrow-counter-clockwise"; tone: Theme.accent
-                title: "Includes a new kernel"
-                detail: "Restart when it's done, so the new kernel and drivers load together."
-            }
-            Notice {
-                visible: Updates.handedOff && Updates.repo.length > 0
-                icon: "arrow-counter-clockwise"; tone: Theme.accent
-                title: Omarchy.label + " updates Arch packages"
-                detail: "Its own update runs them. Your AUR packages are reviewed and built here."
-                action: "Terminal"
-                onActed: { Island.close(); Updates.terminal(); }
-            }
             Notice {
                 visible: up.phase === "error"
                 icon: "warning"; tone: Theme.red
@@ -337,6 +286,24 @@ FocusScope {
                 detail: up.checkTrouble && up.checkTrouble !== "Couldn't read the update check" ? up.checkTrouble : ""
                 action: "Retry"
                 onActed: Updates.check()
+            }
+            UpdaterNotice {}
+            Notice {
+                id: cancelNote
+                property real now: Date.now()
+                Timer { running: cancelNote.visible; interval: 30000; repeat: true; onTriggered: cancelNote.now = Date.now() }
+                visible: Updates.cancelledAt > 0 && now - Updates.cancelledAt < 5 * 60 * 1000 && !Updates.pendingStart && up.phase !== "error"
+                icon: "lock"; tone: Theme.textSecondary
+                title: "Cancelled at the password prompt"
+                detail: "Nothing was changed. Update again when you're ready."
+            }
+            RestartRow { id: restartRow }
+            PreflightRow {
+                id: preflight
+                onActed: note => {
+                    if (note.id === "handoff") { Island.close(); Updates.terminal(); }
+                    else if (Links.safeLink(note.link)) Apps.open(note.link);
+                }
             }
 
             // Skeleton while the first check runs; not once it has failed (the
@@ -713,6 +680,8 @@ FocusScope {
                 }
             }
 
+            FirmwareCard {}
+
             Card {
                 visible: !!Updates.data && !Updates.handedOff
                 Item {
@@ -772,15 +741,27 @@ FocusScope {
         visible: up.view === "list" && Updates.total > 0
         opacity: up.enter
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 22; rightMargin: 22; bottomMargin: 18 }
-        height: visible ? footBtns.implicitHeight : 0
+        height: visible ? Math.max(footBtns.implicitHeight, footLine.implicitHeight) : 0
+        Icon {
+            id: blockMark
+            visible: Updates.blocked
+            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+            name: Updates.blocked ? Updates.preflightBlockers[0].icon : ""
+            size: Theme.sp(Theme.glyphS)
+            color: Updates.lowSpace ? Theme.red : Theme.orange
+        }
         Label {
-            anchors { left: parent.left; verticalCenter: parent.verticalCenter; right: footBtns.left; rightMargin: 12 }
+            id: footLine
+            anchors { left: blockMark.visible ? blockMark.right : parent.left; leftMargin: blockMark.visible ? Theme.s2 : 0; verticalCenter: parent.verticalCenter; right: footBtns.left; rightMargin: Theme.s3 }
+            wrapMode: Text.Wrap; maximumLineCount: 2
             elide: Text.ElideRight
-            text: Updates.waitingReview > 0
+            text: Updates.blocked ? Updates.blockedLine
+                : Updates.waitingReview > 0
                 ? Updates.waitingReview + " AUR " + (Updates.waitingReview === 1 ? "package waits" : "packages wait") + " for your review"
                 : Updates.aurReadOnly && Updates.chosenCount === 0 ? ""
                 : "Sleep and shutdown wait until it's done"
-            size: Theme.tFootnote; color: Theme.textTertiary
+            size: Theme.tFootnote
+            color: Updates.blocked ? Theme.textSecondary : Theme.textTertiary
         }
         Row {
             id: footBtns
@@ -790,8 +771,9 @@ FocusScope {
             Button {
                 id: runBtn
                 primary: true
-                enabled: Updates.chosenCount > 0 && !Updates.lowSpace && !Updates.running
+                enabled: Updates.chosenCount > 0 && !Updates.blocked && !Updates.running
                 text: Updates.chosenCount > 0 ? "Update " + Updates.chosenCount : "Nothing chosen"
+                Accessible.description: Updates.blocked ? Updates.blockedLine : ""
                 onClicked: Updates.run()
             }
         }
@@ -829,8 +811,9 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !!reviewView.r && !reviewView.r.error
                     readonly property var r: reviewView.r
-                    text: !r ? "" : r.firstTime ? "First time: every file is new" : r.routine && !r.flags.length ? "Only versions and checksums changed" : r.flags.length ? r.flags.length + " lines worth a look" : "Changes beyond a version bump"
-                    tone: !r ? Theme.textTertiary : r.routine && !r.flags.length ? Theme.green : (r.firstTime || r.flags.length) ? Theme.orange : Theme.textSecondary
+                    readonly property int flagged: r && r.flags ? r.flags.length : 0
+                    text: !r ? "" : r.firstTime ? "First time: every file is new" : r.routine && !flagged ? "Only versions and checksums changed" : flagged ? flagged + " lines worth a look" : "Changes beyond a version bump"
+                    tone: !r ? Theme.textTertiary : r.routine && !flagged ? Theme.green : (r.firstTime || flagged) ? Theme.orange : Theme.textSecondary
                 }
                 Button {
                     readonly property string page: reviewView.r ? Links.webLink(reviewView.r.url) : ""
@@ -926,19 +909,23 @@ FocusScope {
                     }
                 }
             }
-            Segmented {
-                visible: !!(reviewView.r && reviewView.r.files && reviewView.r.files.length > 1)
-                options: reviewView.r && reviewView.r.files ? reviewView.r.files.map((f, i) => ({ id: String(i), label: f.path + "  +" + f.add + " −" + f.del })) : []
-                current: String(up.fileIx)
-                onPicked: id => up.fileIx = parseInt(id)
-            }
         }
 
+        ReviewFiles {
+            id: fileList
+            visible: !!(reviewView.r && !reviewView.r.error && reviewView.r.files && reviewView.r.files.length > 1)
+            x: Theme.s5 - 2
+            anchors { top: rvInfo.bottom; topMargin: 10; bottom: rvFoot.top; bottomMargin: 12 }
+            width: Math.min(Theme.sp(200), (reviewView.width - 44) * 0.4)
+            files: visible ? reviewView.r.files : []
+            current: up.fileIx
+            onPicked: i => up.fileIx = i
+        }
         DiffView {
             id: diff
-            x: 22
+            x: 22 + (fileList.visible ? fileList.width + Theme.s3 : 0)
             anchors { top: rvInfo.bottom; topMargin: 10; bottom: rvFoot.top; bottomMargin: 12 }
-            width: parent.width - 44
+            width: parent.width - 44 - (fileList.visible ? fileList.width + Theme.s3 : 0)
             file: reviewView.file
             flags: reviewView.r ? reviewView.r.flags : []
             visible: !!reviewView.r && !reviewView.r.error

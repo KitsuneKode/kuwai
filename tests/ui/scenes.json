@@ -25282,6 +25282,1001 @@
    "kind": "typical"
   },
   {
+   "id": "updates/firmware",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "unplugged",
+     false
+    ],
+    [
+     "Updates",
+     "firmware",
+     [
+      {
+       "id": "9ec2f35557ba426df27002d8b03f67b0d4d2e7a3",
+       "name": "System Firmware",
+       "current": "0.1.20",
+       "next": "0.1.24",
+       "needsReboot": false
+      },
+      {
+       "id": "55ce9dc5944a287f47229229ad17036091ee3c32",
+       "name": "Touchpad",
+       "current": "1.2.0",
+       "next": "1.3.1",
+       "needsReboot": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "updates/firmware-worst",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "unplugged",
+     false
+    ],
+    [
+     "Updates",
+     "firmware",
+     [
+      {
+       "id": "9ec2f35557ba426df27002d8b03f67b0d4d2e7a3",
+       "name": "Thunderbolt 4 Retimer for the Lenovo Legion Pro 7 Gen 10 docking station port",
+       "current": "2026.11.01.r1234.gabcdef0",
+       "next": "2026.11.17.r1301.g0123abc",
+       "needsReboot": true
+      },
+      {
+       "id": "55ce9dc5944a287f47229229ad17036091ee3c32",
+       "name": "UEFI dbx",
+       "current": "371",
+       "next": "377",
+       "needsReboot": true
+      },
+      {
+       "id": "96928709c665f953e18829015803502c7fb9a1ef",
+       "name": "Embedded Controller",
+       "current": "",
+       "next": "1.07",
+       "needsReboot": false
+      },
+      {
+       "id": "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
+       "name": "Dock",
+       "current": "1.0",
+       "next": "1.1",
+       "needsReboot": false
+      }
+     ]
+    ],
+    [
+     "Updates",
+     "firmwareNote",
+     "Couldn't update the firmware for Dock. Try again when you're ready."
+    ],
+    [
+     "Updates",
+     "firmwareFailed",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "updates/firmware-only",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-60s",
+      "repo": [],
+      "aur": [],
+      "repoError": false,
+      "lastUpgrade": "@now-86400s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "unplugged",
+     false
+    ],
+    [
+     "Updates",
+     "firmware",
+     [
+      {
+       "id": "9ec2f35557ba426df27002d8b03f67b0d4d2e7a3",
+       "name": "System Firmware",
+       "current": "0.1.20",
+       "next": "0.1.24",
+       "needsReboot": true
+      }
+     ]
+    ],
+    [
+     "Updates",
+     "firmwareNote",
+     "Restart to finish updating Touchpad."
+    ],
+    [
+     "Updates",
+     "firmwareRestart",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "updates/blocked-space",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 1500000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "updates/blocked-both",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 1500000000,
+      "power": {
+       "ac": false,
+       "battery": 18
+      },
+      "kernel": false,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "updates/before-you-update",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "props": {
+    "preflightOpen": true
+   },
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [
+       {
+        "title": "linux-firmware >= 20250613.12fe085f-5 upgrade requires manual intervention",
+        "link": "https://archlinux.org/news/linux-firmware-2025061312fe085f-5-upgrade-requires-manual-intervention/",
+        "manual": true
+       }
+      ],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": true,
+      "flatpak": [],
+      "handedOff": true
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "updates/before-you-update-closed",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [
+       {
+        "title": "linux-firmware >= 20250613.12fe085f-5 upgrade requires manual intervention",
+        "link": "https://archlinux.org/news/linux-firmware-2025061312fe085f-5-upgrade-requires-manual-intervention/",
+        "manual": true
+       }
+      ],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": true,
+      "flatpak": [],
+      "handedOff": true
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ]
+   ]
+  },
+  {
+   "id": "updates/review-files",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "worst",
+   "props": {
+    "view": "review",
+    "pkg": "quickshell-git",
+    "fileIx": 3
+   },
+   "set": [
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "reviews",
+     {
+      "quickshell-git": {
+       "pkg": "quickshell-git",
+       "packageBase": "quickshell-git",
+       "base": "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
+       "head": "3f6b2c1d9e8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c",
+       "firstTime": false,
+       "routine": false,
+       "installed": "0.3.2.r12-1",
+       "next": "0.3.2.r19-1",
+       "files": [
+        {
+         "path": "PKGBUILD",
+         "status": "modified",
+         "add": 12,
+         "del": 4,
+         "binary": false,
+         "hunks": [
+          {
+           "header": "@@ -1,12 +1,12 @@",
+           "context": "",
+           "lines": [
+            {
+             "t": "-",
+             "o": 1,
+             "n": 1,
+             "s": "line 1 of PKGBUILD"
+            },
+            {
+             "t": "+",
+             "o": 2,
+             "n": 2,
+             "s": "line 2 of PKGBUILD"
+            },
+            {
+             "t": "+",
+             "o": 3,
+             "n": 3,
+             "s": "line 3 of PKGBUILD"
+            },
+            {
+             "t": "-",
+             "o": 4,
+             "n": 4,
+             "s": "line 4 of PKGBUILD"
+            },
+            {
+             "t": "+",
+             "o": 5,
+             "n": 5,
+             "s": "line 5 of PKGBUILD"
+            },
+            {
+             "t": "+",
+             "o": 6,
+             "n": 6,
+             "s": "line 6 of PKGBUILD"
+            },
+            {
+             "t": "-",
+             "o": 7,
+             "n": 7,
+             "s": "line 7 of PKGBUILD"
+            },
+            {
+             "t": "+",
+             "o": 8,
+             "n": 8,
+             "s": "line 8 of PKGBUILD"
+            },
+            {
+             "t": "+",
+             "o": 9,
+             "n": 9,
+             "s": "line 9 of PKGBUILD"
+            },
+            {
+             "t": "-",
+             "o": 10,
+             "n": 10,
+             "s": "line 10 of PKGBUILD"
+            },
+            {
+             "t": "+",
+             "o": 11,
+             "n": 11,
+             "s": "line 11 of PKGBUILD"
+            },
+            {
+             "t": "+",
+             "o": 12,
+             "n": 12,
+             "s": "line 12 of PKGBUILD"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "path": ".SRCINFO",
+         "status": "modified",
+         "add": 8,
+         "del": 2,
+         "binary": false,
+         "hunks": [
+          {
+           "header": "@@ -1,8 +1,8 @@",
+           "context": "",
+           "lines": [
+            {
+             "t": "-",
+             "o": 1,
+             "n": 1,
+             "s": "line 1 of .SRCINFO"
+            },
+            {
+             "t": "+",
+             "o": 2,
+             "n": 2,
+             "s": "line 2 of .SRCINFO"
+            },
+            {
+             "t": "+",
+             "o": 3,
+             "n": 3,
+             "s": "line 3 of .SRCINFO"
+            },
+            {
+             "t": "-",
+             "o": 4,
+             "n": 4,
+             "s": "line 4 of .SRCINFO"
+            },
+            {
+             "t": "+",
+             "o": 5,
+             "n": 5,
+             "s": "line 5 of .SRCINFO"
+            },
+            {
+             "t": "+",
+             "o": 6,
+             "n": 6,
+             "s": "line 6 of .SRCINFO"
+            },
+            {
+             "t": "-",
+             "o": 7,
+             "n": 7,
+             "s": "line 7 of .SRCINFO"
+            },
+            {
+             "t": "+",
+             "o": 8,
+             "n": 8,
+             "s": "line 8 of .SRCINFO"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "path": "quickshell-git.install",
+         "status": "modified",
+         "add": 4,
+         "del": 1,
+         "binary": false,
+         "hunks": [
+          {
+           "header": "@@ -1,4 +1,4 @@",
+           "context": "",
+           "lines": [
+            {
+             "t": "-",
+             "o": 1,
+             "n": 1,
+             "s": "line 1 of quickshell-git.install"
+            },
+            {
+             "t": "+",
+             "o": 2,
+             "n": 2,
+             "s": "line 2 of quickshell-git.install"
+            },
+            {
+             "t": "+",
+             "o": 3,
+             "n": 3,
+             "s": "line 3 of quickshell-git.install"
+            },
+            {
+             "t": "-",
+             "o": 4,
+             "n": 4,
+             "s": "line 4 of quickshell-git.install"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "path": "patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch",
+         "status": "modified",
+         "add": 20,
+         "del": 6,
+         "binary": false,
+         "hunks": [
+          {
+           "header": "@@ -1,20 +1,20 @@",
+           "context": "",
+           "lines": [
+            {
+             "t": "-",
+             "o": 1,
+             "n": 1,
+             "s": "line 1 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "+",
+             "o": 2,
+             "n": 2,
+             "s": "line 2 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "+",
+             "o": 3,
+             "n": 3,
+             "s": "line 3 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "-",
+             "o": 4,
+             "n": 4,
+             "s": "line 4 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "+",
+             "o": 5,
+             "n": 5,
+             "s": "line 5 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "+",
+             "o": 6,
+             "n": 6,
+             "s": "line 6 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "-",
+             "o": 7,
+             "n": 7,
+             "s": "line 7 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "+",
+             "o": 8,
+             "n": 8,
+             "s": "line 8 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "+",
+             "o": 9,
+             "n": 9,
+             "s": "line 9 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "-",
+             "o": 10,
+             "n": 10,
+             "s": "line 10 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "+",
+             "o": 11,
+             "n": 11,
+             "s": "line 11 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "+",
+             "o": 12,
+             "n": 12,
+             "s": "line 12 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "-",
+             "o": 13,
+             "n": 13,
+             "s": "line 13 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "+",
+             "o": 14,
+             "n": 14,
+             "s": "line 14 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "+",
+             "o": 15,
+             "n": 15,
+             "s": "line 15 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "-",
+             "o": 16,
+             "n": 16,
+             "s": "line 16 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "+",
+             "o": 17,
+             "n": 17,
+             "s": "line 17 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "+",
+             "o": 18,
+             "n": 18,
+             "s": "line 18 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "-",
+             "o": 19,
+             "n": 19,
+             "s": "line 19 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            },
+            {
+             "t": "+",
+             "o": 20,
+             "n": 20,
+             "s": "line 20 of patches/0001-a-rather-long-patch-name-that-fixes-the-build-with-qt-6.12.patch"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "path": "patches/0002-another-fix.patch",
+         "status": "modified",
+         "add": 6,
+         "del": 2,
+         "binary": false,
+         "hunks": [
+          {
+           "header": "@@ -1,6 +1,6 @@",
+           "context": "",
+           "lines": [
+            {
+             "t": "-",
+             "o": 1,
+             "n": 1,
+             "s": "line 1 of patches/0002-another-fix.patch"
+            },
+            {
+             "t": "+",
+             "o": 2,
+             "n": 2,
+             "s": "line 2 of patches/0002-another-fix.patch"
+            },
+            {
+             "t": "+",
+             "o": 3,
+             "n": 3,
+             "s": "line 3 of patches/0002-another-fix.patch"
+            },
+            {
+             "t": "-",
+             "o": 4,
+             "n": 4,
+             "s": "line 4 of patches/0002-another-fix.patch"
+            },
+            {
+             "t": "+",
+             "o": 5,
+             "n": 5,
+             "s": "line 5 of patches/0002-another-fix.patch"
+            },
+            {
+             "t": "+",
+             "o": 6,
+             "n": 6,
+             "s": "line 6 of patches/0002-another-fix.patch"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "path": "src/very/deep/nested/folder/structure/config.cmake",
+         "status": "modified",
+         "add": 3,
+         "del": 1,
+         "binary": false,
+         "hunks": [
+          {
+           "header": "@@ -1,3 +1,3 @@",
+           "context": "",
+           "lines": [
+            {
+             "t": "-",
+             "o": 1,
+             "n": 1,
+             "s": "line 1 of src/very/deep/nested/folder/structure/config.cmake"
+            },
+            {
+             "t": "+",
+             "o": 2,
+             "n": 2,
+             "s": "line 2 of src/very/deep/nested/folder/structure/config.cmake"
+            },
+            {
+             "t": "+",
+             "o": 3,
+             "n": 3,
+             "s": "line 3 of src/very/deep/nested/folder/structure/config.cmake"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "flags": [],
+       "commits": [],
+       "url": "https://aur.archlinux.org/cgit/aur.git/log/?h=quickshell-git",
+       "approved": false,
+       "community": null,
+       "trusted": false
+      }
+     }
+    ]
+   ]
+  },
+  {
    "id": "agents/loading",
    "name": "agents",
    "panel": "AgentsPanel",
@@ -58676,6 +59671,387 @@
    ]
   },
   {
+   "id": "sweep/cleaning",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-2700s",
+      "stale": false,
+      "root": "/home/ada/Projects",
+      "reclaimable": 36000000000.0,
+      "safe": 29000000000.0,
+      "caution": 7000000000.0,
+      "protected": 12,
+      "idle": {
+       "days": 30,
+       "projects": 5,
+       "bytes": 31800000000.0,
+       "kinds": [
+        {
+         "kind": "node_modules",
+         "bytes": 22000000000.0,
+         "count": 19
+        },
+        {
+         "kind": "target",
+         "bytes": 6100000000.0,
+         "count": 4
+        },
+        {
+         "kind": ".next",
+         "bytes": 2400000000.0,
+         "count": 6
+        },
+        {
+         "kind": "dist",
+         "bytes": 900000000.0,
+         "count": 11
+        },
+        {
+         "kind": ".venv",
+         "bytes": 400000000.0,
+         "count": 2
+        }
+       ]
+      },
+      "kinds": [
+       {
+        "kind": "node_modules",
+        "bytes": 22000000000.0,
+        "count": 19
+       },
+       {
+        "kind": "target",
+        "bytes": 6100000000.0,
+        "count": 4
+       },
+       {
+        "kind": ".next",
+        "bytes": 2400000000.0,
+        "count": 6
+       },
+       {
+        "kind": "dist",
+        "bytes": 900000000.0,
+        "count": 11
+       },
+       {
+        "kind": ".venv",
+        "bytes": 400000000.0,
+        "count": 2
+       }
+      ],
+      "projects": [
+       {
+        "name": "old-shop",
+        "path": "/home/ada/Projects/old-shop",
+        "bytes": 9400000000.0,
+        "idleDays": 212
+       },
+       {
+        "name": "sweep-ui",
+        "path": "/home/ada/Projects/kuwai/.worktrees/sweep-ui",
+        "bytes": 6300000000.0,
+        "idleDays": 44
+       },
+       {
+        "name": "rust-raytracer",
+        "path": "/home/ada/Projects/rust-raytracer",
+        "bytes": 6100000000.0,
+        "idleDays": 130
+       },
+       {
+        "name": "hackathon-2025",
+        "path": "/home/ada/Projects/hackathon-2025",
+        "bytes": 3800000000.0,
+        "idleDays": 340
+       },
+       {
+        "name": "blog",
+        "path": "/home/ada/Projects/blog",
+        "bytes": 1200000000.0,
+        "idleDays": 61
+       }
+      ]
+     }
+    ],
+    [
+     "Sweep",
+     "cleanStarting",
+     true
+    ],
+    [
+     "Sweep",
+     "cleanPending",
+     "old-shop"
+    ]
+   ]
+  },
+  {
+   "id": "sweep/cleaned",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-2700s",
+      "stale": false,
+      "root": "/home/ada/Projects",
+      "reclaimable": 36000000000.0,
+      "safe": 29000000000.0,
+      "caution": 7000000000.0,
+      "protected": 12,
+      "idle": {
+       "days": 30,
+       "projects": 5,
+       "bytes": 31800000000.0,
+       "kinds": [
+        {
+         "kind": "node_modules",
+         "bytes": 22000000000.0,
+         "count": 19
+        },
+        {
+         "kind": "target",
+         "bytes": 6100000000.0,
+         "count": 4
+        },
+        {
+         "kind": ".next",
+         "bytes": 2400000000.0,
+         "count": 6
+        },
+        {
+         "kind": "dist",
+         "bytes": 900000000.0,
+         "count": 11
+        },
+        {
+         "kind": ".venv",
+         "bytes": 400000000.0,
+         "count": 2
+        }
+       ]
+      },
+      "kinds": [
+       {
+        "kind": "node_modules",
+        "bytes": 22000000000.0,
+        "count": 19
+       },
+       {
+        "kind": "target",
+        "bytes": 6100000000.0,
+        "count": 4
+       },
+       {
+        "kind": ".next",
+        "bytes": 2400000000.0,
+        "count": 6
+       },
+       {
+        "kind": "dist",
+        "bytes": 900000000.0,
+        "count": 11
+       },
+       {
+        "kind": ".venv",
+        "bytes": 400000000.0,
+        "count": 2
+       }
+      ],
+      "projects": [
+       {
+        "name": "old-shop",
+        "path": "/home/ada/Projects/old-shop",
+        "bytes": 9400000000.0,
+        "idleDays": 212
+       },
+       {
+        "name": "sweep-ui",
+        "path": "/home/ada/Projects/kuwai/.worktrees/sweep-ui",
+        "bytes": 6300000000.0,
+        "idleDays": 44
+       },
+       {
+        "name": "rust-raytracer",
+        "path": "/home/ada/Projects/rust-raytracer",
+        "bytes": 6100000000.0,
+        "idleDays": 130
+       },
+       {
+        "name": "hackathon-2025",
+        "path": "/home/ada/Projects/hackathon-2025",
+        "bytes": 3800000000.0,
+        "idleDays": 340
+       },
+       {
+        "name": "blog",
+        "path": "/home/ada/Projects/blog",
+        "bytes": 1200000000.0,
+        "idleDays": 61
+       }
+      ]
+     }
+    ],
+    [
+     "Sweep",
+     "cleanRaw",
+     {
+      "receiptVersion": 1,
+      "id": "clean-rehearsal",
+      "completedAt": "@now-60iso",
+      "mode": "aside",
+      "what": "old-shop",
+      "deletedCount": 3,
+      "failedCount": 0,
+      "totalBytesMoved": 9400000000.0,
+      "stopped": false,
+      "why": ""
+     }
+    ]
+   ]
+  },
+  {
+   "id": "sweep/clean-refused",
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "alive": true,
+      "checkedAt": "@now-2700s",
+      "stale": false,
+      "root": "/home/ada/Projects",
+      "reclaimable": 36000000000.0,
+      "safe": 29000000000.0,
+      "caution": 7000000000.0,
+      "protected": 12,
+      "idle": {
+       "days": 30,
+       "projects": 5,
+       "bytes": 31800000000.0,
+       "kinds": [
+        {
+         "kind": "node_modules",
+         "bytes": 22000000000.0,
+         "count": 19
+        },
+        {
+         "kind": "target",
+         "bytes": 6100000000.0,
+         "count": 4
+        },
+        {
+         "kind": ".next",
+         "bytes": 2400000000.0,
+         "count": 6
+        },
+        {
+         "kind": "dist",
+         "bytes": 900000000.0,
+         "count": 11
+        },
+        {
+         "kind": ".venv",
+         "bytes": 400000000.0,
+         "count": 2
+        }
+       ]
+      },
+      "kinds": [
+       {
+        "kind": "node_modules",
+        "bytes": 22000000000.0,
+        "count": 19
+       },
+       {
+        "kind": "target",
+        "bytes": 6100000000.0,
+        "count": 4
+       },
+       {
+        "kind": ".next",
+        "bytes": 2400000000.0,
+        "count": 6
+       },
+       {
+        "kind": "dist",
+        "bytes": 900000000.0,
+        "count": 11
+       },
+       {
+        "kind": ".venv",
+        "bytes": 400000000.0,
+        "count": 2
+       }
+      ],
+      "projects": [
+       {
+        "name": "old-shop",
+        "path": "/home/ada/Projects/old-shop",
+        "bytes": 9400000000.0,
+        "idleDays": 212
+       },
+       {
+        "name": "sweep-ui",
+        "path": "/home/ada/Projects/kuwai/.worktrees/sweep-ui",
+        "bytes": 6300000000.0,
+        "idleDays": 44
+       },
+       {
+        "name": "rust-raytracer",
+        "path": "/home/ada/Projects/rust-raytracer",
+        "bytes": 6100000000.0,
+        "idleDays": 130
+       },
+       {
+        "name": "hackathon-2025",
+        "path": "/home/ada/Projects/hackathon-2025",
+        "bytes": 3800000000.0,
+        "idleDays": 340
+       },
+       {
+        "name": "blog",
+        "path": "/home/ada/Projects/blog",
+        "bytes": 1200000000.0,
+        "idleDays": 61
+       }
+      ]
+     }
+    ],
+    [
+     "Sweep",
+     "cleanRaw",
+     {
+      "receiptVersion": 1,
+      "id": "clean-rehearsal-refused",
+      "completedAt": "@now-60iso",
+      "mode": "aside",
+      "what": "hackathon-2025-with-a-much-longer-folder-name-than-usual",
+      "deletedCount": 0,
+      "failedCount": 0,
+      "totalBytesMoved": 0,
+      "stopped": false,
+      "why": "refused"
+     }
+    ]
+   ]
+  },
+  {
    "id": "system/ports",
    "name": "system",
    "panel": "SystemPanel",
@@ -59055,6 +60431,119 @@
      "Ports",
      "failed",
      false
+    ]
+   ]
+  },
+  {
+   "id": "system/gpu-view",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "gpu"
+   },
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
     ]
    ]
   },
@@ -72706,6 +74195,66 @@
       "onBattery": true,
       "timeToFull": 0,
       "timeToEmpty": 1200
+     }
+    ]
+   ]
+  },
+  {
+   "id": "power/charge-limit",
+   "name": "power",
+   "panel": "PowerPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 100,
+      "state": "full",
+      "onBattery": false,
+      "timeToFull": 0,
+      "timeToEmpty": 0
+     }
+    ],
+    [
+     "Battery",
+     "limit",
+     {
+      "supported": true,
+      "enabled": true,
+      "once": false
+     }
+    ]
+   ]
+  },
+  {
+   "id": "power/charge-limit-once",
+   "name": "power",
+   "panel": "PowerPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 62,
+      "state": "charging",
+      "onBattery": false,
+      "timeToFull": 2400,
+      "timeToEmpty": 0
+     }
+    ],
+    [
+     "Battery",
+     "limit",
+     {
+      "supported": true,
+      "enabled": false,
+      "once": true
      }
     ]
    ]

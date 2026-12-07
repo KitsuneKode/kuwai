@@ -32,7 +32,8 @@ test('Controls tucks its search until it is wanted; the footer clears the grabbe
   expect(c).toContain('(ctrl && k === Qt.Key_F) || (k === Qt.Key_Slash && !ctrl && content.searchTucked)');
   expect(c).toContain('label: "Search controls"');
   expect(c).toContain('onClicked: content.openSearch()');
-  expect(c).toContain('selectionColor: Qt.alpha(Theme.accent, 0.45)');
+  expect(c).toContain('Ui.SearchField {');
+  expect(read('components/ui/SearchField.qml')).toContain('selectionColor: Qt.alpha(Theme.accent, 0.45)');
   expect(c).not.toContain('Theme.blue');
   expect(c).toContain('bottomMargin: Theme.s4 }\n        height: Theme.sp(22)');
   expect(c).not.toMatch(/searchBox[\s\S]{0,400}visible:/);

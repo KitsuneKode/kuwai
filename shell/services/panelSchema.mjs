@@ -8,7 +8,8 @@ export const MAX_BUCKETS = 8;
 export const CRASH_LIMIT = 2;
 export const STATES = ["ready", "loading", "empty", "error", "stale", "not_installed", "busy"];
 export const TONES = ["neutral", "muted", "info", "good", "warn", "bad"];
-export const INTENTS = ["refresh", "openSettings", "openHelp", "copyInstall", "reviewProject", "openUrl"];
+export const INTENTS = ["refresh", "openSettings", "openHelp", "copyInstall", "reviewProject", "openUrl", "trashProject"];
+export const HOLD_INTENTS = ["trashProject"];
 export const VISUALS = ["dotBar", "meter"];
 
 const LABELS = {
@@ -18,6 +19,7 @@ const LABELS = {
     copyInstall: "Copy install command",
     reviewProject: "Review",
     openUrl: "Open",
+    trashProject: "Hold to clean",
 };
 
 const LEN = { id: 64, title: 120, label: 80, value: 32, detail: 240, meta: 64, badge: 32, url: 512, icon: 40, foot: 240 };
@@ -33,7 +35,7 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u20
 /** @typedef {{ value: string, label: string, detail: string, tone: Tone }} Hero */
 /** @typedef {{ id: string, label: string, value: number, detail: string, tone: Tone }} Bucket */
 /** @typedef {{ type: string, total: number, label: string, buckets: Bucket[] }} Visual */
-/** @typedef {{ id: string, title: string, detail: string, meta: string, badge: string, actionId: string }} Row */
+/** @typedef {{ id: string, title: string, detail: string, meta: string, badge: string, actionId: string, holdId: string, holdLabel: string }} Row */
 /** @typedef {{ tone: Tone, title: string, detail: string, actionId: string, actionLabel: string, url: string }} Notice */
 /** @typedef {{ icon: string, title: string, detail: string, actionId: string, actionLabel: string, url: string }} Empty */
 /** @typedef {{ id: string, label: string, url: string }} Action */
@@ -127,6 +129,7 @@ function action(o, where, url) {
     const id = text(o, "actionId", LEN.id, where);
     if (id === "") return "";
     if (INTENTS.indexOf(id) < 0) throw new Refusal("unknown_intent", where + ".actionId");
+    if (HOLD_INTENTS.indexOf(id) >= 0) throw new Refusal("hold_only", where + ".actionId");
     if (id === "openUrl" && !safeLink(url)) throw new Refusal("unsafe_url", where + ".url");
     return id;
 }
@@ -167,14 +170,17 @@ function rowList(rows) {
     const seen = new Set();
     return rows.map((/** @type {any} */ r, /** @type {number} */ i) => {
         const at = "rows[" + i + "]";
-        only(r, ["id", "title", "detail", "meta", "badge", "actionId"], at);
+        only(r, ["id", "title", "detail", "meta", "badge", "actionId", "holdId", "holdLabel"], at);
         const id = text(r, "id", LEN.id, at, true);
         if (!ID.test(id) || seen.has(id)) throw new Refusal("bad_id", at + ".id");
         seen.add(id);
         const actionId = action(r, at);
         if (actionId === "openUrl") throw new Refusal("unsafe_url", at + ".actionId");
+        const holdId = text(r, "holdId", LEN.id, at);
+        if (holdId && HOLD_INTENTS.indexOf(holdId) < 0) throw new Refusal("unknown_intent", at + ".holdId");
         return { id, title: text(r, "title", LEN.title, at, true), detail: text(r, "detail", LEN.detail, at),
-            meta: text(r, "meta", LEN.meta, at), badge: text(r, "badge", LEN.badge, at), actionId };
+            meta: text(r, "meta", LEN.meta, at), badge: text(r, "badge", LEN.badge, at), actionId,
+            holdId, holdLabel: holdId ? text(r, "holdLabel", LEN.badge, at) || LABELS[/** @type {keyof typeof LABELS} */ (holdId)] : "" };
     });
 }
 
@@ -205,6 +211,7 @@ function primary(p) {
     only(p, ["id", "label", "url"], "primaryAction");
     const id = text(p, "id", LEN.id, "primaryAction", true);
     if (INTENTS.indexOf(id) < 0) throw new Refusal("unknown_intent", "primaryAction.id");
+    if (HOLD_INTENTS.indexOf(id) >= 0) throw new Refusal("hold_only", "primaryAction.id");
     const url = text(p, "url", LEN.url, "primaryAction");
     if (id === "openUrl" && !safeLink(url)) throw new Refusal("unsafe_url", "primaryAction.url");
     return { id, label: text(p, "label", LEN.label, "primaryAction", true), url: id === "openUrl" ? url.trim() : "" };

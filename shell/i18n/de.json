@@ -19,5 +19,10 @@
   "{n}h": "{n} Std.",
   "{n}m": "{n} Min.",
   "charging": "lädt",
-  "plugged in": "am Netz"
+  "plugged in": "am Netz",
+  "Limit charge to 80%": "Laden auf 80 % begrenzen",
+  "Press ↵ to switch": "↵ drücken zum Umschalten",
+  "Stops at 80% to keep the battery healthy": "Stoppt bei 80 %, um den Akku zu schonen",
+  "Charges to 100%": "Lädt auf 100 %",
+  "Charging to full this time, then back to 80%": "Lädt diesmal voll, danach wieder bis 80 %"
 }

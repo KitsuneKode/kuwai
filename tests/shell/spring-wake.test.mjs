@@ -80,9 +80,9 @@ test('a value already at its target, or reduced motion, does not wake a spring',
   expect(calm.settled).toBe(true);
 });
 
-test('the three page swaps replay their spring from 40 % instead of re-setting a target that is already 1', () => {
+test('the page swaps replay their spring from 40 % instead of re-setting a target that is already 1', () => {
   expect(read('shell/components/Spring.qml')).toMatch(/onValueChanged: wake\(\)/);
-  for (const [file, id] of [['shell/modules/island/SettingsPanel.qml', 'pageSpring'], ['shell/modules/island/SweepPanel.qml', 'tabSpring'], ['shell/modules/island/WelcomePanel.qml', 'swapSpring']]) {
+  for (const [file, id] of [['shell/modules/island/SettingsPanel.qml', 'pageSpring'], ['shell/modules/island/WelcomePanel.qml', 'swapSpring']]) {
     const src = read(file);
     expect(src, file).toContain(id + '.replay(0.4)');
     expect(src, file).not.toContain(id + '.target = 1');
