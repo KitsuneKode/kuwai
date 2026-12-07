@@ -31,7 +31,8 @@ FocusScope {
     readonly property var sections: SettingsIndex.sections   // services/SettingsIndex (the launcher searches it too)
     property int current: Math.max(0, SettingsIndex.sections.findIndex(x => x.id === "bar"))
     property string initialPage: ""
-    property alias searchText: searchBox.text
+    property string searchText: ""
+    onSearchTextChanged: if (searchBox.text !== searchText) searchBox.text = searchText
     readonly property Item search: searchBox.input
 
     // ── Search ── every row of every page (SettingsIndex.find): the sidebar
@@ -179,6 +180,7 @@ FocusScope {
             width: parent.width - 20
             focus: true
             name: "Search settings"
+            onTextChanged: if (settings.searchText !== text) settings.searchText = text
             description: !settings.query ? "Type to find any setting"
                 : settings.results.length === 1 ? "1 result" : settings.results.length + " results"
             onKeyPressed: event => {
