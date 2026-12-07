@@ -22,15 +22,117 @@ from pathlib import Path
 HOT_PERCENT = 50.0
 HOT_SAMPLES = 2
 KEEP = 5
+VOXTYPE_LIMIT_KB = 800 * 1024
+VOXTYPE_IDLE_S = 900.0
+VOXTYPE_COOLDOWN_S = 900.0
 
 
 def state_dir() -> Path:
     return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "kuwai"
 
 
+def runtime_dir() -> Path:
+    return Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+
+
 def runtime_file() -> Path:
-    base = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-    return Path(base) / "kuwai" / "hotwatch.json"
+    return runtime_dir() / "kuwai" / "hotwatch.json"
+
+
+def voxtype_run(proc_root: Path) -> tuple[int, str, int] | None:
+    best = None
+    try:
+        entries = os.listdir(proc_root)
+    except OSError:
+        return None
+    for name in entries:
+        if not name.isdigit():
+            continue
+        proc = proc_root / name
+        try:
+            if (proc / "comm").read_text().strip() != "voxtype":
+                continue
+            fields = stat_fields(proc / "stat")
+            if not fields:
+                continue
+            smaps = (proc / "smaps_rollup").read_text()
+        except OSError:
+            continue
+        pss = swap_pss = 0
+        for line in smaps.splitlines():
+            parts = line.split()
+            if len(parts) < 2 or not parts[1].isdigit():
+                continue
+            if parts[0] == "Pss:":
+                pss = int(parts[1])
+            elif parts[0] == "SwapPss:":
+                swap_pss = int(parts[1])
+        total = pss + swap_pss
+        if best is None or total > best[2]:
+            best = (int(name), fields[19], total)
+    return best
+
+
+def voxtype_idle_since(rt: Path) -> float | None:
+    state_file = rt / "voxtype" / "state"
+    try:
+        word = state_file.read_text(encoding="utf-8", errors="replace").strip().lower()
+        since = state_file.stat().st_mtime
+    except OSError:
+        return None
+    if word != "idle":
+        return None
+    outcome_file = rt / "voxtype" / "outcome.json"
+    try:
+        data = json.loads(outcome_file.read_text(encoding="utf-8", errors="replace"))
+        at_ms = data.get("at_ms") if isinstance(data, dict) else None
+        if isinstance(at_ms, (int, float)) and not isinstance(at_ms, bool):
+            since = max(since, float(at_ms) / 1000.0)
+    except (OSError, ValueError):
+        pass
+    return since
+
+
+def restart_voxtype() -> bool:
+    helper = Path(__file__).resolve().parent / "kuwai-dictation"
+    try:
+        r = subprocess.run(
+            [str(helper), "restart"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+            stdin=subprocess.DEVNULL,
+        )
+        if r.returncode != 0:
+            return False
+        data = json.loads(r.stdout.strip() or "{}")
+        return bool(data.get("restarted"))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return False
+
+
+def reclaim_idle_voxtype(
+    proc_root: Path,
+    rt: Path,
+    state_path: Path,
+    now: float,
+    restart=restart_voxtype,
+) -> bool:
+    info = voxtype_run(proc_root)
+    if not info or info[2] < VOXTYPE_LIMIT_KB:
+        return False
+    since = voxtype_idle_since(rt)
+    if since is None or now - since < VOXTYPE_IDLE_S:
+        return False
+    run_id = f"{info[0]}:{info[1]}"
+    st = load(state_path)
+    prev = st.get("voxReclaim") if isinstance(st.get("voxReclaim"), dict) else {}
+    if prev.get("run") == run_id and now - float(prev.get("at") or 0) < VOXTYPE_COOLDOWN_S:
+        return False
+    st["voxReclaim"] = {"run": run_id, "at": now}
+    save(state_path, st)
+    return bool(restart())
 
 
 def shell_pid() -> int:
@@ -184,7 +286,10 @@ def step(pid: int, proc_root: Path, state_path: Path, out_root: Path, now: float
         made = capture(out_root, pid, pct, prev, cur, hz, proc_root)
         captured = True
         notify()
-    save(state_path, {"last": cur, "streak": streak, "captured": run if captured else st.get("captured", "")})
+    out_state = {"last": cur, "streak": streak, "captured": run if captured else st.get("captured", "")}
+    if "voxReclaim" in st:
+        out_state["voxReclaim"] = st["voxReclaim"]
+    save(state_path, out_state)
     return made
 
 
@@ -206,7 +311,11 @@ def main(argv: list[str]) -> int:
     if argv:
         print(__doc__.strip(), file=sys.stderr)
         return 2
-    step(shell_pid(), Path("/proc"), runtime_file(), out_root, time.time(), os.sysconf("SC_CLK_TCK"))
+    now = time.time()
+    rt = runtime_dir()
+    state_path = runtime_file()
+    step(shell_pid(), Path("/proc"), state_path, out_root, now, os.sysconf("SC_CLK_TCK"))
+    reclaim_idle_voxtype(Path("/proc"), rt, state_path, now)
     return 0
 
 

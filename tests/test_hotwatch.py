@@ -120,3 +120,34 @@ def test_the_units_and_the_installer_agree():
     assert "bin/kuwai-hotwatch" in service and "Type=oneshot" in service
     units = (ROOT / "install.sh").read_text()
     assert "kuwai-hotwatch.service kuwai-hotwatch.timer" in units
+
+
+def _fake_voxtype(proc_root, rt, pid, pss_kb, state_word, mtime, outcome_ms=None, start=555):
+    p = proc_root / str(pid)
+    p.mkdir(parents=True, exist_ok=True)
+    (p / "comm").write_text("voxtype\n")
+    (p / "stat").write_text(stat_line(pid, "voxtype", 10, start))
+    (p / "smaps_rollup").write_text(f"Rss: {pss_kb} kB\nPss: {pss_kb} kB\nSwapPss: 0 kB\n")
+    vdir = rt / "voxtype"
+    vdir.mkdir(parents=True, exist_ok=True)
+    sf = vdir / "state"
+    sf.write_text(state_word + "\n")
+    import os
+    os.utime(sf, (mtime, mtime))
+    if outcome_ms is not None:
+        (vdir / "outcome.json").write_text(json.dumps({"outcome": "ok", "at_ms": outcome_ms}))
+
+
+def test_reclaim_idle_voxtype_restarts_only_when_bloated_and_idle_long_enough(tmp_path):
+    proc, rt, state = tmp_path / "proc", tmp_path / "rt", tmp_path / "rt/kuwai/hotwatch.json"
+    calls = []
+    _fake_voxtype(proc, rt, 900, 900 * 1024, "recording", 100.0)
+    assert not hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, restart=lambda: calls.append(1) or True)
+    _fake_voxtype(proc, rt, 900, 900 * 1024, "idle", 1500.0)
+    assert not hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, restart=lambda: calls.append(1) or True)
+    _fake_voxtype(proc, rt, 900, 500 * 1024, "idle", 100.0)
+    assert not hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, restart=lambda: calls.append(1) or True)
+    _fake_voxtype(proc, rt, 900, 950 * 1024, "idle", 100.0, outcome_ms=200_000)
+    assert hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, restart=lambda: calls.append(1) or True)
+    assert not hw.reclaim_idle_voxtype(proc, rt, state, 2100.0, restart=lambda: calls.append(1) or True)
+    assert len(calls) == 1
