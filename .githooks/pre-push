@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+echo "[pre-push] Running fast kuwai verification gate..."
+bin/kuwai-tokens --check
+bin/kuwai-comments --check
+bin/kuwai-shellcheck --check
+bin/kuwai-omarchy-ratchet --check
+while IFS= read -r -d '' f; do luac -p "$f"; done < <(find hypr -name '*.lua' -print0)
+for t in tests/hypr/test_*.lua; do lua "$t" >/dev/null; done
+bunx -p typescript tsc -p tsconfig.check.json
+echo "[pre-push] ✓ kuwai fast gate passed"
