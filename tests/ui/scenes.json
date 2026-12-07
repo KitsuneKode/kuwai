@@ -68752,6 +68752,1846 @@
    ]
   },
   {
+   "id": "system/cpu-detail",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "detail": "cpu"
+   },
+   "set": [
+    [
+     "PowerProbe",
+     "staged",
+     true
+    ],
+    [
+     "PowerProbe",
+     "frame",
+     {
+      "cpu": {
+       "packageW": 31.1,
+       "platformW": 62.9,
+       "pl1W": 70.0,
+       "pl2W": 162.0,
+       "pCores": 12,
+       "eCores": 4,
+       "pGhz": 1.85,
+       "eGhz": 3.1,
+       "undervolt": {
+        "CPU": -85.0,
+        "CPU Cache": -75.0,
+        "GPU": -35.0
+       },
+       "scheduler": "lavd",
+       "profile": "balanced",
+       "throttleCount": 0
+      },
+      "gpu": {
+       "present": true,
+       "status": "active",
+       "powerState": "D0",
+       "asleepPct": 61.4,
+       "connectors": [
+        "DP-3"
+       ],
+       "holders": [
+        "Hyprland",
+        "Xwayland",
+        "kitty",
+        "t3code",
+        "qs"
+       ],
+       "smi": {
+        "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+        "powerW": 4.64,
+        "vramUsedMb": 1264,
+        "vramTotalMb": 6141,
+        "clockMHz": 360,
+        "memClockMHz": 405,
+        "tempC": 53.9
+       }
+      },
+      "battery": {
+       "present": true,
+       "capacity": 80,
+       "status": "Not charging",
+       "powerW": 0.0,
+       "healthPct": 94.7,
+       "cycles": 154,
+       "hoursRemaining": null,
+       "conservationMode": true
+      },
+      "wakeups": [
+       {
+        "name": "xhci_hcd",
+        "perSec": 222.7
+       },
+       {
+        "name": "i915",
+        "perSec": 61.0
+       },
+       {
+        "name": "iwlwifi",
+        "perSec": 18.4
+       }
+      ]
+     }
+    ]
+   ],
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "system/cpu-detail-loading",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "detail": "cpu"
+   },
+   "set": [
+    [
+     "PowerProbe",
+     "staged",
+     true
+    ]
+   ],
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "system/cpu-detail-worst",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "worst",
+   "props": {
+    "detail": "cpu"
+   },
+   "set": [
+    [
+     "PowerProbe",
+     "staged",
+     true
+    ],
+    [
+     "PowerProbe",
+     "frame",
+     {
+      "cpu": {
+       "packageW": 31.1,
+       "platformW": 62.9,
+       "pl1W": 70.0,
+       "pl2W": 162.0,
+       "pCores": 12,
+       "eCores": 4,
+       "pGhz": 1.85,
+       "eGhz": 3.1,
+       "undervolt": {
+        "CPU": -125.0,
+        "CPU Cache": -125.0,
+        "GPU": -90.0,
+        "System Agent": -40.0,
+        "Analog I/O": -20.0
+       },
+       "scheduler": "lavd",
+       "profile": "balanced",
+       "throttleCount": 1284
+      },
+      "gpu": {
+       "present": true,
+       "status": "active",
+       "powerState": "D0",
+       "asleepPct": 61.4,
+       "connectors": [
+        "DP-3"
+       ],
+       "holders": [
+        "Hyprland",
+        "Xwayland",
+        "kitty",
+        "t3code",
+        "qs"
+       ],
+       "smi": {
+        "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+        "powerW": 4.64,
+        "vramUsedMb": 1264,
+        "vramTotalMb": 6141,
+        "clockMHz": 360,
+        "memClockMHz": 405,
+        "tempC": 53.9
+       }
+      },
+      "battery": {
+       "present": true,
+       "capacity": 80,
+       "status": "Not charging",
+       "powerW": 0.0,
+       "healthPct": 94.7,
+       "cycles": 154,
+       "hoursRemaining": null,
+       "conservationMode": true
+      },
+      "wakeups": [
+       {
+        "name": "xhci_hcd",
+        "perSec": 222.7
+       },
+       {
+        "name": "i915",
+        "perSec": 61.0
+       },
+       {
+        "name": "iwlwifi",
+        "perSec": 18.4
+       }
+      ]
+     }
+    ]
+   ],
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     97
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "system/gpu-detail",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "detail": "gpu"
+   },
+   "set": [
+    [
+     "PowerProbe",
+     "staged",
+     true
+    ],
+    [
+     "PowerProbe",
+     "frame",
+     {
+      "cpu": {
+       "packageW": 31.1,
+       "platformW": 62.9,
+       "pl1W": 70.0,
+       "pl2W": 162.0,
+       "pCores": 12,
+       "eCores": 4,
+       "pGhz": 1.85,
+       "eGhz": 3.1,
+       "undervolt": {
+        "CPU": -85.0,
+        "CPU Cache": -75.0,
+        "GPU": -35.0
+       },
+       "scheduler": "lavd",
+       "profile": "balanced",
+       "throttleCount": 0
+      },
+      "gpu": {
+       "present": true,
+       "status": "active",
+       "powerState": "D0",
+       "asleepPct": 61.4,
+       "connectors": [
+        "DP-3"
+       ],
+       "holders": [
+        "Hyprland",
+        "Xwayland",
+        "kitty",
+        "t3code",
+        "qs"
+       ],
+       "smi": {
+        "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+        "powerW": 4.64,
+        "vramUsedMb": 1264,
+        "vramTotalMb": 6141,
+        "clockMHz": 360,
+        "memClockMHz": 405,
+        "tempC": 53.9
+       }
+      },
+      "battery": {
+       "present": true,
+       "capacity": 80,
+       "status": "Not charging",
+       "powerW": 0.0,
+       "healthPct": 94.7,
+       "cycles": 154,
+       "hoursRemaining": null,
+       "conservationMode": true
+      },
+      "wakeups": [
+       {
+        "name": "xhci_hcd",
+        "perSec": 222.7
+       },
+       {
+        "name": "i915",
+        "perSec": 61.0
+       },
+       {
+        "name": "iwlwifi",
+        "perSec": 18.4
+       }
+      ]
+     }
+    ]
+   ],
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "system/gpu-detail-asleep",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "detail": "gpu"
+   },
+   "set": [
+    [
+     "PowerProbe",
+     "staged",
+     true
+    ],
+    [
+     "PowerProbe",
+     "frame",
+     {
+      "cpu": {
+       "packageW": 31.1,
+       "platformW": 62.9,
+       "pl1W": 70.0,
+       "pl2W": 162.0,
+       "pCores": 12,
+       "eCores": 4,
+       "pGhz": 1.85,
+       "eGhz": 3.1,
+       "undervolt": {
+        "CPU": -85.0,
+        "CPU Cache": -75.0,
+        "GPU": -35.0
+       },
+       "scheduler": "lavd",
+       "profile": "balanced",
+       "throttleCount": 0
+      },
+      "gpu": {
+       "present": true,
+       "status": "suspended",
+       "powerState": "D3cold",
+       "asleepPct": 97.2,
+       "connectors": [],
+       "holders": [],
+       "smi": null
+      },
+      "battery": {
+       "present": true,
+       "capacity": 80,
+       "status": "Not charging",
+       "powerW": 0.0,
+       "healthPct": 94.7,
+       "cycles": 154,
+       "hoursRemaining": null,
+       "conservationMode": true
+      },
+      "wakeups": [
+       {
+        "name": "xhci_hcd",
+        "perSec": 222.7
+       },
+       {
+        "name": "i915",
+        "perSec": 61.0
+       },
+       {
+        "name": "iwlwifi",
+        "perSec": 18.4
+       }
+      ]
+     }
+    ]
+   ],
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "system/battery-detail",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "detail": "battery"
+   },
+   "set": [
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 0.8,
+      "state": "pending-charge",
+      "onBattery": false,
+      "timeToFull": 0,
+      "timeToEmpty": 0
+     }
+    ],
+    [
+     "Battery",
+     "limit",
+     {
+      "supported": true,
+      "enabled": true,
+      "once": false
+     }
+    ],
+    [
+     "PowerProbe",
+     "staged",
+     true
+    ],
+    [
+     "PowerProbe",
+     "frame",
+     {
+      "cpu": {
+       "packageW": 31.1,
+       "platformW": 62.9,
+       "pl1W": 70.0,
+       "pl2W": 162.0,
+       "pCores": 12,
+       "eCores": 4,
+       "pGhz": 1.85,
+       "eGhz": 3.1,
+       "undervolt": {
+        "CPU": -85.0,
+        "CPU Cache": -75.0,
+        "GPU": -35.0
+       },
+       "scheduler": "lavd",
+       "profile": "balanced",
+       "throttleCount": 0
+      },
+      "gpu": {
+       "present": true,
+       "status": "suspended",
+       "powerState": "D3cold",
+       "asleepPct": 97.2,
+       "connectors": [],
+       "holders": [],
+       "smi": null
+      },
+      "battery": {
+       "present": true,
+       "capacity": 80,
+       "status": "Not charging",
+       "powerW": 0.0,
+       "healthPct": 94.7,
+       "cycles": 154,
+       "hoursRemaining": null,
+       "conservationMode": true
+      },
+      "wakeups": [
+       {
+        "name": "xhci_hcd",
+        "perSec": 222.7
+       },
+       {
+        "name": "i915",
+        "perSec": 61.0
+       },
+       {
+        "name": "iwlwifi",
+        "perSec": 18.4
+       }
+      ]
+     }
+    ]
+   ],
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "system/battery-detail-draining",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "detail": "battery"
+   },
+   "set": [
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 0.8,
+      "state": "discharging",
+      "onBattery": true,
+      "timeToFull": 0,
+      "timeToEmpty": 12240
+     }
+    ],
+    [
+     "Battery",
+     "limit",
+     {
+      "supported": true,
+      "enabled": false,
+      "once": false
+     }
+    ],
+    [
+     "PowerProbe",
+     "staged",
+     true
+    ],
+    [
+     "PowerProbe",
+     "frame",
+     {
+      "cpu": {
+       "packageW": 31.1,
+       "platformW": 62.9,
+       "pl1W": 70.0,
+       "pl2W": 162.0,
+       "pCores": 12,
+       "eCores": 4,
+       "pGhz": 1.85,
+       "eGhz": 3.1,
+       "undervolt": {
+        "CPU": -85.0,
+        "CPU Cache": -75.0,
+        "GPU": -35.0
+       },
+       "scheduler": "lavd",
+       "profile": "balanced",
+       "throttleCount": 0
+      },
+      "gpu": {
+       "present": true,
+       "status": "active",
+       "powerState": "D0",
+       "asleepPct": 61.4,
+       "connectors": [
+        "DP-3"
+       ],
+       "holders": [
+        "Hyprland",
+        "Xwayland",
+        "kitty",
+        "t3code",
+        "qs"
+       ],
+       "smi": {
+        "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+        "powerW": 4.64,
+        "vramUsedMb": 1264,
+        "vramTotalMb": 6141,
+        "clockMHz": 360,
+        "memClockMHz": 405,
+        "tempC": 53.9
+       }
+      },
+      "battery": {
+       "present": true,
+       "capacity": 80,
+       "status": "Discharging",
+       "powerW": 14.2,
+       "healthPct": 94.7,
+       "cycles": 154,
+       "hoursRemaining": 3.4,
+       "conservationMode": false
+      },
+      "wakeups": [
+       {
+        "name": "xhci_hcd",
+        "perSec": 222.7
+       },
+       {
+        "name": "i915",
+        "perSec": 61.0
+       },
+       {
+        "name": "iwlwifi",
+        "perSec": 18.4
+       }
+      ]
+     }
+    ]
+   ],
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "system/battery-card",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "memApps": [
+     {
+      "app": "Firefox",
+      "mb": 4600,
+      "count": 14
+     },
+     {
+      "app": "Steam",
+      "mb": 2100,
+      "count": 9
+     },
+     {
+      "app": "Code",
+      "mb": 1700,
+      "count": 11
+     },
+     {
+      "app": "Spotify",
+      "mb": 780,
+      "count": 6
+     },
+     {
+      "app": "Quickshell",
+      "mb": 520,
+      "count": 1
+     },
+     {
+      "app": "Kitty",
+      "mb": 330,
+      "count": 3
+     }
+    ]
+   },
+   "set": [
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 0.8,
+      "state": "pending-charge",
+      "onBattery": false,
+      "timeToFull": 0,
+      "timeToEmpty": 0
+     }
+    ],
+    [
+     "Battery",
+     "limit",
+     {
+      "supported": true,
+      "enabled": true,
+      "once": false
+     }
+    ]
+   ],
+   "late": [
+    [
+     "SystemStats",
+     "cpu",
+     0.21
+    ],
+    [
+     "SystemStats",
+     "cores",
+     [
+      0.34,
+      0.12,
+      0.08,
+      0.41,
+      0.19,
+      0.07,
+      0.26,
+      0.15,
+      0.52,
+      0.09,
+      0.11,
+      0.22,
+      0.05,
+      0.18,
+      0.3,
+      0.14
+     ]
+    ],
+    [
+     "SystemStats",
+     "cpuTemp",
+     54
+    ],
+    [
+     "SystemStats",
+     "fans",
+     []
+    ],
+    [
+     "SystemStats",
+     "load",
+     "1.42 1.18 0.97"
+    ],
+    [
+     "SystemStats",
+     "memTotal",
+     34359738368
+    ],
+    [
+     "SystemStats",
+     "memUsed",
+     15032385536
+    ],
+    [
+     "SystemStats",
+     "swapUsed",
+     0
+    ],
+    [
+     "SystemStats",
+     "gpuState",
+     "active"
+    ],
+    [
+     "SystemStats",
+     "gpuVendor",
+     "nvidia"
+    ],
+    [
+     "SystemStats",
+     "gpu",
+     0.12
+    ],
+    [
+     "SystemStats",
+     "gpuTemp",
+     46
+    ],
+    [
+     "SystemStats",
+     "gpuPower",
+     14
+    ],
+    [
+     "SystemStats",
+     "gpuMemUsed",
+     1450
+    ],
+    [
+     "SystemStats",
+     "gpuMemTotal",
+     8192
+    ],
+    [
+     "SystemStats",
+     "igpuMax",
+     0
+    ],
+    [
+     "SystemStats",
+     "igpuMHz",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "system/activity-filter",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "activity"
+   },
+   "set": [
+    [
+     "Activity",
+     "call",
+     "show",
+     [
+      {
+       "t": 0,
+       "cpus": 16,
+       "units": [
+        {
+         "unit": "app-Hyprland-zen\\x2dbrowser-4101.scope",
+         "id": "zen-browser",
+         "launcher": "Hyprland",
+         "label": "Zen",
+         "main": "zen-bin",
+         "pid": 4394,
+         "start": 1000,
+         "procs": 31,
+         "cpu": 38.4,
+         "mem": 2023751680,
+         "protected": false
+        },
+        {
+         "unit": "app-com.t3tools.T3Code-4102.scope",
+         "id": "com.t3tools.T3Code",
+         "launcher": "",
+         "label": "T3Code",
+         "main": "t3code",
+         "pid": 4327,
+         "start": 1000,
+         "procs": 64,
+         "cpu": 21.7,
+         "mem": 1174405120,
+         "protected": false
+        },
+        {
+         "unit": "app-kitty-4103.scope",
+         "id": "kitty",
+         "launcher": "",
+         "label": "Kitty",
+         "main": "kitty",
+         "pid": 4864,
+         "start": 1000,
+         "procs": 9,
+         "cpu": 9.2,
+         "mem": 325058560,
+         "protected": false
+        },
+        {
+         "unit": "app-code-4104.scope",
+         "id": "code",
+         "launcher": "",
+         "label": "Code",
+         "main": "code",
+         "pid": 4252,
+         "start": 1000,
+         "procs": 14,
+         "cpu": 4.8,
+         "mem": 859832320,
+         "protected": false
+        },
+        {
+         "unit": "app-spotify-4105.scope",
+         "id": "spotify",
+         "launcher": "",
+         "label": "Spotify",
+         "main": "spotify",
+         "pid": 4489,
+         "start": 1000,
+         "procs": 7,
+         "cpu": 2.1,
+         "mem": 566231040,
+         "protected": false
+        },
+        {
+         "unit": "app-steam-4106.scope",
+         "id": "steam",
+         "launcher": "",
+         "label": "Steam",
+         "main": "steam",
+         "pid": 4526,
+         "start": 1000,
+         "procs": 12,
+         "cpu": 0.6,
+         "mem": 639631360,
+         "protected": false
+        },
+        {
+         "unit": "app-discord-4107.scope",
+         "id": "discord",
+         "launcher": "",
+         "label": "Discord",
+         "main": "Discord",
+         "pid": 4132,
+         "start": 1000,
+         "procs": 8,
+         "cpu": 0.4,
+         "mem": 503316480,
+         "protected": false
+        },
+        {
+         "unit": "app-mpv-4108.scope",
+         "id": "mpv",
+         "launcher": "",
+         "label": "Mpv",
+         "main": "mpv",
+         "pid": 4893,
+         "start": 1000,
+         "procs": 1,
+         "cpu": 0.0,
+         "mem": 125829120,
+         "protected": false
+        },
+        {
+         "unit": "app-org.freedesktop.impl.portal.desktop.hyprland-4109.scope",
+         "id": "org.freedesktop.impl.portal.desktop.hyprland",
+         "launcher": "",
+         "label": "Hyprland",
+         "main": "xdg-desktop-por",
+         "pid": 4001,
+         "start": 1000,
+         "procs": 2,
+         "cpu": 0.3,
+         "mem": 39845888,
+         "protected": true
+        }
+       ]
+      }
+     ]
+    ]
+   ],
+   "focus": [
+    "filterList",
+    [
+     "co"
+    ]
+   ]
+  },
+  {
+   "id": "system/activity-filter-none",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "activity"
+   },
+   "set": [
+    [
+     "Activity",
+     "call",
+     "show",
+     [
+      {
+       "t": 0,
+       "cpus": 16,
+       "units": [
+        {
+         "unit": "app-Hyprland-zen\\x2dbrowser-4101.scope",
+         "id": "zen-browser",
+         "launcher": "Hyprland",
+         "label": "Zen",
+         "main": "zen-bin",
+         "pid": 4394,
+         "start": 1000,
+         "procs": 31,
+         "cpu": 38.4,
+         "mem": 2023751680,
+         "protected": false
+        },
+        {
+         "unit": "app-com.t3tools.T3Code-4102.scope",
+         "id": "com.t3tools.T3Code",
+         "launcher": "",
+         "label": "T3Code",
+         "main": "t3code",
+         "pid": 4327,
+         "start": 1000,
+         "procs": 64,
+         "cpu": 21.7,
+         "mem": 1174405120,
+         "protected": false
+        },
+        {
+         "unit": "app-kitty-4103.scope",
+         "id": "kitty",
+         "launcher": "",
+         "label": "Kitty",
+         "main": "kitty",
+         "pid": 4864,
+         "start": 1000,
+         "procs": 9,
+         "cpu": 9.2,
+         "mem": 325058560,
+         "protected": false
+        },
+        {
+         "unit": "app-code-4104.scope",
+         "id": "code",
+         "launcher": "",
+         "label": "Code",
+         "main": "code",
+         "pid": 4252,
+         "start": 1000,
+         "procs": 14,
+         "cpu": 4.8,
+         "mem": 859832320,
+         "protected": false
+        },
+        {
+         "unit": "app-spotify-4105.scope",
+         "id": "spotify",
+         "launcher": "",
+         "label": "Spotify",
+         "main": "spotify",
+         "pid": 4489,
+         "start": 1000,
+         "procs": 7,
+         "cpu": 2.1,
+         "mem": 566231040,
+         "protected": false
+        },
+        {
+         "unit": "app-steam-4106.scope",
+         "id": "steam",
+         "launcher": "",
+         "label": "Steam",
+         "main": "steam",
+         "pid": 4526,
+         "start": 1000,
+         "procs": 12,
+         "cpu": 0.6,
+         "mem": 639631360,
+         "protected": false
+        },
+        {
+         "unit": "app-discord-4107.scope",
+         "id": "discord",
+         "launcher": "",
+         "label": "Discord",
+         "main": "Discord",
+         "pid": 4132,
+         "start": 1000,
+         "procs": 8,
+         "cpu": 0.4,
+         "mem": 503316480,
+         "protected": false
+        },
+        {
+         "unit": "app-mpv-4108.scope",
+         "id": "mpv",
+         "launcher": "",
+         "label": "Mpv",
+         "main": "mpv",
+         "pid": 4893,
+         "start": 1000,
+         "procs": 1,
+         "cpu": 0.0,
+         "mem": 125829120,
+         "protected": false
+        },
+        {
+         "unit": "app-org.freedesktop.impl.portal.desktop.hyprland-4109.scope",
+         "id": "org.freedesktop.impl.portal.desktop.hyprland",
+         "launcher": "",
+         "label": "Hyprland",
+         "main": "xdg-desktop-por",
+         "pid": 4001,
+         "start": 1000,
+         "procs": 2,
+         "cpu": 0.3,
+         "mem": 39845888,
+         "protected": true
+        }
+       ]
+      }
+     ]
+    ]
+   ],
+   "focus": [
+    "filterList",
+    [
+     "zzz"
+    ]
+   ]
+  },
+  {
+   "id": "system/ports-filter",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "ports"
+   },
+   "set": [
+    [
+     "Ports",
+     "call",
+     "show",
+     [
+      [
+       {
+        "port": 3000,
+        "host": "127.0.0.1",
+        "proc": "node",
+        "what": "next dev",
+        "project": "marketplace",
+        "pid": 4301,
+        "start": 1001,
+        "age": 7380,
+        "agent": "claude",
+        "parentApp": "Kitty",
+        "memBytes": 412000000,
+        "cpu": 8.4,
+        "local": true
+       },
+       {
+        "port": 5173,
+        "host": "127.0.0.1",
+        "proc": "bun",
+        "what": "vite dev",
+        "project": "portfolio",
+        "pid": 4302,
+        "start": 1002,
+        "age": 2460,
+        "agent": "codex",
+        "parentApp": "Kitty",
+        "memBytes": 188000000,
+        "cpu": 2.1,
+        "local": true
+       },
+       {
+        "port": 5432,
+        "host": "192.168.1.20",
+        "proc": "postgres",
+        "what": "postgres",
+        "project": "household",
+        "pid": 4303,
+        "start": 1003,
+        "age": 172800,
+        "agent": "",
+        "parentApp": "",
+        "memBytes": 92600000,
+        "cpu": 0.4,
+        "local": false
+       },
+       {
+        "port": 8080,
+        "host": "0.0.0.0",
+        "proc": "python",
+        "what": "uvicorn api",
+        "project": "shopfront",
+        "pid": 4304,
+        "start": 1004,
+        "age": 540,
+        "agent": "agy",
+        "parentApp": "Kitty",
+        "memBytes": 145000000,
+        "cpu": 5.7,
+        "local": false
+       }
+      ]
+     ]
+    ]
+   ],
+   "focus": [
+    "filterList",
+    [
+     "5173"
+    ]
+   ]
+  },
+  {
    "id": "island/usage-card",
    "name": "island",
    "panel": "IslandBar",

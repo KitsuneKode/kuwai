@@ -27,6 +27,7 @@ import "../../services/keynav.mjs" as Nav
 import "../../services/sizes.mjs" as Sizes
 import "../../services/diskHealth.mjs" as DiskHealth
 import "../../services/memparts.mjs" as MemParts
+import "../../services/powerProbe.mjs" as PP
 
 FocusScope {
     id: sys
@@ -35,6 +36,31 @@ FocusScope {
     property bool inStrip: false
     property string tab: "overview"
     readonly property bool overview: tab === "overview"
+    property string detail: ""
+    property Item detailFrom: null
+    property string detailVia: "pointer"
+    readonly property bool resting: overview && detail === ""
+    readonly property bool listTab: ["activity", "screentime", "network", "ports", "security"].indexOf(tab) >= 0
+    readonly property bool dgpu: hasNvidia && SystemStats.gpuVendor !== "amd"
+    function openDetail(kind, from, how) {
+        if (["cpu", "gpu", "battery"].indexOf(kind) < 0) return;
+        detailFrom = from || null;
+        detailVia = how === "key" ? "key" : "pointer";
+        detail = kind;
+        Island.pushLayer("system-detail", "Overview", () => { sys.closeDetail(); }, true);
+    }
+    function filterList(q) {
+        const v = activityTab.item || portsTab.item;
+        if (v && v.openFilter) v.openFilter(String(q || ""));
+    }
+    function closeDetail() {
+        if (detail === "") return;
+        detail = "";
+        Island.popLayer("system-detail");
+        const back = detailFrom;
+        detailFrom = null;
+        if (back && back.visible) Qt.callLater(() => back.forceActiveFocus(sys.detailVia === "key" ? Qt.TabFocusReason : Qt.MouseFocusReason));
+    }
     readonly property var groups: [
         { id: "overview", label: "Overview", views: [{ id: "overview", label: "Summary" }, { id: "gpu", label: "GPU" }] },
         { id: "activity", label: "Activity", views: [{ id: "activity", label: "Apps" }, { id: "screentime", label: "Screen time" }] },
@@ -45,7 +71,7 @@ FocusScope {
     function groupOf(view) { return groups.find(g => g.views.some(v => v.id === view)) || groups[0]; }
     readonly property var group: groupOf(tab)
     property var lastView: ({})
-    onTabChanged: { const m = Object.assign({}, lastView); m[group.id] = tab; lastView = m; }
+    onTabChanged: { const m = Object.assign({}, lastView); m[group.id] = tab; lastView = m; if (tab !== "overview") closeDetail(); }
     function pickGroup(id) {
         const g = groups.find(x => x.id === id);
         if (!g || g.id === group.id) return;
@@ -65,7 +91,7 @@ FocusScope {
     implicitWidth: Theme.panelM
     implicitHeight: col.implicitHeight + 40
 
-    Component.onCompleted: { showDisks = showDisks || (Alerts.active.length > 0 && !!Alerts.active[0].disk); SystemStats.watch(); takeIslandTab(); }
+    Component.onCompleted: { showDisks = showDisks || (Alerts.active.length > 0 && !!Alerts.active[0].disk); SystemStats.watch(); takeIslandTab(); if (Battery.present) Battery.readLimit(); }
     property bool showDisks: false
     function openCaches(how) {
         if (Island.panel === "system") {
@@ -75,14 +101,16 @@ FocusScope {
     }
     function takeIslandTab() {
         if (Island.systemTab === "") return;
-        if (tabOrder.indexOf(Island.systemTab) >= 0) tab = Island.systemTab;
+        const wanted = Island.systemTab.startsWith("detail:") ? Island.systemTab.slice(7) : "";
+        if (wanted !== "") { tab = "overview"; openDetail(wanted, null, "pointer"); }
+        else if (tabOrder.indexOf(Island.systemTab) >= 0) tab = Island.systemTab;
         Island.systemTab = "";
     }
     Connections {
         target: Island
         function onSystemTabChanged() { sys.takeIslandTab(); }
     }
-    Component.onDestruction: SystemStats.unwatch()
+    Component.onDestruction: { Island.popLayer("system-detail"); SystemStats.unwatch(); }
     Keys.onPressed: e => {
         Island.noteKey();
         const step = Nav.tabCycle(e.key, e.modifiers);
@@ -112,7 +140,7 @@ FocusScope {
         }
         onExited: (code, status) => { if (code !== 0) sys.memFailed = true; }
     }
-    Timer { interval: Theme.panelPollMs; repeat: true; running: sys.overview; triggeredOnStart: true; onTriggered: if (!memProbe.running) memProbe.running = true }
+    Timer { interval: Theme.panelPollMs; repeat: true; running: sys.resting; triggeredOnStart: true; onTriggered: if (!memProbe.running) memProbe.running = true }
 
     // Game mode: HyDE's when it's installed, else kuwai's own gaming mode (the
     // same as Super+Alt+G); both turn animations off, which is what's read.
@@ -152,7 +180,7 @@ FocusScope {
     property bool storageScanning: false
     Process {
         id: storageProbe
-        running: sys.overview && !sys.storageReport
+        running: sys.resting && !sys.storageReport
         command: [Paths.bin + "/kuwai-storage", "scan"]
         onRunningChanged: if (running) sys.storageScanning = true
         stdout: StdioCollector {
@@ -164,7 +192,7 @@ FocusScope {
         onExited: sys.storageScanning = false
     }
     readonly property real ceiling: Math.min(640, Theme.screenSize(Screen, "height", 1080) - 24) - 40 - Theme.sp(34)
-    readonly property real room: Math.max(120, ceiling - 40 - head.height - tabRow.height - cpuCard.height - tiles.height
+    readonly property real room: Math.max(120, ceiling - 40 - head.height - tabRow.height - cpuBox.height - tiles.height
         - (SystemStats.updates > 0 ? upd.height + col.spacing : 0) - col.spacing * 4)
     readonly property real activityRoom: Math.min(ceiling, Island.room(inStrip) - 40)
         - (inStrip ? 0 : head.height + col.spacing) - tabRow.height - col.spacing
@@ -229,100 +257,136 @@ FocusScope {
             sourceComponent: GpuView { maxHeight: sys.activityRoom }
         }
 
-        Loader {
-            id: activityTab
+        Item {
+            id: listFrame
+            visible: sys.listTab
             width: parent.width
-            active: sys.tab === "activity"
-            visible: active
-            sourceComponent: ActivityView { maxHeight: sys.activityRoom }
+            height: visible ? sys.activityRoom : 0
+            Loader {
+                id: activityTab
+                width: parent.width
+                active: sys.tab === "activity"
+                visible: active
+                sourceComponent: ActivityView { maxHeight: sys.activityRoom }
+            }
+
+            Loader {
+                id: portsTab
+                width: parent.width
+                active: sys.tab === "ports"
+                visible: active
+                sourceComponent: PortsView { maxHeight: sys.activityRoom }
+            }
+
+            Loader {
+                id: networkTab
+                width: parent.width
+                active: sys.tab === "network"
+                visible: active
+                sourceComponent: NetworkView { maxHeight: sys.activityRoom }
+            }
+
+            Loader {
+                id: securityTab
+                width: parent.width
+                active: sys.tab === "security"
+                visible: active
+                sourceComponent: SecurityView { maxHeight: sys.activityRoom }
+            }
+
+            Loader {
+                id: screenTimeTab
+                width: parent.width
+                active: sys.tab === "screentime"
+                visible: active
+                sourceComponent: ScreenTimeView { maxHeight: sys.activityRoom }
+            }
         }
 
         Loader {
-            id: portsTab
+            id: detailTab
             width: parent.width
-            active: sys.tab === "ports"
+            active: sys.overview && sys.detail !== ""
             visible: active
-            sourceComponent: PortsView { maxHeight: sys.activityRoom }
-        }
-
-        Loader {
-            id: networkTab
-            width: parent.width
-            active: sys.tab === "network"
-            visible: active
-            sourceComponent: NetworkView { maxHeight: sys.activityRoom }
-        }
-
-        Loader {
-            id: securityTab
-            width: parent.width
-            active: sys.tab === "security"
-            visible: active
-            sourceComponent: SecurityView { maxHeight: sys.activityRoom }
-        }
-
-        Loader {
-            id: screenTimeTab
-            width: parent.width
-            active: sys.tab === "screentime"
-            visible: active
-            sourceComponent: ScreenTimeView { maxHeight: sys.activityRoom }
+            onLoaded: item.forceActiveFocus(sys.detailVia === "key" ? Qt.TabFocusReason : Qt.MouseFocusReason)
+            sourceComponent: TelemetryDetailView {
+                kind: sys.detail
+                maxHeight: sys.activityRoom
+                onPicked: k => sys.detail = k
+                onLeave: sys.closeDetail()
+            }
         }
 
         // ── CPU ──────────────────────────────────────────────────────────
-        Card {
-            id: cpuCard
-            visible: sys.overview
-            Row {
-                spacing: 18
-                Column {
-                    width: 128
-                    spacing: 2
-                    Label { text: "CPU"; size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary }
-                    Row {
-                        spacing: 8
-                        Label { text: Math.round(SystemStats.cpu * 100) + "%"; size: Theme.tTitle1; weight: Theme.wSemibold; rounded: true; tabular: true }
-                        Label {
-                            anchors.baseline: parent.children[0].baseline
-                            visible: SystemStats.cpuTemp > 0
-                            text: SystemStats.cpuTemp + "°"
-                            size: Theme.tCallout; weight: Theme.wMedium; rounded: true
-                            color: SystemStats.tempTone(SystemStats.cpuTemp) === "hot" ? Theme.red : SystemStats.tempTone(SystemStats.cpuTemp) === "warm" ? Theme.orange : Theme.textSecondary
-                        }
-                    }
-                    Label { text: SystemStats.fans.length ? "Fans " + SystemStats.fans.join(" · ") + " rpm" : ""; size: Theme.tFootnote; color: Theme.textTertiary }
-                }
-                // One bar per thread, narrower when there are many (32
-                // threads at 14 px ran out of the card).
+        Item {
+            id: cpuBox
+            visible: sys.resting
+            width: parent.width
+            height: cpuCard.height
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: "CPU details: watts, undervolt and clocks"
+            Accessible.onPressAction: sys.openDetail("cpu", cpuBox, "key")
+            Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.openDetail("cpu", cpuBox, "key"); e.accepted = true; } }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.ignored: true; onClicked: sys.openDetail("cpu", cpuBox) }
+            HoverHandler { id: cpuHover }
+            Card {
+                id: cpuCard
                 Row {
-                    id: bars
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 4
-                    readonly property real room: col.width - 28 - 128 - 18
-                    readonly property real barW: Math.max(3, Math.min(14, (room + spacing) / Math.max(1, SystemStats.cores.length) - spacing))
-                    Repeater {
-                        model: SystemStats.cores.length
-                        Item {
-                            required property int index
-                            readonly property real v: SystemStats.cores[index] || 0
-                            width: bars.barW; height: 48
-                            HoverHandler { id: coreHover }
-                            Tip {
-                                text: "Thread " + parent.index + " · " + SystemStats.coreKind(parent.index) + " · " + Math.round(parent.v * 100) + "%" + (SystemStats.coreMHz[parent.index] ? " · " + (SystemStats.coreMHz[parent.index] / 1000).toFixed(1) + " GHz" : "")
-                                shown: coreHover.hovered
+                    spacing: 18
+                    Column {
+                        width: 128
+                        spacing: 2
+                        Label { text: "CPU"; size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary }
+                        Row {
+                            spacing: 8
+                            Label { text: Math.round(SystemStats.cpu * 100) + "%"; size: Theme.tTitle1; weight: Theme.wSemibold; rounded: true; tabular: true }
+                            Label {
+                                anchors.baseline: parent.children[0].baseline
+                                visible: SystemStats.cpuTemp > 0
+                                text: SystemStats.cpuTemp + "°"
+                                size: Theme.tCallout; weight: Theme.wMedium; rounded: true
+                                color: SystemStats.tempTone(SystemStats.cpuTemp) === "hot" ? Theme.red : SystemStats.tempTone(SystemStats.cpuTemp) === "warm" ? Theme.orange : Theme.textSecondary
                             }
-                            Rectangle { anchors.fill: parent; radius: 4; color: Theme.wash(1) }
-                            Rectangle {
-                                anchors.bottom: parent.bottom
-                                width: parent.width; radius: 4
-                                height: Math.max(3, parent.height * parent.v)
-                                color: parent.v > 0.9 ? Theme.red : parent.v > 0.7 ? Theme.orange : Theme.accent
-                                Behavior on height { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                        }
+                        Label { text: SystemStats.fans.length ? "Fans " + SystemStats.fans.join(" · ") + " rpm" : ""; size: Theme.tFootnote; color: Theme.textTertiary }
+                    }
+                    // One bar per thread, narrower when there are many (32
+                    // threads at 14 px ran out of the card).
+                    Row {
+                        id: bars
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 4
+                        HoverHandler { id: barsHover }
+                        readonly property real room: col.width - 28 - 128 - 18
+                        readonly property real barW: Math.max(3, Math.min(14, (room + spacing) / Math.max(1, SystemStats.cores.length) - spacing))
+                        Repeater {
+                            model: SystemStats.cores.length
+                            Item {
+                                required property int index
+                                readonly property real v: SystemStats.cores[index] || 0
+                                width: bars.barW; height: 48
+                                HoverHandler { id: coreHover }
+                                Tip {
+                                    text: "Thread " + parent.index + " · " + SystemStats.coreKind(parent.index) + " · " + Math.round(parent.v * 100) + "%" + (SystemStats.coreMHz[parent.index] ? " · " + (SystemStats.coreMHz[parent.index] / 1000).toFixed(1) + " GHz" : "")
+                                    shown: coreHover.hovered
+                                }
+                                Rectangle { anchors.fill: parent; radius: 4; color: Theme.wash(1) }
+                                Rectangle {
+                                    anchors.bottom: parent.bottom
+                                    width: parent.width; radius: 4
+                                    height: Math.max(3, parent.height * parent.v)
+                                    color: parent.v > 0.9 ? Theme.red : parent.v > 0.7 ? Theme.orange : Theme.accent
+                                    Behavior on height { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                                }
                             }
                         }
                     }
                 }
             }
+            DetailChevron { shown: cpuHover.hovered || cpuBox.activeFocus }
+            Tip { text: PP.teaser("cpu"); shown: cpuHover.hovered && !barsHover.hovered; below: true }
+            FocusRing { cornerRadius: Theme.r3 }
         }
 
         // The readings below the CPU scroll when they would not fit; the
@@ -330,7 +394,7 @@ FocusScope {
         // column taller than the island's ceiling: on a 1080-high screen the
         // four switches were cut off at the bottom edge, seen 2026-11-17.)
         Item {
-          visible: sys.overview
+          visible: sys.resting
           width: parent.width
           height: readings.height
         Flickable {
@@ -386,10 +450,11 @@ FocusScope {
             height: nvidiaCard.implicitHeight
             visible: sys.hasNvidia
             activeFocusOnTab: true
+            function go(how) { if (sys.dgpu) sys.openDetail("gpu", nvidia, how); else sys.tab = "gpu"; }
             Accessible.role: Accessible.Button
-            Accessible.name: "Open GPU monitor"
-            Accessible.onPressAction: sys.tab = "gpu"
-            Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.tab = "gpu"; e.accepted = true; } }
+            Accessible.name: sys.dgpu ? "GPU details: why it's awake, power and clocks" : "Open GPU monitor"
+            Accessible.onPressAction: nvidia.go("key")
+            Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { nvidia.go("key"); e.accepted = true; } }
             Card {
                 id: nvidiaCard
                 width: parent.width
@@ -404,7 +469,10 @@ FocusScope {
                           : "VRAM " + SystemStats.bytes(Sizes.fromMiB(SystemStats.gpuMemUsed)) + " of " + SystemStats.bytes(Sizes.fromMiB(SystemStats.gpuMemTotal))
                 }
             }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.ignored: true; onClicked: sys.tab = "gpu" }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.ignored: true; onClicked: nvidia.go("pointer") }
+            HoverHandler { id: nvHover }
+            DetailChevron { shown: sys.dgpu && (nvHover.hovered || nvidia.activeFocus) }
+            Tip { text: sys.dgpu ? PP.teaser("gpu") : ""; shown: nvHover.hovered; below: true }
             FocusRing { cornerRadius: Theme.r3 }
         }
 
@@ -435,6 +503,47 @@ FocusScope {
         }
 
         }   // the GPU row
+
+        Item {
+            id: batBox
+            visible: Battery.present
+            width: parent.width
+            height: batCard.implicitHeight
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: "Battery details, " + Battery.detail
+            Accessible.onPressAction: sys.openDetail("battery", batBox, "key")
+            Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.openDetail("battery", batBox, "key"); e.accepted = true; } }
+            Card {
+                id: batCard
+                width: parent.width
+                Item {
+                    width: parent.width
+                    height: Theme.sp(26)
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: "Battery"; size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary }
+                    Label {
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: Battery.pct + "%"
+                        size: Theme.tTitle2; weight: Theme.wSemibold; rounded: true; tabular: true
+                        color: Battery.critical ? Theme.red : Theme.textPrimary
+                    }
+                }
+                LevelBar {
+                    width: parent.width
+                    height: Theme.s2
+                    value: Math.max(0, Battery.pct) / 100
+                    trackColor: Theme.platterDim
+                    marker: Battery.limit.enabled ? 0.8 : -1
+                    Accessible.ignored: true
+                }
+                Label { width: parent.width; elide: Text.ElideRight; text: Battery.status; size: Theme.tFootnote; color: Theme.textTertiary }
+            }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.ignored: true; onClicked: sys.openDetail("battery", batBox) }
+            HoverHandler { id: batHover }
+            DetailChevron { shown: batHover.hovered || batBox.activeFocus }
+            Tip { text: PP.teaser("battery"); shown: batHover.hovered; below: true }
+            FocusRing { cornerRadius: Theme.r3 }
+        }
 
         // ── Storage: glowing pixel-dot scanner across every watched disk ──
         Card {
@@ -583,7 +692,7 @@ FocusScope {
         // ── Game mode, and the rest of the switches where they live ──────
         Grid {
             id: tiles
-            visible: sys.overview
+            visible: sys.resting
             width: parent.width
             columnSpacing: 8; rowSpacing: 8
             columns: 2
@@ -600,7 +709,7 @@ FocusScope {
         Item {
             id: upd
             width: parent.width; height: Theme.sp(34)
-            visible: sys.overview && SystemStats.updates > 0
+            visible: sys.resting && SystemStats.updates > 0
             readonly property real radius: Theme.r2
             function go() { Island.open("updates", Island.screen, updArea.containsMouse ? "pointer" : "key", "island"); }
             activeFocusOnTab: true

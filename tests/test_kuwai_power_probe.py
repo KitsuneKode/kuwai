@@ -72,3 +72,35 @@ def test_probe_reads_fake_sysfs_and_computes_health_and_watts(tmp_path):
     assert snap["battery"]["powerW"] == 10.0
     assert snap["battery"]["hoursRemaining"] == 4.5
     assert snap["wakeups"][0] == {"name": "i915", "perSec": 210.0}
+
+
+def test_gpu_reports_its_pci_power_state_and_why_it_is_awake(tmp_path):
+    mod = load_probe()
+    sysfs = tmp_path / "sys"
+    proc = tmp_path / "proc"
+    dev = sysfs / "bus/pci/devices/0000:01:00.0"
+    (dev / "power").mkdir(parents=True)
+    (dev / "vendor").write_text("0x10de\n")
+    (dev / "class").write_text("0x030000\n")
+    (dev / "power/runtime_status").write_text("suspended\n")
+    (dev / "power/runtime_active_time").write_text("1000\n")
+    (dev / "power/runtime_suspended_time").write_text("9000\n")
+    (dev / "power_state").write_text("D3cold\n")
+    conn = dev / "drm/card1/card1-DP-3"
+    conn.mkdir(parents=True)
+    (conn / "status").write_text("disconnected\n")
+    proc.mkdir(parents=True)
+    probe = mod.Probe(sysfs=str(sysfs), proc=str(proc), etc=str(tmp_path / "etc"))
+    gpu = probe.sample(now=1.0, allow_smi=False)["gpu"]
+    assert gpu["status"] == "suspended"
+    assert gpu["powerState"] == "D3cold"
+    assert gpu["asleepPct"] == 90.0
+    assert gpu["connectors"] == []
+    assert gpu["holders"] == []
+    assert gpu["smi"] is None
+    (dev / "power/runtime_status").write_text("active\n")
+    (dev / "power_state").write_text("D0\n")
+    (conn / "status").write_text("connected\n")
+    gpu = probe.sample(now=2.0, allow_smi=False)["gpu"]
+    assert gpu["powerState"] == "D0"
+    assert gpu["connectors"] == ["DP-3"]

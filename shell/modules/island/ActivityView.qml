@@ -7,6 +7,7 @@ import qs.components.ui as Ui
 import qs.services
 import "../../services/activity.mjs" as A
 import "../../services/keynav.mjs" as Nav
+import "../../services/rowFilter.mjs" as F
 
 FocusScope {
     id: av
@@ -26,9 +27,12 @@ FocusScope {
     property Item hoverRow: null
     readonly property int selIndex: Activity.shown.indexOf(selKey)
     property real sheen: 0
+    property bool filterOpen: false
+    readonly property bool filterShown: filterOpen || Activity.filter !== ""
+    readonly property bool noMatch: view === "list" && Activity.count === 0 && Activity.filter !== ""
 
     implicitWidth: parent ? parent.width : Theme.panelM
-    implicitHeight: view === "list" ? topY + list.height : topY + stage.height
+    implicitHeight: view === "list" ? topY + (noMatch ? rowH : list.height) : topY + stage.height
     height: implicitHeight
     focus: true
     activeFocusOnTab: true
@@ -37,7 +41,7 @@ FocusScope {
     FocusRing { cornerRadius: Theme.r2 }
 
     Component.onCompleted: Activity.watch()
-    Component.onDestruction: Activity.unwatch()
+    Component.onDestruction: { Activity.setFilter(""); Activity.unwatch(); }
 
     Binding { target: Activity; property: "hold"; value: av.hoverRow !== null || av.keyboard }
 
@@ -49,6 +53,29 @@ FocusScope {
     }
 
     function nameOf(item) { return item ? item.name : ""; }
+
+    function openFilter(typed) {
+        filterOpen = true;
+        filterField.take(typed === "");
+        if (typed !== "") filterField.insert(filterField.cursorPosition, typed);
+    }
+    function leaveFilter() {
+        filterOpen = false;
+        av.forceActiveFocus(Qt.TabFocusReason);
+    }
+    function fieldKey(e) {
+        Island.noteKey();
+        if (Nav.navigates(e.key) && e.key !== Qt.Key_Home && e.key !== Qt.Key_End) {
+            if (Activity.count > 0) moveTo(Nav.move(e.key, selIndex, Activity.count, { page: Math.max(1, Math.floor(list.height / av.rowH) - 1) }));
+            e.accepted = true;
+        } else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && Activity.count > 0) {
+            moveTo(selIndex >= 0 ? selIndex : 0);
+            e.accepted = true;
+        } else if (e.key === Qt.Key_Escape && filterField.text === "") {
+            leaveFilter();
+            e.accepted = true;
+        }
+    }
 
     function moveTo(at) {
         if (at < 0 || at >= Activity.count) return;
@@ -85,7 +112,12 @@ FocusScope {
         if (plain && Nav.navigates(e.key) && Activity.count > 0) moveTo(Nav.move(e.key, selIndex, Activity.count, { page: Math.max(1, Math.floor(list.height / av.rowH) - 1) }));
         else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && av.view === "list" && selIndex >= 0) { if (!e.isAutoRepeat) act((e.modifiers & Qt.ShiftModifier) ? "force" : "stop"); }
         else if (e.key === Qt.Key_Escape && Activity.armedKey !== "") { letGo(); Activity.letGo(Activity.armedKey); }
-        else return;
+        else if (e.key === Qt.Key_Escape && av.filterShown) { filterField.clear(); filterOpen = false; }
+        else {
+            const start = av.view === "list" ? F.starts({ text: e.text, ctrl: !!(e.modifiers & Qt.ControlModifier), alt: !!(e.modifiers & Qt.AltModifier), meta: !!(e.modifiers & Qt.MetaModifier), f: e.key === Qt.Key_F }) : "";
+            if (start === "") return;
+            openFilter(start === "type" ? e.text : "");
+        }
         e.accepted = true;
     }
 
@@ -102,14 +134,38 @@ FocusScope {
             phase: av.sheen
         }
         Label {
-            visible: av.view === "list"
+            visible: av.view === "list" && !av.filterShown
             x: Theme.rowInset
             anchors.verticalCenter: parent.verticalCenter
-            text: Activity.count + (Activity.count === 1 ? " app" : " apps")
+            text: Activity.countText
             size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textTertiary
+            opacity: Activity.refreshing ? 0.6 : 1
+            Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
+        }
+        Ui.SearchField {
+            id: filterField
+            visible: av.filterShown
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(Theme.sp(96), (cols.visible ? cols.x - Theme.s2 : parent.width) - matchCount.width - Theme.s2)
+            height: parent.height
+            tabbable: false
+            placeholder: "Filter apps"
+            name: "Filter apps"
+            description: Activity.countText
+            onTextChanged: Activity.setFilter(text)
+            onTypingChanged: if (!typing && text === "") av.filterOpen = false
+            onKeyPressed: e => av.fieldKey(e)
+        }
+        Label {
+            id: matchCount
+            visible: av.filterShown
+            anchors { left: filterField.right; leftMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+            text: Activity.filter !== "" ? Activity.countText : ""
+            size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textTertiary; tabular: true
         }
         Row {
-            visible: av.view === "list"
+            id: cols
+            visible: av.view === "list" && (!av.filterShown || parent.width - implicitWidth > Theme.sp(220))
             anchors { right: parent.right; rightMargin: Theme.rowInset; verticalCenter: parent.verticalCenter }
             spacing: Theme.s2
             Label {
@@ -175,6 +231,18 @@ FocusScope {
         }
     }
 
+    Label {
+        visible: av.noMatch
+        x: Theme.rowInset
+        y: av.topY
+        width: parent.width - Theme.rowInset * 2
+        height: av.rowH
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+        text: "No apps match \u201c" + Activity.filter + "\u201d"
+        size: Theme.tSub; color: Theme.textTertiary
+    }
+
     ScrollFade { flickable: list }
     ScrollHint { flickable: list; inside: true }
     ListView {
@@ -204,6 +272,7 @@ FocusScope {
             required property real cpu
             required property bool locked
             required property string tone
+            required property string heat
             required property string cpuText
             required property string memText
             required property string swapText
@@ -221,7 +290,7 @@ FocusScope {
             height: av.rowH
             Accessible.role: Accessible.ListItem
             Accessible.selected: av.keyboard && av.selKey === key
-            Accessible.name: name + ", " + cpuText + " CPU" + (memText !== "" ? ", " + memText : "") + (swapText !== "" ? ", " + swapText : "") + ", " + detail + (locked ? ", your session needs it" : "")
+            Accessible.name: name + ", " + heat + ", " + cpuText + " CPU" + (memText !== "" ? ", " + memText : "") + (swapText !== "" ? ", " + swapText : "") + ", " + detail + (locked ? ", your session needs it" : "")
 
             ListRow {
                 anchors.fill: parent
@@ -257,6 +326,13 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: Theme.s2
                         opacity: row.offered ? 0 : 1
+                        Label {
+                            visible: row.tone !== ""
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: row.heat
+                            size: Theme.tCaption; weight: Theme.wMedium
+                            color: row.tone === "red" ? Theme.red : Theme.orange
+                        }
                         Label {
                             width: av.cpuW; horizontalAlignment: Text.AlignRight
                             text: row.cpuText

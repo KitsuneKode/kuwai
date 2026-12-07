@@ -7,6 +7,7 @@ import qs.components.ui as Ui
 import qs.services
 import "../../services/ports.mjs" as P
 import "../../services/keynav.mjs" as Nav
+import "../../services/rowFilter.mjs" as F
 
 FocusScope {
     id: pv
@@ -32,9 +33,12 @@ FocusScope {
     property Item hoverRow: null
     readonly property int selIndex: Ports.shown.indexOf(selKey)
     property real sheen: 0
+    property bool filterOpen: false
+    readonly property bool filterShown: filterOpen || Ports.filter !== ""
+    readonly property bool noMatch: phase === "ready" && Ports.count === 0 && Ports.filter !== ""
 
     implicitWidth: parent ? parent.width : Theme.panelM
-    implicitHeight: phase === "ready" ? topY + list.height : topY + stage.height
+    implicitHeight: phase === "ready" ? topY + (noMatch ? rowH : list.height) : topY + stage.height
     height: implicitHeight
     focus: true
     activeFocusOnTab: true
@@ -43,7 +47,7 @@ FocusScope {
     FocusRing { cornerRadius: Theme.r2 }
 
     Component.onCompleted: Ports.watch()
-    Component.onDestruction: Ports.unwatch()
+    Component.onDestruction: { Ports.setFilter(""); Ports.unwatch(); }
     Binding { target: Ports; property: "hold"; value: pv.hoverRow !== null || pv.keyboard }
 
     NumberAnimation on sheen {
@@ -51,6 +55,29 @@ FocusScope {
         from: 0; to: 1
         duration: Theme.shimmerMs
         loops: Animation.Infinite
+    }
+
+    function openFilter(typed) {
+        filterOpen = true;
+        filterField.take(typed === "");
+        if (typed !== "") filterField.insert(filterField.cursorPosition, typed);
+    }
+    function leaveFilter() {
+        filterOpen = false;
+        pv.forceActiveFocus(Qt.TabFocusReason);
+    }
+    function fieldKey(e) {
+        Island.noteKey();
+        if (Nav.navigates(e.key) && e.key !== Qt.Key_Home && e.key !== Qt.Key_End) {
+            if (Ports.count > 0) moveTo(Nav.move(e.key, selIndex, Ports.count, { page: Math.max(1, Math.floor(list.height / pv.rowH) - 1) }));
+            e.accepted = true;
+        } else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && Ports.count > 0) {
+            moveTo(selIndex >= 0 ? selIndex : 0);
+            e.accepted = true;
+        } else if (e.key === Qt.Key_Escape && filterField.text === "") {
+            leaveFilter();
+            e.accepted = true;
+        }
     }
 
     function moveTo(at) {
@@ -96,7 +123,12 @@ FocusScope {
         else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && pv.phase === "ready" && selIndex >= 0) { if (!e.isAutoRepeat) act((e.modifiers & Qt.ShiftModifier) ? "force" : "stop"); }
         else if (e.key === Qt.Key_O && (e.modifiers & Qt.ControlModifier)) openSel();
         else if (e.key === Qt.Key_Escape && Ports.armedKey !== "") { letGo(); Ports.letGo(Ports.armedKey); }
-        else return;
+        else if (e.key === Qt.Key_Escape && pv.filterShown) { filterField.clear(); filterOpen = false; }
+        else {
+            const start = pv.phase === "ready" ? F.starts({ text: e.text, ctrl: !!(e.modifiers & Qt.ControlModifier), alt: !!(e.modifiers & Qt.AltModifier), meta: !!(e.modifiers & Qt.MetaModifier), f: e.key === Qt.Key_F }) : "";
+            if (start === "") return;
+            openFilter(start === "type" ? e.text : "");
+        }
         e.accepted = true;
     }
 
@@ -113,14 +145,38 @@ FocusScope {
             phase: pv.sheen
         }
         Label {
-            visible: pv.phase === "ready"
+            visible: pv.phase === "ready" && !pv.filterShown
             x: Theme.rowInset
             anchors.verticalCenter: parent.verticalCenter
-            text: Ports.count + (Ports.count === 1 ? " port" : " ports")
+            text: Ports.countText
             size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textTertiary
+            opacity: Ports.refreshing ? 0.6 : 1
+            Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
+        }
+        Ui.SearchField {
+            id: filterField
+            visible: pv.filterShown
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(Theme.sp(96), (cols.visible ? cols.x - Theme.s2 : parent.width) - matchCount.width - Theme.s2)
+            height: parent.height
+            tabbable: false
+            placeholder: "Filter ports"
+            name: "Filter ports"
+            description: Ports.countText
+            onTextChanged: Ports.setFilter(text)
+            onTypingChanged: if (!typing && text === "") pv.filterOpen = false
+            onKeyPressed: e => pv.fieldKey(e)
+        }
+        Label {
+            id: matchCount
+            visible: pv.filterShown
+            anchors { left: filterField.right; leftMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+            text: Ports.filter !== "" ? Ports.countText : ""
+            size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textTertiary; tabular: true
         }
         Row {
-            visible: pv.phase === "ready"
+            id: cols
+            visible: pv.phase === "ready" && (!pv.filterShown || parent.width - implicitWidth > Theme.sp(220))
             height: parent.height
             anchors { right: parent.right; rightMargin: Theme.rowInset; verticalCenter: parent.verticalCenter }
             spacing: Theme.s2
@@ -231,6 +287,18 @@ FocusScope {
                 onActed: Ports.retry()
             }
         }
+    }
+
+    Label {
+        visible: pv.noMatch
+        x: Theme.rowInset
+        y: pv.topY
+        width: parent.width - Theme.rowInset * 2
+        height: pv.rowH
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+        text: "No ports match \u201c" + Ports.filter + "\u201d"
+        size: Theme.tSub; color: Theme.textTertiary
     }
 
     ScrollFade { flickable: list }

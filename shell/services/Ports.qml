@@ -6,13 +6,16 @@ import Quickshell.Io
 import qs.config
 import "ports.mjs" as P
 import "links.mjs" as Links
+import "rowFilter.mjs" as F
 
 Singleton {
     id: root
 
     property int watchers: 0
     property bool ready: false
+    property bool refreshing: false
     property bool failed: false
+    property string filter: ""
     property bool staged: false
     property bool hold: false
     property int polls: 0
@@ -27,19 +30,36 @@ Singleton {
     property var last: ({})
     readonly property ListModel rows: rowModel
     readonly property int count: rowModel.count
-    readonly property string phase: P.phase({ failed: failed, ready: ready, count: rowModel.count })
+    property int total: 0
+    readonly property string countText: F.countText(rowModel.count, total, filter, "port", "ports")
+    readonly property string phase: P.phase({ failed: failed, ready: ready, count: total })
     readonly property bool busy: ender.running
 
     ListModel { id: rowModel }
 
-    function watch() { watchers++; }
+    function watch() {
+        if (watchers === 0) refreshing = ready && !staged;
+        watchers++;
+    }
     function unwatch() {
         watchers = Math.max(0, watchers - 1);
-        if (watchers === 0) clear();
+        if (watchers > 0) return;
+        armedKey = "";
+        armedAction = "";
+        disarm.stop();
+        if (failed || !ready || staged) clear();
+    }
+
+    function setFilter(q) {
+        const next = String(q || "");
+        if (next === filter) return;
+        filter = next;
+        if (ready) render();
     }
 
     function clear() {
         ready = false;
+        refreshing = false;
         failed = false;
         staged = false;
         hold = false;
@@ -51,6 +71,7 @@ Singleton {
         notes = ({});
         shown = [];
         last = ({});
+        total = 0;
         rowModel.clear();
         disarm.stop();
     }
@@ -81,6 +102,7 @@ Singleton {
         latestRows = rows;
         snap = P.step(snap, rows, { sortKey: sortKey, sortDir: sortDir, freeze: hold || armedKey !== "" });
         ready = true;
+        refreshing = false;
         failed = false;
         const arm = P.keepArmed({ key: armedKey, action: armedAction }, snap.keys);
         if (arm.key !== armedKey) {
@@ -105,7 +127,8 @@ Singleton {
     }
 
     function render() {
-        const next = snap.keys;
+        total = snap.keys.length;
+        const next = F.pick(snap.keys, snap.rows, filter, F.portFields);
         for (const op of P.diff(shown, next)) {
             if (op.op === "remove") rowModel.remove(op.at);
             else if (op.op === "move") rowModel.move(op.from, op.to, 1);
@@ -191,6 +214,12 @@ Singleton {
         triggeredOnStart: true
         running: root.watchers > 0 && !root.failed && !root.staged
         onTriggered: if (!poll.running) poll.running = true
+    }
+
+    Timer {
+        interval: Theme.panelForgetMs
+        running: root.watchers === 0 && root.ready
+        onTriggered: root.clear()
     }
 
     Process {

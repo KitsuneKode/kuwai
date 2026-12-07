@@ -620,6 +620,7 @@ Singleton {
     readonly property int copiedMs: 1600
     readonly property int panelPollMs: 5000
     readonly property int panelFirstPollMs: 1000
+    readonly property int panelForgetMs: 60000
 
     readonly property bool inGreeter: (Quickshell.env("KUWAI_GREETER_USER") || "") !== ""
     readonly property bool reduceMotion: prefs.reduceMotion || envReduce || (hyprStill && !inGreeter)

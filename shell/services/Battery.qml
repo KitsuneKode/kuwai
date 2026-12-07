@@ -102,6 +102,13 @@ Singleton {
         limitSet.command = [Paths.bin + "/kuwai-battery-limit", on ? "on" : "off"];
         limitSet.running = true;
     }
+    function topUpOnce() {
+        if (stage || limitBusy || !limit.supported || !limit.enabled) return;
+        limitBusy = true;
+        limit = { supported: true, enabled: false, once: true };
+        limitSet.command = [Paths.bin + "/kuwai-battery-limit", "once"];
+        limitSet.running = true;
+    }
     Process {
         id: limitRead
         command: [Paths.bin + "/kuwai-battery-limit", "status", "--json"]

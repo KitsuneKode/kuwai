@@ -7,6 +7,7 @@ import qs.components.ui
 import qs.services
 import "../../services/sizes.mjs" as Sizes
 import "../../services/power.mjs" as Power
+import "../../services/powerProbe.mjs" as PP
 
 FocusScope {
     id: gv
@@ -21,8 +22,9 @@ FocusScope {
     Accessible.role: Accessible.Grouping
     Accessible.name: "GPU and power monitor"
 
-    Component.onCompleted: PowerMode.watchingNvidia = true
-    Component.onDestruction: PowerMode.watchingNvidia = false
+    Component.onCompleted: { PowerMode.watchingNvidia = true; PowerProbe.watch(); }
+    Component.onDestruction: { PowerMode.watchingNvidia = false; PowerProbe.unwatch(); }
+    readonly property var why: PowerProbe.frame ? PP.whyAwake(PowerProbe.frame.gpu) : []
 
     readonly property var nv: info && info.nvidia ? info.nvidia : null
     readonly property var igpu: info && info.intel ? info.intel : null
@@ -290,7 +292,9 @@ FocusScope {
                 }
                 Label {
                     visible: gv.procs.length === 0
-                    text: gv.nvAsleep ? "No apps waking the RTX 4050 — running at 0 W." : "No active compute or graphics clients reported."
+                    text: gv.nvAsleep ? "Nothing is waking it, so it's powered down."
+                        : gv.why.length ? gv.why.join(" · ")
+                        : PowerProbe.ready || PowerProbe.failed ? "Nothing reports using it." : "Checking what holds it…"
                     size: Theme.tFootnote
                     color: Theme.textTertiary
                     width: parent.width

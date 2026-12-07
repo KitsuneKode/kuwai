@@ -261,6 +261,7 @@ class Probe:
                 self.cached_holders = []
             gpu.update({
                 "status": status,
+                "powerState": read_text(f"{self.nv_pci}/power_state"),
                 "asleepPct": asleep_pct,
                 "connectors": read_card_connectors(self.sysfs, self.nv_pci),
                 "holders": self.cached_holders if status == "active" else [],

@@ -246,3 +246,22 @@ export function outcome(r, name) {
 export function noteWarns(note) {
     return note.indexOf("Still") === 0 || note.indexOf("Couldn't") === 0;
 }
+
+/**
+ * The heat of a row in a word, so it isn't carried by colour alone.
+ * @param {string} tone "red", "orange" or ""
+ */
+export function heatWord(tone) {
+    return tone === "red" ? "Hot" : tone === "orange" ? "Warm" : "Cool";
+}
+
+/**
+ * Whether the stream has gone quiet for too long. A fresh start (or a reopen still waiting for its
+ * first new frame) gets two polls, since a cold Python start under load can take more than one.
+ * @param {{ ready: boolean, refreshing: boolean, lastAt: number, waitFrom: number, now: number, poll: number }} s
+ */
+export function overdue(s) {
+    const waiting = !s.ready || s.refreshing;
+    const since = waiting ? s.waitFrom : s.lastAt;
+    return s.now - since > (waiting ? 2 * s.poll : s.poll);
+}

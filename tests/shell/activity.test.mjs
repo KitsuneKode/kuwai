@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import * as A from "../../shell/services/activity.mjs";
+import * as F from "../../shell/services/rowFilter.mjs";
 import { functions } from "../helpers/qml.mjs";
+import { readFileSync } from "node:fs";
 
 const MB = 1048576;
 const unit = (name, over = {}) => ({
@@ -187,9 +189,9 @@ function service() {
     set(i, row) { model[i] = row; },
     clear() { model.length = 0; },
   };
-  const s = functions("shell/services/Activity.qml", ["clear", "take", "show", "feed", "rowOf", "render", "press", "end", "ended"], {
-    A, rowModel, ready: false, failed: false, hold: false, cpus: 1, armedKey: "", armedAction: "", snap: A.empty(), notes: {}, shown: [], last: {},
-    lastAt: 0, crashes: 0, busy: false, watchers: 0, JSON, Date, Object,
+  const s = functions("shell/services/Activity.qml", ["watch", "unwatch", "clear", "setFilter", "take", "show", "feed", "rowOf", "render", "press", "end", "ended"], {
+    A, F, rowModel, ready: false, refreshing: false, waitFrom: 0, filter: "", total: 0, failed: false, hold: false, cpus: 1, armedKey: "", armedAction: "", snap: A.empty(), notes: {}, shown: [], last: {},
+    lastAt: 0, crashes: 0, Theme: { panelFirstPollMs: 1000 }, busy: false, watchers: 0, JSON, Date, Object,
     disarm: { restart() { s.disarmed = false; }, stop() { s.disarmed = true; } },
     ender: { running: false, key: "", name: "", command: [] }, Paths: { bin: "/bin" },
   });
@@ -287,5 +289,65 @@ describe("apps that are not units", () => {
     expect(A.endCommand("/b", { kind: "session", unit: "", pid: 7, start: 1, protected: true }, false)).toEqual([]);
     expect(A.endCommand("/b", { kind: "tree", unit: "", pid: 0, start: 1, protected: false }, false)).toEqual([]);
     expect(A.endCommand("/b", { kind: "unit", unit: "app-x-1.scope", pid: 9, start: 1, protected: true }, false)).toEqual([]);
+  });
+});
+
+describe("reopening, filtering and heat", () => {
+  const f = (units) => ({ t: 1, cpus: 16, units: units.map(u => ({ id: "x", label: "X", procs: 1, mem: 10, ...u })) });
+  test("leaving keeps the last rows for a while, so a reopen shows them at once and only dims while it refreshes", () => {
+    const s = service();
+    s.watch();
+    s.show(f([{ unit: "app-a-1.scope", label: "Zen" }, { unit: "app-b-1.scope", label: "Kitty" }]));
+    s.press("app-a-1.scope", "force", "Zen");
+    s.unwatch();
+    expect(s.model.map(r => r.key).sort()).toEqual(["app-a-1.scope", "app-b-1.scope"]);
+    expect([s.ready, s.armedKey, s.refreshing]).toEqual([true, "", false]);
+    s.watch(); s.unwatch();
+    expect(s.refreshing).toBe(false);
+    s.lastAt = Date.now() - 30000;
+    s.watch();
+    expect(s.refreshing).toBe(true);
+    s.show(f([{ unit: "app-b-1.scope", label: "Kitty" }]));
+    expect([s.refreshing, s.model.length]).toEqual([false, 1]);
+  });
+  test("an error isn't kept for the next opening", () => {
+    const s = service();
+    s.watch();
+    s.failed = true;
+    s.unwatch();
+    expect([s.failed, s.ready]).toEqual([false, false]);
+  });
+  test("the filter narrows the rows the list, the keys and Stop work on, and says how many of how many", () => {
+    const s = service();
+    s.show(f([{ unit: "app-zen-1.scope", label: "Zen", main: "zen-bin" }, { unit: "app-kitty-1.scope", label: "Kitty", main: "kitty" }, { unit: "app-code-1.scope", label: "Code", main: "electron" }]));
+    s.setFilter("zen");
+    expect(s.model.map(r => r.label)).toEqual(["Zen"]);
+    expect(s.shown).toEqual(["app-zen-1.scope"]);
+    expect([s.total, F.countText(s.model.length, s.total, s.filter, "app", "apps")]).toEqual([3, "1 of 3"]);
+    s.setFilter("ELECTRON");
+    expect(s.model.map(r => r.label)).toEqual(["Code"]);
+    s.press("app-code-1.scope", "stop", "Code");
+    expect(s.ender.command).toEqual(["/bin/kuwai-procs", "--end-unit", "app-code-1.scope"]);
+    s.setFilter("");
+    expect(s.model.map(r => r.label).sort()).toEqual(["Code", "Kitty", "Zen"]);
+    expect(F.countText(s.model.length, s.total, s.filter, "app", "apps")).toBe("3 apps");
+  });
+  test("heat is a word as well as a colour", () => {
+    expect(["red", "orange", ""].map(A.heatWord)).toEqual(["Hot", "Warm", "Cool"]);
+  });
+  test("a cold start or a reopen gets two polls before it's called unreadable; a running stream one", () => {
+    const poll = 5000;
+    expect(A.overdue({ ready: false, refreshing: false, lastAt: 0, waitFrom: 0, now: 6000, poll })).toBe(false);
+    expect(A.overdue({ ready: false, refreshing: false, lastAt: 0, waitFrom: 0, now: 10001, poll })).toBe(true);
+    expect(A.overdue({ ready: true, refreshing: true, lastAt: 0, waitFrom: 100000, now: 106000, poll })).toBe(false);
+    expect(A.overdue({ ready: true, refreshing: false, lastAt: 100000, waitFrom: 0, now: 106000, poll })).toBe(true);
+  });
+  test("the service forgets on a minute's timer, not on leaving, and watches for a stalled stream with the longer deadline", () => {
+    const src = readFileSync(new URL("../../shell/services/Activity.qml", import.meta.url), "utf8");
+    expect(src).toMatch(/interval: Theme\.panelForgetMs\n\s*running: root\.watchers === 0 && root\.ready\n\s*onTriggered: root\.clear\(\)/);
+    expect(src).toContain("A.overdue(");
+    const ports = readFileSync(new URL("../../shell/services/Ports.qml", import.meta.url), "utf8");
+    expect(ports).toMatch(/interval: Theme\.panelForgetMs\n\s*running: root\.watchers === 0 && root\.ready\n\s*onTriggered: root\.clear\(\)/);
+    expect(ports).toContain("F.pick(snap.keys, snap.rows, filter, F.portFields)");
   });
 });

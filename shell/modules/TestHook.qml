@@ -200,6 +200,11 @@ Scope {
             const state = { charging: "charging", plugged: "pending-charge", full: "full", battery: "discharging" }[kind] || "";
             Battery.stage = { present: state !== "", laptop: true, percentage: Math.max(0, Math.min(100, pct)) / 100, state: state, onBattery: kind === "battery", timeToFull: kind === "charging" ? 2400 : 0, timeToEmpty: kind === "battery" ? 12000 : 0 };
         }
+        function telemetry(json: string, kind: string): string {
+            try { PowerProbe.show(JSON.parse(json)); } catch (e) { return "bad frame: " + e; }
+            if (kind === "cpu" || kind === "gpu" || kind === "battery") Island.systemTab = "detail:" + kind;
+            return "ok";
+        }
         function plug(plug: string): void {
             if (plug === "done") Moments.powerCard("done");
             else Moments.plugMoment(plug === "out" ? "out" : "in");
@@ -208,6 +213,7 @@ Scope {
             hook.beatAgents = 0;
             Island.dragStage = null;
             Battery.stage = null;
+            if (PowerProbe.staged) PowerProbe.clear();
             Alerts.active = [];
             if (Notifs.peek && Notifs.peek.test) { Notifs.peekHeld = false; Notifs.peek = null; }
             Moments.now = null;

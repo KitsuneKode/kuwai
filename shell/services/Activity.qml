@@ -5,20 +5,31 @@ import Quickshell
 import Quickshell.Io
 import qs.config
 import "activity.mjs" as A
+import "rowFilter.mjs" as F
 
 Singleton {
     id: root
 
     property int watchers: 0
     onWatchersChanged: sync()
-    function watch() { watchers++; }
+    function watch() {
+        if (watchers === 0) { waitFrom = Date.now(); refreshing = ready && waitFrom - lastAt > Theme.panelFirstPollMs; }
+        watchers++;
+    }
     function unwatch() {
         watchers = Math.max(0, watchers - 1);
-        if (watchers === 0) clear();
+        if (watchers > 0) return;
+        armedKey = "";
+        armedAction = "";
+        disarm.stop();
+        if (failed || !ready) clear();
     }
 
     property bool ready: false
+    property bool refreshing: false
+    property double waitFrom: 0
     property bool failed: false
+    property string filter: ""
     onFailedChanged: sync()
     property double lastAt: 0
     property int crashes: 0
@@ -32,13 +43,16 @@ Singleton {
     property var last: ({})
     readonly property ListModel rows: rowModel
     readonly property int count: rowModel.count
-    readonly property string view: A.viewState({ failed: failed, ready: ready, count: rowModel.count })
+    property int total: 0
+    readonly property string countText: F.countText(rowModel.count, total, filter, "app", "apps")
+    readonly property string view: A.viewState({ failed: failed, ready: ready, count: total })
     readonly property bool busy: ender.running
 
     ListModel { id: rowModel }
 
     function clear() {
         ready = false;
+        refreshing = false;
         failed = false;
         hold = false;
         armedKey = "";
@@ -47,13 +61,22 @@ Singleton {
         notes = ({});
         shown = [];
         last = ({});
+        total = 0;
         rowModel.clear();
         disarm.stop();
+    }
+
+    function setFilter(q) {
+        const next = String(q || "");
+        if (next === filter) return;
+        filter = next;
+        if (ready) render();
     }
 
     function sync() { stream.running = watchers > 0 && !failed; }
 
     function retry() {
+        waitFrom = Date.now();
         failed = false;
         ready = false;
     }
@@ -71,6 +94,7 @@ Singleton {
         snap = A.step(snap, frame, { freeze: hold || armedKey !== "" });
         cpus = snap.cpus;
         ready = true;
+        refreshing = false;
         failed = false;
         lastAt = Date.now();
         crashes = 0;
@@ -87,13 +111,14 @@ Singleton {
         return {
             key: key, kind: r.kind, unit: r.unit, appId: r.id, launcher: r.launcher, label: r.label, main: r.main,
             pid: r.pid, procs: r.procs, cpu: r.cpu, mem: r.mem, locked: r.protected,
-            tone: A.cpuTone(r.cpu, snap.cpus), cpuText: A.cpuText(r.cpu, snap.cpus), memText: A.memText(r.mem), swapText: A.swapText(r.swap),
+            tone: A.cpuTone(r.cpu, snap.cpus), heat: A.heatWord(A.cpuTone(r.cpu, snap.cpus)), cpuText: A.cpuText(r.cpu, snap.cpus), memText: A.memText(r.mem), swapText: A.swapText(r.swap),
             detail: A.detail(r), note: notes[key] || ""
         };
     }
 
     function render() {
-        const next = snap.keys;
+        total = snap.keys.length;
+        const next = F.pick(snap.keys, snap.rows, filter, F.activityFields);
         for (const op of A.diff(shown, next)) {
             if (op.op === "remove") rowModel.remove(op.at);
             else if (op.op === "move") rowModel.move(op.from, op.to, 1);
@@ -164,7 +189,13 @@ Singleton {
         interval: Theme.panelPollMs
         repeat: true
         running: root.watchers > 0 && !root.failed
-        onTriggered: if (!root.ready || Date.now() - root.lastAt > Theme.panelPollMs) root.failed = true
+        onTriggered: if (A.overdue({ ready: root.ready, refreshing: root.refreshing, lastAt: root.lastAt, waitFrom: root.waitFrom, now: Date.now(), poll: Theme.panelPollMs })) root.failed = true
+    }
+
+    Timer {
+        interval: Theme.panelForgetMs
+        running: root.watchers === 0 && root.ready
+        onTriggered: root.clear()
     }
 
     Process {
