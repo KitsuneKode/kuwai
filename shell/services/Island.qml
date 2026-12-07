@@ -38,7 +38,7 @@ Singleton {
     // Old names that still open their panel: "vitals" (machine + agents'
     // usage side by side) became the System section, usage its own section.
     // Anything that still says vitals (a bind, a script, `kuwai vitals`) works.
-    readonly property var aliases: ({ vitals: "system", t3: "agents", files: "kura" })
+    readonly property var aliases: ({ vitals: "system", t3: "agents", files: "kura", shiori: "kura" })
     function canon(name) { return aliases[name] || name; }
     property string panel: ""
     property int keySeq: 0

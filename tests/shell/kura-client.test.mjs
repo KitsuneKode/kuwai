@@ -281,7 +281,8 @@ describe("the service and panel keep the house rules", () => {
   test("the panel is registered and has scenes", () => {
     expect(read("shell/services/Island.qml")).toMatch(/kura: "Files"/);
     expect(read("shell/modules/island/IslandBar.qml")).toMatch(/kura: kuraPanel/);
-    expect(read("shell/modules/island/LauncherPanel.qml")).toMatch(/name: "Files \(Kura\)"/);
+    expect(read("shell/modules/island/LauncherPanel.qml")).toMatch(/name: "Files \(Shiori\)"/);
+    expect(read("shell/services/Island.qml")).toMatch(/shiori: "kura"/);
     const ids = JSON.parse(read("tests/ui/scenes.json")).scenes.filter(s => s.panel === "KuraPanel").map(s => s.id);
     for (const id of ["kura/empty", "kura/results", "kura/grid", "kura/worst"]) expect(ids).toContain(id);
   });
