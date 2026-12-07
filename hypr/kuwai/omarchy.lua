@@ -9,20 +9,32 @@ _G.omarchy_default_bindings = false
 _G.omarchy_default_gestures = false
 M.defaults_off = { "omarchy_default_bindings", "omarchy_default_gestures" }
 
+local function file_exists(p)
+	if type(K.exists) == "function" then
+		return K.exists(p)
+	end
+	local f = io.open(p, "r")
+	if f then
+		f:close()
+		return true
+	end
+	return false
+end
+
 local function bootstrap_path()
 	local env_marker = os.getenv("KUWAI_PLATFORM_MARKER")
-	if env_marker and env_marker ~= "" and K.exists(env_marker) then
+	if env_marker and env_marker ~= "" and file_exists(env_marker) then
 		return env_marker
 	end
 	local base = os.getenv("OMARCHY_PATH")
 	if base and base ~= "" then
 		local p = base .. "/default/hypr/bootstrap.lua"
-		if K.exists(p) then
+		if file_exists(p) then
 			return p
 		end
 	end
 	local sys = "/usr/share/omarchy/default/hypr/bootstrap.lua"
-	if K.exists(sys) then
+	if file_exists(sys) then
 		return sys
 	end
 	return nil
@@ -42,7 +54,7 @@ function M.load_user_overrides()
 	local cfg = (os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")) .. "/hypr"
 	for _, name in ipairs({ "monitors.lua", "input.lua", "looknfeel.lua" }) do
 		local path = cfg .. "/" .. name
-		if K.exists(path) then
+		if file_exists(path) then
 			local ok = pcall(dofile, path)
 			if ok then
 				M.user_overrides[#M.user_overrides + 1] = name
