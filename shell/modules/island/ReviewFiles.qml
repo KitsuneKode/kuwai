@@ -28,7 +28,7 @@ FocusScope {
     onCurrentChanged: Qt.callLater(rf.reveal)
     onHeightChanged: Qt.callLater(rf.reveal)
 
-    FocusRing { shown: rf.activeFocus && !rf.lit; radius: Theme.r1 }
+    FocusRing { visible: shown && !rf.lit; cornerRadius: Theme.r1 }
 
     ListView {
         id: view
