@@ -328,3 +328,58 @@ def test_quickshell_reads_every_key_of_the_setting():
     if "<jemalloc>" not in bad.stderr:
         pytest.skip("this Quickshell is not linked with jemalloc")
     assert "<jemalloc>" not in ok.stderr, ok.stderr
+
+
+def test_omarchy_overlay_install_and_rollback_round_trip(tmp_path):
+    cfg = tmp_path / "config"
+    stable = tmp_path / "stable"
+    home = tmp_path / "home"
+    (cfg / "hypr").mkdir(parents=True)
+    (stable / "hypr/templates").mkdir(parents=True)
+    (stable / "hypr/templates/follow-system-theme").write_text("#!/bin/sh\n")
+    orig_lua = "-- original omarchy hyprland.lua\nrequire('default.hypr.omarchy')\n"
+    (cfg / "hypr/hyprland.lua").write_text(orig_lua)
+
+    env = base_env(tmp_path, HOME=home, XDG_CONFIG_HOME=cfg, XDG_DATA_HOME=tmp_path / "data")
+    script = f"""
+set -euo pipefail
+REPO="{ROOT}"
+CFG="{cfg}"
+STABLE="{stable}"
+DRY=0
+step() {{ :; }}
+ok() {{ :; }}
+userbus() {{ return 1; }}
+place() {{
+    if [ "$1" = "-s" ]; then
+        mkdir -p "$(dirname "$3")"
+        ln -sf "$2" "$3"
+    else
+        mkdir -p "$(dirname "$2")"
+        cp -f "$1" "$2"
+    fi
+}}
+. "{ROOT / 'lib/omarchy.sh'}"
+adapter_install
+"""
+    r = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, check=True)
+    assert r.returncode == 0
+    assert "kuwai/hypr/hyprland.lua" in (cfg / "hypr/hyprland.lua").read_text()
+    assert (cfg / "kuwai/omarchy-hyprland.lua.bak").read_text() == orig_lua
+    assert (stable / "bin/compat/omarchy-launch-shell").is_file()
+    assert (cfg / "systemd/user/kuwai-shell.service.d/50-omarchy-fallback.conf").is_file()
+    assert (cfg / "systemd/user/owed.service").is_symlink()
+
+    r2 = subprocess.run(
+        ["bash", str(ROOT / "lib/omarchy.sh"), "overlay-off"],
+        env={**env, "CFG": str(cfg), "STABLE": str(stable), "DRY": "1"},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert r2.returncode == 0
+    assert (cfg / "hypr/hyprland.lua").read_text() == orig_lua
+    assert not (cfg / "kuwai/omarchy-hyprland.lua.bak").exists()
+    assert not (stable / "bin/compat/omarchy-launch-shell").exists()
+    assert not (cfg / "systemd/user/kuwai-shell.service.d/50-omarchy-fallback.conf").exists()
+    assert not (cfg / "systemd/user/owed.service").exists()

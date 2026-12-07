@@ -9,7 +9,7 @@ K.F = K.load("kuwai.features")
 K.load_user("features.lua")
 
 K.gpu = K.load("kuwai.gpu")
-K.load("kuwai.omarchy")
+K.platform_adapter = K.load("kuwai.omarchy")
 K.load("kuwai.env")
 K.load("kuwai.system")
 K.load("kuwai.input")
@@ -35,6 +35,9 @@ K.display = K.load("kuwai.display")
 K.load_user("monitors.lua")
 
 K.load_user("user.lua")
+if K.platform_adapter and K.platform_adapter.load_user_overrides then
+	K.platform_adapter.load_user_overrides()
+end
 
 K.keys = K.load("kuwai.keys")
 if K.keys then

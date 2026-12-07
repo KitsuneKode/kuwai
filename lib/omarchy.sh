@@ -11,15 +11,63 @@ adapter_video_flags() {
 adapter_install() {
     step "Omarchy overlay"
     local config="$CFG/hypr/hyprland.lua"
-    local hook="$HOME/.config/omarchy/hooks/theme-set.d/40-kuwai" unit
+    local backup="$CFG/kuwai/omarchy-hyprland.lua.bak"
+    local hook="$HOME/.config/omarchy/hooks/theme-set.d/40-kuwai"
+    local compat="${STABLE}/bin/compat"
+    local shim="$compat/omarchy-launch-shell"
+    local dropin_dir="$CFG/systemd/user/kuwai-shell.service.d"
+    local unit
+    if [ "$DRY" != 1 ] && [ -f "$config" ] && [ ! -e "$backup" ] \
+        && ! grep -q 'kuwai/hypr/hyprland\.lua' "$config" 2>/dev/null; then
+        mkdir -p "$(dirname "$backup")"
+        cp -p -- "$config" "$backup" || return 1
+    fi
     place -s "$STABLE/hypr/templates/follow-system-theme" "$hook" || return 1
     for unit in omarchy-sleep-lock.service owed.service; do
         place -s /dev/null "$CFG/systemd/user/$unit" || return 1
     done
     place "$REPO/hypr/templates/overlay.lua" "$config" || return 1
+    if [ "$DRY" != 1 ]; then
+        mkdir -p "$compat" "$dropin_dir"
+        cat > "$shim" <<'SHIM'
+#!/usr/bin/env bash
+exec "${XDG_DATA_HOME:-$HOME/.local/share}/kuwai/bin/kuwai-shell" "$@"
+SHIM
+        chmod 755 "$shim"
+        cat > "$dropin_dir/50-omarchy-fallback.conf" <<'UNIT'
+[Unit]
+OnFailure=omarchy-fallback-shell.service
+UNIT
+    fi
     [ "$DRY" = 1 ] || adapter_video_flags || true
     [ "$DRY" = 1 ] || ! userbus || systemctl --user daemon-reload
     ok "kuwai will start in your existing login session"
+}
+
+adapter_uninstall() {
+    local cfg="${CFG:-${XDG_CONFIG_HOME:-$HOME/.config}}"
+    local stable="${STABLE:-${XDG_DATA_HOME:-$HOME/.local/share}/kuwai}"
+    local config="$cfg/hypr/hyprland.lua"
+    local backup="$cfg/kuwai/omarchy-hyprland.lua.bak"
+    local hook="$HOME/.config/omarchy/hooks/theme-set.d/40-kuwai"
+    local unit
+    if [ -f "$backup" ]; then
+        mv -f -- "$backup" "$config" || return 1
+    elif [ -f "$config" ] && grep -q 'kuwai/hypr/hyprland\.lua' "$config" 2>/dev/null; then
+        rm -f -- "$config"
+    fi
+    for unit in omarchy-sleep-lock.service owed.service; do
+        if [ -L "$cfg/systemd/user/$unit" ] && [ "$(readlink "$cfg/systemd/user/$unit")" = "/dev/null" ]; then
+            rm -f -- "$cfg/systemd/user/$unit"
+        fi
+    done
+    rm -f -- "$hook" "$stable/bin/compat/omarchy-launch-shell" "$cfg/systemd/user/kuwai-shell.service.d/50-omarchy-fallback.conf"
+    if [ "${DRY:-0}" != 1 ] && command -v systemctl >/dev/null 2>&1; then
+        systemctl --user daemon-reload >/dev/null 2>&1 || true
+    fi
+    if [ "${DRY:-0}" != 1 ] && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null 2>&1; then
+        hyprctl reload >/dev/null 2>&1 || true
+    fi
 }
 
 adapter_follow_theme() {
@@ -75,6 +123,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
         update) shift; adapter_update "$@"; exit $? ;;
         follow-theme) adapter_follow_theme; exit $? ;;
         video-flags) adapter_video_flags; exit $? ;;
-        *) printf 'usage: omarchy.sh update STATUS_FILE | follow-theme | video-flags\n' >&2; exit 2 ;;
+        overlay-off) adapter_uninstall; exit $? ;;
+        *) printf 'usage: omarchy.sh update STATUS_FILE | follow-theme | video-flags | overlay-off\n' >&2; exit 2 ;;
     esac
 fi

@@ -86,6 +86,7 @@
     "shell/services/pamSession.mjs",
     "shell/services/pamTurn.mjs",
     "shell/services/panelCounts.mjs",
+    "shell/services/reaperContract.mjs",
     "shell/services/panelSchema.mjs",
     "shell/services/memparts.mjs",
     "shell/services/ports.mjs",
