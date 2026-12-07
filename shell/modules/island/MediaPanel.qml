@@ -164,6 +164,14 @@ FocusScope {
             height: Theme.sp(30); radius: height / 2
             color: emptyShzArea.containsMouse ? Theme.pillHover : Theme.wash(2)
             border.width: 1; border.color: Activities.shazamListening ? Theme.accent : Theme.edge(1)
+            activeFocusOnTab: visible
+            Keys.onSpacePressed: np.shazamOpen = true
+            Keys.onReturnPressed: np.shazamOpen = true
+            Keys.onEnterPressed: np.shazamOpen = true
+            FocusRing {}
+            Accessible.role: Accessible.Button
+            Accessible.name: Activities.shazamListening ? "Listening with Shazam" : "Open Shazam"
+            Accessible.onPressAction: np.shazamOpen = true
             Row {
                 id: emptyShzRow
                 anchors.centerIn: parent
@@ -405,6 +413,14 @@ FocusScope {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 width: Theme.sp(30); height: Theme.sp(30); radius: width / 2
                 color: shzBackArea.containsMouse ? Theme.pillHover : Theme.wash(2)
+                activeFocusOnTab: true
+                Keys.onSpacePressed: np.shazamOpen = false
+                Keys.onReturnPressed: np.shazamOpen = false
+                Keys.onEnterPressed: np.shazamOpen = false
+                FocusRing {}
+                Accessible.role: Accessible.Button
+                Accessible.name: "Back to Now Playing"
+                Accessible.onPressAction: np.shazamOpen = false
                 Icon { anchors.centerIn: parent; name: "arrow-left"; size: Theme.glyphS; color: Theme.textPrimary }
                 MouseArea { id: shzBackArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: np.shazamOpen = false }
             }
@@ -424,6 +440,14 @@ FocusScope {
                 implicitWidth: shzDedupeLbl.implicitWidth + Theme.s3 * 2
                 height: Theme.sp(26); radius: height / 2
                 color: shzDedupeArea.containsMouse ? Theme.pillHover : Theme.wash(2)
+                activeFocusOnTab: visible
+                Keys.onSpacePressed: Activities.shazamPrune()
+                Keys.onReturnPressed: Activities.shazamPrune()
+                Keys.onEnterPressed: Activities.shazamPrune()
+                FocusRing {}
+                Accessible.role: Accessible.Button
+                Accessible.name: "Deduplicate Shazam history"
+                Accessible.onPressAction: Activities.shazamPrune()
                 Label { id: shzDedupeLbl; anchors.centerIn: parent; text: "Dedupe"; size: Theme.tCaption; color: Theme.textSecondary }
                 MouseArea { id: shzDedupeArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Activities.shazamPrune() }
             }
@@ -431,6 +455,14 @@ FocusScope {
                 id: shzListenOrb
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 width: Theme.sp(40); height: Theme.sp(40)
+                activeFocusOnTab: true
+                Keys.onSpacePressed: Activities.shazamToggle()
+                Keys.onReturnPressed: Activities.shazamToggle()
+                Keys.onEnterPressed: Activities.shazamToggle()
+                FocusRing {}
+                Accessible.role: Accessible.Button
+                Accessible.name: Activities.shazamListening ? "Stop Shazam listening" : "Listen with Shazam"
+                Accessible.onPressAction: Activities.shazamToggle()
                 Rectangle {
                     visible: Activities.shazamListening
                     anchors.centerIn: parent
@@ -481,6 +513,14 @@ FocusScope {
                 anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                 width: Theme.sp(20); height: Theme.sp(20); radius: width / 2
                 color: shzClearArea.containsMouse ? Theme.pillHover : "transparent"
+                activeFocusOnTab: visible
+                Keys.onSpacePressed: { np.shazamQuery = ""; shazamInput.text = ""; }
+                Keys.onReturnPressed: { np.shazamQuery = ""; shazamInput.text = ""; }
+                Keys.onEnterPressed: { np.shazamQuery = ""; shazamInput.text = ""; }
+                FocusRing {}
+                Accessible.role: Accessible.Button
+                Accessible.name: "Clear Shazam search"
+                Accessible.onPressAction: { np.shazamQuery = ""; shazamInput.text = ""; }
                 Icon { anchors.centerIn: parent; name: "x"; size: Theme.sp(Theme.tCaption); color: Theme.textSecondary }
                 MouseArea { id: shzClearArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { np.shazamQuery = ""; shazamInput.text = ""; } }
             }
@@ -529,6 +569,14 @@ FocusScope {
                         implicitWidth: ciderLbl.implicitWidth + Theme.s3 * 2
                         height: Theme.sp(26); radius: height / 2
                         color: ciderArea.containsMouse ? Theme.accent : Theme.wash(3)
+                        activeFocusOnTab: visible
+                        Keys.onSpacePressed: Activities.shazamOpenCider(shzRow.modelData)
+                        Keys.onReturnPressed: Activities.shazamOpenCider(shzRow.modelData)
+                        Keys.onEnterPressed: Activities.shazamOpenCider(shzRow.modelData)
+                        FocusRing {}
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Play " + shzRow.modelData.title + " in Cider"
+                        Accessible.onPressAction: Activities.shazamOpenCider(shzRow.modelData)
                         Label { id: ciderLbl; anchors.centerIn: parent; text: "Cider"; size: Theme.tCaption; weight: Theme.wMedium; color: Theme.textPrimary }
                         MouseArea { id: ciderArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Activities.shazamOpenCider(shzRow.modelData) }
                     }
@@ -537,6 +585,14 @@ FocusScope {
                         height: Theme.sp(26); radius: height / 2
                         color: ytArea.containsMouse ? Theme.pillHover : Theme.wash(2)
                         border.width: 1; border.color: Theme.edge(1)
+                        activeFocusOnTab: true
+                        Keys.onSpacePressed: Activities.shazamOpenYtMusic(shzRow.modelData)
+                        Keys.onReturnPressed: Activities.shazamOpenYtMusic(shzRow.modelData)
+                        Keys.onEnterPressed: Activities.shazamOpenYtMusic(shzRow.modelData)
+                        FocusRing {}
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Play " + shzRow.modelData.title + " on YouTube Music"
+                        Accessible.onPressAction: Activities.shazamOpenYtMusic(shzRow.modelData)
                         Label { id: ytLbl; anchors.centerIn: parent; text: "YT Music"; size: Theme.tCaption; color: Theme.textSecondary }
                         MouseArea { id: ytArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Activities.shazamOpenYtMusic(shzRow.modelData) }
                     }
@@ -545,6 +601,14 @@ FocusScope {
                         width: Theme.sp(24); height: Theme.sp(24); radius: width / 2
                         anchors.verticalCenter: parent.verticalCenter
                         color: delArea.containsMouse ? Theme.pillHover : "transparent"
+                        activeFocusOnTab: visible
+                        Keys.onSpacePressed: Activities.shazamDelete(shzRow.modelData)
+                        Keys.onReturnPressed: Activities.shazamDelete(shzRow.modelData)
+                        Keys.onEnterPressed: Activities.shazamDelete(shzRow.modelData)
+                        FocusRing {}
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Remove " + shzRow.modelData.title + " from Shazam history"
+                        Accessible.onPressAction: Activities.shazamDelete(shzRow.modelData)
                         Icon { anchors.centerIn: parent; name: "x"; size: Theme.sp(Theme.tCaption); color: Theme.textTertiary }
                         MouseArea { id: delArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Activities.shazamDelete(shzRow.modelData) }
                     }

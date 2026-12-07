@@ -410,6 +410,11 @@ Item {
             anchors { top: parent.top; right: parent.right; margins: Theme.s1 }
             width: Theme.sp(20); height: Theme.sp(20); radius: width / 2
             color: hideMediaArea.containsMouse ? Theme.pillHover : Theme.wash(2)
+            activeFocusOnTab: visible
+            Keys.onSpacePressed: Media.dismiss()
+            Keys.onReturnPressed: Media.dismiss()
+            Keys.onEnterPressed: Media.dismiss()
+            FocusRing {}
             Icon { anchors.centerIn: parent; nerd: "x"; size: Theme.sp(Theme.tCaption); color: Theme.textSecondary }
             MouseArea {
                 id: hideMediaArea
