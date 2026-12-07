@@ -421,7 +421,7 @@ FocusScope {
                 return;
             }
             const name = it.name;
-            WallFx.play(Hyde.config + "/themes/" + name + "/wall.set", () => Quickshell.execDetached(["env", "WALLPAPER_AWWW_TRANSITION_DEFAULT=none", bin, "theme", name]));
+            WallFx.play(Hyde.config + "/themes/" + name + "/wall.set", () => Quickshell.execDetached(["env", "WALLPAPER_AWWW_TRANSITION_DEFAULT=none", bin, "theme", name]), false, [], null, "theme");
             applyingName = "";
             said(nice + " applied");
             relist.restart();

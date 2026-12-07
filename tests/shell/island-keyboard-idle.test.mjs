@@ -46,7 +46,7 @@ test('keys a panel takes, keys that bubble to the scope, Escape and panel swaps 
   expect(bar).toMatch(/function onKeySeqChanged\(\) \{ win\.touchIdle\(\); \}/);
   expect(bar).toMatch(/Keys\.onEscapePressed: \{ Island\.noteKey\(\); Island\.back\(\); \}/);
   expect(bar).toMatch(/Keys\.onPressed: event => \{\n\s*Island\.noteKey\(\);\n\s*if \(panelScope\.keys\.handle/);
-  expect(bar).toMatch(/onShownPanelChanged: \{ panelSeq\+\+; resetPanelDrag\(\); touchIdle\(\); \}/);
+  expect(bar).toMatch(/onShownPanelChanged: \{ panelSeq\+\+; resetPanelDrag\(\); touchIdle\(\); fitPanel = ""; Qt\.callLater\(settleFit\); \}/);
 });
 
 test('a panel reporting no size yet never collapses the island (the held size stays)', () => {

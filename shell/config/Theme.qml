@@ -528,6 +528,8 @@ Singleton {
     readonly property int breathOutMs: 1100
     readonly property int wallRevealMs: 1100
     readonly property int wallCutMs: 1400
+    readonly property int wallSweepMs: 1000
+    readonly property int wallFlutedMs: 1200
     readonly property int wallFadeMs: 120
     readonly property int handoffMs: 30
     readonly property var staggerSteps: [40, 30, 20]
@@ -573,6 +575,8 @@ Singleton {
     readonly property int greetClockMs: 560
     readonly property int greetOutMs: 380
     readonly property int loginRevealMs: 720
+    readonly property int greetRippleMs: 900
+    readonly property int greetCausticIdleMs: 60000
     readonly property int farewellMarkMs: 900
     readonly property int farewellHoldMs: 250
     readonly property int farewellOutMs: 420

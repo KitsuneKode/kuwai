@@ -7,9 +7,10 @@
 //   subject  its subject's outline is traced, the subject fills in, the rest
 //            spreads from it (wallcut.frag mode 1; needs the picture's map
 //            from bin/kuwai-wallmap, made once with the optional cut-out model)
-//   auto     subject when its map is already made, else pieces and glass in
-//            turn. The map is never waited for: a picture without one gets
-//            pieces now and its map is made in the background for next time.
+//   sweep    a frosted light sweeps across with the sun (wall_sweep.frag)
+//   fluted   reeded glass opens outward from the notch (wall_fluted.frag)
+//   auto     a theme plays fluted, a wallpaper sweep or its subject when its
+//            map is already made; a missing map is made for next time.
 //
 //   WallFx.play(path, start)   start() is what actually sets the wallpaper
 //                              (kuwai-themes → HyDE's wallpaper.sh → awww),
@@ -37,6 +38,7 @@ import Quickshell.Wayland
 import qs.config
 import "wallOutcome.mjs" as Outcome
 import "wallDayNight.mjs" as DayNight
+import "wallTransition.mjs" as WallMode
 
 Singleton {
     id: root
@@ -52,7 +54,8 @@ Singleton {
     property string lastRun: ""          // stats: "revealed 1.42 s" / "fallback: …"
     property string mode: "glass"        // what this change plays: glass | shards | contour | subject
     property string mapPath: ""          // the picture's subject map, when already made
-    property int turn: 0                 // auto alternates pieces and glass
+    property string kind: "wallpaper"
+    property real sweepAngle: 0
     property real seed: 0
     property real fade: 0
     property bool swapped: false
@@ -97,7 +100,7 @@ Singleton {
                 preparedSun = plan;
                 return false;
             };
-            if (plan.outputs.length) play(plan.path, start, false, plan.outputs, guard);
+            if (plan.outputs.length) play(plan.path, start, false, plan.outputs, guard, "theme");
             else if (guard()) start();
         } else if (pendingSun) {
             variantProc.boundary = pendingSun.boundary;
@@ -208,10 +211,10 @@ Singleton {
     }
 
     property var swapGuard: null
-    function play(path, start, live, targets, guard) {
+    function play(path, start, live, targets, guard, why) {
         if (!path || (guard && !guard())) return;
         if (phase !== "") {
-            queued = { path: path, start: start, live: !!live, targets: targets || null, guard: guard };
+            queued = { path: path, start: start, live: !!live, targets: targets || null, guard: guard, why: why || "" };
             return;
         }
         const wantTargets = normalizeTargets(targets);
@@ -230,6 +233,7 @@ Singleton {
         verifyTargets = targetOutputs.slice();
         readyScreens = ({});
         shownBefore = ({}); failure = ""; nextReal = "";
+        kind = why === "theme" ? "theme" : "wallpaper";
         next = path; startFn = start; ready = 0; t = 0; before = ({}); known = false; swapped = false; needMap = false; fade = 0;
         startedAt = Date.now();
         mapPath = ""; seed = Math.random() * 100;
@@ -270,7 +274,7 @@ Singleton {
     function drain() {
         const q = queued;
         queued = null;
-        if (q) Qt.callLater(() => root.play(q.path, q.start, q.live, q.targets, q.guard));
+        if (q) Qt.callLater(() => root.play(q.path, q.start, q.live, q.targets, q.guard, q.why));
     }
 
     // What awww shows now, per screen (": DP-3: 2560x1440, … image: /path").
@@ -322,11 +326,7 @@ Singleton {
         onExited: code => { if (code === 1 && root.phase !== "") root.needMap = true; }
     }
     function pick() {
-        const want = Settings.wallTransition;
-        if (want === "glass" || want === "shards" || want === "contour") return want;
-        if (mapPath !== "") return "subject";
-        turn += 1;
-        return ["shards", "contour", "glass"][turn % 3];
+        return WallMode.pick(Settings.wallTransition, kind, mapPath !== "");
     }
 
     Timer { id: loadLimit; interval: 1500; onTriggered: if (root.phase === "loading") root.bail("decode took too long") }
@@ -363,9 +363,10 @@ Singleton {
         interval: 32
         onTriggered: {
             root.mode = root.pick();
+            root.sweepAngle = WallMode.sweepAngle(new Date().getHours() + new Date().getMinutes() / 60);
             root.phase = "revealing";
-            reveal.duration = root.mode === "glass" ? Theme.wallRevealMs : Theme.wallCutMs;
-            reveal.easing.bezierCurve = root.mode === "glass" ? Theme.easeLinear : Theme.easeSine;
+            reveal.duration = WallMode.revealMs(root.mode, { glass: Theme.wallRevealMs, cut: Theme.wallCutMs, sweep: Theme.wallSweepMs, fluted: Theme.wallFlutedMs });
+            reveal.easing.bezierCurve = WallMode.shaderEased(root.mode) ? Theme.easeLinear : Theme.easeSine;
             reveal.restart();
         }
     }
@@ -557,6 +558,7 @@ Singleton {
                 // must be the old picture from its first frame).
                 visible: root.phase !== "loading" && participating
                 property bool counted: false
+                readonly property bool playing: root.phase === "revealing" || root.phase === "settling" || root.phase === "leaving"
                 function crop(img) {
                     const iw = img.implicitWidth, ih = img.implicitHeight;
                     if (!iw || !ih || !width || !height) return Qt.vector4d(0, 0, 1, 1);
@@ -590,6 +592,7 @@ Singleton {
                     source: w.participating && w.oldPath ? "file://" + w.oldPath : ""
                     sourceSize: Qt.size(Math.round(w.screenW * w.dpr), Math.round(w.screenH * w.dpr))
                     fillMode: Image.PreserveAspectCrop
+                    mipmap: true
                     asynchronous: true
                     cache: false
                     onStatusChanged: {
@@ -604,6 +607,7 @@ Singleton {
                     source: w.participating && root.next ? "file://" + root.next : ""
                     sourceSize: Qt.size(Math.round(w.screenW * w.dpr), Math.round(w.screenH * w.dpr))
                     fillMode: Image.PreserveAspectCrop
+                    mipmap: true
                     asynchronous: true
                     cache: false
                     onStatusChanged: {
@@ -638,7 +642,7 @@ Singleton {
                 }
                 ShaderEffect {
                     anchors.fill: parent
-                    visible: root.mode !== "glass" && (root.phase === "revealing" || root.phase === "settling" || root.phase === "leaving")
+                    visible: w.playing && !WallMode.shaderEased(root.mode)
                     property variant before: a
                     property variant after: b
                     property variant order: om
@@ -652,6 +656,33 @@ Singleton {
                     property vector4d cropB: w.cropB
                     opacity: root.fade
                     fragmentShader: Qt.resolvedUrl("../shaders/wallcut.frag.qsb")
+                }
+                ShaderEffect {
+                    anchors.fill: parent
+                    visible: w.playing && root.mode === "sweep"
+                    property variant before: a
+                    property variant after: b
+                    property vector2d size: Qt.vector2d(width, height)
+                    property vector2d origin: Qt.vector2d(width / 2, 0)
+                    property real t: visible ? root.t : 0
+                    property real angle: root.sweepAngle
+                    property vector4d cropA: w.cropA
+                    property vector4d cropB: w.cropB
+                    opacity: root.fade
+                    fragmentShader: Qt.resolvedUrl("../shaders/wall_sweep.frag.qsb")
+                }
+                ShaderEffect {
+                    anchors.fill: parent
+                    visible: w.playing && root.mode === "fluted"
+                    property variant before: a
+                    property variant after: b
+                    property vector2d size: Qt.vector2d(width, height)
+                    property vector2d origin: Qt.vector2d(width / 2, 0)
+                    property real t: visible ? root.t : 0
+                    property vector4d cropA: w.cropA
+                    property vector4d cropB: w.cropB
+                    opacity: root.fade
+                    fragmentShader: Qt.resolvedUrl("../shaders/wall_fluted.frag.qsb")
                 }
             }
         }

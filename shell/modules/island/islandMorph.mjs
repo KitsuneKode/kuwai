@@ -49,3 +49,23 @@ export function exitScale(shapeW, shapeH, cw, ch) {
     return Math.max(0, Math.min(1, shapeW / Math.max(1, cw), shapeH / Math.max(1, ch)));
 }
 
+
+/**
+ * The panel whose content has once fit the shape whole: the shown panel
+ * as soon as its fit reaches 0.99, otherwise whichever panel had it before.
+ * @param {number} shown @param {string} panel @param {string} settled
+ */
+export function settledPanel(shown, panel, settled) {
+    return panel !== "" && shown >= 0.99 ? panel : settled;
+}
+
+/**
+ * The fit an open panel's content is gated on. A panel that has already
+ * fit whole keeps full opacity and scale while it grows (the shape clips
+ * it); a panel that has not (opening, or another panel arriving) fades in
+ * with fitIn.
+ * @param {{ w: number, shown: number }} fit @param {string} panel @param {string} settled
+ */
+export function panelFit(fit, panel, settled) {
+    return panel !== "" && panel === settled ? { w: 1, shown: 1 } : fit;
+}

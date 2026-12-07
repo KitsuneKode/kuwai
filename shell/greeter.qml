@@ -48,6 +48,7 @@ ShellRoot {
     readonly property string shot: Quickshell.env("KUWAI_GREETER_SHOT") || ""
     readonly property bool film: shot.indexOf("%d") >= 0
     readonly property string demo: Quickshell.env("KUWAI_GREETER_DEMO") || ""
+    readonly property string look: Quickshell.env("KUWAI_GREETER_LOOK") || "breath"
 
     // What the view reads.
     property bool locked: true

@@ -44,7 +44,7 @@ describe('the content leaves with the shape', () => {
 
   test('closing, it fades on its spring alone and shrinks with the shape instead of being cut when the shape clips it', () => {
     expect(bar).toMatch(/readonly property real k: !leaving \? [^\n]* : PanelSwipe\.exitReveal\(pv\.value\)/);
-    expect(bar).toMatch(/opacity: leaving \? k : k \* \(win\.panelTracking \? 1 : win\.fitIn\(width, height\)\.shown\)/);
+    expect(bar).toMatch(/opacity: leaving \? k : k \* \(win\.panelTracking \? 1 : fit\.shown\)/);
     expect(bar).toMatch(/leaving \? Math\.min\(0\.95 \+ 0\.05 \* k, win\.exitScale\(width, height\)\)/);
     expect(bar).toMatch(/\(panelScope\.leaving \? 0 : -8\) \* \(1 - panelScope\.k\)/);
   });

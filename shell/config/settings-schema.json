@@ -1344,14 +1344,16 @@
         "auto",
         "shards",
         "contour",
-        "glass"
+        "glass",
+        "sweep",
+        "fluted"
       ],
       "maxLength": 512,
       "section": "saver",
       "label": "Wallpaper change",
       "detail": "",
       "group": "Wallpaper",
-      "searchTerms": "wallpaper change transition animation pieces shards cuts glass subject cut out",
+      "searchTerms": "wallpaper change transition animation pieces shards cuts glass subject cut out sweep light frosted fluted reeds reeded",
       "requires": [],
       "restartScope": "live"
     },

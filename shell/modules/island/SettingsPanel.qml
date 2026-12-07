@@ -1517,9 +1517,11 @@ FocusScope {
                     detail: Settings.wallTransition === "shards" ? "Arrives in pieces from the island"
                           : Settings.wallTransition === "glass" ? "Grows from the island behind glass"
                           : Settings.wallTransition === "contour" ? "Its lines draw in, then it fills"
-                          : "Picked for each picture"
+                          : Settings.wallTransition === "sweep" ? "A frosted light sweeps across"
+                          : Settings.wallTransition === "fluted" ? "Opens through reeded glass"
+                          : "Reeds for a theme, a light sweep for a wallpaper"
                     Segmented {
-                        options: [{ id: "auto", label: "Auto" }, { id: "shards", label: "Pieces" }, { id: "contour", label: "Lines" }, { id: "glass", label: "Glass" }]
+                        options: [{ id: "auto", label: "Auto" }, { id: "shards", label: "Pieces" }, { id: "contour", label: "Lines" }, { id: "glass", label: "Glass" }, { id: "sweep", label: "Sweep" }, { id: "fluted", label: "Reeds" }]
                         current: Settings.wallTransition
                         onPicked: id => Settings.set("wallTransition", id)
                     }

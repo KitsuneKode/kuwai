@@ -86,14 +86,18 @@ Scope {
             // for when you near it.
             readonly property bool panelHere: Island.panel !== "" && Island.screen === screenName
             property string shownPanel: ""
+            property string fitPanel: ""
+            function settleFit() { fitPanel = Morph.settledPanel(fitIn(panelScope.width, panelScope.height).shown, panelHere ? shownPanel : "", fitPanel); }
             property int panelSeq: 0
             property int glanceSeq: 0
-            onShownPanelChanged: { panelSeq++; resetPanelDrag(); touchIdle(); }
+            onShownPanelChanged: { panelSeq++; resetPanelDrag(); touchIdle(); fitPanel = ""; Qt.callLater(settleFit); }
             onGrownChanged: { glanceSeq++; if (!grown) { markExit(); resetGlanceWheel(); } }
             onHoverFullChanged: { glanceSeq++; if (!hoverFull) markExit(); resetGlanceWheel(); }
             onPanelHereChanged: {
                 panelSeq++;
                 resetPanelDrag();
+                fitPanel = "";
+                Qt.callLater(settleFit);
                 // The calendar opened from a clock you clicked: that clock flies
                 // up into it. Closing, it flies back to the island's clock on show.
                 clockOpening = panelHere && Island.panel === "calendar" && !!clockStart && Date.now() - clockStartAt < 800;
@@ -1759,11 +1763,14 @@ Scope {
                         readonly property real k: !leaving ? Math.max(0, Math.min(1, (pv.value - 0.5) / 0.4)) : PanelSwipe.exitReveal(pv.value)
                         // Also from one panel to another (pv stays 1): the next
                         // one appears as the shape makes room for it, not clipped.
-                        opacity: leaving ? k : k * (win.panelTracking ? 1 : win.fitIn(width, height).shown)
+                        readonly property var fit: Morph.panelFit(win.fitIn(width, height), win.shownPanel, win.fitPanel)
+                        readonly property real fitShown: win.fitIn(width, height).shown
+                        onFitShownChanged: win.settleFit()
+                        opacity: leaving ? k : k * (win.panelTracking ? 1 : fit.shown)
                         // Reduce motion: the shape jumps, the content fades (fades only).
                         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         readonly property real dragK: win.panelTracking && win.pull > 0 ? Math.min(1, win.pull / Math.max(1, height)) : 0
-                        scale: Theme.reduceMotion ? 1 : (leaving ? Math.min(0.95 + 0.05 * k, win.exitScale(width, height)) : 0.96 + 0.04 * k * Math.min(1, win.fitIn(width, height).w)) * (1 - 0.03 * dragK)
+                        scale: Theme.reduceMotion ? 1 : (leaving ? Math.min(0.95 + 0.05 * k, win.exitScale(width, height)) : 0.96 + 0.04 * k * Math.min(1, fit.w)) * (1 - 0.03 * dragK)
                         transformOrigin: Item.Top
                         visible: win.panelHere || opacity > 0.05
                         // Materialize: the content comes into focus while it drops the

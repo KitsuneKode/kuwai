@@ -19,11 +19,11 @@
 // failures, leaving, farewell, submit(), name, face, wallpaper, desktopWall,
 // accent, power(action), powered().
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Widgets
 import qs.config
 import qs.components
+import "greeterLook.mjs" as Look
 
 Item {
     id: view
@@ -41,14 +41,47 @@ Item {
     readonly property date now: clockFace.now
     readonly property int hour: now.getHours()
     readonly property string greeting: hour < 5 ? "Up late" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"
+    property string look: Look.look(view.lock.look)
+    readonly property bool caustic: look === "caustic"
+    readonly property real restFrost: 0.4
+    readonly property real seed: preview ? 3.7 : Math.random() * 40
+    function crop(img) {
+        const c = Look.coverCrop(img.implicitWidth, img.implicitHeight, width, height);
+        return Qt.vector4d(c.x, c.y, c.z, c.w);
+    }
+    readonly property rect clockBox: Qt.rect(clockFace.x, clockFace.y + lift(tClock), clockFace.width, clockFace.height)
+    readonly property rect pillBox: Qt.rect((width - entry.pillWidth) / 2, you.y + pillSlot.y + lift(tHint), entry.pillWidth, entry.pillHeight)
+
+    property int rippleSlot: 3
+    property real age0: 1
+    property real age1: 1
+    property real age2: 1
+    property real age3: 1
+    readonly property var ripples: [rippleA, rippleB, rippleC, rippleD]
+    function ripple() {
+        if (preview || Theme.reduceMotion) return;
+        rippleSlot = Look.nextSlot(rippleSlot);
+        const anim = ripples[rippleSlot];
+        anim.stop();
+        view["age" + rippleSlot] = 0;
+        anim.start();
+    }
+    NumberAnimation { id: rippleA; target: view; property: "age0"; to: 1; duration: Theme.greetRippleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    NumberAnimation { id: rippleB; target: view; property: "age1"; to: 1; duration: Theme.greetRippleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    NumberAnimation { id: rippleC; target: view; property: "age2"; to: 1; duration: Theme.greetRippleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+    NumberAnimation { id: rippleD; target: view; property: "age3"; to: 1; duration: Theme.greetRippleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+
+    property bool awake: true
+    function wake() { awake = true; causticRest.restart(); }
+    Timer { id: causticRest; interval: Theme.greetCausticIdleMs; running: view.caustic && view.awake; onTriggered: view.awake = false }
 
     // ── Rest ⇄ asking ────────────────────────────────────────────────────
     property bool asking: false
-    function ask() { asking = true; settle.restart(); entry.focusField(); }
+    function ask() { asking = true; settle.restart(); entry.focusField(); wake(); }
     Timer { id: settle; interval: 20000; onTriggered: if (view.lock.password === "" && !view.lock.checking && view.lock.error === "") view.asking = false }
     Connections {
         target: view.lock
-        function onPasswordChanged() { if (view.lock.password !== "") { view.asking = true; settle.restart(); } }
+        function onPasswordChanged() { view.wake(); if (view.lock.password !== "") { view.asking = true; settle.restart(); view.ripple(); } }
         function onErrorChanged() { if (view.lock.error !== "") view.asking = true; }
     }
     // One critically damped spring for every shared move, so the clock and
@@ -112,8 +145,8 @@ Item {
     function lift(t) { return ((1 - t) * 12 - leave * 10) * move; }
 
     // ── The picture ──────────────────────────────────────────────────────
-    // Sharp at rest; asking, a blurred copy fades in over it and it all
-    // recedes a touch, so what you type into comes forward.
+    // Breath on glass: a light uneven frost at rest, full while asking, kept
+    // off the clock and the pill; each key sends a clear ripple from the pill.
     Item {
         id: picture
         anchors.fill: parent
@@ -122,27 +155,66 @@ Item {
         Image {
             id: wall
             anchors.fill: parent
+            visible: !breath.visible
             source: view.lock.wallpaper ? "file://" + view.lock.wallpaper : ""
             sourceSize: Qt.size(Theme.screenSize(Screen, "width", 1920), Theme.screenSize(Screen, "height", 1080))
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
         }
-        Item {
+        Image {
+            id: wallSmall
             anchors.fill: parent
-            visible: view.f > 0.01
-            opacity: view.f
+            source: wall.source
+            sourceSize: Qt.size(640, 360)
+            fillMode: Image.PreserveAspectCrop
+            mipmap: true
+            asynchronous: true
+            visible: false
+        }
+        ShaderEffect {
+            id: breath
+            anchors.fill: parent
+            visible: wall.status === Image.Ready && wallSmall.status === Image.Ready
+            property variant sharp: wall
+            property variant soft: wallSmall
+            property vector2d size: Qt.vector2d(width, height)
+            property vector2d pill: Qt.vector2d(view.pillBox.x + view.pillBox.width / 2, view.pillBox.y + view.pillBox.height / 2)
+            property vector2d opening: Qt.vector2d(view.revealAt.x, view.revealAt.y)
+            property vector4d clockBox: Qt.vector4d(view.clockBox.x, view.clockBox.y, view.clockBox.width, view.clockBox.height)
+            property vector4d pillBox: Qt.vector4d(view.pillBox.x, view.pillBox.y, view.pillBox.width, view.pillBox.height)
+            property vector4d keyAge: Qt.vector4d(view.age0, view.age1, view.age2, view.age3)
+            property vector4d cropSharp: view.crop(wall)
+            property vector4d cropSoft: view.crop(wallSmall)
+            property real frost: Look.frost(view.restFrost, view.f)
+            property real clear: view.tReveal
+            property real mode: 0
+            property real motion: view.move
+            property real seed: view.seed
+            fragmentShader: Qt.resolvedUrl("../../shaders/greeter_breath.frag.qsb")
+        }
+        Item {
+            id: veil
+            width: Math.ceil(parent.width / 2)
+            height: Math.ceil(parent.height / 2)
+            scale: 2
+            transformOrigin: Item.TopLeft
+            visible: view.caustic && breath.visible
+            opacity: (1 - 0.6 * view.f) * (1 - view.leave)
             layer.enabled: visible
             layer.smooth: true
-            Image {
-                id: wallSmall
+            ShaderEffect {
+                id: causticInk
                 anchors.fill: parent
-                source: wall.source
-                sourceSize: Qt.size(640, 360)
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                visible: false
+                property vector2d size: Qt.vector2d(width, height)
+                property vector2d notch: Qt.vector2d(width / 2, 0)
+                property real time: 7.3
+                property real strength: 0.16
+                fragmentShader: Qt.resolvedUrl("../../shaders/greeter_caustic.frag.qsb")
             }
-            MultiEffect { anchors.fill: parent; source: wallSmall; blurEnabled: true; blur: 1; blurMax: 64; saturation: 0.2 }
+            FrameAnimation {
+                running: veil.visible && view.awake && !view.preview && !Theme.reduceMotion
+                onTriggered: causticInk.time += frameTime
+            }
         }
         // Shade where the words sit: the clock at the top, you at the
         // bottom; all of it, a touch, when asking.
@@ -270,6 +342,7 @@ Item {
         }
         Item { width: 1; height: 16 }
         Item {
+            id: pillSlot
             anchors.horizontalCenter: parent.horizontalCenter
             // Room for the pill and its line (Caps Lock, a wrong password)
             // underneath, so either showing moves nothing.
@@ -314,7 +387,7 @@ Item {
     // A click anywhere asks (and puts the keyboard back in the field).
     TapHandler { onTapped: view.ask() }
     // Keys a control Tab reached doesn't use: Esc or typing goes back to the field.
-    Keys.onPressed: e => { if (entry.routeKey(e)) e.accepted = true; }
+    Keys.onPressed: e => { view.wake(); if (entry.routeKey(e)) e.accepted = true; }
     Accessible.role: Accessible.Pane
     Accessible.name: "Log in as " + view.lock.name
     Accessible.onPressAction: view.ask()
@@ -322,7 +395,6 @@ Item {
     // ── Logging in: your picture opens into your desktop ─────────────────
     property real tReveal: 0
     property point revealAt: Qt.point(width / 2, height / 2)
-    readonly property real revealMax: Math.hypot(Math.max(revealAt.x, width - revealAt.x), Math.max(revealAt.y, height - revealAt.y))
     SequentialAnimation {
         id: reveal
         NumberAnimation {
@@ -348,40 +420,37 @@ Item {
         }
     }
     Rectangle { anchors.fill: parent; color: Theme.desktop; opacity: desk.status === Image.Ready ? 0 : view.leave }   // no wallpaper: the desktop as it is
-    Item {
-        id: deskBox
+    Image {
+        id: desk
         anchors.fill: parent
-        visible: view.tReveal > 0 && desk.status === Image.Ready
-        Image {
-            id: desk
-            anchors.fill: parent
-            scale: 1 + 0.08 * (1 - view.tReveal) * view.move
-            source: view.lock.desktopWall ? "file://" + view.lock.desktopWall : ""
-            sourceSize: Qt.size(Theme.screenSize(Screen, "width", 1920), Theme.screenSize(Screen, "height", 1080))
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            onStatusChanged: if (status === Image.Ready && view.lock.leaving && !reveal.running && view.tReveal === 0) reveal.start()
-        }
-    }
-    ShaderEffectSource {
-        id: deskTex
-        sourceItem: view.tReveal > 0 && desk.status === Image.Ready ? deskBox : null
-        live: view.tReveal > 0 && view.tReveal < 1 && desk.status === Image.Ready
-        hideSource: true
         visible: false
+        source: view.lock.desktopWall ? "file://" + view.lock.desktopWall : ""
+        sourceSize: Qt.size(Theme.screenSize(Screen, "width", 1920), Theme.screenSize(Screen, "height", 1080))
+        fillMode: Image.PreserveAspectCrop
+        mipmap: true
+        asynchronous: true
+        onStatusChanged: if (status === Image.Ready && view.lock.leaving && !reveal.running && view.tReveal === 0) reveal.start()
     }
     ShaderEffect {
-        id: hole
+        id: evaporate
         anchors.fill: parent
         visible: view.tReveal > 0 && desk.status === Image.Ready
-        property var source: deskTex
-        property color accent: view.accent
+        property variant sharp: desk
+        property variant soft: desk
         property vector2d size: Qt.vector2d(width, height)
-        property vector2d center: Qt.vector2d(view.revealAt.x, view.revealAt.y)
-        property real mode: Theme.reduceMotion ? 2 : 0
-        property real t: view.tReveal
-        property real radius: 44 + (view.revealMax - 44) * view.tReveal
-        fragmentShader: Qt.resolvedUrl("../../shaders/portal.frag.qsb")
+        property vector2d pill: Qt.vector2d(view.revealAt.x, view.revealAt.y)
+        property vector2d opening: Qt.vector2d(view.revealAt.x, view.revealAt.y)
+        property vector4d clockBox: Qt.vector4d(0, 0, 0, 0)
+        property vector4d pillBox: Qt.vector4d(0, 0, 0, 0)
+        property vector4d keyAge: Qt.vector4d(1, 1, 1, 1)
+        property vector4d cropSharp: view.crop(desk)
+        property vector4d cropSoft: view.crop(desk)
+        property real frost: 0
+        property real clear: view.tReveal
+        property real mode: 1
+        property real motion: view.move
+        property real seed: view.seed
+        fragmentShader: Qt.resolvedUrl("../../shaders/greeter_breath.frag.qsb")
     }
     ClippingRectangle {
         x: view.revealAt.x - width / 2; y: view.revealAt.y - height / 2

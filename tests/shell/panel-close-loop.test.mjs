@@ -12,7 +12,8 @@ test('a closing panel keeps the size it had open: its hidden content can no long
 
 test('the panel content is sized from the held size, and its fade still reads the shape against it', () => {
   expect(bar).toMatch(/width: win\.panelSize\.width\n\s*height: win\.panelSize\.height/);
-  expect(bar).toMatch(/opacity: leaving \? k : k \* \(win\.panelTracking \? 1 : win\.fitIn\(width, height\)\.shown\)/);
+  expect(bar).toMatch(/readonly property var fit: Morph\.panelFit\(win\.fitIn\(width, height\), win\.shownPanel, win\.fitPanel\)/);
+  expect(bar).toMatch(/opacity: leaving \? k : k \* \(win\.panelTracking \? 1 : fit\.shown\)/);
   expect(bar).toMatch(/function exitScale\(cw, ch\) \{ return Morph\.exitScale\(shapeW, frame\.height, Math\.min\(cw, exitW\), Math\.min\(ch, exitH\)\); \}/);
   expect(bar).toMatch(/visible: win\.panelHere \|\| opacity > 0\.05/);
 });

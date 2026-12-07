@@ -20223,6 +20223,39 @@
    }
   },
   {
+   "id": "greeter/caustic",
+   "name": "greeter",
+   "panel": "../lock/GreeterView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "props": {
+    "lock": "@lock",
+    "preview": true,
+    "look": "caustic"
+   }
+  },
+  {
+   "id": "greeter/caustic-asking",
+   "name": "greeter",
+   "panel": "../lock/GreeterView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "props": {
+    "lock": "@lock",
+    "preview": true,
+    "look": "caustic"
+   },
+   "fake": {
+    "password": "hunter2"
+   }
+  },
+  {
    "id": "lock/checking",
    "name": "lock",
    "panel": "../lock/LockView",
