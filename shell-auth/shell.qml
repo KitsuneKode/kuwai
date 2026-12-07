@@ -128,7 +128,15 @@ ShellRoot {
             }
         }
     }
-    onOpenChanged: syncPending()
+    property bool uiWarm: false
+    Timer { id: uiCool; interval: 600; onTriggered: root.uiWarm = root.open || root.tucked }
+    onOpenChanged: {
+        if (open) { uiWarm = true; uiCool.stop(); } else uiCool.restart();
+        syncPending();
+    }
+    onTuckedChanged: {
+        if (tucked) { uiWarm = true; uiCool.stop(); } else if (!open) uiCool.restart();
+    }
     function syncPrompt() {
         const f = agent.flow;
         if (!f) return;
@@ -302,9 +310,11 @@ ShellRoot {
     function mmss(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
     function onAccent(c) { return Theme.contrastInk(c); }
 
-    Variants {
-        model: Quickshell.screens
-        PanelWindow {
+    LazyLoader {
+        active: root.uiWarm
+        Variants {
+            model: Quickshell.screens
+            PanelWindow {
             id: win
             required property ShellScreen modelData
             screen: modelData
@@ -782,5 +792,6 @@ ShellRoot {
                 if (!root.submit(v)) field.forceActiveFocus();
             }
         }
+    }
     }
 }

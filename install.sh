@@ -445,6 +445,12 @@ install_all() {
         do_ mkdir -p "$DATA/dbus-1/services"
         if [ "$(readlink -f "$nsvc" 2>/dev/null)" = "$(readlink -f "$nsrc")" ]; then ok "notifications wait for the shell"
         elif place -s "$nsrc" "$nsvc"; then ok "notifications wait for the shell → $nsrc"; fi
+        if command -v gnome-keyring-daemon >/dev/null 2>&1; then
+            local ksvc=$DATA/dbus-1/services/org.freedesktop.secrets.service ksrc=$STABLE/systemd/org.freedesktop.secrets.service
+            [ -f "$ksrc" ] || ksrc=$REPO/systemd/org.freedesktop.secrets.service
+            if [ "$(readlink -f "$ksvc" 2>/dev/null)" = "$(readlink -f "$ksrc")" ]; then ok "keyring D-Bus routed to systemd"
+            elif place -s "$ksrc" "$ksvc"; then ok "keyring D-Bus routed to systemd → $ksrc"; fi
+        fi
         consent clipboard "$WANT_CLIP" "Keep clipboard history? Text and images you copy are kept by cliphist in your home folder until you clear them."
         consent feeds "$WANT_FEEDS" "Show GitHub and Gmail notifications? Uses your gh login to read your GitHub notifications (private repositories too); Gmail only after kuwai feeds gmail-setup."
         local enable=() off=()

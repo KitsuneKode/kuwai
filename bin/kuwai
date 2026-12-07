@@ -399,6 +399,17 @@ cmd_doctor() {
     n=$(faillock --user "$USER" 2>/dev/null | grep -c ' V$'); deny=$(sed -nE 's/^\s*deny\s*=\s*([0-9]+).*/\1/p' /etc/security/faillock.conf); deny=${deny:-3}
     [ "${n:-0}" -ge "$deny" ] && bad "account locked by faillock ($n/$deny failed tries): faillock --user $USER --reset" || ok "faillock: ${n:-0}/$deny recent failed tries"
     [ -S "${XDG_RUNTIME_DIR:-/run/user/$UID}/gcr/ssh" ] && ok "ssh agent socket" || note "no ssh agent socket"
+    if command -v gnome-keyring-daemon >/dev/null 2>&1; then
+        local kcnt=0 ksvc="${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.freedesktop.secrets.service"
+        kcnt=$(pgrep -u "$USER" -cx gnome-keyring-d 2>/dev/null || echo 0)
+        if [ "${kcnt:-0}" -gt 1 ]; then
+            bad "duplicate gnome-keyring-daemon ($kcnt running): stop dbus-*-org.freedesktop.secrets* and run ./install.sh"
+        elif grep -qs '^SystemdService=gnome-keyring-daemon\.service$' "$ksvc" 2>/dev/null; then
+            ok "keyring D-Bus routed to systemd"
+        else
+            note "keyring D-Bus override missing ($ksvc): run ./install.sh"
+        fi
+    fi
     if [ -x "$ROOT/bin/kuwai-video" ]; then
         local vline="" vrc=0 vprof=""
         vline=$("$ROOT/bin/kuwai-video" doctor 2>/dev/null) || vrc=$?

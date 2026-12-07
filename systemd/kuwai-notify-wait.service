@@ -4,6 +4,7 @@ PartOf=graphical-session.target
 
 [Service]
 Type=oneshot
+SuccessExitStatus=1
 EnvironmentFile=-%t/kuwai/shell.env
 ExecStart=/bin/sh -c 'exec "${KUWAI_SHELL_ROOT:-${KUWAI_ROOT:-%h/.local/share/kuwai}}/bin/kuwai-notify-wait"'
 TimeoutStartSec=20

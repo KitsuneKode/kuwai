@@ -881,11 +881,15 @@ Singleton {
         delete pending[key];
         if (path) {
             delete thumbRetryAt[key];
-            thumbs = Object.assign({}, thumbs, { [key]: "file://" + path });
+            const next = Object.assign({}, thumbs, { [key]: "file://" + path });
+            const keys = Object.keys(next);
+            while (keys.length > 60) delete next[keys.shift()];
+            thumbs = next;
         } else thumbRetryAt[key] = Date.now() + Theme.panelPollMs;
         return true;
     }
     function thumb(e) {
+        if (!e || e.kind !== "image") return "";
         const r = ref(e);
         if (thumbs[r]) return thumbs[r];
         if (e.pin !== "") return "file://" + dataDir + "/pins/" + e.pin;

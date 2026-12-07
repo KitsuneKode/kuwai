@@ -125,3 +125,14 @@ def test_undo_last_asks_shuush_to_scratch_the_last_take(tmp_path):
         "shuush do say scratch that",
         "dispatch hl.dsp.submap('reset')",
     ]
+
+
+def test_thumb_refuses_non_image_text_entries(tmp_path):
+    env = _stubs(tmp_path, {
+        "cliphist": """[ "$1" = decode ] && printf 'sk_live_not_an_image_secret'""",
+    })
+    r = subprocess.run([ROOT / "bin/kuwai-clip", "thumb", "999", "png"], env=env, capture_output=True, text=True, timeout=10)
+    assert r.returncode == 1
+    assert r.stdout.strip() == ""
+    thumbs = tmp_path / "home" / ".cache" / "kuwai" / "clip" / "thumbs"
+    assert not list(thumbs.glob("999*"))
