@@ -84,7 +84,7 @@ encode_with() {
     esac
     rm -f -- "$dst"
     nice -n 19 ffmpeg -nostdin -hide_banner -loglevel error -y "${pre[@]}" -i "$src" -an \
-        -filter_complex "[0:v]$graph[v]" -map "[v]" "${opts[@]}" -movflags +faststart -f mp4 "$dst" 2>/dev/null && [ -s "$dst" ]
+        -filter_complex "[0:v]${graph}[v]" -map "[v]" "${opts[@]}" -movflags +faststart -f mp4 "$dst" 2>/dev/null && [ -s "$dst" ]
 }
 
 encode() {
