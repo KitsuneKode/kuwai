@@ -30,8 +30,8 @@ K.config({
 	},
 
 	decoration = {
-		rounding = 18,
-		rounding_power = 4,
+		rounding = 22,
+		rounding_power = 4.2,
 		active_opacity = 1.0,
 		inactive_opacity = 1.0,
 		fullscreen_opacity = 1.0,
@@ -91,10 +91,10 @@ K.config({
 			height = 18,
 			indicator_height = 0,
 			gradients = true,
-			gradient_rounding = 9,
-			gradient_rounding_power = 4,
-			rounding = 9,
-			rounding_power = 4,
+			gradient_rounding = 10,
+			gradient_rounding_power = 4.2,
+			rounding = 10,
+			rounding_power = 4.2,
 			gaps_in = 4,
 			gaps_out = 4,
 			keep_upper_gap = false,
@@ -162,8 +162,8 @@ end
 L.SHAPE = {
 	general = { border_size = 2, gaps_in = 5, gaps_out = 10 },
 	decoration = {
-		rounding = 18,
-		rounding_power = 4,
+		rounding = 22,
+		rounding_power = 4.2,
 		active_opacity = 1.0,
 		inactive_opacity = 1.0,
 		dim_inactive = false,
@@ -179,7 +179,7 @@ function L.apply_identity()
 			blur = { noise = 0.02, vibrancy = 0.3, vibrancy_darkness = 0.35, special = true, passes = 3, size = 6 },
 		},
 		render = { new_render_scheduling = false },
-		group = { groupbar = { rounding_power = 4, gradient_rounding_power = 4, font_family = UI_FONT } },
+		group = { groupbar = { rounding_power = 4.2, gradient_rounding_power = 4.2, font_family = UI_FONT } },
 	})
 	K.config({ misc = { font_family = UI_FONT } })
 end

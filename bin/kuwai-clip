@@ -48,9 +48,42 @@ hands_back() {
 }
 
 hands_off() {
-    sleep 0.15
+    sleep 0.04
     hyprctl dispatch "hl.dsp.submap('voxtype_suppress')" >/dev/null 2>&1 || true
     trap hands_back EXIT
+}
+
+wait_focus() {
+    local want="${1:-}" i=0 cur=""
+    if [ -n "$want" ]; then
+        cur=$(hyprctl activewindow -j 2>/dev/null || true)
+        if [ "$(printf '%s' "$cur" | jq -r '.address // empty' 2>/dev/null)" != "$want" ]; then
+            hyprctl dispatch "hl.dsp.focus({ window = \"address:$want\" })" >/dev/null 2>&1 || true
+            while [ "$i" -lt 8 ]; do
+                sleep 0.01
+                cur=$(hyprctl activewindow -j 2>/dev/null || true)
+                [ "$(printf '%s' "$cur" | jq -r '.address // empty' 2>/dev/null)" = "$want" ] && break
+                i=$((i + 1))
+            done
+        fi
+    else
+        sleep 0.02
+        cur=$(hyprctl activewindow -j 2>/dev/null || true)
+    fi
+    printf '%s' "$cur"
+}
+
+restore_clipboard_later() {
+    local prev_file="${1:-}" sent_sum="${2:-}"
+    [ -f "$prev_file" ] && [ -n "$sent_sum" ] || { rm -f -- "$prev_file"; return 0; }
+    (
+        sleep 0.22
+        cur_sum=$(wl-paste --no-newline --type text/plain 2>/dev/null | sha256sum | cut -d' ' -f1 || true)
+        if [ "$cur_sum" = "$sent_sum" ]; then
+            wl-copy < "$prev_file" 2>/dev/null || true
+        fi
+        rm -f -- "$prev_file"
+    ) >/dev/null 2>&1 &
 }
 
 if [ "${1:-}" = undo-last ]; then
@@ -146,28 +179,38 @@ case "${1:-}" in
         printf '%s\n' "$out" ;;
     copy)  copy "$2" ;;
     paste|paste-text|paste-dictation|paste-last)
+        prev_clip=""
+        sent_sum=""
+        if [ "$1" = paste-dictation ] || [ "$1" = paste-last ]; then
+            if command -v wl-paste >/dev/null 2>&1 && command -v wl-copy >/dev/null 2>&1; then
+                prev_clip=$(mktemp "$cache/open/.prevclip.XXXXXX")
+                if ! wl-paste --no-newline --type text/plain 2>/dev/null | head -c 524288 > "$prev_clip" || [ ! -s "$prev_clip" ]; then
+                    rm -f -- "$prev_clip"
+                    prev_clip=""
+                fi
+            fi
+        fi
         case "$1" in
             paste) copy "$2" ;;
             paste-text) if [ "$2" = - ]; then wl-copy; else printf '%s' "$2" | wl-copy; fi ;;
-            paste-dictation) dictation copy "$2" "$3" || exit 4; shift ;;
+            paste-dictation) dictation copy "$2" "$3" || { rm -f -- "$prev_clip"; exit 4; }; shift ;;
             paste-last)
                 field=clean; [ "${2:-}" = raw ] && field=raw
                 newest=$(dictation list 2>/dev/null | jq -r '.[0].id // empty' 2>/dev/null) || newest=""
-                [ -n "$newest" ] || exit 4
-                dictation copy "$newest" "$field" >/dev/null 2>&1 || exit 4
+                [ -n "$newest" ] || { rm -f -- "$prev_clip"; exit 4; }
+                dictation copy "$newest" "$field" >/dev/null 2>&1 || { rm -f -- "$prev_clip"; exit 4; }
                 hands_off
                 set -- paste-last "" "" "" ;;
         esac
+        if [ -n "$prev_clip" ] && command -v wl-paste >/dev/null 2>&1; then
+            sent_sum=$(wl-paste --no-newline --type text/plain 2>/dev/null | sha256sum | cut -d' ' -f1 || true)
+        fi
         hint_class=${3:-}
         hint_addr=${4:-}
         [[ "$hint_addr" =~ ^0x[0-9a-fA-F]+$ ]] || hint_addr=""
-        sleep 0.08
-        if [ -n "$hint_addr" ]; then
-            hyprctl dispatch "hl.dsp.focus({ window = \"address:$hint_addr\" })" >/dev/null 2>&1 || true
-            sleep 0.06
-        fi
-        active=$(hyprctl activewindow -j 2>/dev/null)
+        active=$(wait_focus "$hint_addr")
         if [ -n "$hint_addr" ] && [ "$(printf '%s' "$active" | jq -r '.address // empty' 2>/dev/null)" != "$hint_addr" ]; then
+            rm -f -- "$prev_clip"
             echo "kuwai-clip: the window it was for isn't in front; left on the clipboard" >&2
             exit 3
         fi
@@ -177,7 +220,10 @@ case "${1:-}" in
             *kitty*|*ghostty*|*foot*|*alacritty*|*wezterm*|*konsole*|*terminal*|*terminator*|*tilix*|drop-term|float-term|kuwai-console|kuwai-edit|kuwai-monitor)
                 wtype -M ctrl -M shift -k v -m shift -m ctrl ;;
             *)  wtype -M ctrl -k v -m ctrl ;;
-        esac ;;
+        esac
+        if [ -n "$prev_clip" ]; then
+            restore_clipboard_later "$prev_clip" "$sent_sum"
+        fi ;;
     open)
         tmp=$(mktemp "$cache/open/.raw.XXXXXX")
         emit "$2" > "$tmp"

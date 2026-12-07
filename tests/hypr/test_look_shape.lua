@@ -24,8 +24,8 @@ _G.hl = setmetatable({}, { __index = function() return function() end end })
 package.loaded['kuwai.look'] = nil
 local L = dofile('hypr/kuwai/look.lua')
 
-assert(cfg.decoration.rounding == 18, 'corners are kuwai\'s: ' .. tostring(cfg.decoration.rounding))
-assert(cfg.decoration.rounding_power == 4, 'a squircle')
+assert(cfg.decoration.rounding == 22, 'corners are kuwai\'s: ' .. tostring(cfg.decoration.rounding))
+assert(cfg.decoration.rounding_power == 4.2, 'a squircle')
 assert(cfg.general.border_size == 2, 'the frame is 2 px')
 assert(cfg.general.gaps_in == 5 and cfg.general.gaps_out == 10, 'gaps are kuwai\'s')
 assert(cfg.decoration.dim_inactive == false, 'no dimming: Focus mode is the quiet option')

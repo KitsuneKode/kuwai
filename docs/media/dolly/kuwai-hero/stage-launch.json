@@ -1,0 +1,132 @@
+{
+  "schema_version": "0.1",
+  "meta": {
+    "name": "kuwai-launch-3d",
+    "fps": 60,
+    "duration_sec": 7.5,
+    "resolution": [1920, 1080],
+    "seed": 2026
+  },
+  "stage": {
+    "background_mode": "cyclorama",
+    "background_color": [0.008, 0.009, 0.013],
+    "cyclorama_inner": [0.075, 0.082, 0.108],
+    "cyclorama_outer": [0.007, 0.008, 0.012],
+    "plane_width_m": 1.6,
+    "corner_radius_px": 28,
+    "bezel_mm": 6
+  },
+  "lens": {
+    "focal_length_mm": 52,
+    "aperture_fstop": 2.2,
+    "focus_distance_m": 2.0,
+    "max_coc_px": 28
+  },
+  "surface": {
+    "virtual_resolution": [1920, 1080],
+    "subpixel_layout": "rgb_stripe",
+    "subpixel_strength": 0.34,
+    "subpixel_peak": 1.15,
+    "subpixel_gain": 2.3,
+    "pixel_gap": 0.09,
+    "glass_reflectivity": 0.2,
+    "glass_roughness": 0.15,
+    "light_pool_intensity": 0.52,
+    "light_pool_pos": [0.24, 0.58, 1.05],
+    "light_pool_spread": [0.92, 0.52],
+    "light_pool_color": [1.0, 0.96, 0.91]
+  },
+  "film": {
+    "bloom_intensity": 0.16,
+    "bloom_threshold": 0.86,
+    "bloom_radius": 1.15,
+    "exposure_ev": 0.06,
+    "highlight_shoulder": 0.87,
+    "vignette": 0.26,
+    "grain_amount": 0.013,
+    "grain_size": 1.0,
+    "chromatic_aberration": 0.06,
+    "axial_ca": 0.03
+  },
+  "states": [
+    {
+      "id": "kuwai",
+      "label": "kuwai Desktop & Island",
+      "t_sec": 0.0,
+      "source": "frames/01-kuwai-desktop.png",
+      "transition": { "type": "cut", "duration_sec": 0.0 }
+    },
+    {
+      "id": "reaper",
+      "label": "Reaper Studio",
+      "t_sec": 2.8,
+      "source": "frames/02-reaper-studio.png",
+      "transition": { "type": "crossfade", "duration_sec": 0.35 }
+    },
+    {
+      "id": "agents",
+      "label": "Agents & Top Island",
+      "t_sec": 5.3,
+      "source": "frames/03-t3code-agents.png",
+      "transition": { "type": "crossfade", "duration_sec": 0.35 }
+    }
+  ],
+  "keyframes": [
+    {
+      "id": "island_macro",
+      "t_sec": 0.0,
+      "easing": "expo_out",
+      "camera": {
+        "position": [-0.26, 0.36, 1.48],
+        "target": [0.0, 0.33, 0.0],
+        "roll_deg": -1.4
+      },
+      "overrides": {
+        "focus_point_uv": [0.5, 0.05],
+        "aperture_fstop": 1.8
+      }
+    },
+    {
+      "id": "rex_kuwai_sweep",
+      "t_sec": 2.35,
+      "easing": "ease_in_out",
+      "camera": {
+        "position": [-0.74, -0.44, 2.15],
+        "target": [0.05, 0.02, 0.0],
+        "roll_deg": -2.2
+      },
+      "overrides": {
+        "focus_point_uv": [0.36, 0.38],
+        "aperture_fstop": 2.2
+      }
+    },
+    {
+      "id": "rex_reaper_sweep",
+      "t_sec": 4.9,
+      "easing": "ease_in_out",
+      "camera": {
+        "position": [0.72, -0.38, 2.12],
+        "target": [-0.04, 0.0, 0.0],
+        "roll_deg": 2.0
+      },
+      "overrides": {
+        "focus_point_uv": [0.52, 0.44],
+        "aperture_fstop": 2.4
+      }
+    },
+    {
+      "id": "hero_finish",
+      "t_sec": 7.5,
+      "easing": "cubic_out",
+      "camera": {
+        "position": [-0.42, -0.18, 2.68],
+        "target": [0.0, 0.0, 0.0],
+        "roll_deg": -0.6
+      },
+      "overrides": {
+        "focus_point_uv": [0.5, 0.44],
+        "aperture_fstop": 3.8
+      }
+    }
+  ]
+}

@@ -19,3 +19,6 @@ secrets.env
 .netrc
 calendars.txt
 t3-token*
+
+docs/media/dolly/*/frames/
+docs/media/dolly/*/out/

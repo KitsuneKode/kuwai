@@ -12,18 +12,33 @@ Rectangle {
     property string spacedCode: code
     property bool stale: false
     property bool hidden: false
+    property bool copied: false
     signal copyRequested()
     visible: code !== "" && !hidden
-    width: parent ? parent.width : 300
-    height: 52
+    width: parent ? parent.width : Theme.sp(300)
+    implicitHeight: Math.max(Theme.sp(52), codeCol.implicitHeight + Theme.s4)
+    height: visible ? implicitHeight : 0
     radius: Theme.r3
-    color: Theme.card
+    color: chip.stale ? Theme.card : Qt.alpha(Theme.accent, 0.14)
     border.width: 1
-    border.color: Theme.cardEdge
+    border.color: chip.stale ? Theme.cardEdge : Qt.alpha(Theme.accent, 0.32)
+    clip: true
+    Timer {
+        id: copiedReset
+        interval: 1600
+        onTriggered: chip.copied = false
+    }
     Column {
-        anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-        spacing: 0
+        id: codeCol
+        anchors {
+            left: parent.left; leftMargin: Theme.s4
+            right: copyBtn.left; rightMargin: Theme.s3
+            verticalCenter: parent.verticalCenter
+        }
+        spacing: Theme.s1 / 2
         Label {
+            width: parent.width
+            elide: Text.ElideRight
             text: chip.spacedCode
             size: Theme.tTitle1
             weight: Theme.wSemibold
@@ -33,16 +48,24 @@ Rectangle {
             color: chip.stale ? Theme.textTertiary : Theme.textPrimary
         }
         Label {
+            width: parent.width
             visible: chip.stale
+            elide: Text.ElideRight
             text: "May have expired"
-            size: Theme.tCaption; color: Theme.textTertiary
+            size: Theme.tCaption
+            color: Theme.textTertiary
         }
     }
     Ui.Button {
-        anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+        id: copyBtn
+        anchors { right: parent.right; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
         height: Theme.sp(30); size: Theme.tSub
-        text: "Copy"
-        kind: chip.stale ? "secondary" : "primary"
-        onClicked: chip.copyRequested()
+        text: chip.copied ? "Copied" : "Copy"
+        kind: chip.stale || chip.copied ? "secondary" : "primary"
+        onClicked: {
+            chip.copied = true;
+            copiedReset.restart();
+            chip.copyRequested();
+        }
     }
 }

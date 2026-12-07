@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: kuwai-film --out <dir> [--preset rex|hero|macro|transparent] [--taps 96] [--duration 4.5] [--still <sec>] <image1> [image2 ...]
+EOF
+  exit 2
+}
+
+out_dir=""
+preset="rex"
+taps="96"
+duration="4.5"
+still_sec=""
+images=()
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --out) out_dir="${2:-}"; shift 2 ;;
+    --preset) preset="${2:-}"; shift 2 ;;
+    --taps) taps="${2:-}"; shift 2 ;;
+    --duration) duration="${2:-}"; shift 2 ;;
+    --still) still_sec="${2:-}"; shift 2 ;;
+    -h|--help) usage ;;
+    *) images+=("$1"); shift ;;
+  esac
+done
+
+[[ -n "$out_dir" && ${#images[@]} -gt 0 ]] || usage
+command -v dolly >/dev/null 2>&1 || { echo "kuwai-film: dolly not found in PATH" >&2; exit 1; }
+command -v ffmpeg >/dev/null 2>&1 || { echo "kuwai-film: ffmpeg not found in PATH" >&2; exit 1; }
+
+mkdir -p "$out_dir/frames" "$out_dir/out"
+frame_paths=()
+idx=1
+for src in "${images[@]}"; do
+  [[ -f "$src" ]] || { echo "kuwai-film: missing input $src" >&2; exit 1; }
+  dst=$(printf '%s/frames/%02d-frame.png' "$out_dir" "$idx")
+  ffmpeg -y -loglevel error -i "$src" -vf "scale=2560:1440:flags=lanczos" "$dst"
+  frame_paths+=("$(printf 'frames/%02d-frame.png' "$idx")")
+  idx=$((idx + 1))
+done
+
+python3 - "$out_dir/stage.json" "$preset" "$duration" "${frame_paths[@]}" <<'PY'
+import json, sys
+stage_path, preset, dur_s, *frames = sys.argv[1:]
+dur = max(1.5, float(dur_s))
+bg_mode = "transparent" if preset == "transparent" else "cyclorama"
+n = len(frames)
+step = dur / n
+states = []
+for i, src in enumerate(frames):
+    states.append({
+        "id": f"s{i+1}",
+        "label": f"Shot {i+1}",
+        "t_sec": round(i * step, 3),
+        "source": src,
+        "transition": {"type": "cut" if i == 0 else "crossfade", "duration_sec": 0.0 if i == 0 else 0.32},
+    })
+
+if preset == "macro":
+    kfs = [
+        {"id": "k1", "t_sec": 0.0, "easing": "expo_out", "camera": {"position": [-0.26, 0.34, 1.48], "target": [0.0, 0.3, 0.0], "roll_deg": -1.4}, "overrides": {"focus_point_uv": [0.5, 0.08], "aperture_fstop": 1.8}},
+        {"id": "k2", "t_sec": dur, "easing": "cubic_out", "camera": {"position": [-0.46, -0.2, 2.62], "target": [0.0, 0.0, 0.0], "roll_deg": -0.6}, "overrides": {"focus_point_uv": [0.5, 0.45], "aperture_fstop": 3.6}},
+    ]
+    focal = 52
+elif preset == "rex":
+    kfs = [
+        {"id": "k1", "t_sec": 0.0, "easing": "expo_out", "camera": {"position": [-0.74, -0.44, 2.15], "target": [0.05, 0.02, 0.0], "roll_deg": -2.2}, "overrides": {"focus_point_uv": [0.38, 0.4], "aperture_fstop": 2.2}},
+        {"id": "k2", "t_sec": round(dur * 0.52, 3), "easing": "ease_in_out", "camera": {"position": [0.7, -0.38, 2.14], "target": [-0.04, 0.0, 0.0], "roll_deg": 2.0}, "overrides": {"focus_point_uv": [0.52, 0.44], "aperture_fstop": 2.4}},
+        {"id": "k3", "t_sec": dur, "easing": "cubic_out", "camera": {"position": [-0.44, -0.18, 2.64], "target": [0.0, 0.0, 0.0], "roll_deg": -0.6}, "overrides": {"focus_point_uv": [0.5, 0.44], "aperture_fstop": 3.8}},
+    ]
+    focal = 52
+else:
+    kfs = [
+        {"id": "k1", "t_sec": 0.0, "easing": "cubic_out", "camera": {"position": [-0.46, -0.22, 2.66], "target": [0.0, 0.0, 0.0], "roll_deg": -0.6}, "overrides": {"focus_point_uv": [0.5, 0.45], "aperture_fstop": 4.2}},
+        {"id": "k2", "t_sec": dur, "easing": "cubic_out", "camera": {"position": [0.46, -0.2, 2.66], "target": [0.0, 0.0, 0.0], "roll_deg": 0.6}, "overrides": {"focus_point_uv": [0.5, 0.46], "aperture_fstop": 4.2}},
+    ]
+    focal = 45
+
+stage = {
+    "schema_version": "0.1",
+    "meta": {"name": "kuwai-film", "fps": 60, "duration_sec": dur, "resolution": [1920, 1080], "seed": 2026},
+    "stage": {
+        "background_mode": bg_mode,
+        "background_color": [0.008, 0.009, 0.013],
+        "cyclorama_inner": [0.072, 0.078, 0.104],
+        "cyclorama_outer": [0.007, 0.008, 0.012],
+        "plane_width_m": 1.6,
+        "corner_radius_px": 28,
+        "bezel_mm": 6,
+    },
+    "lens": {"focal_length_mm": focal, "aperture_fstop": 2.4, "focus_distance_m": 2.1, "max_coc_px": 24},
+    "surface": {
+        "virtual_resolution": [1920, 1080],
+        "subpixel_layout": "rgb_stripe",
+        "subpixel_strength": 0.3,
+        "subpixel_peak": 1.14,
+        "subpixel_gain": 2.2,
+        "pixel_gap": 0.08,
+        "glass_reflectivity": 0.18,
+        "glass_roughness": 0.15,
+        "light_pool_intensity": 0.48,
+        "light_pool_pos": [0.22, 0.56, 1.05],
+        "light_pool_spread": [0.92, 0.52],
+        "light_pool_color": [1.0, 0.96, 0.92],
+    },
+    "film": {
+        "bloom_intensity": 0.14,
+        "bloom_threshold": 0.88,
+        "bloom_radius": 1.1,
+        "exposure_ev": 0.05,
+        "highlight_shoulder": 0.87,
+        "vignette": 0.0 if bg_mode == "transparent" else 0.24,
+        "grain_amount": 0.008 if bg_mode == "transparent" else 0.012,
+        "grain_size": 1.0,
+        "chromatic_aberration": 0.04,
+        "axial_ca": 0.02,
+    },
+    "states": states,
+    "keyframes": kfs,
+}
+with open(stage_path, "w", encoding="utf-8") as fh:
+    json.dump(stage, fh, indent=2)
+PY
+
+if [[ -n "$still_sec" ]]; then
+  extra=()
+  [[ "$preset" == "transparent" ]] && extra+=(--transparent)
+  dolly render "$out_dir" --1080p --taps "$taps" "${extra[@]}" --still "$still_sec" --out "$out_dir/out/still.png"
+  echo "$out_dir/out/still.png"
+else
+  raw="$out_dir/out/raw.mp4"
+  final="$out_dir/out/film.mp4"
+  dolly render "$out_dir" --1080p --taps "$taps" --no-verify-cues --out "$raw"
+  trim_end=$(python3 -c "print(f'{max(0.5, float(\"$duration\") - 0.12):.2f}')")
+  ffmpeg -y -loglevel error -ss 0.08 -to "$trim_end" -i "$raw" -c:v libx264 -preset slow -crf 19 -pix_fmt yuv420p -an -movflags +faststart "$final"
+  rm -f "$raw"
+  echo "$final"
+fi
