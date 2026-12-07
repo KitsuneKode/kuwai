@@ -1,0 +1,74 @@
+import importlib.machinery
+import importlib.util
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_probe():
+    loader = importlib.machinery.SourceFileLoader("kuwai_power_probe", str(ROOT / "bin/kuwai-power-probe"))
+    spec = importlib.util.spec_from_loader("kuwai_power_probe", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def test_parse_undervolt_and_rapl_wrap():
+    mod = load_probe()
+    uv = mod.parse_undervolt_conf(
+        "# comment\nundervolt 0 'CPU' -85\nundervolt 2 'CPU Cache' -75\nundervolt 1 'GPU' -35\n"
+    )
+    assert uv == {"CPU": -85.0, "CPU Cache": -75.0, "GPU": -35.0}
+    assert mod.rapl_delta_w(1_000_000, 11_000_000, 100_000_000, 1.0) == 10.0
+    assert mod.rapl_delta_w(95_000_000, 5_000_000, 100_000_000, 1.0) == 10.0
+
+
+def test_probe_reads_fake_sysfs_and_computes_health_and_watts(tmp_path):
+    mod = load_probe()
+    sysfs = tmp_path / "sys"
+    proc = tmp_path / "proc"
+    etc = tmp_path / "etc"
+    (sysfs / "class/powercap/intel-rapl:0").mkdir(parents=True)
+    (sysfs / "class/powercap/intel-rapl:0/energy_uj").write_text("10000000\n")
+    (sysfs / "class/powercap/intel-rapl:0/max_energy_range_uj").write_text("100000000\n")
+    (sysfs / "class/powercap/intel-rapl:0/constraint_0_power_limit_uw").write_text("70000000\n")
+    (sysfs / "class/powercap/intel-rapl:0/constraint_1_power_limit_uw").write_text("105000000\n")
+    (sysfs / "devices/cpu_core").mkdir(parents=True)
+    (sysfs / "devices/cpu_core/cpus").write_text("0-1\n")
+    (sysfs / "devices/cpu_atom").mkdir(parents=True)
+    (sysfs / "devices/cpu_atom/cpus").write_text("2\n")
+    for idx, khz in [(0, "4100000"), (1, "4300000"), (2, "2800000")]:
+        d = sysfs / f"devices/system/cpu/cpu{idx}/cpufreq"
+        d.mkdir(parents=True)
+        (d / "scaling_cur_freq").write_text(f"{khz}\n")
+    (sysfs / "kernel/sched_ext/root").mkdir(parents=True)
+    (sysfs / "kernel/sched_ext/root/ops").write_text("lavd_1.1.5\n")
+    (sysfs / "class/power_supply/BAT1").mkdir(parents=True)
+    (sysfs / "class/power_supply/BAT1/capacity").write_text("80\n")
+    (sysfs / "class/power_supply/BAT1/status").write_text("Discharging\n")
+    (sysfs / "class/power_supply/BAT1/power_now").write_text("10000000\n")
+    (sysfs / "class/power_supply/BAT1/energy_now").write_text("45000000\n")
+    (sysfs / "class/power_supply/BAT1/energy_full").write_text("57000000\n")
+    (sysfs / "class/power_supply/BAT1/energy_full_design").write_text("60000000\n")
+    (sysfs / "class/power_supply/BAT1/cycle_count").write_text("154\n")
+    proc.mkdir(parents=True)
+    (proc / "interrupts").write_text("           CPU0\n  1: 100 i915\n")
+    etc.mkdir(parents=True)
+    (etc / "intel-undervolt.conf").write_text("undervolt 0 'CPU' -85\n")
+
+    probe = mod.Probe(sysfs=str(sysfs), proc=str(proc), etc=str(etc))
+    probe.sample(now=100.0, allow_smi=False)
+    (sysfs / "class/powercap/intel-rapl:0/energy_uj").write_text("22500000\n")
+    (proc / "interrupts").write_text("           CPU0\n  1: 310 i915\n")
+    snap = probe.sample(now=101.0, allow_smi=False)
+
+    assert snap["cpu"]["packageW"] == 12.5
+    assert snap["cpu"]["pl1W"] == 70.0
+    assert snap["cpu"]["pGhz"] == 4.2
+    assert snap["cpu"]["eGhz"] == 2.8
+    assert snap["cpu"]["scheduler"] == "lavd"
+    assert snap["cpu"]["undervolt"] == {"CPU": -85.0}
+    assert snap["battery"]["healthPct"] == 95.0
+    assert snap["battery"]["powerW"] == 10.0
+    assert snap["battery"]["hoursRemaining"] == 4.5
+    assert snap["wakeups"][0] == {"name": "i915", "perSec": 210.0}

@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+import argparse
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+
+def read_text(path):
+    try:
+        return Path(path).read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def read_int(path):
+    raw = read_text(path)
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
+def parse_cpulist(spec):
+    out = []
+    for part in spec.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            lo, hi = part.split("-", 1)
+            if lo.isdigit() and hi.isdigit():
+                out.extend(range(int(lo), int(hi) + 1))
+        elif part.isdigit():
+            out.append(int(part))
+    return out
+
+
+def parse_undervolt_conf(text):
+    offsets = {}
+    for line in text.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line.startswith("undervolt "):
+            continue
+        m = re.match(r"^undervolt\s+\d+\s+'([^']+)'\s+(-?\d+(?:\.\d+)?)", line)
+        if m:
+            offsets[m.group(1)] = float(m.group(2))
+    return offsets
+
+
+def rapl_delta_w(prev_uj, curr_uj, max_uj, dt):
+    if prev_uj is None or curr_uj is None or dt <= 0:
+        return None
+    diff = curr_uj - prev_uj
+    if diff < 0 and max_uj and max_uj > 0:
+        diff += max_uj
+    if diff < 0:
+        return None
+    return round((diff / 1_000_000.0) / dt, 2)
+
+
+def find_nvidia_pci(sysfs):
+    for dev in sorted(glob.glob(f"{sysfs}/bus/pci/devices/*")):
+        if read_text(f"{dev}/vendor") == "0x10de" and read_text(f"{dev}/class").startswith("0x03"):
+            return dev
+    return None
+
+
+def find_battery(sysfs):
+    for bat in sorted(glob.glob(f"{sysfs}/class/power_supply/BAT*")):
+        if os.path.isdir(bat):
+            return bat
+    return None
+
+
+def find_conservation_path(sysfs):
+    matches = sorted(glob.glob(f"{sysfs}/bus/platform/drivers/ideapad_acpi/*/conservation_mode"))
+    return matches[0] if matches else None
+
+
+def read_interrupts(proc_path):
+    totals = {}
+    raw = read_text(f"{proc_path}/interrupts")
+    for line in raw.splitlines()[1:]:
+        parts = line.split()
+        if len(parts) < 3 or not parts[0].endswith(":") or not parts[0][:-1].isdigit():
+            continue
+        count = 0
+        idx = 1
+        while idx < len(parts) and parts[idx].isdigit():
+            count += int(parts[idx])
+            idx += 1
+        label = parts[-1] if idx < len(parts) else parts[0].rstrip(":")
+        if label:
+            totals[label] = totals.get(label, 0) + count
+    return totals
+
+
+def read_nvidia_holders(proc_path):
+    uid = os.getuid()
+    names = []
+    seen = set()
+    for pid_dir in glob.glob(f"{proc_path}/[0-9]*"):
+        try:
+            if os.stat(pid_dir).st_uid != uid:
+                continue
+            fds = os.listdir(f"{pid_dir}/fd")
+        except OSError:
+            continue
+        found = False
+        for fd in fds:
+            try:
+                target = os.readlink(f"{pid_dir}/fd/{fd}")
+            except OSError:
+                continue
+            if target.startswith("/dev/nvidia"):
+                found = True
+                break
+        if found:
+            comm = read_text(f"{pid_dir}/comm")
+            if comm and comm not in seen:
+                seen.add(comm)
+                names.append(comm)
+    return names[:12]
+
+
+def read_nvidia_smi():
+    try:
+        r = subprocess.run(
+            [
+                "nvidia-smi",
+                "--query-gpu=name,power.draw,memory.used,memory.total,clocks.gr,clocks.mem,temperature.gpu",
+                "--format=csv,noheader,nounits",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+    except OSError:
+        return None
+    if r.returncode != 0 or not r.stdout.strip():
+        return None
+    parts = [p.strip() for p in r.stdout.strip().splitlines()[0].split(",")]
+    if len(parts) < 7:
+        return None
+
+    def num(s):
+        try:
+            return float(s)
+        except ValueError:
+            return None
+
+    return {
+        "name": parts[0],
+        "powerW": num(parts[1]),
+        "vramUsedMb": num(parts[2]),
+        "vramTotalMb": num(parts[3]),
+        "clockMHz": num(parts[4]),
+        "memClockMHz": num(parts[5]),
+        "tempC": num(parts[6]),
+    }
+
+
+def read_card_connectors(sysfs, pci_dev):
+    if not pci_dev:
+        return []
+    out = []
+    for card in sorted(glob.glob(f"{pci_dev}/drm/card*")):
+        base = os.path.basename(card)
+        for conn in sorted(glob.glob(f"{card}/{base}-*")):
+            if read_text(f"{conn}/status") == "connected":
+                out.append(os.path.basename(conn).removeprefix(f"{base}-"))
+    return out
+
+
+class Probe:
+    def __init__(self, sysfs="/sys", proc="/proc", etc="/etc"):
+        self.sysfs = sysfs
+        self.proc = proc
+        self.etc = etc
+        self.p_cpus = parse_cpulist(read_text(f"{sysfs}/devices/cpu_core/cpus"))
+        self.e_cpus = parse_cpulist(read_text(f"{sysfs}/devices/cpu_atom/cpus"))
+        self.bat_path = find_battery(sysfs)
+        self.cons_path = find_conservation_path(sysfs)
+        self.nv_pci = find_nvidia_pci(sysfs)
+        self.rapl_pkg = f"{sysfs}/class/powercap/intel-rapl:0"
+        self.rapl_psys = f"{sysfs}/class/powercap/intel-rapl:1"
+        self.pkg_max = read_int(f"{self.rapl_pkg}/max_energy_range_uj")
+        self.psys_max = read_int(f"{self.rapl_psys}/max_energy_range_uj")
+        self.prev_ts = None
+        self.prev_pkg = None
+        self.prev_psys = None
+        self.prev_irq = None
+        self.prev_nv_act = None
+        self.prev_nv_sus = None
+        self.last_smi_ts = 0.0
+        self.cached_smi = None
+        self.cached_holders = []
+        self.uv = parse_undervolt_conf(read_text(f"{etc}/intel-undervolt.conf"))
+
+    def avg_ghz(self, cpus):
+        vals = []
+        for c in cpus:
+            khz = read_int(f"{self.sysfs}/devices/system/cpu/cpu{c}/cpufreq/scaling_cur_freq")
+            if khz is not None:
+                vals.append(khz / 1_000_000.0)
+        return round(sum(vals) / len(vals), 2) if vals else None
+
+    def throttle_count(self):
+        total = 0
+        for p in glob.glob(f"{self.sysfs}/devices/system/cpu/cpu*/thermal_throttle/*_throttle_count"):
+            v = read_int(p)
+            if v:
+                total += v
+        return total
+
+    def sample(self, now=None, allow_smi=True):
+        now = time.monotonic() if now is None else now
+        dt = (now - self.prev_ts) if self.prev_ts is not None else 0.0
+        pkg_uj = read_int(f"{self.rapl_pkg}/energy_uj")
+        psys_uj = read_int(f"{self.rapl_psys}/energy_uj")
+        pkg_w = rapl_delta_w(self.prev_pkg, pkg_uj, self.pkg_max, dt)
+        psys_w = rapl_delta_w(self.prev_psys, psys_uj, self.psys_max, dt)
+        self.prev_pkg = pkg_uj
+        self.prev_psys = psys_uj
+
+        pl1_uw = read_int(f"{self.rapl_pkg}/constraint_0_power_limit_uw")
+        pl2_uw = read_int(f"{self.rapl_pkg}/constraint_1_power_limit_uw")
+        sched = read_text(f"{self.sysfs}/kernel/sched_ext/root/ops").split("_", 1)[0]
+        profile = read_text(f"{self.sysfs}/firmware/acpi/platform_profile")
+
+        irq_now = read_interrupts(self.proc)
+        wakeups = []
+        if self.prev_irq is not None and dt > 0:
+            deltas = []
+            for k, v in irq_now.items():
+                d = v - self.prev_irq.get(k, v)
+                if d > 0:
+                    deltas.append((round(d / dt, 1), k))
+            deltas.sort(reverse=True)
+            wakeups = [{"name": k, "perSec": rate} for rate, k in deltas[:5]]
+        self.prev_irq = irq_now
+
+        gpu = {"present": self.nv_pci is not None}
+        if self.nv_pci:
+            status = read_text(f"{self.nv_pci}/power/runtime_status") or "unknown"
+            act = read_int(f"{self.nv_pci}/power/runtime_active_time") or 0
+            sus = read_int(f"{self.nv_pci}/power/runtime_suspended_time") or 0
+            total_ms = act + sus
+            asleep_pct = round((sus * 100.0) / total_ms, 1) if total_ms > 0 else 0.0
+            if status == "active" and allow_smi and (now - self.last_smi_ts >= 5.0 or self.last_smi_ts == 0.0):
+                self.cached_smi = read_nvidia_smi()
+                self.cached_holders = read_nvidia_holders(self.proc)
+                self.last_smi_ts = now
+            elif status == "suspended":
+                self.cached_holders = []
+            gpu.update({
+                "status": status,
+                "asleepPct": asleep_pct,
+                "connectors": read_card_connectors(self.sysfs, self.nv_pci),
+                "holders": self.cached_holders if status == "active" else [],
+                "smi": self.cached_smi if status == "active" else None,
+            })
+
+        bat = {"present": self.bat_path is not None}
+        if self.bat_path:
+            cap = read_int(f"{self.bat_path}/capacity")
+            st = read_text(f"{self.bat_path}/status")
+            p_uw = read_int(f"{self.bat_path}/power_now")
+            e_now = read_int(f"{self.bat_path}/energy_now")
+            e_full = read_int(f"{self.bat_path}/energy_full")
+            e_des = read_int(f"{self.bat_path}/energy_full_design")
+            cycles = read_int(f"{self.bat_path}/cycle_count")
+            cons = read_int(self.cons_path) if self.cons_path else None
+            health = round((e_full * 100.0) / e_des, 1) if e_full and e_des and e_des > 0 else None
+            watts = round(p_uw / 1_000_000.0, 2) if p_uw is not None else None
+            hours_left = None
+            if watts and watts > 0.2 and e_now is not None:
+                if st == "Discharging":
+                    hours_left = round((e_now / 1_000_000.0) / watts, 2)
+                elif st == "Charging" and e_full and e_full > e_now:
+                    hours_left = round(((e_full - e_now) / 1_000_000.0) / watts, 2)
+            bat.update({
+                "capacity": cap,
+                "status": st,
+                "powerW": watts,
+                "healthPct": health,
+                "cycles": cycles,
+                "hoursRemaining": hours_left,
+                "conservationMode": cons == 1 if cons is not None else None,
+            })
+
+        self.prev_ts = now
+        return {
+            "cpu": {
+                "packageW": pkg_w,
+                "platformW": psys_w,
+                "pl1W": round(pl1_uw / 1_000_000.0, 1) if pl1_uw else None,
+                "pl2W": round(pl2_uw / 1_000_000.0, 1) if pl2_uw else None,
+                "pCores": len(self.p_cpus),
+                "eCores": len(self.e_cpus),
+                "pGhz": self.avg_ghz(self.p_cpus),
+                "eGhz": self.avg_ghz(self.e_cpus),
+                "undervolt": self.uv,
+                "scheduler": sched or "cfs",
+                "profile": profile,
+                "throttleCount": self.throttle_count(),
+            },
+            "gpu": gpu,
+            "battery": bat,
+            "wakeups": wakeups,
+        }
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--stream", action="store_true")
+    ap.add_argument("--interval", type=float, default=1.0)
+    args = ap.parse_args()
+    probe = Probe()
+    if not args.stream:
+        probe.sample(allow_smi=False)
+        time.sleep(0.15)
+        print(json.dumps(probe.sample(allow_smi=True)), flush=True)
+        return
+    while True:
+        print(json.dumps(probe.sample(allow_smi=True)), flush=True)
+        time.sleep(max(0.25, args.interval))
+
+
+if __name__ == "__main__":
+    main()
