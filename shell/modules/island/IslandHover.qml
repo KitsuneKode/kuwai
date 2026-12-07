@@ -405,6 +405,23 @@ Item {
             Component.onCompleted: Media.watch()
             Component.onDestruction: Media.unwatch()
         }
+        Rectangle {
+            visible: cardHover.hovered && !!hover.player && !hover.player.isPlaying
+            anchors { top: parent.top; right: parent.right; margins: Theme.s1 }
+            width: Theme.sp(20); height: Theme.sp(20); radius: width / 2
+            color: hideMediaArea.containsMouse ? Theme.pillHover : Theme.wash(2)
+            Icon { anchors.centerIn: parent; nerd: "x"; size: Theme.sp(Theme.tCaption); color: Theme.textSecondary }
+            MouseArea {
+                id: hideMediaArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Media.dismiss()
+            }
+            Accessible.role: Accessible.Button
+            Accessible.name: "Hide paused media"
+            Accessible.onPressAction: Media.dismiss()
+        }
     }
 
     // ── Music playing: the machine and your agents, a row under the card ──

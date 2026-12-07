@@ -14,6 +14,8 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Quickshell.Hyprland
 import qs.config
+import "shazam.mjs" as ShazamLogic
+import "links.mjs" as Links
 
 Singleton {
     id: root
@@ -72,7 +74,9 @@ Singleton {
 
     // ── Shazam ───────────────────────────────────────────────────────────
     property bool shazamListening: false
-    property var shazamFound: null            // { title, artist, url } for a moment after a match
+    property var shazamFound: null
+    property var shazamHistory: []
+    property bool shazamPanel: false
     // kuwai-shazam writes its pid to recognize.pid while it listens and
     // removes it when it ends. The file is watched (its folder has to exist
     // for that, so it's made once); /proc/<pid> says the listener is alive,
@@ -113,25 +117,43 @@ Singleton {
         printErrors: false
         onFileChanged: reload()
         onLoaded: {
-            const lines = text().trim().split("\n");
-            let e = null;
-            try { e = JSON.parse(lines[lines.length - 1]); } catch (err) { return; }
-            const t = e.track || e;
-            const key = t.key || (t.title + t.subtitle);
-            if (root.historyRead && key && key !== root.lastKey) {
-                root.shazamFound = { title: t.title || "", artist: t.subtitle || "", id: t.apple_id || "" };
+            const list = ShazamLogic.parseHistory(text());
+            root.shazamHistory = list;
+            const latest = list.length ? list[0] : null;
+            const key = latest ? (latest.key || (latest.title + latest.artist)) + ":" + latest.timestamp : "";
+            if (root.historyRead && latest && key && key !== root.lastKey) {
+                root.shazamFound = latest;
                 foundFor.restart();
             }
             root.lastKey = key;
             root.historyRead = true;
         }
     }
-    Timer { id: foundFor; interval: 12000; onTriggered: root.shazamFound = null }
+    Timer { id: foundFor; interval: 18000; onTriggered: root.shazamFound = null }
     function shazamToggle() { Quickshell.execDetached([Paths.bin + "/kuwai-shazam", "toggle"]); }
-    function shazamOpen() {
-        const id = shazamFound && shazamFound.id ? String(shazamFound.id).trim() : "";
+    function shazamOpenCider(entry) {
+        const e = entry || shazamFound;
+        if (!e) return;
+        const id = e.appleId ? String(e.appleId).trim() : "";
         if (/^[A-Za-z0-9_-]{1,64}$/.test(id)) Apps.open("music://play/s/" + id);
-        shazamFound = null;
+        else if (e.id) Apps.run([Paths.bin + "/kuwai-shazam", "__play_id", String(e.id)]);
+    }
+    function shazamOpenYtMusic(entry) {
+        const e = entry || shazamFound;
+        if (!e) return;
+        const u = Links.safeLink(ShazamLogic.ytMusicUrl(e));
+        if (u) Apps.open(u);
+    }
+    function shazamDelete(entry) {
+        if (!entry || !entry.id) return;
+        Quickshell.execDetached([Paths.bin + "/kuwai-shazam", "__delete_id", String(entry.id)]);
+    }
+    function shazamPrune() {
+        Quickshell.execDetached([Paths.bin + "/kuwai-shazam", "prune"]);
+    }
+    function shazamOpen(screen) {
+        shazamPanel = true;
+        Island.open("media", screen || "", "pointer", "island");
     }
 
     // ── Privacy: who is using the microphone ─────────────────────────────

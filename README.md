@@ -91,6 +91,7 @@ Press `Super+/`, or hold `Super`, to see every live binding. Rebind kuwai's acti
 | `Super+Ctrl+Space` | Controls (Wi-Fi, Bluetooth, sound, Do Not Disturb) |
 | `Super+V` / `Super+Shift+V` | Clipboard / clipboard pins |
 | `Super+Shift+N` / `Super+Ctrl+A` | Agents / go to the agent that needs you |
+| `Super+Shift+M` | Shazam — identify playing song, history & Cider / YT Music links |
 | `Super+Ctrl+I` | Settings |
 | `Super+Shift+T` / `Super+Shift+W` | Themes / wallpapers |
 | `Super+Ctrl+Shift+U` | Software Update |

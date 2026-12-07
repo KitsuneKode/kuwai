@@ -185,7 +185,7 @@ start=$SECONDS; woke=0; shown=0
 until grep -aq 'KUWAI-FRESH-DONE' "$OUT/serial.log" 2>/dev/null; do
     kill -0 "$qemu_pid" 2>/dev/null || { wait "$qemu_pid"; echo "vm: qemu exited (status $?) before the test finished; see $OUT/qemu.log" >&2; [ $SUSPEND = 1 ] && echo "vm: with --suspend the guest has reset itself a minute or two after resuming, every time so far (tests/fresh/README.md); the checks before the suspend and the suspend's own are in the output" >&2; break; }
     [ $((SECONDS - start)) -gt 5400 ] && { echo "vm: gave up after 90 minutes" >&2; break; }
-    if [ $SUSPEND = 1 ] && grep -aq 'KUWAI-FRESH-SUSPEND' "$OUT/serial.log" 2>/dev/null && qmp_cmd query-status 2>/dev/null | grep -q '"suspended"'; then
+    if [ $SUSPEND = 1 ] && grep -aq 'KUWAI-FRESH-SUSPEND' "$OUT/serial.log" 2>/dev/null && grep -q '"suspended"' < <(qmp_cmd query-status 2>/dev/null); then
         [ $woke = 0 ] && echo "vm: the guest is suspended; waking it"
         sleep 2; qmp_cmd system_wakeup >/dev/null 2>&1; woke=$((woke + 1))
     fi

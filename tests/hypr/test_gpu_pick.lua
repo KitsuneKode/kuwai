@@ -64,6 +64,7 @@ assert(load(machine{ ac = true, external = true }, 'intel').profile == 'balanced
 local G1, env1 = load(machine{ ac = true, external = true }, nil, 'sig-a')
 assert(G1.primary == 'nvidia' and env1.KUWAI_GPU_PROFILE == 'docked', 'first load of a session: docked')
 assert(env1.LIBVA_DRIVER_NAME == 'nvidia' and env1.MOZ_DISABLE_RDD_SANDBOX == '1' and env1.KUWAI_VIDEO_ROUTE == 'nvidia', 'NVIDIA primary exports VA-API and RDD sandbox bypass')
+assert(env1.GBM_BACKEND == 'nvidia-drm' and env1.AQ_MGPU_NO_EXPLICIT == '1' and env1.AQ_FORCE_LINEAR_BLIT == '0', 'hybrid NVIDIA primary with iGPU output enables multi-GPU blit and sync safeguards')
 assert(env1.__GL_4718a5 == '0', 'NVIDIA present: its explicit-sync profiler (the leak) is off')
 assert(env1.__GL_SHADER_DISK_CACHE_SIZE == '10737418240', 'NVIDIA present: 10 GiB shader cache avoids eviction stutters')
 assert(env1.__GL_SHADER_DISK_CACHE_SKIP_CLEANUP == '1', 'NVIDIA present: shader cache cleanup skipped')

@@ -14,7 +14,7 @@
 - [Docs Index (llms.txt)](https://kuwai.kitsunekode.in/docs/llms.txt)
 - [Full Manual (llms-full.txt)](https://kuwai.kitsunekode.in/docs/llms-full.txt)
 - [Search Index (search.json)](https://kuwai.kitsunekode.in/docs/search.json)
-- Request any `/docs/<slug>` URL with `Accept: text/markdown` or append `.md` for clean Markdown.
+- Append `.md` to any `/docs/<slug>.md` URL for clean Markdown without HTML chrome.
 
 ## Syndication
 - [RSS 2.0 Feed](https://kuwai.kitsunekode.in/feed.xml)

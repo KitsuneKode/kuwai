@@ -119,7 +119,12 @@ if nv then
 			hl.env("LIBVA_DRIVER_NAME", "nvidia")
 			hl.env("MOZ_DISABLE_RDD_SANDBOX", "1")
 		end
+		hl.env("GBM_BACKEND", "nvidia-drm")
 		hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
+		if igpu and #igpu.outputs > 0 and K.state["gpu_mgpu_fix"] ~= "off" then
+			hl.env("AQ_MGPU_NO_EXPLICIT", "1")
+			hl.env("AQ_FORCE_LINEAR_BLIT", "0")
+		end
 	end
 	if G.leakfix then
 		hl.env("__GL_4718a5", "0")

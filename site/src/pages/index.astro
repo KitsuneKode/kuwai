@@ -66,7 +66,7 @@ const homeSchema = {
         </figure>
       </div>
       <div class="container hero-text">
-        <h1 id="hero-title" class="hero-title">One calm island<br><span style="color: rgba(245, 245, 247, 0.56); font-weight: 400;">for Hyprland on Arch.</span></h1>
+        <h1 id="hero-title" class="hero-title">One calm island <br><span style="color: rgba(245, 245, 247, 0.56); font-weight: 400;">for Hyprland on Arch.</span></h1>
         <div class="hero-side">
           <p class="hero-lead">Agents, notifications, music and dictation in one island at the top.</p>
           <div class="actions">
@@ -78,17 +78,29 @@ const homeSchema = {
       </div>
       <div id="island-clip" class="clip-pop" popover aria-label="The island in motion">
         <figure>
-          <img
-            src="/media/clips/island-opens.webp"
-            data-clip="/media/clips/island-opens.webp"
-            data-still="/media/clips/island-glance-900.webp"
-            alt="The pointer rests on the island at the top of the screen and it grows into the glance: the desktop, workspaces, the time and date, CPU, memory, GPU and temperature"
-            width="900" height="210" loading="lazy"
-          >
+          <video
+            src="/media/clips/island-opens.mp4"
+            poster="/media/clips/island-glance-900.webp"
+            width="900" height="210"
+            muted loop playsinline preload="none"
+            aria-label="The pointer rests on the island at the top of the screen and it grows into the glance: the desktop, workspaces, the time and date, CPU, memory, GPU and temperature"
+          ></video>
           <figcaption>Recorded in a sandboxed Hyprland 0.57 session over the koi pond wallpaper, 60 frames a second.</figcaption>
         </figure>
         <button type="button" class="btn btn-ghost btn-compact" popovertarget="island-clip" popovertargetaction="hide">Close</button>
       </div>
+      <script is:inline>
+        (() => {
+          const pop = document.getElementById("island-clip");
+          const vid = pop?.querySelector("video");
+          if (!pop || !vid) return;
+          pop.addEventListener("toggle", (e) => {
+            const still = document.documentElement.hasAttribute("data-still") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+            if (e.newState === "open" && !still) vid.play().catch(() => {});
+            else vid.pause();
+          });
+        })();
+      </script>
     </section>
 
     <section class="proof texture" aria-labelledby="proof-title">
@@ -130,7 +142,7 @@ const homeSchema = {
             </div>
             <figure class="card-media pair">
               <img class="shot" src="/media/clips/island-glance-900.webp" srcset="/media/clips/island-glance-900.webp 900w, /media/clips/island-glance.webp 1800w" sizes="(max-width: 60rem) 92vw, 640px" alt="The island's glance: the desktop, workspaces, the time and date, CPU, memory, GPU and temperature" width="900" height="210" loading="lazy">
-              <Film class="pair-panel" src="/media/clips/agent-ask-allow.mp4" poster="/media/clips/agent-ask-allow-poster.webp" width={760} height={525} alt="An agent asks to run a build. A click on its orange capsule opens the Agents panel, Hold to allow is held, and the pane prints the build" />
+              <Film class="pair-panel" src="/media/clips/agent-ask-allow.mp4" poster="/media/clips/agent-ask-allow-poster.webp" width={760} height={480} alt="An agent asks to run a build. A click on its orange capsule opens the Agents panel, Hold to allow is held, and the pane prints the build" />
             </figure>
           </li>
           <li class="card" style="--i: 1">

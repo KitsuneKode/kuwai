@@ -1341,7 +1341,7 @@ main() {
   last) cmd_last ;;
   list) cmd_list ;;
   stats) cmd_stats ;;
-  prune) cmd_prune ;;
+  prune | dedupe) cmd_prune ;;
   export) cmd_export "${2:-json}" ;;
   help | --help | -h) cmd_help ;;
   *) die "Unknown command: $cmd" ;;

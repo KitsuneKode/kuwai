@@ -169,7 +169,7 @@ info "$others other files appeared outside the home that no package owns: packag
 
 phase "first-run state: clipboard and feeds off, the default theme and wallpaper in place"
 check "collect.conf says clipboard=off and feeds=off" as_user "grep -qx clipboard=off ~/.config/kuwai/collect.conf && grep -qx feeds=off ~/.config/kuwai/collect.conf"
-no_enabled() { ! as_user 'systemctl --user is-enabled kuwai-clipboard.service kuwai-feeds.service' 2>/dev/null | grep -q '^enabled'; }
+no_enabled() { ! grep -q '^enabled' < <(as_user 'systemctl --user is-enabled kuwai-clipboard.service kuwai-feeds.service' 2>/dev/null); }
 check "the clipboard and feeds units are not enabled" no_enabled
 no_helpers() { ! pgrep -u "$U" -f 'wl-paste|cliphist|kuwai-feeds|gh api' >/dev/null; }
 check "no clipboard watcher or feed helper runs" no_helpers
@@ -263,7 +263,7 @@ SCREEN=$(as_sess "hyprctl -j monitors" | jq -r '.[0].name')
 check "the session's loginctl state is a graphical session on seat0" bash -c "loginctl list-sessions --no-legend | grep -q $U"
 check "no config errors in the live Hyprland (hyprctl configerrors)" bash -c "[ -z \"\$(runuser -u $U -- env -i ${BASE_ENV[*]} WAYLAND_DISPLAY=$WLD HYPRLAND_INSTANCE_SIGNATURE=$SIG hyprctl configerrors | tr -d '[:space:]')\" ]"
 
-shell_loaded() { qs_log | grep -q 'Configuration Loaded'; }
+shell_loaded() { grep -q 'Configuration Loaded' < <(qs_log); }
 check "the shell loads (Configuration Loaded in its log)" wait_for 90 shell_loaded
 qs_log >"$OUT/shell.qslog.txt"
 check "no 'Failed to load' in the shell's log" bash -c "! grep -q 'Failed to load' '$OUT/shell.qslog.txt'"
@@ -380,7 +380,7 @@ as_sess "hyprctl dispatch 'hl.dsp.exit()'" >/dev/null 2>&1
 gone() { ! pgrep -u "$U" -x Hyprland >/dev/null; }
 check "Hyprland exits and the session ends" wait_for 30 gone
 sleep 3
-no_orphans() { ! pgrep -u "$U" -f "$STABLE/shell|kuwai-" -a | grep -v 'systemd' | grep -q .; }
+no_orphans() { ! grep -q . < <(pgrep -u "$U" -f "$STABLE/shell|kuwai-" -a | grep -v 'systemd'); }
 if no_orphans; then pass "nothing of kuwai's keeps running after logout"
 else fail "kuwai helpers outlive the session: $(pgrep -u "$U" -a | grep -iE 'kuwai|qs ' | head -5 | tr '\n' ';')"; fi
 hypr_dumps() { journalctl -b -q --no-pager -o json --output-fields=COREDUMP_PID COREDUMP_UID="$UID_" COREDUMP_COMM=Hyprland | grep -c . || true; }
@@ -505,7 +505,7 @@ left=$(LC_ALL=C comm -13 <(printf '%s\n' "$before" | norm) <(printf '%s\n' "$aft
 changed=$(LC_ALL=C comm -23 <(printf '%s\n' "$before" | norm) <(printf '%s\n' "$after" | norm) | grep -vE '^\./\.(config|local/state)/kuwai/' || true)
 placed=$(LC_ALL=C comm -13 <(printf '%s\n' "$before" | norm) <(printf '%s\n' "$installed_snap" | norm) | grep -vE '^\./\.(config|local/state)/kuwai/' | awk '{print $1}')
 mine=""
-for f in $placed; do printf '%s\n' "$left" | awk '{print $1}' | grep -qxF -- "$f" && mine="$mine $f"; done
+for f in $placed; do grep -qxF -- "$f" < <(awk '{print $1}' <<<"$left") && mine="$mine $f"; done
 check "everything install placed is gone (left:${mine:- none})" [ -z "$mine" ]
 extra=$(printf '%s\n' "$left" | awk 'NF {print $1}' | grep -vxF -f <(printf '%s\n' "$placed") || true)
 [ -z "$extra" ] || info "files that appeared during the run and aren't from install.sh (the session's own, e.g. caches, crash reports): $(printf '%s' "$extra" | tr '\n' ' ')"

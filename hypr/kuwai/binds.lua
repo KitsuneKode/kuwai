@@ -444,6 +444,7 @@ bind("XF86AudioPrev", "Previous track", media("playerctl previous"), l)
 bind(S .. " + F6", "Previous track", media("playerctl previous"), l)
 bind(S .. " + F7", "Play / pause", media("playerctl play-pause"), l)
 bind(S .. " + F8", "Next track", media("playerctl next"), l)
+bind(S .. " + SHIFT + M", "Identify playing song (Shazam)", K.bin .. "/kuwai-shazam toggle")
 
 group("Hardware|Brightness")
 local BR = K.exists(K.bin .. "/kuwai-brightness") and (K.bin .. "/kuwai-brightness ") or nil

@@ -182,9 +182,9 @@ Item {
     // Paused a while (10 min): the music leaves the notch until it plays
     // again (a dim cover and a still waveform sat there all afternoon).
     readonly property bool musicInPill: splitHere && (!!bar.mediaAside || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
-    readonly property bool restMusic: activitiesHere && bar.player && Settings.restMedia && !!Media.active && !musicInPill && (Media.playing || !pauseStale)
+    readonly property bool restMusic: activitiesHere && bar.player && Settings.restMedia && !!Media.active && !Media.dismissed && !musicInPill && (Media.playing || !pauseStale)
     property bool pauseStale: false
-    Timer { id: pauseStaleT; interval: 600000; onTriggered: rest.pauseStale = true }
+    Timer { id: pauseStaleT; interval: 120000; onTriggered: rest.pauseStale = true }
     Connections {
         target: Media
         function onPlayingChanged() { if (Media.playing) { rest.pauseStale = false; pauseStaleT.stop(); } else pauseStaleT.restart(); }
@@ -217,9 +217,9 @@ Item {
         if (activity === "auth") return Island.authScreen === bar.screenName ? "Password needed" : "Password needed · click to bring it here";
         if (activity === "rec") return Clipboard.recStopping ? "Saving the recording…" : recWhat + " · " + Clipboard.recClock(Clipboard.recElapsed) + " · click to stop";
         if (activity === "timer" && Timers.next) return Timers.next.label + " · " + timerLeft + " left" + (Timers.timers.length > 1 ? " · " + (Timers.timers.length - 1) + " more" : "") + " · click for controls, right-click to cancel";
-        if (activity === "shazam") return Activities.shazamFound ? "Found: " + Activities.shazamFound.title + " · click to open" : "Listening for a song…";
+        if (activity === "shazam") return Activities.shazamFound ? "Found: " + Activities.shazamFound.title + " · click for Cider / YT Music" : "Listening for a song… · right-click to stop";
         if (activity === "media") return Media.playing ? "Now playing · click for controls" : "Click for controls";
-        if (restMusic && !Media.playing && activity === "") return "Click to resume";
+        if (restMusic && !Media.playing && activity === "") return "Click to resume · right-click to hide";
         return "";
     }
 
@@ -245,7 +245,7 @@ Item {
         if (activity === "rec") { Clipboard.recordKey(); return; }
         if (activity === "vox") { if (DictationLive.phase === "recovered") DictationLive.bringBack(); else DictationLive.open(bar.screenName); return; }
         if (activity === "meet") { Meeting.openOn(bar.screenName); return; }
-        if (activity === "shazam" && Activities.shazamFound) { Activities.shazamOpen(); return; }
+        if (activity === "shazam") { Activities.shazamOpen(bar.screenName); return; }
         if (activity === "media") { Island.open("media", bar.screenName, "pointer", "island"); return; }
         bar.full = true; bar.grown = true;
     }
@@ -545,19 +545,43 @@ Item {
                 Accessible.description: "Opens System"
                 Accessible.onPressAction: Island.open("system", rest.bar.screenName, "pointer", "island")
             }
-            // Shazam: its mark, pulsing while it listens.
-            Text {
+            Item {
                 visible: rest.activity === "shazam"
                 anchors.centerIn: parent
-                text: "\u{f0388}"
-                font.family: Theme.fontGlyph
-                font.pixelSize: Theme.glyphS
-                color: Theme.accent
-                SequentialAnimation on scale {
-                    running: rest.onScreen && rest.activity === "shazam" && Activities.shazamListening && !Theme.reduceMotion
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 1.18; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                    NumberAnimation { to: 1; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
+                width: Theme.sp(22); height: Theme.sp(22)
+                Rectangle {
+                    visible: Activities.shazamListening && !Activities.shazamFound
+                    anchors.centerIn: parent
+                    width: parent.width; height: parent.height; radius: width / 2
+                    color: Qt.alpha(Theme.accent, 0.22)
+                    border.width: 1; border.color: Qt.alpha(Theme.accent, 0.65)
+                    SequentialAnimation on scale {
+                        running: rest.onScreen && rest.activity === "shazam" && Activities.shazamListening && !Activities.shazamFound && !Theme.reduceMotion
+                        loops: Animation.Infinite
+                        NumberAnimation { from: 0.92; to: 1.32; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                        NumberAnimation { from: 1.32; to: 0.92; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
+                    }
+                }
+                ClippingRectangle {
+                    visible: !!Activities.shazamFound && !!Activities.shazamFound.coverArt
+                    anchors.centerIn: parent
+                    width: Theme.sp(20); height: Theme.sp(20); radius: Theme.r1 - 3
+                    color: Theme.pill
+                    ArtImage { anchors.fill: parent; source: Activities.shazamFound ? (Activities.shazamFound.coverArt || "") : ""; px: 40 }
+                }
+                Text {
+                    visible: !Activities.shazamFound || !Activities.shazamFound.coverArt
+                    anchors.centerIn: parent
+                    text: "\u{f0388}"
+                    font.family: Theme.fontGlyph
+                    font.pixelSize: Theme.glyphS
+                    color: Theme.accent
+                    SequentialAnimation on scale {
+                        running: rest.onScreen && rest.activity === "shazam" && Activities.shazamListening && !Theme.reduceMotion
+                        loops: Animation.Infinite
+                        NumberAnimation { to: 1.18; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
+                        NumberAnimation { to: 1; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
+                    }
                 }
             }
             // Music: the album art, tiny.
@@ -1194,6 +1218,7 @@ Item {
                 const down = d > 28 || vy > Theme.swipeFlick, up = d < -22 || vy < -Theme.swipeFlick;
                 if (m && down) { Moments.dismissNow(); if (m.list) m.list(rest.bar.screenName); }
                 else if (m && up) { if (m.dismiss) m.dismiss(); Moments.dismissNow(); }
+                else if (!m && up && rest.musicSides && !Media.playing) Media.dismiss();
                 else if (!m && down && !Notifs.centerOpen)
                     Notifs.toggleCenter(centroid.pressPosition.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
                 pull.velocity = Theme.reduceMotion ? 0 : vy * 1000;
@@ -1274,7 +1299,7 @@ Item {
     // A click on an activity acts on it: stop dictation, open the song.
     // (Music: its art and waveform open Now Playing; see musicTap.)
     TapHandler {
-        enabled: rest.activity === "auth" || rest.activity === "vox" || rest.activity === "meet" || rest.activity === "update" || rest.activity === "rec" || rest.activity === "timer" || (rest.activity === "shazam" && !!Activities.shazamFound)
+        enabled: rest.activity === "auth" || rest.activity === "vox" || rest.activity === "meet" || rest.activity === "update" || rest.activity === "rec" || rest.activity === "timer" || rest.activity === "shazam"
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onTapped: (point, button) => {
             if (!rest.compact) {
@@ -1295,7 +1320,7 @@ Item {
                 else if (DictationLive.phase === "recovered") DictationLive.bringBack();
                 else DictationLive.open(rest.bar.screenName);
             }
-            else Activities.shazamOpen();
+            else if (rest.activity === "shazam") Activities.shazamOpen(rest.bar.screenName);
         }
     }
 
@@ -1316,7 +1341,7 @@ Item {
         Timer { id: peek; interval: Settings.hoverDelay; onTriggered: if (Island.panel === "") Island.preview("media", rest.bar.screenName) }
         onClicked: mouse => {
             peek.stop();
-            if (mouse.button === Qt.RightButton) { if (Media.active) Media.active.togglePlaying(); }
+            if (mouse.button === Qt.RightButton) { if (Media.active) { if (Media.playing) Media.active.togglePlaying(); else Media.dismiss(); } }
             else if (mouse.modifiers & Qt.ControlModifier) { Island.close(); Media.goTo(); }
             else Island.open("media", rest.bar.screenName, "pointer", "island");
         }

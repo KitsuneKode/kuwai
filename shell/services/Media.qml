@@ -34,6 +34,12 @@ Singleton {
     function title(p) { return p ? MediaText.cleanTitle(p.trackTitle, pageUrl(p)) : ""; }
     function byline(p) { return p ? MediaText.subtitle(p.trackArtist, pageUrl(p), p.identity) : ""; }
     readonly property bool playing: !!active && active.playbackState === MprisPlaybackState.Playing
+    readonly property string dismissKey: active ? ((active.trackTitle || active.identity || "") + ":" + (playing ? "1" : "0")) : ""
+    property string dismissedKey: ""
+    readonly property bool dismissed: dismissedKey !== "" && dismissedKey === dismissKey
+    function dismiss() { if (active) dismissedKey = dismissKey; }
+    onPlayingChanged: if (playing) dismissedKey = ""
+    onActiveChanged: if (!active || dismissKey !== dismissedKey) dismissedKey = ""
 
     // A browser's player (a tab: YouTube, a course video) often keeps saying
     // Playing in the background; a music app playing at the same time is the

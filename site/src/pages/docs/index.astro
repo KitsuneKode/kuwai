@@ -9,6 +9,7 @@ const groups = groupDocs(docs);
   title="Manual — kuwai"
   description="Complete human- and agent-readable documentation for kuwai on Arch Linux and Hyprland 0.57."
   canonicalPath="/docs/"
+  ogImage="/og-docs.png"
 >
   <main class="docs-index container">
     <header class="docs-index-head">
@@ -44,7 +45,7 @@ const groups = groupDocs(docs);
     .docs-index-head .muted { color: rgba(245, 245, 247, 0.56); }
     .docs-index-sub { font-size: 0.96rem; color: rgba(245, 245, 247, 0.6); margin: 0 0 42px; }
     .docs-index-sub a { color: var(--color-ink); }
-    .docs-index-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 36px; }
+    .docs-index-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 36px; }
     .docs-index-sec h2 {
       font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase;
       letter-spacing: 0.08em; color: var(--color-muted); margin: 0 0 12px;

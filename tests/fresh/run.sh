@@ -88,7 +88,7 @@ args=(--name "$NAME" --detach --cgroupns=private --tmpfs /run --tmpfs /run/lock 
 [ "$GPU" = 1 ] && args+=(--device /dev/dri/renderD128)
 docker run "${args[@]}" "$IMAGE" /usr/lib/systemd/systemd >/dev/null || { echo "fresh: couldn't start the container" >&2; exit 2; }
 for _ in $(seq 50); do
-    docker exec "$NAME" systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded' && break
+    grep -qE 'running|degraded' < <(docker exec "$NAME" systemctl is-system-running 2>/dev/null) && break
     sleep 0.2
 done
 docker cp "$stage/." "$NAME:/in" >/dev/null || exit 2
