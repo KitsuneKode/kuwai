@@ -5,7 +5,17 @@ release may change settings, binds or file layout; when it does, the migration
 that carries an existing install across ships with it (`kuwai migrations`) and
 is listed here.
 
-## 0.2.0
+## 0.2.1 — 2026-12-08
+
+### External brightness (DDC/CI)
+- Fixed a `libddcutil` handle leak in `lib/brightness/brightness.py`: cancelling
+  a brightness ramp or clearing a monitor's bus during a Hyprland topology event
+  no longer leaves `/dev/i2c-*` locked behind `brightness.py`'s own `flock`,
+  eliminating recurring `DDC discovery failed: timed out` errors.
+- `initialize_ddc()` now drains any active external ramp workers and releases
+  all open `libddcutil` handles before running `ddcutil detect`.
+
+## 0.2.0 — 2026-12-08
 
 ### Welcome
 - A new install opens Welcome: the four keys that reach nearly everything, and
