@@ -1063,10 +1063,22 @@ FocusScope {
                 sub: row.modelData.sub || ""
                 subSize: Theme.tSub
                 forceStacked: false
-                trailOpacity: row.on ? 1 : 0
-                trail: Row {
-                    id: hint
-                    spacing: 8
+                trailOpacity: row.on || (row.modelData.kind === "kura" && !!row.modelData.pill) ? 1 : 0
+                trail: Item {
+                    readonly property bool showPill: row.modelData.kind === "kura" && !!row.modelData.pill && !row.on
+                    implicitWidth: showPill ? kuraPill.implicitWidth : hint.implicitWidth
+                    implicitHeight: Math.max(showPill ? kuraPill.implicitHeight : 0, hint.implicitHeight)
+                    KindPill {
+                        id: kuraPill
+                        visible: parent.showPill
+                        anchors.centerIn: parent
+                        text: row.modelData.pill || ""
+                    }
+                    Row {
+                        id: hint
+                        visible: !parent.showPill
+                        anchors.centerIn: parent
+                        spacing: 8
                     readonly property bool proc: row.modelData.kind === "proc"
                     readonly property bool removes: row.modelData.kind === "pkg" && Modes.commitOf(row.modelData) === "hold"
                     readonly property bool held: removes || (proc && (row.modelData.end === "hold" || (launcher.holdForce && endPill.holding)))
@@ -1105,13 +1117,8 @@ FocusScope {
                             launcher.holdForce = false;
                         }
                     }
+                    }
                 }
-            }
-            KindPill {
-                z: 1
-                visible: row.modelData.kind === "kura" && !!row.modelData.pill && !row.on
-                anchors { right: parent.right; rightMargin: Theme.rowInset + Theme.s1; verticalCenter: parent.verticalCenter }
-                text: row.modelData.pill || ""
             }
             // The dock: tiles of icon + name; the chosen one lit like a row.
             Row {

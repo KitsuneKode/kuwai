@@ -19784,7 +19784,7 @@
         {
          "id": 62,
          "path": "voxtype-dictation:c883a5f1872c4359",
-         "name": "We need to fix Reaper's preview window, it's laggy when you resize it",
+         "name": "Fix Reaper preview resize",
          "kind": "dictation",
          "mime": "text/plain",
          "size": 1190,
@@ -19799,14 +19799,14 @@
           "ranges": []
          },
          "thumb": null,
-         "snippet": "We need to fix Reaper's preview window, it's laggy when you resize it. It's not very performant at the moment.",
+         "snippet": "Fix Reaper preview resize.",
          "score": 8.38,
          "source": "dictation"
         },
         {
          "id": 60,
-         "path": "/home/test/Pictures/Screenshots/Screenshot_20261208_101012.png",
-         "name": "Screenshot_20261208_101012.png",
+         "path": "/home/test/Pictures/Screenshots/standup-shot.png",
+         "name": "standup-shot.png",
          "kind": "screenshot",
          "mime": "image/png",
          "size": 1128724,
@@ -19913,7 +19913,7 @@
         {
          "id": 62,
          "path": "voxtype-dictation:c883a5f1872c4359",
-         "name": "We need to fix Reaper's preview window, it's laggy when you resize it",
+         "name": "Fix Reaper preview resize",
          "kind": "dictation",
          "mime": "text/plain",
          "size": 1190,
@@ -19928,7 +19928,7 @@
           "ranges": []
          },
          "thumb": null,
-         "snippet": "We need to fix Reaper's preview window, it's laggy when you resize it. It's not very performant at the moment.",
+         "snippet": "Fix Reaper preview resize.",
          "score": 8.38,
          "source": "dictation"
         },
@@ -88679,7 +88679,7 @@
         {
          "id": 62,
          "path": "voxtype-dictation:c883a5f1872c4359",
-         "name": "We need to fix Reaper's preview window, it's laggy when you resize it",
+         "name": "Fix Reaper preview resize",
          "kind": "dictation",
          "mime": "text/plain",
          "size": 1190,
@@ -88694,7 +88694,7 @@
           "ranges": []
          },
          "thumb": null,
-         "snippet": "We need to fix Reaper's preview window, it's laggy when you resize it. It's not very performant at the moment.",
+         "snippet": "Fix Reaper preview resize.",
          "score": 8.38,
          "source": "dictation"
         },

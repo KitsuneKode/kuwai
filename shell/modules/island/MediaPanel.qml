@@ -548,7 +548,7 @@ FocusScope {
                 readonly property bool now: index === np.lyricLine
                 readonly property bool past: np.lyrics.synced && np.lyricLine >= 0 && index < np.lyricLine
                 width: lyrList.width
-                height: Math.max(lyrText.implicitHeight, Theme.sp(Theme.s3))
+                height: Math.max(lyrText.implicitHeight, Theme.sp(Theme.hitMin))
                 Label {
                     id: lyrText
                     width: parent.width
