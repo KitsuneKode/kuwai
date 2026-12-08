@@ -519,6 +519,7 @@ Singleton {
     readonly property int breatheMs: durGentle
     readonly property int hoverLeaveMs: 300
     readonly property int tipMs: 450
+    readonly property int trayAnswerMs: 600
     readonly property int shimmerMs: 1300
     readonly property int hudInMs: durBase
     readonly property int hudOutMs: durFast

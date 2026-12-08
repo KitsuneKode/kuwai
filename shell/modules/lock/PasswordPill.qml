@@ -13,6 +13,7 @@ import QtQuick
 import Quickshell.Io
 import qs.config
 import qs.components
+import "../../services/readline.mjs" as Readline
 
 Column {
     id: entry
@@ -148,7 +149,13 @@ Column {
                 entry.dismissed();
                 event.accepted = true;
             }
-            Keys.onPressed: event => { entry.activity(); capsAsk.restart(); event.accepted = event.key === Qt.Key_Space && !entry.asking && entry.lock.password === ""; }
+            Keys.onPressed: event => {
+                entry.activity();
+                capsAsk.restart();
+                const edit = field.readOnly ? null : Readline.applyReadline(event.key, event.modifiers, field.text, field.cursorPosition, field.selectionStart, field.selectionEnd);
+                if (edit && edit.handled) { field.text = edit.text; field.cursorPosition = edit.cursor; event.accepted = true; return; }
+                event.accepted = event.key === Qt.Key_Space && !entry.asking && entry.lock.password === "";
+            }
             Label { visible: !field.text && !entry.lock.password; anchors.centerIn: parent; text: entry.placeholder; size: Theme.tCallout; color: Qt.rgba(1, 1, 1, 0.6) }
         }
         Rectangle {

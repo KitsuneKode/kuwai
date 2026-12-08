@@ -27,7 +27,17 @@ share=$(printf '%04o' $(( 0666 & ~0$(umask) )))
 umask 077
 
 NOTIFY="$(dirname "$(readlink -f "$0")")/kuwai-notify"
-notify() { [ -x "$NOTIFY" ] && "$NOTIFY" "$@" || command -v notify-send >/dev/null && notify-send "$@" || true; }
+notify() {
+    if [ -x "$NOTIFY" ]; then "$NOTIFY" "$@"
+    elif command -v notify-send >/dev/null; then notify-send "$@"
+    fi
+    return 0
+}
+saved() {
+    [ -s "$out" ] || return 0
+    notify -a "Screenshot" -i "$out" -H "x-kuwai-file=$out" -A "open=Open" -A "reveal=Show in folder" \
+        "Screenshot saved" "${1:-$(basename -- "$out")}"
+}
 
 mode="${1:-area}"
 case "$mode" in area|annotate|quick|freeze|window|delay|ocr|monitor|all|scroll) ;; *) usage; exit 2 ;; esac
@@ -91,7 +101,7 @@ if [ "$mode" = area ] || [ "$mode" = annotate ] || [ "$mode" = quick ] || [ "$mo
         rm -f -- "$out"; notify -a "Screenshot" "Screenshot failed" "grim couldn't capture $geo"; exit 0
     fi
     wl-copy --type image/png < "$out"
-    case "$mode" in quick) exit 0 ;; esac
+    case "$mode" in quick) saved; exit 0 ;; esac
     shoot=()
 fi
 
@@ -111,6 +121,7 @@ if [ "$mode" = window ]; then
         "$(dirname "$(readlink -f "$0")")/kuwai-shot-round" "$out" "$(jq -r '.size[0]' <<<"$win")" "$r" "$pw" 2>/dev/null
     fi
     wl-copy --type image/png < "$out"
+    saved
     exit 0
 fi
 
@@ -159,7 +170,7 @@ case "$mode" in quick|window|delay) exit 0 ;; esac
 [ "$locked" -eq 1 ] && exit 0
 
 if ! command -v satty >/dev/null; then
-    notify -a "Screenshot" "Screenshot copied" "Install satty to mark it up before it's copied."
+    saved "Copied too. Install satty to mark it up first."
     exit 0
 fi
 
@@ -178,3 +189,4 @@ for _ in $(seq 60); do
     sleep 0.05
 done
 wait "$pid"
+case "$mode" in monitor|all) saved ;; esac

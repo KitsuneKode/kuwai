@@ -46,6 +46,7 @@ Item {
 
     required property var modelData
     required property var stack                 // the Popups scope
+    required property var lane
     readonly property var item: modelData
 
     readonly property string severity: item.severity
@@ -55,11 +56,11 @@ Item {
     readonly property color accent: critical ? Theme.red : warning ? Theme.orange : "transparent"
 
     // ── Place in the stack ───────────────────────────────────────────────
-    readonly property int index: stack.live.indexOf(item)
+    readonly property int index: lane.live.indexOf(item)
     readonly property bool front: index === 0
     readonly property bool removed: item.leaving
     readonly property real naturalHeight: content.implicitHeight + 30
-    readonly property real offset: index > 0 ? stack.offsetOf(index) : 0
+    readonly property real offset: index > 0 ? lane.offsetOf(index) : 0
 
     // Remembered while live, used for the exit path once it's removed.
     property int lastIndex: 0
@@ -67,19 +68,20 @@ Item {
     property bool lastExpanded: false
     onIndexChanged: if (index >= 0) { lastIndex = index; lastOffset = offset; }
     onOffsetChanged: if (index >= 0) lastOffset = offset
-    readonly property bool stackExpanded: stack.expanded
+    readonly property bool stackExpanded: lane.expanded
     onStackExpandedChanged: if (!removed) lastExpanded = stackExpanded
 
     property bool mounted: false
     readonly property bool engaged: stack.engaged === item
-    readonly property bool canOpen: item.hasDefault || !!item.focusClass || !!item.jump || /^https?:\/\//.test(item.url || "")
+    readonly property bool canOpen: item.hasDefault || !!item.file || !!item.focusClass || !!item.jump || /^https?:\/\//.test(item.url || "")
     readonly property bool canReply: Notifs.canReply(item)
     property bool replying: false
     readonly property bool typingHere: card.engaged && card.canReply && card.replying
     onTypingHereChanged: card.stack.typing = Math.max(0, card.stack.typing + (typingHere ? 1 : -1))
     Component.onDestruction: if (typingHere) card.stack.typing = Math.max(0, card.stack.typing - 1)
 
-    readonly property bool behind: !front && !stack.expanded && !removed
+    readonly property bool behind: !front && !lane.expanded && !removed
+    readonly property bool keyed: stack.pinnedOpen && stack.typing === 0 && lane.keys && index === stack.focusedIdx
 
     // Island mode: enter from the island, the front one leaves into it.
     property real islandW: 260
@@ -96,7 +98,7 @@ Item {
             if (lastExpanded) return lastOffset - height;
             return height * 0.4;
         }
-        if (stack.expanded) return offset;
+        if (lane.expanded) return offset;
         if (front) return 0;
         return Theme.stackGap * index;
     }
@@ -106,9 +108,9 @@ Item {
     // Collapsed toasts behind the front one take its height (so their edges
     // peek out evenly) and hide their content.
     width: Theme.toastWidth
-    height: behind ? stack.frontHeight : naturalHeight
+    height: behind ? lane.frontHeight : naturalHeight
     // Keeps its layer while leaving (the front one exits over the others).
-    z: removed ? stack.live.length + 1 - lastIndex : stack.live.length - index
+    z: removed ? lane.live.length + 1 - lastIndex : lane.live.length - index
     y: targetY
     scale: targetScale
     opacity: targetOpacity * swipeFade
@@ -126,7 +128,7 @@ Item {
     onNaturalHeightChanged: item.cardHeight = naturalHeight
     Component.onCompleted: {
         item.cardHeight = naturalHeight;
-        lastExpanded = stack.expanded;
+        lastExpanded = lane.expanded;
         if (item.leaving) { Qt.callLater(() => Notifs.left(item)); return; }
         // Mount on the next frame so the drop-in is animated.
         Qt.callLater(() => { card.mounted = true; });
@@ -295,10 +297,10 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: glass.radius
-        visible: (card.engaged && !card.critical && !card.warning) || (card.stack.pinnedOpen && card.stack.typing === 0 && card.index === card.stack.focusedIdx)
+        visible: (card.engaged && !card.critical && !card.warning) || (card.keyed)
         color: "transparent"
-        border.width: card.stack.pinnedOpen && card.stack.typing === 0 && card.index === card.stack.focusedIdx ? 2 : 1
-        border.color: card.stack.pinnedOpen && card.stack.typing === 0 && card.index === card.stack.focusedIdx ? Theme.accent : Theme.edge(3)
+        border.width: card.keyed ? 2 : 1
+        border.color: card.keyed ? Theme.accent : Theme.edge(3)
     }
 
     // Critical arrival: one ring of light leaves the card. Once, not a loop.

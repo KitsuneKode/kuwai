@@ -1,5 +1,7 @@
 """Screenshot names must survive concurrent captures and cancelled selection."""
 from pathlib import Path
+from urllib.parse import quote
+import json
 import os
 import subprocess
 import pytest
@@ -136,3 +138,90 @@ def test_grim_engine_keeps_the_old_path(capture, tmp_path):
     r = subprocess.run([str(ROOT / 'bin/kuwai-shot'), 'quick'], env=dict(env, KUWAI_SHOT_ENGINE='grim', CAPTURE_TEXT='pixels'), capture_output=True, timeout=5)
     assert r.returncode == 0 and not log.exists()
     assert [p.read_text() for p in directory.iterdir()] == ['pixels']
+
+
+def fake_bus(tools, log):
+    (tools / 'gdbus').write_text(f'#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done >> {log}\necho "(uint32 7,)"\n')
+    (tools / 'gdbus').chmod(0o755)
+
+
+def notify_args(log):
+    args = log.read_text().split('\n') if log.exists() else []
+    at = args.index('org.freedesktop.Notifications.Notify') if 'org.freedesktop.Notifications.Notify' in args else -1
+    return args[at + 1:at + 8] if at >= 0 else []
+
+
+@pytest.mark.parametrize('mode', ['quick', 'window', 'monitor', 'all'])
+def test_a_saved_shot_says_where_it_is_with_open_and_show_in_folder(capture, tmp_path, mode):
+    env, directory = capture
+    tools = tmp_path / 'tools'
+    log = tmp_path / 'bus.log'
+    fake_bus(tools, log)
+    (tools / 'hyprctl').write_text('#!/bin/sh\ncase "$*" in *activewindow*) echo \'{"address":"0x1","at":[0,0],"size":[10,10],"fullscreen":1}\';; *monitors*) echo \'[{"name":"DP-2","focused":true,"activeWorkspace":{"id":1},"specialWorkspace":{"id":0}}]\';; *) echo \'[]\';; esac\n')
+    (tools / 'satty').write_text('#!/bin/sh\nexit 0\n')
+    for t in ('hyprctl', 'satty'):
+        (tools / t).chmod(0o755)
+    r = subprocess.run([str(ROOT / 'bin/kuwai-shot'), mode], env=dict(env, KUWAI_SHOT_ENGINE='grim', CAPTURE_TEXT='pixels'),
+                       capture_output=True, text=True, timeout=10)
+    assert r.returncode == 0, r.stderr
+    [shot] = list(directory.glob('*.png'))
+    app, _, icon, title, body, actions, hints = notify_args(log)
+    assert (app, icon, title, body) == ('Screenshot', str(shot), 'Screenshot saved', shot.name)
+    assert actions == '["open", "Open", "reveal", "Show in folder"]'
+    assert f'"x-kuwai-file": <{json.dumps(str(shot))}>' in hints
+
+
+def test_a_failed_or_cancelled_shot_says_nothing_was_saved(capture, tmp_path):
+    env, _ = capture
+    log = tmp_path / 'bus.log'
+    fake_bus(tmp_path / 'tools', log)
+    subprocess.run([str(ROOT / 'bin/kuwai-shot'), 'quick'], env=dict(env, KUWAI_SHOT_ENGINE='grim', CANCEL='1'), capture_output=True, timeout=5)
+    assert notify_args(log) == []
+
+
+@pytest.fixture
+def reveal(tmp_path):
+    tools = tmp_path / 'tools'
+    tools.mkdir()
+    log = tmp_path / 'calls.log'
+    (tools / 'xdg-open').write_text(f'#!/bin/sh\nprintf "xdg-open %s\\n" "$1" >> {log}\n')
+    (tools / 'xdg-open').chmod(0o755)
+    env = {'PATH': f'{tools}:/usr/bin:/bin', 'HOME': str(tmp_path)}
+    return tools, log, env
+
+
+def test_reveal_asks_the_file_manager_with_an_escaped_link(tmp_path, reveal):
+    tools, log, env = reveal
+    folder = tmp_path / "it's, a ü"
+    folder.mkdir()
+    shot = folder / 'shot [1].png'
+    shot.write_text('x')
+    (tools / 'gdbus').write_text(f'#!/bin/sh\nfor a in "$@"; do printf "gdbus %s\\n" "$a"; done >> {log}\n')
+    (tools / 'gdbus').chmod(0o755)
+    r = subprocess.run([str(ROOT / 'bin/kuwai-reveal'), str(shot)], env=env, capture_output=True, text=True, timeout=10)
+    assert r.returncode == 0, r.stderr
+    calls = log.read_text().split('\n')
+    assert 'gdbus org.freedesktop.FileManager1.ShowItems' in calls
+    want = 'file://' + '/'.join(quote(p, safe='-_.~') for p in str(shot).split('/'))
+    assert f"gdbus ['{want}']" in calls
+    assert "'" not in want and ',' not in want and ' ' not in want
+    assert not any(c.startswith('xdg-open') for c in calls)
+
+
+def test_reveal_without_a_file_manager_opens_the_folder(tmp_path, reveal):
+    tools, log, env = reveal
+    shot = tmp_path / 'a.png'
+    shot.write_text('x')
+    (tools / 'gdbus').write_text('#!/bin/sh\nexit 1\n')
+    (tools / 'gdbus').chmod(0o755)
+    r = subprocess.run([str(ROOT / 'bin/kuwai-reveal'), str(shot)], env=env, capture_output=True, text=True, timeout=10)
+    assert r.returncode == 0, r.stderr
+    assert log.read_text() == f'xdg-open {tmp_path}\n'
+
+
+@pytest.mark.parametrize('arg', ['relative.png', '-x', '/nowhere/missing.png'])
+def test_reveal_refuses_what_is_not_an_existing_absolute_path(reveal, arg):
+    _, log, env = reveal
+    r = subprocess.run([str(ROOT / 'bin/kuwai-reveal'), arg], env=env, capture_output=True, text=True, timeout=10)
+    assert r.returncode != 0
+    assert not log.exists()

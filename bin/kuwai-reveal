@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+usage() {
+cat <<'KUWAI_USAGE'
+kuwai-reveal FILE   show FILE selected in the file manager (FileManager1);
+                    without one, open the folder it is in
+KUWAI_USAGE
+}
+
+[ $# -eq 1 ] || { usage; exit 2; }
+case "$1" in -h|--help) usage; exit 0 ;; /*) ;; *) usage; exit 2 ;; esac
+path=$1
+[ -e "$path" ] || exit 1
+
+uri=$(jq -rn --arg p "$path" '"file://" + ($p | split("/") | map(@uri) | join("/"))') || uri=""
+if [ -n "$uri" ] && timeout 3 gdbus call --session --dest org.freedesktop.FileManager1 \
+    --object-path /org/freedesktop/FileManager1 \
+    --method org.freedesktop.FileManager1.ShowItems "['$uri']" "" >/dev/null 2>&1; then
+    exit 0
+fi
+exec xdg-open "$(dirname -- "$path")"

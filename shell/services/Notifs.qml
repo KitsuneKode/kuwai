@@ -536,8 +536,16 @@ Singleton {
         if (entry) Apps.launch(entry);
         else focusDelay.focus(cls);
     }
+    function openFile(item, id) {
+        const f = Links.savedFile(item.file);
+        if (!f) return false;
+        if (id === "reveal") Apps.run([Paths.bin + "/kuwai-reveal", f]);
+        else Apps.open(f);
+        return true;
+    }
     function invokeDefault(item) {
         const n = item.notification;
+        if (openFile(item, "open")) return true;
         // A feed card (bin/kuwai-feeds) with a link: the shell opens the link
         // itself and asks the feed only to mark it read. Its "Open" lived in
         // the feed's memory, so after the feed restarted a click opened nothing.
@@ -590,6 +598,7 @@ Singleton {
         item.discard = true;
         if (item.popup) item.leaving = true;
         else forget.later(item);
+        if ((id === "open" || id === "reveal") && openFile(item, id)) return;
         const argv = Platform.omarchy && n ? Omarchy.actionArgv(n.hints, id) : null;
         if (argv) { Apps.run(argv); return; }
         const act = n ? n.actions.find(x => x.identifier === id) : null;

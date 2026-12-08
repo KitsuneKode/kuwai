@@ -18,6 +18,7 @@ import Quickshell
 import Quickshell.Io
 import qs.config
 import "meeting.mjs" as MeetingLogic
+import "calendarSync.mjs" as Sync
 
 Singleton {
     id: root
@@ -29,6 +30,11 @@ Singleton {
     property var events: []          // [{ start: ms, end: ms, title, location, allDay, private }], sorted
     property bool configured: false
     property bool read: false
+    property var accounts: []
+    readonly property var troubled: Sync.troubled(accounts)
+    readonly property bool blind: Sync.blind(accounts)
+    readonly property bool syncing: fetch.running
+    function retry() { refresh(); }
 
     // ── Sources ──────────────────────────────────────────────────────────
     FileView {
@@ -38,7 +44,7 @@ Singleton {
         watchChanges: true
         onFileChanged: reload()
         onLoaded: root.refresh()
-        onLoadFailed: { root.configured = false; root.events = []; }
+        onLoadFailed: { root.configured = false; root.events = []; root.accounts = []; }
     }
     readonly property var sources: (list.loaded ? list.text() : "").split("\n").map(l => l.trim()).filter(l => l && !l.startsWith("#"))
 
@@ -46,7 +52,7 @@ Singleton {
     // stream with a marker between files.
     function refresh() {
         configured = sources.length > 0;
-        if (!configured) { events = []; return; }
+        if (!configured) { events = []; accounts = []; return; }
         if (!fetch.running) fetch.running = true;
     }
     Process {
@@ -58,28 +64,33 @@ Singleton {
                 src=$(printf %s "$src" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
                 case $src in ""|"#"*) continue ;; esac
                 i=$((i + 1))
+                state=ok
+                label=$(printf %s "$src" | sed 's|^[a-z]*://||; s|[/?#].*||; s|.*@||')
                 case $src in keyring:*)
                     name=\${src#keyring:}
                     case $name in ""|*[!A-Za-z0-9_-]*) continue ;; esac
-                    src=$(secret-tool lookup service kuwai-calendar name "$name" 2>/dev/null) || continue ;;
+                    label=$name
+                    src=$(secret-tool lookup service kuwai-calendar name "$name" 2>/dev/null) || { printf 'X-KUWAI-SYNC:%s:keyring:%s\\n' "$i" "$label"; continue; } ;;
                 esac
                 f=
                 case $src in
                     https://*|webcal://*)
                         url=$(printf %s "$src" | sed 's#^webcal://#https://#')
-                        printf %s "$url" | grep -q '[[:space:]"\\\\]' && continue
+                        printf %s "$url" | grep -q '[[:space:]"\\\\]' && { printf 'X-KUWAI-SYNC:%s:failed:%s\\n' "$i" "$label"; continue; }
                         printf 'url = "%s"\\n' "$url" | curl -sfL --max-time 15 --max-filesize 8M --proto =https --proto-redir =https -K - -o "$dir/$i.ics.tmp" \\
-                            && mv -f "$dir/$i.ics.tmp" "$dir/$i.ics"
+                            && mv -f "$dir/$i.ics.tmp" "$dir/$i.ics" \\
+                            || { rm -f "$dir/$i.ics.tmp"; state=failed; [ -s "$dir/$i.ics" ] && state=stale; }
                         f="$dir/$i.ics" ;;
-                    http://*) continue ;;
-                    "~/"*) f="$HOME/\${src#\\~/}" ;;
-                    *) f=$src ;;
+                    http://*) printf 'X-KUWAI-SYNC:%s:insecure:%s\\n' "$i" "$label"; continue ;;
+                    "~/"*) f="$HOME/\${src#\\~/}"; label=\${f##*/} ;;
+                    *) f=$src; label=\${f##*/} ;;
                 esac
-                [ -r "$f" ] || continue
+                [ -r "$f" ] || { [ "$state" = ok ] && state=missing; printf 'X-KUWAI-SYNC:%s:%s:%s\\n' "$i" "$state" "$label"; continue; }
+                printf 'X-KUWAI-SYNC:%s:%s:%s\\n' "$i" "$state" "$label"
                 if out=$(python3 -I "$3" < "$f" 2>/dev/null); then printf '%s\\n' "$out"; else cat "$f"; fi
                 printf '\\nX-RICE-END-OF-FILE\\n'
             done < "$list"`, "sh", root.cacheDir, root.listPath, Paths.bin + "/kuwai-ics-utc"]
-        stdout: StdioCollector { onStreamFinished: { root.events = root.parse(text); root.read = true; } }
+        stdout: StdioCollector { onStreamFinished: { root.events = root.parse(text); root.accounts = Sync.syncOf(text); root.read = true; } }
     }
     Timer { interval: 30 * 60 * 1000; running: root.configured; repeat: true; onTriggered: root.refresh() }
 

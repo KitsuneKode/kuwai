@@ -12,13 +12,14 @@
  * @typedef {"tap" | "hold" | "none"} CommitKind
  * @typedef {{ kind?: string, end?: string, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean } }} Row
  * @typedef {{ query: string, row?: Row | null, onDock?: boolean, tips?: boolean, textScale?: number, tape?: boolean }} HintContext
+ * @typedef {{ page: string, name: string, sub: string, also: string, glyph: string }} SettingsJump
  */
 
 /** @type {Readonly<Record<ModeId, Mode>>} */
 export const MODES = Object.freeze({
     search: { id: "search", prefix: "", title: "Search", sub: "Apps, windows, actions and files", glyph: "" },
     calc: { id: "calc", prefix: "= ", title: "Calculator", sub: "Math, units, currencies", glyph: "=" },
-    emoji: { id: "emoji", prefix: ":", title: "Emoji", sub: "Search by name, type it", glyph: "\u{f0785}" },
+    emoji: { id: "emoji", prefix: ":", title: "Emoji", sub: "Emoji and symbols, by name or U+ code", glyph: "\u{f0785}" },
     glyph: { id: "glyph", prefix: ";", title: "Glyphs", sub: "Nerd Font symbols", glyph: "\u{f0f3c}" },
     proc: { id: "proc", prefix: "!", title: "Processes", sub: "End a process or free a port (! 3000)", glyph: "\u{f0675}" },
     pkg: { id: "pkg", prefix: "+ ", title: "Packages", sub: "Search Arch, AUR and Flatpak (+ firefox)", glyph: "\u{f03d7}" },
@@ -31,8 +32,29 @@ export const PICKER = Object.freeze(["calc", "emoji", "glyph", "proc", "pkg"]);
 /** @type {Readonly<Record<string, string>>} */
 export const VERBS = Object.freeze({
     findpkg: "Search", app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use",
-    emoji: "Type", glyph: "Type", file: "Open", web: "Search", timer: "Start", pkg: "Install", proc: "End"
+    emoji: "Type", glyph: "Type", symbol: "Type", file: "Open", web: "Search", timer: "Start", pkg: "Install", proc: "End"
 });
+
+/** @type {ReadonlyArray<SettingsJump>} */
+export const SETTINGS_JUMPS = Object.freeze([
+    { page: "displays", name: "Display settings", sub: "Scale, resolution and refresh rate", also: "displays monitors screens hz", glyph: "monitor" },
+    { page: "power", name: "Idle & power settings", sub: "Dim, lock, sleep and power mode", also: "idle sleep suspend battery lock", glyph: "power" },
+    { page: "saver", name: "Screensaver settings", sub: "What shows while you're away", also: "screensaver saver", glyph: "monitor-play" },
+    { page: "appearance", name: "Appearance settings", sub: "Typeface and text", also: "font typography look", glyph: "palette" },
+    { page: "keyboard", name: "Keyboard settings", sub: "Layouts, input method and function keys", also: "layout language ime typing", glyph: "keyboard" },
+    { page: "shortcuts", name: "Shortcut settings", sub: "Change or reset a shortcut", also: "shortcuts keybinds hotkeys rebind", glyph: "command" },
+    { page: "notifs", name: "Notification settings", sub: "Where toasts appear and what's kept", also: "notifications toasts alerts", glyph: "bell" },
+    { page: "updates", name: "Update settings", sub: "Checks for Arch, the AUR and Flatpak", also: "updates software upgrade", glyph: "arrow-circle-up" }
+]);
+
+/** @param {string} query @returns {SettingsJump[]} */
+export function settingsJumps(query) {
+    const words = String(query || "").trim().toLowerCase().split(/\s+/).filter(w => w);
+    return SETTINGS_JUMPS.filter(j => {
+        const hay = (j.name + " " + j.sub + " " + j.also).toLowerCase();
+        return words.every(w => hay.includes(w));
+    });
+}
 
 const PROC_WORDS = /^\s*(?:kill(?:all)?|pkill|force[ -]?quit)\s+(?:port\s+)?(\S.*)$/i;
 const PORT_WORDS = /^\s*(?:free\s+)?port\s+(:?\d{1,5})\s*$/i;

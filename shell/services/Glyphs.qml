@@ -8,6 +8,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.config
+import "symbols.mjs" as Symbols
 
 Singleton {
     id: root
@@ -18,6 +20,24 @@ Singleton {
     property var glyphs: []
     property bool wantEmoji: false
     property bool wantGlyphs: false
+
+    property var usage: ({})
+    FileView {
+        id: usageFile
+        atomicWrites: true
+        path: Paths.stateHome + "/kuwai/emoji-usage.json"
+        printErrors: false
+        onLoaded: root.usage = Symbols.parseUsage(text())
+    }
+    Timer { id: usageSave; interval: 800; onTriggered: usageFile.setText(JSON.stringify({ picks: root.usage })) }
+    function used(ch) {
+        root.usage = Symbols.recordUse(root.usage, String(ch || ""), Date.now());
+        usageSave.restart();
+    }
+    function emojiOf(ch) { return root.emoji.find(e => e.ch === ch) || null; }
+    function recentPicks() {
+        return Symbols.recent(root.usage, Date.now()).map(ch => Symbols.pickOf(ch, root.emojiOf(ch)));
+    }
 
     function search(list, q, limit) {
         const words = q.toLowerCase().split(/\s+/).filter(w => w);

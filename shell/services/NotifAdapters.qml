@@ -26,6 +26,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import qs.config
+import "links.mjs" as Links
 
 Singleton {
     id: root
@@ -218,6 +219,7 @@ Singleton {
     function adapt(n) {
         const rule = rules.find(r => r.match(n));
         const out = rule ? rule.adapt(n) : generic(n);
+        out.file = Links.savedFile(n.hints && n.hints["x-kuwai-file"]);
         out.silent = isCopyConfirmation(n) || isNowPlaying(n);
         // A copy you asked for (a screenshot, the colour picker, a capture
         // tool): the island says "Copied" instead of a toast. Plain Ctrl+C

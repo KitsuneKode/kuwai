@@ -49,6 +49,7 @@ import qs.services
 // changing clipstate.mjs, save this file too (or restart).
 import "../../services/clipstate.mjs" as ClipState
 import "../../services/keynav.mjs" as Nav
+import "../../services/readline.mjs" as Readline
 import "../../services/surfaceState.mjs" as Surface
 import "../island/panelSwipe.mjs" as PanelSwipe
 import "../../services/keyProbe.mjs" as KeyProbe
@@ -1822,6 +1823,10 @@ Scope {
         if (event.isAutoRepeat && ((ctrl && shift && k === Qt.Key_Backspace) || (shift && k === Qt.Key_Delete) || (ctrl && k === Qt.Key_X))) {
             event.accepted = true;
             return;
+        }
+        if (mode === "browse" && field && field.activeFocus) {
+            const edit = Readline.applyReadline(k, m, field.text, field.cursorPosition, field.selectionStart, field.selectionEnd);
+            if (edit.handled) { field.text = edit.text; field.cursorPosition = edit.cursor; event.accepted = true; return; }
         }
         const c = chordOf(event);
         const r = ClipState.route(mode, c);

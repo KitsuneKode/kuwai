@@ -8,9 +8,9 @@
 //               own height, 14px apart, and pauses all their clocks
 //
 // Which monitor: the one focused when a toast arrives. There's a surface per
-// screen; a new toast brings the stack to the focused monitor, and then it
-// stays put (focus follows the mouse here, and a stack hopping screens as
-// the pointer crosses them reads as broken). Not while you're on it.
+// screen and a stack per screen; a toast stays where it came up while it
+// shows (focus follows the mouse here, and a toast hopping screens as the
+// pointer crosses them reads as broken).
 //
 // When the center opens, the toasts fade out fast (Fluid Functionalism's
 // fast exit) while the center morphs out of the front one's rectangle.
@@ -24,6 +24,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.config
 import qs.services
+import "toastLanes.mjs" as Lanes
 
 Scope {
     id: root
@@ -42,7 +43,8 @@ Scope {
     readonly property var stack: Notifs.popups                 // includes leaving ones
     readonly property var live: stack.filter(i => !i.leaving)  // laid out
 
-    property bool hovered: false
+    property string hoveredOn: ""
+    readonly property bool hovered: hoveredOn !== ""
     property bool interacting: false
     property int typing: 0
     property bool pinnedOpen: false
@@ -54,22 +56,15 @@ Scope {
     onLiveChanged: {
         if (engaged && live.indexOf(engaged) < 0) engaged = null;
         if (!live.length) pinnedOpen = false;
-        else if (focusedIdx >= live.length) focusedIdx = live.length - 1;
     }
+    onKeyLiveChanged: if (keyLive.length && focusedIdx >= keyLive.length) focusedIdx = keyLive.length - 1
     // A single toast has nothing to fan out.
     readonly property bool expanded: (hovered || interacting || pinnedOpen) && live.length > 1
 
-    readonly property real frontHeight: live.length ? live[0].cardHeight : 0
-    function offsetOf(index) {
-        let o = 0;
-        for (let k = 0; k < index; k++) o += live[k].cardHeight + Theme.stackGap;
-        return o;
-    }
-    // Only the first three are ever shown (Sonner hides the rest even when
-    // fanned out), so only they take room and input.
-    readonly property int shownCount: Math.min(live.length, Theme.stackVisible)
-    readonly property real expandedHeight: shownCount ? offsetOf(shownCount - 1) + live[shownCount - 1].cardHeight : 0
-    readonly property real collapsedHeight: frontHeight + Theme.stackGap * Math.max(0, shownCount - 1)
+    readonly property var screenNames: Quickshell.screens.map(s => s.name)
+    function laneOf(name) { return Lanes.laneOf(stack, name, Screens.focusedName, screenNames); }
+    readonly property string keyScreen: Lanes.keyScreen(stack, Screens.focusedName, screenNames)
+    readonly property var keyLive: laneOf(keyScreen).filter(i => !i.leaving)
 
     Binding { target: Notifs; property: "held"; value: root.expanded || root.interacting || !!root.engaged }
     // Where the center morphs out of; frozen while it's open.
@@ -77,49 +72,28 @@ Scope {
         target: Notifs
         property: "frontToast"
         when: !Notifs.centerOpen
-        value: root.live.length ? { screen: root.targetName, height: root.frontHeight } : null   // (the pointer's screen)
+        value: root.live.length ? { screen: Lanes.laneScreen(root.live[0].screen, Screens.focusedName, root.screenNames), height: root.live[0].cardHeight } : null
         restoreMode: Binding.RestoreNone
     }
 
     // ── Which screen ─────────────────────────────────────────────────────
-    // Where the stack shows: the screen you're looking at (kuwai.where():
-    // pointer and focus agree → there; you just typed → the focused screen;
-    // else the pointer's). No answer from Hyprland: every screen, as one
-    // stack, rather than a guess.
-    property string targetName: ""
-    property var targets: []
-    function focusedName() { return Screens.focusedName; }
-    // A new toast goes to the screen under the pointer (where you're looking),
-    // not the one that happens to hold keyboard focus.
-    // The toast waits (≤150 ms) for Hyprland's answer before it shows: shown
-    // at once it flashed on the previous screen, or stayed there.
+    // A new toast goes to the focused screen, asked of Hyprland first (≤150 ms):
+    // shown at once it flashed on the previous screen. One already showing
+    // keeps its screen until it leaves.
     property bool placing: false
-    function screenFullscreen(name) {
-        const m = Hyprland.monitors.values.find(x => x.name === name);
-        return !!m && !!m.activeWorkspace && m.activeWorkspace.hasFullscreen;
+    function placeAll(name) {
+        const there = Lanes.placeOn(name, Screens.focusedName, screenNames);
+        for (const i of Lanes.unplaced(stack)) i.screen = there;
     }
-    function follow() {
-        if (hovered || interacting) return;
-        if (stack.length <= 1) placing = true;
-        Screens.underPointer((looking, focused) => {
-            if (!root.hovered && !root.interacting) {
-                if (!looking) {
-                    // No answer: every screen rather than a guess.
-                    root.targets = Quickshell.screens.map(s => s.name);
-                    root.targetName = Screens.focusedName;
-                } else {
-                    const there = root.screenFullscreen(looking) && focused && !root.screenFullscreen(focused) ? focused : looking;
-                    root.targetName = there;
-                    root.targets = [there];
-                }
-            }
-            root.placing = false;
-        });
+    function place() {
+        if (placing) return;
+        placing = true;
+        Screens.refresh(name => { root.placing = false; root.placeAll(name); });
     }
-    Component.onCompleted: { targetName = focusedName(); targets = [targetName]; }
+    onStackChanged: if (Lanes.unplaced(stack).length) place()
+    Component.onCompleted: if (Lanes.unplaced(stack).length) place()
     Connections {
         target: Notifs
-        function onArrived() { root.follow(); }
         // The center takes over: fade the stack (fast exit), then quietly
         // retire what was on screen; it's all in the center's list anyway.
         function onCenterOpenChanged() {
@@ -142,10 +116,10 @@ Scope {
         target: "toasts"
         // Fan the stack out from the keyboard (or a script) as if hovered.
         function expand(on: bool): void { root.pinnedOpen = on; }
-        // Diagnostics: where the stack is and what Hyprland says is focused.
+        // Diagnostics: where each stack is and what Hyprland says is focused.
         function where(): string {
             const m = Hyprland.focusedMonitor;
-            return JSON.stringify({ target: root.targetName, targets: root.targets, focused: Screens.focusedName, quickshell: m ? m.name : null,
+            return JSON.stringify({ lanes: root.screenNames.map(n => ({ screen: n, toasts: root.laneOf(n).length })), keys: root.keyScreen, focused: Screens.focusedName, quickshell: m ? m.name : null,
                                     ipc: Hyprland.monitors.values.filter(x => x.lastIpcObject && x.lastIpcObject.focused).map(x => x.name) });
         }
     }
@@ -156,13 +130,23 @@ Scope {
         PanelWindow {
             id: win
             required property ShellScreen modelData
-            readonly property bool here: !!modelData && root.targets.indexOf(modelData.name) >= 0
+            readonly property string name: modelData ? modelData.name : ""
+            readonly property var stack: root.laneOf(name)
+            readonly property var live: stack.filter(i => !i.leaving)
+            readonly property bool here: stack.length > 0
+            readonly property bool keys: name === root.keyScreen
+            readonly property bool expanded: (root.hoveredOn === name || root.interacting || root.pinnedOpen) && live.length > 1
+            // Only the first three are ever shown (Sonner hides the rest even when
+            // fanned out), so only they take room and input.
+            readonly property var sizes: Lanes.heights(live, Theme.stackVisible, Theme.stackGap)
+            readonly property real frontHeight: sizes.front
+            function offsetOf(index) { return Lanes.offsetOf(live, index, Theme.stackGap); }
             readonly property var monitor: Hyprland.monitorFor(modelData)
             property var screenWs: monitor ? monitor.activeWorkspace : null
             readonly property bool overFilm: !!screenWs && screenWs.hasFullscreen
 
             screen: modelData
-            visible: root.active && here && !root.placing && !overFilm
+            visible: root.active && here && !overFilm
 
             anchors.top: true
             anchors.right: !root.fromIsland
@@ -178,7 +162,7 @@ Scope {
 
             WlrLayershell.namespace: "kuwai-notifs"
             WlrLayershell.layer: root.typing > 0 || root.pinnedOpen ? WlrLayer.Overlay : WlrLayer.Top
-            WlrLayershell.keyboardFocus: root.typing > 0 && win.here ? WlrKeyboardFocus.Exclusive : (root.pinnedOpen && win.here ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
+            WlrLayershell.keyboardFocus: root.typing > 0 && win.here ? WlrKeyboardFocus.Exclusive : (root.pinnedOpen && win.keys ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
 
             mask: Region { item: hitArea }
 
@@ -189,23 +173,23 @@ Scope {
                 anchors.horizontalCenter: root.fromIsland ? parent.horizontalCenter : undefined
                 y: root.fromIsland ? root.islandTop + root.islandH + root.islandGap : 12
                 width: Theme.toastWidth
-                height: root.expanded ? root.expandedHeight : root.collapsedHeight
+                height: win.expanded ? win.sizes.expanded : win.sizes.collapsed
                 opacity: root.handoff
-                focus: root.pinnedOpen && win.here && root.typing === 0
+                focus: root.pinnedOpen && win.keys && root.typing === 0
                 Keys.onPressed: e => {
                     if (!root.pinnedOpen || root.typing > 0) return;
-                    const count = Math.min(root.live.length, Theme.stackVisible);
+                    const count = Math.min(win.live.length, Theme.stackVisible);
                     if (e.key === Qt.Key_Escape) { root.pinnedOpen = false; e.accepted = true; return; }
                     if (count <= 0) return;
                     if (e.key === Qt.Key_Down || e.key === Qt.Key_Tab) { root.focusedIdx = (root.focusedIdx + 1) % count; e.accepted = true; }
                     else if (e.key === Qt.Key_Up || e.key === Qt.Key_Backtab) { root.focusedIdx = (root.focusedIdx - 1 + count) % count; e.accepted = true; }
                     else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {
-                        const target = root.live[Math.min(root.focusedIdx, count - 1)];
+                        const target = win.live[Math.min(root.focusedIdx, count - 1)];
                         root.pinnedOpen = false;
                         if (target) Notifs.activate(target);
                         e.accepted = true;
                     } else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) {
-                        const target = root.live[Math.min(root.focusedIdx, count - 1)];
+                        const target = win.live[Math.min(root.focusedIdx, count - 1)];
                         if (target) Notifs.dismiss(target);
                         if (count <= 1) root.pinnedOpen = false;
                         else root.focusedIdx = Math.min(root.focusedIdx, count - 2);
@@ -222,13 +206,12 @@ Scope {
                 }
 
                 HoverHandler {
-                    onHoveredChanged: root.hovered = hovered
+                    onHoveredChanged: root.hoveredOn = hovered ? win.name : root.hoveredOn === win.name ? "" : root.hoveredOn
                 }
 
-                // Cards exist only on the screen the stack is on.
                 Repeater {
-                    model: ScriptModel { values: win.here ? root.stack : [] }
-                    NotifCard { stack: root; islandW: win.islandW }
+                    model: ScriptModel { values: win.stack }
+                    NotifCard { stack: root; lane: win; islandW: win.islandW }
                 }
             }
         }

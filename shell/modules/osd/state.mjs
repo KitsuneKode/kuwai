@@ -181,3 +181,16 @@ export function parseWpctlVolume(text) {
     if (!isFinite(volume) || volume < 0) return null;
     return { volume, muted: /\[MUTED\]/.test(s) };
 }
+
+/**
+ * @param {{ asked?: string, shown?: string, showing?: boolean, explicit?: boolean, focused?: string, screens: ReadonlyArray<string> }} opts
+ * @returns {string}
+ */
+export function hudScreen(opts) {
+    const has = (/** @type {string | undefined} */ n) => !!n && opts.screens.indexOf(n) >= 0;
+    if (opts.showing && !opts.explicit && has(opts.shown)) return /** @type {string} */ (opts.shown);
+    if (has(opts.asked)) return /** @type {string} */ (opts.asked);
+    if (has(opts.shown)) return /** @type {string} */ (opts.shown);
+    if (has(opts.focused)) return /** @type {string} */ (opts.focused);
+    return opts.screens.length ? opts.screens[0] : "";
+}

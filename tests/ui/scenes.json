@@ -620,6 +620,104 @@
    ]
   },
   {
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {
+    "today": "@date:2026-11-18T10:10:00",
+    "now": "@date:2026-11-18T10:10:00"
+   },
+   "id": "calendar/sync-failed",
+   "late": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "read",
+     true
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Calendar",
+     "accounts",
+     [
+      {
+       "index": 1,
+       "state": "failed",
+       "label": "calendar.google.com",
+       "name": "Work"
+      },
+      {
+       "index": 2,
+       "state": "keyring",
+       "label": "family",
+       "name": ""
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "worst",
+   "props": {
+    "today": "@date:2026-11-18T10:10:00",
+    "now": "@date:2026-11-18T10:10:00"
+   },
+   "id": "calendar/sync-stale-worst",
+   "late": [
+    [
+     "Calendar",
+     "configured",
+     true
+    ],
+    [
+     "Calendar",
+     "read",
+     true
+    ],
+    [
+     "Calendar",
+     "events",
+     [
+      {
+       "start": 1794994200000,
+       "end": 1794996000000,
+       "title": "Stand-up",
+       "location": "Meet",
+       "allDay": false
+      }
+     ]
+    ],
+    [
+     "Calendar",
+     "accounts",
+     [
+      {
+       "index": 1,
+       "state": "stale",
+       "label": "outlook.office365.com",
+       "name": "The whole extended design and engineering group's shared planning calendar"
+      },
+      {
+       "index": 2,
+       "state": "ok",
+       "label": "personal.ics",
+       "name": ""
+      }
+     ]
+    ]
+   ]
+  },
+  {
    "id": "calendar/alarms-from-launcher",
    "name": "calendar",
    "panel": "CalendarPanel",
@@ -20979,9 +21077,14 @@
      true
     ]
    ],
-   "after": {
-    "targets": "@screens"
-   }
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
   },
   {
    "id": "popups/stack",
@@ -21014,9 +21117,14 @@
      true
     ]
    ],
-   "after": {
-    "targets": "@screens"
-   }
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
   },
   {
    "id": "popups/critical",
@@ -21043,9 +21151,14 @@
      true
     ]
    ],
-   "after": {
-    "targets": "@screens"
-   }
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
   },
   {
    "id": "popups/worst",
@@ -21066,9 +21179,14 @@
      true
     ]
    ],
-   "after": {
-    "targets": "@screens"
-   }
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
   },
   {
    "id": "clipboard/shelf",
@@ -66225,8 +66343,15 @@
      true
     ]
    ],
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ],
    "after": {
-    "targets": "@screens",
     "engaged": "@notif:0"
    }
   },
@@ -73719,9 +73844,14 @@
      true
     ]
    ],
-   "after": {
-    "targets": "@screens"
-   },
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ],
    "wordless": true
   },
   {
@@ -82679,9 +82809,14 @@
      ]
     ]
    ],
-   "after": {
-    "targets": "@screens"
-   }
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
   },
   {
    "id": "popups/agent-done-nothing",
@@ -82805,9 +82940,14 @@
      ]
     ]
    ],
-   "after": {
-    "targets": "@screens"
-   }
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
   },
   {
    "id": "notch/policy-critical",
@@ -82998,9 +83138,14 @@
      ]
     ]
    ],
-   "after": {
-    "targets": "@screens"
-   }
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
   },
   {
    "id": "notch/policy-call",
@@ -83191,9 +83336,14 @@
      ]
     ]
    ],
-   "after": {
-    "targets": "@screens"
-   }
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
   },
   {
    "id": "notch/policy-auth",
@@ -83478,9 +83628,14 @@
      ]
     ]
    ],
-   "after": {
-    "targets": "@screens"
-   }
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
   },
   {
    "id": "popups/policy-news",
@@ -83573,9 +83728,14 @@
      ]
     ]
    ],
-   "after": {
-    "targets": "@screens"
-   }
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
   },
   {
    "id": "popups/policy-warning",
@@ -83668,9 +83828,14 @@
      ]
     ]
    ],
-   "after": {
-    "targets": "@screens"
-   }
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
   },
   {
    "id": "notch/policy-message-no-peek",
@@ -83861,9 +84026,14 @@
      ]
     ]
    ],
-   "after": {
-    "targets": "@screens"
-   }
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
   },
   {
    "id": "auth/idle",

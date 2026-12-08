@@ -30,6 +30,7 @@ QtObject {
     property string agentState           // kittymux's x-kittymux-state: waiting | limited | done | error
     property bool agentTool: false       // a tool in the pane (sudo, ssh) asked, not the agent
     property string url                  // what a click opens once the sender is gone (bin/kuwai-feeds)
+    property string file
     property bool bulk: false
     property bool quiet: false           // straight to the center: no toast, no peek, not "missed"
     property bool island: false
@@ -49,6 +50,8 @@ QtObject {
     property bool fleeting: false
     property bool popup: false        // on screen (including while leaving)
     property bool leaving: false      // exit animation requested
+    property string screen: ""
+    onPopupChanged: if (!popup) screen = ""
     property bool discard: false      // drop from history once it has left
     property bool hovered: false
     property int expireMs: 5000
@@ -103,6 +106,7 @@ QtObject {
         agentState = a.agentState || "";
         agentTool = !!a.agentTool;
         url = a.url || "";
+        file = a.file || "";
         full = a.full || "";
         thread = a.thread || "";
         quiet = !!a.quiet;
@@ -150,6 +154,7 @@ QtObject {
     }
 
     function toJson() {
-        return { nid, time, app, title, body, status, statusGlyph, statusTone, icon: savedIcon || icon, groupKey, focusClass, jump, event, agentState, url, full, thread, quiet, bulk, urgency, severity, count, snoozedUntil, replyable };
+        return Object.assign({ nid, time, app, title, body, status, statusGlyph, statusTone, icon: savedIcon || icon, groupKey, focusClass, jump, event, agentState, url, full, thread, quiet, bulk, urgency, severity, count, snoozedUntil, replyable },
+                             file ? { file, actions } : {});
     }
 }

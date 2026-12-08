@@ -5,6 +5,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/calendarGrid.mjs" as G
+import "../../services/calendarSync.mjs" as Sync
 
 FocusScope {
     id: cal
@@ -199,6 +200,20 @@ FocusScope {
                     width: cal.innerW
                     spacing: Theme.s2
                     readonly property var dayEvents: Calendar.eventsOn(cal.selected)
+                    Repeater {
+                        model: Calendar.troubled
+                        Ui.Notice {
+                            required property var modelData
+                            readonly property var note: Sync.noteOf(modelData)
+                            width: dayList.width
+                            icon: note.icon
+                            title: note.title
+                            detail: Calendar.syncing ? "Syncing…" : note.detail
+                            tone: note.severe ? Theme.red : Theme.orange
+                            action: Calendar.syncing ? "" : "Retry"
+                            onActed: Calendar.retry()
+                        }
+                    }
                     SkeletonRows {
                         visible: Calendar.configured && !Calendar.read && dayList.dayEvents.length === 0
                         width: parent.width
@@ -209,7 +224,7 @@ FocusScope {
                         lines: [Theme.sp(150), Theme.sp(90)]
                     }
                     Row {
-                        visible: Calendar.configured && Calendar.read && dayList.dayEvents.length === 0
+                        visible: Calendar.configured && Calendar.read && !Calendar.blind && dayList.dayEvents.length === 0
                         spacing: Theme.s2
                         Icon {
                             anchors.verticalCenter: parent.verticalCenter

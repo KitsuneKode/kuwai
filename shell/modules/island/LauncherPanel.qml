@@ -29,6 +29,8 @@ import "../../services/procrows.mjs" as ProcRows
 import "../../services/appmatch.mjs" as AppMatch
 import "../../services/keynav.mjs" as Nav
 import "../../services/calcTape.mjs" as CalcTape
+import "../../services/readline.mjs" as Readline
+import "../../services/symbols.mjs" as Symbols
 import "launcherModes.mjs" as Modes
 import "launcher"
 
@@ -154,6 +156,7 @@ FocusScope {
         { name: "Battery mode", sub: "Light effects for battery", also: "desktop mode", glyph: "\u{f0079}", run: () => Apps.run([Paths.bin + "/kuwai", "mode", "battery"]) },
         { name: "Controls", sub: "Wi-Fi, Bluetooth, DND, brightness, sound · Super+Ctrl+Space", glyph: "\u{f0493}", run: () => Notifs.toggleCenter("controls", "key") },
         { name: "Wi-Fi", sub: "Networks and connections · Super+Ctrl+Alt+W", glyph: "\u{f05a9}", run: () => Notifs.openControls("wifi") },
+        { name: "Display", sub: "Brightness and night light", also: "brightness screen monitor night", mark: "sun", run: () => Notifs.openControls("", "key") },
         // vicinae's names for them (it went on 11-05), so the habit still works.
         { name: "Kill process", was: "Kill Process", sub: "End a process · or type kill zen", glyph: "\u{f0675}", run: () => launcher.enterMode("! "), keep: true },
         { name: "Kill port", was: "Kill Port", sub: "Free a port · or type kill 3000", glyph: "\u{f0675}", run: () => launcher.enterMode("! :"), keep: true }
@@ -494,7 +497,8 @@ FocusScope {
             // `also`: an old name it still answers to ("vitals" → System).
             const hit = x => !n || x.name.toLowerCase().indexOf(n) >= 0 || x.sub.toLowerCase().indexOf(n) >= 0 || (x.also || "").indexOf(n) >= 0;
             section("Modes", modes.filter(hit).map(m => ({ kind: "mode", name: m.name, sub: m.sub + "  ·  " + m.prefix.trim(), glyph: m.glyph, prefix: m.prefix })));
-            section("Run", actions.filter(hit).map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph })));
+            section("Run", actions.filter(hit).map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph, mark: a.mark })));
+            section("Settings", Modes.settingsJumps(n).map(launcher.jumpRow));
             return out;
         }
         if (pkgMode) {
@@ -528,10 +532,18 @@ FocusScope {
         if (mode === "emoji" || mode === "glyph") {
             const emo = mode === "emoji";
             if (emo) Glyphs.wantEmoji = true; else Glyphs.wantGlyphs = true;
-            const hits = Glyphs.search(emo ? Glyphs.emoji : Glyphs.glyphs, query.slice(1), 60);
+            const body = query.slice(1);
+            const picks = emo && !body.trim() ? Glyphs.recentPicks() : [];
+            const picked = new Set(picks.map(p => p.ch));
+            const hits = Glyphs.search(emo ? Glyphs.emoji : Glyphs.glyphs, body, 60).filter(e => !picked.has(e.ch));
             if (emo ? Glyphs.emojiMissing : Glyphs.glyphsMissing)
                 out.push({ kind: "tips", name: "", sub: (emo ? "Emoji" : "Glyphs") + " list isn't installed yet", tips: [] });
+            const symbols = emo ? Symbols.searchSymbols(body, 8).map(launcher.symbolRow) : [];
+            const codeFirst = Symbols.codepointQuery(body) !== null;
+            section("Recent", picks.map(launcher.pickRow));
+            if (codeFirst) section("Symbols", symbols);
             section(emo ? "Emoji" : "Glyphs", hits.map(e => ({ kind: emo ? "emoji" : "glyph", name: e.name, sub: emo ? "Emoji" : "Nerd Font glyph", ch: e.ch, glyph: e.ch })));
+            if (!codeFirst) section("Symbols", symbols);
             return out;
         }
         if (!q) {
@@ -544,7 +556,7 @@ FocusScope {
             if (top.length >= 3) section("Frequent", [{ kind: "dock", name: "Frequent", items: top }]);
             else section("Frequent", top);
             section("Actions", actions.slice().sort((a, b) => frecency(launcher.actionKey(b)) - frecency(launcher.actionKey(a))).slice(0, 4)
-                                      .map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph })));
+                                      .map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph, mark: a.mark })));
             // Every app, A to Z, to browse instead of search (scroll or ↓).
             section("All applications", apps.slice().sort((a, b) => a.name.localeCompare(b.name))
                                             .map(e => ({ kind: "app", entry: e, name: e.name, sub: e.genericName || e.comment || "", icon: e.icon })));
@@ -564,7 +576,7 @@ FocusScope {
         for (const a of actions) {
             if (a.need && !launcher.have[a.need]) continue;
             const m = score(q, a.name, [a.sub, a.also || ""]);
-            if (m) actHit.push({ kind: "action", action: a, name: a.name, pos: m.pos, sub: a.sub, glyph: a.glyph, rank: m.score * 0.9 + Math.min(20, frecency(launcher.actionKey(a)) * 4) });
+            if (m) actHit.push({ kind: "action", action: a, name: a.name, pos: m.pos, sub: a.sub, glyph: a.glyph, mark: a.mark, rank: m.score * 0.9 + Math.min(20, frecency(launcher.actionKey(a)) * 4) });
         }
         // Weak matches go when a strong one exists (fuzzy noise).
         const all = [...appsHit, ...winHit, ...actHit];
@@ -583,13 +595,20 @@ FocusScope {
         section("Windows", by(winHit).filter(r => r !== top).slice(0, 5));
         section("Actions", by(actHit).filter(r => r !== top).slice(0, 4));
         // Settings pages that match ("idle", "screensaver", "24-hour"), like Spotlight.
-        if (q.length >= 3) section("Settings", SettingsIndex.search(q).slice(0, 2).map(x => ({ kind: "setting", name: x.label, sub: "Settings", glyph: x.glyph, page: x.id })));
+        if (q.length >= 3) {
+            const jumps = Modes.settingsJumps(q).map(launcher.jumpRow);
+            const pages = SettingsIndex.search(q).filter(x => !jumps.some(j => j.page === x.id)).map(x => ({ kind: "setting", name: x.label, sub: "Settings", glyph: x.glyph, page: x.id }));
+            section("Settings", jumps.concat(pages).slice(0, 3));
+        }
         section("Files", fileHits);
         // Last: the web, for anything the machine doesn't have.
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow && !appsHit.length && /^[\w.+-]{2,}$/.test(query.trim())) section("Install", [{ kind: "findpkg", name: "Find “" + query.trim() + "” to install", sub: "Arch, AUR and Flatpak", glyph: "\u{f03d7}" }]);
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow) section("Web", [{ kind: "web", name: "Search the web for “" + query.trim() + "”", sub: "DuckDuckGo", glyph: "\u{f059f}" }]);
         return out;
     }
+    function jumpRow(j) { return { kind: "setting", name: j.name, sub: j.sub, glyph: j.glyph, page: j.page }; }
+    function symbolRow(sym) { return { kind: "symbol", name: sym.name, sub: sym.code, ch: sym.ch, glyph: sym.ch }; }
+    function pickRow(p) { return { kind: p.symbol ? "symbol" : "emoji", name: p.name, sub: p.symbol ? p.code : "Emoji", ch: p.ch, glyph: p.ch }; }
     function isRow(r) { return !!r && r.kind !== "header" && r.kind !== "tips"; }
     // The dock row's chosen tile (←/→ while the dock row is selected).
     property int dockSel: 0
@@ -659,9 +678,10 @@ FocusScope {
         }
         if (r.kind === "proc") { endProc(r, false); return; }
         if (r.kind === "pkg") { runPkg(r, false); return; }
-        if (r.kind === "emoji" || r.kind === "glyph") {
+        if (r.kind === "emoji" || r.kind === "glyph" || r.kind === "symbol") {
             // Typed into the window you came from once the island lets go of
             // the keyboard, and left on the clipboard too.
+            if (r.kind !== "glyph") Glyphs.used(r.ch);
             Quickshell.execDetached(["wl-copy", "--", r.ch]);
             Quickshell.execDetached(["sh", "-c", "sleep 0.18; wtype -- \"$1\"", "sh", r.ch]);
         } else if (r.kind === "mode") {
@@ -773,6 +793,8 @@ FocusScope {
                 const k = event.key, ctrl = event.modifiers & Qt.ControlModifier;
                 const alt = event.modifiers & Qt.AltModifier;
                 if (k === Qt.Key_Escape && field.text !== "") { field.text = ""; event.accepted = true; return; }
+                const edit = Readline.applyReadline(k, event.modifiers, field.text, field.cursorPosition, field.selectionStart, field.selectionEnd);
+                if (edit.handled) { field.text = edit.text; field.cursorPosition = edit.cursor; event.accepted = true; return; }
                 if (k === Qt.Key_Menu || (k === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
                     const it = list.itemAtIndex(launcher.current);
                     if (it && it.menu && it.menu.enabled) { list.positionViewAtIndex(launcher.current, ListView.Contain); it.menu.popup(it.width * 0.55, it.height / 2); }
@@ -978,8 +1000,8 @@ FocusScope {
                             textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: row.modelData.glyph || "\u{f0b2a}"
-                            font.family: row.modelData.kind === "calc" ? Theme.fontRounded : row.modelData.kind === "emoji" ? "Noto Color Emoji" : Theme.fontGlyph
-                            font.pixelSize: row.modelData.kind === "calc" ? 18 : row.modelData.kind === "emoji" ? 22 : 17
+                            font.family: row.modelData.kind === "calc" ? Theme.fontRounded : row.modelData.kind === "emoji" ? "Noto Color Emoji" : row.modelData.kind === "symbol" ? Theme.fontText : Theme.fontGlyph
+                            font.pixelSize: row.modelData.kind === "calc" ? 18 : row.modelData.kind === "emoji" ? 22 : row.modelData.kind === "symbol" ? Theme.tTitle3 : 17
                             color: Theme.textSecondary
                         }
                     }

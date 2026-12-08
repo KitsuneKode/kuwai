@@ -114,7 +114,7 @@ Scope {
             valueText = String(v);
             if (ev.limit) hud.stretch(v >= 100 ? 1 : -1);
         }
-        hud.present(ev.output);
+        hud.present(ev.output, 0, true);
     }
 
     // ── Volume / mic: PipeWire ───────────────────────────────────────────
@@ -736,12 +736,12 @@ Scope {
         // margins stay click-through, and a leaving card is never in the way.
         mask: Region { item: card.reveal > 0.6 ? card : null }
 
-        function present(screenName, hold) {
+        function present(screenName, hold, explicit) {
             linger.interval = hold || 1600;
-            // Never a screen that's gone (unplugged, DPMS): the focused one, or any.
-            const s = Quickshell.screens.find(x => x.name === screenName)
-                || (shownScreen && Quickshell.screens.indexOf(shownScreen) >= 0 ? shownScreen : null)
-                || Screens.focused || Quickshell.screens[0];
+            // Never a screen that's gone; one showing stays unless a monitor is named.
+            const name = OsdState.hudScreen({ asked: screenName, shown: shownScreen ? shownScreen.name : "", showing: mapped && !leave.running,
+                                              explicit: !!explicit, focused: Screens.focusedName, screens: Quickshell.screens.map(x => x.name) });
+            const s = Quickshell.screens.find(x => x.name === name) || Screens.focused || Quickshell.screens[0];
             if (mapped && s !== shownScreen) {
                 // Moving a mapped layer surface recreates it; restart cleanly.
                 enter.stop(); leave.stop();

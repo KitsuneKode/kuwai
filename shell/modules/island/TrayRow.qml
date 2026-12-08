@@ -1,13 +1,15 @@
-// The system tray (StatusNotifierItem: Discord, Steam, nm-applet…), as
-// Waybar's tray showed it: click to open the app, right click for its own
+// The system tray (StatusNotifierItem: Discord, Steam, nm-applet…): click to
+// open the app (its menu when nothing comes of it), right click for its own
 // menu, middle click for its secondary action, scroll passes through.
 // Icons are monochrome-quiet until hovered.
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 import qs.config
 import qs.components
+import "../../services/trayClick.mjs" as TrayClick
 
 Row {
     id: tray
@@ -24,6 +26,29 @@ Row {
             id: it
             required property var modelData
             width: tray.iconSize; height: tray.iconSize
+            function toggleMenu() { if (it.modelData.hasMenu) menu.open = !menu.open; }
+            property string activeWas: ""
+            property int windowsWas: 0
+            function windowNow() { return Hyprland.activeToplevel ? String(Hyprland.activeToplevel.address) : ""; }
+            function leftClick() {
+                if (TrayClick.leftClick(it.modelData) === "menu") { it.toggleMenu(); return; }
+                it.activeWas = it.windowNow();
+                it.windowsWas = Hyprland.toplevels.values.length;
+                it.modelData.activate();
+                if (it.modelData.hasMenu && !it.modelData.onlyMenu) answer.restart();
+            }
+            Timer {
+                id: answer
+                interval: Theme.trayAnswerMs
+                onTriggered: {
+                    const classes = Hyprland.toplevels.values.map(t => t.lastIpcObject ? String(t.lastIpcObject.class || "") : "");
+                    const cat = it.modelData.category;
+                    if (TrayClick.menuInstead(it.modelData, { app: cat === Category.ApplicationStatus || cat === Category.Communications,
+                                                              moved: it.windowNow() !== it.activeWas || Hyprland.toplevels.values.length !== it.windowsWas,
+                                                              windowed: TrayClick.ownsWindow(it.modelData, classes) }))
+                        menu.open = true;
+                }
+            }
             IconImage {
                 anchors.fill: parent
                 source: it.modelData.icon
@@ -47,9 +72,9 @@ Row {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                 cursorShape: Qt.PointingHandCursor
                 onClicked: mouse => {
-                    if (mouse.button === Qt.RightButton || (mouse.button === Qt.LeftButton && it.modelData.onlyMenu)) { if (it.modelData.hasMenu) menu.open = !menu.open; }
+                    if (mouse.button === Qt.RightButton) it.toggleMenu();
                     else if (mouse.button === Qt.MiddleButton) it.modelData.secondaryActivate();
-                    else it.modelData.activate();
+                    else it.leftClick();
                 }
                 onWheel: wheel => it.modelData.scroll(wheel.angleDelta.y / 120, false)
             }
@@ -57,7 +82,7 @@ Row {
             Accessible.role: it.modelData.onlyMenu ? Accessible.ButtonMenu : Accessible.Button
             Accessible.name: it.modelData.tooltipTitle || it.modelData.title || it.modelData.id || "Tray item"
             Accessible.description: it.modelData.hasMenu && !it.modelData.onlyMenu ? "Has a menu (right-click)" : ""
-            Accessible.onPressAction: { if (it.modelData.onlyMenu) { if (it.modelData.hasMenu) menu.open = !menu.open; } else it.modelData.activate(); }
+            Accessible.onPressAction: it.leftClick()
         }
     }
 }

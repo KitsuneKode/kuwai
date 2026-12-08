@@ -12,3 +12,10 @@ export function safeLink(url) { return /^(https?:\/\/|mailto:)/i.test(String(url
 // The link if it may be opened, else "" (for a button's `enabled`).
 /** @param {unknown} url */
 export function webLink(url) { return safeLink(url) ? String(url).trim() : ""; }
+
+/** @param {unknown} path @returns {string} */
+export function savedFile(path) {
+    const p = String(path || "");
+    if (!/^\/[^\0\n\r]*\.(png|jpe?g|webp|avif|gif)$/i.test(p)) return "";
+    return p.split("/").some(part => part === "." || part === "..") ? "" : p;
+}
