@@ -61,9 +61,9 @@ def test_random_sixteen_digit_ids_outside_card_networks_never_flag():
 
 
 def test_reasons_name_each_rule_once():
-    text = "AKIAABCDEFGHIJKLMNOP sk-" + "a" * 30 + " gsk_" + "b" * 24 + " -----BEGIN RSA PRIVATE KEY----- ghp_" + "c" * 30
+    text = "AKIA" + "ABCDEFGHIJKLMNOP" + " sk-" + "a" * 30 + " gsk_" + "b" * 24 + " -----BEGIN RSA " + "PRIVATE KEY----- ghp_" + "c" * 30
     assert shots.secret_reasons(text) == ["API key", "GitHub token", "AWS key", "Private key"]
-    assert shots.secret_reasons("eyJhbGciOiJIUzI1.eyJzdWIiOiIxMjM0.SflKxwRJSMeKKF2QT4") == ["JWT token"]
+    assert shots.secret_reasons("eyJ" + "hbGciOiJIUzI1.eyJzdWIiOiIxMjM0.SflKxwRJSMeKKF2QT4") == ["JWT token"]
     assert shots.detect_secret("nothing here") is False
 
 
@@ -176,7 +176,7 @@ def test_rescan_reports_and_clears(world):
 
 def test_secrets_prunes_missing_files(world):
     gone = world.shot("gone.png", "4111111111111111", 1_700_000_000)
-    world.shot("kept.png", "AKIAABCDEFGHIJKLMNOP", 1_700_000_100)
+    world.shot("kept.png", "AKIA" + "ABCDEFGHIJKLMNOP", 1_700_000_100)
     world.run("index")
     gone.unlink()
     assert [g["name"] for g in world.secrets()] == ["kept.png"]
@@ -288,7 +288,7 @@ def test_sec_info_reports_rich_safe_metadata(world, tmp_path):
 
 def test_sec_info_caps_items_and_skips_dismissed(world):
     for i in range(12):
-        world.shot(f"s{i:02}.png", "AKIAABCDEFGHIJKLMNOP", 1_700_000_000 + i)
+        world.shot(f"s{i:02}.png", "AKIA" + "ABCDEFGHIJKLMNOP", 1_700_000_000 + i)
     world.run("index")
     world.run("dismiss", str(world.dir / "s11.png"))
     world.tool("ssh-add", "echo 'The agent has no identities.'; exit 1\n")
