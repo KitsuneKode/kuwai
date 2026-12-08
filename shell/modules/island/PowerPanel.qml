@@ -45,7 +45,8 @@ FocusScope {
 
     implicitWidth: Theme.panelM
     // As tall as its tiles and hint (they grow with Text size; it was 236).
-    implicitHeight: row.y + row.height + (bootRows.visible ? Theme.s4 + bootRows.height : 0) + (limitRow.visible ? Theme.s4 + limitRow.height : 0) + Theme.s5 + hint.implicitHeight + 18
+    implicitHeight: Math.min(Theme.panelMaxH, row.y + row.height + (bootList.visible ? Theme.s4 + bootList.height : 0) + (limitRow.visible ? Theme.s4 + limitRow.height : 0) + Theme.s5 + hint.implicitHeight + 18)
+    readonly property real bootMaxH: Math.max(Theme.rowMin, Theme.panelMaxH - (row.y + row.height + Theme.s4) - (limitRow.visible ? Theme.s4 + limitRow.height : 0) - Theme.s5 - hint.implicitHeight - Theme.s5)
     property real widestLabel: 0
     readonly property bool limitShown: Battery.present && Battery.limit.supported
     readonly property int bootAt: actions.length
@@ -55,7 +56,10 @@ FocusScope {
     function isBoot(i) { return i >= bootAt && i < limitAt; }
     function holds(i) { return isBoot(i) || (i < actions.length && actions[i].hold); }
     property int lastTile: 0
-    onCurrentChanged: if (current < actions.length) lastTile = current
+    onCurrentChanged: {
+        if (current < actions.length) lastTile = current;
+        else if (isBoot(current)) bootList.keepVisible(current - bootAt);
+    }
     onLimitShownChanged: if (!limitShown && current === limitAt) current = lastTile
     onBootCountChanged: if (current >= actions.length) current = lastTile
     Component.onCompleted: { forceActiveFocus(); Battery.readLimit(); Boot.refresh(); }
@@ -232,24 +236,40 @@ FocusScope {
         }
     }
 
-    Column {
-        id: bootRows
+    Flickable {
+        id: bootList
         visible: power.bootCount > 0
         x: Theme.s5
         y: row.y + row.height + Theme.s4
         width: power.width - Theme.s5 * 2
-        spacing: Theme.s2
-        Repeater {
-            model: Boot.targets
-            Item {
-                id: bootRow
-                required property var modelData
-                required property int index
-                readonly property int at: power.bootAt + index
-                readonly property bool on: power.current === at
-                readonly property string label: Tr.t("Restart into {name}", { name: modelData.title })
-                width: bootRows.width
-                height: Math.max(Theme.sp(Theme.rowMin), bootLabel.implicitHeight + Theme.s3 * 2)
+        height: Math.min(bootRows.implicitHeight, power.bootMaxH)
+        contentWidth: width
+        contentHeight: bootRows.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height
+        function keepVisible(idx) {
+            const item = bootRep.itemAt(idx);
+            if (!item || contentHeight <= height) return;
+            if (item.y < contentY) contentY = item.y;
+            else if (item.y + item.height > contentY + height) contentY = item.y + item.height - height;
+        }
+        Column {
+            id: bootRows
+            width: bootList.width
+            spacing: Theme.s2
+            Repeater {
+                id: bootRep
+                model: Boot.targets
+                Item {
+                    id: bootRow
+                    required property var modelData
+                    required property int index
+                    readonly property int at: power.bootAt + index
+                    readonly property bool on: power.current === at
+                    readonly property string label: Tr.t("Restart into {name}", { name: modelData.title })
+                    width: bootRows.width
+                    height: Math.max(Theme.rowMin, bootLabel.implicitHeight + Theme.s2 * 2)
                 ClippingRectangle {
                     anchors.fill: parent
                     radius: Theme.r3
@@ -296,7 +316,8 @@ FocusScope {
                 Accessible.name: bootRow.label
                 Accessible.description: Tr.t("Hold to confirm")
                 Accessible.selected: bootRow.on
-                Accessible.onPressAction: { power.current = bootRow.at; power.run(bootRow.at); }
+                    Accessible.onPressAction: { power.current = bootRow.at; power.run(bootRow.at); }
+                }
             }
         }
     }
@@ -306,7 +327,7 @@ FocusScope {
         visible: power.limitShown
         readonly property bool on: power.current === power.limitAt
         x: Theme.s5
-        y: (bootRows.visible ? bootRows.y + bootRows.height : row.y + row.height) + Theme.s4
+        y: (bootList.visible ? bootList.y + bootList.height : row.y + row.height) + Theme.s4
         width: power.width - Theme.s5 * 2
         height: Math.max(Theme.sp(52), limitText.implicitHeight + Theme.s3 * 2)
         Rectangle {
