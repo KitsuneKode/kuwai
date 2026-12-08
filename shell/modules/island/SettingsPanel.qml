@@ -18,6 +18,7 @@ import qs.config
 import qs.components
 import qs.components.ui
 import qs.services
+import "../../services/readline.mjs" as Readline
 
 FocusScope {
     id: settings
@@ -184,6 +185,8 @@ FocusScope {
             description: !settings.query ? "Type to find any setting"
                 : settings.results.length === 1 ? "1 result" : settings.results.length + " results"
             onKeyPressed: event => {
+                const edit = Readline.applyReadline(event.key, event.modifiers, searchBox.input.text, searchBox.input.cursorPosition, searchBox.input.selectionStart, searchBox.input.selectionEnd);
+                if (edit.handled) { searchBox.input.text = edit.text; searchBox.input.cursorPosition = edit.cursor; event.accepted = true; return; }
                 if (settings.query && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
                     const n = settings.results.length;
                     if (n) settings.show((settings.pick + (event.key === Qt.Key_Down ? 1 : n - 1)) % n, false);

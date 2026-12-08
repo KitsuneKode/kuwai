@@ -62,7 +62,7 @@ describe("where readline is wired", () => {
   const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 
   test("the launcher, clipboard and lock fields take it, the type check covers it", () => {
-    for (const f of ["shell/modules/island/LauncherPanel.qml", "shell/modules/clipboard/ClipboardPanel.qml", "shell/modules/lock/PasswordPill.qml"])
+    for (const f of ["shell/modules/island/LauncherPanel.qml", "shell/modules/island/SettingsPanel.qml", "shell/modules/clipboard/ClipboardPanel.qml", "shell/modules/lock/PasswordPill.qml"])
       expect(read(f)).toContain("Readline.applyReadline(");
     expect(read("tsconfig.check.json")).toContain('"shell/services/readline.mjs"');
   });
