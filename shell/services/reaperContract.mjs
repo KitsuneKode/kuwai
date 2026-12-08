@@ -42,7 +42,7 @@ export function parseReaperStateV1(raw) {
         if (!trimmed) return null;
         try {
             data = JSON.parse(trimmed);
-        } catch {
+        } catch (_error) {
             return null;
         }
     }
@@ -102,4 +102,113 @@ export function isReaperRecordingLive(state, env) {
     const liveTicks = env.startTicksForPid(rec.pid);
     if (liveTicks === null || liveTicks === undefined) return false;
     return rec.startTicks > 0 ? liveTicks === rec.startTicks : true;
+}
+
+/**
+ * @typedef {{
+ *   active: true,
+ *   id: string,
+ *   since: number,
+ *   target: string,
+ *   pid: string,
+ *   paused: boolean,
+ *   pausedTotalMs: number,
+ *   pausedSince: number,
+ *   screens: string[],
+ *   mode: string,
+ *   stopping: boolean,
+ *   keystrokes: boolean,
+ * }} ReaperRecInfo
+ *
+ * @typedef {{
+ *   authoritative: boolean,
+ *   recording: ReaperContractRecording | null,
+ *   stale: boolean,
+ *   info: ReaperRecInfo | null,
+ *   savedKey: string,
+ *   saved: ReaperContractLastSaved | null,
+ * }} ReaperContractStep
+ */
+
+/**
+ * @param {unknown} stat
+ * @returns {number | null}
+ */
+export function statStartTicks(stat) {
+    const text = String(stat || "");
+    const close = text.lastIndexOf(")");
+    if (close < 0) return null;
+    const field = text.slice(close + 1).trim().split(/\s+/)[19];
+    return field !== undefined && /^[0-9]+$/.test(field) ? Number(field) : null;
+}
+
+/**
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function bootIdOf(raw) {
+    const id = String(raw || "").trim().toLowerCase();
+    return /^[0-9a-f-]{8,64}$/.test(id) ? id : "";
+}
+
+/**
+ * @param {ReaperContractRecording} rec
+ * @param {number} nowSec
+ * @returns {ReaperRecInfo}
+ */
+export function contractRecInfo(rec, nowSec) {
+    const paused = rec.phase === "paused";
+    return {
+        active: true,
+        id: rec.id,
+        since: rec.startedAt > 0 ? rec.startedAt : nowSec,
+        target: rec.target,
+        pid: String(rec.pid),
+        paused,
+        pausedTotalMs: rec.pausedTotalMs,
+        pausedSince: paused ? (rec.pausedAt !== null && rec.pausedAt > 0 ? rec.pausedAt : nowSec) : 0,
+        screens: rec.screens.slice(),
+        mode: rec.mode,
+        stopping: rec.phase === "stopping",
+        keystrokes: rec.keystrokes === true,
+    };
+}
+
+/**
+ * @param {ReaperContractLastSaved | null} saved
+ * @returns {string}
+ */
+export function savedKey(saved) {
+    return saved ? saved.id + "\n" + saved.path : "";
+}
+
+/**
+ * @param {ReaperContractRecording} rec
+ * @returns {string}
+ */
+export function recordingKey(rec) {
+    return rec.id + "\n" + rec.pid + "\n" + rec.startTicks;
+}
+
+/**
+ * @param {unknown} raw
+ * @param {{ nowSec: number, bootId?: string, seenSaved?: string, primed?: boolean }} env
+ * @returns {ReaperContractStep}
+ */
+export function contractStep(raw, env) {
+    const state = parseReaperStateV1(raw);
+    const seen = env.seenSaved || "";
+    if (!state) return { authoritative: false, recording: null, stale: false, info: null, savedKey: seen, saved: null };
+    const rec = state.recording;
+    const stale = !!rec && !isReaperRecordingLive(state, { bootId: env.bootId || "" });
+    const key = savedKey(state.lastSaved);
+    const fresh = key !== "" && key !== seen && env.primed === true;
+    return {
+        authoritative: true,
+        recording: stale ? null : rec,
+        stale,
+        info: rec && !stale ? contractRecInfo(rec, env.nowSec) : null,
+        savedKey: key || seen,
+        saved: fresh ? state.lastSaved : null,
+    };
 }

@@ -25,6 +25,7 @@ import Quickshell.Io
 import "clipstate.mjs" as ClipState
 import "caches.mjs" as Caches
 import "recordSeat.mjs" as RecordSeat
+import "reaperContract.mjs" as ReaperContract
 
 Singleton {
     id: root
@@ -44,6 +45,18 @@ Singleton {
     property string reaperRecPid: ""
     property var reaperPendingInfo: null
     property var reaperRecInfo: null
+    property bool reaperBootRead: false
+    property string reaperBootId: ""
+    property bool reaperContractChecked: false
+    property bool reaperContractOk: false
+    property var reaperContractState: null
+    property string reaperContractPid: ""
+    property string reaperContractKey: ""
+    property var reaperContractPending: null
+    property bool reaperContractLive: false
+    property bool reaperSavedPrimed: false
+    property string reaperSavedKey: ""
+    property var reaperLastSaved: null
     property real recSince: 0                  // epoch seconds while recording, else 0
     property string recTarget: ""
     readonly property bool reaperRecording: kuwaiRecSince <= 0 && reaperRecSince > 0
@@ -53,6 +66,7 @@ Singleton {
     readonly property bool recCanPause: reaperRecording
     readonly property var recScreens: recInfo.screens || []
     readonly property string recMode: recInfo.mode || ""
+    readonly property bool recKeystrokes: recInfo.keystrokes === true
     function recSeconds(nowSec) { return ClipState.recordedSeconds(recInfo, nowSec); }
     property real recNow: Date.now() / 1000
     Timer { running: root.recSince > 0 && !root.recPaused && !root.recStopping; interval: 500; repeat: true; triggeredOnStart: true; onTriggered: root.recNow = Date.now() / 1000 }
@@ -69,7 +83,7 @@ Singleton {
         if (recSince > 0 && RecordSeat.switchedScreens(recScreensKey ? recScreensKey.split(",") : [], next)) recSwitchedAt = Date.now();
         recScreensKey = recSince > 0 ? next.join(",") : "";
     }
-    function setPaused(want) { Apps.run(RecordSeat.pauseArgs(want, Paths.runtime + "/reaper/recording.active", reaperBin)); }
+    function setPaused(want) { Apps.run(reaperContractOk ? [reaperBin, want ? "pause" : "resume"] : RecordSeat.pauseArgs(want, Paths.runtime + "/reaper/recording.active", reaperBin)); }
     function pauseRecording() { if (reaperRecording && !recPaused && !recStopping) { recLockStep("manual"); setPaused(true); } }
     function resumeRecording() { if (reaperRecording && recPaused && !recStopping) { recLockStep("manual"); setPaused(false); } }
     function togglePause() { if (recPaused) resumeRecording(); else pauseRecording(); }
@@ -90,7 +104,7 @@ Singleton {
         function stop(): void { if (root.recSince > 0) root.stopRecording(); }
         function state(): string {
             return JSON.stringify({ recording: root.recSince > 0, reaper: root.reaperRecording, paused: root.recPaused, lockPaused: root.recLockPaused, seconds: Math.floor(root.recElapsed),
-                on: root.recordedOn, mode: root.recMode, switchedAt: root.recSwitchedAt });
+                on: root.recordedOn, mode: root.recMode, switchedAt: root.recSwitchedAt, keystrokes: root.recKeystrokes, contract: root.reaperContractOk });
         }
     }
     function syncRecState() {
@@ -107,6 +121,73 @@ Singleton {
         reaperRecInfo = null;
         recStopping = false;
         syncRecState();
+    }
+    function forgetLegacyReaperPending() {
+        reaperPendingSince = 0;
+        reaperPendingTarget = "";
+        reaperPendingInfo = null;
+        reaperRecPid = "";
+    }
+    function clearReaperContract() {
+        reaperContractState = null;
+        reaperContractPid = "";
+        reaperContractKey = "";
+        reaperContractPending = null;
+        reaperContractLive = false;
+        clearReaperRec();
+    }
+    function showReaperContract(info) {
+        reaperRecInfo = info;
+        reaperRecSince = info.since;
+        reaperRecTarget = info.target;
+        recStopping = !!info.stopping;
+        syncRecState();
+    }
+    function readReaperContract(raw) {
+        const step = ReaperContract.contractStep(raw, { nowSec: Date.now() / 1000, bootId: reaperBootId, seenSaved: reaperSavedKey, primed: reaperSavedPrimed });
+        reaperContractChecked = true;
+        if (!step.authoritative) {
+            if (!reaperContractOk) return;
+            reaperContractOk = false;
+            clearReaperContract();
+            reaperRecView.reload();
+            return;
+        }
+        if (!reaperContractOk) {
+            reaperContractOk = true;
+            forgetLegacyReaperPending();
+        }
+        reaperSavedKey = step.savedKey;
+        reaperSavedPrimed = true;
+        if (step.saved) {
+            reaperLastSaved = step.saved;
+            recStopping = false;
+        }
+        const rec = step.recording;
+        if (!rec || !step.info) {
+            if (reaperContractKey !== "" || reaperRecSince > 0) clearReaperContract();
+            return;
+        }
+        const key = ReaperContract.recordingKey(rec);
+        reaperContractState = { v: 1, recording: rec, lastSaved: null };
+        reaperContractPending = step.info;
+        if (reaperContractLive && key === reaperContractKey) { showReaperContract(step.info); return; }
+        reaperContractLive = false;
+        reaperContractKey = key;
+        reaperContractPid = String(rec.pid);
+        Qt.callLater(() => { if (root.reaperContractPid) reaperContractAlive.reload(); });
+    }
+    function checkReaperContractAlive(stat) {
+        if (!reaperContractOk || !reaperContractState) return;
+        const ticks = ReaperContract.statStartTicks(stat);
+        const pid = reaperContractPid;
+        const live = ReaperContract.isReaperRecordingLive(reaperContractState,
+            { bootId: reaperBootId, startTicksForPid: p => String(p) === pid ? ticks : null });
+        if (!live) { clearReaperContract(); return; }
+        if (!reaperContractLive) {
+            reaperContractLive = true;
+            if (reaperContractPending) showReaperContract(reaperContractPending);
+        }
     }
     property bool recStopping: false
     Timer { id: stoppingGiveUp; interval: 15000; onTriggered: root.recStopping = false }
@@ -192,18 +273,47 @@ Singleton {
         printErrors: false
     }
     FileView {
+        path: "/proc/sys/kernel/random/boot_id"
+        printErrors: false
+        onLoaded: { root.reaperBootId = ReaperContract.bootIdOf(text()); root.reaperBootRead = true; }
+        onLoadFailed: root.reaperBootRead = true
+    }
+    FileView {
+        id: reaperStateView
+        path: root.reaperRecDirReady && root.reaperBootRead ? Paths.runtime + "/reaper/state.json" : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.readReaperContract(text())
+        onLoadFailed: root.readReaperContract("")
+    }
+    FileView {
+        id: reaperContractAlive
+        path: root.reaperContractPid ? "/proc/" + root.reaperContractPid + "/stat" : ""
+        printErrors: false
+        onLoaded: root.checkReaperContractAlive(text())
+        onLoadFailed: { if (root.reaperContractOk) root.clearReaperContract(); }
+    }
+    Timer {
+        interval: Theme.panelPollMs
+        repeat: true
+        running: root.reaperContractLive && root.reaperContractPid !== ""
+        onTriggered: reaperContractAlive.reload()
+    }
+    FileView {
         path: root.reaperRecDirReady ? Paths.runtime + "/reaper/recording.saved" : ""
         watchChanges: true
         printErrors: false
-        onFileChanged: root.recStopping = false
+        onFileChanged: { if (!root.reaperContractOk) root.recStopping = false; }
     }
     FileView {
         id: reaperRecView
-        path: root.reaperRecDirReady ? Paths.runtime + "/reaper/recording.active" : ""
+        path: root.reaperRecDirReady && root.reaperContractChecked ? Paths.runtime + "/reaper/recording.active" : ""
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
         onLoaded: {
+            if (root.reaperContractOk) return;
             const r = ClipState.parseReaperRecording(text(), Date.now() / 1000);
             if (!r.active) { root.clearReaperRec(); return; }
             if (r.pid && r.pid === root.reaperRecPid && root.reaperRecSince > 0) {
@@ -232,13 +342,14 @@ Singleton {
             root.recStopping = !!r.stopping;
             root.syncRecState();
         }
-        onLoadFailed: root.clearReaperRec()
+        onLoadFailed: { if (!root.reaperContractOk) root.clearReaperRec(); }
     }
     FileView {
         id: reaperRecAlive
         path: root.reaperRecPid ? "/proc/" + root.reaperRecPid + "/cmdline" : ""
         printErrors: false
         onLoaded: {
+            if (root.reaperContractOk) return;
             if (!ClipState.reaperCmdlineAlive(text())) { root.clearReaperRec(); return; }
             if (root.reaperPendingSince > 0) {
                 root.reaperRecInfo = root.reaperPendingInfo;
@@ -251,12 +362,12 @@ Singleton {
                 root.syncRecState();
             }
         }
-        onLoadFailed: root.clearReaperRec()
+        onLoadFailed: { if (!root.reaperContractOk) root.clearReaperRec(); }
     }
     Timer {
         interval: Theme.panelPollMs
         repeat: true
-        running: root.reaperRecSince > 0 && root.reaperRecPid !== ""
+        running: !root.reaperContractOk && root.reaperRecSince > 0 && root.reaperRecPid !== ""
         onTriggered: reaperRecAlive.reload()
     }
     FileView {

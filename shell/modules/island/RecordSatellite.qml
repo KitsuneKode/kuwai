@@ -37,6 +37,7 @@ Item {
     readonly property bool several: Clipboard.screenNames.length > 1
     readonly property bool follow: Clipboard.recMode === "follow"
     readonly property bool here: !!sat.bar && sat.bar.recHere
+    readonly property bool keys: Clipboard.recKeystrokes
     readonly property string where: Clipboard.recMode === "region" ? "Region"
         : Clipboard.recMode === "window" ? "Window"
         : sat.follow && sat.here ? "Screen"
@@ -82,6 +83,7 @@ Item {
     Accessible.role: Accessible.Grouping
     Accessible.name: (sat.saving ? "Saving the recording, " : sat.locked ? "Recording paused while locked at " : sat.paused ? "Recording paused at " : "Recording ") + sat.clock + (sat.where !== "" ? ", " + sat.whereLong : "")
         + (sat.follow ? ", following the active screen" : "")
+        + (sat.keys ? ", showing keystrokes" : "")
 
     Item {
         id: hitTarget
@@ -131,6 +133,28 @@ Item {
                 text: sat.saving ? "Saving…" : Clipboard.recPausedLabel
                 size: Theme.tFootnote; weight: Theme.wMedium
                 color: sat.locked && !sat.saving ? Theme.orange : Theme.textSecondary
+            }
+            Item {
+                id: keysMark
+                objectName: "recordKeys"
+                visible: sat.keys
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: keysIcon.implicitWidth
+                implicitHeight: keysIcon.implicitHeight
+                width: implicitWidth; height: implicitHeight
+                Icon {
+                    id: keysIcon
+                    anchors.centerIn: parent
+                    name: "keyboard"
+                    size: Theme.sp(Theme.tFootnote)
+                    color: Theme.textSecondary
+                }
+                HoverHandler { id: keysHover }
+                Tip {
+                    text: "Showing keystrokes"
+                    shown: keysHover.hovered
+                    below: true
+                }
             }
             Rectangle {
                 id: chip

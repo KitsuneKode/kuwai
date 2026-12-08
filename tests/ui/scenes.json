@@ -76439,6 +76439,113 @@
    ]
   },
   {
+   "id": "record/keystrokes",
+   "name": "record",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "expectWindow": {
+    "recShow": "satellite",
+    "recOut": true
+   },
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "recordControls",
+     "away"
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "card",
+     null
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Clipboard",
+     "screenNames",
+     [
+      "@screen",
+      "DP-3"
+     ]
+    ],
+    [
+     "Clipboard",
+     "reaperRecInfo",
+     {
+      "active": true,
+      "id": "rehearsal",
+      "since": "@now-83s",
+      "target": "DP-3",
+      "pid": "",
+      "paused": false,
+      "pausedTotalMs": 0,
+      "pausedSince": 0,
+      "screens": [
+       "DP-3"
+      ],
+      "mode": "display",
+      "keystrokes": true
+     }
+    ],
+    [
+     "Clipboard",
+     "reaperRecTarget",
+     "DP-3"
+    ],
+    [
+     "Clipboard",
+     "reaperRecSince",
+     "@now-83s"
+    ],
+    [
+     "Clipboard",
+     "call",
+     "syncRecState",
+     []
+    ]
+   ]
+  },
+  {
    "id": "record/paused",
    "name": "record",
    "panel": "IslandBar",
