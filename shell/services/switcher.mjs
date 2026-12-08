@@ -77,3 +77,57 @@ export function rescopedAt(addresses, kept, dir, focused) {
 export function worthShowing(count) {
     return count > 1;
 }
+
+/** @param {unknown} address @returns {string} */
+export function bareAddress(address) {
+    const a = String(address || "").replace(/^0x/i, "").toLowerCase();
+    return /^[0-9a-f]+$/.test(a) ? a : "";
+}
+
+/** @param {unknown} id @returns {boolean} */
+export function validWorkspace(id) {
+    const n = Number(id);
+    return Number.isInteger(n) && n > 0 && n <= 2147483647;
+}
+
+/** @param {unknown} id @returns {string} */
+export function workspaceLabel(id) {
+    return validWorkspace(id) ? String(((Number(id) - 1) % 10) + 1) : "";
+}
+
+/** @param {string} text @returns {{ address: string, from_ws: number, at: number }[] | null} */
+export function parseMinimized(text) {
+    let parsed;
+    try { parsed = JSON.parse(String(text || "").trim()); } catch (e) { return null; }
+    if (!Array.isArray(parsed)) return null;
+    return parsed.filter(x => x && bareAddress(x.address)).map(x => ({
+        address: bareAddress(x.address),
+        from_ws: validWorkspace(x.from_ws) ? Number(x.from_ws) : 0,
+        at: Number(x.at) || 0,
+    }));
+}
+
+/** @param {{ address: string, from_ws: number }[]} meta @param {unknown} address @returns {number} */
+export function originOf(meta, address) {
+    const a = bareAddress(address);
+    const hit = a ? (meta || []).find(x => bareAddress(x.address) === a) : null;
+    return hit && validWorkspace(hit.from_ws) ? Number(hit.from_ws) : 0;
+}
+
+/**
+ * @param {unknown[]} addresses
+ * @param {{ address: string, from_ws: number }[]} meta
+ * @param {number} current
+ * @returns {{ moves: { address: string, ws: number }[], focus: string }}
+ */
+export function restorePlan(addresses, meta, current) {
+    const here = validWorkspace(current) ? Number(current) : 1;
+    const rank = new Map((meta || []).map((x, i) => [bareAddress(x.address), i]));
+    const seen = new Set();
+    const moves = addresses.map(bareAddress).filter(a => a && !seen.has(a) && seen.add(a))
+        .map((address, at) => ({ address, at, r: rank.has(address) ? /** @type {number} */ (rank.get(address)) : 1e6 }))
+        .sort((x, y) => x.r - y.r || x.at - y.at)
+        .map(({ address }) => ({ address, ws: originOf(meta, address) || here }));
+    const stay = moves.find(m => m.ws === here);
+    return { moves, focus: stay ? stay.address : moves.length ? moves[0].address : "" };
+}

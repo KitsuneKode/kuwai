@@ -22,7 +22,6 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell
-import Quickshell.Io
 import Quickshell.Widgets
 import qs.config
 import qs.components
@@ -34,6 +33,7 @@ import "islandCarousel.mjs" as IslandCarousel
 import "panelSwipe.mjs" as PanelSwipe
 import "hoverCard.mjs" as HoverCard
 import "../../services/approvals.mjs" as Ap
+import "../../services/switcher.mjs" as SwitchLogic
 
 Item {
     id: split
@@ -444,8 +444,8 @@ Item {
     readonly property var order: ["agents", "music", "calc", "shelf", "sys", "updates", "limits", "custom", "caffeine", "min"]
     // Windows tucked away with Super+O (special:minimized): a capsule of their
     // icons, each one a way back. Without it they were nowhere to be seen.
-    property var minimized: Hyprland.toplevels.values.filter(t => t.workspace && t.workspace.name === "special:minimized")
-    property var minOrder: []
+    property var minimized: Switcher.minimized
+    readonly property var minOrder: Switcher.minMeta
     readonly property var orderedMinimized: {
         if (!minimized.length || !minOrder.length) return minimized;
         const rank = {};
@@ -466,22 +466,6 @@ Item {
         const k = String(t.address || "").replace(/^0x/, "").toLowerCase();
         return minOrder.find(x => String(x.address || "").replace(/^0x/, "").toLowerCase() === k) || null;
     }
-    onMinimizedChanged: {
-        if (minimized.length > 0 && !minOrderRead.running) minOrderRead.running = true;
-        else if (minimized.length === 0) minOrder = [];
-    }
-    Process {
-        id: minOrderRead
-        command: ["sh", "-c", 'hyprctl lua "return kuwai.minimized_json()" 2>/dev/null || echo "[]"']
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const parsed = JSON.parse(text.trim());
-                    if (Array.isArray(parsed)) split.minOrder = parsed;
-                } catch (e) {}
-            }
-        }
-    }
     // Onto the workspace you're on, focused (what Super+Shift+O does for the last one).
     function bringBack(t) {
         if (!t) return;
@@ -496,17 +480,12 @@ Item {
     function bringBackAll() {
         const list = minimized.slice();
         if (!list.length) return;
-        Island.closeSpecial();
         const candidates = [bar && bar.screenWs ? bar.screenWs.id : 0, Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 0, 1];
-        const ws = candidates.map(Number).find(n => Number.isInteger(n) && n > 0 && n <= 2147483647);
-        let lastAddr = "";
-        for (const t of list) {
-            const address = "0x" + String(t.address || "").replace(/^0x/, "");
-            if (!/^0x[0-9a-f]+$/i.test(address)) continue;
-            Hyprland.dispatch("hl.dsp.window.move({ window = " + JSON.stringify("address:" + address) + ", workspace = " + ws + ", follow = false })");
-            lastAddr = address;
-        }
-        if (lastAddr) Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:" + lastAddr) + " })");
+        Switcher.restoreMany(list, candidates.map(Number).find(n => Number.isInteger(n) && n > 0 && n <= 2147483647));
+    }
+    function showAllMinimized() {
+        closeHoverCard();
+        Switcher.beginMinimized();
     }
     readonly property var sideOf: ({ music: -1, calc: -1, shelf: -1, agents: -1, min: -1, sys: 1, updates: 1, limits: 1, custom: 1, caffeine: 1 })
     function pillOf(k) { return ({ music: musicPill, calc: calcPill, shelf: shelfPill, agents: agentsPill, sys: sysPill, updates: updatesPill, limits: limitsPill, custom: customPill, caffeine: caffeinePill, min: minPill })[k]; }
@@ -1538,10 +1517,10 @@ Item {
                     color: Qt.alpha(Theme.textSecondary, 0.75)
                 }
                 HoverHandler { id: moreHover; enabled: parent.enabled; cursorShape: Qt.PointingHandCursor }
-                TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: split.pinHoverCard("min") }
+                TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: split.showAllMinimized() }
                 Accessible.role: Accessible.Button
-                Accessible.name: "Show " + split.minimized.length + " minimized windows"
-                Accessible.onPressAction: split.pinHoverCard("min")
+                Accessible.name: "Show all " + split.minimized.length + " minimized windows"
+                Accessible.onPressAction: split.showAllMinimized()
             }
         }
     }
@@ -1868,7 +1847,7 @@ Item {
                                 source: cls ? NotifAdapters.iconForApp(cls) : "",
                                 glyph: "", icon: "app-window",
                                 title: t.title || appName,
-                                detail: meta && meta.from_ws > 0 ? appName + " · ws " + meta.from_ws : appName,
+                                detail: meta && SwitchLogic.validWorkspace(meta.from_ws) ? appName + " · ws " + SwitchLogic.workspaceLabel(meta.from_ws) : appName,
                                 state: "Restore",
                                 loud: false,
                                 tone: Theme.textSecondary,

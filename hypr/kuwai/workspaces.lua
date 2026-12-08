@@ -643,15 +643,34 @@ function W.restore_all()
 	end
 	W.close_special(nil)
 	local ws = hl.get_active_workspace()
-	local target_ws = ws and ws.id or 1
-	hidden = {}
-	local last = nil
-	for _, w in ipairs(list) do
-		hl.dispatch(dsp.window.move({ window = "address:" .. w.address, workspace = target_ws, follow = false }))
-		last = w
+	local here = ws and ws.id or 1
+	if type(here) ~= "number" or here <= 0 then
+		here = 1
 	end
-	if last then
-		hl.dispatch(dsp.focus({ window = "address:" .. last.address }))
+	local origin, rank = {}, {}
+	for i, entry in ipairs(hidden) do
+		if type(entry) == "table" and entry.addr then
+			origin[entry.addr] = entry.from_ws
+			rank[entry.addr] = i
+		end
+	end
+	hidden = {}
+	table.sort(list, function(a, b)
+		return (rank[a.address] or 0) > (rank[b.address] or 0)
+	end)
+	local stay, first
+	for _, w in ipairs(list) do
+		local home = origin[w.address]
+		local target = (type(home) == "number" and home > 0 and home == math.floor(home)) and home or here
+		hl.dispatch(dsp.window.move({ window = "address:" .. w.address, workspace = target, follow = false }))
+		first = first or w
+		if target == here and not stay then
+			stay = w
+		end
+	end
+	local focus = stay or first
+	if focus then
+		hl.dispatch(dsp.focus({ window = "address:" .. focus.address }))
 	end
 end
 

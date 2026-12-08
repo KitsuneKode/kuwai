@@ -1,7 +1,7 @@
 // The switcher, grown out of the island (services/Switcher has the flow and
 // keys). One row of live window previews in most-recently-used order: the
 // selected one wears the accent ring; its app, title and workspace below.
-//   ←→ step · ↵ switch · Esc cancel · Q close it · ` only this workspace, Tab all
+//   ←→ step · ↵ switch · Esc cancel · Q close it · ` only this workspace, Tab all · M minimized
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -9,6 +9,7 @@ import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.services
+import "../../services/switcher.mjs" as Logic
 
 FocusScope {
     id: sw
@@ -20,6 +21,12 @@ FocusScope {
     readonly property int shotH: Theme.sp(128)
     readonly property int pad: Theme.s4
     readonly property int count: Switcher.list.length
+    readonly property var picked: count > 0 ? Switcher.list[Math.max(0, Math.min(Switcher.index, count - 1))] : null
+    readonly property int pickedOrigin: Switcher.minimizedOnly && picked ? Switcher.originFor(picked) : 0
+    readonly property bool elsewhere: pickedOrigin > 0 && pickedOrigin !== Switcher.currentWorkspace()
+    readonly property var hints: Switcher.minimizedOnly
+        ? (count > 0 ? [["←→", "Pick"], ["↵", elsewhere ? "Restore here" : "Restore"]].concat(elsewhere ? [["⌃↵", "Back to " + Logic.workspaceLabel(pickedOrigin)]] : []).concat([["⇧↵", "Restore all"], ["Q", "Close"]]) : []).concat([["M", "Open windows"], ["esc", "Cancel"]])
+        : (count > 0 ? [[Switcher.scope === "all" ? "Tab" : "`", "Next"], ["↵", "Switch"], ["Q", "Close"]] : []).concat([Switcher.scope === "all" ? ["`", "This workspace"] : ["Tab", Switcher.workspaceOnly ? "All workspaces" : "All windows"]]).concat(Switcher.minimizedCount > 0 ? [["M", Switcher.minimizedCount + " minimized"]] : []).concat([["esc", "Cancel"]])
     implicitWidth: Math.min(Theme.panelXL, Math.max(3, count) * (cardW + Theme.s3) - Theme.s3 + 2 * pad)
     // No window: as tall as its empty state, not a row of missing shots.
     implicitHeight: Math.round((count > 0 ? pad + row.height : Theme.s5 + emptyState.implicitHeight + Theme.s5) + Theme.s3 + footer.height + Theme.s3)
@@ -42,10 +49,12 @@ FocusScope {
         else if ((k === Qt.Key_Home || k === Qt.Key_End) && sw.count > 0) Switcher.index = k === Qt.Key_Home ? 0 : sw.count - 1;
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
             if (Switcher.minimizedOnly && (event.modifiers & Qt.ShiftModifier)) Switcher.restoreAllMinimized();
+            else if (Switcher.minimizedOnly && (event.modifiers & Qt.ControlModifier)) Switcher.restoreToOrigin();
             else Switcher.commit();
         }
         else if (k === Qt.Key_Q || k === Qt.Key_Delete) Switcher.closeSelected();
         else if (k === Qt.Key_W && !Switcher.minimizedOnly) Switcher.toggleWorkspaceOnly();
+        else if (k === Qt.Key_M && !(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) Switcher.toggleMinimized();
         else return;
         event.accepted = true;
     }
@@ -87,6 +96,7 @@ FocusScope {
             required property int index
             readonly property bool on: index === Switcher.index
             readonly property var ipc: modelData.lastIpcObject || ({})
+            readonly property int origin: Switcher.minimizedOnly ? Switcher.originFor(modelData) : 0
             width: sw.cardW
             height: row.height
 
@@ -133,7 +143,7 @@ FocusScope {
                 // Workspace number (special ones show their name).
                 Rectangle {
                     readonly property var ws: card.modelData.workspace
-                    visible: !!ws
+                    visible: Switcher.minimizedOnly ? card.origin > 0 : !!ws
                     anchors { right: parent.right; top: parent.top; margins: Theme.s2 }
                     height: Math.max(Theme.sp(20), wsLabel.implicitHeight); radius: height / 2
                     width: Math.max(height, wsLabel.implicitWidth + Theme.s3)
@@ -141,7 +151,7 @@ FocusScope {
                     Label {
                         id: wsLabel
                         anchors.centerIn: parent
-                        text: parent.ws ? (parent.ws.id > 0 ? String(((parent.ws.id - 1) % 10) + 1) : parent.ws.name.replace("special:", "")) : ""
+                        text: Switcher.minimizedOnly ? Logic.workspaceLabel(card.origin) : parent.ws ? (parent.ws.id > 0 ? Logic.workspaceLabel(parent.ws.id) : parent.ws.name.replace("special:", "")) : ""
                         size: Theme.tFootnote; weight: Theme.wMedium; rounded: true
                     }
                 }
@@ -170,7 +180,7 @@ FocusScope {
                 onClicked: { Switcher.index = card.index; Switcher.commit(); }
             }
             Accessible.role: Accessible.ListItem
-            Accessible.name: sw.appName(card.modelData) + (card.modelData.title ? ": " + card.modelData.title : "")
+            Accessible.name: sw.appName(card.modelData) + (card.modelData.title ? ": " + card.modelData.title : "") + (card.origin > 0 ? ", from workspace " + Logic.workspaceLabel(card.origin) : "")
             Accessible.selected: card.on
             Accessible.onPressAction: { Switcher.index = card.index; Switcher.commit(); }
         }
@@ -184,9 +194,7 @@ FocusScope {
         width: parent.width - 2 * sw.pad - (countLabel.visible ? countLabel.implicitWidth + Theme.s4 : 0)
         spacing: Theme.s3
         Repeater {
-            model: Switcher.minimizedOnly
-                ? (sw.count > 0 ? [["←→", "Pick"], ["↵", "Restore"], ["⇧↵", "Restore all"], ["Q", "Close"]] : []).concat([["esc", "Cancel"]])
-                : (sw.count > 0 ? [[Switcher.scope === "all" ? "Tab" : "`", "Next"], ["↵", "Switch"], ["Q", "Close"]] : []).concat([Switcher.scope === "all" ? ["`", "This workspace"] : ["Tab", Switcher.workspaceOnly ? "All workspaces" : "All windows"], ["esc", "Cancel"]])
+            model: sw.hints
             Row {
                 required property var modelData
                 spacing: 6

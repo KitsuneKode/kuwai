@@ -3592,6 +3592,417 @@
    ]
   },
   {
+   "id": "switcher/minimized-hint",
+   "name": "switcher",
+   "panel": "SwitcherPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Switcher",
+     "staged",
+     {
+      "windows": [
+       {
+        "address": "a1",
+        "title": "nvim shell/services/Switcher.qml",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "kitty"
+        },
+        "workspace": {
+         "id": 2,
+         "name": "2"
+        }
+       },
+       {
+        "address": "b2",
+        "title": "Hyprland Wiki — Binds",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "zen"
+        },
+        "workspace": {
+         "id": 1,
+         "name": "1"
+        }
+       },
+       {
+        "address": "e5",
+        "title": "Downloads",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "org.gnome.Nautilus"
+        },
+        "workspace": {
+         "id": 3,
+         "name": "3"
+        }
+       }
+      ],
+      "workspace": 2
+     }
+    ],
+    [
+     "Switcher",
+     "minimized",
+     [
+      {
+       "address": "f6",
+       "title": "Spotify Premium",
+       "wayland": null,
+       "lastIpcObject": {
+        "class": "spotify"
+       },
+       "workspace": {
+        "id": -99,
+        "name": "special:minimized"
+       }
+      },
+      {
+       "address": "a7c",
+       "title": "kuwai — DESIGN.md",
+       "wayland": null,
+       "lastIpcObject": {
+        "class": "code"
+       },
+       "workspace": {
+        "id": -99,
+        "name": "special:minimized"
+       }
+      }
+     ]
+    ],
+    [
+     "Switcher",
+     "active",
+     true
+    ],
+    [
+     "Switcher",
+     "index",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "switcher/minimized",
+   "name": "switcher",
+   "panel": "SwitcherPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Switcher",
+     "staged",
+     {
+      "windows": [
+       {
+        "address": "f6",
+        "title": "Spotify Premium",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "spotify"
+        },
+        "workspace": {
+         "id": -99,
+         "name": "special:minimized"
+        }
+       },
+       {
+        "address": "a7c",
+        "title": "kuwai — DESIGN.md",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "code"
+        },
+        "workspace": {
+         "id": -99,
+         "name": "special:minimized"
+        }
+       },
+       {
+        "address": "b8d",
+        "title": "Inbox (3)",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "zen"
+        },
+        "workspace": {
+         "id": -99,
+         "name": "special:minimized"
+        }
+       },
+       {
+        "address": "c9e",
+        "title": "btop",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "kitty"
+        },
+        "workspace": {
+         "id": -99,
+         "name": "special:minimized"
+        }
+       },
+       {
+        "address": "d0f",
+        "title": "Calculator",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "org.gnome.Calculator"
+        },
+        "workspace": {
+         "id": -99,
+         "name": "special:minimized"
+        }
+       }
+      ],
+      "workspace": 2
+     }
+    ],
+    [
+     "Switcher",
+     "minimized",
+     [
+      {
+       "address": "f6",
+       "title": "Spotify Premium",
+       "wayland": null,
+       "lastIpcObject": {
+        "class": "spotify"
+       },
+       "workspace": {
+        "id": -99,
+        "name": "special:minimized"
+       }
+      },
+      {
+       "address": "a7c",
+       "title": "kuwai — DESIGN.md",
+       "wayland": null,
+       "lastIpcObject": {
+        "class": "code"
+       },
+       "workspace": {
+        "id": -99,
+        "name": "special:minimized"
+       }
+      },
+      {
+       "address": "b8d",
+       "title": "Inbox (3)",
+       "wayland": null,
+       "lastIpcObject": {
+        "class": "zen"
+       },
+       "workspace": {
+        "id": -99,
+        "name": "special:minimized"
+       }
+      },
+      {
+       "address": "c9e",
+       "title": "btop",
+       "wayland": null,
+       "lastIpcObject": {
+        "class": "kitty"
+       },
+       "workspace": {
+        "id": -99,
+        "name": "special:minimized"
+       }
+      },
+      {
+       "address": "d0f",
+       "title": "Calculator",
+       "wayland": null,
+       "lastIpcObject": {
+        "class": "org.gnome.Calculator"
+       },
+       "workspace": {
+        "id": -99,
+        "name": "special:minimized"
+       }
+      }
+     ]
+    ],
+    [
+     "Switcher",
+     "minMeta",
+     [
+      {
+       "address": "f6",
+       "from_ws": 14,
+       "at": 5
+      },
+      {
+       "address": "a7c",
+       "from_ws": 2,
+       "at": 4
+      },
+      {
+       "address": "b8d",
+       "from_ws": 3,
+       "at": 3
+      },
+      {
+       "address": "c9e",
+       "from_ws": 0,
+       "at": 2
+      },
+      {
+       "address": "d0f",
+       "from_ws": 1,
+       "at": 1
+      }
+     ]
+    ],
+    [
+     "Switcher",
+     "minimizedOnly",
+     true
+    ],
+    [
+     "Switcher",
+     "active",
+     true
+    ],
+    [
+     "Switcher",
+     "index",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "switcher/minimized-no-origin",
+   "name": "switcher",
+   "panel": "SwitcherPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Switcher",
+     "staged",
+     {
+      "windows": [
+       {
+        "address": "c9e",
+        "title": "btop",
+        "wayland": null,
+        "lastIpcObject": {
+         "class": "kitty"
+        },
+        "workspace": {
+         "id": -99,
+         "name": "special:minimized"
+        }
+       }
+      ],
+      "workspace": 2
+     }
+    ],
+    [
+     "Switcher",
+     "minimized",
+     [
+      {
+       "address": "c9e",
+       "title": "btop",
+       "wayland": null,
+       "lastIpcObject": {
+        "class": "kitty"
+       },
+       "workspace": {
+        "id": -99,
+        "name": "special:minimized"
+       }
+      }
+     ]
+    ],
+    [
+     "Switcher",
+     "minMeta",
+     [
+      {
+       "address": "f6",
+       "from_ws": 14,
+       "at": 5
+      },
+      {
+       "address": "a7c",
+       "from_ws": 2,
+       "at": 4
+      },
+      {
+       "address": "b8d",
+       "from_ws": 3,
+       "at": 3
+      },
+      {
+       "address": "c9e",
+       "from_ws": 0,
+       "at": 2
+      },
+      {
+       "address": "d0f",
+       "from_ws": 1,
+       "at": 1
+      }
+     ]
+    ],
+    [
+     "Switcher",
+     "minimizedOnly",
+     true
+    ],
+    [
+     "Switcher",
+     "active",
+     true
+    ],
+    [
+     "Switcher",
+     "index",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "switcher/minimized-empty",
+   "name": "switcher",
+   "panel": "SwitcherPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Switcher",
+     "staged",
+     {
+      "windows": [],
+      "workspace": 2
+     }
+    ],
+    [
+     "Switcher",
+     "minimized",
+     []
+    ],
+    [
+     "Switcher",
+     "minimizedOnly",
+     true
+    ],
+    [
+     "Switcher",
+     "active",
+     true
+    ],
+    [
+     "Switcher",
+     "index",
+     0
+    ]
+   ]
+  },
+  {
    "id": "settings/new-machine",
    "name": "settings",
    "panel": "SettingsPanel"
@@ -54915,7 +55326,7 @@
        "color": "#7c7c7c",
        "accounts": [
         {
-         "key": "h8",
+         "key": "b8d",
          "name": "main",
          "windows": [
           {

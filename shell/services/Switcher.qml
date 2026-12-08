@@ -7,7 +7,7 @@ pragma Singleton
 //   Super+Alt+`    only the focused app's windows (Super+Ctrl+Tab: as Alt+`)
 //   a quick flick  (Alt released within 140 ms) switches without any UI
 //   in the panel   ←→ step · ↵ switch · Esc cancel · Q close the selected
-//                  window · ` or W only this workspace · hover picks, click switches
+//                  window · ` or W only this workspace · M minimized · hover picks, click switches
 //
 // kuwai (hypr/kuwai/binds.lua) sends kuwai:switch-next / -ws / -app (and -prev) on the
 // keys and kuwai:switch-commit when Alt (or Ctrl/Super for Super+Ctrl+Tab) comes up; the global shortcuts live in
@@ -21,6 +21,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import "switcher.mjs" as Logic
 
 Singleton {
@@ -81,6 +82,36 @@ Singleton {
             classOf: t => root.classOf(t), workspaceOf: t => t.workspace ? t.workspace.id : null
         });
     }
+    property var minimized: Hyprland.toplevels.values.filter(t => t.workspace && t.workspace.name === "special:minimized")
+    readonly property int minimizedCount: minimized.length
+    readonly property string minimizedKey: minimized.map(t => Logic.bareAddress(t.address)).join(",")
+    property var minMeta: []
+    property bool minReadAgain: false
+    onMinimizedKeyChanged: {
+        if (minimizedCount > 0) readMinimized();
+        else minMeta = [];
+    }
+    function readMinimized() {
+        if (minRead.running) minReadAgain = true;
+        else minRead.running = true;
+    }
+    Process {
+        id: minRead
+        command: ["hyprctl", "lua", "return kuwai.minimized_json()"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const meta = Logic.parseMinimized(text);
+                if (meta) root.minMeta = meta;
+            }
+        }
+        onExited: if (root.minReadAgain) { root.minReadAgain = false; running = true; }
+    }
+    function originFor(t) { return Logic.originOf(minMeta, t ? t.address : ""); }
+    function currentWorkspace() {
+        const id = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 0;
+        return Logic.validWorkspace(id) ? id : 1;
+    }
+
     readonly property var selected: list.length ? list[Math.max(0, Math.min(index, list.length - 1))] : null
 
     property string pinnedAddr: ""
@@ -139,32 +170,53 @@ Singleton {
         active = true;
         index = 0;
         pinnedAddr = selected ? selected.address : "";
+        readMinimized();
         shown = true;
         Hyprland.dispatch("kuwai.capture_hold(true, \"switcher\")");
         Island.open("switcher", "", "key");
     }
-    function restoreAddress(address) {
-        const addr = String(address || "").replace(/^0x/i, "");
-        if (!addr || !/^[0-9a-fA-F]+$/.test(addr)) return;
+    function toggleMinimized() {
+        if (!active || (!minimizedOnly && minimizedCount === 0)) return;
+        reveal.stop();
+        Hyprland.refreshToplevels();
+        if (minimizedOnly) {
+            minimizedOnly = false;
+            setScope("all");
+            index = Logic.openAt(list.length, 1, list.findIndex(t => t.address === mru[0]));
+        } else {
+            minimizedOnly = true;
+            setScope("all");
+            readMinimized();
+            index = 0;
+        }
+        pinnedAddr = selected ? selected.address : "";
+    }
+    function restoreAddress(address, workspace) {
+        const addr = Logic.bareAddress(address);
+        if (!addr) return;
         Island.closeSpecial();
-        const ws = (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id > 0) ? Hyprland.focusedWorkspace.id : 1;
+        const ws = Logic.validWorkspace(workspace) ? Number(workspace) : currentWorkspace();
         Hyprland.dispatch("hl.dsp.window.move({ window = " + JSON.stringify("address:0x" + addr) + ", workspace = " + ws + " })");
         Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:0x" + addr) + " })");
+    }
+    function restoreToOrigin() {
+        if (!active || !minimizedOnly) return;
+        const t = selected;
+        finish();
+        if (t) restoreAddress(t.address, originFor(t));
+    }
+    function restoreMany(items, workspace) {
+        const plan = Logic.restorePlan((items || []).map(t => t ? t.address : ""), minMeta, Logic.validWorkspace(workspace) ? Number(workspace) : currentWorkspace());
+        if (!plan.moves.length) return;
+        Island.closeSpecial();
+        for (const m of plan.moves)
+            Hyprland.dispatch("hl.dsp.window.move({ window = " + JSON.stringify("address:0x" + m.address) + ", workspace = " + m.ws + ", follow = false })");
+        if (plan.focus) Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:0x" + plan.focus) + " })");
     }
     function restoreAllMinimized() {
         const items = list.slice();
         finish();
-        if (!items.length) return;
-        Island.closeSpecial();
-        const ws = (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id > 0) ? Hyprland.focusedWorkspace.id : 1;
-        let last = "";
-        for (const t of items) {
-            const addr = String(t.address || "").replace(/^0x/i, "");
-            if (!addr || !/^[0-9a-fA-F]+$/.test(addr)) continue;
-            Hyprland.dispatch("hl.dsp.window.move({ window = " + JSON.stringify("address:0x" + addr) + ", workspace = " + ws + ", follow = false })");
-            last = addr;
-        }
-        if (last) Hyprland.dispatch("hl.dsp.focus({ window = " + JSON.stringify("address:0x" + last) + " })");
+        restoreMany(items, currentWorkspace());
     }
     function step(d) {
         if (!list.length) return;
