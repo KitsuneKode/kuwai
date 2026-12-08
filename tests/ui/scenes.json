@@ -13898,7 +13898,7 @@
    "id": "system/activity-expanded",
    "name": "system",
    "panel": "SystemPanel",
-   "kind": "typical",
+   "kind": "worst",
    "props": {
     "tab": "activity"
    },
